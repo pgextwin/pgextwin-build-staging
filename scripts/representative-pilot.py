@@ -12,6 +12,11 @@ H=lambda b:hashlib.sha256(b).hexdigest()
 def need(condition,why):
  if not condition:raise ValueError(why)
 def js(path):return json.loads(path.read_bytes())
+def exact_file(root,relative,expected,label):
+ p=root/relative
+ actual=H(p.read_bytes())
+ need(actual==expected,f'{label}: {relative} expected={expected} actual={actual}')
+ return p
 def declaration(root,name):
  need(name in CAP,'Only one named, reviewed representative may run')
  d=js(root/'metadata/representative-window-rehearsal.json')
@@ -19,13 +24,13 @@ def declaration(root,name):
  need(len(d['extensions'])==3 and {r['extension'] for r in d['extensions']}==set(CAP),'exact three representatives')
  r=next(r for r in d['extensions'] if r['extension']==name)
  need((r['major'],r['timeLimitMinutes'],r['artifactLimitMiB'])==CAP[name],'frozen exact limits')
- p=root/'extensions'/name/'extension.json'
- need(H(p.read_bytes())==r['configSHA256'],'recipe SHA')
+ d=Path('extensions')/name
+ p=exact_file(root,d/'extension.json',r['configSHA256'],'recipe SHA')
  c=js(p)
- need(H((p.parent/c['tests']['contract']).read_bytes())==r['contractSHA256'],'contract SHA')
+ exact_file(root,d/c['tests']['contract'],r['contractSHA256'],'contract SHA')
  need(c['upstream']==r['upstream'] and c['build']['distribution']==r['distribution'] and c['license']['files']==r['licenseFiles'] and c['license']['verifyAgainstUpstream'] is True,'recipe vs evidence policy')
- if c.get('adapter'):need(H((p.parent/c['adapter']['path']).read_bytes())==r['adapterSHA256'],'adapter SHA')
- for x in r['notices'].values():need(H((root/x['source']).read_bytes())==x['sha256'],'reviewed notice source SHA')
+ if c.get('adapter'):exact_file(root,d/c['adapter']['path'],r['adapterSHA256'],'adapter SHA')
+ for x in r['notices'].values():exact_file(root,x['source'],x['sha256'],'reviewed notice source SHA')
  if name=='pg_repack':
   need(r['postgresSourceByExactVersion']==js(p.parent/'postgresql-sources.json'),'standalone PG source pin drift')
  return r
@@ -42,6 +47,21 @@ def plan(root,name,resolved):
   need(got==exact,'resolved row differs for PG'+str(source['major']))
   got['rehearsalTimeoutMinutes']=r['timeLimitMinutes']
  return dict(matrix=json.dumps(m,separators=(',',':')),extension_name=name,upstream_host='github.com',upstream_repository=r['upstream']['repository'])
+def sql_payload(root,name,major,version):
+ # Match the unchanged package resolver: use a direct base SQL file or the
+ # full ordered install/update chain explicitly pinned by the recipe.
+ base=js(root/'extensions'/name/'extension.json')['packaging']
+ override=base.get('perPostgresql',{}).get(str(major),{})
+ ext=override.get('sqlExtensionName',base.get('sqlExtensionName',name))
+ expected=override.get('sqlVersion',base.get('sqlVersion',version))
+ chain=override.get('sqlInstallPath',base.get('sqlInstallPath'))
+ fmt=r'[A-Za-z0-9_.+]+(?:-[A-Za-z0-9_.+]+)*'
+ need(bool(re.fullmatch(r'[A-Za-z0-9_]+',ext)) and bool(re.fullmatch(fmt,expected)),'unsafe SQL package declaration')
+ control=f'share/extension/{ext}.control'
+ pre=f'share/extension/{ext}--'
+ if chain is None: return control,expected,{f'{pre}{expected}.sql'}
+ need(isinstance(chain,list) and len(chain)>=2 and all(isinstance(x,str) and re.fullmatch(fmt,x) for x in chain) and len(set(chain))==len(chain) and chain[-1]==expected,'invalid declared SQL install chain')
+ return control,expected,{f'{pre}{chain[0]}.sql'}|{f'{pre}{a}--{b}.sql' for a,b in zip(chain,chain[1:])}
 def pkg(root,name,major,dist,env):
  r=declaration(root,name)
  need(major in r['major'] and env['GITHUB_REPOSITORY']==REPO and env['GITHUB_EVENT_NAME']=='workflow_dispatch' and env['GITHUB_REF']==REF and env['GITHUB_RUN_ATTEMPT']=='1' and env['RUNNER_OS']=='Windows' and env['RUNNER_ARCH']=='X64','private Windows package context')
@@ -65,7 +85,11 @@ def pkg(root,name,major,dist,env):
   need(0<len(i)<=3500 and sum(v.file_size for v in i)<=256*1024*1024 and len(names)==len({q.casefold() for q in names}),'unsafe ZIP count, bytes, or duplicate paths')
   need(all(not re.search(r'(^/|\\|:|(^|/)\.\.(/|$))',x.filename) and (x.external_attr>>16)&0o170000!=0o120000 for x in i),'unsafe ZIP member')
   need(pkgzip.testzip() is None,'bad ZIP CRC')
-  need({'PACKAGE-INFO.json','PACKAGE-INFO.txt',f'share/extension/{name}.control',f'share/extension/{name}--{v}.sql'}<=set(names),'metadata, control, or base SQL absent')
+  control,expected_sql,scripts=sql_payload(root,name,major,v)
+  missing=({'PACKAGE-INFO.json','PACKAGE-INFO.txt',control}|scripts)-set(names)
+  need(not missing,'metadata, control, or required SQL absent: '+', '.join(sorted(missing)))
+  versions=re.findall(r"(?m)^\s*default_version\s*=\s*'([^']+)'",pkgzip.read(control).decode('utf-8'))
+  need(versions==[expected_sql],'ZIP control default_version differs from recipe')
   need(not any('central-signed-main-intent' in n or n.endswith('.sigstore.json') for n in names),'not an unsigned private archive')
   need(all(H(pkgzip.read(p))==q['sha256'] for p,q in r['notices'].items()),'exact ZIP notice path/sha differs')
   pi=json.loads(pkgzip.read('PACKAGE-INFO.json'))
