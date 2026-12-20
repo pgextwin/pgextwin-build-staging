@@ -1,10 +1,10 @@
-name: Private Windows packaging rehearsal
-run-name: "Private packaging rehearsal / ${{ inputs.extension }}"
+name: Private representative Windows rehearsal
+run-name: "Private representative rehearsal / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: One-off private pilot extension (only vector)
+        description: One approved extension - index_advisor, pg_repack or timescaledb
         required: true
         type: string
       expected_commit:
@@ -36,8 +36,8 @@ jobs:
         shell: bash
         run: |
           set -eu
-          [[ "$ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" && "$NAME" == vector ]]
+          [[ "$ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REF" == refs/heads/rehearsal/representative-windows-v1 && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$NAME" =~ ^(index_advisor|pg_repack|timescaledb)$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -48,22 +48,19 @@ jobs:
         env:
           NAME: ${{ inputs.extension }}
         run: |
-          if ($env:NAME -cne 'vector') { throw 'Only the approved one-extension pilot is permitted' }
-          $p = "extensions/$env:NAME/extension.json"
-          $d = Get-Content -Raw -LiteralPath $p | ConvertFrom-Json
-          if ($d.name -cne $env:NAME -or -not $d.license.verifyAgainstUpstream) { throw "Unreviewed declaration." }
-          if ($d.upstream.repository -cne 'pgvector/pgvector' -or $d.upstream.ref -cne 'v1.0.0' -or $d.upstream.version -cne '1.0.0' -or $d.upstream.commit -cne '5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc') { throw 'Unexpected pilot recipe or upstream pin' }
-          if (($d.postgresql.majors -join ',') -cne '15,16,17,18,19') { throw 'Expected PG15–19' }
-          & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath $p -PostgreSqlConfigPath metadata/postgresql.json
-          $line = @(Get-Content -LiteralPath $env:GITHUB_OUTPUT | Where-Object { $_.StartsWith('matrix=') })
-          if ($line.Count -ne 1) { throw 'Expected exactly one matrix plan' }
-          $rows = @((ConvertFrom-Json -InputObject ($line[0].Substring(7))).include)
-          if ($rows.Count -ne 5 -or (($rows.major | Sort-Object) -join ',') -cne '15,16,17,18,19' -or @($rows | Where-Object { ($_.upstreamCommit -cne $d.upstream.commit) -or ($_.upstreamVersion -cne $d.upstream.version) }).Count -ne 0) { throw 'Pilot matrix changed; no Windows jobs authorized' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'representative-plan.env'
+          $actual = $env:GITHUB_OUTPUT
+          try {
+            $env:GITHUB_OUTPUT = $tmp
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
+          } finally { $env:GITHUB_OUTPUT = $actual }
+          python scripts/representative-pilot.py plan --root . --extension $env:NAME --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'Matrix does not match the frozen representative declaration' }
   windows:
     name: Windows PG${{ matrix.major }}
     needs: plan
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: ${{ matrix.rehearsalTimeoutMinutes }}
     permissions:
       contents: read
     strategy:
@@ -133,13 +130,14 @@ jobs:
           python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
           if ($LASTEXITCODE) {throw 'SBOM validation failed'}
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Bound the private pilot artifact
+      - name: Inspect private ZIP paths, exact notices, binary scope and size cap
         shell: pwsh
+        env:
+          NAME: ${{ needs.plan.outputs.extension_name }}
+          PG: ${{ matrix.major }}
         run: |
-          $members = @(Get-ChildItem -File dist/*.zip,dist/*.spdx.json,dist/SHA256SUMS.txt)
-          if ($members.Count -ne 3) { throw 'Expected exactly ZIP, SPDX and checksums' }
-          $total = ($members | Measure-Object -Property Length -Sum).Sum
-          if ($total -gt 5MB) { throw 'The pilot upload cap is 5 MiB; no artifact uploaded' }
+          python scripts/representative-pilot.py package --root . --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Private representative ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rehearsal-${{ needs.plan.outputs.extension_name }}-pg${{ matrix.major }}-a${{ github.run_attempt }}
