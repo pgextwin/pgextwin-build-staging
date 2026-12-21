@@ -33,8 +33,22 @@ try {
  $lua=Join-Path $work 'lua'
  Run-Native $py @($script,'extract-lua','--archive',$tgz,'--output',$lua,'--pins',$conf,'--notice',$notice)
  Write-Host 'ORIGINAL_LUA_SOURCE_AND_LICENSE_OK version=5.4.9'
+ # prepare-inputs.py flattens lua-5.4.9/src into this exact directory.
+ $luaInclude=(Resolve-Path -LiteralPath $lua -ErrorAction Stop).ProviderPath
+ foreach ($header in @('lua.h','lauxlib.h','lualib.h','luaconf.h')) {
+   $headerPath=Join-Path $luaInclude $header
+   if (-not (Test-Path -LiteralPath $headerPath -PathType Leaf) -or
+       (Get-FileHash -LiteralPath $headerPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne
+         $spec.lua.filesSHA256.PSObject.Properties[$header].Value) {
+     throw "Pinned Lua header is missing or mismatched: $header"
+   }
+ }
+ # Construct each native /I token before forming the argument list. PowerShell's
+ # comma binds more tightly than +, so @('/I'+$lua,'/I'+$work) is not two tokens.
+ $luaIncludeArg="/I$luaInclude"
+ $generatedIncludeArg="/I$work"
  $common=@('/nologo','/O2','/MD','/TC','/std:c17','/D_CRT_SECURE_NO_WARNINGS')
- $luaflags=$common+@('/I'+$lua,'/DLUA_COMPAT_5_3')
+ $luaflags=$common+@($luaIncludeArg,'/DLUA_COMPAT_5_3')
  $lo=@(foreach($q in $spec.lua.sources) {
    $o=Join-Path $work ('lua-'+[IO.Path]::GetFileNameWithoutExtension($q)+'.obj')
    Run-Native cl.exe ($luaflags+@('/c',(Join-Path $lua $q),"/Fo$o"))
@@ -64,7 +78,12 @@ try {
  if ($LASTEXITCODE -or [string]::IsNullOrWhiteSpace($data)) {throw 'Upstream errcodes generation failed'}
  [IO.File]::WriteAllText($er,$data+"`n",[Text.UTF8Encoding]::new($false))
  $incs=@('include/server/port/win32_msvc','include/server/port/win32','include/server','include/internal','include') | ForEach-Object{'/I'+(Join-Path $PgRoot $_)}
- $flags=$common+@('/DWIN32','/DWIN32_NO_STATUS','/D__WINDOWS__','/DLUA_COMPAT_5_3')+@($incs)+@('/I'+$lua,'/I'+$work)
+ $flags=$common+@('/DWIN32','/DWIN32_NO_STATUS','/D__WINDOWS__','/DLUA_COMPAT_5_3')+@($incs)+@($luaIncludeArg,$generatedIncludeArg)
+ if ($luaflags -cnotcontains $luaIncludeArg -or $luaflags -cnotcontains '/DLUA_COMPAT_5_3' -or
+     $flags -cnotcontains $luaIncludeArg -or $flags -cnotcontains $generatedIncludeArg) {
+   throw 'Lua or generated-header include arguments were not distinct native tokens'
+ }
+ Write-Host 'PL_LUA_LOCKED_INCLUDE_ARGS_OK version=5.4.9 verifiedHeaders=4'
  $objects=@(foreach($q in $sources) {
    $o=Join-Path $work ('pllua-'+[IO.Path]::GetFileNameWithoutExtension($q)+'.obj')
    Run-Native cl.exe ($flags+@('/c',$q,"/Fo$o"))
