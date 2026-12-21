@@ -1,0 +1,46 @@
+{
+  "contractVersion": 2,
+  "extension": "pg_stat_kcache",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "shared",
+    "backgroundWorker": false,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "shared",
+    "backgroundWorker": false,
+    "settings": [
+      {
+        "name": "shared_preload_libraries",
+        "value": "pg_stat_statements,pg_stat_kcache"
+      },
+      {
+        "name": "compute_query_id",
+        "value": "on"
+      }
+    ]
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-applicable",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-applicable",
+    "upgrade": "not-covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "windows-cpu-only-positive",
+      "description": "Disposable standard Windows PostgreSQL on loopback, with stock pg_stat_statements and upstream pg_stat_kcache; non-elevated postmaster, positive CPU matched by query ID; execution and planning reads/writes absent as NULL, not measured zeros.",
+      "evidence": [
+        "sql-result"
+      ]
+    }
+  ]
+}
