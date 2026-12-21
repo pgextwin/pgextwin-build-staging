@@ -210,7 +210,28 @@ try {
 
 
     $incs=@('include/server/port/win32_msvc','include/server/port/win32','include/server','include/internal','include') | ForEach-Object {'/I'+(Join-Path $PgRoot $_)}
-    $flags=@('/nologo','/O2','/MD','/TC','/DWIN32','/DWIN32_NO_STATUS','/D_CRT_SECURE_NO_WARNINGS') + @($incs) + @('/I'+(Join-Path $cpy 'include'),'/I'+(Join-Path $cpy 'lib/pgut'))
+    # Form complete native tokens before comma-separated array construction.
+    # PowerShell evaluates commas before + inside the old array expression.
+    $sourceInclude=(Resolve-Path -LiteralPath (Join-Path $cpy 'include') -ErrorAction Stop).ProviderPath
+    $pgutInclude=(Resolve-Path -LiteralPath (Join-Path $cpy 'lib/pgut') -ErrorAction Stop).ProviderPath
+    $entryHeader=Join-Path $sourceInclude 'pg_bulkload.h'
+    if (-not (Test-Path -LiteralPath $entryHeader -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $entryHeader -Algorithm SHA256).Hash.ToLowerInvariant() -cne
+          '3a1b549bf28eadd63e0b9fdf326a14432f4993a5e56fcdce30f61a9e3fe43956') {
+        throw 'Missing or mismatched pinned pg_bulkload.h in the copied source'
+    }
+    $pgutHeader=Join-Path $pgutInclude 'pgut-be.h'
+    if (-not (Test-Path -LiteralPath $pgutHeader -PathType Leaf) -or
+        (Get-FileHash -LiteralPath $pgutHeader -Algorithm SHA256).Hash.ToLowerInvariant() -cne $spec.legacyHeaderPatchedSHA256) {
+        throw 'Missing or mismatched reviewed pgut-be.h in the copied source'
+    }
+    $sourceIncludeArg="/I$sourceInclude"
+    $pgutIncludeArg="/I$pgutInclude"
+    $flags=@('/nologo','/O2','/MD','/TC','/DWIN32','/DWIN32_NO_STATUS','/D_CRT_SECURE_NO_WARNINGS') + @($incs) + @($sourceIncludeArg,$pgutIncludeArg)
+    if ($flags -cnotcontains $sourceIncludeArg -or $flags -cnotcontains $pgutIncludeArg) {
+        throw 'pg_bulkload source includes were not distinct native compiler arguments'
+    }
+    Write-Host 'PG_BULKLOAD_LOCKED_INCLUDE_ARGS_OK headers=2 sourceRoots=2'
     function Build-Units($paths,[string]$unit,[string[]]$extra) {
         foreach($p in $paths){
           $obj=Join-Path $workDir ($unit+'-'+$p.Replace('/','-')+'.obj')
