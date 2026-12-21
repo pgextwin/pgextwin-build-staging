@@ -1,14 +1,14 @@
-name: Private F09 native rehearsals
-run-name: "Private F09 native / ${{ inputs.extension }}"
+name: Public F09 staging rehearsals
+run-name: "Public F09 staging / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Ordered: rum, then pg_qualstats"
+        description: "Only pg_qualstats; RUM has already run"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the bounded F09 candidate
+        description: Audited commit of the Public F09 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: dac48ffdb954c32a601c0777f11d7f77aea6dfa68a5ba5afffbc2d66d6fb0d77
+  FIXED_MANIFEST_SHA256: 76e0cf6615404d5d78511bb2e28ba3ae65e342ffdf79263f6b72e52f21cdc168
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -35,31 +35,32 @@ jobs:
       version: ${{ steps.matrix.outputs.version }}
       windows_timeout: ${{ steps.matrix.outputs.windows_timeout }}
     steps:
-      - name: Require private audited F09 ref and actor before checkout
+      - name: Require Public staging F09 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
+          VISIBILITY: ${{ github.event.repository.visibility }}
           EXT: ${{ inputs.extension }}
           EXPECTED: ${{ inputs.expected_commit }}
           TRIGGERING_OWNER: ${{ github.triggering_actor }}
         shell: bash
         run: |
           set -eu
-          [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f09-native-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(rum|pg_qualstats)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f09-public-pg-qualstats-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^pg_qualstats$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact PG15-19 slots and verify fresh budget readback before Windows
+      - name: Resolve exact PG15-19 slots and verify Public standard-runner readback before Windows
         id: matrix
         shell: pwsh
         env:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
           NAME: ${{ inputs.extension }}
         run: |
-          python scripts/f09-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
+          python scripts/f09-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
           if ($LASTEXITCODE) { throw 'F09 input hashes differ' }
           $tmp = Join-Path $env:RUNNER_TEMP 'f09-matrix.env'
           $actual = $env:GITHUB_OUTPUT
@@ -67,8 +68,8 @@ jobs:
             $env:GITHUB_OUTPUT = $tmp
             & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/f09-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'F09 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f09-public.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'F09 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
@@ -84,7 +85,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -116,7 +117,7 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f09-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          python scripts/f09-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
           if ($LASTEXITCODE) { throw 'F09 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
@@ -146,16 +147,16 @@ jobs:
           python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SBOM validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect exact private native ZIP, AMD64 DLL, source SQL, notices and size cap
+      - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, source SQL, notices and size cap
         shell: pwsh
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/f09-native.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Private F09 ZIP inspection failed' }
+          python scripts/f09-public.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Public staging F09 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f09-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f09-public-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
