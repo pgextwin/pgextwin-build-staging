@@ -1,5 +1,5 @@
-name: Public ip4r 2.4.3 Windows rehearsal
-run-name: "Public unsigned ip4r 2.4.3 Windows rehearsal"
+name: Public q3c 2.0.6 Windows rehearsal
+run-name: "Public unsigned q3c 2.0.6 Windows rehearsal"
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ on:
         required: true
 permissions: {}
 env:
-  IP4R_MANIFEST_SHA256: 135b775135e242aad53adf7158b7c5fe427139648ab9d3318e6ced2854bd9386
+  Q3C_MANIFEST_SHA256: 794fcb345d3a6b528f2688f3d5f93eae9167f4812801e91d8226ad5aa7b400b0
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -26,7 +26,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Require exact Public ip4r rehearsal event
+      - name: Require exact Public q3c rehearsal event
         shell: bash
         env:
           EXPECTED: ${{ inputs.expected_commit }}
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -eu
           [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/ip4r-2.4.3-windows-v3 ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/q3c-2.0.6-windows-v1 ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -52,15 +52,15 @@ jobs:
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Current official PG17.12-4 route unconfirmed' }
           $o = $env:GITHUB_OUTPUT
-          $m = Join-Path $env:RUNNER_TEMP 'ip4r-matrix.txt'
+          $m = Join-Path $env:RUNNER_TEMP 'q3c-matrix.txt'
           try {
             $env:GITHUB_OUTPUT=$m
-            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/ip4r/extension.json -PostgreSqlConfigPath metadata/postgresql.json
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/q3c/extension.json -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT=$o }
-          python scripts/ip4r-rehearsal.py plan --manifest-sha $env:IP4R_MANIFEST_SHA256 --resolved $m --output $o
-          if ($LASTEXITCODE) { throw 'ip4r plan is not the exact Public scope' }
+          python scripts/q3c-rehearsal.py plan --manifest-sha $env:Q3C_MANIFEST_SHA256 --resolved $m --output $o
+          if ($LASTEXITCODE) { throw 'q3c plan is not the exact Public scope' }
   windows:
-    name: Windows ip4r PG${{ matrix.major }}
+    name: Windows q3c PG${{ matrix.major }}
     needs: plan
     if: ${{ needs.plan.result == 'success' }}
     runs-on: windows-latest
@@ -79,7 +79,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Fetch and validate exact official ip4r source and notices
+      - name: Fetch and validate exact official q3c source and notices
         shell: pwsh
         env:
           GIT_TERMINAL_PROMPT: '0'
@@ -95,45 +95,45 @@ jobs:
           if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') { throw 'not a standard GitHub-hosted Windows x64 runner' }
           git init upstream
           if ($LASTEXITCODE) { throw 'Could not initialize clean source checkout' }
-          git -C upstream -c credential.helper= fetch --depth=1 https://github.com/RhodiumToad/ip4r.git 261341b1a4119226d22c2758f38bf63ac9e3a446
-          if ($LASTEXITCODE) { throw 'Pinned official ip4r fetch failed' }
+          git -C upstream -c credential.helper= fetch --depth=1 https://github.com/segasai/q3c.git 36a237667878cb8e8ece5fe98cc0d703cb056a28
+          if ($LASTEXITCODE) { throw 'Pinned official q3c fetch failed' }
           git -C upstream checkout --detach FETCH_HEAD
           if ($LASTEXITCODE) { throw 'Pinned source checkout failed' }
-          python scripts/ip4r-rehearsal.py inputs --manifest-sha $env:IP4R_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'ip4r source/notice/packaging input mismatch; stop before PostgreSQL installation' }
+          python scripts/q3c-rehearsal.py inputs --manifest-sha $env:Q3C_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'q3c source/notice/packaging input mismatch; stop before PostgreSQL installation' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         run: |
           $m = ConvertFrom-Json $env:ROW
           & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: MSVC build, functional GiST regression and exact packaging
+      - name: MSVC build, spherical/index regression with GPL corresponding source and exact packaging
         shell: pwsh
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
           if ($LASTEXITCODE) { throw 'jsonschema install failed' }
-          $d='extensions/ip4r'
+          $d='extensions/q3c'
           $m=ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) { throw 'ip4r test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName ip4r -UpstreamRepository RhodiumToad/ip4r -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+          if ($LASTEXITCODE) { throw 'q3c test contract failed' }
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName q3c -UpstreamRepository segasai/q3c -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
       - name: Generate and validate SPDX for this precise ZIP
         shell: pwsh
         run: |
           & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName ip4r -ExtensionVersion 2.4.3
+          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName q3c -ExtensionVersion 2.0.6
           $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
           if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension ip4r --expected-version 2.4.3 --expected-tool-version 1.54.1
+          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension q3c --expected-version 2.0.6 --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SPDX validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect unsigned ip4r ZIP, PE imports, original notices and size
+      - name: Inspect unsigned q3c ZIP, PE imports, original notices and size
         shell: pwsh
         run: |
-          python scripts/ip4r-rehearsal.py package --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'ip4r ZIP inspection failed; artifact not uploaded' }
+          python scripts/q3c-rehearsal.py package --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'q3c ZIP inspection failed; artifact not uploaded' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rehearsal-ip4r-2.4.3-pg${{ matrix.major }}-a1
+          name: rehearsal-q3c-2.0.6-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
