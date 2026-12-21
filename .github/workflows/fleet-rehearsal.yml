@@ -1,4 +1,4 @@
-name: Public q3c 2.0.6 Windows rehearsal
+name: Public q3c 2.0.6 Windows rehearsal v2
 run-name: "Public unsigned q3c 2.0.6 Windows rehearsal"
 on:
   workflow_dispatch:
@@ -13,7 +13,14 @@ on:
         required: true
 permissions: {}
 env:
-  Q3C_MANIFEST_SHA256: 794fcb345d3a6b528f2688f3d5f93eae9167f4812801e91d8226ad5aa7b400b0
+  GIT_CONFIG_COUNT: '3'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+  GIT_CONFIG_KEY_1: core.eol
+  GIT_CONFIG_VALUE_1: lf
+  GIT_CONFIG_KEY_2: core.symlinks
+  GIT_CONFIG_VALUE_2: 'false'
+  Q3C_MANIFEST_SHA256: 919313919563f8f69ddcee9a98874a3d2de6f0f4f616927676c9c0730c195a99
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -36,7 +43,7 @@ jobs:
         run: |
           set -eu
           [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/q3c-2.0.6-windows-v1 ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/q3c-2.0.6-windows-v2 ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -79,17 +86,16 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Verify literal Q3C recipe checkout before upstream fetch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python scripts/q3c-rehearsal.py inputs --manifest-sha $env:Q3C_MANIFEST_SHA256 --require-pinned-checkout
+          if ($LASTEXITCODE) { throw 'Q3C packaging worktree differs from fixed repository bytes' }
       - name: Fetch and validate exact official q3c source and notices
         shell: pwsh
         env:
           GIT_TERMINAL_PROMPT: '0'
-          GIT_CONFIG_COUNT: '3'
-          GIT_CONFIG_KEY_0: core.autocrlf
-          GIT_CONFIG_VALUE_0: 'false'
-          GIT_CONFIG_KEY_1: core.eol
-          GIT_CONFIG_VALUE_1: lf
-          GIT_CONFIG_KEY_2: core.symlinks
-          GIT_CONFIG_VALUE_2: 'false'
         run: |
           $ErrorActionPreference='Stop'
           if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') { throw 'not a standard GitHub-hosted Windows x64 runner' }
@@ -99,7 +105,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Pinned official q3c fetch failed' }
           git -C upstream checkout --detach FETCH_HEAD
           if ($LASTEXITCODE) { throw 'Pinned source checkout failed' }
-          python scripts/q3c-rehearsal.py inputs --manifest-sha $env:Q3C_MANIFEST_SHA256 --upstream upstream
+          python scripts/q3c-rehearsal.py inputs --manifest-sha $env:Q3C_MANIFEST_SHA256 --require-pinned-checkout --upstream upstream
           if ($LASTEXITCODE) { throw 'q3c source/notice/packaging input mismatch; stop before PostgreSQL installation' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh

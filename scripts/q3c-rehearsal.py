@@ -3,7 +3,7 @@
 import argparse,base64,datetime as dt,hashlib,json,os,re,stat,struct,subprocess,sys,zipfile
 from pathlib import Path,PurePosixPath
 REPO='pgextwin/pgextwin-build-staging'; RID=1504524330; ACTOR='ShutenOishi'
-REF='refs/heads/rehearsal/q3c-2.0.6-windows-v1'; WF='.github/workflows/fleet-rehearsal.yml'
+REF='refs/heads/rehearsal/q3c-2.0.6-windows-v2'; WF='.github/workflows/fleet-rehearsal.yml'
 MAN='metadata/q3c-rehearsal.json'; TARGET='q3c'; UP={'repository':'segasai/q3c','ref':'v2.0.6','version':'2.0.6','commit':'36a237667878cb8e8ece5fe98cc0d703cb056a28'}
 TREE='04c027b97ee3b8e127907435ed712f69b486401c'; SQLVER='2.0.6'; MAJORS=(15,16,17,18,19)
 CAP=8*1024**2; POLICY='PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE'; AGE=900
@@ -28,12 +28,13 @@ def safe_file(r,n):
  return r
 def declared(r,pin=None):
  b=(r/MAN).read_bytes()
- if pin:need(H(b)==pin,'different cohort manifest')
+ if pin:need(H(b)==pin,f'different cohort manifest: {MAN} expected {pin}, got {H(b)}')
  m=json.loads(b,object_pairs_hook=strict)
  need(m['schema']=='pgextwin.q3c-rehearsal/v1' and m['upstream']==UP and m['upstreamTree']==TREE
   and tuple(m['majors'])==MAJORS and m['sqlVersion']==SQLVER and m['releaseAuthorized'] is False
   and m['ref']==REF and m['repositoryId']==RID and m['capBytes']==CAP,'wrong fixed cohort declaration')
- for n,h in m['packagingSHA256'].items():need(H(safe_file(r,n).read_bytes())==h,'packaging SHA differs: '+n)
+ for n,h in m['packagingSHA256'].items():
+  actual=H(safe_file(r,n).read_bytes());need(actual==h,f'packaging SHA differs: {n} expected {h}, got {actual}')
  d=read(r/'extensions/q3c/extension.json')
  need(d['upstream']==UP and tuple(d['postgresql']['majors'])==MAJORS and d['packaging']['sqlVersion']==SQLVER and
   d['license']['verifyAgainstUpstream'] is True,'q3c recipe identity differs')
@@ -51,6 +52,16 @@ def source(root,m):
   names.append(n.decode('utf-8'))
  need(set(names)==set(m['upstreamFilesSHA256']) and len(names)==len(set(names)),'upstream exact file set changed')
  for n,h in m['upstreamFilesSHA256'].items():need(H(safe_file(root,n).read_bytes())==h,'upstream original bytes differ: '+n)
+def verify_pinned_checkout(r,m):
+ # Git blob identities do not depend on Windows platform transformations.
+ # Compare every committed byte relevant to build, install and proof.
+ roster=sorted(set(m['packagingSHA256'])|{'.gitattributes',MAN,WF})
+ for n in roster:
+  b=git(r,'cat-file','blob','HEAD:'+n)
+  got=H(safe_file(r,n).read_bytes())
+  need(H(b)==got,f'checkout bytes differ: {n}; expected {H(b)}, got {got}')
+ print('Q3C_LITERAL_CHECKOUT_OK paths='+str(len(roster)))
+
 def hashish(x):return isinstance(x,str) and bool(re.fullmatch('[a-f0-9]{64}',x)) and x!='0'*64
 def readback(r,q,expected=None):
  head=info(r,'rev-parse','HEAD')
@@ -167,7 +178,8 @@ def main():
  for n in ('inputs','capsule','plan','package'):
   q=sub.add_parser(n)
   if n in ('inputs','plan'):q.add_argument('--manifest-sha',required=True)
-  if n=='inputs':q.add_argument('--upstream',type=Path)
+  if n=='inputs':
+   q.add_argument('--upstream',type=Path);q.add_argument('--require-pinned-checkout',action='store_true')
   if n=='capsule':
    q.add_argument('--receipt',type=Path,required=True);q.add_argument('--evidence',type=Path,required=True)
   if n=='plan':
@@ -176,6 +188,7 @@ def main():
  x=a.parse_args(); root=x.root.resolve();e=os.environ
  if x.op=='inputs':
   m,_=declared(root,x.manifest_sha)
+  if x.require_pinned_checkout:verify_pinned_checkout(root,m)
   if x.upstream:source(x.upstream,m)
   print('Q3C_PINNED_INPUTS_OK')
  elif x.op=='capsule':
