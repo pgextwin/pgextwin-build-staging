@@ -145,6 +145,34 @@ try {
         throw 'Unexpected patched pgut-ipc header bytes'
     }
     Write-Host 'PG_BULKLOAD_MSVC_IOVEC_OWNER_OK source=postgresql-port'
+
+    # Eliminate directives inside every remaining parenthesized call/declarator
+    # or control condition regardless of how an SDK implements that name.
+    $callsPatch=Join-Path $PSScriptRoot 'patches/msvc-call-conditional-directives.patch'
+    $callsReceipt=Join-Path $PSScriptRoot 'patches/msvc-call-conditional-directives.json'
+    if ((Get-FileHash -LiteralPath $callsPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '68174427957195770bca54258a864b3ed240b9acfb1ff747407285f0d8544ca9' -or
+        (Get-FileHash -LiteralPath $callsReceipt -Algorithm SHA256).Hash.ToLowerInvariant() -cne '5eab7c54963754756a1ce7f0decde93e36297043a306570e2f114582be1a05bd') {
+        throw 'Unexpected pg_bulkload conditional portability patch or input pins'
+    }
+    $calls=Get-Content -Raw -LiteralPath $callsReceipt | ConvertFrom-Json
+    if ($calls.files.Count -ne 9 -or $calls.sites -ne 23) {
+        throw 'Wrong pg_bulkload conditional portability patch scope'
+    }
+    foreach ($fixedSource in $calls.files) {
+        $f=Join-Path $cpy $fixedSource.path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixedSource.original) {
+            throw ('Wrong v5 source for conditional portability: '+$fixedSource.path)
+        }
+    }
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--check','--',$callsPatch) -Description 'Check exact pg_bulkload call conditional patch'
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--',$callsPatch) -Description 'Apply exact pg_bulkload call conditional patch'
+    foreach ($fixedSource in $calls.files) {
+        $f=Join-Path $cpy $fixedSource.path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixedSource.fixed) {
+            throw ('Wrong patched call source: '+$fixedSource.path)
+        }
+    }
+    Write-Host 'PG_BULKLOAD_MSVC_CALL_DIRECTIVES_OK files=9 sites=23'
     # Always shallow-clone official PostgreSQL source at the exact installed minor tag
     # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
     $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
