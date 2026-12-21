@@ -1,14 +1,14 @@
-name: Public F13 staging rehearsals
-run-name: "Public F13 staging / ${{ inputs.extension }}"
+name: Public F14 staging rehearsals
+run-name: "Public F14 staging / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Only the pinned cohort: reviewed-19"
+        description: "Only the pinned cohort: dependencies-20"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the Public F13 candidate
+        description: Audited commit of the Public F14 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: ad45886d7c95a33667124a9e3cb1fe6028cb4ef65bbeb6cb9a007a5e93c74b65
+  FIXED_MANIFEST_SHA256: 5633def75988feb817448390a06d88e370a5779c9c59b65942db5a95c6a2a30b
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -30,7 +30,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - name: Require Public staging F13 ref and actor before checkout
+      - name: Require Public staging F14 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -42,13 +42,13 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f13-public-reviewed-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == reviewed-19 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f14-public-dependencies-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == dependencies-20 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact 19 reviewed slots and verify Public standard-runner readback before Windows
+      - name: Resolve exact 20 dependency-reviewed slots and verify Public standard-runner readback before Windows
         id: matrix
         shell: pwsh
         env:
@@ -57,16 +57,16 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
           [void][IO.Directory]::CreateDirectory($dir)
           $actual = $env:GITHUB_OUTPUT
-          foreach ($n in @('orafce','vector','pg_show_plans','plpgsql_check')) {
-            python scripts/f13-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
-            if ($LASTEXITCODE) { throw 'F13 input hashes differ' }
+          foreach ($n in @('h3','roaringbitmap','http','odbc_fdw')) {
+            python scripts/f14-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
+            if ($LASTEXITCODE) { throw 'F14 input hashes differ' }
             try {
               $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
               & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
             } finally { $env:GITHUB_OUTPUT = $actual }
           }
-          python scripts/f13-public.py plan --extension orafce --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
-          if ($LASTEXITCODE) { throw 'F13 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f14-public.py plan --extension h3 --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
+          if ($LASTEXITCODE) { throw 'F14 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
@@ -115,8 +115,8 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f13-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
-          if ($LASTEXITCODE) { throw 'F13 packaging or upstream input hashes differ' }
+          python scripts/f14-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
+          if ($LASTEXITCODE) { throw 'F14 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -145,14 +145,14 @@ jobs:
           python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SBOM validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, source SQL, notices and size cap
+      - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, PE imports, source SQL, notices and size cap
         shell: pwsh
         run: |
-          python scripts/f13-public.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Public staging F13 ZIP inspection failed' }
+          python scripts/f14-public.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Public staging F14 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f13-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
+          name: f14-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
