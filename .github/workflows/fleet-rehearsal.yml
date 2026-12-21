@@ -1,14 +1,14 @@
-name: Private F02 bounded rehearsals
-run-name: "Private F02 bounded / ${{ inputs.extension }}"
+name: Private F03 bounded rehearsals
+run-name: "Private F03 bounded / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "One target in order: pg_track_settings, pgbouncer_fdw, pgfaceting (pgfr_analyze held)"
+        description: "One target in order: pgmq, pgtap (pgfr_record held)"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the bounded F02 candidate
+        description: Audited commit of the bounded F03 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 43f7d56bf8e6a35b26b1fb949a31931dcc807d536936b50ddc53b81a419fae3f
+  FIXED_MANIFEST_SHA256: 4ddaee5ae2ef9e1adf38b0a847e9f26fb7024b1da3f8a9a1a6680f9713b14b66
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -34,7 +34,7 @@ jobs:
       upstream_commit: ${{ steps.matrix.outputs.upstream_commit }}
       version: ${{ steps.matrix.outputs.version }}
     steps:
-      - name: Require private audited F02 ref and actor before checkout
+      - name: Require private audited F03 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -45,8 +45,8 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f02-bounded-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pg_track_settings|pgbouncer_fdw|pgfaceting)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f03-bounded-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pgmq|pgtap)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -58,16 +58,16 @@ jobs:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
           NAME: ${{ inputs.extension }}
         run: |
-          python scripts/f02-bounded.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'F02 input hashes differ' }
-          $tmp = Join-Path $env:RUNNER_TEMP 'f02-matrix.env'
+          python scripts/f03-bounded.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
+          if ($LASTEXITCODE) { throw 'F03 input hashes differ' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'f03-matrix.env'
           $actual = $env:GITHUB_OUTPUT
           try {
             $env:GITHUB_OUTPUT = $tmp
             & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/f02-bounded.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'F02 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f03-bounded.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'F03 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
   windows:
     env:
       NAME: ${{ needs.plan.outputs.extension }}
@@ -103,8 +103,8 @@ jobs:
       - name: Verify packaging bytes, upstream source, and notice before PG installation
         shell: pwsh
         run: |
-          python scripts/f02-bounded.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'F02 packaging or upstream input hashes differ' }
+          python scripts/f03-bounded.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'F03 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -138,11 +138,11 @@ jobs:
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/f02-bounded.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Private F02 ZIP inspection failed' }
+          python scripts/f03-bounded.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Private F03 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f02-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f03-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
