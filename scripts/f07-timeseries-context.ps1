@@ -3,7 +3,7 @@ function Get-F07Contexts {
     [ordered]@{
         RUNNER_OS = 'Windows'
         GITHUB_REPOSITORY = 'pgextwin/pgextwin-build-staging'
-        GITHUB_REF = 'refs/heads/rehearsal/f07-timeseries-v1'
+        GITHUB_REF = 'refs/heads/rehearsal/f07-timeseries-v2'
         GITHUB_RUN_ATTEMPT = '1'
         GITHUB_EVENT_NAME = 'workflow_dispatch'
     }

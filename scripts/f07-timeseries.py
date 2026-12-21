@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Bounded timeseries candidate: approval metadata, exact matrix, product and witness verification.
-import argparse,base64,datetime as dt,hashlib,importlib.util,json,os,re,subprocess,sys,zipfile
+import argparse,base64,datetime as dt,hashlib,importlib.util,json,os,re,stat,subprocess,sys,zipfile
 from decimal import Decimal as Dec
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
@@ -32,9 +32,50 @@ def declaration(root,target,sha=None):
   'wrong F07 extension or installer inputs')
  for k,v in {**m['sharedPackagingFilesSHA256'],**d['packagingFilesSHA256']}.items():raw(root,k,v)
  return m,d
+README_LINK_PATH='README.md'
+README_TARGET='doc/timeseries.md'
+README_LINK_BLOB='94745576ed6f58603e6d25092e66d6faf915fa4d'
+README_TARGET_BLOB='bea920fe514c7cbaa907af39b807064b44d8224f'
+def git_raw(root,*args):return subprocess.check_output(['git','-C',str(root),*args],timeout=15)
+def worktree_plain(root,key):
+ # Do not follow any unexpected symlink/reparse point or leave the pinned root.
+ p=Path(key);need(not p.is_absolute() and '..' not in p.parts and bool(p.parts),'invalid tracked upstream file path')
+ q=root
+ for i,part in enumerate(p.parts):
+  q=q/part; info=q.lstat()
+  regular=stat.S_ISREG(info.st_mode) if i==len(p.parts)-1 else stat.S_ISDIR(info.st_mode)
+  need(regular and not (getattr(info,'st_file_attributes',0) & getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',1024)),
+       'unapproved upstream link or reparse path: '+key)
+ need(q.resolve(strict=True)==q,'upstream path resolves elsewhere: '+key)
+ return q
+def native_link_text_matches(value,*,windows):
+ return value==README_TARGET or (windows and value==r'doc\timeseries.md')
+def verify_source(d,up):
+ root=up.resolve(strict=True)
+ need(Path(git(root,'rev-parse','--show-toplevel')).resolve(strict=True)==root and git(root,'rev-parse','HEAD')==d['upstream']['commit'],
+     'wrong checked-out upstream root or pinned commit')
+ a=d['upstreamLinks']; row=a.get(README_LINK_PATH)
+ need(set(a)=={README_LINK_PATH} and row=={'path':README_TARGET,'gitBlob':README_LINK_BLOB,'targetBlob':README_TARGET_BLOB,
+     'targetSHA256':d['upstreamFilesSHA256'][README_TARGET]},'unexpected configured public source symlink')
+ for name,mode,blob,kind in [(README_LINK_PATH,'120000',README_LINK_BLOB,'blob'),(README_TARGET,'100644',README_TARGET_BLOB,'blob')]:
+  need(git_raw(root,'ls-tree','-z','HEAD','--',name)==f'{mode} {kind} {blob}\t{name}\0'.encode('ascii') and
+       git_raw(root,'ls-files','-z','--stage','--',name)==f'{mode} {blob} 0\t{name}\0'.encode('ascii'),
+       'unexpected immutable Git mode, blob, or index: '+name)
+ need(git_raw(root,'cat-file','blob',README_LINK_BLOB)==README_TARGET.encode('ascii') and
+      H(git_raw(root,'cat-file','blob',README_TARGET_BLOB))==row['targetSHA256'],'unexpected immutable README link or target bytes')
+ link=root/README_LINK_PATH; info=link.lstat()
+ allowed_target=worktree_plain(root,README_TARGET)
+ if stat.S_ISLNK(info.st_mode):
+  need(native_link_text_matches(os.readlink(link),windows=os.name=='nt') and link.resolve(strict=True)==allowed_target,
+       'unexpected public source symlink target')
+ else:
+  need(worktree_plain(root,README_LINK_PATH).read_bytes()==README_TARGET.encode('ascii'),'unexpected public source symlink placeholder bytes')
+ for k,v in d['upstreamFilesSHA256'].items():
+  need(H(worktree_plain(root,k).read_bytes())==v,'source SHA mismatch: '+k)
+
 def preflight(root,target,r,doc,lock_sha,now,checkout=None,history=None):
  m,d=declaration(root,target);head=git(root,'rev-parse','HEAD');tree=git(root,'rev-parse','HEAD^{tree}')
- need(set(r)==set('schema repo repoId private scope checkedAt sourceSHA256 branch commit tree workflowSHA256 manifestSHA256 lockSHA256 hardStopApplies budgetUSD postedAddedBillUSD remainingIncludedUSD freeStorageBytes linuxWindowsAllowed windowsConcurrencyAvailable matchingRunCount activeOrQueuedRuns trustedSingleOperator actionPolicyVerified otherUnpostedReserveUSD prior'.split()),
+ need(set(r)==set('schema repo repoId private scope checkedAt sourceSHA256 branch commit tree workflowSHA256 manifestSHA256 lockSHA256 hardStopApplies budgetUSD postedAddedBillUSD remainingIncludedUSD freeStorageBytes linuxWindowsAllowed windowsConcurrencyAvailable matchingRunCount activeOrQueuedRuns trustedSingleOperator actionPolicyVerified otherUnpostedReserveUSD failedRunBillingState prior'.split()),
    'preflight key set mismatch')
  need((r['schema'],r['repo'],r['repoId'],r['private'],r['scope'],r['branch'],r['commit'],r['tree'],r['workflowSHA256'],r['manifestSHA256'],r['lockSHA256'])==('pgextwin.f07-readback/v1',
       REPO,REPO_ID,True,SCOPE,REF,head,tree,H((root/WF).read_bytes()),H((root/MAN).read_bytes()),lock_sha) and r['private'] is True and (checkout is None or checkout==head),
@@ -43,7 +84,11 @@ def preflight(root,target,r,doc,lock_sha,now,checkout=None,history=None):
  need(r['hardStopApplies'] is True and num(r['budgetUSD'])==0 and num(r['postedAddedBillUSD'])==0 and r['linuxWindowsAllowed'] is True and
   integer(r['windowsConcurrencyAvailable'],2,1000) and integer(r['activeOrQueuedRuns'],0,0) and integer(r['matchingRunCount'],0,0)
   and r['trustedSingleOperator'] is True and r['actionPolicyVerified'] is True,'budget/policy, duplicate or parallel Run not accepted')
+ need(lock_sha==m['recovery']['originalLockSHA256'],'must use the actual, previously verified dependency lock')
  reserve=num(r['otherUnpostedReserveUSD'])
+ failure=r['failedRunBillingState']
+ need(failure in ('POSTED_ZERO','PENDING_FULL_CAP'),'failed Run 50749546188 billing was not accounted for')
+ if failure=='PENDING_FULL_CAP':reserve+=num(m['recovery']['failedAttemptMaxIncludedUSD'])
  need(type(r['prior']) is dict and set(r['prior'])==set(m['previous']),'missing F06 proof receipts')
  for n,p in m['previous'].items():
   k=r['prior'][n]; keys={'run','attempt','head','originalsPassed','reportSHA256','billSettled','postedAddedBillUSD','windowsSeconds','linuxSeconds'}
@@ -128,13 +173,7 @@ def main():
  q=a.parse_args();root=q.root.resolve(); env=os.environ; now=dt.datetime.now(dt.timezone.utc)
  if q.op=='inputs':
   _,d=declaration(root,q.extension,q.manifest_sha)
-  if q.upstream:
-   need(git(q.upstream,'rev-parse','HEAD')==d['upstream']['commit'],'wrong checked-out upstream')
-   for k,v in d['upstreamFilesSHA256'].items():
-    need(not (q.upstream/k).is_symlink(),'unapproved source link: '+k);raw(q.upstream,k,v)
-   for k,v in d['upstreamLinks'].items():
-    q0=q.upstream/k;got=os.readlink(q0) if q0.is_symlink() else q0.read_bytes().decode('ascii')
-    need(k=='README.md' and got==v=='doc/timeseries.md','unexpected public source symlink')
+  if q.upstream:verify_source(d,q.upstream)
   print('F07_INPUTS_OK');return
  if q.op=='package':print(json.dumps(package(root,q.extension,q.major,q.dist,env),sort_keys=True));return
  if q.op=='capsule':

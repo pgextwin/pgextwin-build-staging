@@ -6,7 +6,7 @@ HERE=Path(__file__).resolve().parent
 SCOPE='PRIVATE_UNSIGNED_NOT_FOR_RELEASE'
 SCHEMA='pgextwin.f07-timeseries-dependency-lock/v1'
 REPO='pgextwin/pgextwin-build-staging'; ID=1504524330
-REF='refs/heads/rehearsal/f07-timeseries-v1'; PG=(15,16,17,18)
+REF='refs/heads/rehearsal/f07-timeseries-v2'; PG=(15,16,17,18)
 NAMES=('pg_cron','pg_partman')
 MAX=8*1024*1024+262144
 WF='.github/workflows/fleet-rehearsal.yml'
@@ -146,13 +146,16 @@ def main():
   if op=='encode-lock':q.add_argument('lock',type=Path)
   if op in ('fetch','verify-stage'):q.add_argument('--major',type=int,choices=PG,required=True)
  x=a.parse_args();env=os.environ;m=read(HERE.parent/'metadata/f07-timeseries.json')
- if x.verb=='create-lock':sys.stdout.buffer.write(create(x.evidence,m));return
+ if x.verb=='create-lock':
+  b=create(x.evidence,m)
+  need(digest(b)==m['recovery']['originalLockSHA256'],'recovery must reuse the already verified original lock')
+  sys.stdout.buffer.write(b);return
  if x.verb=='encode-lock':
-  b=x.lock.read_bytes();validate_lock(b,m);print(base64.urlsafe_b64encode(b).decode().rstrip('='));return
+  b=x.lock.read_bytes();validate_lock(b,m);need(digest(b)==m['recovery']['originalLockSHA256'],'recovery must reuse the exact previous dependency lock');print(base64.urlsafe_b64encode(b).decode().rstrip('='));return
  need((env['GITHUB_REPOSITORY'],env['GITHUB_REF'],env['GITHUB_RUN_ATTEMPT'],env['GITHUB_EVENT_NAME'],env['RUNNER_OS'],env['RUNNER_ARCH'])==
       (REPO,REF,'1','workflow_dispatch','Windows','X64'),'incorrect Private dependency staging context')
  b=A.strict_b64(env['F07_ORIGINAL_LOCK']); d=validate_lock(b,m)
- need(digest(b)==env['F07_LOCK_SHA'],'dependency original lock disagrees with approved receipt')
+ need(digest(b)==env['F07_LOCK_SHA']==m['recovery']['originalLockSHA256'],'dependency original lock disagrees with approved recovery receipt')
  pg=x.major;obj=witness(m,pg,digest(b),d);root=Path(env['RUNNER_TEMP']).resolve()/'f07-timeseries-lane'
  if x.verb=='fetch':
   need(not root.exists(),'stage already exists')

@@ -21,7 +21,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: d660f11a6cb862e16600dd96a41ca58aaad17e828d478883dc03b5f46bc973d4
+  FIXED_MANIFEST_SHA256: 1b0fb42e4e5798440ab71be8ae9d2a951d4ef48a83e2cf6a5275ede63b38f5f4
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -51,7 +51,7 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f07-timeseries-v1 ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f07-timeseries-v2 ]]
           [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(timeseries)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -102,11 +102,13 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         env:
-          GIT_CONFIG_COUNT: '2'
+          GIT_CONFIG_COUNT: '3'
           GIT_CONFIG_KEY_0: core.autocrlf
           GIT_CONFIG_VALUE_0: 'false'
           GIT_CONFIG_KEY_1: core.eol
           GIT_CONFIG_VALUE_1: lf
+          GIT_CONFIG_KEY_2: core.symlinks
+          GIT_CONFIG_VALUE_2: 'false'
         with:
           repository: ${{ needs.plan.outputs.upstream_repository }}
           ref: ${{ needs.plan.outputs.upstream_commit }}
