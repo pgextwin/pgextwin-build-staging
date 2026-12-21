@@ -173,6 +173,20 @@ try {
         }
     }
     Write-Host 'PG_BULKLOAD_MSVC_CALL_DIRECTIVES_OK files=9 sites=23'
+
+    # Keep the native Win32 file-mapped queue; do not compile SysV includes.
+    $ipcPatch=Join-Path $PSScriptRoot 'patches/msvc-native-ipc.patch'
+    $ipcSource=Join-Path $cpy 'lib/pgut/pgut-ipc.c'
+    if ((Get-FileHash -LiteralPath $ipcPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '4a958b159e604799d190b26d77d4d3fee32d8fab427da5767efba74e43979930' -or
+        (Get-FileHash -LiteralPath $ipcSource -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'dada8d93a6fd59aaa708be2fcb39970900a2c8f3462f582fb5c92b817bfe9e3a') {
+        throw 'Unexpected v6 IPC input or Windows IPC patch bytes'
+    }
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--check','--',$ipcPatch) -Description 'Check exact pg_bulkload IPC patch'
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--',$ipcPatch) -Description 'Apply exact pg_bulkload IPC patch'
+    if ((Get-FileHash -LiteralPath $ipcSource -Algorithm SHA256).Hash.ToLowerInvariant() -cne '04a8ea3a9c338c7a8ddc257ef56ccd52f744c8166b1ef45dda5bad1fb23a6868') {
+        throw 'Unexpected patched pgut-ipc source bytes'
+    }
+    Write-Host 'PG_BULKLOAD_MSVC_NATIVE_IPC_OK windows=file-mapping unix=sysv'
     # Always shallow-clone official PostgreSQL source at the exact installed minor tag
     # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
     $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
