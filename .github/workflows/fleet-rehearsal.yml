@@ -1,14 +1,14 @@
-name: Private F08 native rehearsals
-run-name: "Private F08 native / ${{ inputs.extension }}"
+name: Private F09 native rehearsals
+run-name: "Private F09 native / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Ordered: wal2json, then pg_bigm"
+        description: "Ordered: rum, then pg_qualstats"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the bounded F08 candidate
+        description: Audited commit of the bounded F09 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 55f2d6ae4a494cd97a80899620c2e2106faa062a1266e834edb8ef2b4525a1cf
+  FIXED_MANIFEST_SHA256: dac48ffdb954c32a601c0777f11d7f77aea6dfa68a5ba5afffbc2d66d6fb0d77
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -35,7 +35,7 @@ jobs:
       version: ${{ steps.matrix.outputs.version }}
       windows_timeout: ${{ steps.matrix.outputs.windows_timeout }}
     steps:
-      - name: Require private audited F08 ref and actor before checkout
+      - name: Require private audited F09 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -46,8 +46,8 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f08-native-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(wal2json|pg_bigm)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f09-native-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(rum|pg_qualstats)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -59,16 +59,16 @@ jobs:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
           NAME: ${{ inputs.extension }}
         run: |
-          python scripts/f08-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'F08 input hashes differ' }
-          $tmp = Join-Path $env:RUNNER_TEMP 'f08-matrix.env'
+          python scripts/f09-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
+          if ($LASTEXITCODE) { throw 'F09 input hashes differ' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'f09-matrix.env'
           $actual = $env:GITHUB_OUTPUT
           try {
             $env:GITHUB_OUTPUT = $tmp
             & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/f08-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'F08 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f09-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'F09 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
@@ -107,9 +107,17 @@ jobs:
           persist-credentials: false
       - name: Verify packaging bytes, upstream source, and notice before PG installation
         shell: pwsh
+        env:
+          GIT_CONFIG_COUNT: '3'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: lf
+          GIT_CONFIG_KEY_2: core.symlinks
+          GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f08-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'F08 packaging or upstream input hashes differ' }
+          python scripts/f09-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'F09 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -143,11 +151,11 @@ jobs:
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/f08-native.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Private F08 ZIP inspection failed' }
+          python scripts/f09-native.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Private F09 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f08-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f09-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
