@@ -13,7 +13,7 @@ MAJORS=[15,16,17,18,19]
 WF='.github/workflows/fleet-rehearsal.yml'
 MAN='metadata/f01-pg-statviz.json'
 SCOPE='PRIVATE_UNSIGNED_NOT_FOR_RELEASE'
-CAPSULE_KEYS=set('schema checkedAt externalEvidenceSHA256 repo repoId private purpose extension commit tree workflowSHA256 manifestSHA256 planSHA256 targetSetSHA256 billingBudgetUSD hardStopApplies settledRepresentativeAddedBillUSD remainingIncludedComputeUSD unpostedOtherUsageReserveUSD freeSharedStorageBytes standardWindowsAndLinuxAllowed windowsConcurrencyAvailable activeOrQueuedRuns matchingCandidateTargetRuns actionPinPolicyVerified approvedSingleOperator'.split())
+CAPSULE_KEYS=set('schema checkedAt externalEvidenceSHA256 repo repoId private purpose extension commit tree workflowSHA256 manifestSHA256 planSHA256 targetSetSHA256 billingBudgetUSD hardStopApplies settledRepresentativeAddedBillUSD postedRepresentativeAddedBillUSD representativeBillingState representativePendingRunId remainingIncludedComputeUSD unpostedOtherUsageReserveUSD freeSharedStorageBytes standardWindowsAndLinuxAllowed windowsConcurrencyAvailable activeOrQueuedRuns matchingCandidateTargetRuns actionPinPolicyVerified approvedSingleOperator'.split())
 def need(cond,message):
  if not cond:raise ValueError(message)
 def raw(root,p,sha,label):
@@ -64,15 +64,22 @@ def preflight(root,receipt,now,expected_head=None):
  need(expected_head is None or expected_head==headline,'event head differs from checked-out commit')
  d=receipt
  need(isinstance(d,dict) and set(d)==CAPSULE_KEYS,'invalid preflight fields')
- need(d['schema']=='pgextwin.f01-readback/v1' and d['repo']==REPO and d['repoId']==REPO_ID and d['private'] is True
+ need(d['schema']=='pgextwin.f01-readback/v2' and d['repo']==REPO and d['repoId']==REPO_ID and d['private'] is True
       and d['extension']==EXT and d['purpose']==SCOPE,'wrong private readback scope')
  need(d['commit']==headline and d['tree']==tree and d['workflowSHA256']==H((root/WF).read_bytes()) and d['manifestSHA256']==H((root/MAN).read_bytes())
       and d['planSHA256']==m['planSHA256'] and d['targetSetSHA256']==m['targetSetSHA256'],'readback is not bound to fixed commit/tree/workflow/plan')
  t=dt.datetime.fromisoformat(d['checkedAt'].replace('Z','+00:00'))
  need(t.tzinfo is not None and 0<=(now-t).total_seconds()<=900,'preflight stale or not timezone-aware')
  need(re.fullmatch('[a-f0-9]{64}',d['externalEvidenceSHA256']) is not None and d['externalEvidenceSHA256']!='0'*64,'missing digest of external readback evidence')
- need(d['hardStopApplies'] is True and money(d['billingBudgetUSD'])==0 and money(d['settledRepresentativeAddedBillUSD'])==0,'unverified $0 hard stop or unsettled representative bill')
+ need(d['hardStopApplies'] is True and money(d['billingBudgetUSD'])==0 and money(d['postedRepresentativeAddedBillUSD'])==0,'unverified $0 hard stop or posted representative charge')
  pending=money(d['unpostedOtherUsageReserveUSD'])
+ state=d['representativeBillingState']
+ if state=='FULLY_SETTLED':
+  need(d['representativePendingRunId'] is None and money(d['settledRepresentativeAddedBillUSD'])==0,'fully settled representative bill must be $0')
+ elif state=='R3_LINUX_ONE_MINUTE_PENDING':
+  need(type(d['representativePendingRunId']) is int and d['representativePendingRunId']==50701136117
+       and d['settledRepresentativeAddedBillUSD'] is None and pending>=Decimal('0.006'),'only known R3 Linux minute may remain unposted with $0.006 reserved')
+ else:need(False,'unrecognized representative billing state')
  need(money(d['remainingIncludedComputeUSD'])>=max(Decimal('2.332'),Decimal('0.766')+Decimal('1.500')+pending),'included balance insufficient')
  need(type(d['freeSharedStorageBytes']) is int and d['freeSharedStorageBytes']>=75*1024*1024,'need unrounded shared free storage bytes >= 75 MiB')
  need(d['standardWindowsAndLinuxAllowed'] is True and type(d['windowsConcurrencyAvailable']) is int and d['windowsConcurrencyAvailable']>=2,'standard Linux/Windows and two concurrency slots required')
