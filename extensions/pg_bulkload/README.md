@@ -1,0 +1,1 @@
+Unsigned read-only smoke candidate for the pg_bulkload DLL and matching CLI, PostgreSQL 18.7 x64 only. Buffered CSV test only; no direct writer, recovery or production data. Do not publish from staging.

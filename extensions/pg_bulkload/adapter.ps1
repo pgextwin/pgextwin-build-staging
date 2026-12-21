@@ -1,0 +1,242 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory)][string]$PgRoot,
+ [Parameter(Mandatory)][string]$UpstreamDir,
+ [Parameter(Mandatory)][string]$BuildOutputDir,
+ [Parameter(Mandatory)][int]$PostgreSqlMajor
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+if ($PostgreSqlMajor -ne 18 -or -not [OperatingSystem]::IsWindows()) { throw 'Only PG18 Windows exploratory lane' }
+. (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
+[void](Initialize-MsvcEnvironment -RequiredTools @('cl.exe','link.exe','dumpbin.exe'))
+$pgConfig = Join-Path $PgRoot 'bin/pg_config.exe'
+$pgv = (& $pgConfig --version).Trim()
+if ($LASTEXITCODE -or $pgv -cne 'PostgreSQL 18.7') { throw 'Wrong official PG18.7 installer' }
+$pgMajor=18
+$pgMinor=7
+if ((& git -C $UpstreamDir rev-parse HEAD).Trim() -cne '7e12cbee7afabf3a0fbdf12d62d6989e294d160e' -or $LASTEXITCODE) { throw 'Wrong official pg_bulkload source' }
+$spec=Get-Content -Raw (Join-Path $PSScriptRoot 'build-inputs.json') | ConvertFrom-Json
+$workDir=[IO.Directory]::CreateTempSubdirectory('pgbulkload-msvc-').FullName
+$pgSqlImport=Join-Path $PgRoot 'lib/postgres.lib'
+$libpq=Join-Path $PgRoot 'lib/libpq.lib'
+if (-not (Test-Path -LiteralPath $pgSqlImport -PathType Leaf) -or -not (Test-Path -LiteralPath $libpq -PathType Leaf)) { throw 'Original standard PostgreSQL import libraries missing' }
+function Invoke-NativeTool {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Executable,
+
+        [Parameter(Mandatory = $true)]
+        [string[]]$Arguments,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Description
+    )
+    & $Executable @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Description failed with exit code $LASTEXITCODE."
+    }
+}
+
+function Ensure-NinjaOnPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$PythonPath
+    )
+    if (Get-Command ninja.exe -ErrorAction SilentlyContinue) {
+        return
+    }
+    $candidateDirs = @(& $PythonPath -c "import os, site, sysconfig; print(sysconfig.get_path('scripts') or ''); print(os.path.join(os.path.dirname(site.getusersitepackages()), 'Scripts'))")
+    foreach ($dir in $candidateDirs) {
+        $trimmed = "$dir".Trim()
+        if (-not [string]::IsNullOrWhiteSpace($trimmed) -and (Test-Path -LiteralPath (Join-Path $trimmed "ninja.exe") -PathType Leaf)) {
+            $env:PATH = "$trimmed;$env:PATH"
+            return
+        }
+    }
+    if (-not (Get-Command ninja.exe -ErrorAction SilentlyContinue)) {
+        throw "ninja.exe was not found on PATH after installing pinned Meson/Ninja."
+    }
+}
+
+$tempRoot = if ($env:TEMP) { $env:TEMP } else { [IO.Path]::GetTempPath() }
+
+try {
+    New-Item -ItemType Directory -Force -Path $BuildOutputDir | Out-Null
+    $cpy=Join-Path $workDir 'source'
+    New-Item -ItemType Directory -Path $cpy | Out-Null
+    foreach ($p in @('bin','lib','include')) { Copy-Item -Recurse -LiteralPath (Join-Path $UpstreamDir $p) -Destination $cpy }
+    $h=Join-Path $cpy 'lib/pgut/pgut-be.h'
+    if ((Get-FileHash -LiteralPath $h).Hash.ToLowerInvariant() -cne $spec.legacyHeaderOriginalSHA256) { throw 'Original legacy export header changed' }
+    $raw=[IO.File]::ReadAllText($h)
+    $a="#undef PG_MODULE_MAGIC`n"
+    $z="extern int no_such_variable`n`n#endif`n"
+    if ([regex]::Matches($raw,[regex]::Escape($a)).Count -ne 1 -or [regex]::Matches($raw,[regex]::Escape($z)).Count -ne 1) {throw 'Ambiguous legacy export macro block'}
+    [IO.File]::WriteAllText($h,$raw.Replace($a,"#if PG_VERSION_NUM < 150000`n"+$a).Replace($z,"extern int no_such_variable`n#endif /* PG_VERSION_NUM < 150000 */`n`n#endif`n"),[Text.UTF8Encoding]::new($false))
+    if ((Get-FileHash -LiteralPath $h).Hash.ToLowerInvariant() -cne $spec.legacyHeaderPatchedSHA256) { throw 'Unexpected compatibility patch bytes' }
+    Write-Host 'BULKLOAD_COMPAT_PATCH_EXACT=1'
+    # Always shallow-clone official PostgreSQL source at the exact installed minor tag
+    # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
+    $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
+    $pgSourceDir = Join-Path $workDir ("postgresql-{0}.{1}-source" -f $pgMajor, $pgMinor)
+    $pgSupportBuildDir = Join-Path $workDir ("postgresql-{0}.{1}-frontend-support" -f $pgMajor, $pgMinor)
+
+    Write-Host "Resolving official PostgreSQL source $pgMajor.$pgMinor ($pgSourceTag)."
+    Invoke-NativeTool -Executable "git.exe" -Arguments @(
+        "clone", "--quiet", "--depth", "1", "--branch", $pgSourceTag,
+        "https://github.com/postgres/postgres.git", $pgSourceDir
+    ) -Description "Clone official PostgreSQL source tag $pgSourceTag"
+
+    $pgSourceSha = (& git.exe -C $pgSourceDir rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($pgSourceSha)) {
+        throw "Failed to resolve PostgreSQL source commit for $pgSourceTag."
+    }
+    Write-Host "PostgreSQL source provenance: postgres/postgres $pgSourceTag @ $pgSourceSha"
+    $sourcePins = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'postgresql-sources.json') | ConvertFrom-Json -AsHashtable
+    $pgVersionKey = "$pgMajor.$pgMinor"
+    if (-not $sourcePins.ContainsKey($pgVersionKey)) { throw "No reviewed PostgreSQL source for $pgVersionKey." }
+    $pin = $sourcePins[$pgVersionKey]
+    if ($pgSourceTag -cne $pin.tag -or $pgSourceSha -cne $pin.commit) { throw "PostgreSQL source identity differs from the reviewed commit for $pgVersionKey." }
+
+    # pg_repack.exe statically links PostgreSQL frontend support code either from
+    # the EDB installation or from the matching official source build. Preserve
+    # the PostgreSQL license notice in every package in both cases.
+    $postgresCopyright = Join-Path $pgSourceDir "COPYRIGHT"
+    if (-not (Test-Path -LiteralPath $postgresCopyright -PathType Leaf)) {
+        throw "PostgreSQL COPYRIGHT was not found in the official source checkout."
+    }
+    $copyrightSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $postgresCopyright).Hash.ToLowerInvariant()
+    if ($copyrightSha -cne $pin.copyrightSha256) { throw "PostgreSQL COPYRIGHT bytes differ for $pgVersionKey." }
+    $postgresCopyrightOut = Join-Path $BuildOutputDir "POSTGRESQL-COPYRIGHT"
+    Copy-Item -LiteralPath $postgresCopyright -Destination $postgresCopyrightOut -Force
+
+    # Modern EDB Windows installers do not ship the internal libpgport/libpgcommon
+    # archives. PostgreSQL 16+ has the official Meson Windows build path, so build
+    # only those two frontend support archives when needed.
+    $pgport = Join-Path $PgRoot "lib\libpgport.lib"
+    $pgcommon = Join-Path $PgRoot "lib\libpgcommon.lib"
+
+    if (-not (Test-Path -LiteralPath $pgport -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $pgcommon -PathType Leaf)) {
+        if ($pgMajor -lt 16) {
+            throw "EDB PostgreSQL $pgMajor does not provide libpgport/libpgcommon; a legacy MSVC frontend-support fallback is required."
+        }
+
+        Write-Host "EDB install does not contain libpgport/libpgcommon; building frontend support from PostgreSQL $pgMajor.$pgMinor."
+
+        $python = (Get-Command python.exe -ErrorAction Stop).Source
+        Invoke-NativeTool -Executable $python -Arguments @(
+            "-m", "pip", "install", "--disable-pip-version-check", "--quiet",
+            "meson==1.8.3", "ninja==1.11.1.4"
+        ) -Description "Install pinned Meson/Ninja build tooling"
+        Ensure-NinjaOnPath -PythonPath $python
+
+        if (-not (Get-Command win_bison.exe -ErrorAction SilentlyContinue) -or
+            -not (Get-Command win_flex.exe -ErrorAction SilentlyContinue)) {
+            $chocoBin = Join-Path $env:ProgramData "chocolatey\bin"
+            if ((Test-Path -LiteralPath (Join-Path $chocoBin "win_bison.exe") -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $chocoBin "win_flex.exe") -PathType Leaf)) {
+                $env:PATH = "$chocoBin;$env:PATH"
+            }
+        }
+
+        if (-not (Get-Command win_bison.exe -ErrorAction SilentlyContinue) -or
+            -not (Get-Command win_flex.exe -ErrorAction SilentlyContinue)) {
+            # Fetch the exact upstream archive used by winflexbison3 2.5.24.20210105
+            # and verify its immutable SHA-256 BEFORE extracting/executing.
+            $winFlexVersion = "2.5.24"
+            $winFlexArchive = Join-Path $workDir "win_flex_bison-$winFlexVersion.zip"
+            $winFlexRoot = Join-Path $workDir "winflexbison-$winFlexVersion"
+            $winFlexUrl = "https://github.com/lexxmark/winflexbison/releases/download/v$winFlexVersion/win_flex_bison-$winFlexVersion.zip"
+            $winFlexSha256 = "39C6086CE211D5415500ACC5ED2D8939861CA1696AEE48909C7F6DAF5122B505"
+            Invoke-WebRequest -Uri $winFlexUrl -OutFile $winFlexArchive -ErrorAction Stop
+            $actualWinFlexSha = (Get-FileHash -LiteralPath $winFlexArchive -Algorithm SHA256).Hash
+            if ($actualWinFlexSha -ine $winFlexSha256) {
+                throw "WinFlexBison upstream ZIP SHA-256 mismatch: $actualWinFlexSha"
+            }
+            Expand-Archive -Path $winFlexArchive -DestinationPath $winFlexRoot -Force
+            $winBison = Get-ChildItem -LiteralPath $winFlexRoot -Recurse -Filter win_bison.exe -File | Select-Object -First 1
+            $winFlex = Get-ChildItem -LiteralPath $winFlexRoot -Recurse -Filter win_flex.exe -File | Select-Object -First 1
+            if ($null -eq $winBison -or $null -eq $winFlex -or $winBison.DirectoryName -ne $winFlex.DirectoryName) {
+                throw "Pinned WinFlexBison executables were not found together after verified extraction."
+            }
+            $env:PATH = "$($winBison.DirectoryName);$env:PATH"
+            Write-Host "Using checksum-verified WinFlexBison $winFlexVersion from its original release archive."
+        }
+
+        Invoke-NativeTool -Executable $python -Arguments @(
+            "-m", "mesonbuild.mesonmain", "setup", $pgSupportBuildDir, $pgSourceDir,
+            # PostgreSQL's meson.build defaults prefix to '/usr/local/pgsql'.
+            # Meson validates it with os.path.isabs, which on Windows returns
+            # False for a drive-less path under Python 3.13 (the legacy True
+            # was a bug fixed in 3.13). The signer runs Python 3.13, so the
+            # default prefix fails there while CI's preinstalled 3.12 accepts
+            # it. Pass an explicit absolute Windows prefix instead; nothing
+            # is ever installed, only libpgport/libpgcommon are compiled.
+            "--prefix=$pgSupportBuildDir\prefix",
+            "--buildtype=release",
+            "-Dssl=none", "-Dnls=disabled", "-Dicu=disabled", "-Dldap=disabled",
+            "-Dgssapi=disabled", "-Dlibxml=disabled", "-Dlibxslt=disabled",
+            "-Dlz4=disabled", "-Dzstd=disabled", "-Dzlib=disabled",
+            "-Dreadline=disabled", "-Dllvm=disabled", "-Dplperl=disabled",
+            "-Dplpython=disabled", "-Dpltcl=disabled", "-Ddocs=disabled", "-Ddtrace=disabled"
+        ) -Description "Configure PostgreSQL frontend support build via Meson"
+
+        Invoke-NativeTool -Executable $python -Arguments @(
+            "-m", "mesonbuild.mesonmain", "compile", "-C", $pgSupportBuildDir,
+            "libpgport", "libpgcommon"
+        ) -Description "Compile PostgreSQL libpgport and libpgcommon via Meson"
+
+        # PostgreSQL's Meson targets may use .a names even with the MSVC toolchain.
+        # Both .a and .lib outputs here are COFF static archives.
+        $pgportItem = Get-ChildItem -LiteralPath $pgSupportBuildDir -Recurse -File |
+            Where-Object { $_.Name -in @("libpgport.a", "libpgport.lib") } |
+            Select-Object -First 1
+        $pgcommonItem = Get-ChildItem -LiteralPath $pgSupportBuildDir -Recurse -File |
+            Where-Object { $_.Name -in @("libpgcommon.a", "libpgcommon.lib") } |
+            Select-Object -First 1
+        if ($null -eq $pgportItem -or $null -eq $pgcommonItem) {
+            throw "Meson completed but libpgport/libpgcommon static archives were not found in the PostgreSQL build tree."
+        }
+
+        $pgport = $pgportItem.FullName
+        $pgcommon = $pgcommonItem.FullName
+        Write-Host "Built PostgreSQL frontend support archives: $pgport ; $pgcommon"
+    }
+    else {
+        Write-Host "Using PostgreSQL frontend support libraries supplied by the installation: $pgport ; $pgcommon"
+    }
+
+
+    $incs=@('include/server/port/win32_msvc','include/server/port/win32','include/server','include/internal','include') | ForEach-Object {'/I'+(Join-Path $PgRoot $_)}
+    $flags=@('/nologo','/O2','/MD','/TC','/DWIN32','/DWIN32_NO_STATUS','/D_CRT_SECURE_NO_WARNINGS') + @($incs) + @('/I'+(Join-Path $cpy 'include'),'/I'+(Join-Path $cpy 'lib/pgut'))
+    function Build-Units($paths,[string]$unit,[string[]]$extra) {
+        foreach($p in $paths){
+          $obj=Join-Path $workDir ($unit+'-'+$p.Replace('/','-')+'.obj')
+          Invoke-NativeTool -Executable cl.exe -Arguments ($flags + $extra + @('/c',(Join-Path $cpy $p),"/Fo$obj")) -Description "Compile $unit $p" | Out-Host
+          if (-not (Test-Path -LiteralPath $obj -PathType Leaf)) {throw "Missing built object $unit $p"}
+          $obj
+        }
+    }
+    $s=@(Build-Units $spec.serverUnits server @('/std:c17'))
+    $c=@(Build-Units $spec.clientUnits client @('/std:c17','/DFRONTEND'))
+    $def=Join-Path $workDir 'pg_bulkload.def'
+    (@('LIBRARY pg_bulkload','EXPORTS')+@($spec.exports|ForEach-Object{'  '+$_})) | Set-Content -LiteralPath $def -Encoding ascii
+    $dll=Join-Path $BuildOutputDir 'pg_bulkload.dll'
+    $exe=Join-Path $BuildOutputDir 'pg_bulkload.exe'
+    Invoke-NativeTool -Executable link.exe -Arguments (@('/nologo','/DLL','/MACHINE:X64',"/OUT:$dll","/DEF:$def")+$s+@($pgSqlImport,$libpq,'ws2_32.lib','advapi32.lib')) -Description 'Link server DLL'
+    $intl=@(@('libintl.lib','libintl-8.lib')|ForEach-Object { Join-Path $PgRoot ('lib/'+$_) }|Where-Object {Test-Path -LiteralPath $_ -PathType Leaf})
+    if ($intl.Count -gt 1) { throw 'Ambiguous libintl import inputs; choose one only after reviewing' }
+    Invoke-NativeTool -Executable link.exe -Arguments (@('/nologo','/MACHINE:X64',"/OUT:$exe")+$c+@($libpq,$pgport,$pgcommon,'ws2_32.lib','advapi32.lib','shell32.lib')+$intl) -Description 'Link matching CLI'
+    $out=(& dumpbin.exe /nologo /exports $dll) -join "`n"
+    if ($LASTEXITCODE) { throw 'DLL export readback failed' }
+    foreach($n in $spec.exports) { if ($out -cnotmatch ('(?m)\s'+[regex]::Escape($n)+'\s*$')) { throw "Missing export $n" } }
+    foreach($image in @($dll,$exe)) {
+        & dumpbin.exe /nologo /dependents $image
+        if ($LASTEXITCODE) { throw 'Dependency readback failed' }
+    }
+    Write-Host 'ADMISSION_NATIVE_EXPORTS_OK extension=pg_bulkload pg=18 exports=3'
+} finally {
+    Remove-Item -LiteralPath $workDir -Recurse -Force
+}
