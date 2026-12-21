@@ -187,6 +187,30 @@ try {
         throw 'Unexpected patched pgut-ipc source bytes'
     }
     Write-Host 'PG_BULKLOAD_MSVC_NATIVE_IPC_OK windows=file-mapping unix=sysv'
+
+    # Preserve Win32 wait meaning in both the thread shim and CLI recovery.
+    $waitPatch=Join-Path $PSScriptRoot 'patches/msvc-wait-results.patch'
+    $waitFiles=@(
+        [pscustomobject]@{ Path='lib/pgut/pgut-pthread.c'; Original='abe3f92df87fb353b5dc4f21d77c7064021e04dcaa08062d7b5e4be599aabcb8'; Fixed='707e509322e7fa3c104ac65e1e2fa6b2e1eaf1784ba3b0dd854c60021145036c' },
+        [pscustomobject]@{ Path='bin/pg_bulkload_win32.c'; Original='0f6f6b58dfea7a5c2932ad5263cf2a841b3acc67cb4f5b803df9d730d7c1fe0a'; Fixed='b2ba65b5157b91ec69e896eef48dcb737951dc6184f6ebc31a6680b450404e96' }
+    )
+    if ((Get-FileHash -LiteralPath $waitPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'ce529d61c9bdb6da647831af75f76965a2ae6be86ad513fda1f5fdae55de8923') {
+        throw 'Unexpected pg_bulkload wait-result patch bytes'
+    }
+    foreach ($waitSource in $waitFiles) {
+        $f=Join-Path $cpy $waitSource.Path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $waitSource.Original) {
+            throw ('Wrong original Win32 wait source: '+$waitSource.Path)
+        }
+    }
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--check','--',$waitPatch) -Description 'Check exact pg_bulkload wait-result patch'
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--',$waitPatch) -Description 'Apply exact pg_bulkload wait-result patch'
+    foreach ($waitSource in $waitFiles) {
+        $f=Join-Path $cpy $waitSource.Path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $waitSource.Fixed) {
+            throw ('Wrong patched Win32 wait source: '+$waitSource.Path)
+        }
+    }
     # Always shallow-clone official PostgreSQL source at the exact installed minor tag
     # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
     $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
@@ -338,7 +362,9 @@ try {
     }
     $sourceIncludeArg="/I$sourceInclude"
     $pgutIncludeArg="/I$pgutInclude"
-    $flags=@('/nologo','/O2','/MD','/TC','/DWIN32','/DWIN32_NO_STATUS','/D_CRT_SECURE_NO_WARNINGS') + @($incs) + @($sourceIncludeArg,$pgutIncludeArg)
+    # PG18.7 owns include order via UMDF_USING_NTSTATUS; WIN32_NO_STATUS
+    # would also suppress ntstatus.h and leave WinBase.h's wait aliases dangling.
+    $flags=@('/nologo','/O2','/MD','/TC','/DWIN32','/D_CRT_SECURE_NO_WARNINGS') + @($incs) + @($sourceIncludeArg,$pgutIncludeArg)
     if ($flags -cnotcontains $sourceIncludeArg -or $flags -cnotcontains $pgutIncludeArg) {
         throw 'pg_bulkload source includes were not distinct native compiler arguments'
     }
@@ -351,8 +377,29 @@ try {
           $obj
         }
     }
-    $s=@(Build-Units $spec.serverUnits server @('/std:c17'))
-    $c=@(Build-Units $spec.clientUnits client @('/std:c17','/DFRONTEND'))
+    function Test-PgWin32WaitAliases([string]$header,[string[]]$mode) {
+        $src=Join-Path $workDir "wait-check-$header.c"
+        $code=@'
+#if defined(WIN32_NO_STATUS)
+#error This build relies on the PostgreSQL Win32 status-header policy.
+#endif
+#include "PGHEADER"
+typedef char wait_object_is_zero[(WAIT_OBJECT_0 == (DWORD)0UL) ? 1 : -1];
+typedef char wait_timeout_is_258[(WAIT_TIMEOUT == (DWORD)258UL) ? 1 : -1];
+typedef char wait_failed_is_distinct[(WAIT_FAILED == (DWORD)0xffffffffUL) ? 1 : -1];
+typedef char wait_io_completion_is_192[(WAIT_IO_COMPLETION == (DWORD)192UL) ? 1 : -1];
+typedef char wait_abandoned_is_128[(WAIT_ABANDONED == (DWORD)128UL) ? 1 : -1];
+'@
+        [IO.File]::WriteAllText($src,$code.Replace('PGHEADER',$header),[Text.UTF8Encoding]::new($false))
+        Invoke-NativeTool -Executable cl.exe -Arguments ($flags + $mode + @('/Zs',$src)) -Description ("Check actual PG18.7 Windows SDK wait aliases via "+$header) | Out-Host
+    }
+    $serverFlags=@('/std:c17')
+    $clientFlags=@('/std:c17','/DFRONTEND')
+    Test-PgWin32WaitAliases 'postgres.h' $serverFlags
+    Test-PgWin32WaitAliases 'postgres_fe.h' $clientFlags
+    Write-Host 'PG_BULKLOAD_MSVC_WIN_WAIT_ALIASES_OK server=postgres.h client=postgres_fe.h'
+    $s=@(Build-Units $spec.serverUnits server $serverFlags)
+    $c=@(Build-Units $spec.clientUnits client $clientFlags)
     $def=Join-Path $workDir 'pg_bulkload.def'
     (@('LIBRARY pg_bulkload','EXPORTS')+@($spec.exports|ForEach-Object{'  '+$_})) | Set-Content -LiteralPath $def -Encoding ascii
     $dll=Join-Path $BuildOutputDir 'pg_bulkload.dll'
