@@ -1,14 +1,14 @@
-name: Public F17 staging rehearsals
-run-name: "Public F17 staging / ${{ inputs.extension }}"
+name: Public F18 staging rehearsals
+run-name: "Public F18 staging / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Only the pinned cohort: t2-originals-13"
+        description: "Only the pinned cohort: duckdb-5"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the Public F17 candidate
+        description: Audited commit of the Public F18 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 3fc5e79396822185970665e147f1148d2cc531def02441964435c09d4ce65c0b
+  FIXED_MANIFEST_SHA256: 4bda9e62d0f5d9d82b08ad84b5f73a0877aaaedb67fd87a43da1e01296584ac4
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -30,7 +30,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - name: Require Public staging F17 ref and actor before checkout
+      - name: Require Public staging F18 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -42,13 +42,13 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f17-public-t2-originals-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == t2-originals-13 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f18-public-duckdb-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == duckdb-5 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact 13 T2 rehearsal slots and verify Public standard-runner readback before Windows
+      - name: Resolve exact five DuckDB rehearsal slots and verify Public standard-runner readback before Windows
         id: matrix
         shell: pwsh
         env:
@@ -57,16 +57,16 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
           [void][IO.Directory]::CreateDirectory($dir)
           $actual = $env:GITHUB_OUTPUT
-          foreach ($n in @('pg_ivm','pg_store_plans','pg_variables')) {
-            python scripts/f17-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
-            if ($LASTEXITCODE) { throw 'F17 input hashes differ' }
+          foreach ($n in @('duckdb_fdw')) {
+            python scripts/f18-duckdb.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
+            if ($LASTEXITCODE) { throw 'F18 input hashes differ' }
             try {
               $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
               & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
             } finally { $env:GITHUB_OUTPUT = $actual }
           }
-          python scripts/f17-public.py plan --extension pg_ivm --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
-          if ($LASTEXITCODE) { throw 'F17 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f18-duckdb.py plan --extension duckdb_fdw --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
+          if ($LASTEXITCODE) { throw 'F18 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
@@ -83,7 +83,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 13
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -115,8 +115,8 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f17-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
-          if ($LASTEXITCODE) { throw 'F17 packaging or upstream input hashes differ' }
+          python scripts/f18-duckdb.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
+          if ($LASTEXITCODE) { throw 'F18 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -148,11 +148,11 @@ jobs:
       - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, PE imports, source SQL, notices and size cap
         shell: pwsh
         run: |
-          python scripts/f17-public.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Public staging F17 ZIP inspection failed' }
+          python scripts/f18-duckdb.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Public staging F18 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f17-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
+          name: f18-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json

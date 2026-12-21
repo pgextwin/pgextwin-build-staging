@@ -73,6 +73,9 @@ try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -Uri $duckdbAssetUrl -OutFile $duckdbArchivePath -UseBasicParsing
 
+    if ((Get-Item -LiteralPath $duckdbArchivePath).Length -ne 20136584) {
+        throw "DuckDB official archive byte count mismatch"
+    }
     $actualHash = (Get-FileHash -LiteralPath $duckdbArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualHash -cne $duckdbAssetSha256) {
         throw "Pinned DuckDB $duckdbTag SHA-256 mismatch: expected $duckdbAssetSha256, got $actualHash"
@@ -90,6 +93,14 @@ try {
             throw "Expected file missing from pinned DuckDB $duckdbTag archive: $requiredDuckdbFile"
         }
     }
+
+    $pinnedVendorDll = Join-Path $duckdbExtractDir 'duckdb.dll'
+    $pinnedVendorDllSha256 = 'b20c708edfa245f313701d2a97be5c04d4c8fa1a12ae685d0db5f354fcff665d'
+    if ((Get-Item -LiteralPath $pinnedVendorDll).Length -ne 61957416 -or
+        (Get-FileHash -LiteralPath $pinnedVendorDll -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pinnedVendorDllSha256) {
+        throw "DuckDB official DLL byte count or SHA-256 mismatch"
+    }
+    Write-Host "Verified exact unmodified DuckDB v2.0.1 AMD64 DLL SHA-256: $pinnedVendorDllSha256"
 
     foreach ($patchName in @('pg19-compat.patch', 'win32-delayload-duckdb.patch', 'win32-pgdllexport.patch')) {
         $patchPath = Join-Path $PSScriptRoot ("patches\$patchName")
