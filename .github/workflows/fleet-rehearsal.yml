@@ -1,23 +1,27 @@
-name: Private F06 native rehearsals
-run-name: "Private F06 native / ${{ inputs.extension }}"
+name: Private F07 timeseries rehearsals
+run-name: "Private F07 timeseries / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Ordered: pg_partman, then hypopg"
+        description: "Only timeseries; exact same-PG original pg_cron plus pg_partman"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the bounded F06 candidate
+        description: Audited commit of the bounded F07 candidate
         required: true
         type: string
       preflight_capsule:
         description: Fresh machine-checked readback bound to this commit
         required: true
         type: string
+      dependencies_lock:
+        description: Encoded original pg_cron and pg_partman per-PG lock
+        required: true
+        type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 86ccf101d5755a8b22cdaca4b15635af951828e0098af2579bb91f4b0e7726de
+  FIXED_MANIFEST_SHA256: d660f11a6cb862e16600dd96a41ca58aaad17e828d478883dc03b5f46bc973d4
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -34,8 +38,9 @@ jobs:
       upstream_commit: ${{ steps.matrix.outputs.upstream_commit }}
       version: ${{ steps.matrix.outputs.version }}
       windows_timeout: ${{ steps.matrix.outputs.windows_timeout }}
+      lock_sha: ${{ steps.matrix.outputs.lock_sha }}
     steps:
-      - name: Require private audited F06 ref and actor before checkout
+      - name: Require private audited F07 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -46,8 +51,8 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f06-native-v2 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pg_partman|hypopg)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f07-timeseries-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(timeseries)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -57,18 +62,19 @@ jobs:
         shell: pwsh
         env:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
+          F07_ORIGINAL_LOCK: ${{ inputs.dependencies_lock }}
           NAME: ${{ inputs.extension }}
         run: |
-          python scripts/f06-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'F06 input hashes differ' }
-          $tmp = Join-Path $env:RUNNER_TEMP 'f06-matrix.env'
+          python scripts/f07-timeseries.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
+          if ($LASTEXITCODE) { throw 'F07 input hashes differ' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'f07-matrix.env'
           $actual = $env:GITHUB_OUTPUT
           try {
             $env:GITHUB_OUTPUT = $tmp
             & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/f06-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'F06 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f07-timeseries.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'F07 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
@@ -76,12 +82,15 @@ jobs:
       NAME: ${{ needs.plan.outputs.extension }}
       UPSTREAM: ${{ needs.plan.outputs.upstream_repository }}
       VERSION: ${{ needs.plan.outputs.version }}
+      F07_ORIGINAL_LOCK: ${{ inputs.dependencies_lock }}
+      F07_LOCK_SHA: ${{ needs.plan.outputs.lock_sha }}
     name: Windows PG${{ matrix.major }}
     needs: plan
     runs-on: windows-latest
     timeout-minutes: ${{ fromJSON(needs.plan.outputs.windows_timeout) }}
     permissions:
       contents: read
+      actions: read
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -106,8 +115,16 @@ jobs:
       - name: Verify packaging bytes, upstream source, and notice before PG installation
         shell: pwsh
         run: |
-          python scripts/f06-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'F06 packaging or upstream input hashes differ' }
+          python scripts/f07-timeseries.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'F07 packaging or upstream input hashes differ' }
+      - name: Verify and stage original same-PG dependency bytes
+        shell: pwsh
+        env:
+          PG: ${{ matrix.major }}
+          F07_ACTIONS_READ_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/f07-timeseries-deps.py fetch --major $env:PG
+          if ($LASTEXITCODE) { throw 'Same-PG original dependency evidence unavailable; no build' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -125,7 +142,9 @@ jobs:
           $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
           if ($LASTEXITCODE) { throw 'test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+          python scripts/f07-timeseries-deps.py verify-stage --major $m.major
+          if ($LASTEXITCODE) { throw 'Verified dependencies changed before smoke' }
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata -PrivateF07LockedDependency
       - name: Generate and validate SPDX for this precise ZIP
         shell: pwsh
         run: |
@@ -135,20 +154,24 @@ jobs:
           if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
           python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SBOM validation failed' }
-          $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect exact private native ZIP, AMD64 DLL, source SQL, notices and size cap
+          $w = Join-Path $env:RUNNER_TEMP 'f07-timeseries-lane/F07-DEPENDENCIES.json'
+          Copy-Item -LiteralPath $w -Destination dist/F07-DEPENDENCIES.json
+          $wit = @(Get-ChildItem dist/F07-DEPENDENCIES.json)
+          $(foreach ($f in ($zip + $sbom + $wit)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
+      - name: Inspect exact SQL-only ZIP, notices, dependency witness and size cap
         shell: pwsh
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/f06-native.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Private F06 ZIP inspection failed' }
+          python scripts/f07-timeseries.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Private F07 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f06-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f07-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
             dist/SHA256SUMS.txt
+            dist/F07-DEPENDENCIES.json
           retention-days: 7
           if-no-files-found: error

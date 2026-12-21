@@ -68,7 +68,9 @@ param(
     [string]$VersionOutputFile = "",
 
     [Parameter(Mandatory = $false)]
-    [switch]$PrivatePgfrLockedDependency
+    [switch]$PrivatePgfrLockedDependency,
+
+    [switch]$PrivateF07LockedDependency
 )
 
 Set-StrictMode -Version Latest
@@ -169,13 +171,20 @@ Copy-PackageFiles $plan $env:PGROOT install
 
 if (-not $declaration["tests"]) { throw "Central packages require a declared smoke test." }
 # No adapter toolchain extras, credentials or host environment are passed to smoke.
-# Only the specific Private pgfr rehearsal opts into validated noncredential fields.
+# Narrow Private rehearsals opt into distinct validated noncredential fields.
 $smokeExtraEnvFile = ""
+if ($PrivatePgfrLockedDependency -and $PrivateF07LockedDependency) { throw "Never combine Private smoke bridges." }
 if ($PrivatePgfrLockedDependency) {
     . (Join-Path $infraScripts "pgfr-context-bridge.ps1")
     $smokeInputs = New-PgfrIsolatedSmokeInputs -ExtensionName $ExtensionName -PostgreSqlMajor $row.major `
         -BuildMode $BuildMode -ReusableWorkflow $ReusableWorkflow -PackagingRepository $PackagingRepository
     $smokeExtraEnvFile = Join-Path $work "pgfr-smoke-context.json"
+    $smokeInputs | ConvertTo-Json -Depth 3 -Compress | Set-Content -LiteralPath $smokeExtraEnvFile -Encoding utf8NoBOM
+}
+if ($PrivateF07LockedDependency) {
+    . (Join-Path $infraScripts "f07-timeseries-context.ps1")
+    $smokeInputs = New-F07TimeseriesInputs -ExtensionName $ExtensionName -PostgreSqlMajor $row.major -BuildMode $BuildMode -ReusableWorkflow $ReusableWorkflow -PackagingRepository $PackagingRepository
+    $smokeExtraEnvFile = Join-Path $work "f07-timeseries-context.json"
     $smokeInputs | ConvertTo-Json -Depth 3 -Compress | Set-Content -LiteralPath $smokeExtraEnvFile -Encoding utf8NoBOM
 }
 python $scriptFile $infraScripts $smokeExtraEnvFile (Join-Path $extension $declaration["tests"]["smokeTest"]) $extension `
