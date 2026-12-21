@@ -122,14 +122,32 @@ $validateAnonSql = {
     }
 }
 
-Invoke-PgrxBuild `
-    -ExtensionName 'anon' `
-    -PgRoot $PgRoot `
-    -UpstreamDir $UpstreamDir `
-    -BuildOutputDir $BuildOutputDir `
-    -PostgreSqlMajor $PostgreSqlMajor `
-    -ExpectedVersion $expectedVersion `
-    -RequiredExports @('Pg_magic_func', '_PG_init') `
-    -VerifySqlDeterminismRuns 2 `
-    -NormalizeGeneratedSql $normalizeAnonSql `
-    -ValidateGeneratedSql $validateAnonSql
+$noticeTool = Join-Path $PSScriptRoot '../../scripts/anon-rust-notices.py'
+$noticeAudit = [IO.Directory]::CreateTempSubdirectory('anon-locked-notices-').FullName
+try {
+    $before = Join-Path $noticeAudit 'before.json'
+    $preview = Join-Path $noticeAudit 'original-notices.txt'
+    & python $noticeTool --root $UpstreamDir --major $PostgreSqlMajor --notice $preview --report $before
+    if ($LASTEXITCODE -ne 0) { throw "Cargo.lock, pinned archive or upstream notice review failed before build." }
+
+    Invoke-PgrxBuild `
+        -ExtensionName 'anon' `
+        -PgRoot $PgRoot `
+        -UpstreamDir $UpstreamDir `
+        -BuildOutputDir $BuildOutputDir `
+        -PostgreSqlMajor $PostgreSqlMajor `
+        -ExpectedVersion $expectedVersion `
+        -RequiredExports @('Pg_magic_func', '_PG_init') `
+        -LockedCargo `
+        -VerifySqlDeterminismRuns 2 `
+        -NormalizeGeneratedSql $normalizeAnonSql `
+        -ValidateGeneratedSql $validateAnonSql
+
+    $resultNotices = Join-Path $BuildOutputDir 'ANON-CARGO-NOTICES.txt'
+    $resultInventory = Join-Path $BuildOutputDir 'ANON-CARGO-NOTICE-INVENTORY.json'
+    & python $noticeTool --root $UpstreamDir --major $PostgreSqlMajor --notice $resultNotices --report $resultInventory --compare $before
+    if ($LASTEXITCODE -ne 0) { throw "Cargo dependency resolution, notice bytes or Cargo.lock changed during Windows build." }
+}
+finally {
+    Remove-Item -LiteralPath $noticeAudit -Recurse -Force
+}

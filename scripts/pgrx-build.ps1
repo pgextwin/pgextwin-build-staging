@@ -155,6 +155,8 @@ function Invoke-PgrxBuild {
         [Parameter(Mandatory = $false)]
         [bool]$NoDefaultFeatures = $true,
 
+        [switch]$LockedCargo,
+
         [Parameter(Mandatory = $false)]
         [int]$VerifySqlDeterminismRuns = 0,
 
@@ -219,6 +221,7 @@ function Invoke-PgrxBuild {
             }
             $pkgArgs += @("--features", ($featureList -join ","))
 
+            if ($LockedCargo) { $pkgArgs += "--cargo=--locked" }
             & cargo @pkgArgs
             if ($LASTEXITCODE -ne 0) {
                 throw "cargo pgrx package failed for $ExtensionName ($pgFeature)."
@@ -278,6 +281,7 @@ function Invoke-PgrxBuild {
                         $repeatArgs += "--no-default-features"
                     }
                     $repeatArgs += @("--features", ($featureList -join ","))
+                    if ($LockedCargo) { $repeatArgs += "--cargo=--locked" }
                     & cargo @repeatArgs
                     if ($LASTEXITCODE -ne 0) {
                         throw "Repeated SQL determinism run #$runIdx failed for $ExtensionName ($pgFeature)."
