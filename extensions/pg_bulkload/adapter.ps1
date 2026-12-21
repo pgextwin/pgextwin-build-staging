@@ -211,6 +211,19 @@ try {
             throw ('Wrong patched Win32 wait source: '+$waitSource.Path)
         }
     }
+    # Map the Winsock error to PostgreSQL's reviewed ENOTSOCK alias.
+    $errnoPatch=Join-Path $PSScriptRoot 'patches/msvc-winsock-errno.patch'
+    $errnoSource=Join-Path $cpy 'bin/pg_bulkload_win32.c'
+    if ((Get-FileHash -LiteralPath $errnoPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '33fcc72458e62dcc2367303ffa376534fe45ac244e28b14c52feca3ca4709f16' -or
+        (Get-FileHash -LiteralPath $errnoSource -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b2ba65b5157b91ec69e896eef48dcb737951dc6184f6ebc31a6680b450404e96') {
+        throw 'Unexpected v8 CLI source or Winsock errno patch bytes'
+    }
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--check','--',$errnoPatch) -Description 'Check exact pg_bulkload Winsock errno patch'
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--',$errnoPatch) -Description 'Apply exact pg_bulkload Winsock errno patch'
+    if ((Get-FileHash -LiteralPath $errnoSource -Algorithm SHA256).Hash.ToLowerInvariant() -cne '23975192a8e9fcf23a40b536da40e5baeff7071b75e0536827c39134f467af02') {
+        throw 'Unexpected post-patch pg_bulkload CLI source bytes'
+    }
+
     # Always shallow-clone official PostgreSQL source at the exact installed minor tag
     # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
     $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
@@ -389,6 +402,21 @@ typedef char wait_timeout_is_258[(WAIT_TIMEOUT == (DWORD)258UL) ? 1 : -1];
 typedef char wait_failed_is_distinct[(WAIT_FAILED == (DWORD)0xffffffffUL) ? 1 : -1];
 typedef char wait_io_completion_is_192[(WAIT_IO_COMPLETION == (DWORD)192UL) ? 1 : -1];
 typedef char wait_abandoned_is_128[(WAIT_ABANDONED == (DWORD)128UL) ? 1 : -1];
+/* Names used by the fixed Windows server and CLI source closure. */
+enum {
+  bulkload_errno_EACCES = EACCES, bulkload_errno_EAFNOSUPPORT = EAFNOSUPPORT,
+  bulkload_errno_EAGAIN = EAGAIN, bulkload_errno_ECONNREFUSED = ECONNREFUSED,
+  bulkload_errno_EEXIST = EEXIST, bulkload_errno_EINTR = EINTR,
+  bulkload_errno_EINVAL = EINVAL, bulkload_errno_EIO = EIO,
+  bulkload_errno_EMFILE = EMFILE, bulkload_errno_ENOBUFS = ENOBUFS,
+  bulkload_errno_ENOENT = ENOENT, bulkload_errno_ENOMEM = ENOMEM,
+  bulkload_errno_ENOSPC = ENOSPC, bulkload_errno_ENOTDIR = ENOTDIR,
+  bulkload_errno_ENOTSOCK = ENOTSOCK, bulkload_errno_EOPNOTSUPP = EOPNOTSUPP,
+  bulkload_errno_EPERM = EPERM, bulkload_errno_EPROTONOSUPPORT = EPROTONOSUPPORT,
+  bulkload_errno_ERANGE = ERANGE, bulkload_errno_ESRCH = ESRCH,
+  bulkload_errno_ETIMEDOUT = ETIMEDOUT, bulkload_errno_EWOULDBLOCK = EWOULDBLOCK
+};
+typedef char errno_not_socket_uses_postgres_winsock[(ENOTSOCK == WSAENOTSOCK) ? 1 : -1];
 '@
         [IO.File]::WriteAllText($src,$code.Replace('PGHEADER',$header),[Text.UTF8Encoding]::new($false))
         Invoke-NativeTool -Executable cl.exe -Arguments ($flags + $mode + @('/Zs',$src)) -Description ("Check actual PG18.7 Windows SDK wait aliases via "+$header) | Out-Host
@@ -398,6 +426,7 @@ typedef char wait_abandoned_is_128[(WAIT_ABANDONED == (DWORD)128UL) ? 1 : -1];
     Test-PgWin32WaitAliases 'postgres.h' $serverFlags
     Test-PgWin32WaitAliases 'postgres_fe.h' $clientFlags
     Write-Host 'PG_BULKLOAD_MSVC_WIN_WAIT_ALIASES_OK server=postgres.h client=postgres_fe.h'
+    Write-Host 'PG_BULKLOAD_MSVC_WINSOCK_ERRNO_OK server=postgres.h client=postgres_fe.h'
     $s=@(Build-Units $spec.serverUnits server $serverFlags)
     $c=@(Build-Units $spec.clientUnits client $clientFlags)
     $def=Join-Path $workDir 'pg_bulkload.def'
