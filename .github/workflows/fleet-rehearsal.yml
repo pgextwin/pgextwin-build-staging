@@ -1,10 +1,10 @@
-name: Public F19 staging rehearsals
-run-name: "Public F19 staging / ${{ inputs.extension }}"
+name: Public F19 recovery rehearsals
+run-name: "Public F19 recovery / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Only the pinned cohort: anon-5"
+        description: "Only the pinned cohort: anon-recovery-5"
         required: true
         type: string
       expected_commit:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 984b654d1191bb4959e84e4251ff2ff93124b53a0e7861eefb0c2e0c376cb853
+  FIXED_MANIFEST_SHA256: 348bd816973a8d8e36de6dd347c4495729e9e098f2da7317be76da1ad46c763d
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -42,8 +42,8 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f19-public-anon-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == anon-5 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f19-public-anon-ci-preaudit-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == anon-recovery-5 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -69,14 +69,81 @@ jobs:
           if ($LASTEXITCODE) { throw 'F19 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
+  preaudit:
+    name: Windows all-PG dependency notice preaudit
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      seal: ${{ steps.all_pg.outputs.seal }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Fetch exact public GitLab source without credentials
+        shell: pwsh
+        env:
+          ANON_UPSTREAM_COMMIT: af44448668924dbe4c9b952ef7cc4ccf8b7091b3
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_CONFIG_COUNT: '2'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.symlinks
+          GIT_CONFIG_VALUE_1: 'false'
+        run: |
+          if ($env:ANON_UPSTREAM_COMMIT -cne 'af44448668924dbe4c9b952ef7cc4ccf8b7091b3') { throw 'Unexpected GitLab commit' }
+          git init upstream
+          if ($LASTEXITCODE) { throw 'Could not initialize clean checkout' }
+          git -C upstream -c credential.helper= fetch --depth=1 https://gitlab.com/dalibo/postgresql_anonymizer.git $env:ANON_UPSTREAM_COMMIT
+          if ($LASTEXITCODE) { throw 'Pinned official GitLab fetch failed' }
+          git -C upstream checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'Pinned official GitLab checkout failed' }
+      - name: Require approved Windows audit for all five PostgreSQL majors
+        id: all_pg
+        shell: pwsh
+        env:
+          GIT_CONFIG_COUNT: '2'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.symlinks
+          GIT_CONFIG_VALUE_1: 'false'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_JOB -cne 'preaudit') { throw 'Not the standard Windows x64 preaudit job' }
+          foreach ($pg in 15..19) {
+            python scripts/f19-anon.py inputs --extension anon --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $pg
+            if ($LASTEXITCODE) { throw 'F19 preaudit source or packaging verification failed' }
+          }
+          $d = Join-Path $env:RUNNER_TEMP 'f19-notice-audit'
+          [void][IO.Directory]::CreateDirectory($d)
+          $report = Join-Path $d 'windows-notice-preaudit.json'
+          $seal = Join-Path $d 'windows-notice-seal.json'
+          python scripts/anon-rust-notices.py --root upstream --all-pg --report $report
+          if ($LASTEXITCODE) { throw 'F19 all-PG audit failed: no PostgreSQL build or artifacts' }
+          python scripts/f19-anon.py audit-seal --extension anon --report $report --seal $seal --output $env:GITHUB_OUTPUT
+          if ($LASTEXITCODE) { throw 'F19 audit is not approved on all PGs in this exact Run' }
+      - name: Retain only successful native preaudit evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: f19-public-anon-preaudit-a1
+          path: |
+            ${{ runner.temp }}/f19-notice-audit/windows-notice-preaudit.json
+            ${{ runner.temp }}/f19-notice-audit/windows-notice-seal.json
+          retention-days: 7
+          if-no-files-found: error
   windows:
     env:
       PG: ${{ matrix.major }}
       NAME: ${{ matrix.extension }}
       UPSTREAM: ${{ matrix.upstreamRepository }}
       VERSION: ${{ matrix.upstreamVersion }}
+      F19_NOTICE_SEAL: ${{ needs.preaudit.outputs.seal }}
     name: Windows ${{ matrix.extension }} PG${{ matrix.major }}
-    needs: plan
+    needs: [plan, preaudit]
+    if: ${{ needs.plan.result == 'success' && needs.preaudit.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -121,6 +188,12 @@ jobs:
         run: |
           python scripts/f19-anon.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
           if ($LASTEXITCODE) { throw 'F19 packaging or upstream input hashes differ' }
+      - name: Bind lane to exact same-Run native Windows preaudit before PG installation
+        shell: pwsh
+        run: |
+          $fingerprint = python scripts/f19-anon.py audit-lane --extension $env:NAME --major $env:PG
+          if ($LASTEXITCODE -or $fingerprint -cnotmatch '^[a-f0-9]{64}$') { throw 'F19 same-Run audit does not authorize this exact lane' }
+          "EXPECTED_NOTICE_FINGERPRINT=$fingerprint" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -135,6 +208,8 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
           if ($LASTEXITCODE) { throw 'jsonschema setup failed' }
+          if ($env:EXPECTED_NOTICE_FINGERPRINT -cnotmatch '^[a-f0-9]{64}$') { throw 'Missing audited Windows notice fingerprint' }
+          [IO.File]::WriteAllText((Join-Path $PWD 'f19-anon-expected-notice.sha256'), $env:EXPECTED_NOTICE_FINGERPRINT, [Text.Encoding]::ASCII)
           $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
           if ($LASTEXITCODE) { throw 'test contract failed' }

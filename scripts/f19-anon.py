@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """Public F19 standard hosted unsigned rehearsals; one target only; never publication authorization."""
-import stat,argparse,base64,datetime as dt,hashlib,json,os,re,struct,subprocess,sys,zipfile
+import stat,importlib.util,argparse,base64,datetime as dt,hashlib,json,os,re,struct,subprocess,sys,zipfile
 from decimal import Decimal as D
 from pathlib import Path
 REPO='pgextwin/pgextwin-build-staging'; REPO_ID=1504524330
-REF='refs/heads/rehearsal/f19-public-anon-v1'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/f19-anon.json'
+REF='refs/heads/rehearsal/f19-public-anon-ci-preaudit-v1'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/f19-anon.json'
 SCOPE='PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE'
+FAILED={'run': 50795211310, 'attempt': 1, 'head': 'f1bd7e78ad4792e389794269dbb54aa98de6fd69', 'branch': 'rehearsal/f19-public-anon-v1', 'conclusion': 'failure', 'windowsFailureCount': 5, 'artifactCount': 0}
 TARGETS=('anon',)
 MAJORS={'anon': (15,16,17,18,19)}
 PLAN_SHA='461490378a95542f06e5f10acef69df3ec5a681bc91305164803df081018f7d5'
-LIMITS={'artifactCapBytes': 8388608, 'linuxTimeoutMin': 10, 'maxEvidenceAgeSeconds': 900, 'retentionDays': 7, 'windowsMaxTimeoutMin': 30, 'windowsParallel': 5}
+LIMITS={'artifactCapBytes': 8388608, 'linuxTimeoutMin': 10, 'maxEvidenceAgeSeconds': 900, 'retentionDays': 7, 'windowsMaxTimeoutMin': 30, 'windowsParallel': 5, 'preauditTimeoutMin': 20, 'preauditArtifactCapBytes': 2097152}
 PREV={'head': '0552a8e1216f61a58febc091c1948a085e8fd6c3', 'windowsSlots': 5, 'attempt': 1}
 ACTOR='ShutenOishi'
-KEYS=set('schema checkedAt evidenceSHA256 repo repoId private visibility purpose commit tree workflowSHA256 manifestSHA256 cohort activeOrQueuedRuns matchingRunCount actionPolicyVerified standardGitHubHostedOnly noCustomSecretVariablesEnvironments noPaidFeatures budgetNoExtraChargeConfirmed f18VerifiedReportSHA256'.split())
+KEYS=set('schema checkedAt evidenceSHA256 repo repoId private visibility purpose commit tree workflowSHA256 manifestSHA256 cohort activeOrQueuedRuns matchingRunCount actionPolicyVerified standardGitHubHostedOnly noCustomSecretVariablesEnvironments noPaidFeatures budgetNoExtraChargeConfirmed f18VerifiedReportSHA256 failedRunReadbackSHA256'.split())
 def H(x):return hashlib.sha256(x).hexdigest()
 def need(ok,reason):
  if not ok:raise ValueError(reason)
@@ -36,7 +37,7 @@ def declaration(root,target,sha=None):
  b=(root/MAN).read_bytes()
  if sha is not None:need(H(b)==sha,'wrong exact F19 manifest hash')
  m=json.loads(b,object_pairs_hook=strict)
- need(m['schema']=='pgextwin.f19-anon/v1' and m['scope']==SCOPE and m['repo']==REPO and m['repoId']==REPO_ID and m['ref']==REF
+ need(m['schema']=='pgextwin.f19-anon-recovery/v1' and m['abandonedF19']==FAILED and m['scope']==SCOPE and m['repo']==REPO and m['repoId']==REPO_ID and m['ref']==REF
       and m['previousF18']==PREV and m['planSHA256']==PLAN_SHA and tuple(x['extension'] for x in m['targets'])==TARGETS and
       m['limits']==LIMITS,'wrong F19 cohort or bounds')
  need(target in TARGETS,'only exact F19 targets are allowed')
@@ -63,14 +64,15 @@ def parse_capsule(tok):
 def preflight(root,target,d,now,expected=None):
  m,p=declaration(root,target);head=git(root,'rev-parse','HEAD');tree=git(root,'rev-parse','HEAD^{tree}')
  need(expected is None or expected==head,'event head differs from checkout')
- need(isinstance(d,dict) and set(d)==KEYS and d['schema']=='pgextwin.f19-anon-readback/v1' and
-      (d['repo'],d['repoId'],d['visibility'],d['purpose'],d['cohort'])==(REPO,REPO_ID,'public',SCOPE,'f19-anon-rehearsal')
+ need(isinstance(d,dict) and set(d)==KEYS and d['schema']=='pgextwin.f19-anon-recovery-readback/v2' and
+      (d['repo'],d['repoId'],d['visibility'],d['purpose'],d['cohort'])==(REPO,REPO_ID,'public',SCOPE,'f19-anon-recovery')
       and d['private'] is False,'wrong Public preflight identity')
  need((d['commit'],d['tree'],d['workflowSHA256'],d['manifestSHA256'])==(head,tree,H((root/WF).read_bytes()),H((root/MAN).read_bytes())),
       'receipt is not tied to exact Public commit/tree/workflow')
  t=dt.datetime.fromisoformat(d['checkedAt'].replace('Z','+00:00'))
  need(t.tzinfo is not None and 0<=(now-t).total_seconds()<=LIMITS['maxEvidenceAgeSeconds'] and
       hashish(d['evidenceSHA256']) and hashish(d['f18VerifiedReportSHA256']),'missing original evidence hash or stale receipt')
+ need(hashish(d['failedRunReadbackSHA256']),'missing old failed-run original digest')
  need(integer(d['activeOrQueuedRuns'],0,0) and integer(d['matchingRunCount'],0,0) and
       all(d[k] is True for k in ('actionPolicyVerified','standardGitHubHostedOnly','noCustomSecretVariablesEnvironments',
           'noPaidFeatures','budgetNoExtraChargeConfirmed')),'duplicate/active Run or standard free/no-secrets policy not verified')
@@ -83,6 +85,80 @@ def actual_history(f,want):
  rows=r['slots']; need(len(rows)==5 and {(x['extension'],x['major']) for x in rows}=={('duckdb_fdw',x) for x in range(15,20)}
    and all(x['artifactName']==f"f18-public-duckdb_fdw-pg{x['major']}-a1" and hashish(x['rawTransportSHA256'])
    and hashish(x['zipSHA256']) and hashish(x['spdxSHA256']) and x['publishable'] is False for x in rows),'unexpected DuckDB original cohort')
+def verify_previous_failure(path,want):
+ need(H(path.read_bytes())==want,'old failed Run readback SHA mismatch')
+ r=read(path);need(r['repo']==REPO and r['repoId']==REPO_ID and r['private'] is False and
+  r['status']=='completed' and r['event']=='workflow_dispatch' and r['workflowPath']==WF and
+  all(r[k]==v for k,v in FAILED.items()),'wrong old failed F19 Run')
+def audit_map(report):
+ q=read(report)
+ need(q['schema']=='pgextwin.anon-locked-preaudit/v1' and q['assessmentRule']=='reuse-and-original-notice-v4' and
+      q['sourceCommit']=='af44448668924dbe4c9b952ef7cc4ccf8b7091b3' and q['target']=='x86_64-pc-windows-msvc' and
+      q['lockSHA256']=='f962f2c218d431eb1c1cc882b2115cdb0114c1b4e6e798cc9e3a4695fc2a15eb' and
+      q['approved'] is True and q['nativeWindowsHost'] is True and q['preauditHost']['system']=='Windows' and
+      q['preauditHost']['rustcHost']=='x86_64-pc-windows-msvc' and valid_host(q['preauditHost']) and
+      q['resolutionAndNoticesPassed'] is True and q['blocked']==[] and set(q['lanes'])=={'15','16','17','18','19'},
+      'complete authenticated Cargo notice preaudit not passed')
+ info={}
+ for k,l in q['lanes'].items():
+  need(l['unresolved']==0 and hashish(l['fingerprintSHA256']) and integer(l['normalCount'],1,346) and
+       integer(l['buildOnlyCount'],0,346) and len(l['packages'])==l['normalCount']+l['buildOnlyCount'] and
+       len({(c['name'],c['version']) for c in l['packages']})==len(l['packages']) and
+       all(c['status'] in ('reviewed-original','reviewed-source-attribution','build-checksum-only') for c in l['packages']), 'incomplete all-crate Windows audit')
+  info[k]=l['fingerprintSHA256']
+ return info
+AUDIT_SCHEMA='pgextwin.f19-windows-preaudit-seal/v1'
+AUDIT_JOB='preaudit'
+AUDIT_ARTIFACT='f19-public-anon-preaudit-a1'
+LOCK_SHA='f962f2c218d431eb1c1cc882b2115cdb0114c1b4e6e798cc9e3a4695fc2a15eb'
+SOURCE='af44448668924dbe4c9b952ef7cc4ccf8b7091b3'
+def valid_host(x):
+ return (set(x)=={'system','rustcHost','cargoVersion','rustcRelease','rustcCommit'}
+   and x['system']=='Windows' and x['rustcHost']=='x86_64-pc-windows-msvc'
+   and bool(re.fullmatch(r'cargo [A-Za-z0-9 ._()+:-]{1,180}',x['cargoVersion']))
+   and bool(re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+(?:[-.A-Za-z0-9]+)?',x['rustcRelease']))
+   and bool(re.fullmatch('[0-9a-f]{40}',x['rustcCommit'])))
+def signatureless_context(root,env,job):
+ # GitHub runner readback, not a cryptographic signature.
+ head=git(root,'rev-parse','HEAD')
+ need(env.get('GITHUB_SERVER_URL')=='https://github.com' and env.get('GITHUB_REPOSITORY')==REPO
+  and env.get('GITHUB_REPOSITORY_ID')==str(REPO_ID) and env.get('GITHUB_REF')==REF and env.get('GITHUB_SHA')==head
+  and env.get('GITHUB_RUN_ATTEMPT')=='1' and env.get('GITHUB_EVENT_NAME')=='workflow_dispatch'
+  and env.get('GITHUB_ACTOR')==ACTOR and env.get('GITHUB_JOB')==job
+  and env.get('RUNNER_OS')=='Windows' and env.get('RUNNER_ARCH')=='X64' and env.get('RUNNER_ENVIRONMENT')=='github-hosted'
+  and bool(re.fullmatch('[1-9][0-9]{0,12}',env.get('GITHUB_RUN_ID',''))),'wrong same-Run standard Windows staging context')
+ return dict(repo=REPO,repoId=REPO_ID,head=head,tree=git(root,'rev-parse','HEAD^{tree}'),ref=REF,
+  event='workflow_dispatch',run=int(env['GITHUB_RUN_ID']),attempt=1,workflow=WF,
+  workflowSHA256=H((root/WF).read_bytes()),manifestSHA256=H((root/MAN).read_bytes()),
+  runnerOS='Windows',runnerArch='X64',runnerEnvironment='github-hosted')
+def make_seal(root,report,env):
+ declaration(root,'anon')
+ identity=signatureless_context(root,env,AUDIT_JOB)
+ need(report.is_file() and not report.is_symlink() and 0<report.stat().st_size<LIMITS['preauditArtifactCapBytes']-8192,'unsafe or oversized Windows audit')
+ hashes=audit_map(report); p=read(report)
+ return dict(schema=AUDIT_SCHEMA,identity=identity,sourceCommit=SOURCE,lockSHA256=LOCK_SHA,job=AUDIT_JOB,
+   preauditHost=p['preauditHost'],approved=True,unresolved=0,reportSHA256=H(report.read_bytes()),perPgNoticeClosureSHA256=hashes)
+def check_seal(root,seal,env,major,host):
+ declaration(root,'anon')
+ expected=signatureless_context(root,env,'windows')
+ need(set(seal)=={'schema','identity','sourceCommit','lockSHA256','job','preauditHost','approved','unresolved','reportSHA256','perPgNoticeClosureSHA256'}
+   and seal['schema']==AUDIT_SCHEMA and seal['identity']==expected and seal['sourceCommit']==SOURCE and seal['lockSHA256']==LOCK_SHA
+   and seal['job']==AUDIT_JOB and seal['approved'] is True and integer(seal['unresolved'],0,0)
+   and hashish(seal['reportSHA256']) and valid_host(seal['preauditHost']),'unexpected, stale or failed same-Run all-PG audit seal')
+ need(host==seal['preauditHost'],'Windows Cargo/rustc identity differs from audit')
+ hashes=seal['perPgNoticeClosureSHA256']
+ need(major in MAJORS['anon'] and set(hashes)=={'15','16','17','18','19'} and all(hashish(x) for x in hashes.values()),
+      'same-Run audit has an incomplete or invalid set of five PostgreSQL fingerprints')
+ return hashes[str(major)]
+def decode_seal(token):
+ need(isinstance(token,str) and 0<len(token)<=4096 and re.fullmatch('[a-zA-Z0-9_-]+',token),'missing or malformed same-Run audit seal')
+ b=base64.urlsafe_b64decode(token+'='*(-len(token)%4));s=json.loads(b,object_pairs_hook=strict)
+ need(type(s) is dict and normal(s)==b,'invalid canonical same-Run audit seal')
+ return s
+def actual_cargo_host(root):
+ spec=importlib.util.spec_from_file_location('anon_notices',root/'scripts/anon-rust-notices.py')
+ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+ return m.read_cargo_host()
 def matrix(d,data):
  v={}
  for l in data.splitlines():
@@ -207,7 +283,7 @@ def package(root,target,major,dist,env):
   import importlib.util
   p=root/'scripts/anon-rust-notices.py'
   sp=importlib.util.spec_from_file_location('anon_notices',p);rust=importlib.util.module_from_spec(sp);sp.loader.exec_module(rust)
-  rust_count=rust.package_proof(f.read('LICENSES/ANON-CARGO-NOTICE-INVENTORY.json'),f.read('LICENSES/ANON-CARGO-NOTICES.txt'),f.read('LICENSES/ANON-Cargo.lock'),major)
+  rust_count=rust.package_proof(f.read('LICENSES/ANON-CARGO-NOTICE-INVENTORY.json'),f.read('LICENSES/ANON-CARGO-NOTICES.txt'),f.read('LICENSES/ANON-Cargo.lock'),major,env.get('EXPECTED_NOTICE_FINGERPRINT'))
   control_bytes=f.read('share/extension/anon.control')
   need(H(control_bytes.replace(b'\r\n',b'\n'))==d['controlLFSHA256'],'generated control differs from pinned version substitution')
   sql_bytes=f.read('share/extension/anon--3.4.0.sql')
@@ -229,16 +305,19 @@ def package(root,target,major,dist,env):
        'packageVersion':row['chocolateyVersion']}} and pi['toolchain']['compiler']=='MSVC' and isinstance(pi['toolchain']['compilerVersion'],str) and re.fullmatch(r'[0-9]+(?:\.[0-9]+){2,4}',pi['toolchain']['compilerVersion']),'wrong PG pin or native compiler metadata')
   run=pi['workflowRun'];need(run['id']==int(env['GITHUB_RUN_ID']) and run['attempt']==1 and run['event']=='workflow_dispatch' and run['ref']==REF and
        run['url']==f"https://github.com/{REPO}/actions/runs/{run['id']}",'wrong package Run identity URL')
- return dict(extension=target,major=major,zip=z.name,zipSHA256=exact[z.name],spdxSHA256=exact[s.name],payloadBytes=size,bytes=z.stat().st_size,noticeSHA256=d['zipPayloadSHA256'].get('LICENSE',d['zipPayloadSHA256'].get('COPYRIGHT')),noticeHashes=tag_notice_hashes(d),nativeSHA256=next(iter(dlls.values())),nativeModulesSHA256=dlls,nativeArchitecture='AMD64',dependencyProfileSHA256=d['dependencySHA256'],nativeImports=imports,rustNormalNoticeCrates=rust_count,members=len(names),diagnosticOnly=d['diagnosticOnly'],publishable=False)
+ return dict(extension=target,major=major,zip=z.name,zipSHA256=exact[z.name],spdxSHA256=exact[s.name],payloadBytes=size,bytes=z.stat().st_size,noticeSHA256=d['zipPayloadSHA256'].get('LICENSE',d['zipPayloadSHA256'].get('COPYRIGHT')),noticeHashes=tag_notice_hashes(d),nativeSHA256=next(iter(dlls.values())),nativeModulesSHA256=dlls,nativeArchitecture='AMD64',dependencyProfileSHA256=d['dependencySHA256'],nativeImports=imports,rustNormalNoticeCrates=rust_count,windowsNoticeClosureSHA256=env.get('EXPECTED_NOTICE_FINGERPRINT'),members=len(names),diagnosticOnly=d['diagnosticOnly'],publishable=False)
 def main():
  a=argparse.ArgumentParser(description=__doc__);a.add_argument('--root',type=Path,default=Path('.')); sub=a.add_subparsers(dest='op',required=True)
- for op in ['inputs','plan','capsule','package']:
+ for op in ['inputs','plan','capsule','audit-seal','audit-lane','package']:
   s=sub.add_parser(op);s.add_argument('--extension',choices=TARGETS,required=True)
   if op in ['inputs','plan']:s.add_argument('--manifest-sha',required=True)
   if op=='inputs':s.add_argument('--upstream',type=Path);s.add_argument('--major',type=int)
   if op=='plan':s.add_argument('--resolved-dir',type=Path,required=True);s.add_argument('--output',type=Path,required=True)
   if op=='capsule':
-   s.add_argument('--receipt',type=Path,required=True);s.add_argument('--evidence',type=Path,required=True);s.add_argument('--f18-verified-report',type=Path,required=True)
+   s.add_argument('--receipt',type=Path,required=True);s.add_argument('--evidence',type=Path,required=True);s.add_argument('--f18-verified-report',type=Path,required=True);s.add_argument('--failed-run-readback',type=Path,required=True)
+  if op=='audit-seal':
+   for field in ('report','seal','output'):s.add_argument('--'+field,type=Path,required=True)
+  if op=='audit-lane':s.add_argument('--major',type=int,required=True)
   if op=='package':s.add_argument('--major',type=int,required=True);s.add_argument('--dist',type=Path,required=True)
  q=a.parse_args();cfg=q.root.resolve();env=os.environ;now=dt.datetime.now(dt.timezone.utc)
  if q.op=='inputs':
@@ -249,6 +328,7 @@ def main():
  elif q.op=='capsule':
   r=read(q.receipt);m,d=preflight(cfg,q.extension,r,now)
   need(H(q.evidence.read_bytes())==r['evidenceSHA256'],'latest readback evidence hash mismatch');actual_history(q.f18_verified_report,r['f18VerifiedReportSHA256'])
+  verify_previous_failure(q.failed_run_readback,r['failedRunReadbackSHA256'])
   print(base64.urlsafe_b64encode(normal(r)).decode().rstrip('='))
  elif q.op=='plan':
   declaration(cfg,q.extension,q.manifest_sha)
@@ -260,8 +340,20 @@ def main():
   need(len(all_rows)==len(set((x['extension'],x['major']) for x in all_rows))==5,'not exactly five anon slots')
   with q.output.open('a',encoding='utf-8',newline='\n') as o:
    o.write('matrix='+json.dumps({'include':all_rows},separators=(',',':'))+'\n')
-  print(json.dumps(dict(cohort='f19-anon-rehearsal',windowsSlots=len(all_rows),publicStandardRunnersOnly=True,receiptSHA256=H(normal(r)),publishable=False)))
- else:print(json.dumps(package(cfg,q.extension,q.major,q.dist,env),sort_keys=True))
+  print(json.dumps(dict(cohort='f19-anon-recovery',windowsSlots=len(all_rows),publicStandardRunnersOnly=True,receiptSHA256=H(normal(r)),publishable=False)))
+ elif q.op=='audit-seal':
+  seal=make_seal(cfg,q.report,env); raw=normal(seal)
+  q.seal.write_bytes(raw+b'\n')
+  with q.output.open('a',encoding='utf-8',newline='\n') as o:o.write('seal='+base64.urlsafe_b64encode(raw).decode().rstrip('=')+'\n')
+  print('F19_WINDOWS_ALL_PG_PREAUDIT_PASS approved=true unresolved=0 pg=15,16,17,18,19 report_sha256='+seal['reportSHA256'])
+ elif q.op=='audit-lane':
+  seal=decode_seal(env.get('F19_NOTICE_SEAL'))
+  print(check_seal(cfg,seal,env,q.major,actual_cargo_host(cfg)))
+ else:
+  seal=decode_seal(env.get('F19_NOTICE_SEAL'))
+  need(check_seal(cfg,seal,env,q.major,actual_cargo_host(cfg))==env.get('EXPECTED_NOTICE_FINGERPRINT'),
+       'package fingerprint differs from same-Run audit')
+  print(json.dumps(package(cfg,q.extension,q.major,q.dist,env),sort_keys=True))
 if __name__=='__main__':
  try:main()
  except (KeyError,ValueError,TypeError,ArithmeticError,OSError,subprocess.SubprocessError,zipfile.BadZipFile) as e:sys.exit('DENIED: '+str(e))

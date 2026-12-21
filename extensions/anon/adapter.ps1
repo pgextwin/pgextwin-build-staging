@@ -123,11 +123,16 @@ $validateAnonSql = {
 }
 
 $noticeTool = Join-Path $PSScriptRoot '../../scripts/anon-rust-notices.py'
+$noticeFile = Join-Path $PSScriptRoot '../../f19-anon-expected-notice.sha256'
+$expectedNoticeHash = [IO.File]::ReadAllText($noticeFile).Trim()
+if ($expectedNoticeHash -cnotmatch '^[a-f0-9]{64}$') {
+    throw 'Missing or invalid audited Windows per-PG dependency/notice fingerprint'
+}
 $noticeAudit = [IO.Directory]::CreateTempSubdirectory('anon-locked-notices-').FullName
 try {
     $before = Join-Path $noticeAudit 'before.json'
     $preview = Join-Path $noticeAudit 'original-notices.txt'
-    & python $noticeTool --root $UpstreamDir --major $PostgreSqlMajor --notice $preview --report $before
+    & python $noticeTool --root $UpstreamDir --major $PostgreSqlMajor --notice $preview --report $before --expected-fingerprint $expectedNoticeHash
     if ($LASTEXITCODE -ne 0) { throw "Cargo.lock, pinned archive or upstream notice review failed before build." }
 
     Invoke-PgrxBuild `
@@ -145,7 +150,7 @@ try {
 
     $resultNotices = Join-Path $BuildOutputDir 'ANON-CARGO-NOTICES.txt'
     $resultInventory = Join-Path $BuildOutputDir 'ANON-CARGO-NOTICE-INVENTORY.json'
-    & python $noticeTool --root $UpstreamDir --major $PostgreSqlMajor --notice $resultNotices --report $resultInventory --compare $before
+    & python $noticeTool --root $UpstreamDir --major $PostgreSqlMajor --notice $resultNotices --report $resultInventory --compare $before --expected-fingerprint $expectedNoticeHash
     if ($LASTEXITCODE -ne 0) { throw "Cargo dependency resolution, notice bytes or Cargo.lock changed during Windows build." }
 }
 finally {
