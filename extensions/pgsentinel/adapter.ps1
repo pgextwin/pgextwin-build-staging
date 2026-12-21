@@ -10,7 +10,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
 $spec=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'build-inputs.json') | ConvertFrom-Json
-if ($PostgreSqlMajor -notin (15..19)) { throw 'Only PG15 through PG19 are allowed' }
+if ($PostgreSqlMajor -notin (16..19)) { throw 'PG15 was already accepted under v1; only PG16 through PG19 are allowed here' }
 $pc=Join-Path $PgRoot 'bin/pg_config.exe'
 $v = & $pc --version
 if ($LASTEXITCODE -or $v -cnotmatch ('^PostgreSQL '+$PostgreSqlMajor+'\.[0-9]+$')) { throw "Unexpected PostgreSQL version: $v" }

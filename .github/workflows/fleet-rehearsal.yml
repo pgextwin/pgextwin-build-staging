@@ -13,7 +13,7 @@ on:
         required: true
 permissions: {}
 env:
-  ADMISSION_MANIFEST_SHA256: 16647282b0311106c913f7ccb5c6b5a16bdd4aa68aae4673d109772afb33c7a4
+  ADMISSION_MANIFEST_SHA256: 6d46ab8a1dca6c6c2b429b23d3e6d1321ab20e971ba0623ee84bbb9fc6d70de0
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -eu
           [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/admission-pgsentinel-v1 ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/admission-pgsentinel-v2-pg16-19 ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -72,7 +72,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       PG: ${{ matrix.major }}
@@ -109,6 +109,16 @@ jobs:
           if ($LASTEXITCODE) { throw 'Pinned source checkout failed' }
           python scripts/admission-pgsentinel.py inputs --extension $env:EXT --manifest-sha $env:ADMISSION_MANIFEST_SHA256 --upstream upstream
           if ($LASTEXITCODE) { throw 'Source/notice/packaging input mismatch; stop before PostgreSQL installation' }
+          $patch = Join-Path $PWD.Path 'extensions/pgsentinel/patches/windows-v2.patch'
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd2929363b131168c3a9d6834c39e97bd91bbe2a6df0aa9f0134e45a4a4392dab') { throw 'Wrong audited patch bytes' }
+          git -C upstream apply --check $patch
+          if ($LASTEXITCODE) { throw 'Pinned-source patch would not apply cleanly' }
+          git -C upstream apply $patch
+          if ($LASTEXITCODE) { throw 'Could not apply single-source compatibility patch' }
+          $paths = @(git -C upstream diff --name-only)
+          if ($LASTEXITCODE -or $paths.Count -ne 1 -or $paths[0] -cne 'src/get_parsedinfo.c') { throw 'Unexpected patched upstream scope' }
+          if ((Get-FileHash -LiteralPath (Join-Path $PWD.Path 'upstream/src/get_parsedinfo.c') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9e83c3f76307a6e741d2fcad5b4e88b1b6a046885b59b1536e1b07ed89379de0') { throw 'Patched source bytes differ from audited bytes' }
+          Write-Host 'ADMISSION_PATCH_BYTES_OK'
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         run: |

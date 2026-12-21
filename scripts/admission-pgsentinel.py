@@ -4,11 +4,11 @@ import stat,argparse,base64,datetime as dt,hashlib,json,os,re,struct,subprocess,
 from decimal import Decimal as D
 from pathlib import Path
 REPO='pgextwin/pgextwin-build-staging'; REPO_ID=1504524330
-REF='refs/heads/rehearsal/admission-pgsentinel-v1'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pgsentinel.json'
+REF='refs/heads/rehearsal/admission-pgsentinel-v2-pg16-19'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pgsentinel.json'
 SCOPE='PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE'
 TARGETS=('pgsentinel',)
-MAJORS=(15,16,17,18,19)
-LIMITS={'artifactCapBytes': 8388608, 'linuxTimeoutMin': 10, 'maxEvidenceAgeSeconds': 900, 'retentionDays': 7, 'windowsMaxTimeoutMin': 30, 'windowsParallel': 5}
+MAJORS=(16,17,18,19)
+LIMITS={'artifactCapBytes': 8388608, 'linuxTimeoutMin': 10, 'maxEvidenceAgeSeconds': 900, 'retentionDays': 7, 'windowsMaxTimeoutMin': 30, 'windowsParallel': 4}
 ACTOR='ShutenOishi'
 KEYS=set('schema checkedAt evidenceSHA256 repo repoId private visibility purpose commit tree workflowSHA256 manifestSHA256 cohort activeOrQueuedRuns matchingRunCount actionPolicyVerified standardGitHubHostedOnly noCustomSecretVariablesEnvironments noPaidFeatures budgetNoExtraChargeConfirmed'.split())
 def H(x):return hashlib.sha256(x).hexdigest()
