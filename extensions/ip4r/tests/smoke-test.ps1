@@ -29,8 +29,9 @@ try {
     $out = @(& (Join-Path $bin 'psql.exe') -X -w -h 127.0.0.1 -p $PgPort -U postgres -d postgres -v ON_ERROR_STOP=1 -f $script)
     $ret = $LASTEXITCODE
     $out | ForEach-Object { Write-Host $_ }
-    if ($ret -ne 0 -or @($out | Where-Object { $_ -ceq 'IP4R_GIST_REGRESSION_OK assertions=7' }).Count -ne 1) {
-        throw 'IPv4/IPv6/dual-family GiST regression failed'
+    if ($ret -ne 0 -or @($out | Where-Object { $_ -ceq 'IP4R_GIST_REGRESSION_OK assertions=7' }).Count -ne 1 -or
+        @($out | Where-Object { $_ -ceq 'IP4R_POSIX_FFS_SMOKE_OK assertions=8' }).Count -ne 1) {
+        throw 'IPv4/IPv6/dual-family GiST or netmask/formatting regression failed'
     }
 } catch {
     if (Test-Path -LiteralPath $log -PathType Leaf) { Get-Content -LiteralPath $log -Tail 100 | ForEach-Object { Write-Host $_ } }

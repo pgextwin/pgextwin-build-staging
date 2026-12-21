@@ -65,5 +65,40 @@ SELECT assert_gist($q$SELECT array(SELECT id FROM v6 WHERE span && '2001:db8:2::
 SELECT assert_gist($q$SELECT array(SELECT id FROM mixed WHERE span >>= '192.0.2.253'::iprange ORDER BY id)$q$,'probe_mixed_gist',ARRAY[1,3]);
 SELECT assert_gist($q$SELECT array(SELECT id FROM mixed WHERE span >>= '2001:db8:1::abcd'::iprange ORDER BY id)$q$,'probe_mixed_gist',ARRAY[2]);
 SELECT assert_gist($q$SELECT array(SELECT id FROM mixed WHERE span && '198.51.100.0/24'::iprange ORDER BY id)$q$,'probe_mixed_gist',ARRAY[]::int[]);
+DO $port$
+BEGIN
+  IF ip4r_net_mask('203.0.113.9'::ip4, '0.0.0.0'::ip4) IS DISTINCT FROM '0.0.0.0/0'::ip4r THEN
+    RAISE EXCEPTION 'IPv4 zero netmask';
+  END IF;
+  IF ip4r_net_mask('203.0.113.9'::ip4, '128.0.0.0'::ip4) IS DISTINCT FROM '128.0.0.0/1'::ip4r THEN
+    RAISE EXCEPTION 'IPv4 high-bit netmask';
+  END IF;
+  IF ip4r_net_mask('255.255.255.255'::ip4, '255.255.255.255'::ip4) IS DISTINCT FROM '255.255.255.255/32'::ip4r THEN
+    RAISE EXCEPTION 'IPv4 all-ones netmask';
+  END IF;
+  BEGIN
+    PERFORM ip4r_net_mask('203.0.113.9'::ip4, '255.0.255.0'::ip4);
+    RAISE EXCEPTION 'IPv4 non-contiguous netmask accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  IF ip6r_net_mask('2001:db8:1:2:8000::1234'::ip6, '::'::ip6) IS DISTINCT FROM '::/0'::ip6r
+     OR ip6r_net_mask('2001:db8:1:2:8000::1234'::ip6, '8000::'::ip6) IS DISTINCT FROM '::/1'::ip6r THEN
+    RAISE EXCEPTION 'IPv6 zero or high-word high-bit netmask';
+  END IF;
+  IF ip6r_net_mask('2001:db8:1:2:8000::1234'::ip6, 'ffff:ffff:ffff:ffff::'::ip6) IS DISTINCT FROM '2001:db8:1:2::/64'::ip6r
+     OR ip6r_net_mask('2001:db8:1:2:8000::1234'::ip6, 'ffff:ffff:ffff:ffff:8000::'::ip6) IS DISTINCT FROM '2001:db8:1:2:8000::/65'::ip6r THEN
+    RAISE EXCEPTION 'IPv6 word boundary or low-word high-bit netmask';
+  END IF;
+  BEGIN
+    PERFORM ip6r_net_mask('2001:db8:1:2:8000::1234'::ip6, 'ffff:ffff:0:ffff::'::ip6);
+    RAISE EXCEPTION 'IPv6 non-contiguous netmask accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  IF '2001:0:0:1:0:0:2:3'::ip6::text IS DISTINCT FROM '2001::1:0:0:2:3'
+     OR '2001:0:0:0:1:0:0:1'::ip6::text IS DISTINCT FROM '2001::1:0:0:1' THEN
+    RAISE EXCEPTION 'IPv6 canonical zero-run formatting';
+  END IF;
+END $port$;
+\echo IP4R_POSIX_FFS_SMOKE_OK assertions=8
 ROLLBACK;
 \echo IP4R_GIST_REGRESSION_OK assertions=7

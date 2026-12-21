@@ -10,6 +10,7 @@ import sys
 
 MAGIC = "Pg_magic_func"
 FINFO = "pg_finfo_"
+NO_POSIX = {"ffs","_ffs","__imp_ffs","__imp__ffs","ffsl","ffsll","__imp_ffsl","__imp_ffsll"}
 IDENTIFIER = re.compile(rb"[A-Za-z_][A-Za-z0-9_]{0,190}")
 
 
@@ -34,9 +35,9 @@ def defined_externals(p):
     while i < count:
         offset = table + 18 * i
         name = b[offset:offset+8]
-        _, section, _, storage, aux = struct.unpack_from("<IhHBB", b, offset+8)
+        value, section, _, storage, aux = struct.unpack_from("<IhHBB", b, offset+8)
         require(i + aux < count, f"{p.name}: auxiliary record outside table")
-        if storage == 2 and section > 0:
+        if storage == 2 and (section > 0 or (section == 0 and value == 0)):
             require(section <= sections, f"{p.name}: invalid defined symbol section")
             if name[:4] == b"\0\0\0\0":
                 k, = struct.unpack_from("<I", name, 4)
@@ -49,7 +50,10 @@ def defined_externals(p):
             # MSVC x64 uses undecorated C identifiers here. Other externals
             # (e.g. compiler tags) are not part of our deliberately narrow ABI.
             if IDENTIFIER.fullmatch(name):
-                found.append(name.decode("ascii"))
+                symbol = name.decode("ascii")
+                require(section > 0 or symbol not in NO_POSIX, f"{p.name}: forbidden raw POSIX relocation {symbol}")
+                if section > 0:
+                    found.append(symbol)
         i += 1 + aux
     return found
 
@@ -87,7 +91,7 @@ def main():
     spec = json.loads(a.spec.read_bytes())
     out = abi_from_objects(spec, a.objects)
     a.out.write_bytes(("LIBRARY ip4r\nEXPORTS\n" + "\n".join("    "+n for n in out) + "\n").encode("ascii"))
-    print(f"IP4R_COFF_SYMBOLS_OK functions={len(spec['functions'])} sql_bound={len(spec['sqlFunctions'])} exports={len(out)} upstream_disabled_absent=1")
+    print(f"IP4R_COFF_SYMBOLS_OK functions={len(spec['functions'])} sql_bound={len(spec['sqlFunctions'])} exports={len(out)} upstream_disabled_absent=1 raw_posix_ffs_absent=1")
 
 
 if __name__ == "__main__":
