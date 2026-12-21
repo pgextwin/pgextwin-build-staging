@@ -27,22 +27,11 @@ if ($LASTEXITCODE) { throw 'Portability patch could not be applied' }
 
 $spec = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'exports.json') | ConvertFrom-Json
 $paths = @($spec.translationUnits)
-$actual = @(
-    foreach ($u in $paths) {
-        if ($u -cnotmatch '^src/[A-Za-z0-9_]+\.c$') { throw 'Invalid translation unit' }
-        $source = Get-Content -LiteralPath (Join-Path $UpstreamDir $u) -Raw
-        [regex]::Matches($source, '\bPG_FUNCTION_INFO_V1\((\w+)\);') | ForEach-Object { $_.Groups[1].Value }
-    }
-)
-if ($paths.Count -ne 6 -or $actual.Count -ne 283 -or
-    @(Compare-Object ($actual | Sort-Object -Unique) @($spec.functions) -CaseSensitive).Count -ne 0) {
-    throw 'Unexpected native source or SQL-visible function roster'
+if ($paths.Count -ne 6 -or @($paths | Where-Object { $_ -cnotmatch '^src/[A-Za-z0-9_]+\.c$' }).Count) {
+    throw 'Unexpected native translation-unit roster'
 }
-if (@($spec.sqlFunctions | Where-Object { $_ -cnotin $actual }).Count -ne 0) { throw 'A SQL-visible C function is not compiled' }
-$exports = @('Pg_magic_func') + @($spec.functions | ForEach-Object { $_; "pg_finfo_$_" })
 New-Item -ItemType Directory -Path $BuildOutputDir -Force | Out-Null
 $def = Join-Path $BuildOutputDir 'ip4r.def'
-[IO.File]::WriteAllLines($def, [string[]](@('LIBRARY ip4r','EXPORTS') + @($exports | ForEach-Object { "    $_" })), [Text.Encoding]::ASCII)
 [void](Initialize-MsvcEnvironment -RequiredTools @('cl.exe','link.exe','dumpbin.exe'))
 $defs = @('/nologo','/O2','/MD','/TC','/std:c17','/DWIN32','/DWIN32_NO_STATUS','/D__WINDOWS__',
     '/D_CRT_SECURE_NO_WARNINGS','/D_CRT_NONSTDC_NO_WARNINGS')
@@ -57,6 +46,13 @@ $objs = @(
         $out
     }
 )
+# Use only defined external symbols in the actual compiler-produced X64 COFF
+# objects. A source regex would include declarations under inactive #if blocks.
+$symbolChecker = Join-Path $PSScriptRoot '..\..\scripts\ip4r-coff-def.py'
+& python $symbolChecker --spec (Join-Path $PSScriptRoot 'exports.json') --def $def @objs
+if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $def -PathType Leaf)) { throw 'COFF / SQL-entrypoint verification failed' }
+$exports = @((Get-Content -LiteralPath $def | Select-Object -Skip 2 | ForEach-Object { $_.Trim() }))
+if ($exports.Count -ne 565) { throw 'Unexpected number of verified exports' }
 $dll = Join-Path $BuildOutputDir 'ip4r.dll'
 $pgLib = Join-Path $PgRoot 'lib/postgres.lib'
 if (-not (Test-Path -LiteralPath $pgLib -PathType Leaf)) { throw 'PostgreSQL import library is missing' }
@@ -67,4 +63,4 @@ if ($LASTEXITCODE) { throw 'MSVC export readback failed' }
 foreach ($n in $exports) {
     if ($dump -cnotmatch ('(?m)\s'+[regex]::Escape($n)+'\s*$')) { throw "Missing DLL export: $n" }
 }
-Write-Host "IP4R_NATIVE_EXPORTS_OK version=2.4.3 sql=2.4 pg=$PostgreSqlMajor functions=$($actual.Count) required_exports=$($exports.Count)"
+Write-Host "IP4R_NATIVE_EXPORTS_OK version=2.4.3 sql=2.4 pg=$PostgreSqlMajor functions=$($spec.functions.Count) required_exports=$($exports.Count)"

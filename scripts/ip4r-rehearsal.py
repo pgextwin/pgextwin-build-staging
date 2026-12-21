@@ -3,7 +3,7 @@
 import argparse,base64,datetime as dt,hashlib,json,os,re,stat,struct,subprocess,sys,zipfile
 from pathlib import Path,PurePosixPath
 REPO='pgextwin/pgextwin-build-staging'; RID=1504524330; ACTOR='ShutenOishi'
-REF='refs/heads/rehearsal/ip4r-2.4.3-windows-v1'; WF='.github/workflows/fleet-rehearsal.yml'
+REF='refs/heads/rehearsal/ip4r-2.4.3-windows-v2'; WF='.github/workflows/fleet-rehearsal.yml'
 MAN='metadata/ip4r-rehearsal.json'; TARGET='ip4r'; UP={'repository':'RhodiumToad/ip4r','ref':'2.4.3','version':'2.4.3','commit':'261341b1a4119226d22c2758f38bf63ac9e3a446'}
 TREE='9398d34c163bb2604b4bb51d33cb82ac13efe392'; SQLVER='2.4'; MAJORS=(15,16,17,18,19)
 CAP=8*1024**2; POLICY='PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE'; AGE=900
