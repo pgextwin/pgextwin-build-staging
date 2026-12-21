@@ -13,7 +13,7 @@ on:
         required: true
 permissions: {}
 env:
-  ADMISSION_MANIFEST_SHA256: 6d46ab8a1dca6c6c2b429b23d3e6d1321ab20e971ba0623ee84bbb9fc6d70de0
+  ADMISSION_MANIFEST_SHA256: aa37d5696794bf53eb3cac49cc4627fcc52aadb64539b7e3fdc88acb12dbb313
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -36,13 +36,13 @@ jobs:
         run: |
           set -eu
           [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/admission-pgsentinel-v2-pg16-19 ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/admission-pgsentinel-v3-pg16-19 ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check fixed source/PG gates and resolve five Windows jobs
+      - name: Check fixed source/PG gates and resolve PG16–19 Windows jobs
         id: plan
         shell: pwsh
         env:

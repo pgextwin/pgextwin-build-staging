@@ -4,7 +4,7 @@ import stat,argparse,base64,datetime as dt,hashlib,json,os,re,struct,subprocess,
 from decimal import Decimal as D
 from pathlib import Path
 REPO='pgextwin/pgextwin-build-staging'; REPO_ID=1504524330
-REF='refs/heads/rehearsal/admission-pgsentinel-v2-pg16-19'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pgsentinel.json'
+REF='refs/heads/rehearsal/admission-pgsentinel-v3-pg16-19'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pgsentinel.json'
 SCOPE='PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE'
 TARGETS=('pgsentinel',)
 MAJORS=(16,17,18,19)
@@ -177,7 +177,9 @@ def main():
    _,target=declaration(cfg,n,q.manifest_sha)
    rows=json.loads(matrix(target,(q.resolved_dir/(n+'.env')).read_text(encoding='utf-8-sig')))['include']
    for row in rows:all_rows.append(dict(row,extension=n,upstreamRepository=target['upstream']['repository']))
-  need(len(all_rows)==len(set((x['extension'],x['major']) for x in all_rows))==5,'not exactly the fixed five Windows slots')
+  expected_slots=[(name,major) for name in TARGETS for major in MAJORS]
+  actual_slots=[(row['extension'],row['major']) for row in all_rows]
+  need(actual_slots==expected_slots and len(set(actual_slots))==len(expected_slots),'unexpected fixed Windows slots')
   with q.output.open('a',encoding='utf-8',newline='\n') as o:
    o.write('matrix='+json.dumps({'include':all_rows},separators=(',',':'))+'\n')
   print(json.dumps(dict(cohort='pgsentinel',windowsSlots=len(all_rows),publicStandardRunnersOnly=True,receiptSHA256=H(normal(r)),publishable=False)))
