@@ -1,27 +1,23 @@
-name: Private pgfr locked rehearsals
-run-name: "Private pgfr locked / ${{ inputs.extension }}"
+name: Private F05 native rehearsals
+run-name: "Private F05 native / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Ordered: pgfr_record, then pgfr_analyze"
+        description: "Ordered: pg_incremental, then tdigest"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the bounded pgfr candidate
+        description: Audited commit of the bounded F05 candidate
         required: true
         type: string
       preflight_capsule:
         description: Fresh machine-checked readback bound to this commit
         required: true
         type: string
-      pg_cron_dependency_lock:
-        description: Base64url of the unchanged, SHA-pinned Muse lock
-        required: true
-        type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 1cb5e8fdd3fc03a176f95d1de610a85dbdb0f397ab7ff94f70ee69cf6042baa2
+  FIXED_MANIFEST_SHA256: 7de98888c93e6f37e2c28a7d6882b3204faac3d53d6b583a66a68354683066cc
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -37,8 +33,9 @@ jobs:
       upstream_repository: ${{ steps.matrix.outputs.upstream_repository }}
       upstream_commit: ${{ steps.matrix.outputs.upstream_commit }}
       version: ${{ steps.matrix.outputs.version }}
+      windows_timeout: ${{ steps.matrix.outputs.windows_timeout }}
     steps:
-      - name: Require private audited pgfr ref and actor before checkout
+      - name: Require private audited F05 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -49,30 +46,29 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/pgfr-locked-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pgfr_record|pgfr_analyze)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f05-native-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pg_incremental|tdigest)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact PG15-18 slots and verify fresh budget readback before Windows
+      - name: Resolve exact PG15-19 slots and verify fresh budget readback before Windows
         id: matrix
         shell: pwsh
         env:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
           NAME: ${{ inputs.extension }}
-          PG_CRON_ORIGINAL_LOCK: ${{ inputs.pg_cron_dependency_lock }}
         run: |
-          python scripts/pgfr-locked.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'pgfr input hashes differ' }
-          $tmp = Join-Path $env:RUNNER_TEMP 'pgfr-locked-matrix.env'
+          python scripts/f05-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
+          if ($LASTEXITCODE) { throw 'F05 input hashes differ' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'f05-matrix.env'
           $actual = $env:GITHUB_OUTPUT
           try {
             $env:GITHUB_OUTPUT = $tmp
             & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/pgfr-locked.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'pgfr fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f05-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'F05 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
   windows:
     env:
       NAME: ${{ needs.plan.outputs.extension }}
@@ -81,10 +77,9 @@ jobs:
     name: Windows PG${{ matrix.major }}
     needs: plan
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.windows_timeout) }}
     permissions:
       contents: read
-      actions: read
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -109,17 +104,8 @@ jobs:
       - name: Verify packaging bytes, upstream source, and notice before PG installation
         shell: pwsh
         run: |
-          python scripts/pgfr-locked.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'pgfr packaging or upstream input hashes differ' }
-      - name: Fetch immutable same-PG pg_cron Actions original (read only)
-        shell: pwsh
-        env:
-          PG_CRON_ORIGINAL_LOCK: ${{ inputs.pg_cron_dependency_lock }}
-          PGFR_ACTIONS_READ_TOKEN: ${{ github.token }}
-          PG: ${{ matrix.major }}
-        run: |
-          python scripts/pgfr-cron-input.py fetch --major $env:PG --output (Join-Path $env:RUNNER_TEMP 'pgfr-cron-lane')
-          if ($LASTEXITCODE) { throw 'Missing or changed same-PG private pg_cron original; no fallback' }
+          python scripts/f05-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'F05 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -127,21 +113,17 @@ jobs:
         run: |
           $m = ConvertFrom-Json $env:ROW
           & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build and smoke with byte-checked pg_cron, verify all notices and package
+      - name: Build, run functional smoke, verify all notices and package
         shell: pwsh
         env:
           ROW: ${{ toJSON(matrix) }}
-          PG_CRON_ORIGINAL_LOCK: ${{ inputs.pg_cron_dependency_lock }}
-          PG: ${{ matrix.major }}
         run: |
-          python scripts/pgfr-cron-input.py verify-stage --major $env:PG --output (Join-Path $env:RUNNER_TEMP 'pgfr-cron-lane')
-          if ($LASTEXITCODE) { throw 'Locked dependency stage differs before consumer smoke' }
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
           if ($LASTEXITCODE) { throw 'jsonschema setup failed' }
           $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
           if ($LASTEXITCODE) { throw 'test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata -PrivatePgfrLockedDependency
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
       - name: Generate and validate SPDX for this precise ZIP
         shell: pwsh
         run: |
@@ -152,23 +134,19 @@ jobs:
           python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SBOM validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect exact SQL-only private ZIP and preserve dependency evidence
+      - name: Inspect exact private native ZIP, AMD64 DLL, source SQL, notices and size cap
         shell: pwsh
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/pgfr-locked.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Private pgfr ZIP inspection failed' }
-          $witness = Join-Path $env:RUNNER_TEMP 'pgfr-cron-lane/PGCRON-DEPENDENCY.json'
-          if ((Get-Item $witness).Length -gt 16384 -or (((Get-ChildItem dist -File | Measure-Object Length -Sum).Sum) + (Get-Item $witness).Length) -gt 5MB) { throw 'ZIP/SPDX/checksum/dependency evidence exceeds lane cap' }
-          Copy-Item -LiteralPath $witness -Destination dist/PGCRON-DEPENDENCY.json
+          python scripts/f05-native.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Private F05 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pgfr-locked-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f05-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
             dist/SHA256SUMS.txt
-            dist/PGCRON-DEPENDENCY.json
           retention-days: 7
           if-no-files-found: error
