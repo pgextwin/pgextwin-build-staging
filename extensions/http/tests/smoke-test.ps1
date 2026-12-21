@@ -24,10 +24,16 @@ if ([string]::IsNullOrWhiteSpace($expectedSqlVersion)) {
 }
 
 $bin = Join-Path $PgRoot 'bin'
-$version = (& (Join-Path $bin 'pg_config.exe') --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL\s+' + $PostgreSqlMajor + '(?:\.|\s)')) {
-    throw "Wrong PostgreSQL distribution: $version"
+$versionOutput = @(& (Join-Path $bin 'pg_config.exe') --version)
+$versionExit = $LASTEXITCODE
+$version = [string]::Join(' ', [string[]]$versionOutput).Trim()
+if ($versionExit -ne 0 -or [string]::IsNullOrWhiteSpace($version)) {
+    throw "HTTP_SMOKE_FAILURE stage=pg-config exit=$versionExit no-version-output=$([string]::IsNullOrWhiteSpace($version))"
 }
+if ($versionOutput.Count -ne 1 -or $version -notmatch ('^PostgreSQL\s+' + $PostgreSqlMajor + '(?:\.|\s)')) {
+    throw "HTTP_SMOKE_FAILURE stage=pg-config wrong-distribution: $version"
+}
+Write-Host "HTTP_SMOKE_STAGE pg-config ok PG$PostgreSqlMajor"
 
 $temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $root = Join-Path $temp ('http-smoke-' + [Guid]::NewGuid().ToString('N'))
@@ -43,6 +49,7 @@ New-Item -Path $root -ItemType Directory -Force | Out-Null
 $mockServerCode = @'
 import http.server
 import json
+import os
 import sys
 import urllib.parse
 
@@ -107,11 +114,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
     do_HEAD = _handle
 
 httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-with open(port_file, "w", encoding="ascii") as fh:
+# Publish only after the complete value has been written and the stream closed.
+port_tmp = port_file + ".tmp"
+with open(port_tmp, "x", encoding="ascii") as fh:
     fh.write(str(httpd.server_address[1]))
+os.replace(port_tmp, port_file)
 httpd.serve_forever()
 '@
 
+$stage = 'mock-launch'
 try {
     [IO.File]::WriteAllText($serverScript, $mockServerCode, [Text.Encoding]::ASCII)
     $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
@@ -121,13 +132,31 @@ try {
     if ($null -eq $pythonCmd) {
         throw 'python was not found for local loopback HTTP smoke server'
     }
-    $serverProc = Start-Process -FilePath $pythonCmd.Source -ArgumentList @($serverScript, $portFile) -PassThru -WindowStyle Hidden
+    if ($pythonCmd.CommandType -ne [System.Management.Automation.CommandTypes]::Application) {
+        throw 'Expected a native Python launcher for the loopback HTTP smoke server'
+    }
+    $launch = [Diagnostics.ProcessStartInfo]::new()
+    $launch.FileName = $pythonCmd.Source
+    $launch.UseShellExecute = $false
+    $launch.CreateNoWindow = $true
+    [void]$launch.ArgumentList.Add($serverScript)
+    [void]$launch.ArgumentList.Add($portFile)
+    $serverProc = [Diagnostics.Process]::Start($launch)
+    if ($null -eq $serverProc) { throw 'Python loopback process did not start' }
 
+    $stage = 'mock-port'
     $httpPort = $null
     for ($i = 0; $i -lt 30; $i++) {
+        if ($serverProc.HasExited) {
+            throw "Local loopback HTTP smoke process exited ($($serverProc.ExitCode)) before readiness"
+        }
         if (Test-Path -LiteralPath $portFile -PathType Leaf) {
-            $rawPort = (Get-Content -LiteralPath $portFile -Raw).Trim()
-            if ($rawPort -match '^[0-9]+$') {
+            $rawPort = Get-Content -LiteralPath $portFile -Raw
+            if (-not [string]::IsNullOrWhiteSpace($rawPort)) {
+                $rawPort = $rawPort.Trim()
+                if ($rawPort -notmatch '^[0-9]{1,5}$' -or [int]$rawPort -lt 1 -or [int]$rawPort -gt 65535) {
+                    throw 'Local loopback HTTP smoke server published a malformed port'
+                }
                 $httpPort = [int]$rawPort
                 break
             }
@@ -135,13 +164,16 @@ try {
         Start-Sleep -Milliseconds 200
     }
     if ($null -eq $httpPort) {
-        throw 'Local loopback HTTP smoke server failed to report its listening port'
+        throw 'Local loopback HTTP smoke server failed to publish its complete listening port'
     }
+    Write-Host "HTTP_SMOKE_STAGE mock-port ok"
     $baseUrl = "http://127.0.0.1:$httpPort"
 
+    $stage = 'initdb'
     & (Join-Path $bin 'initdb.exe') -D $data -U postgres -A trust --encoding=UTF8 --no-locale
     if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
 
+    $stage = 'postgres-start'
     & (Join-Path $bin 'pg_ctl.exe') -D $data -l $log -o "-p $PgPort -c listen_addresses=127.0.0.1" start
     if ($LASTEXITCODE -ne 0) { throw 'pg_ctl start failed' }
     $started = $true
@@ -154,6 +186,7 @@ try {
     }
     if (-not $ready) { throw 'Temporary PostgreSQL never became ready' }
 
+    $stage = 'sql-smoke'
     $sqlBody = @'
 \set ON_ERROR_STOP on
 SET statement_timeout = 30000;
@@ -283,12 +316,25 @@ DROP EXTENSION http;
 
     Write-Host "http smoke test passed on PostgreSQL $PostgreSqlMajor (SQL $expectedSqlVersion)."
 }
+catch {
+    Write-Host ("HTTP_SMOKE_FAILURE stage={0} line={1} error={2}" -f $stage, $_.InvocationInfo.ScriptLineNumber, $_.Exception.Message)
+    throw
+}
 finally {
     if ($started) {
         try { & (Join-Path $bin 'pg_ctl.exe') -D $data -m fast stop | Out-Null } catch {}
     }
-    if ($null -ne $serverProc -and -not $serverProc.HasExited) {
-        try { Stop-Process -Id $serverProc.Id -Force } catch {}
+    if ($null -ne $serverProc) {
+        try {
+            if (-not $serverProc.HasExited) {
+                $serverProc.Kill()
+                [void]$serverProc.WaitForExit(3000)
+            }
+        } catch {
+            Write-Warning 'Could not stop the disposable loopback HTTP server'
+        } finally {
+            $serverProc.Dispose()
+        }
     }
     if (Test-Path -LiteralPath $root) {
         try { Remove-Item -LiteralPath $root -Recurse -Force } catch {}

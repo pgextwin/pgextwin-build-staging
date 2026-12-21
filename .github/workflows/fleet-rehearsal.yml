@@ -1,10 +1,10 @@
-name: Public F14 staging rehearsals
-run-name: "Public F14 staging / ${{ inputs.extension }}"
+name: Public F14 HTTP PG16 recovery
+run-name: "Public F14 HTTP PG16 recovery / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Only the pinned cohort: dependencies-20"
+        description: "Only the pinned cohort: http-pg16-only"
         required: true
         type: string
       expected_commit:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 5633def75988feb817448390a06d88e370a5779c9c59b65942db5a95c6a2a30b
+  FIXED_MANIFEST_SHA256: 1093792aae99150457f74d57db7e20de42fd2c049f9415fc4502fa277bf4d1bb
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -42,13 +42,13 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f14-public-dependencies-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == dependencies-20 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f14-http-pg16-recovery-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == http-pg16-only && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact 20 dependency-reviewed slots and verify Public standard-runner readback before Windows
+      - name: Resolve exact one HTTP PG16 slot and verify Public standard-runner readback before Windows
         id: matrix
         shell: pwsh
         env:
@@ -57,18 +57,16 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
           [void][IO.Directory]::CreateDirectory($dir)
           $actual = $env:GITHUB_OUTPUT
-          foreach ($n in @('h3','roaringbitmap','http','odbc_fdw')) {
-            python scripts/f14-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
+          foreach ($n in @('http')) {
+            python scripts/f14-http-pg16-recovery.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
             if ($LASTEXITCODE) { throw 'F14 input hashes differ' }
             try {
               $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
               & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
             } finally { $env:GITHUB_OUTPUT = $actual }
           }
-          python scripts/f14-public.py plan --extension h3 --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
+          python scripts/f14-http-pg16-recovery.py plan --extension http --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
           if ($LASTEXITCODE) { throw 'F14 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
-          python scripts/f06-pg17-upstream.py
-          if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
     env:
       PG: ${{ matrix.major }}
@@ -83,7 +81,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -115,7 +113,7 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f14-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
+          python scripts/f14-http-pg16-recovery.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
           if ($LASTEXITCODE) { throw 'F14 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
@@ -148,11 +146,11 @@ jobs:
       - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, PE imports, source SQL, notices and size cap
         shell: pwsh
         run: |
-          python scripts/f14-public.py package --extension $env:NAME --major $env:PG --dist dist
+          python scripts/f14-http-pg16-recovery.py package --extension $env:NAME --major $env:PG --dist dist
           if ($LASTEXITCODE) { throw 'Public staging F14 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f14-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
+          name: f14-http-pg16-recovery-${{ matrix.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
