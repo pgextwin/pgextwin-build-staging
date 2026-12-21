@@ -1,23 +1,19 @@
-name: Public F18 staging rehearsals
-run-name: "Public F18 staging / ${{ inputs.extension }}"
+name: Public pguint 1.20260630 Windows rehearsal
+run-name: "Public unsigned pguint 1.20260630 Windows rehearsal"
 on:
   workflow_dispatch:
     inputs:
-      extension:
-        description: "Only the pinned cohort: duckdb-5"
-        required: true
-        type: string
       expected_commit:
-        description: Audited commit of the Public F18 candidate
-        required: true
+        description: Exact checked-out candidate commit
         type: string
+        required: true
       preflight_capsule:
-        description: Fresh machine-checked readback bound to this commit
-        required: true
+        description: Fresh readback capsule bound to this commit
         type: string
+        required: true
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 4bda9e62d0f5d9d82b08ad84b5f73a0877aaaedb67fd87a43da1e01296584ac4
+  PGUINT_MANIFEST_SHA256: c3f6247cd39364d3b2c00d7b5f8ca8e4980d6bbbaebb7803cb14af11f58651a0
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -28,55 +24,45 @@ jobs:
     permissions:
       contents: read
     outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Require Public staging F18 ref and actor before checkout
+      - name: Require exact Public pguint rehearsal event
+        shell: bash
         env:
-          REPO_ID: ${{ github.repository_id }}
+          EXPECTED: ${{ inputs.expected_commit }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
           VISIBILITY: ${{ github.event.repository.visibility }}
-          EXT: ${{ inputs.extension }}
-          EXPECTED: ${{ inputs.expected_commit }}
-          TRIGGERING_OWNER: ${{ github.triggering_actor }}
-        shell: bash
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
           set -eu
-          [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f18-public-duckdb-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == duckdb-5 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/pguint-1.20260630-windows-v1 ]]
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact five DuckDB rehearsal slots and verify Public standard-runner readback before Windows
-        id: matrix
+      - name: Check fixed source/PG gates and resolve five Windows jobs
+        id: plan
         shell: pwsh
         env:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
         run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
-          [void][IO.Directory]::CreateDirectory($dir)
-          $actual = $env:GITHUB_OUTPUT
-          foreach ($n in @('duckdb_fdw')) {
-            python scripts/f18-duckdb.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
-            if ($LASTEXITCODE) { throw 'F18 input hashes differ' }
-            try {
-              $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
-              & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
-            } finally { $env:GITHUB_OUTPUT = $actual }
-          }
-          python scripts/f18-duckdb.py plan --extension duckdb_fdw --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
-          if ($LASTEXITCODE) { throw 'F18 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
+          $ErrorActionPreference='Stop'
           python scripts/f06-pg17-upstream.py
-          if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
+          if ($LASTEXITCODE) { throw 'Current official PG17.12-4 route unconfirmed' }
+          $o = $env:GITHUB_OUTPUT
+          $m = Join-Path $env:RUNNER_TEMP 'pguint-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$m
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pguint/extension.json -PostgreSqlConfigPath metadata/postgresql.json
+          } finally { $env:GITHUB_OUTPUT=$o }
+          python scripts/pguint-rehearsal.py plan --manifest-sha $env:PGUINT_MANIFEST_SHA256 --resolved $m --output $o
+          if ($LASTEXITCODE) { throw 'pguint plan is not the exact Public scope' }
   windows:
-    env:
-      PG: ${{ matrix.major }}
-      NAME: ${{ matrix.extension }}
-      UPSTREAM: ${{ matrix.upstreamRepository }}
-      VERSION: ${{ matrix.upstreamVersion }}
-    name: Windows ${{ matrix.extension }} PG${{ matrix.major }}
+    name: Windows pguint PG${{ matrix.major }}
     needs: plan
+    if: ${{ needs.plan.result == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
@@ -85,28 +71,18 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PG: ${{ matrix.major }}
+      ROW: ${{ toJSON(matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        env:
-          GIT_CONFIG_COUNT: '3'
-          GIT_CONFIG_KEY_0: core.autocrlf
-          GIT_CONFIG_VALUE_0: 'false'
-          GIT_CONFIG_KEY_1: core.eol
-          GIT_CONFIG_VALUE_1: lf
-          GIT_CONFIG_KEY_2: core.symlinks
-          GIT_CONFIG_VALUE_2: 'false'
-        with:
-          repository: ${{ matrix.upstreamRepository }}
-          ref: ${{ matrix.upstreamCommit }}
-          path: upstream
-          persist-credentials: false
-      - name: Verify packaging bytes, upstream source, and notice before PG installation
+      - name: Fetch and validate exact official pguint source and notices
         shell: pwsh
         env:
+          GIT_TERMINAL_PROMPT: '0'
           GIT_CONFIG_COUNT: '3'
           GIT_CONFIG_KEY_0: core.autocrlf
           GIT_CONFIG_VALUE_0: 'false'
@@ -115,44 +91,49 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f18-duckdb.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
-          if ($LASTEXITCODE) { throw 'F18 packaging or upstream input hashes differ' }
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') { throw 'not a standard GitHub-hosted Windows x64 runner' }
+          git init upstream
+          if ($LASTEXITCODE) { throw 'Could not initialize clean source checkout' }
+          git -C upstream -c credential.helper= fetch --depth=1 https://github.com/petere/pguint.git 409259655a66ab51a4de76164ff27607b306361a
+          if ($LASTEXITCODE) { throw 'Pinned official pguint fetch failed' }
+          git -C upstream checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { throw 'Pinned source checkout failed' }
+          python scripts/pguint-rehearsal.py inputs --manifest-sha $env:PGUINT_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'pguint source/notice/packaging input mismatch; stop before PostgreSQL installation' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
-        env:
-          ROW: ${{ toJSON(matrix) }}
         run: |
           $m = ConvertFrom-Json $env:ROW
           & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build, run functional smoke, verify all notices and package
+      - name: MSVC build, unsigned integer boundary regression and exact packaging
         shell: pwsh
-        env:
-          ROW: ${{ toJSON(matrix) }}
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
-          if ($LASTEXITCODE) { throw 'jsonschema setup failed' }
-          $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
+          if ($LASTEXITCODE) { throw 'jsonschema install failed' }
+          $d='extensions/pguint'
+          $m=ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) { throw 'test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+          if ($LASTEXITCODE) { throw 'pguint test contract failed' }
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName pguint -UpstreamRepository petere/pguint -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
       - name: Generate and validate SPDX for this precise ZIP
         shell: pwsh
         run: |
           & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:NAME -ExtensionVersion $env:VERSION
+          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName pguint -ExtensionVersion 1.20260630
           $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
           if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
-          if ($LASTEXITCODE) { throw 'SBOM validation failed' }
+          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension pguint --expected-version 1.20260630 --expected-tool-version 1.54.1
+          if ($LASTEXITCODE) { throw 'SPDX validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, PE imports, source SQL, notices and size cap
+      - name: Inspect unsigned pguint ZIP, PE imports, original notices and size
         shell: pwsh
         run: |
-          python scripts/f18-duckdb.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Public staging F18 ZIP inspection failed' }
+          python scripts/pguint-rehearsal.py package --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'pguint ZIP inspection failed; artifact not uploaded' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f18-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
+          name: rehearsal-pguint-1.20260630-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
