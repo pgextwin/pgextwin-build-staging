@@ -1,14 +1,14 @@
-name: Private F03 bounded rehearsals
-run-name: "Private F03 bounded / ${{ inputs.extension }}"
+name: Private F04 native rehearsals
+run-name: "Private F04 native / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "One target in order: pgmq, pgtap (pgfr_record held)"
+        description: "Only pg_cron (pg_incremental held; no publication)"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the bounded F03 candidate
+        description: Audited commit of the bounded F04 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 4ddaee5ae2ef9e1adf38b0a847e9f26fb7024b1da3f8a9a1a6680f9713b14b66
+  FIXED_MANIFEST_SHA256: 7c132711bec015e1f02152402b443d6d4c1ca9771271cd56026ec52647762269
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -33,8 +33,9 @@ jobs:
       upstream_repository: ${{ steps.matrix.outputs.upstream_repository }}
       upstream_commit: ${{ steps.matrix.outputs.upstream_commit }}
       version: ${{ steps.matrix.outputs.version }}
+      windows_timeout: ${{ steps.matrix.outputs.windows_timeout }}
     steps:
-      - name: Require private audited F03 ref and actor before checkout
+      - name: Require private audited F04 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -45,8 +46,8 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f03-bounded-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pgmq|pgtap)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f04-native-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pg_cron)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -58,16 +59,16 @@ jobs:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
           NAME: ${{ inputs.extension }}
         run: |
-          python scripts/f03-bounded.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'F03 input hashes differ' }
-          $tmp = Join-Path $env:RUNNER_TEMP 'f03-matrix.env'
+          python scripts/f04-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
+          if ($LASTEXITCODE) { throw 'F04 input hashes differ' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'f04-matrix.env'
           $actual = $env:GITHUB_OUTPUT
           try {
             $env:GITHUB_OUTPUT = $tmp
             & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/f03-bounded.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'F03 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f04-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'F04 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
   windows:
     env:
       NAME: ${{ needs.plan.outputs.extension }}
@@ -76,7 +77,7 @@ jobs:
     name: Windows PG${{ matrix.major }}
     needs: plan
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.windows_timeout) }}
     permissions:
       contents: read
     strategy:
@@ -103,8 +104,8 @@ jobs:
       - name: Verify packaging bytes, upstream source, and notice before PG installation
         shell: pwsh
         run: |
-          python scripts/f03-bounded.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'F03 packaging or upstream input hashes differ' }
+          python scripts/f04-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'F04 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -133,16 +134,16 @@ jobs:
           python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SBOM validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect exact private ZIP paths, source SQL, notices and size cap
+      - name: Inspect exact private native ZIP, AMD64 DLL, source SQL, notices and size cap
         shell: pwsh
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/f03-bounded.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Private F03 ZIP inspection failed' }
+          python scripts/f04-native.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Private F04 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f03-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f04-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
