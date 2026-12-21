@@ -1,14 +1,14 @@
-name: Public F10 staging rehearsals
-run-name: "Public F10 staging / ${{ inputs.extension }}"
+name: Public F11 staging rehearsals
+run-name: "Public F11 staging / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Only the pinned cohort: runtime-15"
+        description: "Only the pinned cohort: recipe-18"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the Public F10 candidate
+        description: Audited commit of the Public F11 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 8f68f190210546abaac0419f57023a50dfbc5bd79f36f1db2f851bd3bfb9014a
+  FIXED_MANIFEST_SHA256: 07dc14a5bbc411432f14bfda12b7188df94bc783ede74567d0adb55f41c46f63
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -30,7 +30,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - name: Require Public staging F10 ref and actor before checkout
+      - name: Require Public staging F11 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -42,13 +42,13 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f10-public-runtime-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == runtime-15 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f11-public-recipe-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == recipe-18 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact PG15-19 slots and verify Public standard-runner readback before Windows
+      - name: Resolve exact 18 PG15-19 slots and verify Public standard-runner readback before Windows
         id: matrix
         shell: pwsh
         env:
@@ -57,20 +57,21 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
           [void][IO.Directory]::CreateDirectory($dir)
           $actual = $env:GITHUB_OUTPUT
-          foreach ($n in @('pg_wait_sampling','pg_squeeze','pg_stat_monitor')) {
-            python scripts/f10-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
-            if ($LASTEXITCODE) { throw 'F10 input hashes differ' }
+          foreach ($n in @('pg_hint_plan','pgq','pg_textsearch','system_stats')) {
+            python scripts/f11-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
+            if ($LASTEXITCODE) { throw 'F11 input hashes differ' }
             try {
               $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
               & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
             } finally { $env:GITHUB_OUTPUT = $actual }
           }
-          python scripts/f10-public.py plan --extension pg_wait_sampling --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
-          if ($LASTEXITCODE) { throw 'F10 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f11-public.py plan --extension pg_hint_plan --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
+          if ($LASTEXITCODE) { throw 'F11 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
     env:
+      PG: ${{ matrix.major }}
       NAME: ${{ matrix.extension }}
       UPSTREAM: ${{ matrix.upstreamRepository }}
       VERSION: ${{ matrix.upstreamVersion }}
@@ -82,7 +83,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 10
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -114,8 +115,8 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f10-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'F10 packaging or upstream input hashes differ' }
+          python scripts/f11-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
+          if ($LASTEXITCODE) { throw 'F11 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -146,14 +147,12 @@ jobs:
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
       - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, source SQL, notices and size cap
         shell: pwsh
-        env:
-          PG: ${{ matrix.major }}
         run: |
-          python scripts/f10-public.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Public staging F10 ZIP inspection failed' }
+          python scripts/f11-public.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Public staging F11 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f10-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
+          name: f11-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
