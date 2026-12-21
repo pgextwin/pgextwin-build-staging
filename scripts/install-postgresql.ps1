@@ -34,7 +34,12 @@ $maxAttempts = 3
 $code = -1
 $feedOutageCount = 0
 $installStartedUtc = [DateTime]::UtcNow
+# Narrow explicit checksum override for the audited current PG17.12-4 package only.
+$pg17Recovery = $Major -eq 17 -and $ChocolateyPackage -ceq 'postgresql17' -and $ChocolateyVersion -ceq '17.12.4'
 $chocoLogging = @()
+if ($pg17Recovery) {
+    $chocoLogging = @('--source=https://community.chocolatey.org/api/v2/', '--require-checksums', '--checksumtype64=sha256', '--checksum64=26f260324a9e78330f8d7b2d5cac2e2aab32c6662cf38a9f11bb78f1e20315e2')
+}
 if ($Major -eq 19) { $chocoLogging = @('--verbose') }
 # Explicitly allow only the already tested server + CLI components;
 # preserve the proven pgAdmin/StackBuilder exclusions (PR #110).
@@ -57,6 +62,9 @@ for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
     $code = $LASTEXITCODE
     $attemptOutput | ForEach-Object { Write-Host ([string]$_ -creplace '\bpostgres\b', '[redacted]') }
     if ($successCodes -contains $code) { break }
+    if ($pg17Recovery -and ($attemptOutput -join [Environment]::NewLine) -match '(?i)(\b403\b.*Forbidden|Forbidden.*\b403\b)') {
+        throw 'Audited EDB PG17.12-4 path returned HTTP 403 Forbidden; no alternate endpoint or installer fallback was tried.'
+    }
     # A failed checksum, mismatching version, or non-gateway-outage error must DENY.
     $failureText = $attemptOutput -join [Environment]::NewLine
     if ($failureText.Contains('https://community.chocolatey.org/api/v2/') -and
@@ -158,6 +166,10 @@ foreach ($relative in @('bin\postgres.exe', 'bin\pg_config.exe', 'bin\initdb.exe
 $version = (& (Join-Path $pgRoot 'bin\pg_config.exe') --version).Trim()
 if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL\s+' + $Major + '(?:\.|\s)')) {
     throw "Unexpected PostgreSQL major after component-only install: $version"
+}
+
+if ($pg17Recovery -and $version -cnotmatch '^PostgreSQL\s+17\.12(?:\s|$)') {
+    throw "Wrong runtime version for audited PG17.12-4 installer: $version"
 }
 
 "PGROOT=$pgRoot" >> $env:GITHUB_ENV

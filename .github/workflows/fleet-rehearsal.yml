@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 248bf585009f04720a94c795a6f50d19bd2e949dbfbe446d385233a1315eb1b4
+  FIXED_MANIFEST_SHA256: 86ccf101d5755a8b22cdaca4b15635af951828e0098af2579bb91f4b0e7726de
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -46,7 +46,7 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f06-native-v1 ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f06-native-v2 ]]
           [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pg_partman|hypopg)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -69,6 +69,8 @@ jobs:
           } finally { $env:GITHUB_OUTPUT = $actual }
           python scripts/f06-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
           if ($LASTEXITCODE) { throw 'F06 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f06-pg17-upstream.py
+          if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
     env:
       NAME: ${{ needs.plan.outputs.extension }}

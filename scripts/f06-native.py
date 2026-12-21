@@ -4,18 +4,21 @@ import argparse,base64,datetime as dt,hashlib,json,os,re,struct,subprocess,sys,z
 from decimal import Decimal as D
 from pathlib import Path
 REPO='pgextwin/pgextwin-build-staging'; REPO_ID=1504524330
-REF='refs/heads/rehearsal/f06-native-v1'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/f06-native.json'
+REF='refs/heads/rehearsal/f06-native-v2'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/f06-native.json'
 SCOPE='PRIVATE_UNSIGNED_NOT_FOR_RELEASE'
 TARGETS=('pg_partman','hypopg')
 F05_HEAD='41bbdf9b749695046f91a7973cb4f278837ba300'
 PRIOR_F05={'pg_incremental':50737236930,'tdigest':50738581603}
 KNOWN_GROSS={'pg_incremental':'0.196','tdigest':'0.206'}
 MAJORS=(15,16,17,18,19)
+OLD_FAILED_RUN=50741157087; OLD_FAILED_HEAD='75eea2d62f3a09b8d9e83442ce01aba301e66b2f'
+OLD_FAILED_REF='rehearsal/f06-native-v1'; OLD_FAILED_OK=(15,16,18,19)
+PG17_INSTALLER_SHA='26f260324a9e78330f8d7b2d5cac2e2aab32c6662cf38a9f11bb78f1e20315e2'
 PLAN_SHA='461490378a95542f06e5f10acef69df3ec5a681bc91305164803df081018f7d5'
 ACTOR='ShutenOishi'
 LIMITS=dict(linuxTimeoutMin=10,windowsMaxTimeoutMin=45,windowsParallel=2,artifactCapBytes=8388608,minimumStorageBeforeFirstBytes=136314880,
      aggregateReserveUSD='4.332',unallocatedCushionUSD='1.500',maxEvidenceAgeSeconds=900)
-KEYS=set('schema checkedAt evidenceSHA256 repo repoId private purpose commit tree workflowSHA256 manifestSHA256 planSHA256 targetSetSHA256 extension hardStopApplies budgetUSD remainingIncludedUSD freeStorageBytes linuxWindowsAllowed windowsConcurrencyAvailable activeOrQueuedRuns matchingRunCount trustedSingleOperator actionPolicyVerified otherUnpostedReserveUSD r3BillingState r3PostedAddedBillUSD prior'.split())
+KEYS=set('schema checkedAt evidenceSHA256 repo repoId private purpose commit tree workflowSHA256 manifestSHA256 planSHA256 targetSetSHA256 extension hardStopApplies budgetUSD remainingIncludedUSD freeStorageBytes linuxWindowsAllowed windowsConcurrencyAvailable activeOrQueuedRuns matchingRunCount trustedSingleOperator actionPolicyVerified otherUnpostedReserveUSD r3BillingState r3PostedAddedBillUSD prior failedPgPartman'.split())
 PRIOR=set('extension runId attempt head windowsSeconds linuxSeconds originalsPassed noticeAndHashesPassed readbackSHA256 postedAddedBillUSD billSettled'.split())
 def H(x):return hashlib.sha256(x).hexdigest()
 def need(ok,reason):
@@ -41,7 +44,10 @@ def declaration(root,target,sha=None):
  if sha is not None:need(H(b)==sha,'wrong exact F06 manifest hash')
  m=json.loads(b,object_pairs_hook=strict)
  need(m['schema']=='pgextwin.f06-native/v1' and m['scope']==SCOPE and m['repo']==REPO and m['repoId']==REPO_ID and m['ref']==REF
-      and m['previousF05']['commit']==F05_HEAD and m['previousF05']['runs']==PRIOR_F05 and m['planSHA256']==PLAN_SHA and tuple(x['extension'] for x in m['targets'])==TARGETS and m['limits']==LIMITS,'wrong F06 matrix or bounds')
+      and m['previousF05']['commit']==F05_HEAD and m['previousF05']['runs']==PRIOR_F05 and m['planSHA256']==PLAN_SHA and tuple(x['extension'] for x in m['targets'])==TARGETS and m['limits']==LIMITS and m['failedRunRecovery']=={
+      'run':OLD_FAILED_RUN,'attempt':1,'head':OLD_FAILED_HEAD,'branch':OLD_FAILED_REF,'extension':'pg_partman',
+      'previouslySucceeded':list(OLD_FAILED_OK),'failedMajor':17,'installerUrl':'https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64.exe',
+      'installerSha256':PG17_INSTALLER_SHA,'chocolateyVersion':'17.12.4'},'wrong F06 recovery matrix or bounds')
  need(target in TARGETS,'only bounded F06 targets are allowed')
  d=next(x for x in m['targets'] if x['extension']==target)
  wanted=MAJORS
@@ -68,7 +74,7 @@ def check_prior(prior,target,head):
   need(isinstance(x['windowsSeconds'],list) and len(x['windowsSeconds'])==5 and all(integer(y,1,cap) for y in x['windowsSeconds'])
        and integer(x['linuxSeconds'],1,660) and type(x['billSettled']) is bool,'invalid preceding measured job durations')
   if n in PRIOR_F05:need(x['runId']==PRIOR_F05[n] and x['head']==F05_HEAD,'wrong preceding F05 validated Run')
-  else:need(x['head']==head,'pg_partman not verified for this exact candidate')
+  else:need(x['head']==head and x['runId']!=OLD_FAILED_RUN,'new pg_partman not verified for this exact candidate')
   seen.append(x['runId'])
   if not x['billSettled']:
    up=lambda n:(n+59)//60
@@ -76,6 +82,23 @@ def check_prior(prior,target,head):
    reserve+=max(gross,D(KNOWN_GROSS.get(n,'0')))
  need(len(seen)==len(set(seen)),'duplicate prior Run')
  return reserve
+def check_failed(d):
+ keys={'run','attempt','head','extension','failedMajor','successfulMajors','artifactCount','reportedConclusion','sourceEvidenceSHA256',
+       'windowsSeconds','linuxSeconds','billSettled','postedAddedBillUSD'}
+ need(isinstance(d,dict) and set(d)==keys and (d['run'],d['attempt'],d['head'],d['extension'],d['failedMajor'],d['successfulMajors'],
+      d['artifactCount'],d['reportedConclusion'])==(OLD_FAILED_RUN,1,OLD_FAILED_HEAD,'pg_partman',17,list(OLD_FAILED_OK),4,'failure') and
+      hashish(d['sourceEvidenceSHA256']) and isinstance(d['windowsSeconds'],list) and len(d['windowsSeconds'])==5 and
+      all(integer(t,1,2820) for t in d['windowsSeconds']) and integer(d['linuxSeconds'],1,660) and
+      type(d['billSettled']) is bool and num(d['postedAddedBillUSD'])==0,'failed F06 record or billing not proven')
+ ceil=lambda s:(s+59)//60
+ return D('0') if d['billSettled'] else D('.006')*ceil(d['linuxSeconds'])+D('.010')*sum(ceil(t) for t in d['windowsSeconds'])
+def recover_history(folder,ref):
+ f=folder/(str(OLD_FAILED_RUN)+'-failure.json')
+ need(H(f.read_bytes())==ref['sourceEvidenceSHA256'],'failed predecessor report bytes changed')
+ r=read(f)
+ need(r['schema']=='pgextwin.f06-failed-run-readback/v1' and r['overallPassed'] is False and r['releaseAuthorized'] is False and
+      all(r[k]==ref[k] for k in ('run','attempt','head','extension','failedMajor','successfulMajors','artifactCount','reportedConclusion','windowsSeconds','linuxSeconds')) and
+      r['successfulArtifactsReused'] is False and hashish(r['installLogSHA256']),'failed prior Run readback does not match')
 def preflight(root,target,d,now,expected=None):
  m,p=declaration(root,target)
  need(p['state']=='READY_ON_F05_ORIGINALS' and p['nativeEntries']==['lib/'+('pg_partman_bgw.dll' if target=='pg_partman' else 'hypopg.dll')],'wrong staged target identity')
@@ -89,7 +112,7 @@ def preflight(root,target,d,now,expected=None):
  need(t.tzinfo is not None and 0<=(now-t).total_seconds()<=900 and hashish(d['evidenceSHA256']),'missing source or stale receipt')
  need(d['hardStopApplies'] is True and num(d['budgetUSD'])==0 and num(d['r3PostedAddedBillUSD'])==0,'hard stop/zero-posted representative billing not confirmed')
  need(d['r3BillingState'] in {'FULLY_SETTLED_ZERO','ONLY_LINUX_1MIN_PENDING'},'unknown TimescaleDB billing state')
- reserve=check_prior(d['prior'],target,head)+num(d['otherUnpostedReserveUSD'])
+ reserve=check_prior(d['prior'],target,head)+check_failed(d['failedPgPartman'])+num(d['otherUnpostedReserveUSD'])
  if d['r3BillingState']=='ONLY_LINUX_1MIN_PENDING':reserve+=D('0.006')
  remaining=TARGETS.index(target)
  minimum=D('1.500')+sum(num(q['reserveRunUSD']) for q in m['targets'][remaining:])+reserve
@@ -201,7 +224,7 @@ def main():
   print('F06_NATIVE_INPUTS_OK')
  elif q.op=='capsule':
   r=read(q.receipt);m,d,minimum,reserve=preflight(cfg,q.extension,r,now)
-  need(H(q.evidence.read_bytes())==r['evidenceSHA256'],'latest readback evidence hash mismatch');actual_history(q.prior_evidence_dir,r['prior'],m)
+  need(H(q.evidence.read_bytes())==r['evidenceSHA256'],'latest readback evidence hash mismatch');actual_history(q.prior_evidence_dir,r['prior'],m);recover_history(q.prior_evidence_dir,r['failedPgPartman'])
   print(base64.urlsafe_b64encode(normal(r)).decode().rstrip('='))
  elif q.op=='plan':
   declaration(cfg,q.extension,q.manifest_sha)
