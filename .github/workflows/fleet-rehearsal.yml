@@ -1,14 +1,14 @@
-name: Private F05 native rehearsals
-run-name: "Private F05 native / ${{ inputs.extension }}"
+name: Private F06 native rehearsals
+run-name: "Private F06 native / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Ordered: pg_incremental, then tdigest"
+        description: "Ordered: pg_partman, then hypopg"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the bounded F05 candidate
+        description: Audited commit of the bounded F06 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 7de98888c93e6f37e2c28a7d6882b3204faac3d53d6b583a66a68354683066cc
+  FIXED_MANIFEST_SHA256: 248bf585009f04720a94c795a6f50d19bd2e949dbfbe446d385233a1315eb1b4
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -35,7 +35,7 @@ jobs:
       version: ${{ steps.matrix.outputs.version }}
       windows_timeout: ${{ steps.matrix.outputs.windows_timeout }}
     steps:
-      - name: Require private audited F05 ref and actor before checkout
+      - name: Require private audited F06 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -46,8 +46,8 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f05-native-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pg_incremental|tdigest)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f06-native-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^(pg_partman|hypopg)$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -59,16 +59,16 @@ jobs:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
           NAME: ${{ inputs.extension }}
         run: |
-          python scripts/f05-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'F05 input hashes differ' }
-          $tmp = Join-Path $env:RUNNER_TEMP 'f05-matrix.env'
+          python scripts/f06-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
+          if ($LASTEXITCODE) { throw 'F06 input hashes differ' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'f06-matrix.env'
           $actual = $env:GITHUB_OUTPUT
           try {
             $env:GITHUB_OUTPUT = $tmp
             & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
           } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/f05-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'F05 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f06-native.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
+          if ($LASTEXITCODE) { throw 'F06 fixed scope, budget evidence or matrix mismatch; no Windows jobs' }
   windows:
     env:
       NAME: ${{ needs.plan.outputs.extension }}
@@ -104,8 +104,8 @@ jobs:
       - name: Verify packaging bytes, upstream source, and notice before PG installation
         shell: pwsh
         run: |
-          python scripts/f05-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'F05 packaging or upstream input hashes differ' }
+          python scripts/f06-native.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'F06 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -139,11 +139,11 @@ jobs:
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/f05-native.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Private F05 ZIP inspection failed' }
+          python scripts/f06-native.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Private F06 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f05-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f06-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
