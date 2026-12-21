@@ -4,7 +4,7 @@ import stat,argparse,base64,datetime as dt,hashlib,json,os,re,struct,subprocess,
 from decimal import Decimal as D
 from pathlib import Path
 REPO='pgextwin/pgextwin-build-staging'; REPO_ID=1504524330
-REF='refs/heads/rehearsal/admission-pllua-v2'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pllua.json'
+REF='refs/heads/rehearsal/admission-pllua-v3'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pllua.json'
 SCOPE='PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE'
 TARGETS=('pllua',)
 MAJORS=(16,)

@@ -13,6 +13,22 @@ if ($PostgreSqlMajor -ne 16 -or -not [OperatingSystem]::IsWindows()) {throw 'Onl
 $pv=(& (Join-Path $PgRoot 'bin/pg_config.exe') --version).Trim()
 if ($LASTEXITCODE -or $pv -cne 'PostgreSQL 16.16') {throw 'Expected installed PG16.16'}
 if ((& git -C $UpstreamDir rev-parse HEAD).Trim() -cne '92fe71f07a1ce82e0b75d61167f22b502e758cce' -or $LASTEXITCODE) {throw 'Unexpected PL/Lua source'}
+# The reviewed upstream checkout has already passed the original-file gate.
+# MSVC requires the DLL export to be on the first declaration. Preserve the
+# noreturn annotation and the symbol used by external transform modules.
+$declSource=Join-Path $UpstreamDir 'src/pllua.h'
+$declPatch=Join-Path $PSScriptRoot 'patches/msvc-export-pending-error.patch'
+if ((Get-FileHash -LiteralPath $declSource -Algorithm SHA256).Hash.ToLowerInvariant() -cne '9d40a29c2dfa14aec1df4ca078c7189d6aaab2525d7ba487a9f6129931d78bf3' -or
+    (Get-FileHash -LiteralPath $declPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '491b2908779aaf062dd0d8795e00fd6fe16c51baca222953509552792eac353c') {
+  throw 'Unexpected upstream pllua.h or MSVC export patch bytes'
+}
+& git -C $UpstreamDir apply --check -- $declPatch
+if ($LASTEXITCODE) {throw 'MSVC PL/Lua export patch cannot apply cleanly'}
+& git -C $UpstreamDir apply -- $declPatch
+if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $declSource -Algorithm SHA256).Hash.ToLowerInvariant() -cne '25dd9517bfe3a3f93257572e19c550014615731cdb558a36ff81016d3617d406') {
+  throw 'Unexpected patched pllua.h bytes'
+}
+Write-Host 'PL_LUA_MSVC_LINKAGE_PATCH_OK declarations=1'
 [void](Initialize-MsvcEnvironment -RequiredTools @('cl.exe','link.exe','dumpbin.exe'))
 $spec=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'build-inputs.json') | ConvertFrom-Json
 $py=(Get-Command python.exe -ErrorAction Stop).Source
@@ -98,6 +114,8 @@ try {
  $got=(& dumpbin.exe /nologo /exports $dll) -join "`n"
  if ($LASTEXITCODE) {throw 'Cannot read DLL exports'}
  foreach($symbol in $spec.exports){if($got -cnotmatch ('(?m)\s'+[regex]::Escape($symbol)+'\s*$')){throw "Missing export $symbol"}}
+ if ($got -cnotmatch '(?m)\s+pllua_pending_error_violation\s*$') {throw 'Missing preserved transform export: pllua_pending_error_violation'}
+ Write-Host 'PL_LUA_MSVC_TRANSFORM_EXPORT_OK symbol=pllua_pending_error_violation'
  Write-Host 'ADMISSION_NATIVE_EXPORTS_OK extension=pllua pg=16 exports=14'
 } finally {
  Remove-Item -LiteralPath $work -Recurse -Force
