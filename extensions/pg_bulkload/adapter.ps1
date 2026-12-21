@@ -76,6 +76,32 @@ try {
     [IO.File]::WriteAllText($h,$raw.Replace($a,"#if PG_VERSION_NUM < 150000`n"+$a).Replace($z,"extern int no_such_variable`n#endif /* PG_VERSION_NUM < 150000 */`n`n#endif`n"),[Text.UTF8Encoding]::new($false))
     if ((Get-FileHash -LiteralPath $h).Hash.ToLowerInvariant() -cne $spec.legacyHeaderPatchedSHA256) { throw 'Unexpected compatibility patch bytes' }
     Write-Host 'BULKLOAD_COMPAT_PATCH_EXACT=1'
+
+    # Patch only three format declarations in the isolated copy. On GNU tools
+    # leave the upstream dialect and indexes alone; on MSVC use PostgreSQL c.h.
+    $formatPatch=Join-Path $PSScriptRoot 'patches/msvc-format-attributes.patch'
+    if ((Get-FileHash -LiteralPath $formatPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '7f34a34438fc8ed99b5d69e4d02b90dbba573b9dcc8763ffbfc414bb0515f5e9') {
+        throw 'Unexpected pg_bulkload Windows format patch bytes'
+    }
+    $formatHeaders=@(
+        [pscustomobject]@{ Path='include/logger.h'; Original='5a15d04097f1cbc4f5302b5ffde0562e6b235a1a51949f012367c53235168c12'; Fixed='ae71b2e3b3fbd546e1349cd283da0bccc6d012fe24c1507262b0c0436fe3cf37' }
+        [pscustomobject]@{ Path='bin/pgut/pgut.h'; Original='73d819176d016532a0f41a8224f55ebe840286c409becc4bd50a2216edccf995'; Fixed='c02c32eda85423bb9453f61ea437a5d6c61c52789371605f640c2627c3ba503d' }
+    )
+    foreach ($fixedHeader in $formatHeaders) {
+        $f=Join-Path $cpy $fixedHeader.Path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixedHeader.Original) {
+            throw ('Wrong original format header: '+$fixedHeader.Path)
+        }
+    }
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--check','--',$formatPatch) -Description 'Check exact pg_bulkload format patch'
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--',$formatPatch) -Description 'Apply exact pg_bulkload format patch'
+    foreach ($fixedHeader in $formatHeaders) {
+        $f=Join-Path $cpy $fixedHeader.Path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixedHeader.Fixed) {
+            throw ('Wrong patched format header: '+$fixedHeader.Path)
+        }
+    }
+    Write-Host 'PG_BULKLOAD_MSVC_FORMAT_ATTRS_OK headers=2 declarations=3'
     # Always shallow-clone official PostgreSQL source at the exact installed minor tag
     # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
     $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
