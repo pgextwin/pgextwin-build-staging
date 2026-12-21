@@ -1,14 +1,14 @@
-name: Public F15 staging rehearsals
-run-name: "Public F15 staging / ${{ inputs.extension }}"
+name: Public F16 staging rehearsals
+run-name: "Public F16 staging / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Only the pinned cohort: source-reviewed-15"
+        description: "Only the pinned cohort: policy-audit-20"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the Public F15 candidate
+        description: Audited commit of the Public F16 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: f643c84a851823a138b0007233415aa7a06aabf572f6ccac9d5a7367dff60330
+  FIXED_MANIFEST_SHA256: 8ef6117b9b9e1a1480be6800d98758c09d3bf0583bc7a61b2d980ab49721f613
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -30,7 +30,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - name: Require Public staging F15 ref and actor before checkout
+      - name: Require Public staging F16 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -42,13 +42,13 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f15-public-dependency-cohort-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == source-reviewed-15 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f16-public-policy-audit-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == policy-audit-20 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact 15 source-reviewed slots and verify Public standard-runner readback before Windows
+      - name: Resolve exact 20 policy-and-audit slots and verify Public standard-runner readback before Windows
         id: matrix
         shell: pwsh
         env:
@@ -57,16 +57,16 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
           [void][IO.Directory]::CreateDirectory($dir)
           $actual = $env:GITHUB_OUTPUT
-          foreach ($n in @('pglogical','powa','pldebugger')) {
-            python scripts/f15-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
-            if ($LASTEXITCODE) { throw 'F15 input hashes differ' }
+          foreach ($n in @('credcheck','pg_tle','pgaudit','set_user')) {
+            python scripts/f16-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
+            if ($LASTEXITCODE) { throw 'F16 input hashes differ' }
             try {
               $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
               & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
             } finally { $env:GITHUB_OUTPUT = $actual }
           }
-          python scripts/f15-public.py plan --extension pglogical --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
-          if ($LASTEXITCODE) { throw 'F15 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
+          python scripts/f16-public.py plan --extension credcheck --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
+          if ($LASTEXITCODE) { throw 'F16 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
@@ -115,8 +115,8 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f15-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
-          if ($LASTEXITCODE) { throw 'F15 packaging or upstream input hashes differ' }
+          python scripts/f16-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
+          if ($LASTEXITCODE) { throw 'F16 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -148,11 +148,11 @@ jobs:
       - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, PE imports, source SQL, notices and size cap
         shell: pwsh
         run: |
-          python scripts/f15-public.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Public staging F15 ZIP inspection failed' }
+          python scripts/f16-public.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Public staging F16 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f15-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
+          name: f16-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json

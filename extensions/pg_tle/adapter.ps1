@@ -86,50 +86,37 @@ foreach ($patchName in @('win32-msvc-compat.patch')) {
     }
 }
 
-# Locate or fetch checksum-verified win_flex.exe to generate src/guc-file.c from src/guc-file.l
+# Always generate the scanner with the exact pinned upstream WinFlexBison release.
+# An unrelated PATH/Chocolatey copy is not accepted as packaging provenance.
 $temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-$winFlex = Get-Command win_flex.exe -ErrorAction SilentlyContinue
-if ($null -eq $winFlex) {
-    $chocoBin = Join-Path $env:ProgramData "chocolatey\bin"
-    $chocoWinFlex = Join-Path $chocoBin "win_flex.exe"
-    if (Test-Path -LiteralPath $chocoWinFlex -PathType Leaf) {
-        $winFlex = Get-Command $chocoWinFlex -ErrorAction SilentlyContinue
-    }
-}
-if ($null -eq $winFlex) {
-    $winFlexVersion = "2.5.24"
-    $winFlexWorkDir = Join-Path $temp "pg_tle-winflex-$winFlexVersion"
-    [void][IO.Directory]::CreateDirectory($winFlexWorkDir)
+$winFlexVersion = '2.5.24'
+$winFlexWorkDir = [IO.Directory]::CreateTempSubdirectory('pg-tle-winflex-').FullName
+try {
     $winFlexArchive = Join-Path $winFlexWorkDir "win_flex_bison-$winFlexVersion.zip"
-    $winFlexRoot = Join-Path $winFlexWorkDir "extracted"
+    $winFlexRoot = Join-Path $winFlexWorkDir 'extracted'
     $winFlexUrl = "https://github.com/lexxmark/winflexbison/releases/download/v$winFlexVersion/win_flex_bison-$winFlexVersion.zip"
-    $winFlexSha256 = "39C6086CE211D5415500ACC5ED2D8939861CA1696AEE48909C7F6DAF5122B505"
-    if (-not (Test-Path -LiteralPath $winFlexArchive -PathType Leaf)) {
-        Invoke-WebRequest -Uri $winFlexUrl -OutFile $winFlexArchive -ErrorAction Stop
-    }
-    $actualWinFlexSha = (Get-FileHash -LiteralPath $winFlexArchive -Algorithm SHA256).Hash
-    if ($actualWinFlexSha -ine $winFlexSha256) {
+    $winFlexSha256 = '39c6086ce211d5415500acc5ed2d8939861ca1696aee48909c7f6daf5122b505'
+    Invoke-WebRequest -Uri $winFlexUrl -OutFile $winFlexArchive -ErrorAction Stop
+    $actualWinFlexSha = (Get-FileHash -LiteralPath $winFlexArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualWinFlexSha -cne $winFlexSha256) {
         throw "WinFlexBison upstream ZIP SHA-256 mismatch: $actualWinFlexSha"
     }
-    if (-not (Test-Path -LiteralPath $winFlexRoot -PathType Container)) {
-        Expand-Archive -Path $winFlexArchive -DestinationPath $winFlexRoot -Force
+    Expand-Archive -LiteralPath $winFlexArchive -DestinationPath $winFlexRoot
+    $winFlexFiles = @(Get-ChildItem -LiteralPath $winFlexRoot -Recurse -Filter win_flex.exe -File)
+    if ($winFlexFiles.Count -ne 1) { throw 'Pinned archive must contain exactly one scanner tool' }
+    $gucFlexInput = Join-Path $UpstreamDir 'src/guc-file.l'
+    $gucFlexOutput = Join-Path $UpstreamDir 'src/guc-file.c'
+    if (-not (Test-Path -LiteralPath $gucFlexInput -PathType Leaf)) {
+        throw "Flex scanner source missing: $gucFlexInput"
     }
-    $winFlexFile = Get-ChildItem -LiteralPath $winFlexRoot -Recurse -Filter win_flex.exe -File | Select-Object -First 1
-    if ($null -eq $winFlexFile) {
-        throw "win_flex.exe was not found after verified extraction."
+    & $winFlexFiles[0].FullName "--wincompat" "--outfile=$gucFlexOutput" $gucFlexInput
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $gucFlexOutput -PathType Leaf)) {
+        throw "Pinned win_flex.exe did not generate the scanner: $LASTEXITCODE"
     }
-    $winFlex = Get-Command $winFlexFile.FullName -ErrorAction Stop
     Write-Host "Using checksum-verified WinFlexBison $winFlexVersion from its original release archive."
 }
-
-$gucFlexInput = Join-Path $UpstreamDir 'src\guc-file.l'
-$gucFlexOutput = Join-Path $UpstreamDir 'src\guc-file.c'
-if (-not (Test-Path -LiteralPath $gucFlexInput -PathType Leaf)) {
-    throw "Flex scanner source missing: $gucFlexInput"
-}
-& $winFlex.Source "--wincompat" "--outfile=$gucFlexOutput" $gucFlexInput
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $gucFlexOutput -PathType Leaf)) {
-    throw "win_flex.exe failed to generate src/guc-file.c with exit code $LASTEXITCODE."
+finally {
+    Remove-Item -LiteralPath $winFlexWorkDir -Recurse -Force
 }
 
 $src = @(
