@@ -1,78 +1,116 @@
 {
-  "schema": "pgextwin.admission-pg_background/v1",
-  "scope": "PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE",
+  "limits": {
+    "artifactCapBytes": 8388608,
+    "linuxTimeoutMin": 10,
+    "maxEvidenceAgeSeconds": 900,
+    "retentionDays": 7,
+    "windowsMaxTimeoutMin": 30,
+    "windowsParallel": 5
+  },
+  "ref": "refs/heads/rehearsal/admission-pg-background-v2",
   "repo": "pgextwin/pgextwin-build-staging",
   "repoId": 1504524330,
-  "ref": "refs/heads/rehearsal/admission-pg-background-v1",
+  "schema": "pgextwin.admission-pg_background/v1",
+  "scope": "PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE",
+  "sharedPackagingFilesSHA256": {
+    ".gitattributes": "d32b4c2968c57cca9d6813bfabb88383f614f1ecee15c1136827d87278476c74",
+    "metadata/postgresql.json": "298841ffad0e162986a49ba19ef642262801778eda6df8890460e083e6ec9f39",
+    "schema/package-info.schema.json": "293d56f69e48af7c8bef0b86bb14d82c0b8810901fd9abcbfcfeb741962dcdfe",
+    "schema/test-contract.schema.json": "010558c89ac58b3b55a91075e55724fe63c29b5201060493413c7ca403b7c951",
+    "scripts/central-package.py": "4402a9707581c4c14389193e9a5c1eb418ef3fc4370a019d6e0592966ce9cf1b",
+    "scripts/f06-pg17-upstream.py": "89764cb742e44e9950627804029fc5dfa19d431de18dbac0ac56453d4ea56309",
+    "scripts/finalize-package.ps1": "ec3d2a2686c57145a98295e53d438544ba0b4c1508c41423cdce9fa46cf65503",
+    "scripts/generate-sbom.ps1": "5a1feb1b69de2a2dc2817645719dee848a6f911b4aa26534a1667f3bfd216297",
+    "scripts/install-postgresql.ps1": "f3ef9d1ab827c3946d8cd753cd2109a67968c282baf49069bcdf2023947a1d1b",
+    "scripts/install-syft.ps1": "0165853b1eb1909523ff718203095550ecb6a8f033806780e9606859ae8eac26",
+    "scripts/invoke-central-build.ps1": "66bb4c4f486b3b00bfbc6cd7f9fdbe70ecf8dcf93aa40e8ea105dd9b5e5c849f",
+    "scripts/msvc-direct-build.ps1": "e6c4acc30de335718edc8b8de832ea84f04ff9558aec6213c836c704975b69f4",
+    "scripts/resolve-matrix.ps1": "e6ce7ae414d64a499e3e5d54358eac88149150b18d2c2776ca6463f19e420148",
+    "scripts/validate-package-metadata.py": "8fbb1a21b4ea9fb581d33f48db3fe4dbc17daa76a3bf946f7af9df895ad243be",
+    "scripts/validate-sbom.py": "63f2e2efea6b6473971c00c27ba0bc274351ae059470418a87a6a59adf17cdfb",
+    "scripts/validate-test-contract.py": "8439da9ff8a17e1d5a5a9c3089674cd3b74541d23985056f06ff9bc490254b10",
+    "scripts/verify-license-bytes.py": "8febb88a31a8c3f051d21b008b722b2a2c38261d083b1af8555cd028d70ca083",
+    "scripts/windows-package.ps1": "b4ee12088cc76865f2d39fe09a32ae262c7ea45ea7686626368b67f54672f813"
+  },
   "targets": [
     {
-      "extension": "pg_background",
-      "upstream": {
-        "repository": "vibhorkum/pg_background",
-        "ref": "v2.0.5",
-        "version": "2.0.5",
-        "commit": "989b0b453a7c8d98ed07f6bc7baf95bc96bbee93"
-      },
       "distribution": "dll-sql",
+      "extension": "pg_background",
       "licenseFiles": [
         {
           "repositoryPath": "licenses/LICENSE",
           "upstreamPath": "LICENSE"
         }
       ],
-      "rows": [
-        {
-          "major": 15,
-          "minor": "15.20",
-          "chocolateyPackage": "postgresql15",
-          "chocolateyVersion": "15.20.1",
-          "eol": "2027-11-11",
-          "testPort": 55432
-        },
-        {
-          "major": 16,
-          "minor": "16.16",
-          "chocolateyPackage": "postgresql16",
-          "chocolateyVersion": "16.16.1",
-          "eol": "2028-11-09",
-          "testPort": 55432
-        },
-        {
-          "major": 17,
-          "minor": "17.12",
-          "chocolateyPackage": "postgresql17",
-          "chocolateyVersion": "17.12.4",
-          "eol": "2029-11-08",
-          "testPort": 55432
-        },
-        {
-          "major": 18,
-          "minor": "18.7",
-          "chocolateyPackage": "postgresql18",
-          "chocolateyVersion": "18.7.1",
-          "eol": "2030-11-14",
-          "testPort": 55432
-        },
-        {
-          "major": 19,
-          "minor": "19.0",
-          "chocolateyPackage": "postgresql19",
-          "chocolateyVersion": "19.0.1",
-          "eol": "2031-11-19",
-          "testPort": 55432
-        }
-      ],
       "nativeEntries": [
         "lib/pg_background.dll"
       ],
+      "packagingFilesSHA256": {
+        "extensions/pg_background/README.md": "efd5a80cc7110ca0cadcc3662ee54f17e254bc127ae632cfa2d42909f6568e05",
+        "extensions/pg_background/adapter.ps1": "ca4f2704bedfbf0af110ee33a204fbfe29cfca7e87fe1a067789b8f992ed0156",
+        "extensions/pg_background/build-inputs.json": "d98ff09d89d2c51c895ba0024dd73012e6b10764aba0336d5dace0255e097386",
+        "extensions/pg_background/extension.json": "8dd88b711c5e65348ae5f78e48192dbb7492a6fb26540777831676c527e0a049",
+        "extensions/pg_background/licenses/LICENSE": "25e64c90eb8221599e613b091d7dd0b0ee31898a0f6a46f8c560177807ee398b",
+        "extensions/pg_background/patches/windows-v2.patch": "83d9e0f998641fcb58fe5aef93659e7cf7678da74bdb994aaadd2a3f7bdad533",
+        "extensions/pg_background/tests/functional.sql": "8e6b4f09b412654e30f03f787fcbd295008a36d50b047f47ca57df40dafd6c67",
+        "extensions/pg_background/tests/smoke-test.ps1": "78c623cedb6bc1254464886d4a7b9f88b65bc17c8eddfdcac0f2f311a5de5dc8",
+        "extensions/pg_background/tests/test-contract.json": "f3bcc7b842f0e0e4d51bbba0bfe79bffc33d06f0ae3d173cfaf8ef57f33fc732"
+      },
+      "rows": [
+        {
+          "chocolateyPackage": "postgresql15",
+          "chocolateyVersion": "15.20.1",
+          "eol": "2027-11-11",
+          "major": 15,
+          "minor": "15.20",
+          "testPort": 55432
+        },
+        {
+          "chocolateyPackage": "postgresql16",
+          "chocolateyVersion": "16.16.1",
+          "eol": "2028-11-09",
+          "major": 16,
+          "minor": "16.16",
+          "testPort": 55432
+        },
+        {
+          "chocolateyPackage": "postgresql17",
+          "chocolateyVersion": "17.12.4",
+          "eol": "2029-11-08",
+          "major": 17,
+          "minor": "17.12",
+          "testPort": 55432
+        },
+        {
+          "chocolateyPackage": "postgresql18",
+          "chocolateyVersion": "18.7.1",
+          "eol": "2030-11-14",
+          "major": 18,
+          "minor": "18.7",
+          "testPort": 55432
+        },
+        {
+          "chocolateyPackage": "postgresql19",
+          "chocolateyVersion": "19.0.1",
+          "eol": "2031-11-19",
+          "major": 19,
+          "minor": "19.0",
+          "testPort": 55432
+        }
+      ],
+      "sourceFix": {
+        "originalSHA256": "f656384405bb141d6e9d60edd5fa922bc5dad0f9c94bc13eff7298a30dd9242a",
+        "patch": "extensions/pg_background/patches/windows-v2.patch",
+        "patchedSHA256": "8db1fc7cd4073900dae5f3238f3d816881d70b0a7aed714be419580d12222b6c",
+        "target": "src/pg_background.c"
+      },
+      "sourceTree": "d6c014e6668c9376e236be5f505034bf00917830",
       "sqlVersion": "2.0",
-      "zipPayloadSHA256": {
-        "LICENSE": "25e64c90eb8221599e613b091d7dd0b0ee31898a0f6a46f8c560177807ee398b",
-        "UPSTREAM-README.md": "f6b52e4461cc9527a48e26051da791f0db53c65bfce07679b1d8e3e1fc859c80",
-        "share/extension/pg_background.control": "0023e0cc603d825238cf9688fbba8521b6cffc3dab1d389ce6771f3295485ddf",
-        "share/extension/pg_background--2.0.sql": "6e7d49f30dbf402692677cc9c629288dbce963fe4179abed568e1cd987fc7d0a",
-        "UPSTREAM-WINDOWS.md": "4b1a7c135bde7661fe8270e64f27db27f6aeaccadb308b55c430ab68daad92ae",
-        "PGEXTWIN-README.md": "efd5a80cc7110ca0cadcc3662ee54f17e254bc127ae632cfa2d42909f6568e05"
+      "upstream": {
+        "commit": "989b0b453a7c8d98ed07f6bc7baf95bc96bbee93",
+        "ref": "v2.0.5",
+        "repository": "vibhorkum/pg_background",
+        "version": "2.0.5"
       },
       "upstreamFilesSHA256": {
         "LICENSE": "25e64c90eb8221599e613b091d7dd0b0ee31898a0f6a46f8c560177807ee398b",
@@ -88,27 +126,7 @@
         "windows/pg_background_win.h": "661330a36116e28621c56c5f85b53152f85e110c88ea90d6adf5542e492729a7",
         "windows/vscmake/CMakeLists.txt": "caafd305bf66d8bbbf1b920b6325dd08df1eab7392a0e8df6e2affad67abd5b5"
       },
-      "packagingFilesSHA256": {
-        "extensions/pg_background/README.md": "efd5a80cc7110ca0cadcc3662ee54f17e254bc127ae632cfa2d42909f6568e05",
-        "extensions/pg_background/adapter.ps1": "ca4f2704bedfbf0af110ee33a204fbfe29cfca7e87fe1a067789b8f992ed0156",
-        "extensions/pg_background/build-inputs.json": "d98ff09d89d2c51c895ba0024dd73012e6b10764aba0336d5dace0255e097386",
-        "extensions/pg_background/extension.json": "8dd88b711c5e65348ae5f78e48192dbb7492a6fb26540777831676c527e0a049",
-        "extensions/pg_background/licenses/LICENSE": "25e64c90eb8221599e613b091d7dd0b0ee31898a0f6a46f8c560177807ee398b",
-        "extensions/pg_background/tests/functional.sql": "8e6b4f09b412654e30f03f787fcbd295008a36d50b047f47ca57df40dafd6c67",
-        "extensions/pg_background/tests/smoke-test.ps1": "78c623cedb6bc1254464886d4a7b9f88b65bc17c8eddfdcac0f2f311a5de5dc8",
-        "extensions/pg_background/tests/test-contract.json": "f3bcc7b842f0e0e4d51bbba0bfe79bffc33d06f0ae3d173cfaf8ef57f33fc732"
-      },
-      "sourceTree": "d6c014e6668c9376e236be5f505034bf00917830",
       "windowsModule": {
-        "name": "pg_background",
-        "translationUnits": [
-          "src/pg_background.c",
-          "src/pg_background_worker.c"
-        ],
-        "localIncludeDirs": [
-          "src",
-          "windows"
-        ],
         "exports": [
           "Pg_magic_func",
           "_PG_init",
@@ -146,6 +164,11 @@
           "pg_finfo_pg_background_submit",
           "pg_finfo_pg_background_wait"
         ],
+        "localIncludeDirs": [
+          "src",
+          "windows"
+        ],
+        "name": "pg_background",
         "sqlBindings": [
           "pg_background_cancel",
           "pg_background_cancel_all",
@@ -166,36 +189,20 @@
         ],
         "targetLibraries": [
           "postgres.lib"
+        ],
+        "translationUnits": [
+          "src/pg_background.c",
+          "src/pg_background_worker.c"
         ]
+      },
+      "zipPayloadSHA256": {
+        "LICENSE": "25e64c90eb8221599e613b091d7dd0b0ee31898a0f6a46f8c560177807ee398b",
+        "PGEXTWIN-README.md": "efd5a80cc7110ca0cadcc3662ee54f17e254bc127ae632cfa2d42909f6568e05",
+        "UPSTREAM-README.md": "f6b52e4461cc9527a48e26051da791f0db53c65bfce07679b1d8e3e1fc859c80",
+        "UPSTREAM-WINDOWS.md": "4b1a7c135bde7661fe8270e64f27db27f6aeaccadb308b55c430ab68daad92ae",
+        "share/extension/pg_background--2.0.sql": "6e7d49f30dbf402692677cc9c629288dbce963fe4179abed568e1cd987fc7d0a",
+        "share/extension/pg_background.control": "0023e0cc603d825238cf9688fbba8521b6cffc3dab1d389ce6771f3295485ddf"
       }
     }
-  ],
-  "limits": {
-    "artifactCapBytes": 8388608,
-    "linuxTimeoutMin": 10,
-    "maxEvidenceAgeSeconds": 900,
-    "retentionDays": 7,
-    "windowsMaxTimeoutMin": 30,
-    "windowsParallel": 5
-  },
-  "sharedPackagingFilesSHA256": {
-    ".gitattributes": "d32b4c2968c57cca9d6813bfabb88383f614f1ecee15c1136827d87278476c74",
-    "metadata/postgresql.json": "298841ffad0e162986a49ba19ef642262801778eda6df8890460e083e6ec9f39",
-    "scripts/windows-package.ps1": "b4ee12088cc76865f2d39fe09a32ae262c7ea45ea7686626368b67f54672f813",
-    "scripts/finalize-package.ps1": "ec3d2a2686c57145a98295e53d438544ba0b4c1508c41423cdce9fa46cf65503",
-    "scripts/central-package.py": "4402a9707581c4c14389193e9a5c1eb418ef3fc4370a019d6e0592966ce9cf1b",
-    "scripts/invoke-central-build.ps1": "66bb4c4f486b3b00bfbc6cd7f9fdbe70ecf8dcf93aa40e8ea105dd9b5e5c849f",
-    "scripts/msvc-direct-build.ps1": "e6c4acc30de335718edc8b8de832ea84f04ff9558aec6213c836c704975b69f4",
-    "scripts/resolve-matrix.ps1": "e6ce7ae414d64a499e3e5d54358eac88149150b18d2c2776ca6463f19e420148",
-    "scripts/f06-pg17-upstream.py": "89764cb742e44e9950627804029fc5dfa19d431de18dbac0ac56453d4ea56309",
-    "scripts/install-postgresql.ps1": "f3ef9d1ab827c3946d8cd753cd2109a67968c282baf49069bcdf2023947a1d1b",
-    "scripts/install-syft.ps1": "0165853b1eb1909523ff718203095550ecb6a8f033806780e9606859ae8eac26",
-    "scripts/generate-sbom.ps1": "5a1feb1b69de2a2dc2817645719dee848a6f911b4aa26534a1667f3bfd216297",
-    "scripts/verify-license-bytes.py": "8febb88a31a8c3f051d21b008b722b2a2c38261d083b1af8555cd028d70ca083",
-    "scripts/validate-test-contract.py": "8439da9ff8a17e1d5a5a9c3089674cd3b74541d23985056f06ff9bc490254b10",
-    "scripts/validate-sbom.py": "63f2e2efea6b6473971c00c27ba0bc274351ae059470418a87a6a59adf17cdfb",
-    "scripts/validate-package-metadata.py": "8fbb1a21b4ea9fb581d33f48db3fe4dbc17daa76a3bf946f7af9df895ad243be",
-    "schema/package-info.schema.json": "293d56f69e48af7c8bef0b86bb14d82c0b8810901fd9abcbfcfeb741962dcdfe",
-    "schema/test-contract.schema.json": "010558c89ac58b3b55a91075e55724fe63c29b5201060493413c7ca403b7c951"
-  }
+  ]
 }
