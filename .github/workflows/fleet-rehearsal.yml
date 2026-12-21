@@ -1,5 +1,5 @@
-name: Public pguint 1.20260630 Windows rehearsal
-run-name: "Public unsigned pguint 1.20260630 Windows rehearsal"
+name: Public plan_filter Windows rehearsal
+run-name: "Public unsigned plan_filter Windows rehearsal"
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ on:
         required: true
 permissions: {}
 env:
-  PGUINT_MANIFEST_SHA256: c3f6247cd39364d3b2c00d7b5f8ca8e4980d6bbbaebb7803cb14af11f58651a0
+  ADMISSION_MANIFEST_SHA256: 954faa98d5c5044a56b68ef979b71092e7a0e4d5fe1acd803e869b37cff78280
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -26,7 +26,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Require exact Public pguint rehearsal event
+      - name: Require exact Public admission rehearsal event
         shell: bash
         env:
           EXPECTED: ${{ inputs.expected_commit }}
@@ -36,13 +36,13 @@ jobs:
         run: |
           set -eu
           [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/pguint-1.20260630-windows-v1 ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/admission-plan-filter-v1 ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check fixed source/PG gates and resolve five Windows jobs
+      - name: Check fixed source/PG gates and resolve four Windows jobs
         id: plan
         shell: pwsh
         env:
@@ -52,15 +52,18 @@ jobs:
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Current official PG17.12-4 route unconfirmed' }
           $o = $env:GITHUB_OUTPUT
-          $m = Join-Path $env:RUNNER_TEMP 'pguint-matrix.txt'
+          $d = Join-Path $env:RUNNER_TEMP 'admission-matrices'
+          New-Item -ItemType Directory -Path $d | Out-Null
           try {
-            $env:GITHUB_OUTPUT=$m
-            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pguint/extension.json -PostgreSqlConfigPath metadata/postgresql.json
+            foreach ($target in @('plan_filter')) {
+              $env:GITHUB_OUTPUT = Join-Path $d "$target.env"
+              & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$target/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
+            }
           } finally { $env:GITHUB_OUTPUT=$o }
-          python scripts/pguint-rehearsal.py plan --manifest-sha $env:PGUINT_MANIFEST_SHA256 --resolved $m --output $o
-          if ($LASTEXITCODE) { throw 'pguint plan is not the exact Public scope' }
+          python scripts/admission-plan_filter.py plan --extension plan_filter --manifest-sha $env:ADMISSION_MANIFEST_SHA256 --resolved-dir $d --output $o
+          if ($LASTEXITCODE) { throw 'Unexpected plan or preflight failure' }
   windows:
-    name: Windows pguint PG${{ matrix.major }}
+    name: Windows ${{ matrix.extension }} PG${{ matrix.major }}
     needs: plan
     if: ${{ needs.plan.result == 'success' }}
     runs-on: windows-latest
@@ -69,17 +72,18 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       PG: ${{ matrix.major }}
+      EXT: ${{ matrix.extension }}
       ROW: ${{ toJSON(matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Fetch and validate exact official pguint source and notices
+      - name: Fetch pinned origins and validate exact source and notices
         shell: pwsh
         env:
           GIT_TERMINAL_PROMPT: '0'
@@ -93,47 +97,52 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') { throw 'not a standard GitHub-hosted Windows x64 runner' }
+          python scripts/admission-plan_filter.py inputs --extension $env:EXT --manifest-sha $env:ADMISSION_MANIFEST_SHA256
+          if ($LASTEXITCODE) { throw 'Unverified Windows matrix' }
+          $m = ConvertFrom-Json $env:ROW
+          $url = 'https://github.com/' + $m.upstreamRepository + '.git'
           git init upstream
           if ($LASTEXITCODE) { throw 'Could not initialize clean source checkout' }
-          git -C upstream -c credential.helper= fetch --depth=1 https://github.com/petere/pguint.git 409259655a66ab51a4de76164ff27607b306361a
+          git -C upstream -c credential.helper= fetch --depth=1 $url $m.upstreamCommit
           if ($LASTEXITCODE) { throw 'Pinned official pguint fetch failed' }
           git -C upstream checkout --detach FETCH_HEAD
           if ($LASTEXITCODE) { throw 'Pinned source checkout failed' }
-          python scripts/pguint-rehearsal.py inputs --manifest-sha $env:PGUINT_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'pguint source/notice/packaging input mismatch; stop before PostgreSQL installation' }
+          python scripts/admission-plan_filter.py inputs --extension $env:EXT --manifest-sha $env:ADMISSION_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'Source/notice/packaging input mismatch; stop before PostgreSQL installation' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         run: |
           $m = ConvertFrom-Json $env:ROW
           & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: MSVC build, unsigned integer boundary regression and exact packaging
+      - name: Build and smoke test isolated package
         shell: pwsh
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
           if ($LASTEXITCODE) { throw 'jsonschema install failed' }
-          $d='extensions/pguint'
+          $d="extensions/$env:EXT"
           $m=ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) { throw 'pguint test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName pguint -UpstreamRepository petere/pguint -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
-      - name: Generate and validate SPDX for this precise ZIP
+          if ($LASTEXITCODE) { throw 'Candidate test contract failed' }
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:EXT -UpstreamRepository $m.upstreamRepository -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+      - name: Generate and validate SPDX for this exact ZIP
         shell: pwsh
         run: |
+          $m = ConvertFrom-Json $env:ROW
           & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName pguint -ExtensionVersion 1.20260630
+          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:EXT -ExtensionVersion $m.upstreamVersion
           $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
           if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension pguint --expected-version 1.20260630 --expected-tool-version 1.54.1
+          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:EXT --expected-version $m.upstreamVersion --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SPDX validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect unsigned pguint ZIP, PE imports, original notices and size
+      - name: Inspect ZIP payload, notice bytes and size
         shell: pwsh
         run: |
-          python scripts/pguint-rehearsal.py package --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'pguint ZIP inspection failed; artifact not uploaded' }
+          python scripts/admission-plan_filter.py package --extension $env:EXT --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Candidate ZIP inspection failed; artifact not uploaded' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rehearsal-pguint-1.20260630-pg${{ matrix.major }}-a1
+          name: admission-${{ matrix.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
