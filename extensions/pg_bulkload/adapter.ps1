@@ -102,6 +102,34 @@ try {
         }
     }
     Write-Host 'PG_BULKLOAD_MSVC_FORMAT_ATTRS_OK headers=2 declarations=3'
+
+    # Preprocessor directives cannot interrupt a function-like macro invocation.
+    # Preserve every upstream version branch in this build's isolated source.
+    $macroPatch=Join-Path $PSScriptRoot 'patches/msvc-macro-arguments.patch'
+    $macroReceipt=Join-Path $PSScriptRoot 'patches/msvc-macro-arguments.json'
+    if ((Get-FileHash -LiteralPath $macroPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd0566e93748388075a719d815213788cb2e2ebc924adce24d701ede44e43cc07' -or
+        (Get-FileHash -LiteralPath $macroReceipt -Algorithm SHA256).Hash.ToLowerInvariant() -cne '02b18517ac45d1b965561582d200ca8215f8597c3f372931a39615459b21393c') {
+        throw 'Unexpected pg_bulkload macro compatibility patch or input pins'
+    }
+    $macroInputs=Get-Content -Raw -LiteralPath $macroReceipt | ConvertFrom-Json
+    if ($macroInputs.files.Count -ne 8 -or $macroInputs.sites -ne 9) {
+        throw 'Wrong pg_bulkload macro compatibility patch scope'
+    }
+    foreach ($fixedSource in $macroInputs.files) {
+        $f=Join-Path $cpy $fixedSource.path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixedSource.original) {
+            throw ('Wrong original macro source: '+$fixedSource.path)
+        }
+    }
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--check','--',$macroPatch) -Description 'Check exact pg_bulkload macro argument patch'
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--',$macroPatch) -Description 'Apply exact pg_bulkload macro argument patch'
+    foreach ($fixedSource in $macroInputs.files) {
+        $f=Join-Path $cpy $fixedSource.path
+        if ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() -cne $fixedSource.fixed) {
+            throw ('Wrong patched macro source: '+$fixedSource.path)
+        }
+    }
+    Write-Host 'PG_BULKLOAD_MSVC_MACRO_ARGS_OK files=8 sites=9'
     # Always shallow-clone official PostgreSQL source at the exact installed minor tag
     # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
     $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
