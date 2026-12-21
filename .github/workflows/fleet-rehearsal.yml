@@ -1,14 +1,14 @@
-name: Public F09 staging rehearsals
-run-name: "Public F09 staging / ${{ inputs.extension }}"
+name: Public F10 staging rehearsals
+run-name: "Public F10 staging / ${{ inputs.extension }}"
 on:
   workflow_dispatch:
     inputs:
       extension:
-        description: "Only pg_qualstats; RUM has already run"
+        description: "Only the pinned cohort: runtime-15"
         required: true
         type: string
       expected_commit:
-        description: Audited commit of the Public F09 candidate
+        description: Audited commit of the Public F10 candidate
         required: true
         type: string
       preflight_capsule:
@@ -17,7 +17,7 @@ on:
         type: string
 permissions: {}
 env:
-  FIXED_MANIFEST_SHA256: 76e0cf6615404d5d78511bb2e28ba3ae65e342ffdf79263f6b72e52f21cdc168
+  FIXED_MANIFEST_SHA256: 8f68f190210546abaac0419f57023a50dfbc5bd79f36f1db2f851bd3bfb9014a
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
@@ -29,13 +29,8 @@ jobs:
       contents: read
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
-      extension: ${{ steps.matrix.outputs.extension }}
-      upstream_repository: ${{ steps.matrix.outputs.upstream_repository }}
-      upstream_commit: ${{ steps.matrix.outputs.upstream_commit }}
-      version: ${{ steps.matrix.outputs.version }}
-      windows_timeout: ${{ steps.matrix.outputs.windows_timeout }}
     steps:
-      - name: Require Public staging F09 ref and actor before checkout
+      - name: Require Public staging F10 ref and actor before checkout
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
@@ -47,8 +42,8 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f09-public-pg-qualstats-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" =~ ^pg_qualstats$ && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f10-public-runtime-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == runtime-15 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -58,34 +53,36 @@ jobs:
         shell: pwsh
         env:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
-          NAME: ${{ inputs.extension }}
         run: |
-          python scripts/f09-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'F09 input hashes differ' }
-          $tmp = Join-Path $env:RUNNER_TEMP 'f09-matrix.env'
+          $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
+          [void][IO.Directory]::CreateDirectory($dir)
           $actual = $env:GITHUB_OUTPUT
-          try {
-            $env:GITHUB_OUTPUT = $tmp
-            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$env:NAME/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
-          } finally { $env:GITHUB_OUTPUT = $actual }
-          python scripts/f09-public.py plan --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved $tmp --output $actual
-          if ($LASTEXITCODE) { throw 'F09 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
+          foreach ($n in @('pg_wait_sampling','pg_squeeze','pg_stat_monitor')) {
+            python scripts/f10-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
+            if ($LASTEXITCODE) { throw 'F10 input hashes differ' }
+            try {
+              $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
+              & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
+            } finally { $env:GITHUB_OUTPUT = $actual }
+          }
+          python scripts/f10-public.py plan --extension pg_wait_sampling --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
+          if ($LASTEXITCODE) { throw 'F10 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
           python scripts/f06-pg17-upstream.py
           if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
   windows:
     env:
-      NAME: ${{ needs.plan.outputs.extension }}
-      UPSTREAM: ${{ needs.plan.outputs.upstream_repository }}
-      VERSION: ${{ needs.plan.outputs.version }}
-    name: Windows PG${{ matrix.major }}
+      NAME: ${{ matrix.extension }}
+      UPSTREAM: ${{ matrix.upstreamRepository }}
+      VERSION: ${{ matrix.upstreamVersion }}
+    name: Windows ${{ matrix.extension }} PG${{ matrix.major }}
     needs: plan
     runs-on: windows-latest
-    timeout-minutes: ${{ fromJSON(needs.plan.outputs.windows_timeout) }}
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 8
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -102,8 +99,8 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         with:
-          repository: ${{ needs.plan.outputs.upstream_repository }}
-          ref: ${{ needs.plan.outputs.upstream_commit }}
+          repository: ${{ matrix.upstreamRepository }}
+          ref: ${{ matrix.upstreamCommit }}
           path: upstream
           persist-credentials: false
       - name: Verify packaging bytes, upstream source, and notice before PG installation
@@ -117,8 +114,8 @@ jobs:
           GIT_CONFIG_KEY_2: core.symlinks
           GIT_CONFIG_VALUE_2: 'false'
         run: |
-          python scripts/f09-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'F09 packaging or upstream input hashes differ' }
+          python scripts/f10-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream
+          if ($LASTEXITCODE) { throw 'F10 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -152,11 +149,11 @@ jobs:
         env:
           PG: ${{ matrix.major }}
         run: |
-          python scripts/f09-public.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Public staging F09 ZIP inspection failed' }
+          python scripts/f10-public.py package --extension $env:NAME --major $env:PG --dist dist
+          if ($LASTEXITCODE) { throw 'Public staging F10 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f09-public-${{ needs.plan.outputs.extension }}-pg${{ matrix.major }}-a1
+          name: f10-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
