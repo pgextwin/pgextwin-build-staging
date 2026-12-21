@@ -130,6 +130,21 @@ try {
         }
     }
     Write-Host 'PG_BULKLOAD_MSVC_MACRO_ARGS_OK files=8 sites=9'
+
+    # PostgreSQL 14+ supplies struct iovec on Windows. Select the official
+    # header once, independent of whether another server header loaded it first.
+    $iovPatch=Join-Path $PSScriptRoot 'patches/msvc-iovec-owner.patch'
+    $iovHeader=Join-Path $cpy 'lib/pgut/pgut-ipc.h'
+    if ((Get-FileHash -LiteralPath $iovPatch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'ffb93f68e035cb4165172967beb08ecaf96808bef423c1358d9650c1ca40fd9a' -or
+        (Get-FileHash -LiteralPath $iovHeader -Algorithm SHA256).Hash.ToLowerInvariant() -cne '33fb87ba0e75b45612256ca978ed88aba75dc0c259b69a0f5f57eccd2864ce05') {
+        throw 'Unexpected original pgut-ipc header or MSVC iovec patch bytes'
+    }
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--check','--',$iovPatch) -Description 'Check exact pg_bulkload iovec patch'
+    Invoke-NativeTool -Executable git.exe -Arguments @('-C',$cpy,'apply','--',$iovPatch) -Description 'Apply exact pg_bulkload iovec patch'
+    if ((Get-FileHash -LiteralPath $iovHeader -Algorithm SHA256).Hash.ToLowerInvariant() -cne '17ae652dd324ef08e1b6405d8ab763d17edb674a444b324ae8fb9c20c7d8a2d3') {
+        throw 'Unexpected patched pgut-ipc header bytes'
+    }
+    Write-Host 'PG_BULKLOAD_MSVC_IOVEC_OWNER_OK source=postgresql-port'
     # Always shallow-clone official PostgreSQL source at the exact installed minor tag
     # for POSTGRESQL-COPYRIGHT provenance and conditional frontend-support archive builds.
     $pgSourceTag = "REL_{0}_{1}" -f $pgMajor, $pgMinor
