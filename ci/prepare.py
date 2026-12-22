@@ -54,15 +54,24 @@ def bundle(x,base,receipt):
   if x['dll']:need(x['dll'] in copied,'DLL required')
   for n,v in x.get('extraMemberPins',{}).items():need(copied.get(n)==v,'pre-recorded install member')
   receipt.update(sourceRun=run['id'],sourceHead=run['head_sha'],sourceArtifact=p['id'],sourceTransportSHA=digest(original),sourcePackageSHA=sha(raw),spdxSHA=sha(doc),installed=copied,notices=x['notices'])
+def official_get(base,sdk,clock=None,runner=None):
+ import time
+ now=int(time.time() if clock is None else clock)
+ sha18='c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347';url='https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip';sz=389514203
+ need((sdk['archiveSha256'],sdk['bytes'],sdk['officialSourceLocator'],sdk['archive'])==(sha18,sz,url,'postgresql-18.7-4-windows-x64-binaries.zip'),'unexpected SDK pin')
+ parts=os.environ.get('SCOPE_SDK_PREFLIGHT','').split(':')
+ need(os.environ.get('SCOPE_EDB_GET')=='true' and len(parts)==6 and parts[0]=='v2' and parts[1]==os.environ['PLJ_EXTENSION'] and parts[2]==os.environ['GITHUB_SHA'] and re.fullmatch(r'[1-9][0-9]{9}',parts[3]) and -60<=now-int(parts[3])<=1800 and re.fullmatch('[0-9a-f]{64}',parts[4]) and parts[5]==sha18,'missing or expired Muse direct HEAD/authorization evidence')
+ src=base/sdk['archive'];need(not src.exists(),'destination already exists')
+ # Direct non-redirecting HTTPS only; -q first ignores user .curlrc; no trust-relaxation, HEAD bypass or mirror.
+ av=['curl.exe','-q','--fail','--silent','--show-error','--proto','=https','--connect-timeout','15','--max-time','180','--max-filesize',str(sz),'--write-out','%{http_code}|%{url_effective}','-o',str(src),url]
+ out=(runner or subprocess.run)(av,check=True,timeout=190,capture_output=True,text=True)
+ need(out.stdout=='200|'+url,'official direct GET status/origin')
+ return src,{'kind':'exact-official-https-no-redirect','sdkURL':url,'preflightEpoch':int(parts[3]),'approvalReferenceHash':parts[4],'temporaryOnly':True}
+
 def main(base):
  base=base.resolve();p=json.loads((D/'pins.json').read_text());sdk=p['sdk'];row={'productAcceptance':False,'redistribution':False}
  need(not(base/'pgsql').exists(),'dirty target')
- # Never fetch from unapproved sources. No installer, no latest alias, no mirror.
- src=Path(r'C:\pgextwin-approved-inputs')/sdk['archive']
- if not src.is_file():
-  need(os.environ.get('SCOPE_EDB_GET')=='true','pinned SDK absent; official GET not enabled')
-  src=base/sdk['archive']
-  subprocess.run(['curl.exe','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--connect-timeout','15','--max-time','180','--max-filesize',str(sdk['bytes']),'-o',str(src),sdk['officialSourceLocator']],check=True,timeout=190)
+ src,route=official_get(base,sdk);row['sdkGet']=route
  need(src.stat().st_size==sdk['bytes'] and digest(src)==sdk['archiveSha256'],'SDK archive digest')
  with zipfile.ZipFile(src)as z:
   items=files(z,3<<30)
