@@ -5,7 +5,7 @@ function Hash-Exact([string]$Path){return (Get-FileHash -LiteralPath $Path -Algo
 $runId=$env:GITHUB_RUN_ID
 if($runId -cnotmatch '^[1-9][0-9]{5,14}$' -or
    $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or
-   $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-os-api-only-v2'){throw 'DENIED: runner context'}
+   $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-os-api-only-v3'){throw 'DENIED: runner context'}
 $task='pgextwin-osapi-'+$runId+'-'+[Guid]::NewGuid().ToString('N')
 $base=Join-Path $env:ProgramData $task
 $build=Join-Path $env:RUNNER_TEMP ($task+'-build')
@@ -27,7 +27,22 @@ try {
   $clPath=Join-Path $vs[0] "VC\Tools\MSVC\$vsTool\bin\Hostx64\x64\cl.exe"
   $dumpbin=Join-Path $vs[0] "VC\Tools\MSVC\$vsTool\bin\Hostx64\x64\dumpbin.exe"
   $compilerDigest=Hash-Exact $clPath
-  $cmake=(Get-Command cmake.exe -CommandType Application).Source
+  if([string]::IsNullOrWhiteSpace($env:ProgramFiles) -or [string]::IsNullOrWhiteSpace($env:RUNNER_TOOL_CACHE)){
+    throw 'DENIED: standard runner tool roots absent'
+  }
+  [string]$cmake=Join-Path $env:ProgramFiles 'CMake\bin\cmake.exe'
+  [string]$python=Join-Path $env:RUNNER_TOOL_CACHE 'Python\3.12.10\x64\python.exe'
+  foreach($knownTool in @($cmake,$python)){
+    if(![IO.Path]::IsPathFullyQualified($knownTool) -or !(Test-Path -LiteralPath $knownTool -PathType Leaf)){
+      throw 'DENIED: pinned runner executable path unavailable; no PATH fallback'
+    }
+  }
+  $pythonIdentity=@(& $python -I -c 'import struct,sys;print("%d.%d.%d %d" % (*sys.version_info[:3],struct.calcsize("P")*8))')
+  if($LASTEXITCODE -ne 0 -or $pythonIdentity.Count -ne 1 -or $pythonIdentity[0] -cne '3.12.10 64'){
+    throw 'DENIED: runner Python version or pointer width differs'
+  }
+  $cmakeDigest=Hash-Exact $cmake
+  $pythonDigest=Hash-Exact $python
   $versionOutput=@(& $cmake --version)
   if($LASTEXITCODE -ne 0 -or $versionOutput.Count -lt 1 -or
      $versionOutput[0] -cnotmatch '^cmake version ([0-9]+[.][0-9]+[.][0-9]+)'){
@@ -114,6 +129,6 @@ $r=[ordered]@{
 }
 $result=Join-Path $out 'readback.json'
 [IO.File]::WriteAllText($result,($r|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
-$python=(Get-Command python.exe -CommandType Application).Source
-& $python (Join-Path $PSScriptRoot 'verify-readback.py') $result --run $runId --head $env:GITHUB_SHA --source-sha $r.sourceSha256
+if((Hash-Exact $python) -cne $pythonDigest -or (Hash-Exact $cmake) -cne $cmakeDigest){throw 'DENIED: runner tool executable rotated'}
+& $python -I (Join-Path $PSScriptRoot 'verify-readback.py') $result --run $runId --head $env:GITHUB_SHA --source-sha $r.sourceSha256
 if($LASTEXITCODE -ne 0){throw 'DENIED: receipt failure'}
