@@ -1,19 +1,19 @@
-param([Parameter(Mandatory)][ValidateSet(15,19)][int]$Major)
+param([Parameter(Mandatory)][ValidateSet(16)][int]$Major)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot\bounded-native.ps1"
 . "$PSScriptRoot\sql-evidence.ps1"
 $root=[IO.Path]::GetFullPath("$PSScriptRoot\..")
-$ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v6'
+$ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-pg16-v7'
 if(-not [OperatingSystem]::IsWindows() -or $env:RUNNER_ARCH -cne 'X64' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
    $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne $ref -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{5,14}$'){throw 'Unexpected diagnostic context'}
 $pin=(Get-Content -LiteralPath "$PSScriptRoot\pg-inputs.json" -Raw | ConvertFrom-Json -AsHashtable)["$Major"]
-$vol=Join-Path $env:RUNNER_TEMP ("kcache-ls-v6-$env:GITHUB_RUN_ID-pg$Major")
+$vol=Join-Path $env:RUNNER_TEMP ("kcache-ls-v7-$env:GITHUB_RUN_ID-pg$Major")
 $out=Join-Path $root 'ci-receipt'
 $orig=Join-Path $vol $pin.file
 $evidenceDir=Join-Path $root 'ci-diagnostic'
 $evidencePath=Join-Path $evidenceDir 'failure-readback.json'
-$report=[ordered]@{schema='pgextwin.kcache.public-sql-diagnostics/v1';scope='PG15_19_CPU_ONLY_DIAGNOSTIC';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;head=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;major=$Major;productAcceptance=$false;parentStage='PREPARE';result='incomplete';phases=[ordered]@{}}
+$report=[ordered]@{schema='pgextwin.kcache.public-sql-diagnostics/v1';scope='PG16_CPU_ONLY_DIAGNOSTIC';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;head=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;major=$Major;productAcceptance=$false;parentStage='PREPARE';result='incomplete';phases=[ordered]@{}}
 [void](New-Item -Path $evidenceDir -ItemType Directory)
 $script:evidenceWriteFailure=$false
 function Save-PublicDiagnostic {
@@ -30,13 +30,13 @@ function Capture-Diagnostic([string]$scope,[string]$work,[string]$phase,$taskCod
   Save-PublicDiagnostic
  } catch {
   $script:evidenceWriteFailure=$true
-  Write-Host 'KCACHE_V6 PUBLIC_DIAGNOSTIC_WRITE_FAILED cleanup_continues=true'
+  Write-Host 'KCACHE_PG16_V7 PUBLIC_DIAGNOSTIC_WRITE_FAILED cleanup_continues=true'
  }
 }
 Save-PublicDiagnostic
 
 function Sha([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
-function Stage-Status([string]$msg) { Write-Host "KCACHE_V6 $msg" }
+function Stage-Status([string]$msg) { Write-Host "KCACHE_PG16_V7 $msg" }
 function Verify-SDK([string]$pg) {
  $exact=(Get-Content -LiteralPath "$PSScriptRoot\verified-sdk-members.json" -Raw | ConvertFrom-Json -AsHashtable)["$Major"]
  if($exact.sha256 -cne $pin.sha256 -or $exact.version -cne $pin.version -or $exact.archive -cne $pin.file){throw 'SDK readback not tied to archive'}
@@ -53,7 +53,7 @@ function Verify-SDK([string]$pg) {
  return $read
 }
 function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$pg,[string]$dll){
- $name="kcache-v6-$env:GITHUB_RUN_ID-pg$Major-$scope"
+ $name="kcache-v7-$env:GITHUB_RUN_ID-pg$Major-$scope"
  $stage=Join-Path $env:ProgramData $name
  $work=Join-Path $stage work
  $stagePg=Join-Path $stage pgsql
@@ -178,7 +178,7 @@ try {
  if(-not (Test-Path -LiteralPath $dll -PathType Leaf)){throw 'Native build produced no target DLL'}
  $report.parentStage='KCACHE';Save-PublicDiagnostic
  $smoke=Invoke-Scope 'KCACHE' $pg $dll
- $readback=[ordered]@{schema='pgextwin.kcache.localservice-diagnostic/v2';scope='PG15_19_CPU_ONLY_DIAGNOSTIC';productAcceptance=$false;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;sha=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;major=$Major;version=$pin.version;image=$env:ImageVersion;edbZipSHA256=$pin.sha256;sdk=$sdk;baseline=$baseline;smoke=$smoke;cpuPositive=$true;ioNotMeasured=$true}
+ $readback=[ordered]@{schema='pgextwin.kcache.localservice-diagnostic/v2';scope='PG16_CPU_ONLY_DIAGNOSTIC';productAcceptance=$false;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;sha=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;major=$Major;version=$pin.version;image=$env:ImageVersion;edbZipSHA256=$pin.sha256;sdk=$sdk;baseline=$baseline;smoke=$smoke;cpuPositive=$true;ioNotMeasured=$true}
 } catch {
  $report.result='failed';Save-PublicDiagnostic
  throw
