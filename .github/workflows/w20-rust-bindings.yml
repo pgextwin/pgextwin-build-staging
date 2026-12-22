@@ -1,0 +1,31 @@
+name: w20-rust-bindings
+on:
+  push:
+    branches: [rehearsal/w20-abi-probe-v5]
+jobs:
+  bindings:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Download EDB PG19.0-4 binaries
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip -OutFile pg19.zip
+          $h = (Get-FileHash pg19.zip -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne 'f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80') { throw "zip sha mismatch" }
+          Expand-Archive pg19.zip -DestinationPath pg19
+          rustc --version; cargo --version
+      - name: Build pgrx-pg-sys 0.20.1 pg19
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force probe-rs/src | Out-Null
+          Set-Content probe-rs/Cargo.toml "[package]`nname=`"probe-rs`"`nversion=`"0.1.0`"`nedition=`"2021`"`n[dependencies]`npgrx-pg-sys={version=`"=0.20.1`",features=[`"pg19`"]}"
+          Set-Content probe-rs/src/lib.rs "pub fn x(){}"
+          $env:PGRX_PG_CONFIG_PATH = (Resolve-Path pg19/pgsql/bin/pg_config.exe).Path
+          Push-Location probe-rs; cargo build --release -v; Pop-Location
+      - name: Extract declarations
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Recurse probe-rs/target -Filter *.rs | Select-String -Pattern 'PostmasterIsAliveInternal|QueryCancelPending|ProcDiePending' -List
+          foreach ($f in $files) { Write-Host "FILE $($f.Path)"; Select-String -Path $f.Path -Pattern 'PostmasterIsAliveInternal|QueryCancelPending|ProcDiePending' | ForEach-Object { $_.Line.Trim() } }
+          Write-Host "W20_BINDINGS_DONE"
