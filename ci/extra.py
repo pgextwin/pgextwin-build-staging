@@ -69,29 +69,34 @@ def main(a):
  pp=Path(a.psql);need(pp.is_absolute() and pp.name.lower()=='psql.exe','client path')
  env={k:v for k,v in os.environ.items() if not k.startswith('PG') and k!='SCOPE_EPHEMERAL_PASSWORD'};pw=os.environ['SCOPE_EPHEMERAL_PASSWORD'];need(re.fullmatch('[a-f0-9]{64}',pw),'ephemeral entry')
  env.update(PGPASSWORD=pw,PGCONNECT_TIMEOUT='3',PGCLIENTENCODING='UTF8',PGOPTIONS='-c statement_timeout=35000')
- def sql(q):
-  r=subprocess.run([str(pp),'-X','-qAtw','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p',str(a.port),'-d',a.db,'-U',a.role],input=q+';\n',capture_output=True,encoding='utf-8',timeout=40,env=env)
-  if r.returncode:raise RuntimeError('SQL failure stderr SHA '+hashlib.sha256(r.stderr.encode()).hexdigest())
+ stages=[]
+ def sql(phase,q):
+  r=subprocess.run([str(pp),'-X','-qAtw','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-h','127.0.0.1','-p',str(a.port),'-d',a.db,'-U',a.role],input=q+';\n',capture_output=True,encoding='utf-8',timeout=40,env=env)
+  if r.returncode:
+   m=re.search(r'^ERROR:\s+([A-Z0-9]{5}):',r.stderr,re.M);state=m.group(1) if m else 'UNKNOWN'
+   # Do not echo SQL, connection strings, html, or arbitrary database messages.
+   raise RuntimeError('SQL_STAGE='+phase+' SQLSTATE='+state+' STDERR_SHA='+hashlib.sha256(r.stderr.encode()).hexdigest())
+  if not stages or stages[-1]!=phase:stages.append(phase)
   return r.stdout.strip()
- need(sql("SELECT current_setting('server_version_num')||'|'||current_database()||'|'||current_user||'|'||host(inet_server_addr())")=='180007|scope14_pg_profile|scope_admin|127.0.0.1','wrong server or version')
- need(sql("SELECT extversion FROM pg_extension WHERE extname='pg_profile'")=='4.16','wrong SQL package')
+ need(sql('IDENTITY',"SELECT current_setting('server_version_num')||'|'||current_database()||'|'||current_user||'|'||host(inet_server_addr())")=='180007|scope14_pg_profile|scope_admin|127.0.0.1','wrong server or version')
+ need(sql('EXTVER',"SELECT extversion FROM pg_extension WHERE extname='pg_profile'")=='4.16','wrong SQL package')
  tag='scope14_measured_'+secrets.token_hex(4)
  # dblink authenticates only to this one loopback database; never save a connection string in the returned evidence.
  conn=f'host=127.0.0.1 port={a.port} dbname={a.db} user={a.role} connect_timeout=3'
- sql(f"SELECT create_server('scope14_owned','{conn}')")
- sql('CREATE TABLE '+tag+' (i integer)')
- def sample():
-  sql("SELECT take_sample('scope14_owned')")
-  s=sql("SELECT max(sample_id) FROM show_samples('scope14_owned')")
+ sql('REGISTER',f"SELECT create_server('scope14_owned','{conn}')")
+ sql('TABLE','CREATE TABLE '+tag+' (i integer)')
+ def sample(phase):
+  sql(phase+'_TAKE',"SELECT take_sample('scope14_owned'::name)")
+  s=sql(phase+'_MAX',"SELECT max(sample) FROM show_samples('scope14_owned'::name)")
   need(re.fullmatch(r'[1-9][0-9]*',s),'missing stored sample');return int(s)
- first=sample()
- for j in range(4):sql('INSERT INTO '+tag+' SELECT i FROM generate_series(1,8000) g(i)')
- need(sql('SELECT count(*) FROM '+tag)=='32000','fixture size')
- time.sleep(2);second=sample();need(second==first+1,'two different samples required')
- html=sql(f"SELECT get_report('scope14_owned',{first},{second})")
+ first=sample('FIRST')
+ for j in range(4):sql('WORKLOAD','INSERT INTO '+tag+' SELECT i FROM generate_series(1,8000) g(i)')
+ need(sql('COUNT','SELECT count(*) FROM '+tag)=='32000','fixture size')
+ time.sleep(2);second=sample('SECOND');need(second==first+1,'two different samples required')
+ html=sql('REPORT',f"SELECT get_report('scope14_owned',{first},{second})")
  need('<html' in html.lower() and tag in html and len(html)>1000,'report missing HTML or workload marker')
  need(pw not in html,'ephemeral credentials found in report')
- val=dict(mode=a.mode,version='4.16',db=a.db,port=a.port,firstSample=first,secondSample=second,workloadRows=32000,workloadMarker=tag,htmlSHA=hashlib.sha256(html.encode()).hexdigest(),htmlBytes=len(html.encode()),markerInHTML=True,productAcceptance=False)
+ val=dict(mode=a.mode,version='4.16',db=a.db,port=a.port,firstSample=first,secondSample=second,workloadRows=32000,workloadMarker=tag,htmlSHA=hashlib.sha256(html.encode()).hexdigest(),htmlBytes=len(html.encode()),markerInHTML=True,sampleColumn='sample',completedSQLStages=stages,productAcceptance=False)
  Path(a.receipt).write_text(json.dumps(val)+'\n',encoding='utf-8')
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('mode');p.add_argument('--psql',required=True);p.add_argument('--db',required=True);p.add_argument('--role',required=True);p.add_argument('--port',type=int,required=True);p.add_argument('--receipt',required=True);main(p.parse_args())
