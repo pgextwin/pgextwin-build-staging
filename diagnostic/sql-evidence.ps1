@@ -49,6 +49,7 @@ function Convert-KcachePsqlEvidence([string]$Out,[string]$Err,[int]$ExitCode,[in
     '^could not load library ' {$category='load_library';break}
     '^permission denied' {$category='permission_denied';break}
    }
+   if($state -ceq '42601' -and $category -ceq 'text_redacted'){$category='sql_syntax'}
    break
   }
   if($m -cmatch '^psql: error: connection (?:to server|failed)'){$category='connection_error';break}

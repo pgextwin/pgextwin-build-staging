@@ -7,7 +7,7 @@ $incoming=Read-KcacheBoundedJson (Join-Path $dir "ci-diagnostic/failure-readback
 $allowedStages=@('PREPARE','BASELINE','NATIVE_BUILD','KCACHE','COMPLETE')
 $rootOut=[ordered]@{
  schema='pgextwin.kcache.public-sql-diagnostics/v1';scope='PG15_19_CPU_ONLY_DIAGNOSTIC';major=$Major;productAcceptance=$false
- repo='pgextwin/pgextwin-build-staging';ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v5';head=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT
+ repo='pgextwin/pgextwin-build-staging';ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v6';head=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT
  runtimeOutcome=(Get-KcacheEnum $env:RUNTIME_OUTCOME @('success','failure','cancelled') 'unknown')
  parentStage='PREPARE';inputStatus='not_available';result='not_verified';phases=[ordered]@{}
 }

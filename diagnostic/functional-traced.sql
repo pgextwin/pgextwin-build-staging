@@ -5,7 +5,7 @@ SELECT set_config('pgextwin.expected_pg', :'pg_major', false);
 DO $identity$
 BEGIN
     IF current_setting('server_version_num')::int <>
-          CASE current_setting('pgextwin.expected_pg') WHEN '15' THEN 150020 WHEN '19' THEN 190000 ELSE -1 END
+          (CASE current_setting('pgextwin.expected_pg') WHEN '15' THEN 150020 WHEN '19' THEN 190000 ELSE -1 END)
        OR inet_server_addr() IS DISTINCT FROM '127.0.0.1'::inet
        OR current_setting('shared_preload_libraries') <> 'pg_stat_statements,pg_stat_kcache'
        OR current_setting('compute_query_id') <> 'on' THEN

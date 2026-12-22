@@ -4,11 +4,11 @@ Set-StrictMode -Version Latest
 . "$PSScriptRoot\bounded-native.ps1"
 . "$PSScriptRoot\sql-evidence.ps1"
 $root=[IO.Path]::GetFullPath("$PSScriptRoot\..")
-$ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v5'
+$ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v6'
 if(-not [OperatingSystem]::IsWindows() -or $env:RUNNER_ARCH -cne 'X64' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
    $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne $ref -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{5,14}$'){throw 'Unexpected diagnostic context'}
 $pin=(Get-Content -LiteralPath "$PSScriptRoot\pg-inputs.json" -Raw | ConvertFrom-Json -AsHashtable)["$Major"]
-$vol=Join-Path $env:RUNNER_TEMP ("kcache-ls-v5-$env:GITHUB_RUN_ID-pg$Major")
+$vol=Join-Path $env:RUNNER_TEMP ("kcache-ls-v6-$env:GITHUB_RUN_ID-pg$Major")
 $out=Join-Path $root 'ci-receipt'
 $orig=Join-Path $vol $pin.file
 $evidenceDir=Join-Path $root 'ci-diagnostic'
@@ -30,13 +30,13 @@ function Capture-Diagnostic([string]$scope,[string]$work,[string]$phase,$taskCod
   Save-PublicDiagnostic
  } catch {
   $script:evidenceWriteFailure=$true
-  Write-Host 'KCACHE_V5 PUBLIC_DIAGNOSTIC_WRITE_FAILED cleanup_continues=true'
+  Write-Host 'KCACHE_V6 PUBLIC_DIAGNOSTIC_WRITE_FAILED cleanup_continues=true'
  }
 }
 Save-PublicDiagnostic
 
 function Sha([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
-function Stage-Status([string]$msg) { Write-Host "KCACHE_V5 $msg" }
+function Stage-Status([string]$msg) { Write-Host "KCACHE_V6 $msg" }
 function Verify-SDK([string]$pg) {
  $exact=(Get-Content -LiteralPath "$PSScriptRoot\verified-sdk-members.json" -Raw | ConvertFrom-Json -AsHashtable)["$Major"]
  if($exact.sha256 -cne $pin.sha256 -or $exact.version -cne $pin.version -or $exact.archive -cne $pin.file){throw 'SDK readback not tied to archive'}
@@ -53,7 +53,7 @@ function Verify-SDK([string]$pg) {
  return $read
 }
 function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$pg,[string]$dll){
- $name="kcache-v5-$env:GITHUB_RUN_ID-pg$Major-$scope"
+ $name="kcache-v6-$env:GITHUB_RUN_ID-pg$Major-$scope"
  $stage=Join-Path $env:ProgramData $name
  $work=Join-Path $stage work
  $stagePg=Join-Path $stage pgsql
