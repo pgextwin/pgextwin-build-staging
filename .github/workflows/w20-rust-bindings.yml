@@ -1,7 +1,7 @@
 name: w20-rust-bindings
 on:
   push:
-    branches: [rehearsal/w20-abi-probe-v6]
+    branches: [rehearsal/w20-abi-probe-v7]
 jobs:
   bindings:
     runs-on: windows-latest
@@ -19,7 +19,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force probe-rs/src | Out-Null
-          Set-Content probe-rs/Cargo.toml "[package]`nname=`"probe-rs`"`nversion=`"0.1.0`"`nedition=`"2021`"`n[dependencies]`npgrx-pg-sys={version=`"=0.20.1`",features=[`"pg19`"]}"
+          Set-Content probe-rs/Cargo.toml "[package]`nname=`"probe-rs`"`nversion=`"0.1.0`"`nedition=`"2021`"`n[dependencies]`npgrx-pg-sys={version=`"=0.20.1`",features=[`"pg19`",`"cshim`"]}"
           Set-Content probe-rs/src/lib.rs "pub fn x(){}"
           $env:PGRX_PG_CONFIG_PATH = (Resolve-Path pg19/pgsql/bin/pg_config.exe).Path
           Push-Location probe-rs; cargo build --release; Write-Host "CARGO_EXIT=$LASTEXITCODE"; Pop-Location; exit 0
@@ -27,5 +27,5 @@ jobs:
         shell: pwsh
         run: |
           $files = Get-ChildItem -Recurse probe-rs/target -Filter *.rs | Select-String -Pattern 'PostmasterIsAliveInternal|QueryCancelPending|ProcDiePending' -List
-          foreach ($f in $files) { Write-Host "FILE $($f.Path)"; Select-String -Path $f.Path -Pattern 'PostmasterIsAliveInternal|QueryCancelPending|ProcDiePending' | ForEach-Object { $_.Line.Trim() } }
+          foreach ($f in $files) { Write-Host "FILE $($f.Path) SHA256=$((Get-FileHash $f.Path -Algorithm SHA256).Hash.ToLower())"; Select-String -Path $f.Path -Pattern 'PostmasterIsAliveInternal|QueryCancelPending|ProcDiePending|type sig_atomic_t|extern "C"' -Context 2,2 | ForEach-Object { $_.Line.Trim() } }
           Write-Host "W20_BINDINGS_DONE"
