@@ -1,6 +1,9 @@
 """Run only under the prepared Windows LocalService task. No source or SDK fetching."""
 from pathlib import Path
 import sys,os,subprocess as sp,json,time,secrets,socket,hashlib,re,shutil
+# -I intentionally does not put this directory on sys.path.
+import runpy
+diag=runpy.run_path(str(Path(__file__).with_name('diag.py')))
 def need(b,m):
  if not b:raise ValueError(m)
 def shape(rows,stage):
@@ -9,7 +12,7 @@ def shape(rows,stage):
 def main(base):
  need(os.name=='nt','not Windows');base=base.resolve();work=base/'work';pg=base/'pgsql/bin'
  need(work.is_dir() and not (work/'evidence.json').exists(),'not fresh')
- stage='SETUP';env=os.environ.copy()
+ stage='SETUP';offsets={};failure_context=None;replication_identity=False;env=os.environ.copy()
  for k in list(env):
   if k.upper().startswith('PG') or k in ('GH_TOKEN','GITHUB_TOKEN'):env.pop(k,None)
  env.update(PGCONNECT_TIMEOUT='4',PGSSLMODE='disable',PGCLIENTENCODING='UTF8')
@@ -24,9 +27,21 @@ def main(base):
  passfile=work/'owned.pgpass';passfile.write_text(''.join('127.0.0.1:%d:*:scope_admin:%s\n'%(p,password) for p in ports),encoding='ascii');env['PGPASSFILE']=str(passfile); del password
  proc={};data={};logs=[];proofs={};closed={};seen={};sy={};name='central14_owned';receipt=None;err=None;pending=None
  snapshot="SELECT coalesce(string_agg(id::text||':'||v,',' ORDER BY id),'') FROM public.fx"
+ def mark(phase):
+  nonlocal stage,offsets
+  stage=phase;offsets={r:((work/(r+'.err')).stat().st_size if (work/(r+'.err')).exists() else 0) for r in ('provider','subscriber')}
+ def freeze(raw,rc):
+  nonlocal failure_context
+  if failure_context is not None:return
+  if stage in ('REPL_IDENTITY','SUBSCRIBE','SYNC'):time.sleep(.35) # allow log delivery before own stop
+  failure_context={'phase':stage,'clientExit':rc,'client':diag['report_bytes'](raw),
+   'provider':diag['section'](work/'provider.err',offsets.get('provider',0)),
+   'subscriber':diag['section'](work/'subscriber.err',offsets.get('subscriber',0)),
+   'postmasterState':{r:('NOT_STARTED' if i not in proc else ('RUNNING' if proc[i].poll() is None else 'EXITED')) for i,r in enumerate(('provider','subscriber'))}}
  def ex(argv,timeout=18,inp=None,allow=False):
   a=sp.run([str(x)for x in argv],cwd=str(work),env=env,input=inp,stdout=sp.PIPE,stderr=sp.PIPE,timeout=timeout)
   if a.returncode and not allow:
+   freeze(a.stderr,a.returncode)
    mt=re.search(rb'(?:ERROR|FATAL):\s+([0-9A-Z]{5}):',a.stderr); msg='exit='+str(a.returncode)+' sqlstate='+(mt[1].decode() if mt else 'none')+' stderrSHA='+hashlib.sha256(a.stderr).hexdigest()
    raise RuntimeError(msg)
   return a
@@ -50,7 +65,7 @@ def main(base):
    ex([pg/'initdb.exe','-D',d,'-U','scope_admin','--pwfile='+str(pwfile),'--auth=scram-sha-256','--encoding=UTF8','--no-locale'],70)
    stage='START_'+role
    o=(work/(role+'.out')).open('xb');ee=(work/(role+'.err')).open('xb');logs.extend([o,ee])
-   args=[str(pg/'postgres.exe'),'-D',str(d),'-h','127.0.0.1','-p',str(ports[i]),'-c','wal_level=logical','-c','max_worker_processes=20','-c','max_replication_slots=12','-c','max_wal_senders=12','-c','shared_preload_libraries=pglogical','-c','autovacuum=off']
+   args=[str(pg/'postgres.exe'),'-D',str(d),'-h','127.0.0.1','-p',str(ports[i]),'-c','wal_level=logical','-c','max_worker_processes=20','-c','max_replication_slots=12','-c','max_wal_senders=12','-c','shared_preload_libraries=pglogical','-c','autovacuum=off','-c','log_destination=stderr','-c','logging_collector=off','-c','log_line_prefix=[%p] %e ','-c','log_error_verbosity=verbose']
    if i==0:args+=['-c','output_plugin_libraries=pglogical_output']
    proc[i]=sp.Popen(args,cwd=work,env=env,stdout=o,stderr=ee)
    def ready():
@@ -69,8 +84,14 @@ def main(base):
   stage='NODES'
   for i,r in enumerate(['provider','subscriber']):sql(i,"SELECT pglogical.create_node(node_name:='s14_"+r+"',dsn:='"+dsn(i)+"')")
   sql(0,"INSERT INTO public.fx VALUES(1,'seed'),(2,'remove')");sql(0,"SELECT pglogical.replication_set_add_table('default','public.fx'::regclass,true)")
-  stage='SUBSCRIBE';sql(1,"SELECT pglogical.create_subscription(subscription_name:='central14_sub',provider_dsn:='"+dsn(0)+"',replication_sets:=ARRAY['default']::text[],synchronize_structure:=false,synchronize_data:=true)",35)
-  stage='SYNC';sql(1,"SELECT pglogical.wait_for_subscription_sync_complete('central14_sub')",75);seen['seed']=wait(lambda:sql(1,snapshot),lambda x:shape(x,'seed'));need(sql(0,snapshot)==seen['seed'],'source seed')
+  # Same LocalService account, SCRAM, inherited PGPASSFILE, same host/role/database.
+  # No mutation: a replication-mode libpq connection runs IDENTIFY_SYSTEM, not subscription DDL.
+  mark('REPL_IDENTITY')
+  z=ex([pg/'psql.exe','-X','-qAt','-w','-F','|','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-d',dsn(0)+' replication=database','-c','IDENTIFY_SYSTEM'],10)
+  replication_identity=diag['check_identity'](z.stdout.decode('utf8'),sy['provider'],name)
+  need(replication_identity,'wrong replication database/system identity')
+  mark('SUBSCRIBE');sql(1,"SELECT pglogical.create_subscription(subscription_name:='central14_sub',provider_dsn:='"+dsn(0)+"',replication_sets:=ARRAY['default']::text[],synchronize_structure:=false,synchronize_data:=true)",35)
+  mark('SYNC');sql(1,"SELECT pglogical.wait_for_subscription_sync_complete('central14_sub')",75);seen['seed']=wait(lambda:sql(1,snapshot),lambda x:shape(x,'seed'));need(sql(0,snapshot)==seen['seed'],'source seed')
   act="SELECT slot_name||'|'||active_pid::text FROM pg_replication_slots WHERE database=current_database() AND slot_type='logical' AND plugin='pglogical_output' AND active AND active_pid IS NOT NULL"
   slot,sender=wait(lambda:sql(0,act),lambda x:bool(re.fullmatch(r'[a-z0-9_]+\|[1-9][0-9]*',x)),40).split('|');sender=int(sender);proofs['sender']=proof(sender,'sender');need(sql(0,act)==slot+'|'+str(sender),'unstable walsender')
   need(sql(0,"SELECT count(*) FROM pg_stat_replication WHERE pid="+str(sender)+" AND client_addr=inet '127.0.0.1'")=='1','not owned loopback replication')
@@ -85,8 +106,12 @@ def main(base):
   stage='DROP';sql(1,"SELECT pglogical.drop_subscription('central14_sub')",40)
   wait(lambda:sql(0,"SELECT count(*) FROM pg_replication_slots WHERE slot_name='"+slot+"'"),lambda x:x=='0')
   for i,r in [(1,'subscriber'),(0,'provider')]:sql(i,"SELECT pglogical.drop_node('s14_"+r+"')")
-  receipt={'mode':'pglogical','version':'2.4.8','minor':'18.7','systemIds':sy,'ports':ports,'moduleProof':proofs,'subscriberRows':seen,'providerFinal':providerFinal,'initialCopy':True,'singleTxIUD':True,'disabledSlotIdle':True,'pauseChecks':3,'resumed':True,'slotRemoved':True,'slotName':slot,'senderPID':sender,'cliExercised':False,'productAcceptance':False}
- except Exception as x:err=dofail(x,stage)
+  receipt={'providerReplicationIdentity':replication_identity,'mode':'pglogical','version':'2.4.8','minor':'18.7','systemIds':sy,'ports':ports,'moduleProof':proofs,'subscriberRows':seen,'providerFinal':providerFinal,'initialCopy':True,'singleTxIUD':True,'disabledSlotIdle':True,'pauseChecks':3,'resumed':True,'slotRemoved':True,'slotName':slot,'senderPID':sender,'cliExercised':False,'productAcceptance':False}
+ except Exception as x:
+  err=dofail(x,stage)
+  if failure_context is None:freeze(b'',None)
+  # Snapshot before stop; keep original even if teardown later fails.
+  (work/'diagnostic.json').write_text(json.dumps(failure_context,ensure_ascii=True),encoding='ascii')
  finally:
   for i in sorted(proc,reverse=True):
    q=proc[i];d=data[i]

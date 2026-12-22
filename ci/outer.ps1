@@ -13,7 +13,7 @@ try {
  $python=(Get-Command python.exe -CommandType Application|Select-Object -First 1).Source
  & $python -I -B "$PSScriptRoot/prepare.py" $base
  if($LASTEXITCODE){throw 'acquisition/staging failed'}
- foreach($f in @('child.ps1','token.cs','pins.json','replication.py','process-proof.ps1','bounded.ps1')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
+ foreach($f in @('child.ps1','token.cs','pins.json','replication.py','diag.py','process-proof.ps1','bounded.ps1')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
  $python | Set-Content "$base/python.txt" -Encoding utf8NoBOM
  $a=New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source -Argument ('-NoProfile -NonInteractive -File "'+$base+'\child.ps1"') -WorkingDirectory $work
  $user=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
@@ -25,7 +25,9 @@ try {
  if((Test-Path "$work/entered") -and $state -notin @('Running','Queued')){break}
  }while($clock.Elapsed.TotalSeconds -lt 550)
  if($state -in @('Running','Queued') -or (Get-ScheduledTaskInfo $name).LastTaskResult -ne 0 -or !(Test-Path "$work/complete.json")){
-  if(Test-Path "$work/failure.txt"){Write-Host ('SCOPE_PROBE_FAILED '+[IO.File]::ReadAllText("$work/failure.txt"))};throw "task inactive/error: $state"
+  if(Test-Path "$work/failure.txt"){Write-Host ('SCOPE_PROBE_FAILED '+[IO.File]::ReadAllText("$work/failure.txt"))};if(Test-Path "$work/diagnostic.json"){
+   $f=Get-Item -LiteralPath "$work/diagnostic.json";if($f.Length -lt 17000){Write-Host ('SCOPE_FIRST_FAILURE '+[IO.File]::ReadAllText($f.FullName))}
+  };$taskRC=(Get-ScheduledTaskInfo $name).LastTaskResult;throw "task state=$state result=$taskRC (see first failure above)" 
  }
  $done=Get-Content -Raw "$work/complete.json"|ConvertFrom-Json -AsHashtable
  if(!$done.normalStop -or !$done.tokenOK -or !$done.pgTokenOK -or !$done.processExited){throw 'no runtime assurance'}

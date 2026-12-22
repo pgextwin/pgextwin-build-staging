@@ -67,7 +67,7 @@ def official_get(base,sdk,clock=None,runner=None):
  sha18='c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347';url='https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip';sz=389514203
  need((sdk['archiveSha256'],sdk['bytes'],sdk['officialSourceLocator'],sdk['archive'])==(sha18,sz,url,'postgresql-18.7-4-windows-x64-binaries.zip'),'unexpected SDK pin')
  parts=os.environ.get('SCOPE_SDK_PREFLIGHT','').split(':')
- need(os.environ.get('SCOPE_EDB_GET')=='true' and len(parts)==6 and parts[0]=='pglogical1' and parts[1]==os.environ['PLJ_EXTENSION'] and parts[2]==os.environ['GITHUB_SHA'] and re.fullmatch(r'[1-9][0-9]{9}',parts[3]) and -60<=now-int(parts[3])<=1800 and parts[4]=='451d809436e79745bb4414be31f8bd58960b43d2182208b4a29dd71987074704' and re.fullmatch('[0-9a-f]{64}',parts[4]) and parts[5]==sha18,'missing or expired Muse direct HEAD/authorization evidence')
+ need(os.environ.get('SCOPE_EDB_GET')=='true' and len(parts)==6 and parts[0]=='pglogical2' and parts[1]==os.environ['PLJ_EXTENSION'] and parts[2]==os.environ['GITHUB_SHA'] and re.fullmatch(r'[1-9][0-9]{9}',parts[3]) and -60<=now-int(parts[3])<=1800 and parts[4]=='d230bf54bb311675651fcb359180e9c5424b4ebb211e22a5ec9a418156e7f976' and re.fullmatch('[0-9a-f]{64}',parts[4]) and parts[5]==sha18,'missing or expired Muse direct HEAD/authorization evidence')
  src=base/sdk['archive'];need(not src.exists(),'destination already exists')
  # Direct non-redirecting HTTPS only; -q first ignores user .curlrc; no trust-relaxation, HEAD bypass or mirror.
  av=['curl.exe','-q','--fail','--silent','--show-error','--proto','=https','--connect-timeout','15','--max-time','180','--max-filesize',str(sz),'--write-out','%{http_code}|%{url_effective}','-o',str(src),url]
