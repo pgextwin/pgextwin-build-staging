@@ -13,8 +13,16 @@ function Mark-Phase([string]$Name){
  $dst=Join-Path $work ('phase-{0:D2}-{1}.json' -f $script:seq,$Name)
  Write-AtomicJson $dst ([ordered]@{phase=$Name;utc=[DateTime]::UtcNow.ToString('o')})
 }
-function Assert-LowToken([Diagnostics.Process]$Process){
- [PlrSmokeReadOnlyToken]::Require($Process.Handle)
+function Assert-LowToken([ValidateSet('SHELL','POSTGRES_START','POSTGRES_READY')][string]$Step,[Diagnostics.Process]$Process){
+ if($Step -ceq 'SHELL'){
+  $result=[PlrLocalServiceToken]::Current()
+ } else {
+  if($null -eq $Process -or $Process.HasExited){throw "PLR token process already exited before $Step"}
+  $result=[PlrLocalServiceToken]::OwnedPid($Process.Id)
+ }
+ $afterExit=$Step -cne 'SHELL' -and $Process.HasExited
+ Write-AtomicJson "$work\token-$Step.json" ([ordered]@{step=$Step;passed=$result.Pass -and -not $afterExit;apiStage=$result.Stage;win32=$result.Win32;managedType=$result.ManagedType;processExited=$afterExit})
+ if(-not $result.Pass -or $afterExit){throw "PLR token rejected for $Step"}
 }
 $server=$null;$stopped=$false;$sqlPass=$false;$cleanupFailed=$false
 $stageHash=$null;$primaryFailed=$false;$primaryPhase=$null
@@ -27,35 +35,8 @@ $ctl=Join-Path $pgBin 'pg_ctl.exe'
 try {
  Mark-Phase $phase
  $phase='NON_ELEVATED';Mark-Phase $phase
- Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-using System.Security.Principal;
-public static class PlrSmokeReadOnlyToken {
-  [DllImport("advapi32.dll",SetLastError=true)]
-  private static extern bool OpenProcessToken(IntPtr p,uint access,out IntPtr t);
-  [DllImport("advapi32.dll",SetLastError=true)]
-  private static extern bool GetTokenInformation(IntPtr t,int k,out int value,int length,out int used);
-  [DllImport("kernel32.dll",SetLastError=true)]
-  private static extern bool CloseHandle(IntPtr h);
-  public static void Require(IntPtr p) {
-    if(!OpenProcessToken(p,0x0008,out IntPtr t)) throw new InvalidOperationException("Could not verify test token.");
-    try {
-      if(!GetTokenInformation(t,20,out int elevated,4,out int length) || length!=4 || elevated!=0)
-        throw new InvalidOperationException("Not a non-elevated token.");
-      using(var who=new WindowsIdentity(t)){
-        if(who.User==null || who.User.Value!="S-1-5-19" || who.IsSystem ||
-           new WindowsPrincipal(who).IsInRole(WindowsBuiltInRole.Administrator))
-          throw new InvalidOperationException("Incorrect LocalService token.");
-        if(who.Groups==null) throw new InvalidOperationException("Unknown token groups.");
-        foreach(var group in who.Groups)
-          if(group.Value=="S-1-5-32-544") throw new InvalidOperationException("Administrators group present.");
-      }
-    } finally { CloseHandle(t); }
-  }
-}
-'@
- Assert-LowToken ([Diagnostics.Process]::GetCurrentProcess())
+ Add-Type -Path "$base\localservice-token.cs"
+ Assert-LowToken 'SHELL'
  Set-Location -LiteralPath $work
  $env:TEMP=$work;$env:TMP=$work
  $env:R_HOME=$rHome;$env:R_ARCH='/x64'
@@ -85,7 +66,7 @@ public static class PlrSmokeReadOnlyToken {
   $server=Start-Process -FilePath "$pgBin\postgres.exe" -ArgumentList ('-D "'+$data+'" -h 127.0.0.1 -p '+$port) -WorkingDirectory $work -RedirectStandardOutput "$work\postgres.stdout" -RedirectStandardError "$work\postgres.stderr" -PassThru
  } finally {$env:PGPASSWORD=$saved;$saved=$null}
  Write-AtomicJson "$work\owned-server.json" ([ordered]@{pid=$server.Id;startedUtc=$server.StartTime.ToUniversalTime().ToString('o');port=$port})
- Assert-LowToken $server
+ Assert-LowToken 'POSTGRES_START' $server
  $phase='PG_READY';Mark-Phase $phase
  $until=[Diagnostics.Stopwatch]::StartNew();$ready=$false
  do {
@@ -104,7 +85,7 @@ public static class PlrSmokeReadOnlyToken {
     [IO.Path]::GetFullPath($pidLines[1]).TrimEnd('\') -ine [IO.Path]::GetFullPath($data).TrimEnd('\')){
   throw 'SQL is not attached to the disposable PostgreSQL process'
  }
- Assert-LowToken $server
+ Assert-LowToken 'POSTGRES_READY' $server
  $phase='SQL';Mark-Phase $phase
  $r=Invoke-LimitedNative "$pgBin\psql.exe" ($c+@('-qAt','-f',"$base\smoke-stock-pg.sql")) 45 $phase
  $markers=@($r.out -split '\r?\n' | Where-Object { $_ -ceq 'PLR_STOCK_POSTGRES_R_RUNTIME_SMOKE_PASS' })
@@ -120,8 +101,8 @@ public static class PlrSmokeReadOnlyToken {
  $env:PGPASSWORD=$null
  try {
   if(Test-Path -LiteralPath $pwFile){Remove-Item -LiteralPath $pwFile}
-  $phase='STOP';Mark-Phase $phase
   if($null -ne $server){
+   $phase='STOP';Mark-Phase $phase
    if(-not $server.HasExited){
     $shutdown=Invoke-LimitedNative $ctl @('-D',$data,'-m','fast','-t','22','-w','stop') 30 $phase
     if($shutdown.code -ne 0 -or -not $server.WaitForExit(4000) -or $server.ExitCode -ne 0){throw 'Owned PostgreSQL fast stop was not verified'}
@@ -136,4 +117,4 @@ public static class PlrSmokeReadOnlyToken {
 }
 if($primaryFailed -or $cleanupFailed -or -not $sqlPass -or -not $stopped){throw "PL/R child failed phase=$primaryPhase cleanupFailed=$cleanupFailed"}
 Mark-Phase 'DONE'
-Write-AtomicJson "$work\complete.json" ([ordered]@{schema='pgextwin.plr.standard-child/v2';sid='S-1-5-19';postgresSid='S-1-5-19';elevated=$false;postgresElevated=$false;pass=$true;stopped=$true;smokeHash=$stageHash})
+Write-AtomicJson "$work\complete.json" ([ordered]@{schema='pgextwin.plr.standard-child/v3';sid='S-1-5-19';postgresSid='S-1-5-19';elevated=$false;postgresElevated=$false;pass=$true;stopped=$true;smokeHash=$stageHash})

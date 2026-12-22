@@ -16,8 +16,8 @@ if($tag.out.Trim() -cne 'R462_OK'){throw 'R version evidence missing'}
 $receipt.cranSigner=$sig.SignerCertificate.Subject
 $receipt.pg_SHA=sha "$D\edb\pgsql\bin\postgres.exe"
 $receipt.R_SHA=sha "$rh\bin\x64\R.dll";$receipt.zip=$p.plr.sha256
-$low=Join-Path $env:ProgramData ('plr-rjc-v2-'+$env:GITHUB_RUN_ID)
-$task='plr-rjc-v2-'+$env:GITHUB_RUN_ID
+$low=Join-Path $env:ProgramData ('plr-rjc-v3-'+$env:GITHUB_RUN_ID)
+$task='plr-rjc-v3-'+$env:GITHUB_RUN_ID
 if((Test-Path -LiteralPath $low) -or (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)){throw 'Refusing existing task or workspace'}
 [void](New-Item -ItemType Directory $low)
 $work=Join-Path $low 'work'
@@ -74,7 +74,7 @@ try{
   $receipt.runtimeMembers=$expected.Count
  }finally{$z.Dispose()}
  $receipt.plrDllSHA=sha (Join-Path $lib 'plr.dll')
- foreach($src in @('standard-child.ps1','bounded-native.ps1','smoke-stock-pg.sql')){Copy-Item (Join-Path $ROOT $src) $low}
+ foreach($src in @('standard-child.ps1','bounded-native.ps1','localservice-token.cs','smoke-stock-pg.sql')){Copy-Item (Join-Path $ROOT $src) $low}
  $a=New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source -Argument ('-NoProfile -NonInteractive -File "'+$low+'\standard-child.ps1"') -WorkingDirectory $work
  $user=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
  $opts=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -MultipleInstances IgnoreNew
@@ -99,10 +99,16 @@ try{
  }
  $child=Get-Content "$work\complete.json" -Raw|ConvertFrom-Json
  $phases=@('01-ENTER','02-NON_ELEVATED','03-R_RUNTIME','04-PG_VERSION','05-INITDB','06-PG_START','07-PG_READY','08-PG_IDENTITY','09-SQL','10-STOP','11-DONE')
- if(($trace -join ',') -cne ($phases -join ',') -or $child.schema -cne 'pgextwin.plr.standard-child/v2' -or
+ if(($trace -join ',') -cne ($phases -join ',') -or $child.schema -cne 'pgextwin.plr.standard-child/v3' -or
     $child.sid -cne 'S-1-5-19' -or $child.postgresSid -cne 'S-1-5-19' -or
     $child.elevated -cne $false -or $child.postgresElevated -cne $false -or
     -not $child.pass -or -not $child.stopped -or $child.smokeHash -cnotmatch '^[0-9a-f]{64}$' -or (Test-Path -LiteralPath $pidFile)){throw 'Child evidence incomplete'}
+ foreach($test in @('SHELL','POSTGRES_START','POSTGRES_READY')){
+  $t=Get-Content -LiteralPath "$work\token-$test.json" -Raw|ConvertFrom-Json
+  if($t.step -cne $test -or $t.passed -isnot [bool] -or -not $t.passed -or $t.apiStage -cne 'VERIFIED' -or
+     $t.win32 -ne 0 -or $t.managedType -cne 'NONE' -or $t.processExited -isnot [bool] -or $t.processExited){throw 'Missing read-only token evidence'}
+ }
+ $receipt.tokenEvidence=@('SHELL','POSTGRES_START','POSTGRES_READY')
  $owned=Get-Content "$work\owned-server.json" -Raw|ConvertFrom-Json
  $remaining=Get-Process -Id $owned.pid -ErrorAction SilentlyContinue
  if($remaining -and $remaining.StartTime.ToUniversalTime().ToString('o') -ceq $owned.startedUtc){throw 'Original PostgreSQL PID remains'}
@@ -138,6 +144,19 @@ try{
     Write-Output 'PLR_OWNED_PARENT_CLEANUP requested (not admission)'
    }
   }catch{Write-Output 'PLR_OWNED_PARENT_CLEANUP not verified'}
+ }
+ foreach($tokenStep in @('SHELL','POSTGRES_START','POSTGRES_READY')){
+  $tp=Join-Path $work "token-$tokenStep.json"
+  if(Test-Path -LiteralPath $tp){
+   if((Get-Item -LiteralPath $tp).Length -le 1024){
+    $t=Get-Content -LiteralPath $tp -Raw|ConvertFrom-Json
+    if($t.step -ceq $tokenStep -and $t.apiStage -cmatch '^[A-Z_]{3,32}$' -and
+       ($t.win32 -is [int] -or $t.win32 -is [long]) -and $t.win32 -ge 0 -and $t.win32 -le 65535 -and
+       $t.managedType -cmatch '^[A-Za-z0-9.]{1,50}$' -and $t.processExited -is [bool] -and $t.passed -is [bool]){
+     Write-Output "PLR_TOKEN_PROBE target=$tokenStep stage=$($t.apiStage) win32=$($t.win32) managed=$($t.managedType) exited=$($t.processExited) pass=$($t.passed)"
+    }
+   }
+  }
  }
  foreach($diag in @('primary-failure.json','cleanup-failure.json')){
   $q=Join-Path $work $diag
