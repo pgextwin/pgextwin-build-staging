@@ -108,12 +108,27 @@ mbuild 'pgxs-local-install' @('-pl','pljava-pgxs','-am','install')
 $receipt.compilerModeProbe=& "$ROOT/probe-c-mode.ps1" -SourceRoot $baseDir -PgRoot $pgroot -Scratch $D -Jdk $env:JAVA_HOME -Cl (Get-Command cl.exe).Source
 if((sha "$ROOT/pljava-msvc-c11.patch") -cne '9be48abf5f1deaffe279efa23b64c282fb96ca3631dae7988fab15233a9325ab'){throw 'candidate patch byte mismatch'}
 $pom=Join-Path $baseDir 'pljava-so/pom.xml'
-if((sha $pom) -cne '2da138cf7b190335dbb7d76f891793d8217bd7cd89e43eb328919e3abf48f1ea'){throw 'unexpected upstream native POM'}
-git apply --no-index --check --whitespace=error-all "$ROOT/pljava-msvc-c11.patch";chk 'check exact native POM patch'
-git apply --no-index --whitespace=error-all "$ROOT/pljava-msvc-c11.patch";chk 'apply exact native POM patch'
-if((sha $pom) -cne '5e889d284839468429f67d75f91fd4c72e00e967d3c02f797c0fc70a9798b7ff'){throw 'unexpected patched POM'}
+# V4: accept only the two canonical raw blobs; never normalize a failed input.
+function Get-PlJavaPomRawSHA([string]$Path,[string]$Phase,[string]$Expected){
+ $bytes=[IO.File]::ReadAllBytes($Path)
+ $actual=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+ $cr=0;$lf=0;$pairs=0
+ for($nbyte=0;$nbyte -lt $bytes.Length;$nbyte++){
+  if($bytes[$nbyte] -eq 13){$cr++}
+  if($bytes[$nbyte] -eq 10){$lf++;if($nbyte -gt 0 -and $bytes[$nbyte-1] -eq 13){$pairs++}}
+ }
+ Write-Host "POM_RAW phase=$Phase bytes=$($bytes.Length) cr=$cr lf=$lf crlf=$pairs sha256=$actual expected=$Expected"
+ if($actual -cne $Expected){throw "unexpected $Phase POM raw SHA-256: $actual"}
+ return $actual
+}
+$pomBefore=Get-PlJavaPomRawSHA -Path $pom -Phase upstream -Expected '2da138cf7b190335dbb7d76f891793d8217bd7cd89e43eb328919e3abf48f1ea'
+# git apply can run a working-tree EOL conversion even in --no-index mode.
+# Set both policies per call, as for the pinned source archive; do not change user or repo config.
+git -c core.autocrlf=false -c core.eol=lf apply --no-index --check --whitespace=error-all "$ROOT/pljava-msvc-c11.patch";chk 'check exact native POM patch'
+git -c core.autocrlf=false -c core.eol=lf apply --no-index --whitespace=error-all "$ROOT/pljava-msvc-c11.patch";chk 'apply exact native POM patch'
+$pomAfter=Get-PlJavaPomRawSHA -Path $pom -Phase patched -Expected '5e889d284839468429f67d75f91fd4c72e00e967d3c02f797c0fc70a9798b7ff'
 if((sha "$baseDir/COPYRIGHT") -cne $p.source.copyrightSHA256){throw 'upstream notice changed'}
-$receipt.nativePomRawSHA='2da138cf7b190335dbb7d76f891793d8217bd7cd89e43eb328919e3abf48f1ea';$receipt.nativePomC11SHA='5e889d284839468429f67d75f91fd4c72e00e967d3c02f797c0fc70a9798b7ff'
+$receipt.nativePomRawSHA=$pomBefore;$receipt.nativePomC11SHA=$pomAfter
 $receipt.compilerMode='/std:c11, C only, native PL/Java MSVC compile rule';$receipt.sourceChanges=@('pljava-so/pom.xml')
 mbuild 'native-link' @('-pl','pljava-so','package')
 if(!(Select-String -LiteralPath "$D/native-link.log" -Pattern 'Using compiling/linking rules for Windows MSVC' -SimpleMatch -Quiet)){throw 'upstream did not select MSVC'}
