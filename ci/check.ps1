@@ -85,7 +85,11 @@ function mbuild($phase,$extra){
  & $mvn @common @extra *> $log
  if($LASTEXITCODE -ne 0){
   $exit=$LASTEXITCODE
-  Get-Content -LiteralPath $log | Select-String -Pattern '(fatal error C[0-9]+|error (C|LNK)[0-9]+|^\[ERROR\])' | Select-Object -Last 15 | ForEach-Object {Write-Host $_.Line}
+  $diags=@(Get-Content -LiteralPath $log|Select-String -Pattern '(?i)\b(?:fatal error|error)\s+(?:C|LNK)[0-9]+\b')
+  $diags|Select-Object -First 18|ForEach-Object{Write-Host ('FIRST_NATIVE_ERROR '+$_.Line)}
+  $diags|Select-Object -Last 6|ForEach-Object{Write-Host ('LAST_NATIVE_ERROR '+$_.Line)}
+  Get-Content -LiteralPath $log|Select-String -Pattern '^\[ERROR\]'|Select-Object -First 6|ForEach-Object{Write-Host $_.Line}
+  Write-Host ("NATIVE_FAIL_LOG sha256="+(sha $log)+" diagnostics="+$diags.Count)
   throw "$phase exit=$exit"
  }
 }
@@ -100,6 +104,17 @@ foreach($entry in $materialized){
 }
 # Upstream's scripted native plugin must resolve reactor artifacts from a per-run local repo.
 mbuild 'pgxs-local-install' @('-pl','pljava-pgxs','-am','install')
+# V2: compare one compiler option without changing either supplier SDK or generated JNI inputs.
+$receipt.compilerModeProbe=& "$ROOT/probe-c-mode.ps1" -SourceRoot $baseDir -PgRoot $pgroot -Scratch $D -Jdk $env:JAVA_HOME -Cl (Get-Command cl.exe).Source
+if((sha "$ROOT/pljava-msvc-c11.patch") -cne '9be48abf5f1deaffe279efa23b64c282fb96ca3631dae7988fab15233a9325ab'){throw 'candidate patch byte mismatch'}
+$pom=Join-Path $baseDir 'pljava-so/pom.xml'
+if((sha $pom) -cne '2da138cf7b190335dbb7d76f891793d8217bd7cd89e43eb328919e3abf48f1ea'){throw 'unexpected upstream native POM'}
+git apply --no-index --check --whitespace=error-all "$ROOT/pljava-msvc-c11.patch";chk 'check exact native POM patch'
+git apply --no-index --whitespace=error-all "$ROOT/pljava-msvc-c11.patch";chk 'apply exact native POM patch'
+if((sha $pom) -cne '5e889d284839468429f67d75f91fd4c72e00e967d3c02f797c0fc70a9798b7ff'){throw 'unexpected patched POM'}
+if((sha "$baseDir/COPYRIGHT") -cne $p.source.copyrightSHA256){throw 'upstream notice changed'}
+$receipt.nativePomRawSHA='2da138cf7b190335dbb7d76f891793d8217bd7cd89e43eb328919e3abf48f1ea';$receipt.nativePomC11SHA='5e889d284839468429f67d75f91fd4c72e00e967d3c02f797c0fc70a9798b7ff'
+$receipt.compilerMode='/std:c11, C only, native PL/Java MSVC compile rule';$receipt.sourceChanges=@('pljava-so/pom.xml')
 mbuild 'native-link' @('-pl','pljava-so','package')
 if(!(Select-String -LiteralPath "$D/native-link.log" -Pattern 'Using compiling/linking rules for Windows MSVC' -SimpleMatch -Quiet)){throw 'upstream did not select MSVC'}
 if(Test-Path -LiteralPath 'pljava-packaging/target'){throw 'unexpected installer packaging'}
