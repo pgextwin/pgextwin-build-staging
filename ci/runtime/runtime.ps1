@@ -1,8 +1,9 @@
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3.0
  $caseRoot=$PSScriptRoot;$w=Join-Path $env:GITHUB_WORKSPACE 'ci-receipt';$d=Join-Path $env:RUNNER_TEMP ('lane-'+$env:GITHUB_RUN_ID)
- if($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pljava-1610-pg19-sql-localservice-v1'){throw 'invalid Run context'}
+ if($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pljava-1610-pg19-sql-localservice-v2'){throw 'invalid Run context'}
  function HashExact([string]$path){return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()}
  . "$caseRoot/bounded-native.ps1"
+ . "$caseRoot/sql-probe.ps1"
  $pin=Get-Content -Raw -LiteralPath "$caseRoot/pins.json"|ConvertFrom-Json
  $oldPath=Join-Path $caseRoot 'v5-readback.json';$oldSHA=HashExact $oldPath
  if($oldSHA -cne '0ef2c357d8de10bf4c134568e0e5b67534c4f4248df99b0b15e723fe579b7df5'){throw 'old evidence corrupted'}
@@ -52,7 +53,7 @@ $ErrorActionPreference='Stop';Set-StrictMode -Version 3.0
    if((HashExact $dest) -cne $pin.scripts.PSObject.Properties[$kind].Value){throw "wrong staged $kind"}
   }
   if((HashExact "$caseRoot/smoke.sql") -cne $pin.smokeSHA -or (HashExact "$src/COPYRIGHT") -cne $pin.notice){throw 'smoke/notice mismatch'}
-  foreach($f in @('standard-child.ps1','localservice-token.cs','bounded-native.ps1','smoke.sql','pins.json')){Copy-Item -LiteralPath (Join-Path $caseRoot $f) -Destination $low}
+  foreach($f in @('standard-child.ps1','sql-probe.ps1','localservice-token.cs','bounded-native.ps1','smoke.sql','pins.json')){Copy-Item -LiteralPath (Join-Path $caseRoot $f) -Destination $low}
   $built=$curr.nativeDllSha;$staged=HashExact $dllPath
   Write-AtomicJson "$low/runtime-meta.json" @{built=$built;staged=$staged}
   $a=New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source -Argument ('-NoProfile -NonInteractive -File "'+$low+'\standard-child.ps1"') -WorkingDirectory $work
@@ -91,7 +92,8 @@ $ErrorActionPreference='Stop';Set-StrictMode -Version 3.0
   if($child){
    foreach($key in @('backend','postmaster','shell')){$rec=$child.identities.PSObject.Properties[$key].Value;$live=Get-Process -Id $rec.pid -ErrorAction SilentlyContinue;if($live -and $live.StartTime.ToUniversalTime().ToFileTimeUtc().ToString() -ceq $rec.creationFileTime){$clean=$false}}
   }
-  if(Test-Path -LiteralPath "$work/primary-failure.json"){$err=Get-Content -Raw -LiteralPath "$work/primary-failure.json"|ConvertFrom-Json;if($err.phase -cmatch '^[A-Z_]{1,20}$' -and $err.reason -cmatch '^[a-z0-9_]{1,30}$'){Write-Host "SQL_FAILED phase=$($err.phase) reason=$($err.reason)"}}
+  if(Test-Path -LiteralPath "$work/primary-failure.json"){$err=Get-Content -Raw -LiteralPath "$work/primary-failure.json"|ConvertFrom-Json;$allowedText=(Get-PljSafeCause $err.cause);if($err.cause -cin @('WITHHELD','OS_SHARING_VIOLATION','OS_ACCESS_DENIED')){$allowedText=$err.cause}
+   if($err.exceptionSHA -cmatch '^[0-9a-f]{64}$' -and $err.cause -ceq $allowedText -and $err.type -cmatch '^(?:System|Microsoft)[.][A-Za-z0-9.]{1,112}$' -and $err.site -cin @('standard-child.ps1','sql-probe.ps1','bounded-native.ps1','unknown') -and $err.phase -cin @('ENTER','NON_ELEVATED','PG_VERSION','INITDB','PG_START','PG_READY','PG_IDENTITY','SQL','STOP','DONE') -and $err.sub -cin @('NOT_STARTED','CLIENT_PREP','CLIENT_START','SUBMIT','ROW_WAIT','BACKEND_PID','BACKEND_TOKEN','BACKEND_PARENT','MODULE_PG','MODULE_PLJAVA','MODULE_JVM','PROCESS_STAMPS','CLIENT_FINISH') -and $err.reason -cmatch '^(?:deadline|phase_check|native_exit_[0-9]{1,10})$' -and $err.kind -cin @('IO','ACCESS','WIN32','WMI','POWERSHELL','INVALID_OP','OTHER') -and $err.sqlstate -cmatch '^(?:NONE|[A-Z0-9]{5})$'){Write-Host ("SQL_FAILED phase={0} sub={1} reason={2} kind={3} hresult={4} line={5} psqlExit={6} sqlstate={7} exceptionType={8} site={9} originalCause={10} exceptionMessageSHA={11}" -f $err.phase,$err.sub,$err.reason,$err.kind,([int]$err.hresult),([int]$err.line),([int]$err.psqlExit),$err.sqlstate,$err.type,$err.site,$allowedText,$err.exceptionSHA)}}
   if($clean -and (Test-Path -LiteralPath $low)){Remove-Item -LiteralPath $low -Recurse -Force}
  }
  if(!$child -or !$clean -or (Test-Path -LiteralPath $low)){throw 'SQL/disposal not accepted'}
