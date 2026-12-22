@@ -1,8 +1,6 @@
-#include <stdbool.h>
-#include <signal.h>
-bool PostmasterIsAliveInternal(void);
-extern volatile sig_atomic_t QueryCancelPending;
-extern volatile sig_atomic_t ProcDiePending;
+#include "postgres.h"
+#include "miscadmin.h"
+#include "storage/pmsignal.h"
 __declspec(dllexport) int w20_probe(void) {
     return (PostmasterIsAliveInternal() ? 1 : 0)
          + (QueryCancelPending ? 2 : 0)

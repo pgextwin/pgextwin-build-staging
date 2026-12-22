@@ -2,7 +2,7 @@ name: w20-abi-probe
 on:
   workflow_dispatch:
   push:
-    branches: [rehearsal/w20-abi-probe-v1, rehearsal/w20-abi-probe-v3]
+    branches: [rehearsal/w20-abi-probe-v1, rehearsal/w20-abi-probe-v4]
 jobs:
   probe:
     runs-on: windows-latest
@@ -20,7 +20,7 @@ jobs:
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-          cl /nologo /LD probe\w20-probe.c /link pg19\pgsql\lib\postgres.lib /OUT:w20-probe.dll
+          cl /nologo /LD /I pg19\pgsql\include\server /I pg19\pgsql\include probe\w20-probe.c /link pg19\pgsql\lib\postgres.lib /OUT:w20-probe.dll
           dumpbin /nologo /imports w20-probe.dll > imports.txt
           type imports.txt
       - name: Verify imports
