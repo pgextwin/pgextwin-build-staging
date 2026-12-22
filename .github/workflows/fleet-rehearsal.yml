@@ -1,0 +1,70 @@
+name: kcache Windows LocalService process IO observations only v4
+'on':
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Pinned root commit, exact lowercase SHA-1
+        required: true
+        type: string
+      expected_tree:
+        description: Pinned tree, exact lowercase SHA-1
+        required: true
+        type: string
+      preflight_capsule:
+        description: Muse private no-charge readback scalar, URL-safe base64 (no secrets)
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: private-packaging-rehearsal
+  cancel-in-progress: false
+jobs:
+  windows:
+    name: One Windows x64 LocalService self-observation
+    runs-on: windows-2022
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse wrong event, repo, actor or runner
+        shell: pwsh
+        env:
+          EXPECTED: ${{ inputs.expected_commit }}
+          PRIVATE: ${{ github.event.repository.private }}
+          VISIBILITY: ${{ github.event.repository.visibility }}
+          TRIGGERING: ${{ github.triggering_actor }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:PRIVATE -cne 'false' -or $env:VISIBILITY -cne 'public' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_ACTOR -cne 'ShutenOishi' -or $env:TRIGGERING -cne 'ShutenOishi' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-kcache-win32-io-self-v4' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:EXPECTED -cnotmatch '^[0-9a-f]{40}$' -or $env:GITHUB_SHA -cne $env:EXPECTED){throw 'IO_REHEARSAL_IDENTITY_DENIED'}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Validate preflight then compile and run pinned isolated fixture
+        id: fixture
+        shell: pwsh
+        env:
+          EXPECTED: ${{ inputs.expected_commit }}
+          EXPECTED_TREE: ${{ inputs.expected_tree }}
+          CAPSULE: ${{ inputs.preflight_capsule }}
+        run: |
+          $ErrorActionPreference='Stop'
+          python -B diagnostic/guard.py
+          if($LASTEXITCODE){throw 'IO_REHEARSAL_PREFLIGHT_DENIED'}
+          & ./diagnostic/run.ps1
+      - name: Upload only allowlisted observations, never a build asset
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kcache-win32-io-self-localservice-v4-a1
+          path: ci-receipt/readback.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload only sanitized task failure states
+        if: ${{ failure() && steps.fixture.outputs.failure_evidence == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kcache-win32-io-self-localservice-v4-failure-a1
+          path: ci-failure/readback.json
+          if-no-files-found: error
+          retention-days: 1
