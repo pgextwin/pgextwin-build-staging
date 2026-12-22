@@ -5,17 +5,40 @@ if (!$IsWindows -or ![Environment]::Is64BitProcess -or $env:RUNNER_OS -cne 'Wind
 }
 . (Join-Path $PSScriptRoot 'identity.ps1')
 Test-FdwSyntheticIdentity
+. (Join-Path $PSScriptRoot 'toolchain.ps1')
+Test-FdwOwnedToolchainSelection
 $VsWhere = Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
-$Vs = @(& $VsWhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
-if ($LASTEXITCODE -ne 0 -or $Vs.Count -ne 1 -or !(Test-Path -LiteralPath $Vs[0])) {
-  throw 'DENIED: not exactly one VS2022 x64 instance'
+if (!(Test-Path -LiteralPath $VsWhere -PathType Leaf)) { throw 'DENIED: installed Microsoft vswhere not found' }
+$InventoryLines = @(& $VsWhere -products Microsoft.VisualStudio.Product.Enterprise -version '[17.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -format json -utf8)
+$VsExit = $LASTEXITCODE
+if ($VsExit -ne 0) { throw "DENIED: installed vswhere failed (exit $VsExit)" }
+$Selected = Select-FdwOwnedToolchain -Json ($InventoryLines -join "`n")
+$Pf = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+if (!$Pf) { throw 'DENIED: no local Program Files boundary' }
+$ExpectedFolder = if ($Selected.Version.Major -eq 17) { '2022' } else { '18' }
+$ExpectedRoot = Join-Path $Pf "Microsoft Visual Studio\$ExpectedFolder\Enterprise"
+$VsRoot = [IO.Path]::GetFullPath($Selected.InstallPath)
+if (![string]::Equals($VsRoot, $ExpectedRoot, [StringComparison]::OrdinalIgnoreCase) -or
+    !(Test-Path -LiteralPath $VsRoot -PathType Container)) {
+  throw 'DENIED: selected VS installation is outside the approved runner toolchain root'
 }
-$VsDev = Join-Path $Vs[0] 'Common7\Tools\VsDevCmd.bat'
-$VctFile = Join-Path $Vs[0] 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
+$VsDev = Join-Path $VsRoot 'Common7\Tools\VsDevCmd.bat'
+$VctFile = Join-Path $VsRoot 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
 $Vct = (Get-Content -LiteralPath $VctFile -Raw).Trim()
-if ($Vct -notmatch '^14\.[0-9]{2}\.[0-9]+$') { throw 'DENIED: unsupported x64 VCTools selection' }
-$Cl = Join-Path $Vs[0] "VC\Tools\MSVC\$Vct\bin\Hostx64\x64\cl.exe"
+if ($Vct -cnotmatch '^14\.[0-9]{2}\.[0-9]{4,6}$') { throw 'DENIED: unsupported x64 VCTools selection' }
+$ToolRoot = Join-Path $VsRoot "VC\Tools\MSVC\$Vct"
+$Cl = Join-Path $ToolRoot 'bin\Hostx64\x64\cl.exe'
+$Linker = Join-Path $ToolRoot 'bin\Hostx64\x64\link.exe'
+foreach ($ToolPath in $VsWhere,$VsDev,$Cl,$Linker) {
+  $ToolFile = Get-Item -LiteralPath $ToolPath -Force
+  if ($ToolFile.PSIsContainer -or ($ToolFile.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'DENIED: installed toolchain file is not an ordinary file'
+  }
+}
 $CompilerHash = (Get-FileHash -LiteralPath $Cl -Algorithm SHA256).Hash.ToLowerInvariant()
+$LinkerHash = (Get-FileHash -LiteralPath $Linker -Algorithm SHA256).Hash.ToLowerInvariant()
+$CompilerVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($Cl).FileVersion
+Write-Output "FDW_VS_TOOLCHAIN_SELECTED vs_version=$($Selected.Version) eligible=$($Selected.EligibleCount) vctools=$Vct compiler_version=$CompilerVersion compiler_sha256=$CompilerHash linker_sha256=$LinkerHash"
 foreach ($N in 'CL','_CL_','LINK','_LINK_') {
   if ([Environment]::GetEnvironmentVariable($N)) { throw "DENIED: unexpected inherited build arg $N" }
 }
@@ -30,10 +53,16 @@ $Exe = Join-Path $Work 'pgw_fdw_owned_host.exe'
 $InputDll = Join-Path $PSScriptRoot 'owned.dll.c'
 $InputExe = Join-Path $PSScriptRoot 'owned-host.c'
 $CmdFile = Join-Path $Work 'build-owned-only.cmd'
+foreach ($CmdPath in $VsDev,$Cl,$Work,$InputDll,$InputExe) {
+  if ($CmdPath -match '[%!"\x00-\x1f]') { throw 'DENIED: unsafe batch input path' }
+}
 $Lines = @(
   '@echo off',
-  ('call "{0}" -arch=amd64 -host_arch=amd64 -vcvars_ver={1} >nul' -f $VsDev,$Vct),
+  ('call "{0}" -no_logo -arch=x64 -host_arch=x64' -f $VsDev),
   'if errorlevel 1 exit /b 1',
+  'if /i not "%VSCMD_ARG_TGT_ARCH%"=="x64" if /i not "%VSCMD_ARG_TGT_ARCH%"=="amd64" exit /b 4',
+  'if /i not "%VSCMD_ARG_HOST_ARCH%"=="x64" if /i not "%VSCMD_ARG_HOST_ARCH%"=="amd64" exit /b 5',
+  ('if not "%VCToolsVersion%"=="{0}" exit /b 6' -f $Vct),
   ('"{0}" /nologo /W4 /WX /utf-8 /MT /LD /Fo"{1}" /Fe"{2}" "{3}"' -f $Cl,(Join-Path $Work 'marker.obj'),$Dll,$InputDll),
   'if errorlevel 1 exit /b 2',
   ('"{0}" /nologo /W4 /WX /utf-8 /MT /Fo"{1}" /Fe"{2}" "{3}"' -f $Cl,(Join-Path $Work 'host.obj'),$Exe,$InputExe),
@@ -42,7 +71,7 @@ $Lines = @(
 $Lines | Set-Content -LiteralPath $CmdFile -Encoding ascii
 Push-Location $Work
 try { & (Join-Path $env:SystemRoot 'System32\cmd.exe') /d /c build-owned-only.cmd
-  if ($LASTEXITCODE -ne 0) { throw "DENIED: local MSVC compile failed $LASTEXITCODE" }
+  if ($LASTEXITCODE -ne 0) { throw "DENIED: local MSVC setup/build failed $LASTEXITCODE (1=VsDevCmd, 2=DLL, 3=host, 4/5=host/target architecture, 6=toolset drift)" }
 } finally { Pop-Location }
 foreach ($Image in $Dll,$Exe) {
   $FileBytes = [IO.File]::ReadAllBytes($Image)
@@ -95,7 +124,7 @@ try {
   if (!$Finish.Wait(8000) -or $Finish.Result -cne 'OWNED_UNLOAD_OK' -or
       !$Child.WaitForExit(8000) -or $Child.ExitCode -ne 0) { throw 'DENIED: child unload/exit not demonstrated' }
   Write-Output "LOCAL_MSVC_VCTOOLS=$Vct compiler_sha256=$CompilerHash"
-  Write-Output 'FDW_WIN_OWNED_IMAGE_DIAGNOSTIC_OK snapshots=2 fake_validation_cases=10 windows_product=NOT_RUN postgres=NOT_RUN tls=NOT_RUN vendor_originals=0'
+  Write-Output 'FDW_WIN_OWNED_IMAGE_DIAGNOSTIC_OK snapshots=2 fake_validation_cases=10 mock_toolchain_cases=14 windows_product=NOT_RUN postgres=NOT_RUN tls=NOT_RUN vendor_originals=0'
 } finally {
   if (!$Child.HasExited) {
     try { $Child.Kill() } catch [InvalidOperationException] {}
