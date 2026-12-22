@@ -42,32 +42,88 @@ try {
 } finally {$z.Dispose()}
 Write-Host "NOTICE_EXACT_OK blob=$blob length=$($p.source.copyrightBytes) sha256=$rawsha"
 $receipt.noticeGitBlob=$blob;$receipt.noticeRawSHA=$rawsha;$receipt.noticeArchiveSHA=$ash
-$maps=@{};foreach($phase in @('online','offline')){
- Expand-Archive "$D\src.zip" -DestinationPath "$D\$phase"
- Set-Location "$D\$phase"
- $esha=sha COPYRIGHT
- if($esha -cne $p.source.copyrightSHA256){throw "notice mismatch in $phase : blob=$blob raw=$rawsha archive=$ash extracted=$esha"}
- $receipt["extractedNotice_$phase"]=$esha
- $a=@('-B','-ntp','-C','-X','-s',"$ROOT\settings-public-central-only.xml",'-gs',"$ROOT\settings-empty.xml","-Dmaven.repo.local=$D\deps",'-Dproject.build.outputTimestamp=2025-09-29T00:00:00Z')
- if($phase -eq 'offline'){$a+=@('-o')};$a+=@('-pl','pljava','-am','clean','verify')
- $phaseLog=Join-Path -Path $D -ChildPath "$phase.log"
- & $mvn @a *> $phaseLog; chk "Maven $phase"
- # Never pass either the file or the compiler marker positionally.
- $hasRelease9=Select-String -LiteralPath $phaseLog -Pattern '(?<!\S)--release[ \t]+9(?=\s|$)' -CaseSensitive -Quiet -ErrorAction Stop
- $hasBuildSuccess=Select-String -LiteralPath $phaseLog -Pattern '^\s*(?:\[INFO\]\s+)?BUILD SUCCESS\s*$' -CaseSensitive -Quiet -ErrorAction Stop
- if(!$hasRelease9 -or !$hasBuildSuccess){throw "Maven ${phase}: release9=$hasRelease9 buildSuccess=$hasBuildSuccess"}
- if((Test-Path 'pljava-so/target') -or (Test-Path 'pljava-packaging/target')){throw 'out-of-scope module built'}
- $jar1=sha 'pljava-api/target/pljava-api-1.6.10.jar';$jar2=sha 'pljava/target/pljava-1.6.10.jar'
- $headers=@(Get-ChildItem 'pljava/target/javah-include' -Recurse -File -Filter '*.h' |Sort-Object FullName)
- if($headers.Count -ne 32){throw "JNI header count $($headers.Count) != 32"}
- $lines=@($headers|ForEach-Object{([IO.Path]::GetRelativePath((Get-Location).Path,$_.FullName).Replace('\','/'))+' '+(sha $_.FullName)})
- $maps[$phase]=@($jar1,$jar2)+$lines;Set-Location $D
+$n=Get-Content -Raw -LiteralPath "$ROOT/native-inputs.json"|ConvertFrom-Json
+# Do not run the Java-only online/offline rehearsal again; materialize native build inputs once.
+$kit="$D/pgsdk.zip";getfile $n.sdk.url $kit $n.sdk.sha256
+if((Get-Item -LiteralPath $kit).Length -ne $n.sdk.bytes){throw 'EDB archive size mismatch'}
+Expand-Archive -LiteralPath $kit -DestinationPath "$D/edb"
+$pgroot=(Resolve-Path -LiteralPath "$D/edb/pgsql").Path
+foreach($file in $n.sdk.members){
+ $fp=Join-Path $pgroot $file.path
+ if((sha $fp) -cne $file.sha256){throw "wrong EDB file: $($file.path)"}
 }
-if(Compare-Object $maps.online $maps.offline){throw 'online/offline JAR/JNI mismatch'}
-$deps=@(Get-ChildItem "$D\deps" -Recurse -File|Where-Object Extension -in '.jar','.pom'|Sort-Object FullName)
-if($deps.Count -eq 0){throw 'empty Maven cache'}
-$lines=@($deps|ForEach-Object{[IO.Path]::GetRelativePath("$D\deps",$_.FullName).Replace('\','/')+' '+(sha $_.FullName)})
-$lines|Set-Content "$D\maven-closure.txt" -Encoding utf8
-$receipt.scope='WINDOWS_JAVA_ONLY_OFFLINE_REPLAY_NO_JNI_DLL_LOAD';$receipt.jdk=$p.jdk.sha256;$receipt.maven=$p.maven.sha512;$receipt.source=$p.source.commit
-$receipt.release=9;$receipt.jarApi=$maps.online[0];$receipt.jarImpl=$maps.online[1];$receipt.headers=32;$receipt.headerFiles=$maps.online[2..33];$receipt.depFiles=$deps.Count;$receipt.depListSHA=sha "$D\maven-closure.txt"
+foreach($file in $n.jdkMemberSHA){if((sha (Join-Path $env:JAVA_HOME $file.path)) -cne $file.sha256){throw "wrong JDK file: $($file.path)"}}
+function samepath([string]$x,[string]$y){return [IO.Path]::GetFullPath($x).TrimEnd('\') -ieq [IO.Path]::GetFullPath($y).TrimEnd('\')}
+$pgcfg=Join-Path $pgroot bin/pg_config.exe
+if((& $pgcfg --version).Trim() -cne 'PostgreSQL 19.0'){throw 'PG 19.0 required'};chk 'pg_config version'
+foreach($kv in $n.sdk.pgconfigPaths){
+ $val=(& $pgcfg $kv.argument).Trim();chk $kv.argument
+ if(!(samepath $val (Join-Path $pgroot $kv.expected))){throw "mixed PG SDK $($kv.argument)=$val"}
+}
+$vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+$vs=(& $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath);chk vswhere
+if(!($vs -is [string]) -or !(Test-Path -LiteralPath $vs)){throw 'VS2022 x64 tools required'}
+$vcvars=Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
+$lines=(& $env:ComSpec /d /c ("call `""+$vcvars+"`" >nul && set"));chk vcvars64
+foreach($line in $lines){$i=$line.IndexOf('=');if($i -gt 0){[Environment]::SetEnvironmentVariable($line.Substring(0,$i),$line.Substring($i+1),'Process')}}
+if($env:VSCMD_ARG_TGT_ARCH -notin @('x64','amd64') -or !$env:VCINSTALLDIR -or $env:MSYSTEM){throw 'no pure MSVC x64 environment'}
+$tool=@{}
+foreach($exe in @('cl.exe','link.exe','dumpbin.exe')){
+ $where=(Get-Command -Name $exe -CommandType Application -ErrorAction Stop|Select-Object -First 1).Source
+ if(!$where.StartsWith($vs+'\',[StringComparison]::OrdinalIgnoreCase)){throw "foreign tool: $exe"}
+ $tool[$exe]=[ordered]@{version=(Get-Item -LiteralPath $where).VersionInfo.FileVersion;sha256=(sha $where);path=$where.Substring($vs.Length+1)}
+}
+$baseDir="$D/native-src";Expand-Archive -LiteralPath "$D/src.zip" -DestinationPath $baseDir
+if((sha "$baseDir/COPYRIGHT") -cne $p.source.copyrightSHA256){throw 'source notice mismatch'}
+Set-Location -LiteralPath $baseDir
+$sourceFiles=@(Get-ChildItem pljava-so/src/main/c -File -Recurse -Filter '*.c')
+$stems=@($sourceFiles|ForEach-Object BaseName|Sort-Object -Unique)
+if($sourceFiles.Count -ne 54 -or $stems.Count -ne 54){throw 'upstream translation units mismatch'}
+$common=@('-B','-ntp','-C','-s',"$ROOT/settings-public-central-only.xml",'-gs',"$ROOT/settings-empty.xml","-Dmaven.repo.local=$D/deps",'-Dproject.build.outputTimestamp=2025-09-29T00:00:00Z',"-Dpgsql.pgconfig=$pgcfg")
+function mbuild($phase,$extra){
+ $log=Join-Path $D ($phase+'.log')
+ & $mvn @common @extra *> $log
+ if($LASTEXITCODE -ne 0){
+  $exit=$LASTEXITCODE
+  Get-Content -LiteralPath $log | Select-String -Pattern '(fatal error C[0-9]+|error (C|LNK)[0-9]+|^\[ERROR\])' | Select-Object -Last 15 | ForEach-Object {Write-Host $_.Line}
+  throw "$phase exit=$exit"
+ }
+}
+mbuild 'java-inputs' @('-pl','pljava','-am','package')
+$materialized=@(
+ @{path='pljava-api/target/pljava-api-1.6.10.jar';sha256=$n.java.jarApi},
+ @{path='pljava/target/pljava-1.6.10.jar';sha256=$n.java.jarImpl}
+)+@($n.java.headers)
+if(@(Get-ChildItem 'pljava/target/javah-include' -Recurse -File -Filter '*.h').Count -ne 32){throw 'wrong generated header count'}
+foreach($entry in $materialized){
+ if((sha $entry.path) -cne $entry.sha256){throw "prerequisite differs from v3 Windows exact bytes: $($entry.path)"}
+}
+# Upstream's scripted native plugin must resolve reactor artifacts from a per-run local repo.
+mbuild 'pgxs-local-install' @('-pl','pljava-pgxs','-am','install')
+mbuild 'native-link' @('-pl','pljava-so','package')
+if(!(Select-String -LiteralPath "$D/native-link.log" -Pattern 'Using compiling/linking rules for Windows MSVC' -SimpleMatch -Quiet)){throw 'upstream did not select MSVC'}
+if(Test-Path -LiteralPath 'pljava-packaging/target'){throw 'unexpected installer packaging'}
+$target='pljava-so/target/pljava-pgxs'
+$dll=(Resolve-Path -LiteralPath "$target/pljava-so-1.6.10.dll").Path
+$objects=@(Get-ChildItem -LiteralPath $target -Filter '*.obj' -File)
+if($objects.Count -ne 54 -or (Compare-Object $stems @($objects.BaseName|Sort-Object -Unique))){throw 'not 54 pinned object files'}
+foreach($obj in $objects){
+ $dirs=(& dumpbin.exe /nologo /directives $obj.FullName)-join "`n";chk 'object CRT directives'
+ if($dirs -notmatch '(?i)[/-]DEFAULTLIB:"?MSVCRT(?:[.]lib)?(?:"|\s|$)' -or $dirs -match '(?i)[/-]DEFAULTLIB:"?(LIBCMTD?|MSVCRTD)(?:[.]lib)?(?:"|\s|$)'){throw "non-release-DLL CRT: $($obj.Name)"}
+}
+$headersDump=(& dumpbin.exe /nologo /headers $dll)-join "`n";chk 'PE headers'
+if($headersDump -notmatch '(?im)^\s*8664 machine \(x64\)' -or $headersDump -notmatch '(?im)^\s*20B magic # \(PE32\+\)'){throw 'not PE32+ AMD64'}
+$exports=(& dumpbin.exe /nologo /exports $dll)-join "`n";chk 'exports'
+foreach($name in $n.requiredDllExports){if($exports -cnotmatch ('(?m)^\s*[0-9]+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+'+[regex]::Escape($name)+'(?:\s|$)')){throw "missing $name"}}
+$imports=(& dumpbin.exe /nologo /dependents $dll)-join "`n";chk 'imports'
+$modules=@([regex]::Matches($imports,'(?im)^\s*([A-Z0-9_.-]+\.(?:dll|exe))\s*$')|ForEach-Object{$_.Groups[1].Value.ToLowerInvariant()}|Sort-Object -Unique)
+if('postgres.exe' -notin $modules -or 'jvm.dll' -in $modules -or ($modules -match '(?i)^(?:vcruntime\d+d|ucrtbased|msvcr\d+d)\.dll$')){throw 'unexpected PostgreSQL/JVM/CRT link mode'}
+$jexports=(& dumpbin.exe /nologo /exports (Join-Path $env:JAVA_HOME bin/server/jvm.dll))-join "`n";chk 'JVM exports'
+if($jexports -cnotmatch '(?m)^\s*[0-9]+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+JNI_CreateJavaVM(?:\s|$)'){throw 'pinned JVM lacks JNI_CreateJavaVM'}
+$receipt.scope='WINDOWS_PG19_REAL_PLJAVA_MSVC_LINK_NOT_DB_LOAD'
+$receipt.nativeDllSha=sha $dll;$receipt.nativeDllBytes=(Get-Item -LiteralPath $dll).Length;$receipt.msvcTools=$tool
+$receipt.nativeSourceCount=54;$receipt.coffObjectCount=$objects.Count;$receipt.sdkArchiveSHA=$n.sdk.sha256
+$receipt.reusedJavaEvidenceRun=$n.java.evidenceRun;$receipt.v3InputsMatched=34;$receipt.jdkSha=$p.jdk.sha256;$receipt.jvmSha=$p.jdk.jvmSHA
+$receipt.pgImports=$modules;$receipt.expectedExports=$n.requiredDllExports;$receipt.dynamicJVMExport='JNI_CreateJavaVM'
+$receipt.databaseStarted=$false;$receipt.jvmLoadedInPostgres=$false;$receipt.formalDistribution=$false
 finish
