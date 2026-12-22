@@ -1,149 +1,74 @@
-name: Public pg_bulkload Windows rehearsal
-run-name: "Public unsigned pg_bulkload Windows rehearsal"
+name: Public pgauditlogtofile compression ABI diagnostic
 on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Exact checked-out candidate commit
-        type: string
-        required: true
-      preflight_capsule:
-        description: Fresh readback capsule bound to this commit
+        description: Fixed 40-hex candidate commit
         type: string
         required: true
 permissions: {}
-env:
-  ADMISSION_MANIFEST_SHA256: 2f4a6cc15069bc169133f5ee8eb566136d367c3705a779432aa1faa76bbb30ac
 concurrency:
-  group: private-packaging-rehearsal
+  group: public-pgaudit-compression-abi-v1
   cancel-in-progress: false
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
+  windows:
+    name: Windows x64 synthetic compression APIs only
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
-      - name: Require exact Public admission rehearsal event
-        shell: bash
+      - name: Require exact public standard-runner attempt
+        shell: pwsh
         env:
           EXPECTED: ${{ inputs.expected_commit }}
-          VIS_PRIVATE: ${{ github.event.repository.private }}
           VISIBILITY: ${{ github.event.repository.visibility }}
+          PRIVATE: ${{ github.event.repository.private }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
-          set -eu
-          [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/admission-pg-bulkload-v9 ]]
-          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Check fixed source/PG gates and resolve one Windows job
-        id: plan
-        shell: pwsh
-        env:
-          PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
-        run: |
-          $ErrorActionPreference='Stop'
-          $o = $env:GITHUB_OUTPUT
-          $d = Join-Path $env:RUNNER_TEMP 'admission-matrices'
-          New-Item -ItemType Directory -Path $d | Out-Null
-          try {
-            foreach ($target in @('pg_bulkload')) {
-              $env:GITHUB_OUTPUT = Join-Path $d "$target.env"
-              & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$target/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
-            }
-          } finally { $env:GITHUB_OUTPUT=$o }
-          python scripts/admission-pg_bulkload.py plan --extension pg_bulkload --manifest-sha $env:ADMISSION_MANIFEST_SHA256 --resolved-dir $d --output $o
-          if ($LASTEXITCODE) { throw 'Unexpected plan or preflight failure' }
-  windows:
-    name: Windows ${{ matrix.extension }} PG${{ matrix.major }}
-    needs: plan
-    if: ${{ needs.plan.result == 'success' }}
-    runs-on: windows-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      PG: ${{ matrix.major }}
-      EXT: ${{ matrix.extension }}
-      ROW: ${{ toJSON(matrix) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Fetch pinned origins and validate exact source and notices
-        shell: pwsh
-        env:
-          GIT_TERMINAL_PROMPT: '0'
-          GIT_CONFIG_COUNT: '3'
-          GIT_CONFIG_KEY_0: core.autocrlf
-          GIT_CONFIG_VALUE_0: 'false'
-          GIT_CONFIG_KEY_1: core.eol
-          GIT_CONFIG_VALUE_1: lf
-          GIT_CONFIG_KEY_2: core.symlinks
-          GIT_CONFIG_VALUE_2: 'false'
-        run: |
-          $ErrorActionPreference='Stop'
-          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') { throw 'not a standard GitHub-hosted Windows x64 runner' }
-          python scripts/admission-pg_bulkload.py inputs --extension $env:EXT --manifest-sha $env:ADMISSION_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'Unverified Windows matrix' }
-          $m = ConvertFrom-Json $env:ROW
-          $url = 'https://github.com/' + $m.upstreamRepository + '.git'
-          git init upstream
-          if ($LASTEXITCODE) { throw 'Could not initialize clean source checkout' }
-          git -C upstream -c credential.helper= fetch --depth=1 $url $m.upstreamCommit
-          if ($LASTEXITCODE) { throw 'Pinned official extension fetch failed' }
-          git -C upstream checkout --detach FETCH_HEAD
-          if ($LASTEXITCODE) { throw 'Pinned source checkout failed' }
-          python scripts/admission-pg_bulkload.py inputs --extension $env:EXT --manifest-sha $env:ADMISSION_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'Source/notice/packaging input mismatch; stop before PostgreSQL installation' }
-      - name: Prepare PostgreSQL on disposable Windows runner
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or
+              $env:GITHUB_REPOSITORY_ID -ne '1504524330' -or $env:VISIBILITY -cne 'public' -or
+              $env:PRIVATE -cne 'false' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
+              $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or
+              $env:GITHUB_REF -cne 'refs/heads/rehearsal/diagnostic-pgaudit-compression-win-v1' -or
+              $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or
+              $env:GITHUB_ACTOR -cne 'ShutenOishi' -or $env:TRIGGERING_ACTOR -cne 'ShutenOishi' -or
+              $env:EXPECTED -cnotmatch '^[a-f0-9]{40}$' -or $env:GITHUB_SHA -cne $env:EXPECTED) {
+              throw 'DENIED: wrong repository, runner, event, actor, ref, attempt or commit'
+          }
+      - name: Read anonymous pinned candidate and run synthetic acceptance probe
         shell: pwsh
         run: |
-          $m = ConvertFrom-Json $env:ROW
-          & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build and smoke test isolated package
-        shell: pwsh
-        run: |
-          python -m pip install --disable-pip-version-check jsonschema==4.26.0
-          if ($LASTEXITCODE) { throw 'jsonschema install failed' }
-          $d="extensions/$env:EXT"
-          $m=ConvertFrom-Json $env:ROW
-          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) { throw 'Candidate test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:EXT -UpstreamRepository $m.upstreamRepository -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
-      - name: Generate and validate SPDX for this exact ZIP
-        shell: pwsh
-        run: |
-          $m = ConvertFrom-Json $env:ROW
-          & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:EXT -ExtensionVersion $m.upstreamVersion
-          $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
-          if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:EXT --expected-version $m.upstreamVersion --expected-tool-version 1.54.1
-          if ($LASTEXITCODE) { throw 'SPDX validation failed' }
-          $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect ZIP payload, notice bytes and size
-        shell: pwsh
-        run: |
-          python scripts/admission-pg_bulkload.py package --extension $env:EXT --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Candidate ZIP inspection failed; artifact not uploaded' }
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: admission-${{ matrix.extension }}-pg${{ matrix.major }}-a1
-          path: |
-            dist/*.zip
-            dist/*.spdx.json
-            dist/SHA256SUMS.txt
-          retention-days: 7
-          if-no-files-found: error
+          $ErrorActionPreference = 'Stop'
+          function Check { if ($LASTEXITCODE -ne 0) { throw 'Native tool failed' } }
+          $env:GIT_TERMINAL_PROMPT = '0'
+          $env:GIT_CONFIG_NOSYSTEM = '1'
+          $env:GIT_CONFIG_GLOBAL = 'NUL'
+          $env:GIT_NO_REPLACE_OBJECTS = '1'
+          $src = Join-Path $env:RUNNER_TEMP 'pgaudit-compression-fixed-ref'
+          $out = Join-Path $env:RUNNER_TEMP 'pgaudit-compression-output'
+          git init $src
+          Check
+          git -C $src -c credential.helper= fetch --depth=1 --no-tags https://github.com/pgextwin/pgextwin-build-staging.git $env:GITHUB_SHA
+          Check
+          $got = (git -C $src rev-parse FETCH_HEAD).Trim()
+          Check
+          if ($got -cne $env:GITHUB_SHA) { throw 'Candidate SHA mismatch' }
+          git -C $src -c core.autocrlf=false checkout --detach $got
+          Check
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+          Check
+          if (-not $vs) { throw 'No stock MSVC x64 toolchain found' }
+          $vc = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          if (-not (Test-Path -LiteralPath $vc)) { throw 'Missing MSVC developer environment' }
+          $probe = Join-Path $src 'diagnostics\pgaudit-compression\readback.py'
+          $batch = Join-Path $env:RUNNER_TEMP 'pgextwin-run-compression-diagnostic.cmd'
+          @(
+              '@echo off',
+              ('call "' + $vc + '" -no_logo -arch=x64 -host_arch=x64'),
+              'if errorlevel 1 exit /b 2',
+              ('python "' + $probe + '" --scratch "' + $out + '"'),
+              'exit /b %errorlevel%'
+          ) | Set-Content -LiteralPath $batch -Encoding ascii
+          & $batch
+          Check
