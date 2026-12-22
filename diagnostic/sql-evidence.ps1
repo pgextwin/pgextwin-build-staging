@@ -22,7 +22,7 @@ function Get-KcacheFixedText($category){
  }
 }
 function Convert-KcachePsqlEvidence([string]$Out,[string]$Err,[int]$ExitCode,[int]$Major,[ValidateSet('BASELINE','KCACHE')][string]$Scope) {
- if($Major -notin @(15,19)){throw 'Unexpected major for SQL diagnostics'}
+ if($Major -ne 18){throw 'Unexpected major for SQL diagnostics'}
  $stdout=@($Out -split '\r?\n')
  $stderr=@($Err -split '\r?\n')
  $checkpoint=$null;$line=$null;$state=$null;$category='no_error_text';$metric=$null
