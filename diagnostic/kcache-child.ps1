@@ -4,8 +4,10 @@ Set-StrictMode -Version Latest
 $root=$PSScriptRoot
 $work=Join-Path $root work
 . "$root\bounded-native.ps1"
+. "$root\sql-evidence.ps1"
 $config=Get-Content -LiteralPath "$root\scope.json" -Raw | ConvertFrom-Json
-$phase='ENTRY';$script:seq=0
+$phase='ENTRY';$script:seq=0;$sqlReason=$null
+$stopEvidence=[ordered]@{attempted=$false;identityMatched=$false;pgCtlExit=$null;postgresExited=$null;postgresExit=$null;pidFileRemains=$false;verified=$false}
 $proc=$null;$clean=$false;$passed=$false
 $data=Join-Path $work data
 $pidFile=Join-Path $data postmaster.pid
@@ -35,7 +37,7 @@ try {
  $env:PATH="$bin;$env:SystemRoot\System32;$env:SystemRoot"
  $env:TEMP=$work;$env:TMP=$work
  foreach($k in @('PGSERVICE','PGSERVICEFILE','PGOPTIONS','PGHOSTADDR','PGPASSFILE')){Remove-Item "Env:$k" -ErrorAction SilentlyContinue}
- $env:PGSSLMODE='disable';$env:PGCONNECT_TIMEOUT='5'
+ $env:PGSSLMODE='disable';$env:PGCONNECT_TIMEOUT='5';$env:PGCLIENTENCODING='UTF8'
  $cfg=Invoke-LimitedNative "$bin\pg_config.exe" @('--version') 10 'PG_VERSION'
  if($cfg.out.Trim() -cne ('PostgreSQL '+$config.version)){throw 'Unexpected PostgreSQL'}
  Phase 'INITDB'
@@ -50,7 +52,7 @@ try {
  $preload=if($config.scope -ceq 'KCACHE'){' -c shared_preload_libraries=pg_stat_statements,pg_stat_kcache -c compute_query_id=on'}else{''}
  $saved=$env:PGPASSWORD;$env:PGPASSWORD=$null
  try {
-  $proc=Start-Process -FilePath "$bin\postgres.exe" -WorkingDirectory $work -ArgumentList ('-D "'+$data+'" -h 127.0.0.1 -p '+$port+$preload) -RedirectStandardOutput "$work\pg-out.txt" -RedirectStandardError "$work\pg-err.txt" -PassThru
+  $proc=Start-Process -FilePath "$bin\postgres.exe" -WorkingDirectory $work -ArgumentList ('-D "'+$data+'" -h 127.0.0.1 -p '+$port+' -c lc_messages=C'+$preload) -RedirectStandardOutput "$work\pg-out.txt" -RedirectStandardError "$work\pg-err.txt" -PassThru
  } finally {$env:PGPASSWORD=$saved;$saved=$null}
  Write-AtomicJson "$work\owned.json" @{pid=$proc.Id;startedUtc=$proc.StartTime.ToUniversalTime().ToString('o')}
  Assert-ProcessToken 'POSTGRES_START' $proc
@@ -63,7 +65,7 @@ try {
   if(-not $ok){Start-Sleep -Milliseconds 800}
  } while(-not $ok -and $timer.Elapsed.TotalSeconds -lt 40)
  if(-not $ok){throw 'Readiness deadline'}
- $args0=@('-X','-h','127.0.0.1','-p',"$port",'-U','pgextwin_kcache_test','-d','postgres','-w','-v','ON_ERROR_STOP=1')
+ $args0=@('-X','-v','VERBOSITY=verbose','-v','SHOW_CONTEXT=never','-h','127.0.0.1','-p',"$port",'-U','pgextwin_kcache_test','-d','postgres','-w','-v','ON_ERROR_STOP=1')
  $actual=(Invoke-LimitedNative "$bin\psql.exe" ($args0+@('-Atc','show data_directory')) 12 'PG_IDENTITY').out.Trim()
  $lines=[IO.File]::ReadAllLines($pidFile)
  if($lines.Count -lt 2 -or [int]$lines[0] -ne $proc.Id -or [IO.Path]::GetFullPath($lines[1]) -ine [IO.Path]::GetFullPath($data) -or [IO.Path]::GetFullPath($actual) -ine [IO.Path]::GetFullPath($data)){throw 'PostgreSQL PID and datadir did not match both locally and over SQL'}
@@ -71,32 +73,53 @@ try {
  Phase 'SQL'
  if($config.scope -ceq 'BASELINE'){
   $baseline="SELECT CASE WHEN inet_server_addr()='127.0.0.1'::inet AND current_setting('server_version_num')='$($config.serverVersionNum)' AND current_setting('shared_preload_libraries')='' AND NOT EXISTS (SELECT FROM pg_extension WHERE extname='pg_stat_kcache') THEN 'KCACHE_BASELINE_SQL_PASS' ELSE 'KCACHE_BASELINE_SQL_DENY' END"
-  $sql=Invoke-LimitedNative "$bin\psql.exe" ($args0+@('-qAtc',$baseline)) 15 $phase
-  if($sql.out.Trim() -cne 'KCACHE_BASELINE_SQL_PASS'){throw 'Baseline SQL failed'}
+  $sql=Invoke-LimitedNative "$bin\psql.exe" ($args0+@('-qAtc',$baseline)) 15 $phase -AllowExit
  } else {
-  $sql=Invoke-LimitedNative "$bin\psql.exe" ($args0+@('-qAt','-v',"pg_major=$($config.major)",'-f',"$root\functional.sql")) 75 $phase
-  $markers=@($sql.err -split '\r?\n' | Where-Object {$_ -cmatch "PGEXTWIN_KCACHE_NATIVE_CPU_ONLY_PASS cpu_positive=true io_not_measured=true pg=$($config.major)$"})
-  if($markers.Count -ne 1){throw 'CPU-only SQL and IO NULL marker missing'}
+  $sql=Invoke-LimitedNative "$bin\psql.exe" ($args0+@('-qAt','-v',"pg_major=$($config.major)",'-f',"$root\functional-traced.sql")) 75 $phase -AllowExit
+ }
+ $ev=Convert-KcachePsqlEvidence $sql.out $sql.err $sql.code $config.major $config.scope
+ Write-AtomicJson "$work\sql-result.json" $ev
+ if(-not $ev.eligible){
+  $sqlReason=if($ev.reason -ceq 'psql_nonzero'){'sql_nonzero'}else{'sql_marker'}
+  throw 'Fixed SQL did not pass; sanitized result already retained'
  }
  $passed=$true
 } catch {
- Write-AtomicJson "$work\failure.json" @{phase=$phase;exception=$_.Exception.GetType().Name}
+ $why=if($sqlReason){$sqlReason}elseif($_.Exception.Message -match 'deadline'){'native_deadline'}elseif($_.Exception.Message -match 'output limit'){'native_output_limit'}elseif($phase -ceq 'SQL'){'sql_other'}else{'phase_check'}
+ if($phase -ceq 'SQL' -and -not (Test-Path -LiteralPath "$work\sql-result.json")){
+  Write-AtomicJson "$work\sql-result.json" @{eligible=$false;reason='native_failure';category='no_error_text'}
+ }
+ Write-AtomicJson "$work\failure.json" @{phase=$phase;exception=$_.Exception.GetType().Name;reason=$why}
 } finally {
  $env:PGPASSWORD=$null
  try {
   if(Test-Path -LiteralPath $pw){Remove-Item -LiteralPath $pw}
   if($null -ne $proc){
-   Phase 'STOP'
+   Phase 'STOP';$stopEvidence.attempted=$true
    if($proc.HasExited){throw 'Premature owned PostgreSQL exit'}
    $pidInfo=[IO.File]::ReadAllLines($pidFile)
    if($pidInfo.Count -lt 2 -or [int]$pidInfo[0] -ne $proc.Id -or [IO.Path]::GetFullPath($pidInfo[1]) -ine [IO.Path]::GetFullPath($data)){throw 'Refusing stop on unverified owned data directory'}
-   $st=Invoke-LimitedNative $ctl @('-D',$data,'-m','fast','-t','22','-w','stop') 30 $phase
-   if($st.code -ne 0 -or -not $proc.WaitForExit(4000) -or $proc.ExitCode -ne 0 -or (Test-Path -LiteralPath $pidFile)){throw 'Normal stop proof missing'}
+   $stopEvidence.identityMatched=$true
+   $st=Invoke-LimitedNative $ctl @('-D',$data,'-m','fast','-t','22','-w','stop') 30 $phase -AllowExit
+   $stopEvidence.pgCtlExit=$st.code
+   $stopEvidence.postgresExited=$proc.WaitForExit(4000)
+   if($stopEvidence.postgresExited){$stopEvidence.postgresExit=$proc.ExitCode}
+   $stopEvidence.pidFileRemains=Test-Path -LiteralPath $pidFile
+   if($st.code -ne 0 -or -not $stopEvidence.postgresExited -or $stopEvidence.postgresExit -ne 0 -or $stopEvidence.pidFileRemains){throw 'Normal stop proof missing'}
+   $stopEvidence.verified=$true
    $clean=$true
   }
  } catch {
   Write-AtomicJson "$work\cleanup-failure.json" @{phase='STOP';exception=$_.Exception.GetType().Name}
- } finally {if($null -ne $proc){$proc.Dispose()}}
+ } finally {
+  if($null -ne $proc){
+   $stopEvidence.postgresExited=$proc.HasExited
+   if($proc.HasExited){$stopEvidence.postgresExit=$proc.ExitCode}
+  }
+  $stopEvidence.pidFileRemains=Test-Path -LiteralPath $pidFile
+  Write-AtomicJson "$work\stop-result.json" $stopEvidence
+  if($null -ne $proc){$proc.Dispose()}
+ }
 }
 if(-not $passed -or -not $clean){throw 'Diagnostic failed; see bounded phase and token diagnostics'}
 Phase 'DONE'

@@ -2,16 +2,41 @@ param([Parameter(Mandatory)][ValidateSet(15,19)][int]$Major)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot\bounded-native.ps1"
+. "$PSScriptRoot\sql-evidence.ps1"
 $root=[IO.Path]::GetFullPath("$PSScriptRoot\..")
-$ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v4'
+$ref='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v5'
 if(-not [OperatingSystem]::IsWindows() -or $env:RUNNER_ARCH -cne 'X64' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
    $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne $ref -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{5,14}$'){throw 'Unexpected diagnostic context'}
 $pin=(Get-Content -LiteralPath "$PSScriptRoot\pg-inputs.json" -Raw | ConvertFrom-Json -AsHashtable)["$Major"]
-$vol=Join-Path $env:RUNNER_TEMP ("kcache-ls-v4-$env:GITHUB_RUN_ID-pg$Major")
+$vol=Join-Path $env:RUNNER_TEMP ("kcache-ls-v5-$env:GITHUB_RUN_ID-pg$Major")
 $out=Join-Path $root 'ci-receipt'
 $orig=Join-Path $vol $pin.file
+$evidenceDir=Join-Path $root 'ci-diagnostic'
+$evidencePath=Join-Path $evidenceDir 'failure-readback.json'
+$report=[ordered]@{schema='pgextwin.kcache.public-sql-diagnostics/v1';scope='PG15_19_CPU_ONLY_DIAGNOSTIC';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;head=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;major=$Major;productAcceptance=$false;parentStage='PREPARE';result='incomplete';phases=[ordered]@{}}
+[void](New-Item -Path $evidenceDir -ItemType Directory)
+$script:evidenceWriteFailure=$false
+function Save-PublicDiagnostic {
+ $body=$report | ConvertTo-Json -Depth 12 -Compress
+ if([Text.Encoding]::UTF8.GetByteCount($body) -gt 4096){throw 'Public SQL diagnostic limit'}
+ $tmp="$evidencePath.tmp"
+ [IO.File]::WriteAllText($tmp,$body,[Text.UTF8Encoding]::new($false))
+ [IO.File]::Move($tmp,$evidencePath,$true)
+}
+function Capture-Diagnostic([string]$scope,[string]$work,[string]$phase,$taskCode,$taskState) {
+ # Evidence failure must never prevent safe teardown or yield success.
+ try {
+  $report.phases[$scope]=Make-KcachePublicScope $work $scope $phase $taskCode $taskState
+  Save-PublicDiagnostic
+ } catch {
+  $script:evidenceWriteFailure=$true
+  Write-Host 'KCACHE_V5 PUBLIC_DIAGNOSTIC_WRITE_FAILED cleanup_continues=true'
+ }
+}
+Save-PublicDiagnostic
+
 function Sha([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
-function Stage-Status([string]$msg) { Write-Host "KCACHE_V4 $msg" }
+function Stage-Status([string]$msg) { Write-Host "KCACHE_V5 $msg" }
 function Verify-SDK([string]$pg) {
  $exact=(Get-Content -LiteralPath "$PSScriptRoot\verified-sdk-members.json" -Raw | ConvertFrom-Json -AsHashtable)["$Major"]
  if($exact.sha256 -cne $pin.sha256 -or $exact.version -cne $pin.version -or $exact.archive -cne $pin.file){throw 'SDK readback not tied to archive'}
@@ -28,7 +53,7 @@ function Verify-SDK([string]$pg) {
  return $read
 }
 function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$pg,[string]$dll){
- $name="kcache-v4-$env:GITHUB_RUN_ID-pg$Major-$scope"
+ $name="kcache-v5-$env:GITHUB_RUN_ID-pg$Major-$scope"
  $stage=Join-Path $env:ProgramData $name
  $work=Join-Path $stage work
  $stagePg=Join-Path $stage pgsql
@@ -37,7 +62,7 @@ function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$
  $pidFile=Join-Path $data postmaster.pid
  if((Test-Path -LiteralPath $stage) -or (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)){throw 'Refusing existing local job/workspace'}
  [void](New-Item -ItemType Directory -Path $stage)
- $registered=$false;$cleanup=$false;$res=$null;$stageHash=$null
+ $registered=$false;$cleanup=$false;$res=$null;$stageHash=$null;$before='ENTRY';$last=$null;$state='Unknown'
  try{
   & icacls.exe $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-19:(OI)(CI)RX' | Out-Null
   if($LASTEXITCODE){throw 'Stage ACL error'}
@@ -60,8 +85,7 @@ function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$
     if((Sha $to) -cne (Sha $from)){throw 'Staged SQL/control changed'}
    }
   }
-  foreach($s in @('kcache-child.ps1','localservice-token.cs','bounded-native.ps1')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $s) -Destination $stage}
-  Copy-Item -LiteralPath "$root\extensions\pg_stat_kcache\tests\functional.sql" -Destination $stage
+  foreach($s in @('kcache-child.ps1','localservice-token.cs','bounded-native.ps1','sql-evidence.ps1','functional-traced.sql')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $s) -Destination $stage}
   Write-AtomicJson "$stage\scope.json" @{scope=$scope;major=$Major;version=$pin.version;serverVersionNum=$pin.serverVersionNum}
   $action=New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source -Argument ('-NoProfile -NonInteractive -File "'+$stage+'\kcache-child.ps1"') -WorkingDirectory $work
   $principal=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
@@ -96,6 +120,7 @@ function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$
   if(($p -and $p.StartTime.ToUniversalTime().ToString('o') -ceq $owned.startedUtc) -or (Test-Path -LiteralPath $pidFile)){throw 'Owned PG is still present'}
   $res=[ordered]@{taskRemoved=$false;workspaceRemoved=$false;scope=$scope;sid=$ev.sid;postgresSid=$ev.postgresSid;elevated=$false;postgresElevated=$false;tokenEvidence=@('SHELL','POSTGRES_START','POSTGRES_READY');sql=$true;stopped=$true;dllSHA256=$stageHash}
  } finally {
+  Capture-Diagnostic $scope $work $before $last ([string]$state)
   if($registered -and (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)){
    $state=(Get-ScheduledTask -TaskName $name).State
    if($state -in @('Running','Queued')){
@@ -105,11 +130,10 @@ function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$
    }
    if($state -notin @('Running','Queued')){Unregister-ScheduledTask -TaskName $name -Confirm:$false}
   }
-  foreach($f in @('failure.json','cleanup-failure.json')){
-   if(Test-Path -LiteralPath "$work\$f"){
-    $d=Get-Content -LiteralPath "$work\$f" -Raw | ConvertFrom-Json
-    if($d.phase -cmatch '^[A-Z_]{1,20}$' -and $d.exception -cmatch '^[A-Za-z.]{1,60}$'){Stage-Status "pg=$Major scope=$scope diag=$f phase=$($d.phase) error=$($d.exception)"}
-   }
+  Capture-Diagnostic $scope $work $before $last ([string]$state)
+  if($report.phases.Contains($scope)){
+   $boundedJson=$report.phases[$scope] | ConvertTo-Json -Depth 9 -Compress
+   Stage-Status "pg=$Major safe_child_readback=$boundedJson"
   }
   $cleanup=-not (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)
   if($cleanup -and (Test-Path -LiteralPath "$work\owned.json")){
@@ -131,6 +155,7 @@ function Invoke-Scope([ValidateSet('BASELINE','KCACHE')][string]$scope,[string]$
   if($cleanup -and -not (Test-Path -LiteralPath $pidFile)){Remove-Item -LiteralPath $stage -Recurse -Force}
  }
  if(-not $cleanup -or (Test-Path -LiteralPath $stage) -or $null -eq $res){throw 'Task/owned PG/workspace removal not verified'}
+ if($script:evidenceWriteFailure){throw 'Required SQL diagnostic was not safely persisted'}
  $res.taskRemoved=$true;$res.workspaceRemoved=$true
  return $res
 }
@@ -143,17 +168,25 @@ try {
  Expand-Archive -LiteralPath $orig -DestinationPath "$vol\edb"
  $pg=Join-Path $vol 'edb/pgsql'
  $sdk=Verify-SDK $pg
+ $report.parentStage='BASELINE';Save-PublicDiagnostic
  $baseline=Invoke-Scope 'BASELINE' $pg ''
  Stage-Status "pg=$Major baseline=verified"
+ $report.parentStage='NATIVE_BUILD';Save-PublicDiagnostic
  $build=Join-Path $vol build
  & "$root\extensions\pg_stat_kcache\adapter.ps1" -PgRoot $pg -UpstreamDir "$root\upstream" -BuildOutputDir $build -PostgreSqlMajor $Major | Out-Host
  $dll=Join-Path $build 'pg_stat_kcache.dll'
  if(-not (Test-Path -LiteralPath $dll -PathType Leaf)){throw 'Native build produced no target DLL'}
+ $report.parentStage='KCACHE';Save-PublicDiagnostic
  $smoke=Invoke-Scope 'KCACHE' $pg $dll
- $readback=[ordered]@{schema='pgextwin.kcache.localservice-diagnostic/v1';scope='PG15_19_CPU_ONLY_DIAGNOSTIC';productAcceptance=$false;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;sha=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;major=$Major;version=$pin.version;image=$env:ImageVersion;edbZipSHA256=$pin.sha256;sdk=$sdk;baseline=$baseline;smoke=$smoke;cpuPositive=$true;ioNotMeasured=$true}
+ $readback=[ordered]@{schema='pgextwin.kcache.localservice-diagnostic/v2';scope='PG15_19_CPU_ONLY_DIAGNOSTIC';productAcceptance=$false;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;sha=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=$env:GITHUB_RUN_ATTEMPT;major=$Major;version=$pin.version;image=$env:ImageVersion;edbZipSHA256=$pin.sha256;sdk=$sdk;baseline=$baseline;smoke=$smoke;cpuPositive=$true;ioNotMeasured=$true}
+} catch {
+ $report.result='failed';Save-PublicDiagnostic
+ throw
 } finally {
  if(Test-Path -LiteralPath $vol){Remove-Item -LiteralPath $vol -Recurse -Force}
 }
+
 if(Test-Path -LiteralPath $vol){throw 'Temporary input root survived'}
 [void](New-Item -Path $out -ItemType Directory)
 Write-AtomicJson "$out\readback.json" $readback
+$report.parentStage='COMPLETE';$report.result='passed';Save-PublicDiagnostic

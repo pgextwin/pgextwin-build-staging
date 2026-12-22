@@ -1,4 +1,4 @@
-name: Public PG15 and PG19 kcache LocalService stop diagnostic v4
+name: Public PG15 and PG19 kcache LocalService stop diagnostic v5
 on:
   workflow_dispatch:
     inputs:
@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v4 ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v5 ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" == "$GITHUB_SHA" && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -85,13 +85,30 @@ jobs:
           python -B scripts/admission-pg-stat-kcache.py inputs --extension pg_stat_kcache --manifest-sha 8e370bfe479c75d459ebbf9684d6f98e72196fbfc292942ec11a0b9294dff278 --upstream upstream
           if($LASTEXITCODE){throw 'fixed input and original notice verification failed'}
       - name: Verify exact EDB SDK and compare baseline with CPU-only SQL and stop
+        id: sql_runtime
         shell: pwsh
         env:
           PG_MAJOR: ${{ matrix.major }}
         run: ./diagnostic/run-kcache.ps1 -Major ([int]$env:PG_MAJOR)
+      - name: Preserve bounded SQL/task diagnostic even on failure
+        id: safe_diagnostic
+        if: ${{ always() && steps.sql_runtime.outcome != 'skipped' && steps.sql_runtime.outcome != '' }}
+        shell: pwsh
+        env:
+          PG_MAJOR: ${{ matrix.major }}
+          RUNTIME_OUTCOME: ${{ steps.sql_runtime.outcome }}
+        run: ./diagnostic/guard-public-archive.ps1 -Major ([int]$env:PG_MAJOR)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() && steps.safe_diagnostic.outcome == 'success' }}
         with:
-          name: verify-pg-stat-kcache-localservice-pg${{ matrix.major }}-v4-a1
+          name: verify-pg-stat-kcache-localservice-pg${{ matrix.major }}-v5-diagnostic-a1
+          path: ci-reviewed/kcache-diagnostic.json
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ success() && steps.sql_runtime.outcome == 'success' }}
+        with:
+          name: verify-pg-stat-kcache-localservice-pg${{ matrix.major }}-v5-a1
           path: ci-receipt/readback.json
           retention-days: 1
           if-no-files-found: error
