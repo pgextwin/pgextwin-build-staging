@@ -148,9 +148,9 @@ try {
  $type=$e.GetType().FullName;if($type -cnotmatch '^(?:System|Microsoft)[.][A-Za-z0-9.]{1,112}$'){$type='System.Exception'}
  $cause=Get-PljSafeCause $e.Message;$messageSHA=Get-PljExceptionSHA $e.Message
  $etype=switch($e.GetType().Name){'IOException'{'IO'} 'UnauthorizedAccessException'{'ACCESS'} 'Win32Exception'{'WIN32'} 'ManagementException'{'WMI'} 'RuntimeException'{'POWERSHELL'} 'InvalidOperationException'{'INVALID_OP'} default{'OTHER'}}
- $stateCode='NONE';$exitCode=-1
- try{if($sqlClient -and $sqlClient.HasExited){$exitCode=$sqlClient.ExitCode; if($se -and $se.Wait(1000)){$stateCode=Select-PljSQLState $se.Result}}}catch{}
- Write-AtomicJson "$work\primary-failure.json" @{phase=$phase;sub=$sqlStage;reason=$reason;kind=$etype;hresult=[int]$e.HResult;line=$line;site=$site;type=$type;cause=$cause;exceptionSHA=$messageSHA;psqlExit=$exitCode;sqlstate=$stateCode}
+ $stateCode='NONE';$exitCode=-1;$smokeLine=0
+ try{if($sqlClient -and $sqlClient.HasExited){$exitCode=$sqlClient.ExitCode; if($se -and $se.Wait(1000)){$stateCode=Select-PljSQLState $se.Result;$smokeLine=Get-PljSmokeLine $se.Result (Join-Path $base 'smoke.sql') 45}}}catch{}
+ Write-AtomicJson "$work\primary-failure.json" @{phase=$phase;sub=$sqlStage;reason=$reason;kind=$etype;hresult=[int]$e.HResult;line=$line;site=$site;type=$type;cause=$cause;exceptionSHA=$messageSHA;psqlExit=$exitCode;sqlstate=$stateCode;smokeLine=$smokeLine}
 } finally {
  $env:PGPASSWORD=$null
  if($sqlClient){

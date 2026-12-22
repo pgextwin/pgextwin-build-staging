@@ -36,3 +36,11 @@ function Get-PljSafeCause([string]$Message){
 function Get-PljExceptionSHA([string]$Message){
  return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($Message))).ToLowerInvariant()
 }
+
+function Get-PljSmokeLine([string]$Text,[string]$ExpectedPath,[int]$MaxLine){
+ if($MaxLine -lt 1 -or $MaxLine -gt 500 -or [string]::IsNullOrEmpty($ExpectedPath)){return 0}
+ $path=$ExpectedPath.Replace('\','/')
+ $m=[regex]::Matches($Text.Replace('\','/'),'(?im)^psql:'+([regex]::Escape($path))+':([1-9][0-9]{0,2}):[ \t]*(?:ERROR|FATAL|PANIC):[ \t]+[0-9A-Z]{5}[ \t]*\r?$')
+ if($m.Count -eq 1){$n=[int]$m[0].Groups[1].Value;if($n -le $MaxLine){return $n}}
+ return 0
+}
