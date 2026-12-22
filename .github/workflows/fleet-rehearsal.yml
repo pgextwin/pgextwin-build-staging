@@ -1,0 +1,47 @@
+name: CLI Windows x64 NativeAOT control only
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+    - name: Read back immutable dispatch context before checkout
+      shell: pwsh
+      env:
+        PIN: ${{ inputs.expected_commit }}
+        LANE: ${{ inputs.extension }}
+        VIS_PRIVATE: ${{ github.event.repository.private }}
+        REPO_ID: ${{ github.repository_id }}
+      run: '$ErrorActionPreference=''Stop''
+
+        if($env:GITHUB_EVENT_NAME -cne ''workflow_dispatch'' -or $env:GITHUB_REPOSITORY -cne ''pgextwin/pgextwin-build-staging'' -or $env:REPO_ID
+        -ne ''1504524330'' -or $env:VIS_PRIVATE -ine ''false'' -or $env:GITHUB_RUN_ATTEMPT -ne ''1'' -or $env:GITHUB_REF -cne ''refs/heads/rehearsal/verify-cli-aot-control-win-x64-v1''
+        -or $env:LANE -cne ''cli-aot-control'' -or $env:PIN -cnotmatch ''^[0-9a-f]{40}$'' -or $env:PIN -cne $env:GITHUB_SHA){throw ''scope, repository
+        or pin mismatch''}
+
+        '
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+        fetch-depth: 1
+    - name: Run fixed public-safe scope
+      shell: pwsh
+      run: '& "$env:GITHUB_WORKSPACE/ci/check.ps1"'
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: verify-cli-aot-control-a1
+        path: ci-receipt/readback.json
+        if-no-files-found: error
+        retention-days: 1
+'on':
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: extension
+        required: true
+        type: string
+      expected_commit:
+        description: expected_commit
+        required: true
+        type: string
