@@ -60,7 +60,7 @@ def official_get(base,sdk,clock=None,runner=None):
  sha18='c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347';url='https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip';sz=389514203
  need((sdk['archiveSha256'],sdk['bytes'],sdk['officialSourceLocator'],sdk['archive'])==(sha18,sz,url,'postgresql-18.7-4-windows-x64-binaries.zip'),'unexpected SDK pin')
  parts=os.environ.get('SCOPE_SDK_PREFLIGHT','').split(':')
- need(os.environ.get('SCOPE_EDB_GET')=='true' and len(parts)==6 and parts[0]=='v2' and parts[1]==os.environ['PLJ_EXTENSION'] and parts[2]==os.environ['GITHUB_SHA'] and re.fullmatch(r'[1-9][0-9]{9}',parts[3]) and -60<=now-int(parts[3])<=1800 and re.fullmatch('[0-9a-f]{64}',parts[4]) and parts[5]==sha18,'missing or expired Muse direct HEAD/authorization evidence')
+ need(os.environ.get('SCOPE_EDB_GET')=='true' and len(parts)==6 and parts[0]=='v3' and parts[1]==os.environ['PLJ_EXTENSION'] and parts[2]==os.environ['GITHUB_SHA'] and re.fullmatch(r'[1-9][0-9]{9}',parts[3]) and -60<=now-int(parts[3])<=1800 and parts[4]!='20e7e000dd0818a1372ba04b39acc167202857ed7c7b3c05e5d70e1c0bd89691' and re.fullmatch('[0-9a-f]{64}',parts[4]) and parts[5]==sha18,'missing or expired Muse direct HEAD/authorization evidence')
  src=base/sdk['archive'];need(not src.exists(),'destination already exists')
  # Direct non-redirecting HTTPS only; -q first ignores user .curlrc; no trust-relaxation, HEAD bypass or mirror.
  av=['curl.exe','-q','--fail','--silent','--show-error','--proto','=https','--connect-timeout','15','--max-time','180','--max-filesize',str(sz),'--write-out','%{http_code}|%{url_effective}','-o',str(src),url]
@@ -68,6 +68,20 @@ def official_get(base,sdk,clock=None,runner=None):
  need(out.stdout=='200|'+url,'official direct GET status/origin')
  return src,{'kind':'exact-official-https-no-redirect','sdkURL':url,'preflightEpoch':int(parts[3]),'approvalReferenceHash':parts[4],'temporaryOnly':True}
 
+def debugger_namespace(relative):
+ return relative=='lib/plugin_debugger.dll' or bool(re.fullmatch(r'share/extension/pldbgapi(?:\.control|--[0-9A-Za-z._-]+\.sql)',relative))
+def safe_extract_vendor(z,items,base):
+ omitted={}
+ for n,e in items.items():
+  if not n.startswith(('pgsql/bin/','pgsql/share/','pgsql/lib/')):continue
+  rel=n[6:]
+  if debugger_namespace(rel.lower()):
+   need(rel==rel.lower() and rel not in omitted,'ambiguous vendor debugger namespace')
+   omitted[rel]=sha(z.read(e));continue
+  dest=base/n;dest.parent.mkdir(parents=True,exist_ok=True)
+  with z.open(e)as f,dest.open('xb')as out:shutil.copyfileobj(f,out)
+ need('lib/plugin_debugger.dll' in omitted,'fixed vendor DLL not found')
+ return omitted
 def main(base):
  base=base.resolve();p=json.loads((D/'pins.json').read_text());sdk=p['sdk'];row={'productAcceptance':False,'redistribution':False}
  need(not(base/'pgsql').exists(),'dirty target')
@@ -75,11 +89,15 @@ def main(base):
  need(src.stat().st_size==sdk['bytes'] and digest(src)==sdk['archiveSha256'],'SDK archive digest')
  with zipfile.ZipFile(src)as z:
   items=files(z,3<<30)
-  for n,e in items.items():
-   if not n.startswith(('pgsql/bin/','pgsql/share/','pgsql/lib/')):continue
-   dest=base/n;dest.parent.mkdir(parents=True,exist_ok=True)
-   with z.open(e)as f,dest.open('xb')as out:shutil.copyfileobj(f,out)
+  row['sdkVendorNamespaceNotExtracted']=safe_extract_vendor(z,items,base)
  for n,v in sdk['preservedMemberDigests'].items():
   if n.startswith('bin/'):need(digest(base/'pgsql'/n)==v['sha256'],'SDK tool mismatch')
- row['pgSDK']=sdk['archiveSha256'];bundle(p,base,row);(base/'staged.json').write_text(json.dumps(row),encoding='utf-8')
+ row['pgSDK']=sdk['archiveSha256'];bundle(p,base,row)
+ expected=row['installed'];omitted=row['sdkVendorNamespaceNotExtracted'];target=base/'pgsql'
+ found={k:digest(target/k) for k in expected if debugger_namespace(k)};need(found==expected and 'share/extension/pldbgapi.control' in found,'central staging has missing/unexpected owned file')
+ # Full namespace enumeration also proves SDK-only update SQL could not silently reenter.
+ whole={f.relative_to(target).as_posix() for f in (target/'share/extension').iterdir() if debugger_namespace(f.relative_to(target).as_posix().lower())}|{'lib/plugin_debugger.dll'}
+ need(whole==set(expected) and omitted['lib/plugin_debugger.dll']!=expected['lib/plugin_debugger.dll'],'ambiguous staged provenance')
+ row['isolatedPackageBindings']=True
+ (base/'staged.json').write_text(json.dumps(row),encoding='utf-8')
 if __name__=='__main__':main(Path(sys.argv[1]))
