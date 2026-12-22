@@ -1,149 +1,97 @@
-name: Public pg_stat_kcache Windows rehearsal
-run-name: "Public unsigned pg_stat_kcache Windows rehearsal"
+name: Public PG15 and PG19 kcache LocalService stop diagnostic v4
 on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Exact checked-out candidate commit
+        description: Exact fixed diagnostic Git commit
         type: string
         required: true
       preflight_capsule:
-        description: Fresh readback capsule bound to this commit
+        description: No-charge public admission readback bound to this commit/tree
         type: string
         required: true
 permissions: {}
-env:
-  ADMISSION_MANIFEST_SHA256: 8e370bfe479c75d459ebbf9684d6f98e72196fbfc292942ec11a0b9294dff278
 concurrency:
   group: private-packaging-rehearsal
   cancel-in-progress: false
 jobs:
   plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     permissions:
       contents: read
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Require exact Public admission rehearsal event
+      - name: Require immutable owner dispatch
         shell: bash
         env:
           EXPECTED: ${{ inputs.expected_commit }}
-          VIS_PRIVATE: ${{ github.event.repository.private }}
+          PRIVATE: ${{ github.event.repository.private }}
           VISIBILITY: ${{ github.event.repository.visibility }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          TRIGGERING: ${{ github.triggering_actor }}
         run: |
-          set -eu
-          [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_ACTOR" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/admission-pg-stat-kcache-cpu-v3 ]]
-          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$PRIVATE" == false && "$VISIBILITY" == public ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v4 ]]
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" == "$GITHUB_SHA" && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check fixed source/PG gates and resolve two Windows jobs
-        id: plan
-        shell: pwsh
+      - name: Verify exact preflight age (15 minutes) and fixed native inputs
+        shell: bash
         env:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
         run: |
-          $ErrorActionPreference='Stop'
-          $o = $env:GITHUB_OUTPUT
-          $d = Join-Path $env:RUNNER_TEMP 'admission-matrices'
-          New-Item -ItemType Directory -Path $d | Out-Null
-          try {
-            foreach ($target in @('pg_stat_kcache')) {
-              $env:GITHUB_OUTPUT = Join-Path $d "$target.env"
-              & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$target/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
-            }
-          } finally { $env:GITHUB_OUTPUT=$o }
-          python scripts/admission-pg-stat-kcache.py plan --extension pg_stat_kcache --manifest-sha $env:ADMISSION_MANIFEST_SHA256 --resolved-dir $d --output $o
-          if ($LASTEXITCODE) { throw 'Unexpected plan or preflight failure' }
+          python3 -B - <<'PY'
+          import datetime as dt, json, os, runpy
+          from pathlib import Path
+          m=runpy.run_path('scripts/admission-pg-stat-kcache.py')
+          pin=m['parse_capsule'](os.environ['PREFLIGHT_CAPSULE'])
+          now=dt.datetime.now(dt.timezone.utc)
+          m['preflight'](Path('.').resolve(),'pg_stat_kcache',pin,now,os.environ['GITHUB_SHA'])
+          cfg=json.loads(Path('diagnostic/pg-inputs.json').read_text())
+          assert [(k,v['version']) for k,v in cfg.items()]==[('15','15.20'),('19','19.0')]
+          print('DIAGNOSTIC_ONLY_PG15_19_PREFLIGHT_OK')
+          PY
   windows:
-    name: Windows ${{ matrix.extension }} PG${{ matrix.major }}
+    name: Windows LocalService PG${{ matrix.major }}
     needs: plan
-    if: ${{ needs.plan.result == 'success' }}
-    runs-on: windows-latest
-    timeout-minutes: 30
+    runs-on: windows-2022
+    timeout-minutes: 28
     permissions:
       contents: read
     strategy:
       fail-fast: false
       max-parallel: 2
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      PG: ${{ matrix.major }}
-      EXT: ${{ matrix.extension }}
-      ROW: ${{ toJSON(matrix) }}
+      matrix:
+        major: [15, 19]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Fetch pinned origins and validate exact source and notices
+      - name: Verify exact upstream source and shipped notice
         shell: pwsh
         env:
           GIT_TERMINAL_PROMPT: '0'
-          GIT_CONFIG_COUNT: '3'
-          GIT_CONFIG_KEY_0: core.autocrlf
-          GIT_CONFIG_VALUE_0: 'false'
-          GIT_CONFIG_KEY_1: core.eol
-          GIT_CONFIG_VALUE_1: lf
-          GIT_CONFIG_KEY_2: core.symlinks
-          GIT_CONFIG_VALUE_2: 'false'
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') { throw 'not a standard GitHub-hosted Windows x64 runner' }
-          python scripts/admission-pg-stat-kcache.py inputs --extension $env:EXT --manifest-sha $env:ADMISSION_MANIFEST_SHA256
-          if ($LASTEXITCODE) { throw 'Unverified Windows matrix' }
-          $m = ConvertFrom-Json $env:ROW
-          $url = 'https://github.com/' + $m.upstreamRepository + '.git'
           git init upstream
-          if ($LASTEXITCODE) { throw 'Could not initialize clean source checkout' }
-          git -C upstream -c credential.helper= fetch --depth=1 $url $m.upstreamCommit
-          if ($LASTEXITCODE) { throw 'Pinned official pg_stat_kcache fetch failed' }
-          git -C upstream checkout --detach FETCH_HEAD
-          if ($LASTEXITCODE) { throw 'Pinned source checkout failed' }
-          python scripts/admission-pg-stat-kcache.py inputs --extension $env:EXT --manifest-sha $env:ADMISSION_MANIFEST_SHA256 --upstream upstream
-          if ($LASTEXITCODE) { throw 'Source/notice/packaging input mismatch; stop before PostgreSQL installation' }
-      - name: Prepare PostgreSQL on disposable Windows runner
+          if($LASTEXITCODE){throw 'upstream init failed'}
+          git -C upstream -c credential.helper= -c core.autocrlf=false fetch --depth=1 https://github.com/powa-team/pg_stat_kcache.git 1e39814453ab747a3817cfdf4f6f6bd5c0fb9507
+          if($LASTEXITCODE){throw 'official pinned GET failed'}
+          git -C upstream -c core.autocrlf=false -c core.eol=lf checkout --detach FETCH_HEAD
+          if($LASTEXITCODE){throw 'upstream checkout failed'}
+          python -B scripts/admission-pg-stat-kcache.py inputs --extension pg_stat_kcache --manifest-sha 8e370bfe479c75d459ebbf9684d6f98e72196fbfc292942ec11a0b9294dff278 --upstream upstream
+          if($LASTEXITCODE){throw 'fixed input and original notice verification failed'}
+      - name: Verify exact EDB SDK and compare baseline with CPU-only SQL and stop
         shell: pwsh
-        run: |
-          $m = ConvertFrom-Json $env:ROW
-          & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build and smoke test isolated package
-        shell: pwsh
-        run: |
-          python -m pip install --disable-pip-version-check jsonschema==4.26.0
-          if ($LASTEXITCODE) { throw 'jsonschema install failed' }
-          $d="extensions/$env:EXT"
-          $m=ConvertFrom-Json $env:ROW
-          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) { throw 'Candidate test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:EXT -UpstreamRepository $m.upstreamRepository -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
-      - name: Generate and validate SPDX for this exact ZIP
-        shell: pwsh
-        run: |
-          $m = ConvertFrom-Json $env:ROW
-          & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:EXT -ExtensionVersion $m.upstreamVersion
-          $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
-          if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:EXT --expected-version $m.upstreamVersion --expected-tool-version 1.54.1
-          if ($LASTEXITCODE) { throw 'SPDX validation failed' }
-          $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect ZIP payload, notice bytes and size
-        shell: pwsh
-        run: |
-          python scripts/admission-pg-stat-kcache.py package --extension $env:EXT --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Candidate ZIP inspection failed; artifact not uploaded' }
+        env:
+          PG_MAJOR: ${{ matrix.major }}
+        run: ./diagnostic/run-kcache.ps1 -Major ([int]$env:PG_MAJOR)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: admission-${{ matrix.extension }}-pg${{ matrix.major }}-a1
-          path: |
-            dist/*.zip
-            dist/*.spdx.json
-            dist/SHA256SUMS.txt
-          retention-days: 7
+          name: verify-pg-stat-kcache-localservice-pg${{ matrix.major }}-v4-a1
+          path: ci-receipt/readback.json
+          retention-days: 1
           if-no-files-found: error
