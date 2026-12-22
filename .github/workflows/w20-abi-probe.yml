@@ -1,0 +1,33 @@
+name: w20-abi-probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download EDB PG19.0-4 binaries
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip -OutFile pg19.zip
+          $h = (Get-FileHash pg19.zip -Algorithm SHA256).Hash.ToLower()
+          Write-Host "ZIP_SHA256=$h"
+          if ($h -ne 'f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80') { throw "zip sha mismatch" }
+          Expand-Archive pg19.zip -DestinationPath pg19
+      - name: Compile and link probe with MSVC
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /LD probe\w20-probe.c /link pg19\pgsql\lib\postgres.lib /OUT:w20-probe.dll
+          dumpbin /nologo /imports w20-probe.dll > imports.txt
+          type imports.txt
+      - name: Verify imports
+        shell: pwsh
+        run: |
+          $t = Get-Content imports.txt -Raw
+          foreach ($s in 'PostmasterIsAliveInternal','QueryCancelPending','ProcDiePending') {
+            if ($t -notmatch [regex]::Escape($s)) { throw "missing import $s" }
+            Write-Host "IMPORT_OK $s"
+          }
+          if ($t -notmatch 'postgres\.exe') { throw "postgres.exe import not found" }
+          Write-Host "W20_PROBE_OK"
