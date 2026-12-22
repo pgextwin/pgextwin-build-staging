@@ -1,0 +1,43 @@
+name: FDW Windows owned image provenance diagnostic
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Exact fixed diagnostic commit
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: fdw-owned-image-diagnostic
+  cancel-in-progress: false
+jobs:
+  evidence:
+    name: Windows x64 self-authored module only
+    runs-on: windows-2025
+    timeout-minutes: 8
+    env:
+      CHECKED_PUBLIC_ONLY: ${{ github.event.repository.private }}
+      EXPECTED: ${{ inputs.expected_commit }}
+    steps:
+      - name: Validate isolated diagnostic identity before checkout
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or
+              $env:GITHUB_REF -cne 'refs/heads/rehearsal/fdw-win-owned-module-provenance-v1' -or
+              $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+              $env:GITHUB_RUN_ATTEMPT -cne '1' -or
+              $env:CHECKED_PUBLIC_ONLY -cne 'false' -or
+              $env:EXPECTED -cnotmatch '^[0-9a-f]{40}$' -or
+              $env:EXPECTED -cne $env:GITHUB_SHA) { throw 'DENIED: wrong dedicated diagnostic identity' }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          ref: ${{ inputs.expected_commit }}
+      - name: Check fixed code and read a project-owned loaded image twice
+        shell: pwsh
+        run: |
+          $Head = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $Head.Trim() -cne $env:EXPECTED) { throw 'DENIED: unexpected checkout head' }
+          ./probe/run.ps1
