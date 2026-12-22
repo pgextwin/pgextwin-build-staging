@@ -1,7 +1,12 @@
-name: Public PG15 and PG19 kcache LocalService stop diagnostic v6
+name: Public PG17 kcache LocalService CPU-only stop diagnostic v7
 on:
   workflow_dispatch:
     inputs:
+      prior_run_id:
+        description: Accepted preceding Run ID; none for PG18 only
+        type: string
+        required: false
+        default: 'none'
       expected_commit:
         description: Exact fixed diagnostic Git commit
         type: string
@@ -31,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging && "$GITHUB_REPOSITORY_ID" == 1504524330 && "$PRIVATE" == false && "$VISIBILITY" == public ]]
-          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/verify-pg-stat-kcache-localservice-v6 ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/verify-pg-stat-kcache-localservice-pg17-v7 ]]
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" == "$GITHUB_SHA" && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -41,6 +46,7 @@ jobs:
         shell: bash
         env:
           PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
+          PRIOR_RUN: ${{ inputs.prior_run_id }}
         run: |
           python3 -B - <<'PY'
           import datetime as dt, json, os, runpy
@@ -50,21 +56,17 @@ jobs:
           now=dt.datetime.now(dt.timezone.utc)
           m['preflight'](Path('.').resolve(),'pg_stat_kcache',pin,now,os.environ['GITHUB_SHA'])
           cfg=json.loads(Path('diagnostic/pg-inputs.json').read_text())
-          assert [(k,v['version']) for k,v in cfg.items()]==[('15','15.20'),('19','19.0')]
-          print('DIAGNOSTIC_ONLY_PG15_19_PREFLIGHT_OK')
+          if [(k,v['version']) for k,v in cfg.items()]!=[('17','17.12')]: raise ValueError('Bad diagnostic SDK scope')
+          print('DIAGNOSTIC_ONLY_PG17_PREFLIGHT_OK')
           PY
+          python3 -B diagnostic/sequence-readback.py --pin diagnostic/order-pin.json --prior-run "$PRIOR_RUN"
   windows:
-    name: Windows LocalService PG${{ matrix.major }}
+    name: Windows LocalService PG17
     needs: plan
     runs-on: windows-2022
     timeout-minutes: 28
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        major: [15, 19]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -82,33 +84,33 @@ jobs:
           if($LASTEXITCODE){throw 'official pinned GET failed'}
           git -C upstream -c core.autocrlf=false -c core.eol=lf checkout --detach FETCH_HEAD
           if($LASTEXITCODE){throw 'upstream checkout failed'}
-          python -B scripts/admission-pg-stat-kcache.py inputs --extension pg_stat_kcache --manifest-sha 29672d7775f0b992287b29e307bb67bd9bb8495a0eac014379530d8ac90e1800 --upstream upstream
+          python -B scripts/admission-pg-stat-kcache.py inputs --extension pg_stat_kcache --manifest-sha 39d74a77e061a593decaf58725d9021eb38111d6ae3b0493643cfa6bc2de9205 --upstream upstream
           if($LASTEXITCODE){throw 'fixed input and original notice verification failed'}
       - name: Verify exact EDB SDK and compare baseline with CPU-only SQL and stop
         id: sql_runtime
         shell: pwsh
         env:
-          PG_MAJOR: ${{ matrix.major }}
+          PG_MAJOR: '17'
         run: ./diagnostic/run-kcache.ps1 -Major ([int]$env:PG_MAJOR)
       - name: Preserve bounded SQL/task diagnostic even on failure
         id: safe_diagnostic
         if: ${{ always() && steps.sql_runtime.outcome != 'skipped' && steps.sql_runtime.outcome != '' }}
         shell: pwsh
         env:
-          PG_MAJOR: ${{ matrix.major }}
+          PG_MAJOR: '17'
           RUNTIME_OUTCOME: ${{ steps.sql_runtime.outcome }}
         run: ./diagnostic/guard-public-archive.ps1 -Major ([int]$env:PG_MAJOR)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() && steps.safe_diagnostic.outcome == 'success' }}
         with:
-          name: verify-pg-stat-kcache-localservice-pg${{ matrix.major }}-v6-diagnostic-a1
+          name: verify-pg-stat-kcache-localservice-pg17-v7-diagnostic-a1
           path: ci-reviewed/kcache-diagnostic.json
           retention-days: 1
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ success() && steps.sql_runtime.outcome == 'success' }}
         with:
-          name: verify-pg-stat-kcache-localservice-pg${{ matrix.major }}-v6-a1
+          name: verify-pg-stat-kcache-localservice-pg17-v7-a1
           path: ci-receipt/readback.json
           retention-days: 1
           if-no-files-found: error

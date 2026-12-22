@@ -10,10 +10,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
 $spec=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'build-inputs.json') | ConvertFrom-Json
-if ($PostgreSqlMajor -notin @(15,19)) { throw 'Only PG15 and PG19 are allowed' }
+if ($PostgreSqlMajor -ne 17) { throw 'Only diagnostic PG17 is allowed' }
 $pc=Join-Path $PgRoot 'bin/pg_config.exe'
 $v = & $pc --version
-$expectedVersion = if ($PostgreSqlMajor -eq 15) {'PostgreSQL 15.20'} else {'PostgreSQL 19.0'}
+$expectedVersion = 'PostgreSQL 17.12'
 if ($LASTEXITCODE -or $v -cne $expectedVersion) { throw "Unexpected PostgreSQL version: $v" }
 if ((& git -C $UpstreamDir rev-parse HEAD) -cne '1e39814453ab747a3817cfdf4f6f6bd5c0fb9507' -or $LASTEXITCODE) { throw 'Wrong official source checkout' }
 
@@ -23,7 +23,7 @@ $officialDll = Join-Path $PgRoot 'lib/pg_stat_statements.dll'
 if (-not (Test-Path -LiteralPath $officialControl -PathType Leaf) -or -not (Test-Path -LiteralPath $officialDll -PathType Leaf)) {
     throw 'Stock PostgreSQL pg_stat_statements is required; no external replacement allowed'
 }
-$requiredPgHeader = if ($PostgreSqlMajor -eq 15) {'include/server/rusagestub.h'} else {'include/server/utils/pg_rusage.h'}
+$requiredPgHeader = 'include/server/utils/pg_rusage.h'
 if (-not (Test-Path -LiteralPath (Join-Path $PgRoot $requiredPgHeader) -PathType Leaf)) {
     throw "Official PostgreSQL Windows resource header missing: $requiredPgHeader"
 }

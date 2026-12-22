@@ -4,10 +4,10 @@ import stat,argparse,base64,datetime as dt,hashlib,json,os,re,struct,subprocess,
 from decimal import Decimal as D
 from pathlib import Path
 REPO='pgextwin/pgextwin-build-staging'; REPO_ID=1504524330
-REF='refs/heads/rehearsal/admission-pg-stat-kcache-cpu-v3'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pg-stat-kcache.json'
+REF='refs/heads/rehearsal/verify-pg-stat-kcache-localservice-pg17-v7'; WF='.github/workflows/fleet-rehearsal.yml'; MAN='metadata/admission-pg-stat-kcache.json'
 SCOPE='PUBLIC_STAGING_UNSIGNED_NOT_FOR_RELEASE'
 TARGETS=('pg_stat_kcache',)
-MAJORS=(15,19)
+MAJORS=(17,)
 LIMITS={'artifactCapBytes': 8388608, 'linuxTimeoutMin': 10, 'maxEvidenceAgeSeconds': 900, 'retentionDays': 7, 'windowsMaxTimeoutMin': 30, 'windowsParallel': 2}
 ACTOR='ShutenOishi'
 KEYS=set('schema checkedAt evidenceSHA256 repo repoId private visibility purpose commit tree workflowSHA256 manifestSHA256 cohort activeOrQueuedRuns matchingRunCount actionPolicyVerified standardGitHubHostedOnly noCustomSecretVariablesEnvironments noPaidFeatures budgetNoExtraChargeConfirmed'.split())
@@ -148,7 +148,7 @@ def package(root,target,major,dist,env):
  return dict(extension=target,major=major,zip=z.name,zipSHA256=exact[z.name],spdxSHA256=exact[s.name],payloadBytes=size,bytes=z.stat().st_size,noticeSHA256=d['zipPayloadSHA256']['LICENSE'],noticeHashes={k:v for k,v in d['zipPayloadSHA256'].items() if k=='LICENSE' or k.startswith('LICENSES/')},nativeSHA256=native,nativeArchitecture='AMD64' if native else None,members=len(names),publishable=False)
 def main():
  a=argparse.ArgumentParser(description=__doc__);a.add_argument('--root',type=Path,default=Path('.')); sub=a.add_subparsers(dest='op',required=True)
- for op in ['inputs','plan','capsule','package']:
+ for op in ['inputs','capsule']:
   s=sub.add_parser(op);s.add_argument('--extension',choices=TARGETS,required=True)
   if op in ['inputs','plan']:s.add_argument('--manifest-sha',required=True)
   if op=='inputs':s.add_argument('--upstream',type=Path)

@@ -30,7 +30,7 @@ function Assert-ProcessToken([string]$where,[Diagnostics.Process]$p) {
 }
 try {
  Phase 'ENTRY'
- if(-not [OperatingSystem]::IsWindows() -or $config.major -notin @(15,19) -or $config.scope -cnotin @('BASELINE','KCACHE')){throw 'Invalid scope'}
+ if(-not [OperatingSystem]::IsWindows() -or $config.major -ne 17 -or $config.scope -cnotin @('BASELINE','KCACHE')){throw 'Invalid scope'}
  Add-Type -Path "$root\localservice-token.cs"
  Assert-ProcessToken 'SHELL' $null
  Set-Location -LiteralPath $work
