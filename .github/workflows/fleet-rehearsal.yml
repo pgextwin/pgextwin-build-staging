@@ -27,7 +27,7 @@ jobs:
           REQUESTED_EXTENSION: ${{ inputs.extension }}
           EXPECTED_SHA: ${{ inputs.expected_commit }}
         run: |
-          if ($env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:IS_PRIVATE -cne 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-os-api-only-v1' -or $env:REQUESTED_EXTENSION -cne 'system-stats-os-api-only' -or $env:EXPECTED_SHA -cnotmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_SHA -cne $env:GITHUB_SHA) {
+          if ($env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:IS_PRIVATE -cne 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-os-api-only-v2' -or $env:REQUESTED_EXTENSION -cne 'system-stats-os-api-only' -or $env:EXPECTED_SHA -cnotmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_SHA -cne $env:GITHUB_SHA) {
             throw 'DENIED: wrong repository, runner, ref, input, or attempt'
           }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -38,7 +38,7 @@ jobs:
         run: ./probe/run.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: verify-system-stats-os-api-only-a1
+          name: verify-system-stats-os-api-only-v2-a1
           path: osapi-receipt/readback.json
           retention-days: 1
           if-no-files-found: error

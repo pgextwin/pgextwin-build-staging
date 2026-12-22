@@ -5,7 +5,7 @@ from pathlib import Path
 SHA=re.compile(r'[0-9a-f]{64}')
 HEAD=re.compile(r'[0-9a-f]{40}')
 RUN=re.compile(r'[1-9][0-9]{5,14}')
-REF='refs/heads/rehearsal/verify-system-stats-os-api-only-v1'
+REF='refs/heads/rehearsal/verify-system-stats-os-api-only-v2'
 BASE={'schema':'pgextwin.system-stats-windows-host-api-diagnostic/v1','scope':'WINDOWS_OS_API_ONLY',
       'repo':'pgextwin/pgextwin-build-staging','repoId':'1504524330','attempt':1,'arch':'x64',
       'taskRemoved':True,'scratchRemoved':True,'productAcceptance':False,'extensionLoaded':False,'noOtherProcessMonitoring':True}

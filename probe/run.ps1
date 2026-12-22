@@ -5,7 +5,7 @@ function Hash-Exact([string]$Path){return (Get-FileHash -LiteralPath $Path -Algo
 $runId=$env:GITHUB_RUN_ID
 if($runId -cnotmatch '^[1-9][0-9]{5,14}$' -or
    $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or
-   $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-os-api-only-v1'){throw 'DENIED: runner context'}
+   $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-os-api-only-v2'){throw 'DENIED: runner context'}
 $task='pgextwin-osapi-'+$runId+'-'+[Guid]::NewGuid().ToString('N')
 $base=Join-Path $env:ProgramData $task
 $build=Join-Path $env:RUNNER_TEMP ($task+'-build')
@@ -20,19 +20,35 @@ if((Test-Path -LiteralPath $base) -or (Test-Path -LiteralPath $build) -or (Test-
 try {
   [void](New-Item -ItemType Directory -Path $build); $createdBuild=$true
   $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-  $vs=@(& $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
-  if($LASTEXITCODE -ne 0 -or $vs.Count -ne 1 -or !(Test-Path -LiteralPath $vs[0] -PathType Container)){throw 'DENIED: VS2022 x64 toolchain not unique'}
+  $vs=@(& $vswhere -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+  if($LASTEXITCODE -ne 0 -or $vs.Count -ne 1 -or !(Test-Path -LiteralPath $vs[0] -PathType Container)){throw 'DENIED: VS2026 x64 toolchain not unique'}
   $vsTool=(Get-Content -Raw -LiteralPath (Join-Path $vs[0] 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt')).Trim()
   if($vsTool -cnotmatch '^14[.][0-9]+[.][0-9]+$'){throw 'DENIED: compiler path'}
   $clPath=Join-Path $vs[0] "VC\Tools\MSVC\$vsTool\bin\Hostx64\x64\cl.exe"
   $dumpbin=Join-Path $vs[0] "VC\Tools\MSVC\$vsTool\bin\Hostx64\x64\dumpbin.exe"
   $compilerDigest=Hash-Exact $clPath
   $cmake=(Get-Command cmake.exe -CommandType Application).Source
-  & $cmake -S $PSScriptRoot -B $build -G 'Visual Studio 17 2022' -A x64 -T "host=x64,version=$vsTool" "-DCMAKE_GENERATOR_INSTANCE=$($vs[0])"
+  $versionOutput=@(& $cmake --version)
+  if($LASTEXITCODE -ne 0 -or $versionOutput.Count -lt 1 -or
+     $versionOutput[0] -cnotmatch '^cmake version ([0-9]+[.][0-9]+[.][0-9]+)'){
+    throw 'DENIED: invalid local CMake version'
+  }
+  if([version]$Matches[1] -lt [version]'4.2.0'){throw 'DENIED: VS2026 generator needs CMake 4.2 or newer'}
+  & $cmake -S $PSScriptRoot -B $build -G 'Visual Studio 18 2026' -A x64 -T 'v145,host=x64' "-DCMAKE_GENERATOR_INSTANCE=$($vs[0])"
   if($LASTEXITCODE -ne 0){throw 'DENIED: configure failed'}
   $cached=Get-Content -Raw -LiteralPath (Join-Path $build 'CMakeCache.txt')
   $generated=Get-Content -Raw -LiteralPath (Join-Path $build 'host_api_probe.vcxproj')
-  if($cached -notmatch '(?m)^CMAKE_GENERATOR_PLATFORM:INTERNAL=x64\s*$' -or $generated -notmatch '<PlatformToolset>v143</PlatformToolset>'){throw 'DENIED: build tool target not verified'}
+  if($cached -notmatch '(?m)^CMAKE_GENERATOR_PLATFORM:INTERNAL=x64\s*$' -or $generated -notmatch '<PlatformToolset>v145</PlatformToolset>'){throw 'DENIED: build tool target not verified'}
+  $compilerMetadata=@(Get-ChildItem -LiteralPath (Join-Path $build 'CMakeFiles') -Filter CMakeCCompiler.cmake -File -Recurse)
+  if($compilerMetadata.Count -ne 1){throw 'DENIED: configured C compiler file not unique'}
+  $selected=Get-Content -Raw -LiteralPath $compilerMetadata[0].FullName
+  if($selected -notmatch '(?m)^set\(CMAKE_C_COMPILER "([^"]+)"\)\s*$'){
+    throw 'DENIED: configured C compiler path not present'
+  }
+  $selectedCl=[IO.Path]::GetFullPath($Matches[1].Replace('/','\'))
+  if($selectedCl -ine [IO.Path]::GetFullPath($clPath) -or (Hash-Exact $selectedCl) -cne $compilerDigest){
+    throw 'DENIED: configured compiler differs from selected Visual Studio x64'
+  }
   & $cmake --build $build --config Release --target host_api_probe
   if($LASTEXITCODE -ne 0){throw 'DENIED: MSVC compile/link failed'}
   $exe=Join-Path $build 'Release\host_api_probe.exe'
