@@ -130,6 +130,28 @@ $pomAfter=Get-PlJavaPomRawSHA -Path $pom -Phase patched -Expected '5e889d2848394
 if((sha "$baseDir/COPYRIGHT") -cne $p.source.copyrightSHA256){throw 'upstream notice changed'}
 $receipt.nativePomRawSHA=$pomBefore;$receipt.nativePomC11SHA=$pomAfter
 $receipt.compilerMode='/std:c11, C only, native PL/Java MSVC compile rule';$receipt.sourceChanges=@('pljava-so/pom.xml')
+# V5, PG19 only. Preserve the POM, SDK and notice gates; touch only the pinned PL/Java source files.
+$compatPinPath=Join-Path $ROOT 'pg19-type-api-inputs.json'
+if((sha $compatPinPath) -cne '4982a9b9f7d59222061880e5d0288460456075f6a761f820f04cbc5e75ed9e05'){throw 'PG19 source manifest SHA mismatch'}
+$compat=Get-Content -LiteralPath $compatPinPath -Raw | ConvertFrom-Json
+$compatPatch=Join-Path $ROOT 'pljava-pg19-type-api.patch'
+if($compat.sourceCommit -cne $p.source.commit -or $compat.files.Count -ne 11 -or (sha $compatPatch) -cne $compat.patchSHA256){throw 'PG19 source patch provenance mismatch'}
+foreach($entry in $compat.files){
+ $f=Join-Path $baseDir $entry.path
+ $actual=sha $f
+ if($actual -cne $entry.pre){throw "PG19 source preimage mismatch: $($entry.path) actual=$actual expected=$($entry.pre)"}
+}
+git -c core.autocrlf=false -c core.eol=lf apply --no-index --check --whitespace=error-all "$compatPatch";chk 'check PG19 API patch'
+git -c core.autocrlf=false -c core.eol=lf apply --no-index --whitespace=error-all "$compatPatch";chk 'apply PG19 API patch'
+foreach($entry in $compat.files){
+ $actual=sha (Join-Path $baseDir $entry.path)
+ if($actual -cne $entry.post){throw "PG19 source postimage mismatch: $($entry.path) actual=$actual expected=$($entry.post)"}
+}
+if((sha $pom) -cne $pomAfter -or (sha "$baseDir/COPYRIGHT") -cne $p.source.copyrightSHA256){throw 'protected native POM or notice changed'}
+$receipt.sourceChanges+=@($compat.files|ForEach-Object {$_.path})
+$receipt.pg19SourcePatchSHA256=$compat.patchSHA256
+$receipt.pg19MatchedSourceFiles=$compat.files.Count
+Write-Host "PG19_SOURCE_API_EXACT_OK pre=11 post=11 patch=$($compat.patchSHA256)"
 mbuild 'native-link' @('-pl','pljava-so','package')
 if(!(Select-String -LiteralPath "$D/native-link.log" -Pattern 'Using compiling/linking rules for Windows MSVC' -SimpleMatch -Quiet)){throw 'upstream did not select MSVC'}
 if(Test-Path -LiteralPath 'pljava-packaging/target'){throw 'unexpected installer packaging'}

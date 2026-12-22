@@ -1,0 +1,208 @@
+diff --git a/pljava-so/src/main/c/type/Array.c b/pljava-so/src/main/c/type/Array.c
+index b2e6544..c2ca3a2 100644
+--- a/pljava-so/src/main/c/type/Array.c
++++ b/pljava-so/src/main/c/type/Array.c
+@@ -14,17 +14,17 @@
+ #include "pljava/type/Array.h"
+ #include "pljava/Invocation.h"
+ 
+-void arraySetNull(bits8* bitmap, int offset, bool flag)
++void arraySetNull(uint8* bitmap, int offset, bool flag)
+ {
+ 	if(bitmap != 0)
+ 	{
+ 		int bitmask = 1 << (offset % 8);	
+ 		bitmap += offset / 8;
+-		*bitmap = (bits8)(flag? *bitmap & ~bitmask : *bitmap | bitmask);
++		*bitmap = (uint8)(flag? *bitmap & ~bitmask : *bitmap | bitmask);
+ 	}
+ }
+ 
+-bool arrayIsNull(const bits8* bitmap, int offset)
++bool arrayIsNull(const uint8* bitmap, int offset)
+ {
+ 	return bitmap == 0 ? false : !(bitmap[offset / 8] & (1 << (offset % 8)));
+ }
+@@ -47,7 +47,7 @@ ArrayType* createArrayType(jsize nElems, size_t elemSize, Oid elemType, bool wit
+ 		nBytes += ARR_OVERHEAD_NONULLS(1);
+ 	}
+ 	v = (ArrayType*)palloc0(nBytes);
+-	AssertVariableIsOfType(v->dataoffset, int32);
++	PLJAVA_ASSERT_VAR_STMT(v->dataoffset, int32);
+ 	v->dataoffset = (int32)dataoffset;
+ 	MemoryContextSwitchTo(currCtx);
+ 
+@@ -71,7 +71,7 @@ static jvalue _Array_coerceDatum(Type self, Datum arg)
+ 	jsize nElems = (jsize)ArrayGetNItems(ARR_NDIM(v), ARR_DIMS(v));
+ 	jobjectArray objArray = JNI_newObjectArray(nElems, Type_getJavaClass(elemType), 0);
+ 	const char* values = ARR_DATA_PTR(v);
+-	bits8* nullBitMap = ARR_NULLBITMAP(v);
++	uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 
+ 	for(idx = 0; idx < nElems; ++idx)
+ 	{
+diff --git a/pljava-so/src/main/c/type/Boolean.c b/pljava-so/src/main/c/type/Boolean.c
+index fc93ac1..d8ab63d 100644
+--- a/pljava-so/src/main/c/type/Boolean.c
++++ b/pljava-so/src/main/c/type/Boolean.c
+@@ -47,7 +47,7 @@ static jvalue _booleanArray_coerceDatum(Type self, Datum arg)
+ 	{
+ 		jsize idx;
+ 		jboolean isCopy = JNI_FALSE;
+-		bits8* nullBitMap = ARR_NULLBITMAP(v);
++		uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 		jboolean* values = (jboolean*)ARR_DATA_PTR(v);
+ 		jboolean* elems  = JNI_getBooleanArrayElements(booleanArray, &isCopy);
+ 		for(idx = 0; idx < nElems; ++idx)
+diff --git a/pljava-so/src/main/c/type/Byte.c b/pljava-so/src/main/c/type/Byte.c
+index ec8fb21..7722b31 100644
+--- a/pljava-so/src/main/c/type/Byte.c
++++ b/pljava-so/src/main/c/type/Byte.c
+@@ -51,7 +51,7 @@ static jvalue _byteArray_coerceDatum(Type self, Datum arg)
+ 	{
+ 		jsize idx;
+ 		jboolean isCopy = JNI_FALSE;
+-		bits8* nullBitMap = ARR_NULLBITMAP(v);
++		uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 		jbyte* values = (jbyte*)ARR_DATA_PTR(v);
+ 		jbyte* elems  = JNI_getByteArrayElements(byteArray, &isCopy);
+ 		for(idx = 0; idx < nElems; ++idx)
+diff --git a/pljava-so/src/main/c/type/Double.c b/pljava-so/src/main/c/type/Double.c
+index 241ba15..5a91a58 100644
+--- a/pljava-so/src/main/c/type/Double.c
++++ b/pljava-so/src/main/c/type/Double.c
+@@ -54,7 +54,7 @@ static jvalue _doubleArray_coerceDatum(Type self, Datum arg)
+ 	{
+ 		jsize idx;
+ 		jboolean isCopy = JNI_FALSE;
+-		bits8* nullBitMap = ARR_NULLBITMAP(v);
++		uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 		jdouble* values = (jdouble*)ARR_DATA_PTR(v);
+ 		jdouble* elems  = JNI_getDoubleArrayElements(doubleArray, &isCopy);
+ 		for(idx = 0; idx < nElems; ++idx)
+diff --git a/pljava-so/src/main/c/type/Float.c b/pljava-so/src/main/c/type/Float.c
+index f853097..401d2b3 100644
+--- a/pljava-so/src/main/c/type/Float.c
++++ b/pljava-so/src/main/c/type/Float.c
+@@ -54,7 +54,7 @@ static jvalue _floatArray_coerceDatum(Type self, Datum arg)
+ 	{
+ 		jsize idx;
+ 		jboolean isCopy = JNI_FALSE;
+-		bits8* nullBitMap = ARR_NULLBITMAP(v);
++		uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 		jfloat* values = (jfloat*)ARR_DATA_PTR(v);
+ 		jfloat* elems  = JNI_getFloatArrayElements(floatArray, &isCopy);
+ 		for(idx = 0; idx < nElems; ++idx)
+diff --git a/pljava-so/src/main/c/type/Integer.c b/pljava-so/src/main/c/type/Integer.c
+index fde680b..d3339af 100644
+--- a/pljava-so/src/main/c/type/Integer.c
++++ b/pljava-so/src/main/c/type/Integer.c
+@@ -47,7 +47,7 @@ static jvalue _intArray_coerceDatum(Type self, Datum arg)
+ 	{
+ 		jsize idx;
+ 		jboolean isCopy = JNI_FALSE;
+-		bits8* nullBitMap = ARR_NULLBITMAP(v);
++		uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 		jint* values = (jint*)ARR_DATA_PTR(v);
+ 		jint* elems  = JNI_getIntArrayElements(intArray, &isCopy);
+ 		for(idx = 0; idx < nElems; ++idx)
+diff --git a/pljava-so/src/main/c/type/Long.c b/pljava-so/src/main/c/type/Long.c
+index 45c9ef3..54863e7 100644
+--- a/pljava-so/src/main/c/type/Long.c
++++ b/pljava-so/src/main/c/type/Long.c
+@@ -54,7 +54,7 @@ static jvalue _longArray_coerceDatum(Type self, Datum arg)
+ 	{
+ 		jsize idx;
+ 		jboolean isCopy = JNI_FALSE;
+-		bits8* nullBitMap = ARR_NULLBITMAP(v);
++		uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 		jlong* values = (jlong*)ARR_DATA_PTR(v);
+ 		jlong* elems  = JNI_getLongArrayElements(longArray, &isCopy);
+ 		for(idx = 0; idx < nElems; ++idx)
+diff --git a/pljava-so/src/main/c/type/Short.c b/pljava-so/src/main/c/type/Short.c
+index 88a6d9a..835569a 100644
+--- a/pljava-so/src/main/c/type/Short.c
++++ b/pljava-so/src/main/c/type/Short.c
+@@ -47,7 +47,7 @@ static jvalue _shortArray_coerceDatum(Type self, Datum arg)
+ 	{
+ 		jsize idx;
+ 		jboolean isCopy = JNI_FALSE;
+-		bits8* nullBitMap = ARR_NULLBITMAP(v);
++		uint8* nullBitMap = ARR_NULLBITMAP(v);
+ 		jshort* values = (jshort*)ARR_DATA_PTR(v);
+ 		jshort* elems  = JNI_getShortArrayElements(shortArray, &isCopy);
+ 		for(idx = 0; idx < nElems; ++idx)
+diff --git a/pljava-so/src/main/c/type/Type.c b/pljava-so/src/main/c/type/Type.c
+index d3dcc50..b8dc16d 100644
+--- a/pljava-so/src/main/c/type/Type.c
++++ b/pljava-so/src/main/c/type/Type.c
+@@ -16,6 +16,12 @@
+ #include <parser/parse_coerce.h>
+ #include <utils/builtins.h>
+ #include <utils/typcache.h>
++#if PG_VERSION_NUM >= 190000
++/* Only the boolean presence result is consumed; no volatility output. */
++#define PLJAVA_DOMAIN_HAS_CONSTRAINTS(oid) DomainHasConstraints((oid), NULL)
++#else
++#define PLJAVA_DOMAIN_HAS_CONSTRAINTS(oid) DomainHasConstraints(oid)
++#endif
+ #include <utils/lsyscache.h>
+ 
+ #include "pljava/type/String_priv.h"
+@@ -244,7 +250,7 @@ static Type _getCoerce(Type self, Type other, Oid fromOid, Oid toOid,
+ 		 * Binary compatible type. No need for a special coercer.
+ 		 * Unless ... it's a domain ....
+ 		 */
+-		if ( ! IsBinaryCoercible(fromOid, toOid) && DomainHasConstraints(toOid))
++		if ( ! IsBinaryCoercible(fromOid, toOid) && PLJAVA_DOMAIN_HAS_CONSTRAINTS(toOid))
+ 			elog(WARNING, "disregarding domain constraints of (regtype) %d",
+ 				 toOid);
+ 		return self;
+diff --git a/pljava-so/src/main/include/pljava/pljava.h b/pljava-so/src/main/include/pljava/pljava.h
+index 9a95a0b..7740a0a 100644
+--- a/pljava-so/src/main/include/pljava/pljava.h
++++ b/pljava-so/src/main/include/pljava/pljava.h
+@@ -43,9 +43,19 @@ extern int vsnprintf(char* buf, size_t count, const char* format, va_list arg);
+  * AssertVariableIsOfType appeared in PG9.3. Can test for the macro directly.
+  * Likewise for StaticAssertStmt.
+  */
++#if PG_VERSION_NUM >= 190000
++#if !defined(StaticAssertVariableIsOfTypeMacro) || !defined(StaticAssertVariableIsOfType)
++#error PG19 compile-time type checks are required
++#endif
++#define PLJAVA_ASSERT_VAR_EXPR(v,t) StaticAssertVariableIsOfTypeMacro(v,t)
++#define PLJAVA_ASSERT_VAR_STMT(v,t) StaticAssertVariableIsOfType(v,t)
++#else
+ #ifndef AssertVariableIsOfType
+ #define AssertVariableIsOfType(varname, typename)
+ #endif
++#define PLJAVA_ASSERT_VAR_EXPR(v,t) AssertVariableIsOfTypeMacro(v,t)
++#define PLJAVA_ASSERT_VAR_STMT(v,t) AssertVariableIsOfType(v,t)
++#endif
+ 
+ #ifndef StaticAssertStmt
+ #define StaticAssertStmt(condition, errmessage)
+@@ -159,7 +169,7 @@ PointerGetJLong(const void *X)
+ }
+ 
+ #define JLongGet(T, X) \
+-	(AssertVariableIsOfTypeMacro(X, jlong), (T)(uintptr_t)(X))
++	(PLJAVA_ASSERT_VAR_EXPR(X, jlong), (T)(uintptr_t)(X))
+ 
+ struct Invocation_;
+ typedef struct Invocation_ Invocation;
+diff --git a/pljava-so/src/main/include/pljava/type/Array.h b/pljava-so/src/main/include/pljava/type/Array.h
+index a907920..344fc26 100644
+--- a/pljava-so/src/main/include/pljava/type/Array.h
++++ b/pljava-so/src/main/include/pljava/type/Array.h
+@@ -23,8 +23,8 @@ extern "C" {
+  ***********************************************************************/
+ 
+ extern ArrayType* createArrayType(jsize nElems, size_t elemSize, Oid elemType, bool withNulls);
+-extern void arraySetNull(bits8* bitmap, int offset, bool flag);
+-extern bool arrayIsNull(const bits8* bitmap, int offset);
++extern void arraySetNull(uint8* bitmap, int offset, bool flag);
++extern bool arrayIsNull(const uint8* bitmap, int offset);
+ 
+ extern Type Array_fromOid(Oid typeId, Type elementType);
+ extern Type Array_fromOid2(Oid typeId, Type elementType, DatumCoercer coerceDatum, ObjectCoercer coerceObject);
