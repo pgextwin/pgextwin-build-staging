@@ -50,8 +50,12 @@ $maps=@{};foreach($phase in @('online','offline')){
  $receipt["extractedNotice_$phase"]=$esha
  $a=@('-B','-ntp','-C','-X','-s',"$ROOT\settings-public-central-only.xml",'-gs',"$ROOT\settings-empty.xml","-Dmaven.repo.local=$D\deps",'-Dproject.build.outputTimestamp=2025-09-29T00:00:00Z')
  if($phase -eq 'offline'){$a+=@('-o')};$a+=@('-pl','pljava','-am','clean','verify')
- & $mvn @a *> "$D\$phase.log"; chk "Maven $phase"
- if(!(Select-String "$D\$phase.log" -Quiet -SimpleMatch '--release 9') -or !(Select-String "$D\$phase.log" -Quiet -SimpleMatch 'BUILD SUCCESS')){throw 'missing release 9/build success'}
+ $phaseLog=Join-Path -Path $D -ChildPath "$phase.log"
+ & $mvn @a *> $phaseLog; chk "Maven $phase"
+ # Never pass either the file or the compiler marker positionally.
+ $hasRelease9=Select-String -LiteralPath $phaseLog -Pattern '(?<!\S)--release[ \t]+9(?=\s|$)' -CaseSensitive -Quiet -ErrorAction Stop
+ $hasBuildSuccess=Select-String -LiteralPath $phaseLog -Pattern '^\s*(?:\[INFO\]\s+)?BUILD SUCCESS\s*$' -CaseSensitive -Quiet -ErrorAction Stop
+ if(!$hasRelease9 -or !$hasBuildSuccess){throw "Maven ${phase}: release9=$hasRelease9 buildSuccess=$hasBuildSuccess"}
  if((Test-Path 'pljava-so/target') -or (Test-Path 'pljava-packaging/target')){throw 'out-of-scope module built'}
  $jar1=sha 'pljava-api/target/pljava-api-1.6.10.jar';$jar2=sha 'pljava/target/pljava-1.6.10.jar'
  $headers=@(Get-ChildItem 'pljava/target/javah-include' -Recurse -File -Filter '*.h' |Sort-Object FullName)
