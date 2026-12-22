@@ -15,11 +15,39 @@ git init --quiet src;chk git
 git -C src fetch --quiet --no-tags --depth=1 $p.source.url $p.source.commit;chk fetch
 if((& git -C src rev-parse 'FETCH_HEAD^{tree}').Trim() -ne $p.source.tree){throw 'source tree mismatch'}
 if((& git -C src rev-parse FETCH_HEAD).Trim() -ne $p.source.commit){throw 'source commit mismatch'}
-git -C src archive --format=zip --output "$D\src.zip" FETCH_HEAD;chk archive
+$blob=(& git -C src rev-parse 'FETCH_HEAD:COPYRIGHT').Trim(); chk 'notice blob id'
+if($blob -cne $p.source.copyrightGitBlob){throw "unexpected notice blob $blob"}
+# CRC, text conversion and shell encoding are separate: copy the raw git object as bytes.
+$start=[Diagnostics.ProcessStartInfo]::new()
+$start.FileName=(Get-Command git.exe).Source
+foreach($arg in @('-C',"$D\src",'cat-file','blob',$blob)){[void]$start.ArgumentList.Add($arg)}
+$start.UseShellExecute=$false;$start.RedirectStandardOutput=$true
+$proc=[Diagnostics.Process]::Start($start)
+try {
+ $raw=[IO.File]::Open("$D\COPYRIGHT.blob",[IO.FileMode]::CreateNew)
+ try{$proc.StandardOutput.BaseStream.CopyTo($raw)}finally{$raw.Dispose()}
+ $proc.WaitForExit(); if($proc.ExitCode -ne 0){throw 'git cat-file failed'}
+} finally {$proc.Dispose()}
+$rawsha=sha "$D\COPYRIGHT.blob"
+if($rawsha -cne $p.source.copyrightSHA256 -or (Get-Item "$D\COPYRIGHT.blob").Length -ne $p.source.copyrightBytes){throw "wrong canonical COPYRIGHT: blob=$blob sha=$rawsha"}
+# The archived view must match the same bytes before extraction. Never accept a second hash or rewrite the notice.
+git -c core.autocrlf=false -c core.eol=lf -C src archive --format=zip --output "$D\src.zip" FETCH_HEAD;chk archive
+$z=[IO.Compression.ZipFile]::OpenRead("$D\src.zip")
+try {
+ $noticeEntries=@($z.Entries|Where-Object FullName -ceq 'COPYRIGHT')
+ if($noticeEntries.Count -ne 1 -or $noticeEntries[0].Length -ne $p.source.copyrightBytes){throw "archive notice length/count mismatch: blob=$blob count=$($noticeEntries.Count)"}
+ $stream=$noticeEntries[0].Open()
+ try{$ash=(Get-FileHash -Algorithm SHA256 -InputStream $stream).Hash.ToLowerInvariant()}finally{$stream.Dispose()}
+ if($ash -cne $rawsha){throw "archive notice mismatch: raw=$rawsha extracted-stream=$ash"}
+} finally {$z.Dispose()}
+Write-Host "NOTICE_EXACT_OK blob=$blob length=$($p.source.copyrightBytes) sha256=$rawsha"
+$receipt.noticeGitBlob=$blob;$receipt.noticeRawSHA=$rawsha;$receipt.noticeArchiveSHA=$ash
 $maps=@{};foreach($phase in @('online','offline')){
  Expand-Archive "$D\src.zip" -DestinationPath "$D\$phase"
  Set-Location "$D\$phase"
- if((sha COPYRIGHT) -ne $p.source.copyrightSHA256){throw 'notice mismatch'}
+ $esha=sha COPYRIGHT
+ if($esha -cne $p.source.copyrightSHA256){throw "notice mismatch in $phase : blob=$blob raw=$rawsha archive=$ash extracted=$esha"}
+ $receipt["extractedNotice_$phase"]=$esha
  $a=@('-B','-ntp','-C','-X','-s',"$ROOT\settings-public-central-only.xml",'-gs',"$ROOT\settings-empty.xml","-Dmaven.repo.local=$D\deps",'-Dproject.build.outputTimestamp=2025-09-29T00:00:00Z')
  if($phase -eq 'offline'){$a+=@('-o')};$a+=@('-pl','pljava','-am','clean','verify')
  & $mvn @a *> "$D\$phase.log"; chk "Maven $phase"
