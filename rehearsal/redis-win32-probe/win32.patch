@@ -1,0 +1,108 @@
+diff --git a/redis_fdw.c b/redis_fdw.c
+index 6626f43..6999077 100644
+--- a/redis_fdw.c
++++ b/redis_fdw.c
+@@ -28,9 +28,9 @@
+ 
+ #include <ctype.h>
+ #include <stdio.h>
+-#include <poll.h>
+-#include <sys/stat.h>
+-#include <unistd.h>
++#include <errno.h>
++
++#include "redis_socket_idle.h"
+ 
+ 
+ #include "funcapi.h"
+@@ -861,27 +861,13 @@ redis_build_cache_key(RedisConnCacheKey *key, redisTableOptions *options)
+ static bool
+ redis_validate_connection(redisContext *context)
+ {
+-	struct pollfd pfd;
+-	int			rc;
+-
+-	if (!context || context->err || context->fd < 0)
++	if (!context || context->err)
+ 		return false;
+ 
+ 	if (context->reader && context->reader->len > context->reader->pos)
+ 		return false;
+ 
+-	pfd.fd = context->fd;
+-	pfd.events = POLLIN;
+-	pfd.revents = 0;
+-
+-	do
+-		rc = poll(&pfd, 1, 0);
+-	while (rc < 0 && errno == EINTR);
+-
+-	if (rc < 0)
+-		return false;
+-
+-	return (pfd.revents & (POLLIN | POLLERR | POLLHUP | POLLNVAL)) == 0;
++	return redis_fdw_socket_idle(context->fd);
+ }
+ 
+ /*
+diff --git a/redis_socket_idle.h b/redis_socket_idle.h
+new file mode 100644
+index 0000000..3174a13
+--- /dev/null
++++ b/redis_socket_idle.h
+@@ -0,0 +1,55 @@
++/* Cache reuse test for a connected hiredis socket. */
++#ifndef REDIS_FDW_SOCKET_IDLE_H
++#define REDIS_FDW_SOCKET_IDLE_H
++
++#include <errno.h>
++#ifdef _WIN32
++#include <winsock2.h>
++#else
++#include <poll.h>
++#endif
++
++static inline bool
++redis_fdw_socket_idle(redisFD fd)
++{
++#ifdef _WIN32
++	WSAPOLLFD	pfd;
++	int			rc;
++
++	/* redisFD is an unsigned SOCKET-sized value on Windows. */
++	if (fd == REDIS_INVALID_FD)
++		return false;
++
++	pfd.fd = fd;
++	pfd.events = POLLRDNORM;
++	pfd.revents = 0;
++
++	do
++		rc = WSAPoll(&pfd, 1, 0);
++	while (rc == SOCKET_ERROR && WSAGetLastError() == WSAEINTR);
++
++	/* A read, disconnect, or provider error means the socket is not idle. */
++	return rc == 0 && pfd.revents == 0;
++#else
++	struct pollfd pfd;
++	int			rc;
++
++	if (fd < 0)
++		return false;
++
++	pfd.fd = fd;
++	pfd.events = POLLIN;
++	pfd.revents = 0;
++
++	do
++		rc = poll(&pfd, 1, 0);
++	while (rc < 0 && errno == EINTR);
++
++	if (rc < 0)
++		return false;
++
++	return (pfd.revents & (POLLIN | POLLERR | POLLHUP | POLLNVAL)) == 0;
++#endif
++}
++
++#endif							/* REDIS_FDW_SOCKET_IDLE_H */
