@@ -1,52 +1,55 @@
-name: PL/Java 1.6.10 PG19 isolated local SQL + loaded JVM
+name: PLJava 1.6.10 PG18.7 standalone SDK ABI diagnosis (not PLJava SQL)
+'on':
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: 'exact lane: pljava-pg18-sdk-abi'
+        type: string
+        required: true
+      expected_commit:
+        description: 'exact 40-character candidate commit'
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 28
+    env:
+      PLJ_PIN: ${{ inputs.expected_commit }}
+      PLJ_EXTENSION: ${{ inputs.extension }}
+      PLJ_REPO_ID: ${{ github.repository_id }}
+      PLJ_VISIBILITY: ${{ github.event.repository.private }}
     steps:
-    - name: Read back immutable dispatch context before checkout
-      shell: pwsh
-      env:
-        PIN: ${{ inputs.expected_commit }}
-        LANE: ${{ inputs.extension }}
-        VIS_PRIVATE: ${{ github.event.repository.private }}
-        REPO_ID: ${{ github.repository_id }}
-      run: '$ErrorActionPreference=''Stop''
-
-        if($env:GITHUB_EVENT_NAME -cne ''workflow_dispatch'' -or $env:GITHUB_REPOSITORY -cne ''pgextwin/pgextwin-build-staging'' -or $env:REPO_ID
-        -ne ''1504524330'' -or $env:VIS_PRIVATE -ine ''false'' -or $env:GITHUB_RUN_ATTEMPT -ne ''1'' -or $env:GITHUB_REF -cne ''refs/heads/rehearsal/verify-pljava-1610-pg19-sql-localservice-v3''
-        -or $env:LANE -cne ''pljava-sql-runtime'' -or $env:PIN -cnotmatch ''^[0-9a-f]{40}$'' -or $env:PIN -cne $env:GITHUB_SHA){throw ''scope, repository
-        or pin mismatch''}
-
-        '
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      with:
-        persist-credentials: false
-        fetch-depth: 1
-    - name: Run fixed public-safe scope
-      shell: pwsh
-      run: '& "$env:GITHUB_WORKSPACE/ci/check.ps1"'
-    - name: Execute immutable PLJava build bytes under disposable LocalService PostgreSQL
-      shell: pwsh
-      run: '& "$env:GITHUB_WORKSPACE/ci/runtime/runtime.ps1"'
-    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-      with:
-        name: verify-pljava-pg19-sql-runtime-v3-a1
-        path: |
-          ci-receipt/readback.json
-          ci-receipt/sql-readback.json
-        if-no-files-found: error
-        retention-days: 1
-'on':
-  workflow_dispatch:
-    inputs:
-      extension:
-        description: extension
-        required: true
-        type: string
-      expected_commit:
-        description: expected_commit
-        required: true
-        type: string
+      - name: Verify public scope before checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PLJ_REPO_ID -cne '1504524330' -or $env:PLJ_VISIBILITY -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pljava-1610-pg18-sdk-abi-v1' -or $env:PLJ_EXTENSION -cne 'pljava-pg18-sdk-abi' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:PLJ_PIN -cnotmatch '^[a-f0-9]{40}$' -or $env:PLJ_PIN -cne $env:GITHUB_SHA) {throw 'scope or SHA mismatch'}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Check exactly one vendor SDK and link disposable diagnostic, no DB
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs=(& $vswhere -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+          if ($LASTEXITCODE -ne 0 -or !($vs -is [string]) -or !(Test-Path -LiteralPath $vs -PathType Container)) {throw 'VS2022 x64 not found'}
+          $vc=Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
+          $lines=(& $env:ComSpec /d /c ('call "'+$vc+'" >nul && set'))
+          if ($LASTEXITCODE -ne 0) {throw 'vcvars64 failed'}
+          foreach ($line in $lines) {$i=$line.IndexOf('=');if($i -gt 0){[Environment]::SetEnvironmentVariable($line.Substring(0,$i),$line.Substring($i+1),'Process')}}
+          $env:PLJ_VS=$vs
+          $env:VSLANG='1033'
+          python -B ci/run.py
+          if ($LASTEXITCODE -ne 0) {throw "diagnostic exit=$LASTEXITCODE"}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success()
+        with:
+          name: verify-pljava-pg18-sdk-abi-v1-a1
+          path: ci-receipt/readback.json
+          if-no-files-found: error
+          retention-days: 1
