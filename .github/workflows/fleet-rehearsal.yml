@@ -1,0 +1,73 @@
+name: PG17.12 F12 single isolated pg_failover_slots diagnostic
+'on':
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: exact diagnostic lane (scope14-pg-failover-slots-pg17)
+        type: string
+        required: true
+      expected_commit:
+        description: exact new candidate commit SHA
+        type: string
+        required: true
+      allow_edb_get:
+        description: existing applicable authorization limited to this ref to obtain EDB PG17.12 original temporarily
+        type: boolean
+        default: false
+        required: false
+      allow_prior_artifact:
+        description: existing authorization for this ref to read precisely F12 artifact 17423649915 from this diagnostic
+        type: boolean
+        default: false
+        required: false
+      sdk_preflight:
+        description: fresh applicable Muse standing-scope preflight receipt, bound to the measured PG17 archive/basebackup; no persistent SDK
+        type: string
+        required: true
+        default: DENY
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: scope14-pg-failover-slots-pg17-v1
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    env:
+      F12_LANE: ${{ inputs.extension }}
+      F12_COMMIT: ${{ inputs.expected_commit }}
+      F12_ALLOW_EDB: ${{ inputs.allow_edb_get && 'true' || 'false' }}
+      F12_ALLOW_PRIOR: ${{ inputs.allow_prior_artifact && 'true' || 'false' }}
+      F12_SDK_PREFLIGHT: ${{ inputs.sdk_preflight }}
+      F12_REPO_ID: ${{ github.repository_id }}
+      F12_PRIVATE: ${{ github.event.repository.private }}
+    steps:
+      - name: Establish exact public Windows one-lane scope before any original access
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:F12_LANE -cne 'scope14-pg-failover-slots-pg17' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:F12_REPO_ID -cne '1504524330' -or $env:F12_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/scope14-pg-failover-slots-pg17-v1' -or $env:F12_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:F12_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong run identity'}
+          $s=@($env:F12_SDK_PREFLIGHT.Split(':'))
+          if($env:F12_ALLOW_EDB -cne 'true' -or $env:F12_ALLOW_PRIOR -cne 'true' -or $s.Count -ne 8){throw 'DENIED applicable two-read authority plus measured SDK pins and fresh receipt required'}
+          if($s[0] -cne 'v1' -or $s[1] -cne $env:F12_LANE -or $s[2] -cne $env:GITHUB_SHA -or $s[3] -cnotmatch '^[1-9][0-9]{9}$' -or $s[4] -cnotmatch '^[0-9a-f]{64}$' -or $s[5] -cne 'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08' -or $s[6] -cne '1be78a3a4e963fa5f8a6eabdf830a8b7b608ba938cf2340feeef0ccf7d984c00' -or $s[7] -cne '310904'){throw 'DENIED wrong bound SDK receipt'}
+          $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]$s[3]
+          if($age -lt -60 -or $age -gt 900){throw 'DENIED stale SDK receipt'}
+          "F12_FIRST_CHECK_EPOCH=$([long]$s[3] + $age)" >> $env:GITHUB_ENV
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Owned primary to standby promotion and exact consumer continuation
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./ci/run.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success()
+        with:
+          name: scope14-pg-failover-slots-pg17-v1-a1
+          path: ci-receipt/readback.json
+          if-no-files-found: error
+          retention-days: 1
