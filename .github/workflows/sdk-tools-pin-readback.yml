@@ -1,0 +1,48 @@
+name: sdk-tools-pin-readback
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readback:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Collect EDB SDK tool hashes (evidence only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pins=@(
+            @{pg='16.16-4';sha='0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96'},
+            @{pg='18.7-4';sha='c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'},
+            @{pg='17.12-4';sha='a8cc32b787f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'},
+            @{pg='15.20-4';sha='7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911'},
+            @{pg='19.0-4';sha='f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80'}
+          )
+          $result=@{runner=$env:RUNNER_OS;image=$env:ImageOS;sdks=@();diff=$null}
+          foreach($p in $pins){
+            $url="https://get.enterprisedb.com/postgresql/postgresql-$($p.pg)-windows-x64-binaries.zip"
+            $zip="$env:RUNNER_TEMP\pg-$($p.pg).zip"
+            curl.exe -sSfL --proto '=https' $url -o $zip
+            if($LASTEXITCODE -ne 0){throw "curl failed $($p.pg)"}
+            $actual=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+            if($actual -ne $p.sha){throw "sha mismatch $($p.pg) $actual"}
+            $dest="$env:RUNNER_TEMP\pg-$($p.pg)"
+            Expand-Archive $zip $dest -Force
+            $tools=@{}
+            foreach($rel in @('pgsql\bin\psql.exe','pgsql\bin\pg_restore.exe','pgsql\bin\pg_basebackup.exe','pgsql\lib\pgxs\src\test\regress\pg_regress.exe','pgsql\lib\pgxs\src\test\isolation\pg_isolation_regress.exe')){
+              $f=Join-Path $dest $rel
+              if(Test-Path $f){$tools[$rel]=@{bytes=(Get-Item $f).Length;sha256=(Get-FileHash $f -Algorithm SHA256).Hash.ToLower()}}
+              else{$tools[$rel]=$null}
+            }
+            $result.sdks+=@{pg=$p.pg;zipSha256=$actual;zipBytes=(Get-Item $zip).Length;tools=$tools}
+            Remove-Item $zip -Force; Remove-Item $dest -Recurse -Force
+          }
+          $diff='C:\Program Files\Git\usr\bin\diff.exe'
+          if(Test-Path $diff){$result.diff=@{path=$diff;bytes=(Get-Item $diff).Length;sha256=(Get-FileHash $diff -Algorithm SHA256).Hash.ToLower()}}
+          $result | ConvertTo-Json -Depth 6 | Out-File readback.json -Encoding utf8
+          Get-Content readback.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-tools-readback
+          path: readback.json
