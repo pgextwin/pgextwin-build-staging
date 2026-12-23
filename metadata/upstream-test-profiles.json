@@ -1,0 +1,94 @@
+{
+  "schema": "pgextwin.upstream-test-profiles/v1",
+  "profiles": [
+    {
+      "name": "pguint",
+      "pgMajors": [15,16,17,18,19],
+      "upstreamCommit": "409259655a66ab51a4de76164ff27607b306361a",
+      "harness": "pg-regress",
+      "sourceState": "PENDING_GENERATED_INPUT_AND_TARGET_SDK",
+      "inputDir": "test",
+      "regressOpts": ["--inputdir=test"],
+      "regress": ["init", "hash", "hex", "operators", "misc", "drop"],
+      "scheduleFiles": [],
+      "pgOptions": "-c enable_indexonlyscan=off",
+      "fixedGitBlobs": {"Makefile": "f1918753ce53ad6d7eed10ef71b3a67bb4d9ff6f", "generate.py": "c2053943cc266fb4936929a375d32bf78352bed1", "test/expected/operators.out": "b36f542bdf516c3afce0678cc953e0de9e06891e", "test/expected/operators_1.out": "1e4d350c37682af029f0eb6ea2afa95b4d2b8d", "test/expected/operators_2.out": "08ae742bb21ada01874e2ca136ebf75fcba0ef8d"},
+      "sourceBasis": "https://github.com/petere/pguint/blob/409259655a66ab51a4de76164ff27607b306361a/Makefile#L6-L35",
+      "remaining": "Use the original generator output test/sql/operators.sql for the selected PG, pin its full inputs and reviewed SQL/expected files and SDK. Do not omit operators or infer a pass."
+    },
+    {
+      "name": "ip4r",
+      "pgMajors": [15],
+      "upstreamCommit": "261341b1a4119226d22c2758f38bf63ac9e3a446",
+      "harness": "pg-regress",
+      "sourceState": "PENDING_REVIEWED_ORIGINALS_AND_TARGET_SDK",
+      "inputDir": ".",
+      "regressOpts": [],
+      "regress": ["ip4r", "ip4r-v11"],
+      "scheduleFiles": [],
+      "fixedGitBlobs": {"Makefile": "487cc4cf11bbef2b11688e24b1e9d67c747e9ca3", "sql/ip4r.sql": "65c49ec57fbc9f602a12c3567f5ba44c88335046", "sql/ip4r-v11.sql": "f981ccff2f9a83e4b08cd6d1f25b93c2af08e2a9", "expected/ip4r.out": "7527af3942fad764a600e87fa2542f30544c896a", "expected/ip4r-v11.out": "a553cb7e10f0b113032edfc376b4c42b480fb77d"},
+      "sourceBasis": "https://github.com/RhodiumToad/ip4r/blob/261341b1a4119226d22c2758f38bf63ac9e3a446/Makefile#L26-L35",
+      "remaining": "Only one version-conditional test applies before PG16. SDK/tool and reviewed source receipt not supplied."
+    },
+    {
+      "name": "ip4r",
+      "pgMajors": [16,17,18,19],
+      "upstreamCommit": "261341b1a4119226d22c2758f38bf63ac9e3a446",
+      "harness": "pg-regress",
+      "sourceState": "PENDING_EFFECTIVE_MAKE_ORDER_AND_TARGET_SDK",
+      "expectedCasesNotOrdered": ["ip4r", "ip4r-v11", "ip4r-softerr"],
+      "sourceBasis": "https://github.com/RhodiumToad/ip4r/blob/261341b1a4119226d22c2758f38bf63ac9e3a446/Makefile#L26-L35",
+      "remaining": "Capture REGRESS_BY_VERSION expansion for the PGXS environment; names alone do not establish order."
+    },
+    {
+      "name": "rum",
+      "pgMajors": [15,16,17,18,19],
+      "upstreamCommit": "d66640112d88572d21dc93ff873cafe3b11c9521",
+      "harness": "pg-regress",
+      "sourceState": "PENDING_REVIEWED_SQL_TAP_AND_ISOLATION_FIXTURES",
+      "regress": ["security","rum","rum_validate","rum_hash","ruminv","timestamp","orderby","orderby_hash","altorder","altorder_hash","limits","int2","int4","int8","float4","float8","money","oid","time","timetz","date","interval","macaddr","inet","cidr","text","varchar","char","bytea","bit","varbit","numeric","rum_weight","expr","array"],
+      "tapNotRun": ["t/001_wal.pl","t/002_pglist.pl"],
+      "isolationNotRun": ["predicate-rum","predicate-rum-2"],
+      "sourceBasis": "https://github.com/postgrespro/rum/blob/d66640112d88572d21dc93ff873cafe3b11c9521/Makefile#L24-L34",
+      "remaining": "Cases are upstream declarations, not an execution authorization. Review topology/input/effect and alternatives per harness."
+    },
+    {
+      "name": "pg_tle",
+      "pgMajors": [15,16,17,18,19],
+      "upstreamCommit": "6340fd2ef19a806dc0f2588d6aec10a0a12f7e8b",
+      "harness": "pg-regress",
+      "sourceState": "PENDING_EXISTING_CLUSTER_SETTINGS_AND_CASE_REVIEW",
+      "sourceBasis": "https://github.com/aws/pg_tle/blob/6340fd2ef19a806dc0f2588d6aec10a0a12f7e8b/Makefile#L15-L22",
+      "remaining": "Preserve Make wildcard expansion, explicitly review each case and reproduce authorized regress.conf startup settings; --temp-config does not configure an existing cluster. TAP needs a separate reviewed topology."
+    },
+    {
+      "name": "pg_wait_sampling",
+      "pgMajors": [15,16,17,18,19],
+      "upstreamCommit": "7e3a5fc937393596c0a51c5881dd63d7208408d1",
+      "harness": "pg-regress",
+      "sourceState": "PENDING_EXISTING_CLUSTER_SETTINGS_AND_TARGET_SDK",
+      "regress": ["load","queries"],
+      "sourceBasis": "https://github.com/postgrespro/pg_wait_sampling/blob/7e3a5fc937393596c0a51c5881dd63d7208408d1/Makefile#L9-L11",
+      "remaining": "Read back the original conf.add prerequisites in the owned current cluster; passing would not imply upstream Windows support."
+    },
+    {
+      "name": "http",
+      "pgMajors": [15,16,17,18,19],
+      "upstreamCommit": "ee52345b5929f63a3871685f85974f34b5fa8508",
+      "harness": "pg-regress",
+      "sourceState": "PENDING_EXTERNAL_ENDPOINT_REVIEW",
+      "regress": ["http"],
+      "sourceBasis": "https://github.com/pramsey/pgsql-http/blob/ee52345b5929f63a3871685f85974f34b5fa8508/Makefile#L9-L13",
+      "remaining": "Review case and its endpoint dependencies first; no public endpoint calls. Existing http-loopback-methods-and-headers is only downstream alternative evidence."
+    },
+    {
+      "name": "q3c",
+      "pgMajors": [15,16,17,18,19],
+      "upstreamCommit": "36a237667878cb8e8ece5fe98cc0d703cb056a28",
+      "harness": "alternate-required",
+      "sourceState": "NONSTANDARD_UPSTREAM_HARNESS_NOT_RUN",
+      "sourceBasis": "https://github.com/segasai/q3c/blob/36a237667878cb8e8ece5fe98cc0d703cb056a28/Makefile#L53-L119",
+      "remaining": "Upstream custom gen_data + psql + diff setup uses .expected and shared alternate outputs, not a standard pg_regress schedule. Keep current candidate q3c-spherical-distance-and-wrap and q3c-expression-index-parity separate; review upstream fixture port for additional current cases without old-version tests."
+    }
+  ]
+}
