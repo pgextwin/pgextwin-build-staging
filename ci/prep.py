@@ -53,7 +53,7 @@ def main(base):
     need(detail['packageMemberSHA256AndSizes']['lib/pg_failover_slots.dll']['bytes']==pin['observedDllBytes'],'Muse DLL size mismatch')
     with zipfile.ZipFile(orig) as z:
         need(z.getinfo(pin['spdxName']).file_size==pin['knownSpdxBytes'],'Muse SPDX size mismatch')
-        raw=z.read(pin['packageName'])
+        package_bytes=z.read(pin['packageName'])
     url=sdk['officialURL']; size=sdk['expectedBytes']; dest=base/sdk['fileName']
     need(url=='https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip' and
          (size,sdk['expectedSHA256'])==(386261230,'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'),'SDK origin/size pin drift')
@@ -73,14 +73,14 @@ def main(base):
     for n in sdk['fullRuntimeAtoms']:
         f=base/'pgsql'/n
         need(f.is_file() and not f.is_symlink(),'missing runtime SDK executable '+n)
-        raw=f.read_bytes()
-        observed[n]={'path':str(f),'bytes':len(raw),'sha256':sha(f),'machine':amd64_pe(raw,False)}
+        tool_bytes=f.read_bytes()
+        observed[n]={'path':str(f),'bytes':len(tool_bytes),'sha256':sha(f),'machine':amd64_pe(tool_bytes,False)}
     libpq=base/'pgsql/bin/libpq.dll'
     need(libpq.is_file() and not libpq.is_symlink(),'missing fixed archive libpq.dll')
     libpq_detail={'path':str(libpq),'bytes':libpq.stat().st_size,'sha256':sha(libpq),'machine':amd64_pe(libpq.read_bytes(),True)}
     bbPE=observed['bin/pg_basebackup.exe']['machine']
     need(set(observed)==set(sdk['fullRuntimeAtoms']),'runtime atoms incomplete')
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    with zipfile.ZipFile(io.BytesIO(package_bytes)) as z:
         name='lib/pg_failover_slots.dll';destdll=base/'pgsql'/name
         with destdll.open('xb') as o:o.write(z.read(name))
         need(sha(destdll)==pin['museKnownPhysicalOriginalMemberSHA256'],'installed DLL mismatch')
