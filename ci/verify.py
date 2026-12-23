@@ -32,7 +32,7 @@ def main():
     must((rr['status'],rr['conclusion'],rr['event'],rr['run_attempt'],rr['head_branch'],rr['head_sha'],rr['repository']['id'],rr['repository']['private'])==
          ('completed','success','workflow_dispatch',1,PIN['diagnosticRef'],x.commit,1504524330,False) and len(aa)==1,'unexpected GitHub run or roster')
     raw=x.zip.read_bytes();a=aa[0]
-    must(not a['expired'] and a['name']=='scope14-pg-failover-slots-pg16-v2-a1' and a['size_in_bytes']==len(raw)<=128<<10 and a['digest']=='sha256:'+hashlib.sha256(raw).hexdigest() and a['workflow_run']['id']==rr['id'] and a['workflow_run']['head_sha']==x.commit,'artifact digest mismatch')
+    must(not a['expired'] and a['name']=='scope14-pg-failover-slots-pg16-v3-a1' and a['size_in_bytes']==len(raw)<=128<<10 and a['digest']=='sha256:'+hashlib.sha256(raw).hexdigest() and a['workflow_run']['id']==rr['id'] and a['workflow_run']['head_sha']==x.commit,'artifact digest mismatch')
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         must(z.namelist()==['readback.json'] and z.getinfo('readback.json').file_size<=96<<10 and z.testzip() is None,'unexpected output archive')
         accept(json.loads(z.read('readback.json')),rr['id'],a['id'],x.commit)

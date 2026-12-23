@@ -91,6 +91,30 @@ def snapshot(n):
     p,d,a,f=s.split('|')
     need(p=='pgoutput' and d=='postgres','SLOT_PLUGIN_DB_MISMATCH')
     return a,f
+def sync_observation(s,replay,barrier):
+    # Strict existing predicate in standby_ready remains the only acceptance test.
+    flag='ABSENT' if s is None else ('ACTIVE' if s[0]=='true' else 'INACTIVE' if s[0]=='false' else 'UNKNOWN')
+    def numeric(x):
+        return x if re.fullmatch(r'[0-9A-F]{1,8}/[0-9A-F]{1,8}',str(x)) else 'NA'
+    return (flag,numeric(s[1] if s else None),numeric(replay),numeric(barrier))
+
+def report_sync_timeout(count,first,last,counts):
+    # No raw stderr, paths, DSN or credentials in exported diagnostics. PGDATA still disposed.
+    try:
+        def show_one(node,sql,pattern):
+            try:
+                v=q(node,sql,3)
+                return v if re.fullmatch(pattern,v) else 'NA'
+            except Exception:return 'NA'
+        f='|'.join(first or ('NA',)*4); t='|'.join(last or ('NA',)*4)
+        rec=show_one('primary',"SELECT coalesce(confirmed_flush_lsn::text,'NA')||'|'||coalesce(restart_lsn::text,'NA')||'|'||coalesce(catalog_xmin::text,'NA') FROM pg_replication_slots WHERE slot_name='central14_logical'",r'[0-9A-F/NA|]{5,48}')
+        phys=show_one('primary',"SELECT count(*) FROM pg_stat_replication WHERE application_name='central14_physical' AND state='streaming'",r'[0-9]{1,2}')
+        sl=show_one('standby',"SELECT coalesce(restart_lsn::text,'NA')||'|'||coalesce(catalog_xmin::text,'NA') FROM pg_replication_slots WHERE slot_name='central14_logical'",r'[0-9A-F/NA|]{3,37}')
+        hist='|'.join(str(counts.get(k,0)) for k in ('ABSENT','ACTIVE','INACTIVE','UNKNOWN'))
+        line=f'N={count} FIRST={f} LAST={t} FLAGS={hist} PRIMARY={rec} STREAM={phys} STANDBY={sl}'
+        if re.fullmatch(r'[A-Z0-9=|/ ]{1,350}',line): (W/'sync-observation.txt').write_text(line,encoding='ascii')
+    except Exception:pass # do not replace the original timeout
+
 def main():
     global phase,ENV,PASS,PW
     need(sys.platform=='win32','WINDOWS_ONLY')
@@ -142,11 +166,18 @@ def main():
             s=snapshot('primary')
             return s[1] if s and s[0]=='false' and s[1] else None
         barrier=wait(primary_ack,'PRIMARY_FLUSH_TIMEOUT',26)
+        count=0; first=None; last=None; counts={}
         def standby_ready():
+            nonlocal count,first,last
             s=snapshot('standby')
             replay=q('standby','SELECT pg_last_wal_replay_lsn()')
+            last=sync_observation(s,replay,barrier); count+=1; first=first or last; counts[last[0]]=counts.get(last[0],0)+1
             return (replay,s[1]) if s and s[0]=='false' and s[1] and replay and lsn(replay)>=lsn(barrier) and lsn(s[1])>=lsn(barrier) else None
-        replay,standby_ack=wait(standby_ready,'STANDBY_SYNC_TIMEOUT',52)
+        try:
+            replay,standby_ack=wait(standby_ready,'STANDBY_SYNC_TIMEOUT',52)
+        except RuntimeError as e:
+            if str(e)=='STANDBY_SYNC_TIMEOUT':report_sync_timeout(count,first,last,counts)
+            raise
         phase='STOP_OLD_PRIMARY'
         stop('primary');need(nodes['primary']['normalStop'] and nodes['primary']['pidGone'],'PRIMARY_NOT_FENCED')
         phase='PROMOTE_OWNED_STANDBY'
