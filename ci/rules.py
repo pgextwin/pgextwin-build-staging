@@ -23,7 +23,7 @@ def validate(f,sha):
     need(f['slot']=='central14_logical' and f['slotPlugin']=='pgoutput' and f['slotDatabase']=='postgres' and
          f['standbySlotInactive'] is True and f['slotCarriedWithoutRecreate'] is True and f['noReseed'] is True,'LOGICAL_SLOT')
     b=lsn(f['logicalAcknowledgedCutoverLSN'])
-    need(b>0 and lsn(f['standbyReplayLSN'])>=b and lsn(f['standbySlotConfirmedFlushLSN'])>=b,'SLOT_BARRIER')
+    need(b>0 and lsn(f['standbyReplayLSN'])>=b and lsn(f['standbySlotConfirmedFlushLSN'])>=b and lsn(f['postPromoteInactiveSlotFlushLSNBeforeResume'])>=b,'SLOT_BARRIER')
     need(f['consumerBefore']==row_text(6) and f['consumerAfter']==row_text(9) and f['promotedAfter']==row_text(9),'ROW_SEQUENCE')
     need(f['ownedSubscriptionRemoved'] is True and f['ownedLogicalSlotRemoved'] is True and
          f['productAcceptance'] is False,'CLEANUP_SCOPE')

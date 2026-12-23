@@ -169,7 +169,7 @@ def main():
          'oldPrimaryStoppedBeforePromotion':True,'newPrimaryObserved':True,'oldTimeline':old_t,'newTimeline':new_t,
          'slot':'central14_logical','slotPlugin':'pgoutput','slotDatabase':'postgres','standbySlotInactive':True,
          'slotCarriedWithoutRecreate':True,'noReseed':True,'logicalAcknowledgedCutoverLSN':barrier,'standbyReplayLSN':replay,
-         'standbySlotConfirmedFlushLSN':standby_ack,'consumerBefore':before,'consumerAfter':after,'promotedAfter':newrows,
+         'standbySlotConfirmedFlushLSN':standby_ack,'postPromoteInactiveSlotFlushLSNBeforeResume':carried[1],'consumerBefore':before,'consumerAfter':after,'promotedAfter':newrows,
          'ownedSubscriptionRemoved':True,'ownedLogicalSlotRemoved':True,'productAcceptance':False}
     finally:
         for n in ('consumer','standby','primary'):
