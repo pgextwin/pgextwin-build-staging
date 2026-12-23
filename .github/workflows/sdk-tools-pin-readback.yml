@@ -2,7 +2,7 @@ name: sdk-tools-pin-readback
 on:
   workflow_dispatch:
   push:
-    branches: [rehearsal/sdk-tools-pin-readback-v2]
+    branches: [rehearsal/sdk-tools-pin-readback-v3]
 permissions:
   contents: read
 jobs:
@@ -25,7 +25,7 @@ jobs:
           foreach($p in $pins){
             $url="https://get.enterprisedb.com/postgresql/postgresql-$($p.pg)-windows-x64-binaries.zip"
             $zip="$env:RUNNER_TEMP\pg-$($p.pg).zip"
-            curl.exe -sSfL --proto '=https' $url -o $zip
+            curl.exe -sSfL --retry 5 --retry-all-errors --retry-delay 5 -C - --proto '=https' $url -o $zip
             if($LASTEXITCODE -ne 0){throw "curl failed $($p.pg)"}
             $actual=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
             if($actual -ne $p.sha){throw "sha mismatch $($p.pg) $actual"}
