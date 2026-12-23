@@ -166,10 +166,11 @@ def main():
     phase="LOOPBACK_DB"
     info=json.loads(q("postgres","SELECT json_build_object('n',current_setting('server_version_num'),"
         "'version',current_setting('server_version'),'data',current_setting('data_directory'),"
-        "'collate',current_setting('lc_collate'),'ctype',current_setting('lc_ctype'),"
+        "'collate',d.datcollate,'ctype',d.datctype,"
         "'encoding',current_setting('server_encoding'),'listen',current_setting('listen_addresses'),"
         "'connected',inet_server_addr()::text,'pgStart',extract(epoch FROM pg_postmaster_start_time())::text,"
-        "'moscowTimezone',exists(select 1 from pg_timezone_names where name='Europe/Moscow'))"))
+        "'moscowTimezone',exists(select 1 from pg_timezone_names where name='Europe/Moscow')) "
+        "FROM pg_catalog.pg_database AS d WHERE d.datname = current_database()"))
     need(info["n"]=="160016" and info["version"].split()[0]=="16.16" and Path(info["data"]).resolve()==data
          and info["collate"]==info["ctype"]=="C" and info["encoding"]=="UTF8" and
          info["listen"]==info["connected"]=="127.0.0.1" and info["moscowTimezone"] is True,"SERVER_VERSION_SETTINGS")
@@ -182,7 +183,7 @@ def main():
     need(q(db,"SELECT count(*) FROM pg_extension WHERE extname='pg_variables'")=="0","REGRESSION_DB_NOT_EMPTY")
     phase="V2_RUNNER_PROFILES"
     src=B/"fixtures"; rp=B/"runner-v2.py"; rb=rp.read_bytes()
-    need(hashlib.sha1(b"blob "+str(len(rb)).encode()+b"\0"+rb).hexdigest()==PIN["runnerV2Postimage"],"V2_RUNNER_PIN")
+    need(hashlib.sha1(b"blob "+str(len(rb)).encode()+b"\0"+rb).hexdigest()==PIN["runnerLocaleFixPostimage"],"V2_LOCALE_FIXED_RUNNER_PIN")
     m=runpy.run_path(str(rp)); activate=m["execute"]
     activate.__globals__["run_tool"]=exercised
     manifest_key=sha(B/"pin.json")

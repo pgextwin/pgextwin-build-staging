@@ -166,9 +166,10 @@ def env_and_cluster(receipt, slot, work):
     child["PGPASSFILE"] = str(auth_file)
     query = ("SELECT json_build_object('version', current_setting('server_version'),"
              "'database', current_database(), 'data', current_setting('data_directory'),"
-             "'encoding', current_setting('server_encoding'), 'collate', current_setting('lc_collate'),"
-             "'ctype', current_setting('lc_ctype'), 'peer', inet_server_addr()::text,"
-             "'start',extract(epoch FROM pg_postmaster_start_time())::text)")
+             "'encoding', current_setting('server_encoding'), 'collate', d.datcollate,"
+             "'ctype', d.datctype, 'peer', inet_server_addr()::text,"
+             "'start',extract(epoch FROM pg_postmaster_start_time())::text) "
+             "FROM pg_catalog.pg_database AS d WHERE d.datname = current_database()")
     p = subprocess.run([str(psql),"-X","-w","-qAt","-v","ON_ERROR_STOP=1","-c",query],env=child,
                        cwd=work,stdin=subprocess.DEVNULL,capture_output=True,timeout=15)
     need(p.returncode==0,"disposable cluster readback failed")
