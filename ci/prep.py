@@ -18,7 +18,7 @@ def get_capsule(expected,pin,epoch=None):
          re.fullmatch('[0-9a-f]{40}',z[2]) and re.fullmatch('[1-9][0-9]{9}',z[3]) and -60<=now-int(z[3])<=900 and
          re.fullmatch('[0-9a-f]{64}',z[4]) and z[5]==s['expectedSHA256'] and
          z[6]==s['basebackupPin']['sha256'] and z[7]==str(s['basebackupPin']['bytes']),
-         'fresh individual approvals and exact PG16 basebackup pin required')
+         'fresh individual approvals and exact PG15 basebackup pin required')
     return {'preflightEpoch':int(z[3]),'authorizationSHA256':z[4],'basebackupSHA256':z[6],'basebackupBytes':int(z[7])}
 def gh_api(path,out=None):
     a=['gh','api','--method','GET','-H','X-GitHub-Api-Version: 2022-11-28',path]
@@ -55,27 +55,41 @@ def main(base):
         need(z.getinfo(pin['spdxName']).file_size==pin['knownSpdxBytes'],'Muse SPDX size mismatch')
         raw=z.read(pin['packageName'])
     url=sdk['officialURL']; size=sdk['expectedBytes']; dest=base/sdk['fileName']
-    need(url=='https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip' and
-         (size,sdk['expectedSHA256'])==(378074150,'0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96'),'SDK origin/size pin drift')
+    need(url=='https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip' and
+         (size,sdk['expectedSHA256'])==(376090444,'7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911'),'SDK origin/size pin drift')
     cmd=['curl.exe','-q','--fail','--silent','--show-error','--proto','=https','--connect-timeout','15','--max-time','180',
          '--max-filesize',str(size),'--write-out','%{http_code}|%{url_effective}','-o',str(dest),url]
     log=subprocess.run(cmd,check=True,timeout=185,capture_output=True,text=True)
     need(log.stdout=='200|'+url and dest.stat().st_size==size and sha(dest)==sdk['expectedSHA256'],'exact no-redirect SDK transfer mismatch')
+    policy=sdk['runtimeMemberPolicy']
+    fixed=dict(sdk['oldTrustedRuntimeAtoms']); fixed['bin/pg_basebackup.exe']=sdk['basebackupPin']
+    need(set(policy['pinned'])==set(fixed),'wrong independent pins')
+    names=set(policy['pinned']+policy['derivedFromExactArchive'])
+    atom={}
     with zipfile.ZipFile(dest) as z:
-        for n,m in files(z):
+        entries=list(files(z))
+        for n,m in entries:
+            if n.casefold() in {'pgsql/'+k for k in names}:
+                k=n[6:].lower()
+                body=z.read(m)
+                match={'bytes':len(body),'sha256':hashlib.sha256(body).hexdigest(),'peMachine':amd64_pe(body, k.endswith('.dll'))}
+                if k in fixed:
+                    need((match['bytes'],match['sha256'])==(fixed[k]['bytes'],fixed[k]['sha256']),'SDK known runtime member drift '+k)
+                atom[k]=match
             if n.startswith(('pgsql/bin/','pgsql/share/','pgsql/lib/')):
                 w=base/n;w.parent.mkdir(parents=True,exist_ok=True)
                 with z.open(m) as f,w.open('xb') as o:shutil.copyfileobj(f,o)
-    atom=dict(sdk['oldTrustedRuntimeAtoms']); atom['bin/pg_basebackup.exe']=sdk['basebackupPin']
+    need(set(atom)==names,'SDK runtime member roster mismatch')
     for n,x in atom.items():
-        f=base/'pgsql'/n;need(f.stat().st_size==x['bytes'] and sha(f)==x['sha256'],'SDK executable pin mismatch '+n)
-    bbPE=amd64_pe((base/'pgsql/bin/pg_basebackup.exe').read_bytes(),False)
+        f=base/'pgsql'/n
+        need(f.stat().st_size==x['bytes'] and sha(f)==x['sha256'],'SDK archive-versus-extracted member mismatch '+n)
+    bbPE=atom['bin/pg_basebackup.exe']['peMachine']
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         name='lib/pg_failover_slots.dll';destdll=base/'pgsql'/name
         with destdll.open('xb') as o:o.write(z.read(name))
         need(sha(destdll)==pin['museKnownPhysicalOriginalMemberSHA256'],'installed DLL mismatch')
     detail.update(sdkReadbackCoveredByThisScript=True,sdkArchiveSHA256=sdk['expectedSHA256'],sdkRuntimeBinarySHA256={k:v['sha256'] for k,v in atom.items()},
-                  sdkReceipt=c,sdkToolsEvidence=sdk['sdkToolsReadback'],basebackupPE=bbPE,
+                  sdkRuntimeMemberDetails=atom, sdkRuntimeMemberPolicy=policy, sdkReceipt=c,sdkToolsEvidence=sdk['sdkToolsReadback'],basebackupPE=bbPE,
                   receiptChecksUTC={'first':first,'second':second},windowsRuntimeMeasured=False)
     (base/'staged.json').write_text(json.dumps(detail,indent=2))
 if __name__=='__main__':

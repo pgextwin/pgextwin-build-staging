@@ -1,3 +1,1 @@
-One unsigned PG16.16 disposable diagnostic. The source SDK and F12 bytes may be read only with a separate v2-specific authorization. No redistribution, release or production scope. Review the private
-handoff for independent preflight requirements. It emits one readback JSON
-only, no SDK/binary/SQL dump.
+One unsigned PG15.20 disposable diagnostic; one prior F12 artifact and exact official SDK temporary read require scope-specific permission. No production scope, release, cache or binary upload. See private START-JA.md.

@@ -18,10 +18,13 @@ def validate(f,sha):
     need(all(v['nonElevated'] is True and v['sid']=='S-1-5-19' and v['normalStop'] is True and v['pidGone'] is True
          for v in n.values()) and f['shellNonElevated'] is True,'TOKENS_OR_STOP')
     need(n['primary']['moduleSha']==n['standby']['moduleSha']==sha and n['consumer']['moduleSha'] is None,'DLL_BINDING')
-    need(f['standbyWasInRecovery'] and f['pg16Only'] and f['oldPrimaryStoppedBeforePromotion'] and f['newPrimaryObserved'] and
+    need(f['standbyWasInRecovery'] and f['pg15Only'] and f['oldPrimaryStoppedBeforePromotion'] and f['newPrimaryObserved'] and
          type(f['oldTimeline']) is type(f['newTimeline']) is int and f['newTimeline']>f['oldTimeline']>0,'FAILOVER_FENCING')
     need(f['slot']=='central14_logical' and f['slotPlugin']=='pgoutput' and f['slotDatabase']=='postgres' and
          f['standbySlotInactive'] is True and f['slotCarriedWithoutRecreate'] is True and f['noReseed'] is True,'LOGICAL_SLOT')
+    need(all(v['localeEncoding']=='C|C|UTF8' for v in n.values()),'LOCALE_ENCODING')
+    need(re.fullmatch('[0-9a-f]{64}',n['primary']['libpqSha']) and n['primary']['libpqSha']==n['standby']['libpqSha'] and n['consumer']['libpqSha'] is None,'LIBPQ_BINDING')
+    need(re.fullmatch('[1-9][0-9]+',f['subscriptionOidBefore']) and f['subscriptionOidBefore']==f['subscriptionOidAfter'],'SUBSCRIPTION_IDENTITY')
     b=lsn(f['logicalAcknowledgedCutoverLSN'])
     need(b>0 and lsn(f['standbyReplayLSN'])>=b and lsn(f['standbySlotConfirmedFlushLSN'])>=b and lsn(f['postPromoteInactiveSlotFlushLSNBeforeResume'])>=b,'SLOT_BARRIER')
     need(f['consumerBefore']==row_text(6) and f['consumerAfter']==row_text(9) and f['promotedAfter']==row_text(9),'ROW_SEQUENCE')

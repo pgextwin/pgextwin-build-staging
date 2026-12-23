@@ -1,4 +1,4 @@
-"""PG16.16 primary/physical standby/consumer; isolated LocalService, same staged DLL."""
+"""PG15.20 primary/physical standby/consumer; isolated LocalService, same staged DLL."""
 import hashlib,json,os,re,secrets,socket,subprocess,sys,time
 from pathlib import Path
 B=Path(__file__).resolve().parent
@@ -62,10 +62,14 @@ def start(n,should_preload):
     wait(ready,'READY_TIMEOUT',26)
     own=(d/'postmaster.pid').read_text().splitlines()
     need(len(own)>=4 and int(own[0])==p.pid and int(own[3])==x['port'] and
-         Path(q(n,'SHOW data_directory')).resolve()==d.resolve() and q(n,'SHOW server_version_num')=='160016','WRONG_OWNED_POSTMASTER')
+         Path(q(n,'SHOW data_directory')).resolve()==d.resolve() and q(n,'SHOW server_version_num')=='150020','WRONG_OWNED_POSTMASTER')
     t=attest(p.pid)
     need(t['moduleSha256']==(pin['museKnownPhysicalOriginalMemberSHA256'] if should_preload else None),'STAGED_MODULE_MISMATCH')
-    x.update(ownedPid=p.pid,moduleSha=t['moduleSha256'],nonElevated=True,sid=t['sid'],systemId=q(n,"SELECT system_identifier::text FROM pg_control_system()"))
+    libpq=sha(PG/'libpq.dll')
+    need(t['libpqSha256']==(libpq if should_preload else None),'LIBPQ_MODULE_MISMATCH')
+    locale=q(n,"SELECT datcollate||'|'||datctype||'|'||pg_encoding_to_char(encoding) FROM pg_database WHERE datname=current_database()")
+    need(locale=='C|C|UTF8','LOCALE_ENCODING')
+    x.update(localeEncoding=locale,libpqSha=t['libpqSha256'],ownedPid=p.pid,moduleSha=t['moduleSha256'],nonElevated=True,sid=t['sid'],systemId=q(n,"SELECT system_identifier::text FROM pg_control_system()"))
 def stop(n):
     x=nodes[n];p=x.get('proc');d=x['data'];pf=d/'postmaster.pid'
     if p is None:return
@@ -96,7 +100,7 @@ def main():
     need(sys.platform=='win32','WINDOWS_ONLY')
     need(re.fullmatch('[A-Za-z]:/[A-Za-z0-9_/-]+',B.as_posix()) is not None,'UNSAFE_SCRATCH')
     ENV={k:v for k,v in os.environ.items() if not k.upper().startswith(('PG','GH_','GITHUB_','F12_'))}
-    ENV.update(TEMP=str(W),TMP=str(W),PGCLIENTENCODING='UTF8',PGCONNECT_TIMEOUT='4',PGSSLMODE='disable')
+    ENV.update(TEMP=str(W),TMP=str(W),PGCLIENTENCODING='UTF8',PGCONNECT_TIMEOUT='4',PGSSLMODE='disable',PATH=str(PG)+';'+str(Path(os.environ['SystemRoot'])/'System32')+';'+os.environ['SystemRoot'])
     (W/'entered').write_text('1')
     shell=attest()
     make_nodes()
@@ -134,6 +138,8 @@ def main():
         wait(lambda:q('primary','SHOW pg_failover_slots.standby_slot_names')=='central14_physical','BARRIER_RELOAD_TIMEOUT')
         phase='LOGICAL_SUBSCRIPTION'
         q('consumer',f"CREATE SUBSCRIPTION central14_sub CONNECTION '{dsn('primary','central14_sub')}' PUBLICATION central14_pub WITH (copy_data=false,create_slot=true,slot_name='central14_logical')")
+        before_oid=q('consumer',"SELECT oid::text FROM pg_subscription WHERE subname='central14_sub'")
+        need(re.fullmatch('[1-9][0-9]+',before_oid),'SUBSCRIPTION_OID')
         add('primary',1,6)
         before=wait(lambda: rows('consumer') if rows('consumer')==row_text(6) else None,'INITIAL_ROWS_TIMEOUT',45)
         q('consumer','ALTER SUBSCRIPTION central14_sub DISABLE')
@@ -159,16 +165,18 @@ def main():
         phase='RESUME_SAME_SUBSCRIPTION'
         q('consumer',f"ALTER SUBSCRIPTION central14_sub CONNECTION '{dsn('standby','central14_sub')}'")
         need(q('consumer',"SELECT subslotname FROM pg_subscription WHERE subname='central14_sub'")=='central14_logical','SAME_SLOT_REQUIRED')
+        after_oid=q('consumer',"SELECT oid::text FROM pg_subscription WHERE subname='central14_sub'")
+        need(after_oid==before_oid,'SAME_SUBSCRIPTION_REQUIRED')
         q('consumer','ALTER SUBSCRIPTION central14_sub ENABLE')
         add('standby',7,9)
         after=wait(lambda: rows('consumer') if rows('consumer')==row_text(9) else None,'RESUMED_ROWS_TIMEOUT',43)
         newrows=rows('standby')
         q('consumer','DROP SUBSCRIPTION central14_sub')
         need(q('consumer',"SELECT count(*) FROM pg_subscription WHERE subname='central14_sub'")=='0' and snapshot('standby') is None,'OWNED_SUB_CLEANUP')
-        fact={'nodes':nodes,'shellNonElevated':shell['localServiceNonElevated'],'pg16Only':True,'standbyWasInRecovery':True,
+        fact={'nodes':nodes,'shellNonElevated':shell['localServiceNonElevated'],'pg15Only':True,'standbyWasInRecovery':True,
          'oldPrimaryStoppedBeforePromotion':True,'newPrimaryObserved':True,'oldTimeline':old_t,'newTimeline':new_t,
          'slot':'central14_logical','slotPlugin':'pgoutput','slotDatabase':'postgres','standbySlotInactive':True,
-         'slotCarriedWithoutRecreate':True,'noReseed':True,'logicalAcknowledgedCutoverLSN':barrier,'standbyReplayLSN':replay,
+         'slotCarriedWithoutRecreate':True,'noReseed':True,'subscriptionOidBefore':before_oid,'subscriptionOidAfter':after_oid,'logicalAcknowledgedCutoverLSN':barrier,'standbyReplayLSN':replay,
          'standbySlotConfirmedFlushLSN':standby_ack,'postPromoteInactiveSlotFlushLSNBeforeResume':carried[1],'consumerBefore':before,'consumerAfter':after,'promotedAfter':newrows,
          'ownedSubscriptionRemoved':True,'ownedLogicalSlotRemoved':True,'productAcceptance':False}
     finally:
