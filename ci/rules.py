@@ -18,12 +18,24 @@ def validate(f,sha):
     need(all(v['nonElevated'] is True and v['sid']=='S-1-5-19' and v['normalStop'] is True and v['pidGone'] is True
          for v in n.values()) and f['shellNonElevated'] is True,'TOKENS_OR_STOP')
     need(n['primary']['moduleSha']==n['standby']['moduleSha']==sha and n['consumer']['moduleSha'] is None,'DLL_BINDING')
-    need(f['standbyWasInRecovery'] and f['pg16Only'] and f['oldPrimaryStoppedBeforePromotion'] and f['newPrimaryObserved'] and
+    need(all(v['pgVersionNum']=='180007' and v['encoding']=='UTF8' and v['collation'] and v['ctype'] for v in n.values()),'NODE_VERSION_LOCALE')
+    need(f['standbyWasInRecovery'] and f['pg18Only'] and f['oldPrimaryStoppedBeforePromotion'] and f['newPrimaryObserved'] and
          type(f['oldTimeline']) is type(f['newTimeline']) is int and f['newTimeline']>f['oldTimeline']>0,'FAILOVER_FENCING')
     need(f['slot']=='central14_logical' and f['slotPlugin']=='pgoutput' and f['slotDatabase']=='postgres' and
          f['standbySlotInactive'] is True and f['slotCarriedWithoutRecreate'] is True and f['noReseed'] is True,'LOGICAL_SLOT')
     b=lsn(f['logicalAcknowledgedCutoverLSN'])
     need(b>0 and lsn(f['standbyReplayLSN'])>=b and lsn(f['standbySlotConfirmedFlushLSN'])>=b and lsn(f['postPromoteInactiveSlotFlushLSNBeforeResume'])>=b,'SLOT_BARRIER')
+    negative=f['negativeControl']
+    need(f['nativeSyncDisabledAll'] is True and f['primaryNativeFlags']=='false|false' and
+         f['standbyFlagsBeforePromotion']==f['standbyFlagsAfterPromotion']=='false|false','NATIVE_SYNC_BOUNDARY')
+    sub=f['sameSubscriptionBefore']
+    need(re.fullmatch('[1-9][0-9]*[|]central14_logical[|]false',sub) and f['sameSubscriptionAfter']==sub,'SUBSCRIPTION_IDENTITY')
+    need(negative['moduleSha'] is None and negative['sid']=='S-1-5-19' and
+         negative['nonElevated'] is True and negative['normalStop'] is True and negative['pidGone'] is True and
+         negative['systemId']==n['standby']['systemId'] and negative['ownedPid']!=n['standby']['ownedPid'] and
+         negative['slotAbsentAtAllSamples'] is True and negative['nativeSyncDisabled'] is True and
+         type(negative['minimumObservationMs']) is int and negative['minimumObservationMs']>=5000 and
+         len(negative['observationsReplayLSN'])==6 and all(lsn(x)>=b for x in negative['observationsReplayLSN']),'NEGATIVE_CONTROL')
     need(f['consumerBefore']==row_text(6) and f['consumerAfter']==row_text(9) and f['promotedAfter']==row_text(9),'ROW_SEQUENCE')
     need(f['ownedSubscriptionRemoved'] is True and f['ownedLogicalSlotRemoved'] is True and
          f['productAcceptance'] is False,'CLEANUP_SCOPE')

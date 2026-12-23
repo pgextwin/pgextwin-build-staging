@@ -1,4 +1,4 @@
-"""PG16.16 primary/physical standby/consumer; isolated LocalService, same staged DLL."""
+"""PG18.7 primary/physical standby/consumer; isolated LocalService, same staged DLL."""
 import hashlib,json,os,re,secrets,socket,subprocess,sys,time
 from pathlib import Path
 B=Path(__file__).resolve().parent
@@ -48,11 +48,11 @@ def append_config(n,s):
     d=nodes[n]['data']
     with (d/'postgresql.conf').open('a',encoding='utf-8',newline='\n') as f:f.write('\n'+s+'\n')
 def common(n):
-    return f"port = {nodes[n]['port']}\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = ''\nwal_level = logical\nmax_wal_senders = 8\nmax_replication_slots = 8\nautovacuum = off\n"
+    return f"port = {nodes[n]['port']}\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = ''\nwal_level = logical\nmax_wal_senders = 8\nmax_replication_slots = 8\nautovacuum = off\nsync_replication_slots = off\nsynchronized_standby_slots = ''\n"
 def init(n):
     tool('initdb',['-D',nodes[n]['data'],'-U','s14_admin','--auth=scram-sha-256','--pwfile='+str(PW),'--encoding=UTF8','--no-locale'],55)
 def start(n,should_preload):
-    x=nodes[n];d=x['data']
+    x=nodes[n];d=x['data'];x['normalStop']=x['pidGone']=False
     with (W/(n+'.out')).open('wb') as out,(W/(n+'.err')).open('wb') as err:
         x['proc']=subprocess.Popen([str(PG/'postgres.exe'),'-D',str(d)],cwd=W,env=ENV,stdout=out,stderr=err)
     p=x['proc']
@@ -62,10 +62,10 @@ def start(n,should_preload):
     wait(ready,'READY_TIMEOUT',26)
     own=(d/'postmaster.pid').read_text().splitlines()
     need(len(own)>=4 and int(own[0])==p.pid and int(own[3])==x['port'] and
-         Path(q(n,'SHOW data_directory')).resolve()==d.resolve() and q(n,'SHOW server_version_num')=='160016','WRONG_OWNED_POSTMASTER')
+         Path(q(n,'SHOW data_directory')).resolve()==d.resolve() and q(n,'SHOW server_version_num')=='180007','WRONG_OWNED_POSTMASTER')
     t=attest(p.pid)
     need(t['moduleSha256']==(pin['museKnownPhysicalOriginalMemberSHA256'] if should_preload else None),'STAGED_MODULE_MISMATCH')
-    x.update(ownedPid=p.pid,moduleSha=t['moduleSha256'],nonElevated=True,sid=t['sid'],systemId=q(n,"SELECT system_identifier::text FROM pg_control_system()"))
+    x.update(ownedPid=p.pid,moduleSha=t['moduleSha256'],nonElevated=True,sid=t['sid'],systemId=q(n,"SELECT system_identifier::text FROM pg_control_system()"),pgVersionNum=q(n,'SHOW server_version_num'),encoding=q(n,'SHOW server_encoding'),collation=q(n,'SELECT datcollate FROM pg_database WHERE datname=current_database()'),ctype=q(n,'SELECT datctype FROM pg_database WHERE datname=current_database()'))
 def stop(n):
     x=nodes[n];p=x.get('proc');d=x['data'];pf=d/'postmaster.pid'
     if p is None:return
@@ -104,7 +104,7 @@ def main():
     PW.write_text(password+'\n',encoding='ascii')
     PASS=W/'scope14.pgp'
     PASS.write_text(''.join(f"127.0.0.1:{v['port']}:*:s14_admin:{password}\n" for v in nodes.values()),encoding='ascii')
-    ENV['PGPASSFILE']=str(PASS); ENV.pop('PGPASSWORD',None); del password
+    ENV['PGPASSFILE']=str(PASS); ENV.pop('PGPASSWORD',None); ENV['PATH']=str(PG)+os.pathsep+str(Path(os.environ['SystemRoot'])/'System32')+os.pathsep+os.environ['SystemRoot']; del password
     fact=None
     try:
         phase='INIT_PRIMARY_CONSUMER';init('primary');init('consumer');PW.unlink()
@@ -125,15 +125,19 @@ def main():
             "hot_standby_feedback = on\nwal_receiver_status_interval = 1s\n"+
             f"primary_conninfo = '{dsn('primary','central14_physical')}'\n"+
             f"pg_failover_slots.primary_dsn = '{dsn('primary','central14_slot_sync')}'\n"+
-            "primary_slot_name = 'central14_physical'\npg_failover_slots.synchronize_slot_names = 'name:central14_logical'\n")
-        phase='START_PHYSICAL_STANDBY';start('standby',True)
+            "primary_slot_name = 'central14_physical'\npg_failover_slots.synchronize_slot_names = 'name:central14_logical'\nshared_preload_libraries = ''\n")
+        phase='START_PHYSICAL_NEGATIVE_STANDBY';start('standby',False)
         need(q('standby','SELECT pg_is_in_recovery()')=='t' and nodes['standby']['systemId']==nodes['primary']['systemId']!=nodes['consumer']['systemId'],'PHYSICAL_IDENTITY')
         wait(lambda:q('primary',"SELECT count(*) FROM pg_stat_replication WHERE application_name='central14_physical' AND state='streaming'")=='1','PHYSICAL_STREAM_TIMEOUT')
+        need(all(q(n,'SHOW sync_replication_slots')=='off' and q(n,'SHOW synchronized_standby_slots')=='' for n in nodes),'NATIVE_SYNC_OR_BARRIER_ENABLED')
         q('primary',"ALTER SYSTEM SET pg_failover_slots.standby_slot_names = 'central14_physical'")
         q('primary','SELECT pg_reload_conf()')
         wait(lambda:q('primary','SHOW pg_failover_slots.standby_slot_names')=='central14_physical','BARRIER_RELOAD_TIMEOUT')
         phase='LOGICAL_SUBSCRIPTION'
-        q('consumer',f"CREATE SUBSCRIPTION central14_sub CONNECTION '{dsn('primary','central14_sub')}' PUBLICATION central14_pub WITH (copy_data=false,create_slot=true,slot_name='central14_logical')")
+        q('consumer',f"CREATE SUBSCRIPTION central14_sub CONNECTION '{dsn('primary','central14_sub')}' PUBLICATION central14_pub WITH (copy_data=false,create_slot=true,failover=false,slot_name='central14_logical')")
+        sub_witness=lambda:q('consumer',"SELECT oid::text||'|'||subslotname||'|'||subfailover::text FROM pg_subscription WHERE subname='central14_sub'")
+        sub_initial=sub_witness(); need(re.fullmatch('[1-9][0-9]*[|]central14_logical[|]false',sub_initial),'NATIVE_SUBSCRIPTION_FAILOVER_ENABLED')
+        need(q('primary',"SELECT failover::text||'|'||synced::text FROM pg_replication_slots WHERE slot_name='central14_logical'")=='false|false','NATIVE_SLOT_ENABLED')
         add('primary',1,6)
         before=wait(lambda: rows('consumer') if rows('consumer')==row_text(6) else None,'INITIAL_ROWS_TIMEOUT',45)
         q('consumer','ALTER SUBSCRIPTION central14_sub DISABLE')
@@ -142,11 +146,41 @@ def main():
             s=snapshot('primary')
             return s[1] if s and s[0]=='false' and s[1] else None
         barrier=wait(primary_ack,'PRIMARY_FLUSH_TIMEOUT',26)
+        phase='NEGATIVE_NATIVE_DISABLED_SLOT_ABSENT'
+        def negative_replay():
+            replay=q('standby','SELECT pg_last_wal_replay_lsn()')
+            return replay if replay and lsn(replay)>=lsn(barrier) else None
+        wait(negative_replay,'NEGATIVE_REPLAY_TIMEOUT',35)
+        observations=[]; began=time.monotonic()
+        while len(observations)<6:
+            need(q('standby','SHOW sync_replication_slots')=='off' and q('standby','SHOW shared_preload_libraries')=='' and snapshot('standby') is None,'NEGATIVE_UNEXPECTED_SLOT_OR_NATIVE_SYNC')
+            observations.append(q('standby','SELECT pg_last_wal_replay_lsn()'))
+            time.sleep(1)
+        neg_ms=int((time.monotonic()-began)*1000)
+        negative={'moduleSha':nodes['standby']['moduleSha'],'sid':nodes['standby']['sid'],'nonElevated':nodes['standby']['nonElevated'],
+                  'systemId':nodes['standby']['systemId'],'ownedPid':nodes['standby']['ownedPid'],'observationsReplayLSN':observations,
+                  'minimumObservationMs':neg_ms,'slotAbsentAtAllSamples':True,'nativeSyncDisabled':True}
+        need(neg_ms>=5000 and all(lsn(x)>=lsn(barrier) for x in observations),'NEGATIVE_OBSERVATION_INSUFFICIENT')
+        stop('standby')
+        negative.update(normalStop=nodes['standby']['normalStop'],pidGone=nodes['standby']['pidGone'])
+        need(negative['normalStop'] and negative['pidGone'],'NEGATIVE_STOP_INCOMPLETE')
+        phase='POSITIVE_RESTART_SAME_PHYSICAL_STANDBY'
+        append_config('standby',"shared_preload_libraries = 'pg_failover_slots'\n")
+        start('standby',True)
+        need(nodes['standby']['systemId']==negative['systemId'] and nodes['standby']['ownedPid']!=negative['ownedPid'] and
+             q('standby','SELECT pg_is_in_recovery()')=='t' and q('standby','SHOW sync_replication_slots')=='off' and
+             q('standby','SHOW pg_failover_slots.synchronize_slot_names')=='name:central14_logical' and
+             q('standby',"SELECT setting FROM pg_settings WHERE name='pg_failover_slots.worker_nap_time'")=='1000','POSITIVE_STANDBY_STATUS')
+        need(sub_witness()==sub_initial,'SUBSCRIPTION_CHANGED_DURING_RESTART')
+        wait(lambda:q('primary',"SELECT count(*) FROM pg_stat_replication WHERE application_name='central14_physical' AND state='streaming'")=='1','POSITIVE_STREAM_TIMEOUT',35)
+        phase='POSITIVE_SLOT_SYNC'
         def standby_ready():
             s=snapshot('standby')
             replay=q('standby','SELECT pg_last_wal_replay_lsn()')
             return (replay,s[1]) if s and s[0]=='false' and s[1] and replay and lsn(replay)>=lsn(barrier) and lsn(s[1])>=lsn(barrier) else None
-        replay,standby_ack=wait(standby_ready,'STANDBY_SYNC_TIMEOUT',52)
+        replay,standby_ack=wait(standby_ready,'STANDBY_SYNC_TIMEOUT',65)
+        flags_before=q('standby',"SELECT failover::text||'|'||synced::text FROM pg_replication_slots WHERE slot_name='central14_logical'")
+        need(flags_before=='false|false','SLOT_FLAG_READBACK')
         phase='STOP_OLD_PRIMARY'
         stop('primary');need(nodes['primary']['normalStop'] and nodes['primary']['pidGone'],'PRIMARY_NOT_FENCED')
         phase='PROMOTE_OWNED_STANDBY'
@@ -156,16 +190,19 @@ def main():
         new_t=int(q('standby','SELECT timeline_id FROM pg_control_checkpoint()'))
         carried=snapshot('standby')
         need(carried and carried[0]=='false' and lsn(carried[1])>=lsn(barrier),'CARRIED_SLOT_MISSING')
+        flags_after=q('standby',"SELECT failover::text||'|'||synced::text FROM pg_replication_slots WHERE slot_name='central14_logical'")
+        need(flags_after=='false|false' and q('standby','SHOW sync_replication_slots')=='off','POST_PROMOTION_NATIVE_SYNC')
+        need(sub_witness()==sub_initial,'SUBSCRIPTION_CHANGED_BEFORE_RESUME')
         phase='RESUME_SAME_SUBSCRIPTION'
         q('consumer',f"ALTER SUBSCRIPTION central14_sub CONNECTION '{dsn('standby','central14_sub')}'")
-        need(q('consumer',"SELECT subslotname FROM pg_subscription WHERE subname='central14_sub'")=='central14_logical','SAME_SLOT_REQUIRED')
+        sub_after=sub_witness();need(sub_after==sub_initial,'SAME_SUBSCRIPTION_REQUIRED')
         q('consumer','ALTER SUBSCRIPTION central14_sub ENABLE')
         add('standby',7,9)
         after=wait(lambda: rows('consumer') if rows('consumer')==row_text(9) else None,'RESUMED_ROWS_TIMEOUT',43)
         newrows=rows('standby')
         q('consumer','DROP SUBSCRIPTION central14_sub')
         need(q('consumer',"SELECT count(*) FROM pg_subscription WHERE subname='central14_sub'")=='0' and snapshot('standby') is None,'OWNED_SUB_CLEANUP')
-        fact={'nodes':nodes,'shellNonElevated':shell['localServiceNonElevated'],'pg16Only':True,'standbyWasInRecovery':True,
+        fact={'nodes':nodes,'shellNonElevated':shell['localServiceNonElevated'],'pg18Only':True,'nativeSyncDisabledAll':True,'primaryNativeFlags':'false|false','standbyFlagsBeforePromotion':flags_before,'standbyFlagsAfterPromotion':flags_after,'negativeControl':negative,'sameSubscriptionBefore':sub_initial,'sameSubscriptionAfter':sub_after,'standbyWasInRecovery':True,
          'oldPrimaryStoppedBeforePromotion':True,'newPrimaryObserved':True,'oldTimeline':old_t,'newTimeline':new_t,
          'slot':'central14_logical','slotPlugin':'pgoutput','slotDatabase':'postgres','standbySlotInactive':True,
          'slotCarriedWithoutRecreate':True,'noReseed':True,'logicalAcknowledgedCutoverLSN':barrier,'standbyReplayLSN':replay,

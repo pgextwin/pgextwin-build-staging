@@ -1,7 +1,7 @@
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3
 if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{6,15}$'){throw 'run id required'}
 $pin=Get-Content -Raw -LiteralPath "$PSScriptRoot/pin.json"|ConvertFrom-Json
-$name="scope14-pg16-f12-$env:GITHUB_RUN_ID"
+$name="scope14-pg18-f12-$env:GITHUB_RUN_ID"
 $base=Join-Path $env:ProgramData $name
 $work=Join-Path $base 'work'
 $rcpt=Join-Path $env:GITHUB_WORKSPACE 'ci-receipt'
@@ -22,7 +22,7 @@ try {
  [IO.File]::WriteAllText("$base/pwsh.txt",$pwsh)
  $action=New-ScheduledTaskAction -Execute $python -Argument ('-I -B "'+$base+'\probe.py"') -WorkingDirectory $base
  $low=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
- Register-ScheduledTask -TaskName $name -Action $action -Principal $low -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 9) -MultipleInstances IgnoreNew)|Out-Null
+ Register-ScheduledTask -TaskName $name -Action $action -Principal $low -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 11) -MultipleInstances IgnoreNew)|Out-Null
  $registered=$true
  Start-ScheduledTask -TaskName $name
  $clock=[Diagnostics.Stopwatch]::StartNew()
@@ -31,7 +31,7 @@ try {
   $s=(Get-ScheduledTask -TaskName $name).State
   if($clock.Elapsed.TotalSeconds -gt 45 -and !(Test-Path "$work/entered")){throw 'LocalService did not enter'}
   if((Test-Path "$work/entered") -and $s -notin @('Running','Queued')){break}
- }while($clock.Elapsed.TotalSeconds -lt 480)
+ }while($clock.Elapsed.TotalSeconds -lt 600)
  if(Test-Path "$work/failure.txt"){
   $diag=[IO.File]::ReadAllText("$work/failure.txt").Trim()
   if ($diag -cmatch '^[A-Z0-9: /_-]{1,180}$'){Write-Host ('F12_PHASE '+$diag)}
@@ -49,6 +49,6 @@ try {
 }
 if(!$safe -or !$readback -or (Test-Path $base)){throw 'no complete scoped result/cleanup'}
 $readback.taskRemoved=$true;$readback.workspaceRemoved=$true
-$all=[ordered]@{scope='PG_FAILOVER_SLOTS_PG16_16_LOCALSERVICE_ONLY';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;productAcceptance=$false;stage=$stage;local=$readback}
+$all=[ordered]@{scope='PG_FAILOVER_SLOTS_PG18_7_LOCALSERVICE_ONLY';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;productAcceptance=$false;stage=$stage;local=$readback}
 New-Item -ItemType Directory -Path $rcpt|Out-Null
 [IO.File]::WriteAllText("$rcpt/readback.json",($all|ConvertTo-Json -Depth 15),[Text.UTF8Encoding]::new($false))
