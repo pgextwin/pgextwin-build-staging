@@ -1,0 +1,52 @@
+name: sdk-zip-basename-search
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Search EDB PG15/16 ZIP central directory by basename (evidence only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $pins=@(
+            @{pg='15.20-4';sha='7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911'},
+            @{pg='16.16-4';sha='0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96'}
+          )
+          $names=@('pg_regress.exe','pg_isolation_regress.exe','isolationtester.exe')
+          $result=@{runner=$env:RUNNER_OS;image=$env:ImageOS;sdks=@()}
+          foreach($p in $pins){
+            $url="https://get.enterprisedb.com/postgresql/postgresql-$($p.pg)-windows-x64-binaries.zip"
+            $zip="$env:RUNNER_TEMP\pg-$($p.pg).zip"
+            curl.exe -sSfL --proto '=https' $url -o $zip
+            if($LASTEXITCODE -ne 0){throw "curl failed $($p.pg)"}
+            $actual=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+            if($actual -ne $p.sha){throw "sha mismatch $($p.pg) $actual"}
+            $archive=[System.IO.Compression.ZipFile]::OpenRead($zip)
+            try{
+              $entries=@($archive.Entries)
+              $matches=@()
+              foreach($e in $entries){
+                $base=[System.IO.Path]::GetFileName($e.FullName)
+                if($names -contains $base){
+                  $tmp="$env:RUNNER_TEMP\match-$($p.pg)-$base"
+                  [System.IO.Compression.ZipFileExtensions]::ExtractToFile($e,$tmp,$true)
+                  $matches+=@{entry=$e.FullName;bytes=$e.Length;sha256=(Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()}
+                  Remove-Item $tmp -Force
+                }
+              }
+              $binEntry=@($entries | Where-Object { $_.FullName -eq 'pgsql/bin/pg_regress.exe' }).Count
+              $result.sdks+=@{pg=$p.pg;zipSha256=$actual;zipBytes=(Get-Item $zip).Length;entryCount=$entries.Count;pgsqlBinPgRegressCount=$binEntry;matches=$matches}
+            } finally { $archive.Dispose() }
+            Remove-Item $zip -Force
+          }
+          $result | ConvertTo-Json -Depth 6 | Out-File basename-search.json -Encoding utf8
+          Get-Content basename-search.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-zip-basename-search
+          path: basename-search.json
