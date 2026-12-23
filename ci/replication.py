@@ -90,8 +90,8 @@ def main(base):
   z=ex([pg/'psql.exe','-X','-qAt','-w','-F','|','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-d',dsn(0)+' replication=database','-c','IDENTIFY_SYSTEM'],10)
   replication_identity=diag['check_identity'](z.stdout.decode('utf8'),sy['provider'],name)
   need(replication_identity,'wrong replication database/system identity')
-  mark('SUBSCRIBE');sql(1,"SELECT pglogical.create_subscription(subscription_name:='central14_sub',provider_dsn:='"+dsn(0)+"',replication_sets:=ARRAY['default']::text[],synchronize_structure:=false,synchronize_data:=true)",35)
-  mark('SYNC');sql(1,"SELECT pglogical.wait_for_subscription_sync_complete('central14_sub')",75);seen['seed']=wait(lambda:sql(1,snapshot),lambda x:shape(x,'seed'));need(sql(0,snapshot)==seen['seed'],'source seed')
+  mark('SUBSCRIBE');sql(1,"SELECT pglogical.create_subscription(subscription_name:='central14_sub',provider_dsn:='"+dsn(0)+"',replication_sets:=ARRAY['default']::text[],synchronize_structure:=false,synchronize_data:=true)",timeout=35)
+  mark('SYNC');sql(1,"SELECT pglogical.wait_for_subscription_sync_complete('central14_sub')",timeout=75);seen['seed']=wait(lambda:sql(1,snapshot),lambda x:shape(x,'seed'));need(sql(0,snapshot)==seen['seed'],'source seed')
   act="SELECT slot_name||'|'||active_pid::text FROM pg_replication_slots WHERE database=current_database() AND slot_type='logical' AND plugin='pglogical_output' AND active AND active_pid IS NOT NULL"
   slot,sender=wait(lambda:sql(0,act),lambda x:bool(re.fullmatch(r'[a-z0-9_]+\|[1-9][0-9]*',x)),40).split('|');sender=int(sender);proofs['sender']=proof(sender,'sender');need(sql(0,act)==slot+'|'+str(sender),'unstable walsender')
   need(sql(0,"SELECT count(*) FROM pg_stat_replication WHERE pid="+str(sender)+" AND client_addr=inet '127.0.0.1'")=='1','not owned loopback replication')
@@ -103,7 +103,7 @@ def main(base):
   for _ in range(3):
    seen['paused']=sql(1,snapshot);need(shape(seen['paused'],'paused'),'applied while paused');time.sleep(.4)
   stage='RESUME';sql(1,"SELECT pglogical.alter_subscription_enable('central14_sub',true)");seen['resumed']=wait(lambda:sql(1,snapshot),lambda x:shape(x,'resumed'));providerFinal=sql(0,snapshot);need(providerFinal==seen['resumed'],'wrong final source')
-  stage='DROP';sql(1,"SELECT pglogical.drop_subscription('central14_sub')",40)
+  stage='DROP';sql(1,"SELECT pglogical.drop_subscription('central14_sub')",timeout=40)
   wait(lambda:sql(0,"SELECT count(*) FROM pg_replication_slots WHERE slot_name='"+slot+"'"),lambda x:x=='0')
   for i,r in [(1,'subscriber'),(0,'provider')]:sql(i,"SELECT pglogical.drop_node('s14_"+r+"')")
   receipt={'providerReplicationIdentity':replication_identity,'mode':'pglogical','version':'2.4.8','minor':'18.7','systemIds':sy,'ports':ports,'moduleProof':proofs,'subscriberRows':seen,'providerFinal':providerFinal,'initialCopy':True,'singleTxIUD':True,'disabledSlotIdle':True,'pauseChecks':3,'resumed':True,'slotRemoved':True,'slotName':slot,'senderPID':sender,'cliExercised':False,'productAcceptance':False}

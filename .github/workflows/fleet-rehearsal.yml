@@ -21,7 +21,7 @@ name: scope14-pglogical-pg18 disposable Windows feature diagnosis
         required: true
         default: 'DENY'
 concurrency:
-  group: scope14-pglogical-pg18-v2-single
+  group: scope14-pglogical-pg18-v3-single
   cancel-in-progress: false
 permissions:
   contents: read
@@ -42,10 +42,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PLJ_REPO_ID -cne '1504524330' -or $env:PLJ_VISIBILITY -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/scope14-pglogical-pg18-v2' -or $env:PLJ_EXTENSION -cne 'scope14-pglogical-pg18' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:PLJ_PIN -cnotmatch '^[a-f0-9]{40}$' -or $env:PLJ_PIN -cne $env:GITHUB_SHA) {throw 'scope or SHA mismatch'}
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PLJ_REPO_ID -cne '1504524330' -or $env:PLJ_VISIBILITY -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/scope14-pglogical-pg18-v3' -or $env:PLJ_EXTENSION -cne 'scope14-pglogical-pg18' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:PLJ_PIN -cnotmatch '^[a-f0-9]{40}$' -or $env:PLJ_PIN -cne $env:GITHUB_SHA) {throw 'scope or SHA mismatch'}
           $g = @($env:SCOPE_SDK_PREFLIGHT.Split(':'))
           if ($env:SCOPE_EDB_GET -cne 'true' -or $g.Count -ne 6) {throw 'DENIED: explicit EDB GET approval and fresh direct HEAD required'}
-          if ($g[0] -cne 'pglogical2' -or $g[1] -cne $env:PLJ_EXTENSION -or $g[2] -cne $env:GITHUB_SHA -or $g[3] -cnotmatch '^[1-9][0-9]{9}$' -or $g[4] -cne 'd230bf54bb311675651fcb359180e9c5424b4ebb211e22a5ec9a418156e7f976' -or $g[4] -cnotmatch '^[0-9a-f]{64}$' -or $g[5] -cne 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347') {throw 'DENIED: receipt not bound to this exact scope'}
+          if ($g[0] -cne 'pglogical3' -or $g[1] -cne $env:PLJ_EXTENSION -or $g[2] -cne $env:GITHUB_SHA -or $g[3] -cnotmatch '^[1-9][0-9]{9}$' -or $g[4] -cne 'eddf58b7c52f2c4aead21bf128cc4c3932e00a7228c7d3d0f5db7f3553539b9d' -or $g[4] -cnotmatch '^[0-9a-f]{64}$' -or $g[5] -cne 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347') {throw 'DENIED: receipt not bound to this exact scope'}
           $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]($g[3]);if ($age -lt -60 -or $age -gt 1800){throw 'DENIED: stale preflight'}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: success()
         with:
-          name: scope14-pglogical-pg18-v2-a1
+          name: scope14-pglogical-pg18-v3-a1
           path: ci-receipt/readback.json
           if-no-files-found: error
           retention-days: 1
