@@ -7,6 +7,8 @@ $out=Join-Path $env:GITHUB_WORKSPACE 'ci-receipt'
 $ruleGroup="$name-egress"
 if($base -cnotmatch '^[A-Za-z]:\\[A-Za-z0-9_\\-]+$' -or (Test-Path -LiteralPath $base) -or (Test-Path -LiteralPath $out) -or (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) -or (Get-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue)){throw 'fresh, owned Windows scratch required'}
 $registered=$false;$removed=$false;$baseOwned=$false;$fwOwned=$false;$hardCleanupFailed=$false
+# Diagnostic metadata only. Never copy exception messages, arguments, tokens or raw log lines.
+$eg=[ordered]@{step='NOT_ENTERED';programIndex=$null;checkedRules=0;profiles=@();mismatches=@();actualRangeCount=$null;errorType=$null;errorCategory=$null;sourceLine=$null}
 $stage=$null;$result=$null;$phase='STAGE_ORIGINALS';$preFailure=$false
 try{
  New-Item -ItemType Directory -Path $base|Out-Null;$baseOwned=$true
@@ -25,22 +27,47 @@ try{
  $pwsh=(Get-Command pwsh.exe -CommandType Application|Select-Object -First 1).Source
  [IO.File]::WriteAllText("$base/pwsh.txt",$pwsh)
  $phase='ISOLATED_EGRESS'
- $disabled=@(Get-NetFirewallProfile -PolicyStore ActiveStore|Where-Object {$_.Enabled -ne 'True'})
+ $eg.step='PROFILE_QUERY'
+ $profiles=@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
+ $eg.profiles=@(foreach($p in $profiles){
+  [ordered]@{profile=if(([string]$p.Name) -in @('Domain','Private','Public')){[string]$p.Name}else{'OTHER'};enabled=([string]$p.Enabled -eq 'True')}
+ })
+ $eg.step='PROFILE_CHECK'
+ if(!$profiles.Count){throw 'effective firewall profile set empty'}
+ $disabled=@($profiles|Where-Object {$_.Enabled -ne 'True'})
  if($disabled.Count){throw 'firewall disabled, cannot prove isolated egress'}
+ $eg.step='PREPARE_PROGRAM_LIST'
  $program=@((Join-Path $base 'pgsql\bin\postgres.exe'),(Join-Path $base 'pgsql\bin\psql.exe'),
      (Join-Path $base 'pgsql\bin\pg_regress.exe'),'C:\Program Files\Git\usr\bin\diff.exe')
  $remote=@('0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::/0')
  $observed=@()
  for($i=0;$i -lt $program.Count;$i++){
+  $eg.programIndex=$i;$eg.step='RULE_CREATE'
   $n="$name-egress-$i";$fwOwned=$true
   New-NetFirewallRule -Name $n -DisplayName $n -Group $ruleGroup -Profile Any -PolicyStore PersistentStore -Direction Outbound -Action Block -Enabled True -Program $program[$i] -RemoteAddress $remote|Out-Null
+  $eg.step='RULE_QUERY'
   $rr=Get-NetFirewallRule -Name $n -PolicyStore ActiveStore -ErrorAction Stop
+  $eg.step='APPLICATION_FILTER_QUERY'
   $bound=($rr|Get-NetFirewallApplicationFilter).Program
+  $eg.step='ADDRESS_FILTER_QUERY'
   $ranges=@(($rr|Get-NetFirewallAddressFilter).RemoteAddress|ForEach-Object {if($_ -ceq '::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'){'::/0'}else{$_}})
+  $eg.step='RULE_COMPARE'
+  $eg.actualRangeCount=$ranges.Count
+  $eg.mismatches=@(
+   if($bound -ine $program[$i]){'PROGRAM'}
+   if($rr.Action -ne 'Block'){'ACTION'}
+   if($rr.Direction -ne 'Outbound'){'DIRECTION'}
+   if($rr.Enabled -ne 'True'){'ENABLED'}
+   if($ranges.Count -ne $remote.Count){'RANGE_COUNT'}
+   if($ranges.Count -and $remote.Count -and @(Compare-Object $ranges $remote).Count){'RANGE_VALUES'}
+  )
   if($bound -ine $program[$i] -or $rr.Action -ne 'Block' -or $rr.Direction -ne 'Outbound' -or $rr.Enabled -ne 'True' -or $ranges.Count -ne $remote.Count -or @(Compare-Object $ranges $remote).Count){throw 'effective firewall rule mismatch'}
+  $eg.checkedRules++
   $observed+=([ordered]@{path=$bound;name=$n;remote=$ranges;action='Block';direction='Outbound'})
  }
+ $eg.step='ATTESTATION_WRITE'
  [IO.File]::WriteAllText("$base/egress.json",([ordered]@{activeProfilesAllEnabled=$true;programs=$observed;scope='program-specific non-loopback IPv4 and all IPv6'}|ConvertTo-Json -Depth 6),[Text.UTF8Encoding]::new($false))
+ $eg.step='VERIFIED'
  $phase='LOCALSERVICE_DIAGNOSTIC'
  $action=New-ScheduledTaskAction -Execute $python -Argument ('-I -B "'+$base+'\probe.py"') -WorkingDirectory $base
  $low=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
@@ -59,6 +86,11 @@ try{
 }
 catch{
  $preFailure=$true
+ if($phase -ceq 'ISOLATED_EGRESS'){
+  $eg.errorType=$_.Exception.GetType().FullName
+  $eg.errorCategory=[string]$_.CategoryInfo.Category
+  $eg.sourceLine=$_.InvocationInfo.ScriptLineNumber
+ }
  Write-Host "Diagnostic phase did not return a verified receipt: $phase"
  # Collect only local JSON written by the fixed LocalService job; do not emit raw output or credentials.
  if(Test-Path -LiteralPath "$work/work-facts.json"){
@@ -95,7 +127,7 @@ if(!$result){
 if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$removed)){
  $result.status='SUITE_INCOMPLETE'
 }
-$all=[ordered]@{scope='PG_VARIABLES_PG16_16_PRIOR_PACKAGE_UPSTREAM_SQL_ONLY';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
+$all=[ordered]@{scope='PG_VARIABLES_PG16_16_PRIOR_PACKAGE_UPSTREAM_SQL_ONLY';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
 New-Item -ItemType Directory -Path $out|Out-Null
 [IO.File]::WriteAllText("$out/readback.json",($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
 Write-Host "pg_variables diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"
