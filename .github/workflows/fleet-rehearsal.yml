@@ -1,0 +1,72 @@
+name: pg_variables PG16.16 historical candidate upstream REGRESS
+'on':
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: Exact diagnostic lane verify-pg-variables-pg16-16-regress-v1
+        type: string
+        required: true
+      expected_commit:
+        description: Exact fixed rehearsal commit SHA
+        type: string
+        required: true
+      allow_edb_get:
+        description: Separately authorized temporary official PG16.16-4 SDK read
+        required: true
+        type: boolean
+        default: false
+      allow_prior_artifact:
+        description: Separately authorized read of staging artifact 17434757424
+        required: true
+        type: boolean
+        default: false
+      sdk_preflight:
+        description: Fresh exact-scoped preflight receipt; default denies both reads
+        required: true
+        type: string
+        default: DENY
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: verify-pg-variables-pg16-16-regress-v1
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    env:
+      PV_SCOPE: ${{ inputs.extension }}
+      PV_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      PV_ALLOW_EDB: ${{ inputs.allow_edb_get && 'true' || 'false' }}
+      PV_ALLOW_PRIOR: ${{ inputs.allow_prior_artifact && 'true' || 'false' }}
+      PV_PREFLIGHT: ${{ inputs.sdk_preflight }}
+      PV_REPO_ID: ${{ github.repository_id }}
+      PV_REPO_PRIVATE: ${{ github.event.repository.private }}
+    steps:
+      - name: Reject wrong scope, ref, attempt or approvals before original access
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:PV_SCOPE -cne 'verify-pg-variables-pg16-16-regress-v1' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pg-variables-pg16-16-regress-v1' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
+          $x=@($env:PV_PREFLIGHT.Split(':'))
+          if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $x.Count -ne 6){throw 'DENIED two approved reads required'}
+          if($x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne '0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96'){throw 'DENIED receipt binding'}
+          $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]$x[3]
+          if($age -lt -60 -or $age -gt 900){throw 'DENIED stale receipt'}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify exact original and execute fixed SQL suite in a disposable LocalService cluster
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./ci/run.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: verify-pg-variables-pg16-16-regress-v1-a1
+          path: ci-receipt/readback.json
+          if-no-files-found: ignore
+          retention-days: 1

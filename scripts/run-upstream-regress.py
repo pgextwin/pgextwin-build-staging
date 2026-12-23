@@ -179,6 +179,26 @@ def env_and_cluster(receipt, slot, work):
          "wrong listener owner/version/locale/encoding")
     return child,pg,db,port,user
 
+def sql_regress_harness(pg, slot, receipt):
+    # EDB's pinned 15.20-4/16.16-4 ZIPs place the SQL driver in bin.
+    # Locator receipt: staging Run 51368180476, artifact 17677382267.
+    legacy_pins = {
+        (15, "15.20"): "8b1553c21d1bcd16f2f98f506cfd2c3d98c1db7861902eff0c0d92318bdd8ad8",
+        (16, "16.16"): "0f4bd4acc2b7b66ccd317c4f9f87a5f1543d21dab86778bf1d8fcc17fad6d8ca",
+    }
+    if slot["pgMajor"] in (15, 16):
+        fixed = legacy_pins.get((slot["pgMajor"], slot["postgresqlVersion"]))
+        need(fixed is not None and fixed == receipt["harnessSha256"],
+             "pg_regress does not match the pinned PG15/16 EDB SDK")
+        rel = "bin/pg_regress.exe"
+    else:
+        rel = "lib/pgxs/src/test/regress/pg_regress.exe"
+    reg = rooted(pg, rel)
+    need(sha(reg) == receipt["harnessSha256"],
+         "pg_regress in same-version SDK not supplied or not reviewed")
+    return reg
+
+
 def regress_command(reg,pg,db,port,user,inp,output,extra,major):
     # PG15 uses inputdir/expected if its fresh outputdir has none. The
     # expecteddir switch is available beginning with PG16.
@@ -203,8 +223,7 @@ def execute(slot, profile, receipt, work):
     output.mkdir(exist_ok=False)
     if harness=="pg-regress":
         extra,ordered,inp=bind_sql(profile,src,receipt,files)
-        reg=rooted(pg,"lib/pgxs/src/test/regress/pg_regress.exe")
-        need(sha(reg)==receipt["harnessSha256"],"pg_regress in same-version SDK not supplied or not reviewed")
+        reg=sql_regress_harness(pg,slot,receipt)
         tool_root=safe_root(Path(receipt["toolRoot"]))
         diff=rooted(tool_root,receipt["diffPath"])
         need(diff.name.lower()=="diff.exe" and sha(diff)==receipt["diffSha256"],
