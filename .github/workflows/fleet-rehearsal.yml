@@ -29,7 +29,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: scope14-pg-failover-slots-pg18-v1
+  group: scope14-pg-failover-slots-pg18-v2
   cancel-in-progress: false
 jobs:
   verify:
@@ -48,7 +48,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if($env:F12_LANE -cne 'scope14-pg-failover-slots-pg18' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:F12_REPO_ID -cne '1504524330' -or $env:F12_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/scope14-pg-failover-slots-pg18-v1' -or $env:F12_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:F12_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong run identity'}
+          if($env:F12_LANE -cne 'scope14-pg-failover-slots-pg18' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:F12_REPO_ID -cne '1504524330' -or $env:F12_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/scope14-pg-failover-slots-pg18-v2' -or $env:F12_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:F12_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong run identity'}
           $s=@($env:F12_SDK_PREFLIGHT.Split(':'))
           if($env:F12_ALLOW_EDB -cne 'true' -or $env:F12_ALLOW_PRIOR -cne 'true' -or $s.Count -ne 8){throw 'DENIED individual owner approval plus measured SDK pins and fresh receipt required'}
           if($s[0] -cne 'v2' -or $s[1] -cne $env:F12_LANE -or $s[2] -cne $env:GITHUB_SHA -or $s[3] -cnotmatch '^[1-9][0-9]{9}$' -or $s[4] -cnotmatch '^[0-9a-f]{64}$' -or $s[5] -cne 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347' -or $s[6] -cne 'cee088cdd916a3396d11b026b5b46ea22a8a530ce5f8e7ec28d7432263a58f8c' -or $s[7] -cne '311928'){throw 'DENIED wrong bound SDK receipt'}
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: success()
         with:
-          name: scope14-pg-failover-slots-pg18-v1-a1
+          name: scope14-pg-failover-slots-pg18-v2-a1
           path: ci-receipt/readback.json
           if-no-files-found: error
           retention-days: 1

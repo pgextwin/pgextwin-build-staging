@@ -32,6 +32,13 @@ try {
   if($clock.Elapsed.TotalSeconds -gt 45 -and !(Test-Path "$work/entered")){throw 'LocalService did not enter'}
   if((Test-Path "$work/entered") -and $s -notin @('Running','Queued')){break}
  }while($clock.Elapsed.TotalSeconds -lt 600)
+ if(Test-Path -LiteralPath "$work/sync-observation.txt" -PathType Leaf){
+  $file=Get-Item -LiteralPath "$work/sync-observation.txt"
+  if($file.Length -le 350 -and !($file.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+   $obs=[IO.File]::ReadAllText($file.FullName)
+   if($obs -cmatch '\A[A-Z0-9=|/ ]{1,350}\z'){Write-Host ('F12_SYNC '+$obs)}
+  }
+ }
  if(Test-Path "$work/failure.txt"){
   $diag=[IO.File]::ReadAllText("$work/failure.txt").Trim()
   if ($diag -cmatch '^[A-Z0-9: /_-]{1,180}$'){Write-Host ('F12_PHASE '+$diag)}
