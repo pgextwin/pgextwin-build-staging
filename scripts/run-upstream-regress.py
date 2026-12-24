@@ -152,7 +152,7 @@ def env_and_cluster(receipt, slot, work):
     db = receipt["database"]
     port = receipt["port"]
     user = receipt["user"]
-    need(re.fullmatch(r"pgextwin_regress_[a-f0-9]{12,32}",db) and SAFE_NAME.fullmatch(user) and
+    need((db=="contrib_regression" or re.fullmatch(r"pgextwin_regress_[a-f0-9]{12,32}",db)) and SAFE_NAME.fullmatch(user) and
          type(port) is int and 1024<=port<=65535,"unsafe cluster identity")
     psql = rooted(pg,"bin/psql.exe")
     need(sha(psql)==receipt["psqlSha256"], "psql bytes are not the reviewed Windows SDK")

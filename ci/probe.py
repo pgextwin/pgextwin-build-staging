@@ -151,7 +151,7 @@ def main():
     result["legacyInetTextHadExpectedSlash32"]=info["connectedText"]=="127.0.0.1/32"
     need(all(db_checks.values()),"SERVER_VERSION_SETTINGS")
     result["cluster"]={**{k:v for k,v in info.items() if k!="connectedText"},"port":port,"postmasterPid":server["pid"],"localServiceNonElevated":True}
-    db="pgextwin_regress_"+secrets.token_hex(8)
+    db="contrib_regression"
     q("postgres","CREATE DATABASE "+db)
     need(q(db,"SELECT count(*) FROM pg_extension WHERE extname='pg_permissions'")=="0","REGRESSION_DB_NOT_EMPTY")
     phase="PACKAGE_PREFLIGHT"
@@ -190,7 +190,14 @@ def main():
         result["matchedCases"]=8
         result["upstreamFullSuiteRan"]=True
         result["status"]="PASS_UPSTREAM_REGRESS_8_OF_8"
-    else: result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+    else:
+        result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+        dp=W/"upstream-regress-output"/"regression.diffs"
+        if dp.is_file():
+            raw_d=dp.read_bytes()
+            result["regressionDiffsBytes"]=len(raw_d)
+            result["regressionDiffsTruncated"]=len(raw_d)>24576
+            result["regressionDiffs"]=raw_d[:24576].decode("utf-8",errors="replace")
 
 try:
     main()
