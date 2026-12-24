@@ -83,7 +83,7 @@ def verify_fixtures(src):
     need(b"EXTENSION = pg_textsearch" in mk and b"REGRESS = preload abort aerodocs basic binary_io" in mk,
          "FIXED_REGRESS_DECLARATION")
     sql_stems={p.stem for p in (src/"test"/"sql").glob("*.sql")}
-    need(sql_stems==set(PIN["suite"]["order"]) and len(PIN["suite"]["order"])==88,"FIXED_TEST_FILES")
+    need(sql_stems==set(PIN["suite"]["order"])|{"validation"} and len(PIN["suite"]["order"])==88,"FIXED_TEST_FILES")
     for n in PIN["suite"]["order"]:
         need((src/"test"/"expected"/(n+".out")).is_file(),"FIXED_EXPECTED_FILES")
     for alt in ("test/expected/aerodocs_1.out","test/expected/index_1.out","test/expected/limits_1.out","test/expected/partitioned_1.out"):
