@@ -28,6 +28,305 @@ index 35587d5..cdcf8f1 100644
  #elif PG_VERSION_NUM >= 140000
  #define FUNCNAME_GET_CANDIDATES(names, nargs, argnames, expand_variadic, expand_defaults, missing_ok) \
  	FuncnameGetCandidates(names, nargs, argnames, expand_variadic, expand_defaults, false /* include_out_arguments */, missing_ok)
+diff --git a/src/clientauth.c b/src/clientauth.c
+index 1127d1a..e54a9c8 100644
+--- a/src/clientauth.c
++++ b/src/clientauth.c
+@@ -188,6 +188,9 @@ typedef struct ClientAuthBgwShmemSharedState
+ 
+ 	/* Connection queue state */
+ 	ClientAuthStatusEntry requests[CLIENT_AUTH_MAX_PENDING_ENTRIES];
++
++	/* True if postmaster started clientauth background workers */
++	bool		workers_started;
+ }			ClientAuthBgwShmemSharedState;
+ 
+ static const char *clientauth_shmem_name = "pgtle_clientauth";
+@@ -203,6 +206,7 @@ static void clientauth_hook(Port *port, int status);
+ 
+ static shmem_startup_hook_type prev_shmem_startup_hook = NULL;
+ static void clientauth_shmem_startup(void);
++static void clientauth_attach_shmem(void);
+ 
+ #if (PG_VERSION_NUM >= 150000)
+ static shmem_request_hook_type prev_shmem_request_hook = NULL;
+@@ -305,30 +309,49 @@ clientauth_init(void)
+ 	/* Do not register hooks or background workers if we are in pg_upgrade */
+ 	if (IsBinaryUpgrade)
+ 		return;
+-	/* Do not register hooks or background workers if clientauth is disabled */
+-	if (enable_clientauth_feature == FEATURE_OFF)
++	/* Only register shared memory, hooks, or workers when preloaded */
++	if (!process_shared_preload_libraries_in_progress)
+ 		return;
+ 
+-	/* For PG<=15, request shared memory space in _init */
++	/*
++	 * Always request/attach clientauth shared memory when preloaded so that
++	 * EXEC_BACKEND child processes (including after SIGHUP toggling of
++	 * pgtle.enable_clientauth) attach to the postmaster-initialized segment
++	 * instead of allocating shmem or calling GetNamedLWLockTranche() in a
++	 * child process.
++	 */
++	if (!IsUnderPostmaster)
++	{
++		/* For PG<=15, request shared memory space in _init */
+ #if (PG_VERSION_NUM < 150000)
+-	RequestNamedLWLockTranche(clientauth_shmem_name, 1);
+-	RequestAddinShmemSpace(clientauth_shared_memsize());
++		RequestNamedLWLockTranche(clientauth_shmem_name, 1);
++		RequestAddinShmemSpace(clientauth_shared_memsize());
+ #endif
+ 
+-	/* PG15 requires shared memory space to be requested in shmem_request_hook */
++		/* PG15 requires shared memory space to be requested in shmem_request_hook */
+ #if (PG_VERSION_NUM >= 150000)
+-	prev_shmem_request_hook = shmem_request_hook;
+-	shmem_request_hook = clientauth_shmem_request;
++		prev_shmem_request_hook = shmem_request_hook;
++		shmem_request_hook = clientauth_shmem_request;
+ #endif
++	}
++
++	/* Install our shmem hooks */
++	prev_shmem_startup_hook = shmem_startup_hook;
++	shmem_startup_hook = clientauth_shmem_startup;
++
++	/* Do not register clientauth hook or background workers if disabled */
++	if (enable_clientauth_feature == FEATURE_OFF)
++		return;
+ 
+ 	/* Install our client authentication hook */
+ 	prev_clientauth_hook = ClientAuthentication_hook;
+ 	ClientAuthentication_hook = clientauth_hook;
+ 
+-	/* Install our shmem hooks */
+-	prev_shmem_startup_hook = shmem_startup_hook;
+-	shmem_startup_hook = clientauth_shmem_startup;
++	/* Static background workers must only be registered in the postmaster */
++	if (IsUnderPostmaster)
++		return;
+ 
++	memset(&worker, 0, sizeof(worker));
+ 	worker.bgw_flags = BGWORKER_SHMEM_ACCESS | BGWORKER_BACKEND_DATABASE_CONNECTION;
+ 	worker.bgw_start_time = BgWorkerStart_ConsistentState;
+ 	worker.bgw_restart_time = 1;
+@@ -374,6 +397,9 @@ clientauth_launcher_main(Datum arg)
+ 	pqsignal(SIGTERM, die);
+ 	BackgroundWorkerUnblockSignals();
+ 
++	/* Ensure shared memory is attached under EXEC_BACKEND */
++	clientauth_attach_shmem();
++
+ 	/* Initialize connection to the database */
+ 	BackgroundWorkerInitializeConnection(clientauth_database_name, NULL, 0);
+ 
+@@ -647,6 +673,11 @@ clientauth_hook(Port *port, int status)
+ 	/* Skip if clientauth feature is off */
+ 	if (enable_clientauth_feature == FEATURE_OFF)
+ 		return;
++	/* Ensure shared memory is attached under EXEC_BACKEND */
++	clientauth_attach_shmem();
++	/* Skip if clientauth background workers were not started at postmaster startup */
++	if (!clientauth_ss->workers_started)
++		return;
+ 	/* Skip if this user is on the skip list */
+ 	if (check_string_in_guc_list(port->user_name, clientauth_users_to_skip, "pgtle.clientauth_users_to_skip"))
+ 		return;
+@@ -751,6 +782,31 @@ clientauth_hook(Port *port, int status)
+ 		ereport(ERROR, errcode(ERRCODE_CONNECTION_EXCEPTION), errmsg("%s", error_msg));
+ }
+ 
++static void
++clientauth_attach_shmem(void)
++{
++	bool		found;
++
++	if (clientauth_ss != NULL)
++		return;
++
++	LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
++	clientauth_ss = ShmemInitStruct(clientauth_shmem_name,
++									clientauth_shared_memsize(),
++									&found);
++	LWLockRelease(AddinShmemInitLock);
++
++	if (!found)
++	{
++		clientauth_ss = NULL;
++		ereport(ERROR,
++				(errmsg("\"%s.clientauth\" shared memory is not initialized",
++						PG_TLE_NSPNAME),
++				 errhint("Ensure \"%s\" is loaded via shared_preload_libraries.",
++						 PG_TLE_EXTNAME)));
++	}
++}
++
+ static void
+ clientauth_shmem_startup(void)
+ {
+@@ -764,8 +820,16 @@ clientauth_shmem_startup(void)
+ 
+ 	if (!found)
+ 	{
++		if (IsUnderPostmaster)
++		{
++			clientauth_ss = NULL;
++			LWLockRelease(AddinShmemInitLock);
++			return;
++		}
++
+ 		/* Initialize clientauth_ss */
+ 		clientauth_ss->lock = &(GetNamedLWLockTranche(clientauth_shmem_name))->lock;
++		clientauth_ss->workers_started = (enable_clientauth_feature != FEATURE_OFF);
+ 
+ 		/*
+ 		 * Initialize the condition variables associated with each background
+diff --git a/src/passcheck.c b/src/passcheck.c
+index 9364cce..5358c12 100644
+--- a/src/passcheck.c
++++ b/src/passcheck.c
+@@ -64,6 +64,7 @@ PGDLLEXPORT void passcheck_worker_main(Datum arg);
+ 
+ static shmem_startup_hook_type prev_shmem_startup_hook = NULL;
+ static void passcheck_shmem_startup(void);
++static void passcheck_attach_shmem(void);
+ 
+ #if (PG_VERSION_NUM >= 150000)
+ static shmem_request_hook_type prev_shmem_request_hook = NULL;
+@@ -119,26 +120,6 @@ static void passcheck_run_user_functions(PasswordCheckHookData * passcheck_data)
+ void
+ passcheck_init(void)
+ {
+-
+-	/* We always load password check hook to avoid restarts */
+-	next_check_password_hook = check_password_hook;
+-	check_password_hook = passcheck_check_password_hook;
+-
+-#if (PG_VERSION_NUM < 150000)
+-	RequestNamedLWLockTranche(passcheck_shmem_name, 1);
+-	RequestAddinShmemSpace(passcheck_shared_memsize());
+-#endif
+-
+-	/* PG15 requires shared memory space to be requested in shmem_request_hook */
+-#if (PG_VERSION_NUM >= 150000)
+-	prev_shmem_request_hook = shmem_request_hook;
+-	shmem_request_hook = passcheck_shmem_request;
+-#endif
+-
+-	/* Install our shmem hooks */
+-	prev_shmem_startup_hook = shmem_startup_hook;
+-	shmem_startup_hook = passcheck_shmem_startup;
+-
+ 	DefineCustomEnumVariable("pgtle.enable_password_check",
+ 							 "Sets the behavior for interacting with passcheck feature.",
+ 							 NULL,
+@@ -158,6 +139,31 @@ passcheck_init(void)
+ 							   PGC_SIGHUP,
+ 							   0,
+ 							   NULL, NULL, NULL);
++
++	if (!process_shared_preload_libraries_in_progress)
++		return;
++
++	/* We always load password check hook to avoid restarts */
++	next_check_password_hook = check_password_hook;
++	check_password_hook = passcheck_check_password_hook;
++
++	if (!IsUnderPostmaster)
++	{
++#if (PG_VERSION_NUM < 150000)
++		RequestNamedLWLockTranche(passcheck_shmem_name, 1);
++		RequestAddinShmemSpace(passcheck_shared_memsize());
++#endif
++
++		/* PG15 requires shared memory space to be requested in shmem_request_hook */
++#if (PG_VERSION_NUM >= 150000)
++		prev_shmem_request_hook = shmem_request_hook;
++		shmem_request_hook = passcheck_shmem_request;
++#endif
++	}
++
++	/* Install our shmem hooks */
++	prev_shmem_startup_hook = shmem_startup_hook;
++	shmem_startup_hook = passcheck_shmem_startup;
+ }
+ 
+ static void
+@@ -245,6 +251,9 @@ passcheck_check_password_hook(const char *username, const char *shadow_pass, Pas
+ 	 * once
+ 	 */
+ 
++	/* Ensure shared memory is attached under EXEC_BACKEND */
++	passcheck_attach_shmem();
++
+ 	/* 1. Sleep on available_cv until available_entry is true. */
+ 	ConditionVariablePrepareToSleep(&passcheck_ss->available_cv);
+ 	while (true)
+@@ -285,6 +294,7 @@ passcheck_check_password_hook(const char *username, const char *shadow_pass, Pas
+ 	/*
+ 	 * 2. Spin up background worker.
+ 	 */
++	memset(&worker, 0, sizeof(worker));
+ 	worker.bgw_flags = BGWORKER_SHMEM_ACCESS | BGWORKER_BACKEND_DATABASE_CONNECTION;
+ 	worker.bgw_start_time = BgWorkerStart_ConsistentState;
+ 	worker.bgw_restart_time = 1;
+@@ -379,6 +389,9 @@ passcheck_worker_main(Datum arg)
+ 	pqsignal(SIGTERM, die);
+ 	BackgroundWorkerUnblockSignals();
+ 
++	/* Ensure shared memory is attached under EXEC_BACKEND */
++	passcheck_attach_shmem();
++
+ 	/* Copy data from shared memory */
+ 	LWLockAcquire(passcheck_ss->lock, LW_SHARED);
+ 	memcpy(&passcheck_hook_data, &passcheck_ss->data, sizeof(PasswordCheckHookData));
+@@ -574,6 +587,31 @@ passcheck_run_user_functions(PasswordCheckHookData * passcheck_hook_data)
+ 	SPI_finish();
+ }
+ 
++static void
++passcheck_attach_shmem(void)
++{
++	bool		found;
++
++	if (passcheck_ss != NULL)
++		return;
++
++	LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
++	passcheck_ss = ShmemInitStruct(passcheck_shmem_name,
++								   passcheck_shared_memsize(),
++								   &found);
++	LWLockRelease(AddinShmemInitLock);
++
++	if (!found)
++	{
++		passcheck_ss = NULL;
++		ereport(ERROR,
++				(errmsg("\"%s.passcheck\" shared memory is not initialized",
++						PG_TLE_NSPNAME),
++				 errhint("Ensure \"%s\" is loaded via shared_preload_libraries.",
++						 PG_TLE_EXTNAME)));
++	}
++}
++
+ static void
+ passcheck_shmem_startup(void)
+ {
+@@ -587,6 +625,13 @@ passcheck_shmem_startup(void)
+ 
+ 	if (!found)
+ 	{
++		if (IsUnderPostmaster)
++		{
++			passcheck_ss = NULL;
++			LWLockRelease(AddinShmemInitLock);
++			return;
++		}
++
+ 		passcheck_ss->lock = &(GetNamedLWLockTranche(passcheck_shmem_name))->lock;
+ 
+ 		ConditionVariableInit(&passcheck_ss->available_cv);
 diff --git a/src/tleextension.c b/src/tleextension.c
 index f21cf32..6fd44b5 100644
 --- a/src/tleextension.c
