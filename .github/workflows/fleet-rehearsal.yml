@@ -1,19 +1,15 @@
-name: Private Windows packaging rehearsal
-run-name: "Private packaging rehearsal / ${{ inputs.extension }}"
+name: Diagnostic pg_bigm PG15.20 rebuild (_PG_init export fix)
+run-name: "Diagnostic pg_bigm PG15.20 rebuild (_PG_init)"
 on:
   workflow_dispatch:
     inputs:
-      extension:
-        description: One-off private pilot extension (only vector)
-        required: true
-        type: string
       expected_commit:
-        description: Audited HEAD of the private build candidate (40 hex)
+        description: Audited HEAD commit SHA of this diagnostic branch (40 hex)
         required: true
         type: string
 permissions: {}
 concurrency:
-  group: private-packaging-rehearsal
+  group: rebuild-pg-bigm-pg15-20-pg-init-v2
   cancel-in-progress: false
 jobs:
   plan:
@@ -23,44 +19,51 @@ jobs:
       contents: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
-      upstream_host: ${{ steps.plan.outputs.upstream_host }}
-      upstream_repository: ${{ steps.plan.outputs.upstream_repository }}
-      extension_name: ${{ steps.plan.outputs.extension_name }}
     steps:
-      - name: Require nonpublishing staging identity and approved commit
+      - name: Verify public staging diagnostic identity
         env:
-          ID: ${{ github.repository_id }}
+          REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
-          NAME: ${{ inputs.extension }}
           EXPECTED: ${{ inputs.expected_commit }}
+          TRIGGERING_OWNER: ${{ github.triggering_actor }}
         shell: bash
         run: |
           set -eu
-          [[ "$ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" && "$NAME" == vector ]]
+          [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/rebuild-pg-bigm-pg15-20-pg-init-v2 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve published major and commit pins from checked-out candidate
+      - name: Resolve single PG15 matrix slot for pg_bigm
         id: plan
         shell: pwsh
-        env:
-          NAME: ${{ inputs.extension }}
         run: |
-          if ($env:NAME -cne 'vector') { throw 'Only the approved one-extension pilot is permitted' }
-          $p = "extensions/$env:NAME/extension.json"
-          $d = Get-Content -Raw -LiteralPath $p | ConvertFrom-Json
-          if ($d.name -cne $env:NAME -or -not $d.license.verifyAgainstUpstream) { throw "Unreviewed declaration." }
-          if ($d.upstream.repository -cne 'pgvector/pgvector' -or $d.upstream.ref -cne 'v1.0.0' -or $d.upstream.version -cne '1.0.0' -or $d.upstream.commit -cne '5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc') { throw 'Unexpected pilot recipe or upstream pin' }
-          if (($d.postgresql.majors -join ',') -cne '15,16,17,18,19') { throw 'Expected PG15–19' }
-          & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath $p -PostgreSqlConfigPath metadata/postgresql.json
-          $line = @(Get-Content -LiteralPath $env:GITHUB_OUTPUT | Where-Object { $_.StartsWith('matrix=') })
-          if ($line.Count -ne 1) { throw 'Expected exactly one matrix plan' }
-          $rows = @((ConvertFrom-Json -InputObject ($line[0].Substring(7))).include)
-          if ($rows.Count -ne 5 -or (($rows.major | Sort-Object) -join ',') -cne '15,16,17,18,19' -or @($rows | Where-Object { ($_.upstreamCommit -cne $d.upstream.commit) -or ($_.upstreamVersion -cne $d.upstream.version) }).Count -ne 0) { throw 'Pilot matrix changed; no Windows jobs authorized' }
+          $dir = Join-Path $env:RUNNER_TEMP 'pg_bigm-resolver'
+          [void][IO.Directory]::CreateDirectory($dir)
+          $actual = $env:GITHUB_OUTPUT
+          $tmpOut = Join-Path $dir 'pg_bigm.env'
+          try {
+            $env:GITHUB_OUTPUT = $tmpOut
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/pg_bigm/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
+          } finally {
+            $env:GITHUB_OUTPUT = $actual
+          }
+          $line = @(Get-Content -LiteralPath $tmpOut | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'Expected one matrix output' }
+          $all = (ConvertFrom-Json -InputObject ($line[0].Substring(7))).include
+          $pg15 = @($all | Where-Object { [int]$_.major -eq 15 })
+          if ($pg15.Count -ne 1) { throw "Expected exactly 1 PG15 row, got $($pg15.Count)" }
+          $row = $pg15[0]
+          $extCfg = Get-Content -Raw -LiteralPath 'extensions/pg_bigm/extension.json' | ConvertFrom-Json
+          if ($extCfg.upstream.repository -cne 'pgbigm/pg_bigm') { throw 'Unexpected upstream repository' }
+          $row | Add-Member -NotePropertyName extension -NotePropertyValue 'pg_bigm' -Force
+          $row | Add-Member -NotePropertyName upstreamRepository -NotePropertyValue $extCfg.upstream.repository -Force
+          $json = (@{ include = @($row) } | ConvertTo-Json -Compress -Depth 6)
+          "matrix=$json" | Out-File -FilePath $actual -Encoding utf8 -Append
   windows:
-    name: Windows PG${{ matrix.major }}
+    name: Windows pg_bigm PG15 rebuild (_PG_init)
     needs: plan
     runs-on: windows-latest
     timeout-minutes: 30
@@ -68,81 +71,103 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require immutable upstream pin
-        shell: pwsh
-        env:
-          PIN: ${{ matrix.upstreamCommit }}
-        run: |
-          if ($env:PIN -cnotmatch '^[a-f0-9]{40}$') { throw 'Missing immutable upstream commit' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: needs.plan.outputs.upstream_host == 'github.com'
+        env:
+          GIT_CONFIG_COUNT: '3'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: lf
+          GIT_CONFIG_KEY_2: core.symlinks
+          GIT_CONFIG_VALUE_2: 'false'
         with:
-          repository: ${{ needs.plan.outputs.upstream_repository }}
+          repository: ${{ matrix.upstreamRepository }}
           ref: ${{ matrix.upstreamCommit }}
           path: upstream
           persist-credentials: false
-      - name: Fetch non-GitHub upstream by pinned identity
-        if: needs.plan.outputs.upstream_host != 'github.com'
-        shell: pwsh
-        env:
-          HOST: ${{ needs.plan.outputs.upstream_host }}
-          OWNER_REPO: ${{ needs.plan.outputs.upstream_repository }}
-          REF: ${{ matrix.upstreamRef }}
-          PIN: ${{ matrix.upstreamCommit }}
-        run: |
-          python scripts/upstream_source.py checkout --host $env:HOST --repository $env:OWNER_REPO --ref $env:REF --commit $env:PIN --dest upstream
-          if ($LASTEXITCODE) { throw 'upstream fetch failed' }
-      - name: Prepare PostgreSQL on disposable Windows runner
+      - name: Prepare PostgreSQL 15 on disposable Windows runner
         shell: pwsh
         env:
           ROW: ${{ toJSON(matrix) }}
         run: |
           $m = ConvertFrom-Json $env:ROW
-          if ((git -C upstream rev-parse HEAD).Trim() -cne $m.upstreamCommit) { throw 'upstream SHA mismatch' }
           & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build, run functional smoke, verify all notices and package
+      - name: Build, run functional smoke, verify notices and package pg_bigm PG15
         shell: pwsh
         env:
           ROW: ${{ toJSON(matrix) }}
-          NAME: ${{ needs.plan.outputs.extension_name }}
-          UPSTREAM: ${{ needs.plan.outputs.upstream_repository }}
+          UPSTREAM: ${{ matrix.upstreamRepository }}
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
-          if ($LASTEXITCODE) {throw 'jsonschema setup failed'}
-          $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
+          if ($LASTEXITCODE) { throw 'jsonschema setup failed' }
+          $d = "extensions/pg_bigm"
+          $m = ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) {throw 'test contract failed'}
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
-      - name: Generate and validate SPDX for this precise ZIP
+          if ($LASTEXITCODE) { throw 'test contract failed' }
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName pg_bigm -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+      - name: Verify _PG_init PE export in rebuilt DLL
+        shell: pwsh
+        run: |
+          python - << 'PYEOF'
+          import glob, struct, zipfile
+          zips = glob.glob("dist/*.zip")
+          assert len(zips) == 1, f"Expected 1 zip, got {zips}"
+          with zipfile.ZipFile(zips[0]) as z:
+              b = z.read("lib/pg_bigm.dll")
+          pe = struct.unpack_from("<I", b, 60)[0]
+          assert b[pe:pe+4] == b"PE\0\0"
+          num_sec = struct.unpack_from("<H", b, pe+6)[0]
+          opt_sz = struct.unpack_from("<H", b, pe+20)[0]
+          opt_off = pe + 24
+          exp_rva = struct.unpack_from("<I", b, opt_off + 112)[0]
+          sec_off = opt_off + opt_sz
+          secs = []
+          for i in range(num_sec):
+              o = sec_off + i * 40
+              vsz, vrva, rsz, rptr = struct.unpack_from("<IIII", b, o+8)
+              secs.append((vrva, max(vsz, rsz), rptr))
+          def rva2off(rva):
+              for vrva, sz, rptr in secs:
+                  if vrva <= rva < vrva + sz:
+                      return rptr + (rva - vrva)
+              raise ValueError(f"RVA {rva:#x} not mapped")
+          eo = rva2off(exp_rva)
+          n_names = struct.unpack_from("<I", b, eo + 24)[0]
+          names_rva = struct.unpack_from("<I", b, eo + 32)[0]
+          names_off = rva2off(names_rva)
+          exports = []
+          for i in range(n_names):
+              nrva = struct.unpack_from("<I", b, names_off + i * 4)[0]
+              no = rva2off(nrva)
+              end = b.index(b"\0", no)
+              exports.append(b[no:end].decode("ascii"))
+          print("EXPORTED SYMBOLS:", exports)
+          assert "_PG_init" in exports, f"_PG_init missing from exports: {exports}"
+          print("PASS: _PG_init is exported in rebuilt lib/pg_bigm.dll")
+          PYEOF
+          if ($LASTEXITCODE) { throw '_PG_init PE export check failed' }
+      - name: Generate and validate SPDX for rebuilt unsigned diagnostic ZIP
         shell: pwsh
         env:
-          NAME: ${{ needs.plan.outputs.extension_name }}
           VERSION: ${{ matrix.upstreamVersion }}
         run: |
           & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:NAME -ExtensionVersion $env:VERSION
+          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName pg_bigm -ExtensionVersion $env:VERSION
           $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
-          if ($zip.Count -ne 1 -or $sbom.Count -ne 1) {throw 'One exact ZIP/SPDX pair required'}
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
-          if ($LASTEXITCODE) {throw 'SBOM validation failed'}
+          if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
+          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension pg_bigm --expected-version $env:VERSION --expected-tool-version 1.54.1
+          if ($LASTEXITCODE) { throw 'SBOM validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Bound the private pilot artifact
-        shell: pwsh
-        run: |
-          $members = @(Get-ChildItem -File dist/*.zip,dist/*.spdx.json,dist/SHA256SUMS.txt)
-          if ($members.Count -ne 3) { throw 'Expected exactly ZIP, SPDX and checksums' }
-          $total = ($members | Measure-Object -Property Length -Sum).Sum
-          if ($total -gt 5MB) { throw 'The pilot upload cap is 5 MiB; no artifact uploaded' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rehearsal-${{ needs.plan.outputs.extension_name }}-pg${{ matrix.major }}-a${{ github.run_attempt }}
+          name: rebuild-pg_bigm-pg15-a1
           path: |
             dist/*.zip
             dist/*.spdx.json
