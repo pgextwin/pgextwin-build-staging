@@ -230,6 +230,9 @@ finally:
         wanted=sorted([p for p in logs.iterdir() if p.is_file() and p.name in allowed_names]+
                       [logs/"results"/(n+".out") for n in PIN["suite"]["order"] if (logs/"results"/(n+".out")).is_file()])
         result["logFileDigests"]={p.relative_to(W).as_posix():{"bytes":p.stat().st_size,"sha256":sha(p)} for p in wanted}
+        diffs_p=logs/"regression.diffs"
+        if diffs_p.is_file():
+            result["regressionDiffsText"]=diffs_p.read_text(encoding="utf-8",errors="replace")[:32768]
         stdout=logs/"harness.stdout"
         if stdout.is_file():
             b=stdout.read_text(encoding="utf-8",errors="replace")
