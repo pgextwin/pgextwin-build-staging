@@ -1,9 +1,9 @@
-name: pg_statviz PG17.12 current SQL and real pg_monitor login API on exact historical package
+name: pgbouncer_fdw PG15.20 current SQL and non-superuser privilege API on exact historical package
 'on':
   workflow_dispatch:
     inputs:
       extension:
-        description: Exact diagnostic lane verify-pg-statviz-pg17-12-pgmonitor-api-v1
+        description: Exact diagnostic lane verify-pgbouncer-fdw-pg15-20-local-api-v1
         type: string
         required: true
       expected_commit:
@@ -11,12 +11,12 @@ name: pg_statviz PG17.12 current SQL and real pg_monitor login API on exact hist
         type: string
         required: true
       allow_edb_get:
-        description: Separately authorized temporary official PG17.12-4 SDK read
+        description: Separately authorized temporary official PG15.20-4 SDK read
         required: true
         type: boolean
         default: false
       allow_prior_artifact:
-        description: Separately authorized read of staging artifact 17402386457
+        description: Separately authorized read of staging artifact 17405123025
         required: true
         type: boolean
         default: false
@@ -29,7 +29,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: verify-pg-statviz-pg17-12-pgmonitor-api-v1
+  group: verify-pgbouncer-fdw-pg15-20-local-api-v1
   cancel-in-progress: false
 jobs:
   verify:
@@ -48,17 +48,17 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if($env:PV_SCOPE -cne 'verify-pg-statviz-pg17-12-pgmonitor-api-v1' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pg-statviz-pg17-12-pgmonitor-api-v1' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
+          if($env:PV_SCOPE -cne 'verify-pgbouncer-fdw-pg15-20-local-api-v1' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pgbouncer-fdw-pg15-20-local-api-v1' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
           $x=@($env:PV_PREFLIGHT.Split(':'))
           if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $x.Count -ne 6){throw 'DENIED two approved reads required'}
-          if($x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne 'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'){throw 'DENIED receipt binding'}
+          if($x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne '7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911'){throw 'DENIED receipt binding'}
           $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]$x[3]
           if($age -lt -60 -or $age -gt 900){throw 'DENIED stale receipt'}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 1
-      - name: Verify exact original, current SQL and pg_monitor version-appropriate snapshot statistics in a disposable LocalService cluster
+      - name: Verify exact original, current SQL smoke and non-superuser privilege boundary in a disposable LocalService cluster
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: verify-pg-statviz-pg17-12-pgmonitor-api-v1-a1
+          name: verify-pgbouncer-fdw-pg15-20-local-api-v1-a1
           path: ci-receipt/readback.json
           if-no-files-found: ignore
           retention-days: 1
