@@ -59,7 +59,7 @@ def exercised(argv,child,cwd,seconds,stdout,stderr):
     # Same fixed E1 runner and read-only upstream input; invoke from source root so \i test/sql/... resolves verbatim.
     global suite_started,suite_started_count,suite_exit
     output=W/"upstream-regress-output"
-    inp=B/"fixtures/test"
+    inp=B/"fixtures"
     need(Path(argv[0])==PG/PIN["regressPath"] and suite_started_count==0 and cwd==inp and stdout.parent==stderr.parent==output,"WRONG_SUITE_EXECUTABLE_OR_LOCAL_SCOPE")
     args=list(map(str,argv))
     expect_args=[a for a in args if a.startswith("--expecteddir")]
@@ -117,9 +117,9 @@ def main():
     tool("initdb",["-D",data,"-U",SQL_USER,"--auth=scram-sha-256","--pwfile="+str(pfile),"--encoding=UTF8","--locale=C"],70)
     pfile.unlink()
     with (data/"postgresql.conf").open("a",encoding="ascii",newline="\n") as f:
-        f.write(f"\nport = {port}\nlisten_addresses = '127.0.0.1'\nssl = off\nlog_min_messages = warning\n")
+        f.write(f"\nport = {port}\nlisten_addresses = '127.0.0.1'\nssl = off\nlog_min_messages = warning\nshared_preload_libraries = 'pg_stat_statements'\n")
     with (W/"postgres.out").open("xb") as stdout,(W/"postgres.err").open("xb") as stderr:
-        p=subprocess.Popen([str(BIN/"postgres.exe"),"-D",str(data)],cwd=W,env=env,stdout=stdout,stderr=stderr)
+        p=subprocess.Popen([str(BIN/"postgres.exe"),"-D",str(data)],cwd=W,env={**env,"PGHOST":"127.0.0.1","PGUSER":SQL_USER},stdout=stdout,stderr=stderr)
     deadline=time.monotonic()+30
     while time.monotonic()<deadline:
         need(p.poll() is None,"POSTMASTER_EXIT")
