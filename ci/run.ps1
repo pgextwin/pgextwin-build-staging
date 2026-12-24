@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3
 if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{6,15}$'){throw 'own job id required'}
-$name="pgextwin-pglogical17-$env:GITHUB_RUN_ID"
+$name="pgextwin-pglogical18-$env:GITHUB_RUN_ID"
 $base=Join-Path $env:ProgramData $name
 $work=Join-Path $base 'work'
 $out=Join-Path $env:GITHUB_WORKSPACE 'ci-receipt'
@@ -155,7 +155,7 @@ if(!$result){
 if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$removed)){
  $result.status='SUITE_INCOMPLETE'
 }
-$all=[ordered]@{scope='PGLOGICAL_PG17_12_OWNED_DUAL_CLUSTER_REPLICATION';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
+$all=[ordered]@{scope='PGLOGICAL_PG18_7_OWNED_DUAL_CLUSTER_REPLICATION';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
 New-Item -ItemType Directory -Path $out|Out-Null
 [IO.File]::WriteAllText("$out/readback.json",($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
 Write-Host "pglogical diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"

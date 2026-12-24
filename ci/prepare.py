@@ -132,7 +132,7 @@ def main(base):
     need(raw.stat().st_size==a["bytes"],"PRIOR_OUTER_SIZE")
     members=verify_original(raw.read_bytes());raw.unlink()
     dest=base/s["filename"]; url=s["url"]
-    need(url=="https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip","SDK_ORIGIN")
+    need(url=="https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip","SDK_ORIGIN")
     run=subprocess.run(["curl.exe","-q","--fail","--silent","--show-error","--proto","=https","--connect-timeout","20",
         "--max-time","220","--max-filesize",str(s["bytes"]),"--write-out","%{http_code}|%{url_effective}",
         "-o",str(dest),url],check=True,timeout=225,capture_output=True,text=True)
