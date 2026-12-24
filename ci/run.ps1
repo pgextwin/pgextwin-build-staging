@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3
 if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{6,15}$'){throw 'own job id required'}
-$name="pgextwin-sv17-monitor-$env:GITHUB_RUN_ID"
+$name="pgextwin-odbc15-local-$env:GITHUB_RUN_ID"
 $base=Join-Path $env:ProgramData $name
 $work=Join-Path $base 'work'
 $out=Join-Path $env:GITHUB_WORKSPACE 'ci-receipt'
@@ -155,8 +155,8 @@ if(!$result){
 if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$removed)){
  $result.status='SUITE_INCOMPLETE'
 }
-$all=[ordered]@{scope='PG_STATVIZ_PG17_12_PRIOR_PACKAGE_CURRENT_SQL_PGMONITOR';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
+$all=[ordered]@{scope='ODBC_FDW_PG15_20_PRIOR_PACKAGE_LOCAL_API';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
 New-Item -ItemType Directory -Path $out|Out-Null
 [IO.File]::WriteAllText("$out/readback.json",($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
-Write-Host "pg_statviz diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"
-if($result.status -cne 'PASS_CURRENT_SQL_PGMONITOR' -or !$removed){exit 1}
+Write-Host "odbc_fdw diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"
+if($result.status -cne 'PASS_ODBC_FDW_LOCAL_API' -or !$removed){exit 1}
