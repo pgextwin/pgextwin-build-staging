@@ -123,7 +123,7 @@ def main():
     version_tools={"psql":BIN/"psql.exe","pg_regress":PG/PIN["regressPath"],"diff":diff}
     result["toolVersions"]={}
     for name,exe in version_tools.items():
-        staged_name="git-diff" if name=="diff" else "bin/"+exe.name
+        staged_name="git-diff" if name=="diff" else str(exe.relative_to(PG).as_posix())
         expected=staged["tools"][staged_name]
         need(exe.is_absolute() and exe.stat().st_size==expected["bytes"] and sha(exe)==expected["sha256"],"LIVE_TOOL_PIN")
         out=invoke(exe,["--version"]).stdout.splitlines()
@@ -230,7 +230,14 @@ def main():
         need(q(db,"SELECT count(*) FROM pg_roles WHERE rolname IN ('gtt_owner','gtt_other')")=="0","HELD_ROLE_UNEXPECTED")
         need(q(db,"SHOW session_preload_libraries")=="pgtt","ORIGINAL_00_INIT_PRELOAD")
         result["status"]="PASS_UPSTREAM_SQL_18_OF_20_ROLE_HOLD"
-    else: result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+    else:
+        result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+        dp=W/"upstream-regress-output"/"regression.diffs"
+        if dp.is_file():
+            raw_d=dp.read_bytes()
+            result["regressionDiffsBytes"]=len(raw_d)
+            result["regressionDiffsTruncated"]=len(raw_d)>24576
+            result["regressionDiffs"]=raw_d[:24576].decode("utf-8",errors="replace")
     result["officialSourceVersion"]="4.6.0";result["actualRoleCasesRan"]=False
 
 try:
