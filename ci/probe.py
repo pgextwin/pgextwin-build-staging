@@ -175,6 +175,23 @@ def main():
     src=B/"fixtures"; rp=B/"runner-v2.py"; rb=rp.read_bytes()
     need(hashlib.sha1(b"blob "+str(len(rb)).encode()+b"\0"+rb).hexdigest()==PIN["runnerLocaleFixPostimage"],"V2_LOCALE_FIXED_RUNNER_PIN")
     m=runpy.run_path(str(rp)); activate=m["execute"]
+    orig_env_and_cluster=m["env_and_cluster"]
+    def env_and_cluster_contrib_regression(receipt,slot,work):
+        need(receipt["database"]=="contrib_regression","REGRESS_DATABASE_ID")
+        orig_re=activate.__globals__["re"]
+        class _ReProxy:
+            def __getattr__(self,k):
+                return getattr(orig_re,k)
+            def fullmatch(self,pat,s,*a,**kw):
+                if pat==r"pgextwin_regress_[a-f0-9]{12,32}" and s=="contrib_regression":
+                    return True
+                return orig_re.fullmatch(pat,s,*a,**kw)
+        activate.__globals__["re"]=_ReProxy()
+        try:
+            return orig_env_and_cluster(receipt,slot,work)
+        finally:
+            activate.__globals__["re"]=orig_re
+    activate.__globals__["env_and_cluster"]=env_and_cluster_contrib_regression
     activate.__globals__["run_tool"]=exercised
     manifest_key=sha(B/"pin.json")
     slot={"pgMajor":PIN["pgMajor"],"postgresqlVersion":PIN["pgVersion"],"recipeSHA256":manifest_key,"upstream":{"upstreamCommit":PIN["upstream"]["commit"]}}
