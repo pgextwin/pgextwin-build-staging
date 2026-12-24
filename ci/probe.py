@@ -1,4 +1,4 @@
-"""Exercise only the exact current pg_statviz package inside one LocalService cluster."""
+"""Exercise only the exact current pgbouncer_fdw SQL-only package inside one LocalService cluster."""
 import hashlib,json,os,re,runpy,secrets,socket,subprocess,time
 from pathlib import Path
 B=Path(__file__).resolve().parent; W=B/"work"; PG=B/"pgsql"; BIN=PG/"bin"
@@ -11,8 +11,8 @@ env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","S
 env.update(TEMP=str(W),TMP=str(W),PATH=str(BIN)+os.pathsep+str(Path(env.get("SYSTEMROOT",r"C:\Windows"))/"System32"),
            PGCLIENTENCODING="UTF8",PGCONNECT_TIMEOUT="4",LC_ALL="C",PGTZ="UTC",PGSSLMODE="disable")
 os.environ["TEMP"]=str(W);os.environ["TMP"]=str(W)
-SQL_USER="sv17_admin"
-MONITOR_USER="sv17_monitor"
+SQL_USER="pb18_admin"
+READER_USER="pb18_reader"
 
 def need(ok,reason):
     if not ok:
@@ -104,8 +104,6 @@ def main():
         "'encoding',current_setting('server_encoding'),'listen',current_setting('listen_addresses'),"
         "'connected',pg_catalog.host(pg_catalog.inet_server_addr()),'connectedText',pg_catalog.inet_server_addr()::text,'pgStart',extract(epoch FROM pg_postmaster_start_time())::text ) "
         "FROM pg_catalog.pg_database AS d WHERE d.datname = current_database()"))
-    # host(inet) returns the actual address, whereas an explicit text cast
-    # retains the /32 prefix. Never broaden the exact 127.0.0.1 comparison.
     db_checks={
         "serverVersionNum":info["n"]==PIN["serverVersionNum"],
         "serverVersion":info["version"].split()[0]==PIN["pgVersion"],
@@ -119,15 +117,13 @@ def main():
     result["loopbackDbChecks"]=db_checks
     result["loopbackDbFailedChecks"]=[k for k,v in db_checks.items() if not v]
     result["legacyInetTextHadExpectedSlash32"]=info["connectedText"]=="127.0.0.1/32"
-    # Do not return arbitrary unexpected addresses in the failure receipt.
     need(all(db_checks.values()),"SERVER_VERSION_SETTINGS")
     result["cluster"]={**{k:v for k,v in info.items() if k!="connectedText"},"port":port,"postmasterPid":server["pid"],"localServiceNonElevated":True}
     phase="FIXED_CURRENT_SQL_SMOKE"
-    # Reuse only the known, version-pinned historical SQL smoke. No official
-    # upstream REGRESS, Python, DLL or upgrade-sequence claim in this lane.
+    need((PG/"share/extension/dblink.control").is_file(),"BUNDLED_DBLINK_MISSING")
     data_sql=B/"smoke.sql"; input_hash=sha(data_sql)
     need(input_hash==PIN["smoke"]["sqlBody"]["sha256"] and data_sql.stat().st_size==PIN["smoke"]["sqlBody"]["bytes"],"LIVE_SMOKE_SQL")
-    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='pg_statviz'")=="0","FRESH_DATABASE")
+    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname IN ('pgbouncer_fdw','dblink')")=="0","FRESH_DATABASE")
     for n in PIN["install"]:
         pth=PG/n
         need(pth.stat().st_size==PIN["innerMembers"][n]["bytes"] and sha(pth)==PIN["innerMembers"][n]["sha256"],"LIVE_SQL_MEMBER_PIN")
@@ -143,77 +139,41 @@ def main():
     if suite_exit!=0:
         result["status"]="SUITE_FAILED";return
     need(sha(data_sql)==input_hash,"SMOKE_INPUT_CHANGED")
-    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='pg_statviz'")=="0","DROP_EXTENSION_NOT_OBSERVED")
+    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname IN ('pgbouncer_fdw','dblink')")=="0","DROP_EXTENSION_NOT_OBSERVED")
     result["sqlSmoke"].update(verifiedSqlMembers=len(PIN["install"]),assertionsPassed=True,
-                               dropExtensionObserved=True,nativeDllApplicable=False,pythonExecuted=False)
-    phase="PGMONITOR_PUBLIC_API"
-    # Real login as a fresh locally generated non-superuser, not SET ROLE
-    # or current_user inherited from a superuser connection. Never emit
-    # password or raw command/log contents. Disposable owned cluster only.
-    monitor_secret=secrets.token_hex(30)
+                               dropExtensionObserved=True,nativeDllApplicable=False)
+    phase="LOCAL_API_AND_PRIVILEGES"
+    reader_secret=secrets.token_hex(30)
     with pgpass.open("a",encoding="ascii") as f:
-        f.write(f"127.0.0.1:{port}:*:{MONITOR_USER}:{monitor_secret}\n")
-    sql=(f"CREATE ROLE {MONITOR_USER} LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{monitor_secret}';"
-         f" GRANT pg_monitor TO {MONITOR_USER}; CREATE EXTENSION pg_statviz;")
-    setup=subprocess.run([str(BIN/"psql.exe"),*psql_args("postgres")],input=sql,env=env,cwd=W,
+        f.write(f"127.0.0.1:{port}:*:{READER_USER}:{reader_secret}\n")
+    setup_sql=(f"CREATE ROLE {READER_USER} LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{reader_secret}';"
+               f" CREATE EXTENSION pgbouncer_fdw CASCADE;")
+    setup=subprocess.run([str(BIN/"psql.exe"),*psql_args("postgres")],input=setup_sql,env=env,cwd=W,
                          capture_output=True,encoding="utf-8",errors="replace",timeout=20)
-    del monitor_secret,sql
-    need(setup.returncode==0,"MONITOR_SETUP")
+    del reader_secret,setup_sql
+    need(setup.returncode==0,"READER_SETUP")
     del setup
-    def monitor(sql):
-        return q("postgres",sql,MONITOR_USER)
-    actor=json.loads(monitor("SELECT json_build_object('current',current_user,'session',session_user,"
-       "'superuser',r.rolsuper,'createrole',r.rolcreaterole,'createdb',r.rolcreatedb,"
-       "'pgMonitor',pg_has_role(current_user,'pg_monitor','MEMBER'),"
-       "'addr',pg_catalog.host(pg_catalog.inet_server_addr())) FROM pg_roles r WHERE r.rolname=current_user"))
-    actor_ok=actor=={"current":MONITOR_USER,"session":MONITOR_USER,"superuser":False,
-                    "createrole":False,"createdb":False,"pgMonitor":True,"addr":"127.0.0.1"}
-    need(actor_ok,"MONITOR_ACTOR")
-    result["pgMonitorApi"]={"separateLogin":True,"nonSuperuser":True,"pgMonitorMember":True,
-                            "loopback":True,"fixtureVersion":PIN["extensionSqlVersion"]}
-    m=result["pgMonitorApi"]
-    need(monitor("SELECT extversion FROM pg_extension WHERE extname='pg_statviz'")=="1.3","MONITOR_EXTVERSION")
-    need(monitor("SELECT to_regclass('pg_catalog.pg_stat_lock') IS NULL")=="t","PG19_LOCK_STATS_NOT_APPLICABLE")
-    view_expected="t" if PIN["pgMajor"]>=16 else "f"
-    need(monitor("SELECT to_regclass('pg_catalog.pg_stat_io') IS NOT NULL")==view_expected,"VERSION_IO_VIEW")
-    m["ioDisposition"]=PIN["monitorApi"]["ioDisposition"]
-    m["lockwaitDisposition"]=PIN["monitorApi"]["lockwaitDisposition"]
-    need(monitor("SELECT count(*) FROM pgstatviz.snapshots")=="0","MONITOR_EMPTY_START")
-    monitor("SELECT pgstatviz.snapshot()")
-    time.sleep(.1)
-    monitor("SELECT pgstatviz.snapshot()")
-    stats_sql=("SELECT json_build_object('snapshots',(SELECT count(*) FROM pgstatviz.snapshots),"
-       "'lockwait',(SELECT count(*) FROM pgstatviz.lockwait),"
-       "'lockwaitArray',(SELECT count(*) FROM pgstatviz.lockwait WHERE jsonb_typeof(lockwait_stats)='array'),"
-       "'io',(SELECT count(*) FROM pgstatviz.io),"
-       "'wal',(SELECT count(*) FROM pgstatviz.wal),"
-       "'buf',(SELECT count(*) FROM pgstatviz.buf),"
-       "'conn',(SELECT count(*) FROM pgstatviz.conn),"
-       "'db',(SELECT count(*) FROM pgstatviz.db))")
-    def expected_counts(n):
-        return {"snapshots":n,"lockwait":0,"lockwaitArray":0,
-                "io":n if PIN["pgMajor"]>=16 else 0,"wal":n,"buf":n,"conn":n,"db":n}
-    n=json.loads(monitor(stats_sql));m["beforeDelete"]=n
-    need(n==expected_counts(2),"MONITOR_TWO_SNAPSHOTS")
-    removed=monitor("WITH d AS (DELETE FROM pgstatviz.snapshots WHERE snapshot_tstamp < "
-                    "(SELECT max(snapshot_tstamp) FROM pgstatviz.snapshots) RETURNING 1) SELECT count(*) FROM d")
-    need(removed=="1","MONITOR_DELETE_OLDER")
-    n=json.loads(monitor(stats_sql));m["afterDeleteOlder"]=n
-    need(n==expected_counts(1),"MONITOR_CASCADE")
-    monitor("SELECT pgstatviz.delete_snapshots()")
-    n=json.loads(monitor(stats_sql));m["afterDeleteAll"]=n
-    need(n==expected_counts(0),"MONITOR_DELETE_ALL")
-    q("postgres","DROP EXTENSION pg_statviz; DROP ROLE "+MONITOR_USER)
-    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='pg_statviz'")=="0","MONITOR_DROP_EXTENSION")
-    need(q("postgres","SELECT count(*) FROM pg_roles WHERE rolname='"+MONITOR_USER+"'")=="0","MONITOR_DROP_ROLE")
+    api=json.loads(q("postgres","SELECT json_build_object("
+        "'extversion',(SELECT extversion FROM pg_extension WHERE extname='pgbouncer_fdw'),"
+        "'hasDblink',EXISTS(SELECT 1 FROM pg_extension WHERE extname='dblink'),"
+        "'viewCount',(SELECT count(*) FROM pg_views WHERE schemaname='public' AND viewname LIKE 'pgbouncer_%'),"
+        "'cmdCount',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE 'pgbouncer_command_%'),"
+        "'publicExecCmdCount',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE 'pgbouncer_command_%' AND has_function_privilege('public',p.oid,'EXECUTE')) )"))
+    need(api=={"extversion":"1.4.0","hasDblink":True,"viewCount":12,"cmdCount":11,"publicExecCmdCount":0},"LOCAL_API_OBJECTS")
+    actor=json.loads(q("postgres","SELECT json_build_object('current',current_user,'superuser',r.rolsuper,"
+        "'readerExecCmdCount',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname LIKE 'pgbouncer_command_%' AND has_function_privilege(current_user,p.oid,'EXECUTE')),"
+        "'addr',pg_catalog.host(pg_catalog.inet_server_addr())) FROM pg_roles r WHERE r.rolname=current_user",READER_USER))
+    need(actor=={"current":READER_USER,"superuser":False,"readerExecCmdCount":0,"addr":"127.0.0.1"},"NON_SUPERUSER_PRIVILEGE_BOUNDARY")
+    q("postgres","DROP EXTENSION pgbouncer_fdw; DROP EXTENSION dblink; DROP ROLE "+READER_USER)
+    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname IN ('pgbouncer_fdw','dblink')")=="0","CLEANUP_EXTENSIONS")
+    need(q("postgres","SELECT count(*) FROM pg_roles WHERE rolname='"+READER_USER+"'")=="0","CLEANUP_ROLE")
     after={}
     for n in PIN["install"]:
         path=PG/n
         after[n]={"bytes":path.stat().st_size,"sha256":sha(path)}
         need(after[n]==PIN["innerMembers"][n],"LIVE_SQL_MEMBER_CHANGED")
-    m.update({"installedMembersAfter":after,"roleAndExtensionRemoved":True,"pg19LockwaitSnapshotRows":False,
-              "actualLockContentionGenerated":False,"pythonUtilityExecuted":False})
-    result["status"]="PASS_CURRENT_SQL_PGMONITOR"
+    result["localApi"]={**api,"nonSuperuserLoginVerified":True,"readerExecCmdCount":0,"installedMembersAfter":after,"roleAndExtensionsRemoved":True,"livePgBouncerDaemonRequired":False}
+    result["status"]="PASS_CURRENT_SQL_LOCAL_API"
 
 try:
     main()
@@ -237,6 +197,11 @@ finally:
         result["status"]="SUITE_INCOMPLETE"
     wanted=[W/n for n in ("smoke.stdout","smoke.stderr") if (W/n).is_file()]
     result["logFileDigests"]={p.name:{"bytes":p.stat().st_size,"sha256":sha(p)} for p in wanted}
+    if not result["status"].startswith("PASS"):
+        for fn, key in (("smoke.stderr","smokeStderrText"),("smoke.stdout","smokeStdoutText")):
+            fp=W/fn
+            if fp.is_file():
+                result[key]=fp.read_text(encoding="utf-8",errors="replace")[:8192]
     row=W/"work-facts.json"
     row.write_text(json.dumps(result,indent=2,ensure_ascii=True)+"\n",encoding="utf-8")
 # Parent collects the result and sets the Actions status separately.
