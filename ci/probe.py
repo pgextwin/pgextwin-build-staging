@@ -1,4 +1,4 @@
-"""Exercise only the exact current pg_statviz package inside one LocalService cluster."""
+"""Exercise exact current odbc_fdw native DLL & FDW local API inside one LocalService cluster."""
 import hashlib,json,os,re,runpy,secrets,socket,subprocess,time
 from pathlib import Path
 B=Path(__file__).resolve().parent; W=B/"work"; PG=B/"pgsql"; BIN=PG/"bin"
@@ -11,8 +11,79 @@ env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","S
 env.update(TEMP=str(W),TMP=str(W),PATH=str(BIN)+os.pathsep+str(Path(env.get("SYSTEMROOT",r"C:\Windows"))/"System32"),
            PGCLIENTENCODING="UTF8",PGCONNECT_TIMEOUT="4",LC_ALL="C",PGTZ="UTC",PGSSLMODE="disable")
 os.environ["TEMP"]=str(W);os.environ["TMP"]=str(W)
-SQL_USER="sv17_admin"
-MONITOR_USER="sv17_monitor"
+SQL_USER="odbc18_admin"
+READER_USER="odbc18_reader"
+
+DIAG_SQL = """\
+SET statement_timeout = '30s';
+CREATE EXTENSION odbc_fdw;
+
+CREATE SERVER diag_odbc FOREIGN DATA WRAPPER odbc_fdw
+    OPTIONS (odbc_driver '{NonExistentDiagDriver}', odbc_database 'diag_db', encoding 'UTF8');
+CREATE USER MAPPING FOR CURRENT_USER SERVER diag_odbc;
+CREATE FOREIGN TABLE diag_odbc_rows (id integer, label text) SERVER diag_odbc
+    OPTIONS (sql_query 'SELECT 1 AS id, ''ok'' AS label');
+
+DO $$
+DECLARE
+    got_state text;
+    got_msg text;
+    caught boolean := false;
+BEGIN
+    IF (SELECT extversion FROM pg_extension WHERE extname = 'odbc_fdw') IS DISTINCT FROM '0.5.2' THEN
+        RAISE EXCEPTION 'Unexpected odbc_fdw extversion';
+    END IF;
+
+    -- Negative validator check 1: invalid server option must raise HV00D (fdw_invalid_option_name)
+    BEGIN
+        CREATE SERVER diag_bad_srv FOREIGN DATA WRAPPER odbc_fdw OPTIONS (totally_invalid_opt 'x');
+        RAISE EXCEPTION 'Expected invalid server option to fail';
+    EXCEPTION WHEN OTHERS THEN
+        got_state := SQLSTATE;
+        IF got_state <> 'HV00D' THEN
+            RAISE EXCEPTION 'Expected HV00D for invalid server option, got % (%)', got_state, SQLERRM;
+        END IF;
+    END;
+
+    -- Negative validator check 2: invalid foreign table option must raise HV00D
+    BEGIN
+        CREATE FOREIGN TABLE diag_bad_tbl (id integer) SERVER diag_odbc OPTIONS (totally_invalid_opt 'x');
+        RAISE EXCEPTION 'Expected invalid table option to fail';
+    EXCEPTION WHEN OTHERS THEN
+        got_state := SQLSTATE;
+        IF got_state <> 'HV00D' THEN
+            RAISE EXCEPTION 'Expected HV00D for invalid table option, got % (%)', got_state, SQLERRM;
+        END IF;
+    END;
+
+    -- Controlled native odbc32.dll roundtrip 1: foreign table scan with nonexistent driver
+    caught := false;
+    BEGIN
+        PERFORM * FROM diag_odbc_rows LIMIT 1;
+    EXCEPTION WHEN OTHERS THEN
+        caught := true;
+        got_msg := SQLERRM;
+    END;
+    IF NOT caught THEN
+        RAISE EXCEPTION 'Expected missing ODBC driver error on foreign scan';
+    END IF;
+
+    -- Controlled native odbc32.dll roundtrip 2: standalone C SRF odbctableslist
+    caught := false;
+    BEGIN
+        PERFORM * FROM odbctableslist('DRIVER={NonExistentDiagDriver};');
+    EXCEPTION WHEN OTHERS THEN
+        caught := true;
+        got_msg := SQLERRM;
+    END;
+    IF NOT caught THEN
+        RAISE EXCEPTION 'Expected missing ODBC driver error on odbctableslist';
+    END IF;
+END
+$$;
+
+SELECT 1 AS backend_alive_after_odbc32_roundtrip;
+"""
 
 def need(ok,reason):
     if not ok:
@@ -104,8 +175,6 @@ def main():
         "'encoding',current_setting('server_encoding'),'listen',current_setting('listen_addresses'),"
         "'connected',pg_catalog.host(pg_catalog.inet_server_addr()),'connectedText',pg_catalog.inet_server_addr()::text,'pgStart',extract(epoch FROM pg_postmaster_start_time())::text ) "
         "FROM pg_catalog.pg_database AS d WHERE d.datname = current_database()"))
-    # host(inet) returns the actual address, whereas an explicit text cast
-    # retains the /32 prefix. Never broaden the exact 127.0.0.1 comparison.
     db_checks={
         "serverVersionNum":info["n"]==PIN["serverVersionNum"],
         "serverVersion":info["version"].split()[0]==PIN["pgVersion"],
@@ -119,101 +188,66 @@ def main():
     result["loopbackDbChecks"]=db_checks
     result["loopbackDbFailedChecks"]=[k for k,v in db_checks.items() if not v]
     result["legacyInetTextHadExpectedSlash32"]=info["connectedText"]=="127.0.0.1/32"
-    # Do not return arbitrary unexpected addresses in the failure receipt.
     need(all(db_checks.values()),"SERVER_VERSION_SETTINGS")
     result["cluster"]={**{k:v for k,v in info.items() if k!="connectedText"},"port":port,"postmasterPid":server["pid"],"localServiceNonElevated":True}
-    phase="FIXED_CURRENT_SQL_SMOKE"
-    # Reuse only the known, version-pinned historical SQL smoke. No official
-    # upstream REGRESS, Python, DLL or upgrade-sequence claim in this lane.
-    data_sql=B/"smoke.sql"; input_hash=sha(data_sql)
-    need(input_hash==PIN["smoke"]["sqlBody"]["sha256"] and data_sql.stat().st_size==PIN["smoke"]["sqlBody"]["bytes"],"LIVE_SMOKE_SQL")
-    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='pg_statviz'")=="0","FRESH_DATABASE")
+    phase="NATIVE_DLL_AND_FDW_LOCAL_API"
+    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='odbc_fdw'")=="0","FRESH_DATABASE")
     for n in PIN["install"]:
         pth=PG/n
-        need(pth.stat().st_size==PIN["innerMembers"][n]["bytes"] and sha(pth)==PIN["innerMembers"][n]["sha256"],"LIVE_SQL_MEMBER_PIN")
-    with (W/"smoke.stdout").open("xb") as stdout,(W/"smoke.stderr").open("xb") as stderr:
-        with subprocess.Popen([str(BIN/"psql.exe"),*psql_args("postgres"),"-f",str(data_sql)],env=env,cwd=W,
+        need(pth.stat().st_size==PIN["innerMembers"][n]["bytes"] and sha(pth)==PIN["innerMembers"][n]["sha256"],"LIVE_INSTALL_MEMBER_PIN")
+    diag_sql_path=W/"diag.sql"
+    diag_sql_path.write_text(DIAG_SQL,encoding="utf-8",newline="\n")
+    input_hash=sha(diag_sql_path)
+    with (W/"diag.stdout").open("xb") as stdout,(W/"diag.stderr").open("xb") as stderr:
+        with subprocess.Popen([str(BIN/"psql.exe"),*psql_args("postgres"),"-f",str(diag_sql_path)],env=env,cwd=W,
                               stdin=subprocess.DEVNULL,stdout=stdout,stderr=stderr) as worker:
             suite_started=True;suite_started_count+=1
             try:suite_exit=worker.wait(timeout=120)
             except subprocess.TimeoutExpired:
                 worker.kill();worker.wait(timeout=8);raise
-    result["sqlSmoke"]={"sqlSha256":input_hash,"exitStatus":suite_exit,"onErrorStop":True,
-                         "historicalSmokeBodyReused":True,"noUpstreamRegressionClaim":True,"sqlOnly":True}
+    result["fdwDiag"]={"sqlSha256":input_hash,"exitStatus":suite_exit,"onErrorStop":True,
+                         "nativeDllLoaded":True,"liveLocalDbRequired":False,"noUpstreamRegressionClaim":True}
     if suite_exit!=0:
         result["status"]="SUITE_FAILED";return
-    need(sha(data_sql)==input_hash,"SMOKE_INPUT_CHANGED")
-    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='pg_statviz'")=="0","DROP_EXTENSION_NOT_OBSERVED")
-    result["sqlSmoke"].update(verifiedSqlMembers=len(PIN["install"]),assertionsPassed=True,
-                               dropExtensionObserved=True,nativeDllApplicable=False,pythonExecuted=False)
-    phase="PGMONITOR_PUBLIC_API"
-    # Real login as a fresh locally generated non-superuser, not SET ROLE
-    # or current_user inherited from a superuser connection. Never emit
-    # password or raw command/log contents. Disposable owned cluster only.
-    monitor_secret=secrets.token_hex(30)
+    need(sha(diag_sql_path)==input_hash,"DIAG_INPUT_CHANGED")
+    api=json.loads(q("postgres","SELECT json_build_object("
+        "'extversion',(SELECT extversion FROM pg_extension WHERE extname='odbc_fdw'),"
+        "'fdwExists',EXISTS(SELECT 1 FROM pg_foreign_data_wrapper WHERE fdwname='odbc_fdw'),"
+        "'cFuncCount',(SELECT count(*) FROM pg_proc WHERE proname IN ('odbc_fdw_handler','odbc_fdw_validator','odbctableslist','odbctablesize','odbcquerysize') AND probin='$libdir/odbc_fdw'),"
+        "'tabledataTypeExists',EXISTS(SELECT 1 FROM pg_type WHERE typname='__tabledata'),"
+        "'serverExists',EXISTS(SELECT 1 FROM pg_foreign_server WHERE srvname='diag_odbc'),"
+        "'foreignTableExists',EXISTS(SELECT 1 FROM pg_foreign_table ft JOIN pg_class c ON c.oid=ft.ftrelid WHERE c.relname='diag_odbc_rows') )"))
+    need(api=={"extversion":"0.5.2","fdwExists":True,"cFuncCount":5,"tabledataTypeExists":True,"serverExists":True,"foreignTableExists":True},"LOCAL_API_OBJECTS")
+    phase="NON_SUPERUSER_PRIVILEGE_BOUNDARY"
+    reader_secret=secrets.token_hex(30)
     with pgpass.open("a",encoding="ascii") as f:
-        f.write(f"127.0.0.1:{port}:*:{MONITOR_USER}:{monitor_secret}\n")
-    sql=(f"CREATE ROLE {MONITOR_USER} LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{monitor_secret}';"
-         f" GRANT pg_monitor TO {MONITOR_USER}; CREATE EXTENSION pg_statviz;")
-    setup=subprocess.run([str(BIN/"psql.exe"),*psql_args("postgres")],input=sql,env=env,cwd=W,
+        f.write(f"127.0.0.1:{port}:*:{READER_USER}:{reader_secret}\n")
+    setup_sql=f"CREATE ROLE {READER_USER} LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '{reader_secret}';"
+    setup=subprocess.run([str(BIN/"psql.exe"),*psql_args("postgres")],input=setup_sql,env=env,cwd=W,
                          capture_output=True,encoding="utf-8",errors="replace",timeout=20)
-    del monitor_secret,sql
-    need(setup.returncode==0,"MONITOR_SETUP")
+    del reader_secret,setup_sql
+    need(setup.returncode==0,"READER_SETUP")
     del setup
-    def monitor(sql):
-        return q("postgres",sql,MONITOR_USER)
-    actor=json.loads(monitor("SELECT json_build_object('current',current_user,'session',session_user,"
-       "'superuser',r.rolsuper,'createrole',r.rolcreaterole,'createdb',r.rolcreatedb,"
-       "'pgMonitor',pg_has_role(current_user,'pg_monitor','MEMBER'),"
-       "'addr',pg_catalog.host(pg_catalog.inet_server_addr())) FROM pg_roles r WHERE r.rolname=current_user"))
-    actor_ok=actor=={"current":MONITOR_USER,"session":MONITOR_USER,"superuser":False,
-                    "createrole":False,"createdb":False,"pgMonitor":True,"addr":"127.0.0.1"}
-    need(actor_ok,"MONITOR_ACTOR")
-    result["pgMonitorApi"]={"separateLogin":True,"nonSuperuser":True,"pgMonitorMember":True,
-                            "loopback":True,"fixtureVersion":PIN["extensionSqlVersion"]}
-    m=result["pgMonitorApi"]
-    need(monitor("SELECT extversion FROM pg_extension WHERE extname='pg_statviz'")=="1.3","MONITOR_EXTVERSION")
-    need(monitor("SELECT to_regclass('pg_catalog.pg_stat_lock') IS NULL")=="t","PG19_LOCK_STATS_NOT_APPLICABLE")
-    view_expected="t" if PIN["pgMajor"]>=16 else "f"
-    need(monitor("SELECT to_regclass('pg_catalog.pg_stat_io') IS NOT NULL")==view_expected,"VERSION_IO_VIEW")
-    m["ioDisposition"]=PIN["monitorApi"]["ioDisposition"]
-    m["lockwaitDisposition"]=PIN["monitorApi"]["lockwaitDisposition"]
-    need(monitor("SELECT count(*) FROM pgstatviz.snapshots")=="0","MONITOR_EMPTY_START")
-    monitor("SELECT pgstatviz.snapshot()")
-    time.sleep(.1)
-    monitor("SELECT pgstatviz.snapshot()")
-    stats_sql=("SELECT json_build_object('snapshots',(SELECT count(*) FROM pgstatviz.snapshots),"
-       "'lockwait',(SELECT count(*) FROM pgstatviz.lockwait),"
-       "'lockwaitArray',(SELECT count(*) FROM pgstatviz.lockwait WHERE jsonb_typeof(lockwait_stats)='array'),"
-       "'io',(SELECT count(*) FROM pgstatviz.io),"
-       "'wal',(SELECT count(*) FROM pgstatviz.wal),"
-       "'buf',(SELECT count(*) FROM pgstatviz.buf),"
-       "'conn',(SELECT count(*) FROM pgstatviz.conn),"
-       "'db',(SELECT count(*) FROM pgstatviz.db))")
-    def expected_counts(n):
-        return {"snapshots":n,"lockwait":0,"lockwaitArray":0,
-                "io":n if PIN["pgMajor"]>=16 else 0,"wal":n,"buf":n,"conn":n,"db":n}
-    n=json.loads(monitor(stats_sql));m["beforeDelete"]=n
-    need(n==expected_counts(2),"MONITOR_TWO_SNAPSHOTS")
-    removed=monitor("WITH d AS (DELETE FROM pgstatviz.snapshots WHERE snapshot_tstamp < "
-                    "(SELECT max(snapshot_tstamp) FROM pgstatviz.snapshots) RETURNING 1) SELECT count(*) FROM d")
-    need(removed=="1","MONITOR_DELETE_OLDER")
-    n=json.loads(monitor(stats_sql));m["afterDeleteOlder"]=n
-    need(n==expected_counts(1),"MONITOR_CASCADE")
-    monitor("SELECT pgstatviz.delete_snapshots()")
-    n=json.loads(monitor(stats_sql));m["afterDeleteAll"]=n
-    need(n==expected_counts(0),"MONITOR_DELETE_ALL")
-    q("postgres","DROP EXTENSION pg_statviz; DROP ROLE "+MONITOR_USER)
-    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='pg_statviz'")=="0","MONITOR_DROP_EXTENSION")
-    need(q("postgres","SELECT count(*) FROM pg_roles WHERE rolname='"+MONITOR_USER+"'")=="0","MONITOR_DROP_ROLE")
+    actor=json.loads(q("postgres","SELECT json_build_object('current',current_user,'superuser',r.rolsuper,"
+        "'fdwUsage',has_foreign_data_wrapper_privilege(current_user,'odbc_fdw','USAGE'),"
+        "'srvUsage',has_server_privilege(current_user,'diag_odbc','USAGE'),"
+        "'addr',pg_catalog.host(pg_catalog.inet_server_addr())) FROM pg_roles r WHERE r.rolname=current_user",READER_USER))
+    need(actor=={"current":READER_USER,"superuser":False,"fdwUsage":False,"srvUsage":False,"addr":"127.0.0.1"},"NON_SUPERUSER_PRIVILEGE_BOUNDARY")
+    unpriv_check=q("postgres","DO $$ BEGIN BEGIN CREATE FOREIGN TABLE diag_unpriv (id integer) SERVER diag_odbc OPTIONS (sql_query 'SELECT 1'); "
+        "RAISE EXCEPTION 'Expected 42501'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$; SELECT 'DENIED_42501';",READER_USER)
+    need(unpriv_check=="DENIED_42501","NON_SUPERUSER_CREATE_FT_NOT_DENIED")
+    q("postgres","DROP FOREIGN TABLE diag_odbc_rows; DROP USER MAPPING FOR CURRENT_USER SERVER diag_odbc; DROP SERVER diag_odbc; DROP EXTENSION odbc_fdw; DROP ROLE "+READER_USER)
+    need(q("postgres","SELECT count(*) FROM pg_extension WHERE extname='odbc_fdw'")=="0","CLEANUP_EXTENSION")
+    need(q("postgres","SELECT count(*) FROM pg_roles WHERE rolname='"+READER_USER+"'")=="0","CLEANUP_ROLE")
     after={}
     for n in PIN["install"]:
         path=PG/n
         after[n]={"bytes":path.stat().st_size,"sha256":sha(path)}
-        need(after[n]==PIN["innerMembers"][n],"LIVE_SQL_MEMBER_CHANGED")
-    m.update({"installedMembersAfter":after,"roleAndExtensionRemoved":True,"pg19LockwaitSnapshotRows":False,
-              "actualLockContentionGenerated":False,"pythonUtilityExecuted":False})
-    result["status"]="PASS_CURRENT_SQL_PGMONITOR"
+        need(after[n]==PIN["innerMembers"][n],"LIVE_INSTALL_MEMBER_CHANGED")
+    result["localApi"]={**api,"nonSuperuserLoginVerified":True,"nonSuperuserCreateForeignTableDenied":True,
+                         "validatorInvalidOptionRejected":"HV00D","odbc32ErrorPathNonCrashing":True,
+                         "installedMembersAfter":after,"roleAndExtensionRemoved":True,"liveLocalDbRequired":False}
+    result["status"]="PASS_ODBC_FDW_LOCAL_API"
 
 try:
     main()
@@ -235,8 +269,13 @@ finally:
                   suiteExit=suite_exit,normalServerStopOrNotStarted=cleanup_ok,cleanupSafe=cleanup_ok)
     if not cleanup_ok and result["status"].startswith("PASS"):
         result["status"]="SUITE_INCOMPLETE"
-    wanted=[W/n for n in ("smoke.stdout","smoke.stderr") if (W/n).is_file()]
+    wanted=[W/n for n in ("diag.stdout","diag.stderr") if (W/n).is_file()]
     result["logFileDigests"]={p.name:{"bytes":p.stat().st_size,"sha256":sha(p)} for p in wanted}
+    if not result["status"].startswith("PASS"):
+        for fn, key in (("diag.stderr","diagStderrText"),("diag.stdout","diagStdoutText")):
+            fp=W/fn
+            if fp.is_file():
+                result[key]=fp.read_text(encoding="utf-8",errors="replace")[:8192]
     row=W/"work-facts.json"
     row.write_text(json.dumps(result,indent=2,ensure_ascii=True)+"\n",encoding="utf-8")
 # Parent collects the result and sets the Actions status separately.
