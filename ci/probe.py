@@ -77,6 +77,9 @@ def exercised(argv,child,cwd,seconds,stdout,stderr):
     need("--inputdir="+str(inp) in args and expect_args==correct_expect_args and "--outputdir="+str(output) in args and "--use-existing" in args and args[-len([n for n in PIN["suite"]["order"] if n not in PIN["suite"]["skip"]]):]==[n for n in PIN["suite"]["order"] if n not in PIN["suite"]["skip"]],"UPSTREAM_REGRESS_OR_DIRECTORIES")
     need(all(not re.search(r'[&|<>"%^!\r\n]',str(x)) for x in argv),"SUITE_UNSAFE_ARGUMENT")
     result["executionContract"]={"inputDir":str(inp),"expectedBase":str(inp),"expectedDirArguments":expect_args,"outputDir":str(output),"invocationCwd":str(B/"fixtures"),"orderedTests":PIN["suite"]["order"],"useExisting":True,"originalMakefileOptions":PIN["suite"]["declaredRegressOpts"],"sharedPreloadLibraries":"pg_textsearch","extensionLoadedByReviewedFixture":False}
+    pyshim=W/"pyshim";pyshim.mkdir(exist_ok=True)
+    (pyshim/"python3.cmd").write_text(f'@echo off\r\n"{sys.executable}" -B %*\r\n',encoding="ascii")
+    child={**child,"PATH":str(pyshim)+os.pathsep+child.get("PATH","")}
     with stdout.open("xb") as out,stderr.open("xb") as err:
         with subprocess.Popen([str(x) for x in argv],cwd=B/"fixtures",env=child,stdin=subprocess.DEVNULL,stdout=out,stderr=err) as x:
             suite_started=True;suite_started_count+=1
