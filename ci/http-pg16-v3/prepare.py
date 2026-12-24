@@ -85,7 +85,7 @@ def identity():
     need(g.get("PT_ALLOW_EDB")=="true" and g.get("PT_ALLOW_PRIOR")=="true","DENIED_TWO_READS_REQUIRE_APPROVAL")
     s=g.get("PT_PREFLIGHT","").split(":")
     need(len(s)==6 and s[:3]==["v1",PIN["scope"],g["GITHUB_SHA"]] and
-         re.fullmatch(r"[1-9][0-9]{9}",s[3]) and re.fullmatch(r"[a-f0-9]{64}",s[4]) and
+         re.fullmatch(r"[1-9][0-9]{9}",s[3]) and re.fullmatch(r"[a-f0-9]{64}",s[4]) and s[4] not in (PIN["artifact"]["sha256"],PIN["sdk"]["sha256"]) and
          s[5]==PIN["sdk"]["sha256"] and -60<=int(time.time())-int(s[3])<=900,"DENIED_APPROVAL_AND_FRESHNESS")
     return {"issuedEpoch":int(s[3]),"approvalRecordSha256":s[4]}
 
