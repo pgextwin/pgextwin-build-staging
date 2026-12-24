@@ -9,7 +9,7 @@ on:
         type: string
 permissions: {}
 concurrency:
-  group: rebuild-pg-bigm-pg15-20-pg-init-v1
+  group: rebuild-pg-bigm-pg15-20-pg-init-v2
   cancel-in-progress: false
 jobs:
   plan:
@@ -30,7 +30,7 @@ jobs:
         run: |
           set -eu
           [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/rebuild-pg-bigm-pg15-20-pg-init-v1 ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/rebuild-pg-bigm-pg15-20-pg-init-v2 ]]
           [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -56,7 +56,10 @@ jobs:
           $pg15 = @($all | Where-Object { [int]$_.major -eq 15 })
           if ($pg15.Count -ne 1) { throw "Expected exactly 1 PG15 row, got $($pg15.Count)" }
           $row = $pg15[0]
+          $extCfg = Get-Content -Raw -LiteralPath 'extensions/pg_bigm/extension.json' | ConvertFrom-Json
+          if ($extCfg.upstream.repository -cne 'pgbigm/pg_bigm') { throw 'Unexpected upstream repository' }
           $row | Add-Member -NotePropertyName extension -NotePropertyValue 'pg_bigm' -Force
+          $row | Add-Member -NotePropertyName upstreamRepository -NotePropertyValue $extCfg.upstream.repository -Force
           $json = (@{ include = @($row) } | ConvertTo-Json -Compress -Depth 6)
           "matrix=$json" | Out-File -FilePath $actual -Encoding utf8 -Append
   windows:
