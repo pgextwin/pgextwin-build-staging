@@ -231,11 +231,11 @@ finally:
         if stdout.is_file():
             b=stdout.read_text(encoding="utf-8",errors="replace")
             seen={}
-            for m in re.finditer(r"(?m)^(not ok|ok)\s+([0-9]+)\s*-?\s*([a-z0-9_]+)\b",b):
+            for m in re.finditer(r"(?m)^(not ok|ok)\s+([0-9]+)\s*-?\s*([a-z0-9_-]+)\b",b):
                 if m.group(3) in PIN["suite"]["order"]:
                     seen[m.group(3)]={"reportedOk":m.group(1)=="ok","ordinal":int(m.group(2))}
             if PIN["pgMajor"]==15 and not seen:
-                for i,m in enumerate(re.finditer(r"(?m)^test\s+([a-z0-9_]+)\s+\.\.\.\s+(ok|FAILED)\b",b),1):
+                for i,m in enumerate(re.finditer(r"(?m)^test\s+([a-z0-9_-]+)\s+\.\.\.\s+(ok|FAILED)\b",b),1):
                     if m.group(1) in PIN["suite"]["order"]:
                         seen[m.group(1)]={"reportedOk":m.group(2)=="ok","ordinal":i}
             result["harnessReportedCases"]=seen
