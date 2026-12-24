@@ -1,151 +1,72 @@
-name: Private Windows packaging rehearsal
-run-name: "Private packaging rehearsal / ${{ inputs.extension }}"
-on:
+name: pguint PG17.12 retained DLL representative diagnosis
+'on':
   workflow_dispatch:
     inputs:
       extension:
-        description: One-off private pilot extension (only vector)
-        required: true
+        description: Exact diagnostic lane verify-pguint-pg17-12-retained-api-v2
         type: string
+        required: true
       expected_commit:
-        description: Audited HEAD of the private build candidate (40 hex)
+        description: Exact fixed rehearsal commit SHA
+        type: string
+        required: true
+      allow_edb_get:
+        description: Separately authorized temporary official PG17.12-4 SDK read
+        required: true
+        type: boolean
+        default: false
+      allow_prior_artifact:
+        description: Separately authorized read of staging artifact 17443900826
+        required: true
+        type: boolean
+        default: false
+      sdk_preflight:
+        description: Fresh exact-scoped preflight receipt; default denies both reads
         required: true
         type: string
-permissions: {}
+        default: DENY
+permissions:
+  contents: read
+  actions: read
 concurrency:
-  group: private-packaging-rehearsal
+  group: verify-pguint-pg17-12-retained-api-v2
   cancel-in-progress: false
 jobs:
-  plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      upstream_host: ${{ steps.plan.outputs.upstream_host }}
-      upstream_repository: ${{ steps.plan.outputs.upstream_repository }}
-      extension_name: ${{ steps.plan.outputs.extension_name }}
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    env:
+      PT_SCOPE: ${{ inputs.extension }}
+      PT_EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      PT_ALLOW_EDB: ${{ inputs.allow_edb_get && 'true' || 'false' }}
+      PT_ALLOW_PRIOR: ${{ inputs.allow_prior_artifact && 'true' || 'false' }}
+      PT_PREFLIGHT: ${{ inputs.sdk_preflight }}
+      PT_REPO_ID: ${{ github.repository_id }}
+      PT_REPO_PRIVATE: ${{ github.event.repository.private }}
     steps:
-      - name: Require nonpublishing staging identity and approved commit
-        env:
-          ID: ${{ github.repository_id }}
-          VIS_PRIVATE: ${{ github.event.repository.private }}
-          NAME: ${{ inputs.extension }}
-          EXPECTED: ${{ inputs.expected_commit }}
-        shell: bash
+      - name: Reject wrong scope, ref, attempt or approvals before original access
+        shell: pwsh
         run: |
-          set -eu
-          [[ "$ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" && "$NAME" == vector ]]
+          $ErrorActionPreference='Stop'
+          if($env:PT_SCOPE -cne 'verify-pguint-pg17-12-retained-api-v2' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PT_REPO_ID -cne '1504524330' -or $env:PT_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pguint-pg17-12-retained-api-v2' -or $env:PT_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PT_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
+          $x=@($env:PT_PREFLIGHT.Split(':'))
+          if($env:PT_ALLOW_EDB -cne 'true' -or $env:PT_ALLOW_PRIOR -cne 'true' -or $x.Count -ne 6){throw 'DENIED two approved reads required'}
+          if($x[0] -cne 'v1' -or $x[1] -cne $env:PT_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne 'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'){throw 'DENIED receipt binding'}
+          $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]$x[3]
+          if($age -lt -60 -or $age -gt 900){throw 'DENIED stale receipt'}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve published major and commit pins from checked-out candidate
-        id: plan
+          fetch-depth: 1
+      - name: Verify exact original and execute fixed pguint boundary/index assertions in a disposable LocalService cluster
         shell: pwsh
         env:
-          NAME: ${{ inputs.extension }}
-        run: |
-          if ($env:NAME -cne 'vector') { throw 'Only the approved one-extension pilot is permitted' }
-          $p = "extensions/$env:NAME/extension.json"
-          $d = Get-Content -Raw -LiteralPath $p | ConvertFrom-Json
-          if ($d.name -cne $env:NAME -or -not $d.license.verifyAgainstUpstream) { throw "Unreviewed declaration." }
-          if ($d.upstream.repository -cne 'pgvector/pgvector' -or $d.upstream.ref -cne 'v1.0.0' -or $d.upstream.version -cne '1.0.0' -or $d.upstream.commit -cne '5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc') { throw 'Unexpected pilot recipe or upstream pin' }
-          if (($d.postgresql.majors -join ',') -cne '15,16,17,18,19') { throw 'Expected PG15–19' }
-          & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath $p -PostgreSqlConfigPath metadata/postgresql.json
-          $line = @(Get-Content -LiteralPath $env:GITHUB_OUTPUT | Where-Object { $_.StartsWith('matrix=') })
-          if ($line.Count -ne 1) { throw 'Expected exactly one matrix plan' }
-          $rows = @((ConvertFrom-Json -InputObject ($line[0].Substring(7))).include)
-          if ($rows.Count -ne 5 -or (($rows.major | Sort-Object) -join ',') -cne '15,16,17,18,19' -or @($rows | Where-Object { ($_.upstreamCommit -cne $d.upstream.commit) -or ($_.upstreamVersion -cne $d.upstream.version) }).Count -ne 0) { throw 'Pilot matrix changed; no Windows jobs authorized' }
-  windows:
-    name: Windows PG${{ matrix.major }}
-    needs: plan
-    runs-on: windows-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Require immutable upstream pin
-        shell: pwsh
-        env:
-          PIN: ${{ matrix.upstreamCommit }}
-        run: |
-          if ($env:PIN -cnotmatch '^[a-f0-9]{40}$') { throw 'Missing immutable upstream commit' }
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: needs.plan.outputs.upstream_host == 'github.com'
-        with:
-          repository: ${{ needs.plan.outputs.upstream_repository }}
-          ref: ${{ matrix.upstreamCommit }}
-          path: upstream
-          persist-credentials: false
-      - name: Fetch non-GitHub upstream by pinned identity
-        if: needs.plan.outputs.upstream_host != 'github.com'
-        shell: pwsh
-        env:
-          HOST: ${{ needs.plan.outputs.upstream_host }}
-          OWNER_REPO: ${{ needs.plan.outputs.upstream_repository }}
-          REF: ${{ matrix.upstreamRef }}
-          PIN: ${{ matrix.upstreamCommit }}
-        run: |
-          python scripts/upstream_source.py checkout --host $env:HOST --repository $env:OWNER_REPO --ref $env:REF --commit $env:PIN --dest upstream
-          if ($LASTEXITCODE) { throw 'upstream fetch failed' }
-      - name: Prepare PostgreSQL on disposable Windows runner
-        shell: pwsh
-        env:
-          ROW: ${{ toJSON(matrix) }}
-        run: |
-          $m = ConvertFrom-Json $env:ROW
-          if ((git -C upstream rev-parse HEAD).Trim() -cne $m.upstreamCommit) { throw 'upstream SHA mismatch' }
-          & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build, run functional smoke, verify all notices and package
-        shell: pwsh
-        env:
-          ROW: ${{ toJSON(matrix) }}
-          NAME: ${{ needs.plan.outputs.extension_name }}
-          UPSTREAM: ${{ needs.plan.outputs.upstream_repository }}
-        run: |
-          python -m pip install --disable-pip-version-check jsonschema==4.26.0
-          if ($LASTEXITCODE) {throw 'jsonschema setup failed'}
-          $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
-          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) {throw 'test contract failed'}
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
-      - name: Generate and validate SPDX for this precise ZIP
-        shell: pwsh
-        env:
-          NAME: ${{ needs.plan.outputs.extension_name }}
-          VERSION: ${{ matrix.upstreamVersion }}
-        run: |
-          & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:NAME -ExtensionVersion $env:VERSION
-          $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
-          if ($zip.Count -ne 1 -or $sbom.Count -ne 1) {throw 'One exact ZIP/SPDX pair required'}
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
-          if ($LASTEXITCODE) {throw 'SBOM validation failed'}
-          $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Bound the private pilot artifact
-        shell: pwsh
-        run: |
-          $members = @(Get-ChildItem -File dist/*.zip,dist/*.spdx.json,dist/SHA256SUMS.txt)
-          if ($members.Count -ne 3) { throw 'Expected exactly ZIP, SPDX and checksums' }
-          $total = ($members | Measure-Object -Property Length -Sum).Sum
-          if ($total -gt 5MB) { throw 'The pilot upload cap is 5 MiB; no artifact uploaded' }
+          GH_TOKEN: ${{ github.token }}
+        run: ./ci/pguint-pg17-v1/run.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
         with:
-          name: rehearsal-${{ needs.plan.outputs.extension_name }}-pg${{ matrix.major }}-a${{ github.run_attempt }}
-          path: |
-            dist/*.zip
-            dist/*.spdx.json
-            dist/SHA256SUMS.txt
-          retention-days: 7
-          if-no-files-found: error
+          name: verify-pguint-pg17-12-retained-api-v2-a1
+          path: ci-receipt/readback.json
+          if-no-files-found: ignore
+          retention-days: 1
