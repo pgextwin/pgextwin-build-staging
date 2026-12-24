@@ -38,7 +38,7 @@ try{
  if($disabled.Count){throw 'firewall disabled, cannot prove isolated egress'}
  $eg.step='PREPARE_PROGRAM_LIST'
  $program=@((Join-Path $base 'pgsql\bin\postgres.exe'),(Join-Path $base 'pgsql\bin\psql.exe'),
-     (Join-Path $base 'pgsql\bin\pg_regress.exe'),'C:\Program Files\Git\usr\bin\diff.exe')
+     (Join-Path $base 'pgsql\lib\pgxs\src\test\regress\pg_regress.exe'),'C:\Program Files\Git\usr\bin\diff.exe')
  # Split input syntax by family while preserving the complete original address set.
  # Never proceed on a partially created or merely persistent rule.
  $remote=[ordered]@{
