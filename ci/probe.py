@@ -201,7 +201,14 @@ def main():
         result["installedApiAfter"]=api
         result["matchedCases"]=87
         result["status"]="PASS_UPSTREAM_REGRESS_87_OF_88"
-    else: result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+    else:
+        result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+        dp=W/"upstream-regress-output"/"regression.diffs"
+        if dp.is_file():
+            raw_d=dp.read_bytes()
+            result["regressionDiffsBytes"]=len(raw_d)
+            result["regressionDiffsTruncated"]=len(raw_d)>24576
+            result["regressionDiffs"]=raw_d[:24576].decode("utf-8",errors="replace")
 
 try:
     main()
