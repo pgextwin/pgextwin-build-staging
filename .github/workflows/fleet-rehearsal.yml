@@ -1,9 +1,9 @@
-name: pg_statviz PG17.12 current SQL and real pg_monitor login API on exact historical package
+name: odbc_fdw PG17.12 native DLL, FDW validator, odbc32 error path and privilege API on exact historical package
 'on':
   workflow_dispatch:
     inputs:
       extension:
-        description: Exact diagnostic lane verify-pg-statviz-pg17-12-pgmonitor-api-v1
+        description: Exact diagnostic lane verify-odbc-fdw-pg17-12-local-api-v3
         type: string
         required: true
       expected_commit:
@@ -16,7 +16,7 @@ name: pg_statviz PG17.12 current SQL and real pg_monitor login API on exact hist
         type: boolean
         default: false
       allow_prior_artifact:
-        description: Separately authorized read of staging artifact 17402386457
+        description: Separately authorized read of staging artifact 17427700554
         required: true
         type: boolean
         default: false
@@ -29,7 +29,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: verify-pg-statviz-pg17-12-pgmonitor-api-v1
+  group: verify-odbc-fdw-pg17-12-local-api-v3
   cancel-in-progress: false
 jobs:
   verify:
@@ -48,7 +48,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if($env:PV_SCOPE -cne 'verify-pg-statviz-pg17-12-pgmonitor-api-v1' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-pg-statviz-pg17-12-pgmonitor-api-v1' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
+          if($env:PV_SCOPE -cne 'verify-odbc-fdw-pg17-12-local-api-v3' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-odbc-fdw-pg17-12-local-api-v3' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
           $x=@($env:PV_PREFLIGHT.Split(':'))
           if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $x.Count -ne 6){throw 'DENIED two approved reads required'}
           if($x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne 'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'){throw 'DENIED receipt binding'}
@@ -58,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-      - name: Verify exact original, current SQL and pg_monitor version-appropriate snapshot statistics in a disposable LocalService cluster
+      - name: Verify exact original, native odbc_fdw DLL, validator, controlled odbc32 error path and privilege boundary in a disposable LocalService cluster
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: verify-pg-statviz-pg17-12-pgmonitor-api-v1-a1
+          name: verify-odbc-fdw-pg17-12-local-api-v3-a1
           path: ci-receipt/readback.json
           if-no-files-found: ignore
           retention-days: 1
