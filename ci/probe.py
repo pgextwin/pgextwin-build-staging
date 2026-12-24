@@ -239,6 +239,18 @@ finally:
                     if m.group(1) in PIN["suite"]["order"]:
                         seen[m.group(1)]={"reportedOk":m.group(2)=="ok","ordinal":i}
             result["harnessReportedCases"]=seen
+        if not result["status"].startswith("PASS"):
+            diffs=logs/"regression.diffs"
+            if diffs.is_file():
+                raw=diffs.read_bytes()
+                result["regressionDiffsBytes"]=len(raw)
+                result["regressionDiffsTruncated"]=len(raw)>40960
+                result["regressionDiffsText"]=raw[:40960].decode("utf-8",errors="replace")
+            if stdout.is_file():
+                result["harnessStdoutText"]=stdout.read_text(encoding="utf-8",errors="replace")[:8192]
+            stderr=logs/"harness.stderr"
+            if stderr.is_file():
+                result["harnessStderrText"]=stderr.read_text(encoding="utf-8",errors="replace")[:8192]
     row=W/"work-facts.json"
     row.write_text(json.dumps(result,indent=2,ensure_ascii=True)+"\n",encoding="utf-8")
 # Parent collects the result and sets the Actions status separately.
