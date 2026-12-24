@@ -122,7 +122,7 @@ def main():
     version_tools={"psql":BIN/"psql.exe","pg_regress":PG/PIN["regressPath"],"diff":diff}
     result["toolVersions"]={}
     for name,exe in version_tools.items():
-        staged_name="git-diff" if name=="diff" else "bin/"+exe.name
+        staged_name="git-diff" if name=="diff" else str(exe.relative_to(PG).as_posix())
         expected=staged["tools"][staged_name]
         need(exe.is_absolute() and exe.stat().st_size==expected["bytes"] and sha(exe)==expected["sha256"],"LIVE_TOOL_PIN")
         out=invoke(exe,["--version"]).stdout.splitlines()
@@ -230,7 +230,14 @@ def main():
         need(q(db,"SELECT to_regclass('public.plan_filter_test') IS NULL AND to_regclass('public.plan_filter_xact_test') IS NULL")=="t","TABLE_CLEANUP")
         result["upstreamFullSuiteRan"]=True;result["upstreamScope"]="single declared SQL REGRESS case"
         result["status"]="PASS_UPSTREAM_PLAN_FILTER_REGRESS_1_OF_1"
-    else: result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+    else:
+        result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+        dp=W/"upstream-regress-output"/"regression.diffs"
+        if dp.is_file():
+            raw_d=dp.read_bytes()
+            result["regressionDiffsBytes"]=len(raw_d)
+            result["regressionDiffsTruncated"]=len(raw_d)>24576
+            result["regressionDiffs"]=raw_d[:24576].decode("utf-8",errors="replace")
     result["moduleOnly"]=True;result["sourceVersion"]="1.0.0"
 
 try:
