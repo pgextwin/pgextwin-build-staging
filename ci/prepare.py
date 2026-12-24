@@ -1,4 +1,4 @@
-"""Validate retained packaging and stage only a separately authorized diagnostic input."""
+"""Validate retained odbc_fdw packaging and stage only a separately authorized diagnostic input."""
 import hashlib, io, json, os, re, shutil, stat, struct, subprocess, sys, time, zipfile
 from pathlib import Path
 BASE = Path(__file__).resolve().parent
@@ -15,15 +15,15 @@ def file_sha(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f,"sha256").hexdigest()
 
-def verify_bytes(b, spec, what):
-    need(len(b)==spec["bytes"] and sha(b)==spec["sha256"], "PIN_"+what)
-
 def tool_fact(path, spec, dll=False):
     p = path.resolve(strict=True)
     need(p == path and p.is_file() and not p.is_symlink(), "NONCANONICAL_BINARY")
     need(p.stat().st_size==spec["bytes"] and file_sha(p)==spec["sha256"], "BINARY_PIN")
     amd64(p.read_bytes(),dll)
     return {"path":str(p),"bytes":spec["bytes"],"sha256":spec["sha256"],"machine":"AMD64"}
+
+def verify_bytes(b, spec, what):
+    need(len(b)==spec["bytes"] and sha(b)==spec["sha256"], "PIN_"+what)
 
 def amd64(b,dll=False):
     need(len(b)>64 and b[:2]==b"MZ","DOS_PE")
@@ -53,32 +53,22 @@ def verify_original(b):
     z=PIN["innerName"]; s=PIN["spdxName"]
     need(set(files["SHA256SUMS.txt"].decode("ascii").splitlines())=={sha(files[n])+"  "+n for n in (s,z)},"ORIGINAL_SUMS")
     inside=closed_zip(files[z],PIN["innerMembers"])
-    need(not any(n.lower().endswith((".dll",".exe",".pyd")) for n in inside) and
-         set(PIN["install"])=={n for n in inside if n.startswith("share/extension/")} and
-         all(n.endswith((".sql",".control")) for n in PIN["install"]),"SQL_ONLY_ROSTER")
+    amd64(inside["lib/odbc_fdw.dll"], True)
+    need(set(PIN["install"])=={n for n in inside if n.startswith(("lib/","share/extension/"))},"INSTALL_ROSTER")
     i=json.loads(inside["PACKAGE-INFO.json"])
     need(i["upstream"]==PIN["upstream"] and i["postgresql"]["testedVersion"]==PIN["pgVersion"] and
          i["postgresql"]["major"]==PIN["pgMajor"] and i["source"]["packagingRepository"]==PIN["repo"] and
          i["source"]["packagingCommit"]==a["head"] and i["workflowRun"]["id"]==a["run"] and
          i["workflowRun"]["attempt"]==a["attempt"] and i["workflowRun"]["ref"]=="refs/heads/"+a["ref"] and
-         i["postgresql"]["installation"]["packageVersion"]=="17.12.1","PACKAGE_INFO")
+         i["postgresql"]["installation"]["packageVersion"]=="16.16.1","PACKAGE_INFO")
     sb=json.loads(files[s])
     roots=[x for x in sb["packages"] if x["name"]==z.removesuffix(".zip") and
            any(c["algorithm"]=="SHA256" and c["checksumValue"]==sha(files[z]) for c in x.get("checksums",[]))]
+    dll_entries=[f for f in sb.get("files",[]) if f.get("fileName")=="lib/odbc_fdw.dll" and
+                 any(c["algorithm"]=="SHA256" and c["checksumValue"]==sha(inside["lib/odbc_fdw.dll"]) for c in f.get("checksums",[]))]
     need(sb["spdxVersion"]=="SPDX-2.3" and len(roots)==1 and roots[0]["licenseDeclared"]=="NOASSERTION" and
-         roots[0]["licenseConcluded"]=="NOASSERTION","SPDX_SUBJECT")
+         roots[0]["licenseConcluded"]=="NOASSERTION" and len(dll_entries)==1,"SPDX_SUBJECT")
     return inside
-
-def verified_smoke():
-    s=PIN["smoke"]
-    raw=(BASE.parent/s["path"]).read_bytes()
-    verify_bytes(raw,s,"ORIGINAL_SMOKE")
-    need(hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==s["gitBlob"],"SMOKE_BLOB")
-    marker=b"\n    $sqlBody = @'\n"; ending=b"\n'@\n"
-    need(raw.count(marker)==1 and raw.count(ending)==1,"SMOKE_BODY_SOURCE")
-    data=raw.split(marker)[1].split(ending)[0].replace(b"@@EXPECTED_SQL_VERSION@@",b"1.3")+b"\n"
-    verify_bytes(data,s["sqlBody"],"SMOKE_SQL")
-    return data
 
 def identity():
     g=os.environ
@@ -117,8 +107,6 @@ def write_new(p,b):
 
 def main(base):
     receipt=identity();a=PIN["artifact"];s=PIN["sdk"]
-    smoke=verified_smoke()
-    # The two exact GET origins below are never reached without individual approvals.
     route=f'repos/{PIN["repo"]}/actions/artifacts/{a["id"]}'
     md=gh_api(route); prov=md["workflow_run"]
     need((md["id"],md["size_in_bytes"],md["digest"],md["expired"])==(a["id"],a["bytes"],"sha256:"+a["sha256"],False) and
@@ -138,9 +126,8 @@ def main(base):
     raw=base/"prior-artifact.zip"; gh_api(route+"/zip",raw)
     need(raw.stat().st_size==a["bytes"],"PRIOR_OUTER_SIZE")
     members=verify_original(raw.read_bytes());raw.unlink()
-    write_new(base/"smoke.sql",smoke)
     dest=base/s["filename"]; url=s["url"]
-    need(url=="https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip","SDK_ORIGIN")
+    need(url=="https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip","SDK_ORIGIN")
     run=subprocess.run(["curl.exe","-q","--fail","--silent","--show-error","--proto","=https","--connect-timeout","20",
         "--max-time","220","--max-filesize",str(s["bytes"]),"--write-out","%{http_code}|%{url_effective}",
         "-o",str(dest),url],check=True,timeout=225,capture_output=True,text=True)
@@ -150,11 +137,6 @@ def main(base):
         need((len(es)==s["entryCount"] if "entryCount" in s else 0<len(es)<=50000) and
              sum(e.file_size for e in es)<=(3<<30),"SDK_ARCHIVE_BOUNDS")
         observed_count=len(es)
-        derived={}
-        for n in s["derivedTools"]:
-            payload=z.read("pgsql/"+n)
-            amd64(payload)
-            derived[n]={"path":n,"bytes":len(payload),"sha256":sha(payload)}
         seen=set()
         for e in es:
             n=archive_safe(e)
@@ -165,22 +147,22 @@ def main(base):
                 with z.open(e) as src,p.open("xb") as out:shutil.copyfileobj(src,out)
     dest.unlink()
     tools={n:{**tool_fact(base/"pgsql"/n,v),"pinOrigin":"PRIOR_FIXED_READBACK"} for n,v in s["tools"].items()}
-    for n,v in derived.items():
-        tools[n]={**tool_fact(base/"pgsql"/n,v),"pinOrigin":"DERIVED_FROM_EXACT_SDK_ARCHIVE"}
     for n in PIN["install"]:
         write_new(base/"pgsql"/n,members[n])
+    dll_fact=tool_fact(base/"pgsql/lib/odbc_fdw.dll",PIN["innerMembers"]["lib/odbc_fdw.dll"],dll=True)
     write_new(base/"staged.json",json.dumps({
-        "preflight":receipt,"artifactId":a["id"],"artifactName":md["name"],"priorPackageHead":a["head"],"priorJobId":j["id"],"priorJobName":j["name"],"priorJobSteps": [{"number":v["number"],"name":v["name"],"status":v["status"],"conclusion":v["conclusion"]} for v in j["steps"]],
+        "preflight":receipt,"artifactId":a["id"],"artifactName":md["name"],"priorPackageHead":a["head"],"priorJobId":j["id"],"priorJobName":j["name"],
+        "priorJobSteps":[{"number":v["number"],"name":v["name"],"status":v["status"],"conclusion":v["conclusion"]} for v in j["steps"]],
         "outerSha256":a["sha256"],"packageSha256":PIN["outerMembers"][PIN["innerName"]]["sha256"],
         "spdxSha256":PIN["outerMembers"][PIN["spdxName"]]["sha256"],
-        "sdkSha256":s["sha256"],"sdkEntryCount":observed_count,"tools":tools,"notice":PIN["innerMembers"]["LICENSE"],"installedMembers":{n:PIN["innerMembers"][n] for n in PIN["install"]},
-        "sdkZipRemoved":not dest.exists(),"priorArchiveRemoved":not raw.exists(),"smokeSql":PIN["smoke"]["sqlBody"],"originalNoticePreserved":True,"sqlOnly":True
+        "sdkSha256":s["sha256"],"sdkEntryCount":observed_count,"tools":tools,"extensionDll":dll_fact,
+        "notice":PIN["innerMembers"]["LICENSE"],"installedMembers":{n:PIN["innerMembers"][n] for n in PIN["install"]},
+        "sdkZipRemoved":not dest.exists(),"priorArchiveRemoved":not raw.exists(),"originalNoticePreserved":True,"sqlOnly":False
     },indent=2).encode())
 
 if __name__=="__main__":
     if sys.argv[1:2]==["--verify-original"]:
         verify_original(Path(sys.argv[2]).read_bytes())
-        verified_smoke()
-        print("ORIGINAL_AND_HISTORIC_SMOKE_STATIC_MATCH")
+        print("ORIGINAL_ODBC_FDW_STATIC_MATCH")
     else:
         main(Path(sys.argv[1]).resolve(strict=True))
