@@ -1,0 +1,198 @@
+"""PG15.20 primary/physical standby/consumer; isolated LocalService, same staged DLL."""
+import hashlib,json,os,re,secrets,socket,subprocess,sys,time
+from pathlib import Path
+B=Path(__file__).resolve().parent
+sys.path.insert(0,str(B))
+from rules import lsn,need,row_text,validate
+W=B/'work';PG=B/'pgsql/bin'
+pin=json.loads((B/'pin.json').read_text())
+nodes={};phase='TOKEN';codes=[]
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+def cmd(exe,args,timeout=18,allow=False):
+    r=subprocess.run([str(exe),*map(str,args)],cwd=W,env=ENV,timeout=timeout,capture_output=True,text=True,encoding='utf-8',errors='replace')
+    if r.returncode and not allow:
+        codes.extend(re.findall(r'^ERROR:\s+([0-9A-Z]{5}):',r.stderr,re.M)[-2:])
+        raise RuntimeError('NATIVE_EXIT_'+str(r.returncode))
+    return r
+def tool(exe,args,timeout=18,allow=False):
+    return cmd(PG/(exe+'.exe'),args,timeout,allow)
+def attest(pid=0):
+    args=['-NoProfile','-NonInteractive','-File',B/'attest.ps1','-ExpectedDll',B/'pgsql/lib/pg_failover_slots.dll','-OwnedPid',pid]
+    pwsh=(B/'pwsh.txt').read_text().strip()
+    t=json.loads(cmd(pwsh,args,23).stdout)
+    need(t['localServiceNonElevated'] is True and t['sid']=='S-1-5-19','TOKEN')
+    return t
+def wait(q, label,seconds=32):
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        v=q()
+        if v:return v
+        time.sleep(.45)
+    raise RuntimeError(label)
+def q(n,s,maxsec=12):
+    p=nodes[n]['port']
+    a=['-X','-qAt','-w','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-h','127.0.0.1','-p',p,'-U','s14_admin','-d','postgres','-c',s]
+    return tool('psql',a,maxsec).stdout.strip()
+def dsn(n,app):
+    return f"hostaddr=127.0.0.1 port={nodes[n]['port']} user=s14_admin dbname=postgres application_name={app} sslmode=disable passfile={PASS.as_posix()} connect_timeout=4"
+def make_nodes():
+    socks=[]
+    try:
+        for n in ('primary','standby','consumer'):
+            x=socket.socket(socket.AF_INET,socket.SOCK_STREAM);socks.append(x);x.bind(('127.0.0.1',0))
+            nodes[n]={'data':W/n,'port':x.getsockname()[1],'proc':None,'normalStop':False,'pidGone':False}
+        need(all(v['port']>=1024 for v in nodes.values()),'EPHEMERAL_PORTS')
+    finally:
+        for x in socks:x.close()
+def append_config(n,s):
+    d=nodes[n]['data']
+    with (d/'postgresql.conf').open('a',encoding='utf-8',newline='\n') as f:f.write('\n'+s+'\n')
+def common(n):
+    return f"port = {nodes[n]['port']}\nlisten_addresses = '127.0.0.1'\nunix_socket_directories = ''\nwal_level = logical\nmax_wal_senders = 8\nmax_replication_slots = 8\nautovacuum = off\n"
+def init(n):
+    tool('initdb',['-D',nodes[n]['data'],'-U','s14_admin','--auth=scram-sha-256','--pwfile='+str(PW),'--encoding=UTF8','--no-locale'],55)
+def start(n,should_preload):
+    x=nodes[n];d=x['data']
+    with (W/(n+'.out')).open('wb') as out,(W/(n+'.err')).open('wb') as err:
+        x['proc']=subprocess.Popen([str(PG/'postgres.exe'),'-D',str(d)],cwd=W,env=ENV,stdout=out,stderr=err)
+    p=x['proc']
+    def ready():
+        need(p.poll() is None,'POSTMASTER_EXITED')
+        return tool('pg_isready',['-q','-p',x['port'],'-h','127.0.0.1','-t','1'],4,True).returncode==0
+    wait(ready,'READY_TIMEOUT',26)
+    own=(d/'postmaster.pid').read_text().splitlines()
+    need(len(own)>=4 and int(own[0])==p.pid and int(own[3])==x['port'] and
+         Path(q(n,'SHOW data_directory')).resolve()==d.resolve() and q(n,'SHOW server_version_num')=='150020','WRONG_OWNED_POSTMASTER')
+    t=attest(p.pid)
+    need(t['moduleSha256']==(pin['museKnownPhysicalOriginalMemberSHA256'] if should_preload else None),'STAGED_MODULE_MISMATCH')
+    libpq=sha(PG/'libpq.dll')
+    need(t['libpqSha256']==(libpq if should_preload else None),'LIBPQ_MODULE_MISMATCH')
+    locale=q(n,"SELECT datcollate||'|'||datctype||'|'||pg_encoding_to_char(encoding) FROM pg_database WHERE datname=current_database()")
+    need(locale=='C|C|UTF8','LOCALE_ENCODING')
+    x.update(localeEncoding=locale,libpqSha=t['libpqSha256'],ownedPid=p.pid,moduleSha=t['moduleSha256'],nonElevated=True,sid=t['sid'],systemId=q(n,"SELECT system_identifier::text FROM pg_control_system()"))
+def stop(n):
+    x=nodes[n];p=x.get('proc');d=x['data'];pf=d/'postmaster.pid'
+    if p is None:return
+    if x['normalStop']:return
+    if p.poll() is not None:return
+    # No host-global operations and never stop something selected by port alone.
+    if not pf.exists() or int(pf.read_text().splitlines()[0])!=p.pid:return
+    att=attest(p.pid)
+    need(att['localServiceNonElevated'] and att['pid']==p.pid,'STOP_OWNERSHIP')
+    rc=tool('pg_ctl',['-D',d,'-m','fast','-w','-t','20','stop'],26,True)
+    if rc.returncode==0:
+        try:p.wait(timeout=10)
+        except subprocess.TimeoutExpired:return
+        x['pidGone']=p.poll()==0 and not pf.exists()
+        x['normalStop']=x['pidGone']
+def rows(n):
+    return q(n,"SELECT coalesce(string_agg(id||':'||tag,',' ORDER BY id),'') FROM scope14_items")
+def add(n,low,high):
+    q(n,f"INSERT INTO scope14_items SELECT i,'c14_'||lpad(i::text,2,'0') FROM generate_series({low},{high}) i")
+def snapshot(n):
+    s=q(n,"SELECT plugin||'|'||database||'|'||active::text||'|'||coalesce(confirmed_flush_lsn::text,'') FROM pg_replication_slots WHERE slot_type='logical' AND slot_name='central14_logical'")
+    if not s:return None
+    p,d,a,f=s.split('|')
+    need(p=='pgoutput' and d=='postgres','SLOT_PLUGIN_DB_MISMATCH')
+    return a,f
+def main():
+    global phase,ENV,PASS,PW
+    need(sys.platform=='win32','WINDOWS_ONLY')
+    need(re.fullmatch('[A-Za-z]:/[A-Za-z0-9_/-]+',B.as_posix()) is not None,'UNSAFE_SCRATCH')
+    ENV={k:v for k,v in os.environ.items() if not k.upper().startswith(('PG','GH_','GITHUB_','F12_'))}
+    ENV.update(TEMP=str(W),TMP=str(W),PGCLIENTENCODING='UTF8',PGCONNECT_TIMEOUT='4',PGSSLMODE='disable',PATH=str(PG)+';'+str(Path(os.environ['SystemRoot'])/'System32')+';'+os.environ['SystemRoot'])
+    (W/'entered').write_text('1')
+    shell=attest()
+    make_nodes()
+    password=secrets.token_hex(30); PW=W/'initpass'
+    PW.write_text(password+'\n',encoding='ascii')
+    PASS=W/'scope14.pgp'
+    PASS.write_text(''.join(f"127.0.0.1:{v['port']}:*:s14_admin:{password}\n" for v in nodes.values()),encoding='ascii')
+    ENV['PGPASSFILE']=str(PASS); ENV.pop('PGPASSWORD',None); del password
+    fact=None
+    try:
+        phase='INIT_PRIMARY_CONSUMER';init('primary');init('consumer');PW.unlink()
+        primary_preload="shared_preload_libraries = 'pg_failover_slots'\npg_failover_slots.drop_extra_slots = false\npg_failover_slots.worker_nap_time = 1000\n"
+        append_config('primary',common('primary')+primary_preload)
+        append_config('consumer',common('consumer'))
+        phase='START_PRIMARY_CONSUMER';start('primary',True);start('consumer',False)
+        q('primary','CREATE TABLE scope14_items(id int PRIMARY KEY,tag text NOT NULL)')
+        q('primary','CREATE PUBLICATION central14_pub FOR TABLE scope14_items')
+        q('consumer','CREATE TABLE scope14_items(id int PRIMARY KEY,tag text NOT NULL)')
+        old_t=int(q('primary','SELECT timeline_id FROM pg_control_checkpoint()'))
+        q('primary',"SELECT slot_name FROM pg_create_physical_replication_slot('central14_physical',true)")
+        phase='BASEBACKUP'
+        tool('pg_basebackup',['-D',nodes['standby']['data'],'-d',dsn('primary','central14_basebackup'),'-X','stream','-S','central14_physical','-w','--checkpoint=fast'],78)
+        (nodes['standby']['data']/'standby.signal').touch(exist_ok=False)
+        # Override inherited port; keep primary slot distinct from the logical slot.
+        append_config('standby',common('standby')+
+            "hot_standby_feedback = on\nwal_receiver_status_interval = 1s\n"+
+            f"primary_conninfo = '{dsn('primary','central14_physical')}'\n"+
+            f"pg_failover_slots.primary_dsn = '{dsn('primary','central14_slot_sync')}'\n"+
+            "primary_slot_name = 'central14_physical'\npg_failover_slots.synchronize_slot_names = 'name:central14_logical'\n")
+        phase='START_PHYSICAL_STANDBY';start('standby',True)
+        need(q('standby','SELECT pg_is_in_recovery()')=='t' and nodes['standby']['systemId']==nodes['primary']['systemId']!=nodes['consumer']['systemId'],'PHYSICAL_IDENTITY')
+        wait(lambda:q('primary',"SELECT count(*) FROM pg_stat_replication WHERE application_name='central14_physical' AND state='streaming'")=='1','PHYSICAL_STREAM_TIMEOUT')
+        q('primary',"ALTER SYSTEM SET pg_failover_slots.standby_slot_names = 'central14_physical'")
+        q('primary','SELECT pg_reload_conf()')
+        wait(lambda:q('primary','SHOW pg_failover_slots.standby_slot_names')=='central14_physical','BARRIER_RELOAD_TIMEOUT')
+        phase='LOGICAL_SUBSCRIPTION'
+        q('consumer',f"CREATE SUBSCRIPTION central14_sub CONNECTION '{dsn('primary','central14_sub')}' PUBLICATION central14_pub WITH (copy_data=false,create_slot=true,slot_name='central14_logical')")
+        before_oid=q('consumer',"SELECT oid::text FROM pg_subscription WHERE subname='central14_sub'")
+        need(re.fullmatch('[1-9][0-9]+',before_oid),'SUBSCRIPTION_OID')
+        add('primary',1,6)
+        before=wait(lambda: rows('consumer') if rows('consumer')==row_text(6) else None,'INITIAL_ROWS_TIMEOUT',45)
+        q('consumer','ALTER SUBSCRIPTION central14_sub DISABLE')
+        phase='CUTOVER_LSN'
+        def primary_ack():
+            s=snapshot('primary')
+            return s[1] if s and s[0]=='false' and s[1] else None
+        barrier=wait(primary_ack,'PRIMARY_FLUSH_TIMEOUT',26)
+        def standby_ready():
+            s=snapshot('standby')
+            replay=q('standby','SELECT pg_last_wal_replay_lsn()')
+            return (replay,s[1]) if s and s[0]=='false' and s[1] and replay and lsn(replay)>=lsn(barrier) and lsn(s[1])>=lsn(barrier) else None
+        replay,standby_ack=wait(standby_ready,'STANDBY_SYNC_TIMEOUT',52)
+        phase='STOP_OLD_PRIMARY'
+        stop('primary');need(nodes['primary']['normalStop'] and nodes['primary']['pidGone'],'PRIMARY_NOT_FENCED')
+        phase='PROMOTE_OWNED_STANDBY'
+        tool('pg_ctl',['-D',nodes['standby']['data'],'promote','-w','-t','26'],33)
+        need(q('standby','SELECT pg_is_in_recovery()')=='f' and q('standby',"SELECT system_identifier::text FROM pg_control_system()")==nodes['primary']['systemId'],'PROMOTION_IDENTITY')
+        q('standby','CHECKPOINT')
+        new_t=int(q('standby','SELECT timeline_id FROM pg_control_checkpoint()'))
+        carried=snapshot('standby')
+        need(carried and carried[0]=='false' and lsn(carried[1])>=lsn(barrier),'CARRIED_SLOT_MISSING')
+        phase='RESUME_SAME_SUBSCRIPTION'
+        q('consumer',f"ALTER SUBSCRIPTION central14_sub CONNECTION '{dsn('standby','central14_sub')}'")
+        need(q('consumer',"SELECT subslotname FROM pg_subscription WHERE subname='central14_sub'")=='central14_logical','SAME_SLOT_REQUIRED')
+        after_oid=q('consumer',"SELECT oid::text FROM pg_subscription WHERE subname='central14_sub'")
+        need(after_oid==before_oid,'SAME_SUBSCRIPTION_REQUIRED')
+        q('consumer','ALTER SUBSCRIPTION central14_sub ENABLE')
+        add('standby',7,9)
+        after=wait(lambda: rows('consumer') if rows('consumer')==row_text(9) else None,'RESUMED_ROWS_TIMEOUT',43)
+        newrows=rows('standby')
+        q('consumer','DROP SUBSCRIPTION central14_sub')
+        need(q('consumer',"SELECT count(*) FROM pg_subscription WHERE subname='central14_sub'")=='0' and snapshot('standby') is None,'OWNED_SUB_CLEANUP')
+        fact={'nodes':nodes,'shellNonElevated':shell['localServiceNonElevated'],'pg15Only':True,'standbyWasInRecovery':True,
+         'oldPrimaryStoppedBeforePromotion':True,'newPrimaryObserved':True,'oldTimeline':old_t,'newTimeline':new_t,
+         'slot':'central14_logical','slotPlugin':'pgoutput','slotDatabase':'postgres','standbySlotInactive':True,
+         'slotCarriedWithoutRecreate':True,'noReseed':True,'subscriptionOidBefore':before_oid,'subscriptionOidAfter':after_oid,'logicalAcknowledgedCutoverLSN':barrier,'standbyReplayLSN':replay,
+         'standbySlotConfirmedFlushLSN':standby_ack,'postPromoteInactiveSlotFlushLSNBeforeResume':carried[1],'consumerBefore':before,'consumerAfter':after,'promotedAfter':newrows,
+         'ownedSubscriptionRemoved':True,'ownedLogicalSlotRemoved':True,'productAcceptance':False}
+    finally:
+        for n in ('consumer','standby','primary'):
+            try:stop(n)
+            except Exception:codes.append('STOP_OWNERSHIP')
+        PW.unlink(missing_ok=True);PASS.unlink(missing_ok=True)
+    phase='VERIFY_FACTS_AND_STOP'
+    need(fact is not None,'NO_FACTS')
+    for n in fact['nodes'].values():n.pop('proc');n.pop('data')
+    validate(fact,pin['museKnownPhysicalOriginalMemberSHA256'])
+    t=W/'work-facts.tmp';t.write_text(json.dumps(fact,indent=2),encoding='utf-8');t.replace(W/'work-facts.json')
+if __name__=='__main__':
+    try:main()
+    except BaseException as e:
+        safe=str(e)
+        code=safe if re.fullmatch('[A-Z0-9_-]{1,100}',safe) else ('TIMEOUT' if isinstance(e,subprocess.TimeoutExpired) else 'CHECK_FAILED')
+        (W/'failure.txt').write_text(phase+' '+code+(' '+':'.join(codes[-4:]) if codes else ''),encoding='ascii')
+        sys.exit(1)

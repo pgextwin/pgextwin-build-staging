@@ -1,0 +1,33 @@
+"""Pure diagnostic facts validator. No side effects."""
+import re
+
+def need(ok,code):
+    if not ok:raise RuntimeError(code)
+def lsn(s):
+    t=re.fullmatch(r'([0-9A-F]{1,8})/([0-9A-F]{1,8})',str(s))
+    need(t is not None,'INVALID_LSN')
+    return (int(t[1],16)<<32)|int(t[2],16)
+def row_text(count):
+    return ','.join(f'{i}:c14_{i:02d}' for i in range(1,count+1))
+def validate(f,sha):
+    n=f['nodes']
+    need(set(n)=={'primary','standby','consumer'} and len({v['ownedPid'] for v in n.values()})==3 and
+         len({v['port'] for v in n.values()})==3,'ISOLATION')
+    need(n['primary']['systemId']==n['standby']['systemId']!=n['consumer']['systemId'] and
+         all(re.fullmatch('[1-9][0-9]{0,19}',v['systemId']) for v in n.values()),'NODE_IDENTITY')
+    need(all(v['nonElevated'] is True and v['sid']=='S-1-5-19' and v['normalStop'] is True and v['pidGone'] is True
+         for v in n.values()) and f['shellNonElevated'] is True,'TOKENS_OR_STOP')
+    need(n['primary']['moduleSha']==n['standby']['moduleSha']==sha and n['consumer']['moduleSha'] is None,'DLL_BINDING')
+    need(f['standbyWasInRecovery'] and f['pg15Only'] and f['oldPrimaryStoppedBeforePromotion'] and f['newPrimaryObserved'] and
+         type(f['oldTimeline']) is type(f['newTimeline']) is int and f['newTimeline']>f['oldTimeline']>0,'FAILOVER_FENCING')
+    need(f['slot']=='central14_logical' and f['slotPlugin']=='pgoutput' and f['slotDatabase']=='postgres' and
+         f['standbySlotInactive'] is True and f['slotCarriedWithoutRecreate'] is True and f['noReseed'] is True,'LOGICAL_SLOT')
+    need(all(v['localeEncoding']=='C|C|UTF8' for v in n.values()),'LOCALE_ENCODING')
+    need(re.fullmatch('[0-9a-f]{64}',n['primary']['libpqSha']) and n['primary']['libpqSha']==n['standby']['libpqSha'] and n['consumer']['libpqSha'] is None,'LIBPQ_BINDING')
+    need(re.fullmatch('[1-9][0-9]+',f['subscriptionOidBefore']) and f['subscriptionOidBefore']==f['subscriptionOidAfter'],'SUBSCRIPTION_IDENTITY')
+    b=lsn(f['logicalAcknowledgedCutoverLSN'])
+    need(b>0 and lsn(f['standbyReplayLSN'])>=b and lsn(f['standbySlotConfirmedFlushLSN'])>=b and lsn(f['postPromoteInactiveSlotFlushLSNBeforeResume'])>=b,'SLOT_BARRIER')
+    need(f['consumerBefore']==row_text(6) and f['consumerAfter']==row_text(9) and f['promotedAfter']==row_text(9),'ROW_SEQUENCE')
+    need(f['ownedSubscriptionRemoved'] is True and f['ownedLogicalSlotRemoved'] is True and
+         f['productAcceptance'] is False,'CLEANUP_SCOPE')
+    return True
