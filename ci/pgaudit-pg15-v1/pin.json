@@ -1,0 +1,187 @@
+{
+  "repo": "pgextwin/pgextwin-build-staging",
+  "repoId": 1504524330,
+  "ref": "rehearsal/verify-pgaudit-pg15-20-retained-audit-log-v1",
+  "scope": "verify-pgaudit-pg15-20-retained-audit-log-v1",
+  "pgMajor": 15,
+  "pgVersion": "15.20",
+  "serverVersionNum": "150020",
+  "extensionSqlVersion": "1.7.2",
+  "upstream": {
+    "repository": "pgaudit/pgaudit",
+    "ref": "1.7.2",
+    "version": "1.7.2",
+    "commit": "aa1b7f37869564fb3a51d281ebd5666da940dcd5"
+  },
+  "artifact": {
+    "id": 17428964643,
+    "name": "f16-public-pgaudit-pg15-a1",
+    "run": 50783718052,
+    "attempt": 1,
+    "job": 156716502992,
+    "jobName": "Windows pgaudit PG15",
+    "head": "c78909c664452d7e1fd18c0ad088162e5a33a280",
+    "ref": "rehearsal/f16-public-policy-audit-v1",
+    "bytes": 24222,
+    "sha256": "196c5f62ad3646620ef407be6ddf225c6899c827ec5a6ef37d2d7aedfd5a99e1"
+  },
+  "outerMembers": {
+    "pgaudit-1.7.2-pg15-windows-x64.spdx.json": {
+      "bytes": 2399,
+      "sha256": "f9cd9a9661d374ac6b8fcb8130342f6de8e7642f1a97e4db9c9f97d1feb1f31b"
+    },
+    "pgaudit-1.7.2-pg15-windows-x64.zip": {
+      "bytes": 23476,
+      "sha256": "781a3ea8d16692dd1aa6a20cac23d0da80933dbd971c483eaec777731008d9aa"
+    },
+    "SHA256SUMS.txt": {
+      "bytes": 210,
+      "sha256": "20225e2c616872f2d4fc3c30fbcce468fd2b94e4dde65fe04d1c3b37fd1ffe98"
+    }
+  },
+  "innerName": "pgaudit-1.7.2-pg15-windows-x64.zip",
+  "spdxName": "pgaudit-1.7.2-pg15-windows-x64.spdx.json",
+  "innerMembers": {
+    "LICENSE": {
+      "bytes": 171,
+      "sha256": "c745a77476e6196a048f4d1e0c7bd75d3d59fcf2264427315a8aeb2f41fdf9e8"
+    },
+    "PACKAGE-INFO.json": {
+      "bytes": 1415,
+      "sha256": "2ce9d27a37aa884cac2c594daa54c5e9b5943903fbd2726449c08dbe0b29d5d7"
+    },
+    "PACKAGE-INFO.txt": {
+      "bytes": 563,
+      "sha256": "9554cf7a43930d0682c2022322e6a4f20f44b6eb4ad9d552224bfeeae17823b6"
+    },
+    "UPSTREAM-pgaudit.conf": {
+      "bytes": 35,
+      "sha256": "1e75215d51c20d0c1468ab8a6d1885075f18713ca9f1f8de55c67e480daa4bfd"
+    },
+    "UPSTREAM-README.md": {
+      "bytes": 19160,
+      "sha256": "29b84043bce1336c510db7161daaec5d5c0615f1cb130fdd543c619a1454bbbc"
+    },
+    "lib/pgaudit.dll": {
+      "bytes": 28672,
+      "sha256": "03ed2e6756736db3821ff4b408f2fead8e8390c0d8ca72a559ad18beb39d531c"
+    },
+    "share/extension/pgaudit--1.7--1.7.1.sql": {
+      "bytes": 136,
+      "sha256": "9181507e2853956a8dc502501780fa772ec162daa72f83ef0615d46232461cdc"
+    },
+    "share/extension/pgaudit--1.7.1--1.7.2.sql": {
+      "bytes": 136,
+      "sha256": "9181507e2853956a8dc502501780fa772ec162daa72f83ef0615d46232461cdc"
+    },
+    "share/extension/pgaudit--1.7.2.sql": {
+      "bytes": 699,
+      "sha256": "9d4d2d3358c308e1ae704bb6f59c410be36f6eab6f9a9ff0c459b8406d6f06f3"
+    },
+    "share/extension/pgaudit.control": {
+      "bytes": 145,
+      "sha256": "efe305e5fd64dbc3eae3993c993dc546264351999d4a8e5a0546d030ef1fe02a"
+    }
+  },
+  "install": [
+    "lib/pgaudit.dll",
+    "share/extension/pgaudit--1.7--1.7.1.sql",
+    "share/extension/pgaudit--1.7.1--1.7.2.sql",
+    "share/extension/pgaudit--1.7.2.sql",
+    "share/extension/pgaudit.control"
+  ],
+  "notice": {
+    "bytes": 171,
+    "sha256": "c745a77476e6196a048f4d1e0c7bd75d3d59fcf2264427315a8aeb2f41fdf9e8",
+    "upstreamLicenseExpression": "Exact source PostgreSQL License reference and copyright novation",
+    "formalRedistributionDecision": "NOT_ASSESSED"
+  },
+  "smoke": {
+    "bytes": 378,
+    "sha256": "c65fea698aec1acb9d43f153d33756239f8c5e692f77b3a2caced492e9c3c1be",
+    "historicalGitBlob": "68fcf665ad7d39f5750b25969fe3bb608247b4eb",
+    "logPatterns": [
+      "AUDIT:\\s+SESSION,[^\\r\\n]*,DDL,CREATE TABLE,",
+      "AUDIT:\\s+SESSION,[^\\r\\n]*,WRITE,INSERT,",
+      "AUDIT:\\s+SESSION,[^\\r\\n]*,READ,SELECT,"
+    ],
+    "cleanupQuery": "SET pgaudit.log = 'none'; DROP TABLE public.pgextwin_pgaudit_probe; DROP EXTENSION pgaudit;",
+    "sourceKind": "exact project-authored original public staging PowerShell setup here-string, three log regexes and cleanup query (not upstream full suite)"
+  },
+  "oldRuntime": {
+    "oldChocolateyPackageVersion": "15.20.1",
+    "sameBytesSmokeLog": "Completed success, original setup log showed generated pgextwin_pgaudit_probe notice; three original pattern checks required for success",
+    "currentEDBArchive": "15.20-4",
+    "differentRecipeClosureNotClaimed": true
+  },
+  "sdk": {
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip",
+    "filename": "postgresql-15.20-4-windows-x64-binaries.zip",
+    "bytes": 376090444,
+    "sha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
+    "tools": {
+      "bin/postgres.exe": {
+        "bytes": 8126584,
+        "sha256": "215f388e35d111761596e9556e0d85b5e264805f6db3b95b720447eaec7b3d50"
+      },
+      "bin/pg_config.exe": {
+        "bytes": 95352,
+        "sha256": "71b616a204d7dee1aa98355dcd7bf75c9df8b36304e5891f5e7a5554171664e8"
+      },
+      "bin/initdb.exe": {
+        "bytes": 229496,
+        "sha256": "1ff3c3614d63712b5c0ffe4566bad630b9f7d3e6992eb339019dc3bb419c7621"
+      },
+      "bin/pg_ctl.exe": {
+        "bytes": 135800,
+        "sha256": "a44f0a72ccb95130297e7cbdd1a4dfa840d73ab67c5706f543beae2606a7984b"
+      },
+      "bin/pg_isready.exe": {
+        "bytes": 136312,
+        "sha256": "210d381fffa9917c1109d1cd66c4a3e2360a8ec96b564cd4e2571dd6b0840b9a"
+      },
+      "bin/psql.exe": {
+        "bytes": 618616,
+        "sha256": "2770482436d49cc503c26452be0a74938ce0149220aace37913b3164758f2205"
+      }
+    },
+    "entryCount": 21876,
+    "toolEvidence": {
+      "run": 51613338538,
+      "artifact": 17779446789,
+      "head": "c936bd3fbe04388759b635db0377b02b20135abe",
+      "readbackSHA256": "bd747c4ccd6addfa2f3d310cd416e465c0fd132b16e6efe1ad03a90ed60f9ca9"
+    }
+  },
+  "productAcceptance": false,
+  "formalBindingCount": 0,
+  "upstreamFullSuiteRan": false,
+  "sourceFiles": {
+    "historical-smoke-test.ps1": {
+      "bytes": 3381,
+      "sha256": "bfc927c0857dc367f5cd967b80c5a5d3d4029bb89efce361238570a5fd2bc920",
+      "gitBlob": "68fcf665ad7d39f5750b25969fe3bb608247b4eb",
+      "historicalPath": "extensions/pgaudit/tests/smoke-test.ps1"
+    },
+    "test-contract.json": {
+      "bytes": 915,
+      "sha256": "95c51a09846d8fe34f01fe064b447aef31813d720c1ecdb72f4455f68d2f21ef",
+      "gitBlob": "6e73fe25cb054044f1dc5bd735212f803cc2135d",
+      "historicalPath": "extensions/pgaudit/tests/test-contract.json"
+    },
+    "extension.json": {
+      "bytes": 5303,
+      "sha256": "e90b711f5d9d415c602e335da1d270fd43a7e93a6035f68afe99911baca1cb4d",
+      "gitBlob": "87790d281c392a97d407c139adb184141e5d1b06",
+      "historicalPath": "extensions/pgaudit/extension.json"
+    },
+    "LICENSE.txt": {
+      "bytes": 171,
+      "sha256": "c745a77476e6196a048f4d1e0c7bd75d3d59fcf2264427315a8aeb2f41fdf9e8",
+      "gitBlob": "998f814202d889c78b30aaff5f4a534f75383905",
+      "historicalPath": "extensions/pgaudit/licenses/LICENSE"
+    }
+  },
+  "newBuildClosure": "HOLD_NOT_RUN",
+  "upstreamPatchDisclosure": "Exact current retained pgaudit 1.7.2 DLL and SQL/current default version; generated test-only DDL/WRITE/READ audit patterns; raw audit logs never returned. No full upstream suite, no new build closure."
+}
