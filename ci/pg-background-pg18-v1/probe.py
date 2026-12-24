@@ -173,7 +173,7 @@ def main():
         need(exe.is_absolute() and observed["bytes"]==expected["bytes"]==exe.stat().st_size and observed["sha256"]==expected["sha256"]==sha(exe) and observed["machine"]=="AMD64","LIVE_TOOL_PIN")
         if name.endswith(".exe"):
             out=invoke(exe,["--version"]).stdout.splitlines()
-            need(out and re.search(r"(?<![0-9])16\.16(?![.0-9])",out[0]),"LIVE_TOOL_VERSION")
+            need(out and re.search(r"(?<![0-9])"+re.escape(PIN["pgVersion"])+r"(?![.0-9])",out[0]),"LIVE_TOOL_VERSION")
             result["toolVersions"][name]={**observed,"version":out[0],"launchExit":0}
         else:result["libpqByteReadback"]=observed
     phase="LOCAL_CLUSTER_PREFLIGHT"
