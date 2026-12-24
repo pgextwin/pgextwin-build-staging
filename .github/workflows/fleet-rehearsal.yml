@@ -3,7 +3,7 @@ name: system_stats PG16.16 exact upstream REGRESS
   workflow_dispatch:
     inputs:
       extension:
-        description: Exact diagnostic lane verify-system-stats-pg16-16-upstream-regress-v2
+        description: Exact diagnostic lane verify-system-stats-pg16-16-upstream-regress-v3
         type: string
         required: true
       expected_commit:
@@ -29,7 +29,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: verify-system-stats-pg16-16-upstream-regress-v2
+  group: verify-system-stats-pg16-16-upstream-regress-v3
   cancel-in-progress: false
 jobs:
   verify:
@@ -48,7 +48,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if($env:PV_SCOPE -cne 'verify-system-stats-pg16-16-upstream-regress-v2' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-pg16-16-upstream-regress-v2' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
+          if($env:PV_SCOPE -cne 'verify-system-stats-pg16-16-upstream-regress-v3' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-system-stats-pg16-16-upstream-regress-v3' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
           $x=@($env:PV_PREFLIGHT.Split(':'))
           if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $x.Count -ne 6){throw 'DENIED two approved reads required'}
           if($x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne '0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96'){throw 'DENIED receipt binding'}
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: verify-system-stats-pg16-16-upstream-regress-v2-a1
+          name: verify-system-stats-pg16-16-upstream-regress-v3-a1
           path: ci-receipt/readback.json
           if-no-files-found: ignore
           retention-days: 1
