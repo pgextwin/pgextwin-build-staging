@@ -1,0 +1,160 @@
+diff --git a/ci/probe.py b/ci/probe.py
+index 444a8ac..0273e38 100644
+--- a/ci/probe.py
++++ b/ci/probe.py
+@@ -225,7 +225,7 @@ def wait_guc(cluster, guc, expected_val, deadline_sec=6.0):
+             time.sleep(0.3)
+             return True
+         time.sleep(0.3)
+-    return False
++    raise ValueError("CANARY_GUC_NOT_EFFECTIVE")
+ 
+ 
+ def query_clientauth_workers(cluster):
+@@ -354,7 +354,8 @@ def probe_pending_restart():
+         elif r_req["ok"]:
+             out["offToRequireOutcome"] = "ALLOWED"
+         else:
+-            out["offToRequireOutcome"] = "REJECTED"
++            matched = "clientauth background workers were not started at postmaster startup" in r_req["stderr"]
++            out["offToRequireOutcome"] = "REJECTED" if matched else "OTHER_ERROR"
+         r_skip = try_connect(cl, SQL_USER)
+         out["offToRequireSkipUserOk"] = r_skip["ok"]
+     except Exception as e:
+@@ -501,7 +502,8 @@ def probe_active_clientauth_and_recovery():
+         q("postgres", "SELECT pg_reload_conf()", prt=cl["port"], custom_env=cl["env"])
+         wait_guc(cl, "pgtle.enable_clientauth", "require")
+         r_req_unreg = try_connect(cl, "canary_allow_user")
+-        out["requireUnregisteredRejected"] = (not r_req_unreg["ok"]) and (not r_req_unreg["timedOut"])
++        out["requireUnregisteredRejected"] = (not r_req_unreg["ok"] and not r_req_unreg["timedOut"]
++                                              and "no functions registered" in r_req_unreg["stderr"])
+         out["requireSkipUserOk"] = try_connect(cl, "canary_skip_user")["ok"]
+ 
+         # Restore policy + on mode, then test worker termination & restart recovery
+@@ -561,6 +563,7 @@ def probe_invalid_clientauth_db():
+             "pgtle.enable_clientauth = 'on'",
+             "pgtle.clientauth_db_name = 'nonexistent_canary_db'",
+             "pgtle.clientauth_num_parallel_workers = 1",
++            "authentication_timeout = '90s'",
+             f"pgtle.clientauth_users_to_skip = '{SQL_USER}'",
+         ])
+         out["adminSkipUserOk"] = try_connect(cl, SQL_USER)["ok"]
+@@ -568,16 +571,18 @@ def probe_invalid_clientauth_db():
+         workers = query_clientauth_workers(cl)
+         out["connectedWorkersOnInvalidDb"] = sum(1 for w in workers if w["datname"] == "nonexistent_canary_db")
+         add_role(cl, "canary_probe_user")
+-        r = try_connect(cl, "canary_probe_user", timeout=15)
+-        if r["timedOut"]:
+-            out["nonSkippedDenied"] = True
++        # v3 has 30s READY + 30s slot wait slices. A libpq timeout is
++        # inconclusive, even when psql exits nonzero before subprocess timeout.
++        r = try_connect(cl, "canary_probe_user", timeout=80, extra_env={"PGCONNECT_TIMEOUT": "75"})
++        if r["timedOut"] or "timeout expired" in r["stderr"].lower():
+             out["nonSkippedOutcome"] = "CLIENT_TIMEOUT"
+         elif r["ok"]:
+-            out["nonSkippedDenied"] = False
+             out["nonSkippedOutcome"] = "SILENTLY_ALLOWED"
+-        else:
++        elif "pg_tle clientauth timed out waiting for a ready worker" in r["stderr"]:
+             out["nonSkippedDenied"] = True
+             out["nonSkippedOutcome"] = "ERROR_REJECTED"
++        else:
++            out["nonSkippedOutcome"] = "OTHER_ERROR"
+     except Exception as e:
+         out["error"] = useful_failure(e)
+     finally:
+@@ -697,7 +702,9 @@ def probe_max_worker_exhaustion():
+             ],
+             expect_startup_failure=True,
+         )
+-        out["startupRefusedCleanly"] = bool(cl["startupRefused"])
++        out["startupRefusedCleanly"] = bool(cl["startupRefused"] and
++            "feature was not able to create background workers" in
++            cl["errPath"].read_text(encoding="utf-8", errors="replace"))
+         out["pidFileAbsent"] = bool(cl["pidFileAbsent"])
+     except Exception as e:
+         out["error"] = useful_failure(e)
+@@ -917,6 +924,9 @@ def main():
+     result["canaryChecks"] = canary_checks
+ 
+     core_readiness_ok = all([
++        all("error" not in result for result in canary_checks.values()),
++        pend["pendingRestartLogObserved"] and pend["offToRequireOutcome"] == "REJECTED",
++        baddb["nonSkippedOutcome"] == "ERROR_REJECTED",
+         canary_checks["shmemOwnership"]["bothRegionsPresent"],
+         sp["sessionPreloadRejected"] and sp["noPartialShmemCreated"] and sp["serverStillAliveAfterReject"],
+         pend["workerCountAtStartupOff"] == 0 and pend["offToOnReconnectOk"] and pend["offToRequireSkipUserOk"],
+@@ -963,11 +973,13 @@ def main():
+     elif not all_cleanup_ok:
+         result["status"] = "SUITE_INCOMPLETE"
+     elif supply_kind == "SUPERSEDED_V1_BASELINE_PR532":
+-        result["status"] = "PASS_HARNESS_BASELINE_V1_NOT_TARGET_PATCH"
+-    elif core_readiness_ok:
+-        result["status"] = "PASS_CANARY_FULL"
+-    else:
++        result["status"] = "BASELINE_ONLY_NO_TARGET"
++    elif not core_readiness_ok:
+         result["status"] = "CANARY_CORE_FAILED"
++    else:
++        # Deliberately no passing target until the new owner lane verifies
++        # rebuilt identity, same loaded DLL, retirement and outer cleanup.
++        result["status"] = "HOLD_TARGET_BINDING_AND_RETIREMENT"
+ 
+ 
+ try:
+diff --git a/ci/run.ps1 b/ci/run.ps1
+index 8bfa4a9..d580f2d 100644
+--- a/ci/run.ps1
++++ b/ci/run.ps1
+@@ -130,26 +130,38 @@ catch{
+  }
+ }
+ finally{
++ $cleanupStep='TASK';$cleanupFault=$null
+  Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+  try{
+   if($registered){
+    if((Get-ScheduledTask -TaskName $name).State -in @('Running','Queued')){Stop-ScheduledTask -TaskName $name;Start-Sleep -Seconds 2}
+    if((Get-ScheduledTask -TaskName $name).State -notin @('Running','Queued')){Unregister-ScheduledTask -TaskName $name -Confirm:$false;$registered=$false}
+   }
++  $cleanupStep='PROCESS'
+   $remnant=@(Get-CimInstance Win32_Process -Filter "Name='postgres.exe'"|Where-Object {$_.ExecutablePath -ieq "$base\pgsql\bin\postgres.exe"})
+   $live=$registered -or $remnant.Count -gt 0
+-  $pidfiles=if(Test-Path -LiteralPath $work){@(Get-ChildItem -LiteralPath $work -Filter 'postmaster.pid' -Recurse -ErrorAction SilentlyContinue)}else{@()}
++  # StrictMode sees $null if the if statement emits an empty array.
++  # Capture the entire pipeline. Never infer absence from a failed walk.
++  $cleanupStep='PID_SCAN'
++  $pidfiles=@(if(Test-Path -LiteralPath $work -ErrorAction Stop){
++   Get-ChildItem -LiteralPath $work -Filter 'postmaster.pid' -Force -Recurse -ErrorAction Stop
++  })
+   $pidfile=$pidfiles.Count -gt 0
+-  if(!$live){
++  if(!$live -and !$pidfile){
++   $cleanupStep='FIREWALL'
+    if($fwOwned){
+     Get-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue|Remove-NetFirewallRule -ErrorAction Stop
+     $fwOwned=@(Get-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue).Count -gt 0
+    }
+-   if($baseOwned -and !$pidfile){Remove-Item -LiteralPath $base -Recurse -Force}
++   $cleanupStep='WORKSPACE'
++   if($baseOwned -and !$fwOwned){Remove-Item -LiteralPath $base -Recurse -Force}
+   }
+   $removed=!$registered -and !$fwOwned -and !$live -and !$pidfile -and !(Test-Path -LiteralPath $base)
+  }
+- catch{$hardCleanupFailed=$true;$removed=$false}
++ catch{
++  $hardCleanupFailed=$true;$removed=$false
++  $cleanupFault=[ordered]@{step=$cleanupStep;kind=$_.Exception.GetType().Name;line=$_.InvocationInfo.ScriptLineNumber}
++ }
+ }
+ if(!$result){
+  $status=if($phase -eq 'LOCALSERVICE_CANARY_DIAGNOSTIC'){'RUN_EVIDENCE_INCOMPLETE'}else{'HOLD_NOT_RUN'}
+@@ -159,7 +171,7 @@ if(!$result){
+ if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$removed)){
+  $result.status='SUITE_INCOMPLETE'
+ }
+-$all=[ordered]@{scope=$scopeLabel;slot=$PgSlot;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
++$all=[ordered]@{scope=$scopeLabel;slot=$PgSlot;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;cleanupFault=$cleanupFault;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
+ New-Item -ItemType Directory -Path $out|Out-Null
+ [IO.File]::WriteAllText("$out/readback.json",($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
+ Write-Host "pg_tle canary diagnostic ($PgSlot): $($result.status); receipt only, workspaceRemoved=$removed"

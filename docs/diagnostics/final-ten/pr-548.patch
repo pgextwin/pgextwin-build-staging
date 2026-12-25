@@ -1,0 +1,111 @@
+diff --git a/ci/abi-probe.c b/ci/abi-probe.c
+index d98cefb..6f3ebcf 100644
+--- a/ci/abi-probe.c
++++ b/ci/abi-probe.c
+@@ -3,6 +3,9 @@
+  * or invoked. Compile/link against the actual same-version SDK only.
+  */
+ #include "postgres.h"
++#include "access/genam.h"
++#include "access/tableam.h"
++#include "utils/snapmgr.h"
+ #include "access/htup_details.h"
+ #include "access/relscan.h"
+ #include "access/skey.h"
+@@ -70,6 +73,16 @@ pgextwin_rum_abi_link_only(IndexScanDesc scan, HeapTuple tuple, TupleDesc td,
+                            (key->sk_flags & SK_ORDER_BY) != 0 ||
+                            TupleDescAttr(desc,0)->attisdropped ||
+                            ((Form_pg_proc) GETSTRUCT(cache))->proisstrict);
++    /* Probe-only PG16 heap interfaces used by the multi-key path. */
++    TupleTableSlot *slot = table_slot_create(scan->heapRelation, NULL);
++    IndexFetchTableData *fetch = table_index_fetch_begin(scan->heapRelation);
++    ItemPointerData tid = scan->xs_heaptid;
++    bool again = false;
++    if (IsMVCCSnapshot(scan->xs_snapshot) &&
++        table_index_fetch_tuple(fetch, &tid, scan->xs_snapshot, slot, &again, NULL))
++        attr = slot_getattr(slot, 1, &nullarg);
++    table_index_fetch_end(fetch);
++    ExecDropSingleTupleTableSlot(slot);
+     scan->xs_recheck = true;
+     scan->xs_recheckorderby = true;
+     scan->xs_orderbyvals[0] = Float4GetDatum(-get_float4_infinity());
+diff --git a/ci/abi-run.ps1 b/ci/abi-run.ps1
+index ac6fa01..e3ab171 100644
+--- a/ci/abi-run.ps1
++++ b/ci/abi-run.ps1
+@@ -253,6 +253,9 @@ try {
+     $compileLog=Join-Path $base 'compile.log'
+     $ce=Invoke-Logged $cl ($flags + @($includes) + @('/c',$probe,"/Fo$obj")) $compileLog
+     $r.compile=[ordered]@{exit=$ce;logFact=(Fact $compileLog);flags=$flags;includeOrder=@('include/server/port/win32_msvc','include/server/port/win32','include/server','include')}
++    # No compiler text, paths or arguments in the receipt.
++    $codes=[regex]::Matches([IO.File]::ReadAllText($compileLog),'\b(?:C|D|LNK)[0-9]{4}\b')
++    $r.compile.codes=@($codes | ForEach-Object {$_.Value} | Sort-Object -Unique | Select-Object -First 24)
+     if($ce -ne 0 -or !(Test-Path -LiteralPath $obj)){throw 'actual header compile HOLD'}
+     $r.abiProbeCompiled=$true
+     $r.compile.object=(Fact $obj)
+diff --git a/ci/pin.json b/ci/pin.json
+index 206b15e..715cbca 100644
+--- a/ci/pin.json
++++ b/ci/pin.json
+@@ -1196,10 +1196,10 @@
+   "productAcceptance": false,
+   "priorArtifactPurpose": "STATIC_HISTORICAL_COMPARATOR_NOT_PATCH",
+   "integratedProposal": {
+-    "patchPath": "extensions/rum/patches/rum-composite-all-candidates-abi-preflight.PROPOSAL.patch",
+-    "bytes": 23808,
+-    "sha256": "1688c1c0a1dff444c51bbda858ebd43c3ce70c940e820f42e8a146426631c918",
+-    "hunks": 17,
++    "patchPath": "extensions/rum/patches/final-ten.PROPOSAL.patch",
++    "bytes": 31019,
++    "sha256": "9931ec09685abcf1752bb6a56758558de4c6b6a8ad8dba279fe1d228f5bc4cfb",
++    "hunks": 21,
+     "sourceTar": {
+       "bytes": 558950,
+       "sha256": "2f8d691ae675c8caaaefe20b67c14a0c3976b45b7b3b32f1e1f450050094041b"
+@@ -1214,14 +1214,20 @@
+       "src/rumscan.c": {
+         "oldBytes": 20331,
+         "oldSha256": "a69223352be824bd1eac69493cd43342385e973018375c5cf1f47aa1113a1b85",
+-        "newBytes": 35953,
+-        "newSha256": "7cd834974c83b785a84ee4cfd8e7388c12edff5107f5c2b00c77b44ec4dfce65"
++        "newBytes": 36868,
++        "newSha256": "207cffe2c867635d089629bea80921b104ef08fa9974b8f89d7410e105ff03f4"
+       },
+       "src/rumget.c": {
+         "oldBytes": 61637,
+         "oldSha256": "1a1098784d6256ef2479c6c5f26cc442c6650cd52df7b008aeb60dcf59cde77e",
+-        "newBytes": 63683,
+-        "newSha256": "97382b461c407dc0b8218ed6bd8cf760959dad14f8aa1ea7abe14e64c0ebe75d"
++        "newBytes": 67797,
++        "newSha256": "4d5d2073c07a4de7623cf3e3afc602b22b5adebc821f567e36f25327ecbd9efb"
++      },
++      "src/rum_ts_utils.c": {
++        "oldBytes": 57455,
++        "oldSha256": "5e73582986110fe1df5179dc0ac6917882cfb752bc865c890ee2a53c8d746364",
++        "newBytes": 57502,
++        "newSha256": "f597c57abfffdc4fe9ded9a330602de3259edf56893d87c5bf5a9b4c8cd6dd1d"
+       }
+     },
+     "sourceMembers": {
+@@ -1404,7 +1410,9 @@
+       "include/server/catalog/pg_opfamily_d.h",
+       "include/server/catalog/pg_proc_d.h",
+       "include/server/catalog/pg_type_d.h",
+-      "include/server/commands/extension.h"
++      "include/server/commands/extension.h",
++      "include/server/utils/snapmgr.h",
++      "include/server/executor/tuptable.h"
+     ],
+     "fixedImportFunctions": [
+       "getExtensionOfObject",
+@@ -1421,7 +1429,9 @@
+       "ReleaseSysCache",
+       "lookup_rowtype_tupdesc",
+       "palloc",
+-      "pfree"
++      "pfree",
++      "table_slot_create",
++      "ExecDropSingleTupleTableSlot"
+     ],
+     "vendorCoreBinding": null,
+     "newPatchRebuiltArtifact": null,
