@@ -70,8 +70,19 @@ def make_checkpoint(generated,upstream,context,frame_sha,lock_sha):
             "upstreamRosterSha256":sha(canonical({p:facts(v) for p,v in sorted(upstream.items())}))}
 
 def compare_compiler_inputs(checkpoint,generated,upstream,context,frame_sha,lock_sha):
-    need(checkpoint==make_checkpoint(generated,upstream,context,frame_sha,lock_sha),
+    # Compare the exact existing emitted representation: Python equality
+    # otherwise equates distinct JSON numeric values such as 42 and 42.0.
+    need(canonical(checkpoint)==canonical(make_checkpoint(generated,upstream,context,frame_sha,lock_sha)),
          "COMPILER_INPUT_CHECKPOINT_DRIFT")
+
+def checkpoint_from_bytes(raw):
+    checkpoint=json.loads(raw)
+    # checkpoint mode writes exactly canonical(...), create-exclusive, in the
+    # owned build directory. Verify that same byte representation on re-read,
+    # rather than silently re-serializing another input and reporting its SHA.
+    need(type(checkpoint) is dict and raw==canonical(checkpoint),
+         "COMPILER_INPUT_CHECKPOINT_EMITTED_BYTES_MISMATCH")
+    return checkpoint
 
 def join(helper,manifest,controls,date,upstream,generated,checkpoint,context,frame_sha,lock_sha,
          raw_source,raw_package,actual_dll,installed_dll):
@@ -159,8 +170,10 @@ def main():
     raw_package=read_owned(owned,a.final_zip)
     actual_dll=read_owned(owned,a.built_dll)
     installed_dll=read_owned(a.pg_root,a.pg_root/"lib/q3c.dll")
-    result=join(helper,manifest,controls,date,upstream,g,json.loads(read_owned(owned,a.checkpoint)),context,
+    checkpoint_raw=read_owned(owned,a.checkpoint)
+    result=join(helper,manifest,controls,date,upstream,g,checkpoint_from_bytes(checkpoint_raw),context,
                 a.private_frame_sha,a.control_lock_sha,raw_source,raw_package,actual_dll,installed_dll)
+    need(result["checkpointSha256"]==sha(checkpoint_raw),"COMPILER_INPUT_CHECKPOINT_RECEIPT_SHA")
     print(json.dumps(result,sort_keys=True,allow_nan=False))
 
 if __name__=="__main__":
