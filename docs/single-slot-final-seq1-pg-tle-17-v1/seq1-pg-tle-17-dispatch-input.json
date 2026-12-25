@@ -1,0 +1,265 @@
+{
+  "schema": "pgextwin.single-slot-final-seq1-dispatch-input/v1",
+  "status": "NO_GO_HOLD",
+  "readyForManualDispatchCount": 0,
+  "targetSlotCount": 1,
+  "formalBindingCount": 0,
+  "governance": {
+    "formalBinding": false,
+    "publication": false,
+    "signing": false,
+    "merge": false,
+    "workflowDispatchExecuted": false,
+    "privateReceiptsCopied": false,
+    "dotOwnedPathsTouched": false,
+    "dotOwnedPathsReadOnlyReference": [
+      ".github/workflows/single-slot-final.yml",
+      ".github/workflows/build-extension.yml",
+      ".github/workflows/central-extension-attested.yml",
+      "extensions/pg_tle/extension.json",
+      "metadata/final-private-prep/effective-recipes-delivery-index.json",
+      "metadata/final-private-prep/host-original-lock.json",
+      "metadata/final-private-prep/slot-plan.json",
+      "scripts/final-private-prep/single-slot-final.py"
+    ]
+  },
+  "sourcePins": {
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "pr686DispatchInputPackHead": "4f08196b103abf462ee70975e3487de8581c1bb6",
+    "pr687HostIntakeReflectionHead": "4c8ea5d32585991c442224ccaa29f82f231dbf3f",
+    "pr680CandidateFinal296V1HeadReadOnly": "3662a4af803b123688d6f912ff0ecb05a8547584",
+    "pr592SlotPlanHead": "89260da2c252a10462057d470e818f8e49f64816",
+    "pr601PgTleHead": "48dcb41d52e9e5bd862f6594ccba088ebb61fb6c",
+    "pr617NoticeVerifierHead": "532adb003a24ca4459cb31e83f87b0048dfe173c",
+    "pr684NoticeClosureV2Head": "cd56ef16d7fba4fd39fbf664ac939120bcbd9979"
+  },
+  "targetSlot": {
+    "seq": 1,
+    "slot": "pg_tle|17",
+    "extension": "pg_tle",
+    "pgMajor": 17,
+    "pgVersion": "17.12",
+    "kind": "BUILD_COMPARE",
+    "plannedScope": "build-final-pg-tle-pg17-12-private-compare-v1",
+    "followupRuntimeScope": "witness-final-pg-tle-pg17-12-bounded-v1",
+    "notice83Overlap": true,
+    "providerPrereqs": []
+  },
+  "workflowDispatchTarget": {
+    "repository": "pgextwin/private-prep",
+    "privateRepositoryRequired": true,
+    "ref": "refs/heads/candidate/final-296-v1",
+    "runAttemptRequired": 1,
+    "runner": "windows-2022",
+    "workflowPath": ".github/workflows/single-slot-final.yml",
+    "workflowSha256InPr680": "43a7afcce4c8fb06fcb9ab0ecdbd477a3436738296873139e5e2f2527d84018b"
+  },
+  "workflowDispatchInputs": {
+    "summary": {
+      "totalRequiredInputs": 5,
+      "confirmedVerbatim": 2,
+      "undeterminedPendingOwner": 3
+    },
+    "fields": [
+      {
+        "name": "expected_commit",
+        "type": "string",
+        "required": true,
+        "status": "UNDETERMINED_PENDING_DOT",
+        "value": null,
+        "observedDraftCandidateHeadInPr680": "3662a4af803b123688d6f912ff0ecb05a8547584",
+        "owner": "dot",
+        "reason": "PR #680 HEAD 3662a4af803b123688d6f912ff0ecb05a8547584 cannot be dispatched as-is due to pgport-live-observe Run 51808556068 failure and missing metadata/final-private-prep/effective-recipes.json referenced by single-slot-final.py:177."
+      },
+      {
+        "name": "allow_pinned_get",
+        "type": "boolean",
+        "required": true,
+        "default": false,
+        "status": "UNDETERMINED_PENDING_MUSE",
+        "value": null,
+        "owner": "Muse",
+        "reason": "Explicit per-Run authorization boolean decided by Muse at manual dispatch time (default false)."
+      },
+      {
+        "name": "slot",
+        "type": "string",
+        "required": true,
+        "status": "CONFIRMED_VERBATIM",
+        "value": "pg_tle|17",
+        "owner": "fixed_by_pr592_and_pr686",
+        "reason": "Verbatim seq 1 key matching PR #592, PR #686, and PR #680 slot-plan.json."
+      },
+      {
+        "name": "mode",
+        "type": "choice",
+        "options": [
+          "build_compare",
+          "runtime_witness"
+        ],
+        "required": true,
+        "status": "CONFIRMED_VERBATIM",
+        "value": "build_compare",
+        "owner": "fixed_by_pr592_and_pr686",
+        "reason": "seq 1 kind is BUILD_COMPARE (runtime_witness runs conditionally afterward per IF_MATERIAL_DIFFERENCE_OR_PRIOR_PROOF_NOT_BOUND)."
+      },
+      {
+        "name": "sdk_preflight",
+        "type": "string",
+        "required": true,
+        "status": "UNDETERMINED_PENDING_MUSE",
+        "value": null,
+        "owner": "Muse",
+        "reason": "Fresh one-slot approval/SDK capsule supplied by Muse on pgextwin/private-prep at live dispatch time (private receipts are never copied to public staging)."
+      }
+    ]
+  },
+  "crossCheckPr686VsPr680": {
+    "slotIdentityMatch": true,
+    "upstreamSourceMatch": {
+      "matched": true,
+      "upstreamRef": "v1.5.3",
+      "upstreamCommit": "6340fd2ef19a806dc0f2588d6aec10a0a12f7e8b"
+    },
+    "sdk17SpecMatch": {
+      "matched": true,
+      "key": "sdk:17",
+      "filename": "postgresql-17.12-4-windows-x64-binaries.zip",
+      "bytes": 386261230,
+      "sha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+      "entryCount": 22222,
+      "importLibrary": {
+        "path": "pgsql/lib/postgres.lib",
+        "bytes": 2355874,
+        "sha256": "115829b6accf4820b5c90d4a3bdab5214cda2e81e39af41585969dd68b613957"
+      },
+      "postgresExe": {
+        "path": "pgsql/bin/postgres.exe",
+        "bytes": 9996920,
+        "sha256": "5add888b6226f47f8d9f33993eb85dc1131844fc8acd0ffb261d4a5482dc472c"
+      }
+    },
+    "winflexSpecInPr680HostOriginalLock": {
+      "key": "winflex",
+      "filename": "win_flex_bison-2.5.24.zip",
+      "bytes": 1042625,
+      "sha256": "39c6086ce211d5415500acc5ed2d8939861ca1696aee48909c7f6daf5122b505",
+      "requiredMemberWinFlexExe": {
+        "sizeBytes": 569344,
+        "sha256": "d370f1880fd7606325aefdf1bc10a0023187d63eb70455630550b609ff06cc46",
+        "peMachine": "I386",
+        "runtimeVersion": "2.6.4"
+      }
+    },
+    "priorBaselineMatch": {
+      "matched": true,
+      "priorSupplyArtifact": 17823515531,
+      "priorInnerSha256": "760f0365155bbfbf664b242af0a6c8fce3268abbb44eb791db56b948670780af",
+      "priorInstallRosterSha256": "18bac7af8212ccbd70529e541e49e0ffa1227253a973be87fbd7417be48dfe7c",
+      "priorScopeCandidatePr": 556,
+      "priorRunId": 51724779610
+    },
+    "notice83DeltaFilesInPr680": {
+      "presentCount": 4,
+      "files": [
+        {
+          "path": "build/extensions/pg_tle/licenses/POSTGRESQL-REL_15_0-COPYRIGHT",
+          "bytes": 1192,
+          "sha256": "f6d6616acdb598742e2a7c64fa0551c1c72c309d279fd2d90370e5fdd41c8945"
+        },
+        {
+          "path": "build/extensions/pg_tle/licenses/PG-TLE-POSTGRESQL-DERIVED-EXTENSION",
+          "bytes": 1063,
+          "sha256": "0be91daf2b7dda602d2822fc313fdbd9a494550b1e891189f89a20da517771d7"
+        },
+        {
+          "path": "build/extensions/pg_tle/licenses/PG-TLE-POSTGRESQL-DERIVED-SCANNER",
+          "bytes": 272,
+          "sha256": "6242596aed6524db9d7769306913317b37bc40e1a50cc680212d3a7e87fa797d"
+        },
+        {
+          "path": "build/extensions/pg_tle/licenses/FLEX-COPYING",
+          "bytes": 1855,
+          "sha256": "97fd685958d93be7f8dab939bb8161dbd6afb0718c63bfc337c24321aea44273"
+        }
+      ]
+    },
+    "recipeAndDeliveryIndexAuditInPr680": {
+      "deliveryIndexPath": "metadata/final-private-prep/effective-recipes-delivery-index.json",
+      "deliveryIndexEffectiveRecipeSha256": "d8581c321da47f86ec7d393275022bfad08763e8a174bd7c4c2be8f6eb3e0603",
+      "deliveryIndexManifestSha256": "95583511d2bb9b44232d91fdf6fd09dc55367b208d84424d0b039274690d3006",
+      "pr680ExtensionJsonSha256": "a1171805ce5e6ba76ca648bd7e796a9ad58dce2f8f7297ad2742c116f4cf7ddf",
+      "actualFinalRuntimeRecipeSha256": null,
+      "runtimeInputState": "HOLD_ACTUAL_INPUTS_AND_EXECUTION",
+      "effectiveRecipesJsonExistsInPr680": false,
+      "scriptExpectation": "scripts/final-private-prep/single-slot-final.py:177 reads metadata/final-private-prep/effective-recipes.json",
+      "diagnosticDriverPresentInPr680": true,
+      "diagnosticDriverPath": "build/scripts/invoke-final-private-diagnostic.ps1"
+    }
+  },
+  "prerequisitesStatusPostHostIntake51808551945": {
+    "hostIntakeRun": {
+      "runId": 51808551945,
+      "workflow": "host-intake-9",
+      "repository": "pgextwin/private-prep",
+      "conclusion": "success",
+      "verifiedItems": "9/9 EXACT_STATIC_LOCAL_BYTES_ONLY",
+      "originalsDeleted": true,
+      "receiptOnly": true,
+      "reflectedInPr687Head": "4c8ea5d32585991c442224ccaa29f82f231dbf3f"
+    },
+    "items": [
+      {
+        "prerequisite": "providerPrereqs",
+        "status": "SATISFIED",
+        "detail": "None (0 provider dependencies for seq 1 pg_tle|17)."
+      },
+      {
+        "prerequisite": "hostStaticIntakeSdk17",
+        "status": "SATISFIED_ON_PRIVATE_PREP_RECEIPT_UNACQUIRED_PUBLIC",
+        "detail": "sdk:17 verified in host-intake-9 Run 51808551945 (9/9 success); private receipt JSON remains in private-prep and must be bound in sdk_preflight by Muse."
+      },
+      {
+        "prerequisite": "hostStaticIntakeWinflex",
+        "status": "SATISFIED_ON_PRIVATE_PREP_RECEIPT_UNACQUIRED_PUBLIC",
+        "detail": "WINFLEX_LOCAL_INTAKE_PG_TLE (win_flex_bison-2.5.24.zip / win_flex.exe) verified in host-intake-9 Run 51808551945 (9/9 success); private receipt JSON remains in private-prep."
+      },
+      {
+        "prerequisite": "pgportGuardLiveObserve",
+        "status": "UNSATISFIED_BLOCKER",
+        "owner": "dot",
+        "detail": "pgport-live-observe Run 51808556068 completed/failure; single-slot-final.py rejects static rehearsal outputs."
+      },
+      {
+        "prerequisite": "candidateEffectiveRecipesJsonWiring",
+        "status": "UNSATISFIED_BLOCKER",
+        "owner": "dot",
+        "detail": "scripts/final-private-prep/single-slot-final.py:177 reads metadata/final-private-prep/effective-recipes.json, which is absent in PR #680 (only effective-recipes-delivery-index.json exists, with actual_final_runtime_recipe_sha256: null)."
+      },
+      {
+        "prerequisite": "finalTenAdapterPortAndCandidateFinalHead",
+        "status": "UNSATISFIED_BLOCKER",
+        "owner": "dot",
+        "detail": "FINAL_TEN_ADAPTER_PORT and final candidate/final-296-v1 HEAD (expected_commit) pending dot-side stabilization on PR #680."
+      },
+      {
+        "prerequisite": "museLiveDispatchApprovalAndSdkPreflight",
+        "status": "UNSATISFIED_PENDING_DISPATCH_TIME",
+        "owner": "Muse",
+        "detail": "allow_pinned_get decision and fresh one-slot sdk_preflight capsule (binding private-prep receipts) supplied by Muse at dispatch time."
+      }
+    ],
+    "counts": {
+      "totalPrerequisites": 7,
+      "satisfiedOrPrivateHostVerified": 3,
+      "unsatisfiedBlockersDot": 3,
+      "unsatisfiedPendingMuse": 1
+    }
+  },
+  "expectedPrivateOutputs": [
+    "bounded readback.json",
+    "unsigned diagnostic inner package ZIP (unsigned-inner.zip)",
+    "SPDX metadata and SHA256SUMS (when existing package recipe emits them)",
+    "actual effective recipe+tool/SDK/provider identity; old/new install member diff"
+  ]
+}
