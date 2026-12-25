@@ -29,7 +29,13 @@ SDK_PINS={
 FIRST_SLOTS=("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15")
 NEXT_SLOTS=("pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18")
 FIXED_SLOTS=FIRST_SLOTS+NEXT_SLOTS
+CRON_SLOT="pg_cron|16"
+SAME_RUN_SLOTS=FIXED_SLOTS+(CRON_SLOT,)
+def bridge_helper():
+    p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
+    s=importlib.util.spec_from_file_location("bridge_first_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def route(slot="pg_tle|17"):
+    if slot==CRON_SLOT:return bridge_helper().route(slot)
     need(slot in FIXED_SLOTS,"FIXED_FIRST_TEN_SLOT")
     name,major=slot.split("|");major=int(major);win=name=="pg_tle"
     url,sdksha=SDK_PINS[major]
@@ -90,6 +96,7 @@ def source_lock(root):
     lock=parse(d.read_bytes());need(lock["sourceCommit"]==COMMIT and len(lock["sourceFiles"])==104,"PG_TLE_FIXED_SOURCE_LOCK")
     return lock
 def source_reference(root,obj,slot="pg_tle|17"):
+    if slot==CRON_SLOT:return bridge_helper().source_reference(root,obj,slot)
     if not route(slot)["needsWinflex"]:return rum_helper().source_reference(root,obj)
     lock=source_lock(root)
     need(obj["schema"]=="pgextwin.seq1.retained-source-reference/v1" and obj["sourceCommit"]==COMMIT
@@ -98,6 +105,7 @@ def source_reference(root,obj,slot="pg_tle|17"):
          "EXACT_RETAINED_SOURCE_REFERENCE")
     return lock
 def notice_reference(root,source,notice,slot="pg_tle|17"):
+    if slot==CRON_SLOT:return bridge_helper().notice_reference(root,source,notice,slot)
     if not route(slot)["needsWinflex"]:return rum_helper().notice_reference(root,source,notice)
     # Six actual input identities from the retained source and actual candidate
     # bytes; no claim about a not-yet-built final package.
@@ -130,6 +138,7 @@ def git(where,*args,timeout=60):
     need(p.returncode==0,"PINNED_GIT_OPERATION_FAILED")
     return p.stdout
 def acquire_source(root,work,prior,slot="pg_tle|17"):
+    if slot==CRON_SLOT:return bridge_helper().acquire_source(root,work,prior,slot,git)
     r=route(slot);lock=source_reference(root,prior,slot)
     up=work/"upstream";up.mkdir(exist_ok=False)
     git(up,"init","--quiet")
