@@ -1,0 +1,47 @@
+--- a/scripts/central-signing-auth.py
++++ b/scripts/central-signing-auth.py
+@@ -10,7 +10,9 @@
+ import re
+ import subprocess
+ import sys
++import time
+ from tempfile import TemporaryDirectory
++from urllib.error import URLError
+ import upstream_source
+ 
+ REPOSITORY = "pgextwin/build"
+@@ -31,6 +33,7 @@
+ INVALID_INTENT = "AUTH_INTENT_MISSING_OR_INVALID"
+ BAD_SHA = "AUTH_SHA_CONFLICT_4SHA"
+ BAD_TARGET = "AUTH_TARGET_NOT_ADMITTED"
++UPSTREAM_TIMEOUT = "AUTH_UPSTREAM_ARCHIVE_TIMEOUT"
+ FIXED_FIELDS = {
+     "schema_version": 1,
+     "mode": "m1-central-live-signing-nonpublishing",
+@@ -257,10 +260,22 @@
+ 
+ 
+ def upstream_digest(repository, commit, host=None):
+-    try:
+-        return upstream_source.archive_sha256(host, repository, commit, timeout=60)
+-    except upstream_source.UpstreamSourceError as exc:
+-        raise AuthError(BAD_TARGET, str(exc)) from exc
++    # One retry for a transport timeout only, within the same already
++    # authenticated caller attempt. The exact URL/commit and full archive
++    # SHA-256 verification remain unchanged. No partial response is reused.
++    for attempt in range(2):
++        try:
++            return upstream_source.archive_sha256(host, repository, commit, timeout=60)
++        except upstream_source.UpstreamSourceError as exc:
++            raise Denied(BAD_TARGET, str(exc)) from exc
++        except (TimeoutError, URLError) as exc:
++            if not (isinstance(exc, TimeoutError) or
++                    isinstance(getattr(exc, "reason", None), TimeoutError)):
++                raise
++            if attempt:
++                raise Denied(UPSTREAM_TIMEOUT,
++                             "Pinned upstream archive timed out after 2 attempts") from exc
++            time.sleep(2)
+ 
+ 
+ def matrix_rows(root, manifest):
