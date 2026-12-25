@@ -14,7 +14,7 @@ try{
     $out=Join-Path $env:RUNNER_TEMP ("pgextwin-pgport-observe-"+$env:GITHUB_RUN_ID)
     if(Test-Path -LiteralPath $out){throw 'FRESH_RECEIPT_DIR'}
     New-Item -ItemType Directory -Path $out|Out-Null;$outOwned=$true
-    $r=[ordered]@{schema='pgextwin.private-pgport-live/v1';repo=$env:GITHUB_REPOSITORY;run=$env:GITHUB_RUN_ID;attempt=1;commit=$ExpectedCommit;ref=$env:GITHUB_REF;status='HOLD_NOT_RUN';phase=$phase;failure=$null;port=$null;dynamic=$null;excluded=@();sdkSha256=$null;sdkOriginalDeleted=$false;sdkStageFailure=$null;netshObserved=$false;actualBindObserved=$false;actualPgStarted=$false;actualPgStopped=$false;ownedLoopbackObserved=$false;cleanupSafe=$false;formalBindingCount=0}
+    $r=[ordered]@{schema='pgextwin.private-pgport-live/v1';repo=$env:GITHUB_REPOSITORY;run=$env:GITHUB_RUN_ID;attempt=1;commit=$ExpectedCommit;ref=$env:GITHUB_REF;status='HOLD_NOT_RUN';phase=$phase;failure=$null;port=$null;dynamic=$null;excluded=@();sdkSha256=$null;sdkOriginalDeleted=$false;sdkStageFailure=$null;workerTask=$null;workerFailure=$null;workerStopFailure=$null;cleanupDetails=$null;netshObserved=$false;actualBindObserved=$false;actualPgStarted=$false;actualPgStopped=$false;ownedLoopbackObserved=$false;cleanupSafe=$false;formalBindingCount=0}
     $phase='CANDIDATE_METADATA'
     $root=(Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
     $m=Get-Content -Raw -LiteralPath "$root/build/metadata/postgresql.json"|ConvertFrom-Json
@@ -83,7 +83,12 @@ try{
     if($sdkReceipt.status -cne 'EXACT_LOCAL_SDK_STAGED' -or $sdkReceipt.originalDeleted -ne $true){throw 'SDK_ORIGINAL_CLEANUP'}
     $r.sdkSha256=$sdkReceipt.sdkSha256;$r.sdkOriginalDeleted=$true
     $phase='PROGRAM_FIREWALL'
-    Copy-Item -LiteralPath "$PSScriptRoot/pgport-worker.ps1" -Destination $base
+    # Use the prior successful diagnostic's exact Python LocalService task
+    # bootstrap and token witness. The older PS worker is historical, not run.
+    Copy-Item -LiteralPath "$PSScriptRoot/pgport-worker.py" -Destination $base
+    Copy-Item -LiteralPath "$PSScriptRoot/pgport-listener-attest.ps1" -Destination $base
+    Copy-Item -LiteralPath "$PSScriptRoot/reviewed/pgport-token-attest.ps1" -Destination "$base/attest.ps1"
+    Copy-Item -LiteralPath "$PSScriptRoot/reviewed/pgport-token.cs" -Destination "$base/token.cs"
     $profiles=@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
     if(!$profiles.Count -or @($profiles|Where-Object {$_.Enabled -ne 'True'}).Count){throw 'ACTIVE_FIREWALL_REQUIRED'}
     $program=@('postgres.exe','pg_ctl.exe','initdb.exe','psql.exe'|ForEach-Object {Join-Path $base "pgsql/bin/$_"})
@@ -108,20 +113,40 @@ try{
     if($proof -ne 8){throw 'EGRESS_INCOMPLETE'}
     $phase='OWNED_LOCALSERVICE_PG'
     $pwsh=(Get-Command pwsh.exe -CommandType Application|Select-Object -First 1).Source
-    $action=New-ScheduledTaskAction -Execute $pwsh -Argument ('-NoLogo -NoProfile -NonInteractive -File "'+$base+'\pgport-worker.ps1" -Base "'+$base+'" -Port '+$port) -WorkingDirectory $base
+    [IO.File]::WriteAllText("$base/pwsh.txt",$pwsh,[Text.UTF8Encoding]::new($false))
+    $action=New-ScheduledTaskAction -Execute $python -Argument ('-I -B "'+$base+'\pgport-worker.py" --port '+$port) -WorkingDirectory $base
     $low=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
-    Register-ScheduledTask -TaskName $name -Action $action -Principal $low -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 3) -MultipleInstances IgnoreNew)|Out-Null
-    $registered=$true;Start-ScheduledTask -TaskName $name
+    # Worker tool timeouts (including normal stop) fit inside six minutes;
+    # do not cut off its finally with the former three-minute task budget.
+    Register-ScheduledTask -TaskName $name -Action $action -Principal $low -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 6) -MultipleInstances IgnoreNew)|Out-Null
+    $registered=$true
+    $priorRun=(Get-ScheduledTaskInfo -TaskName $name -ErrorAction Stop).LastRunTime
+    Start-ScheduledTask -TaskName $name
     $timer=[Diagnostics.Stopwatch]::StartNew()
     do{
         Start-Sleep -Seconds 1;$state=(Get-ScheduledTask -TaskName $name).State
         if($state -notin @('Running','Queued') -and (Test-Path -LiteralPath "$work/worker-receipt.json")){break}
-    }while($timer.Elapsed.TotalSeconds -lt 195)
-    if($state -in @('Running','Queued') -or !(Test-Path -LiteralPath "$work/worker-receipt.json")){throw 'WORKER_RECEIPT_REQUIRED'}
+        if($state -notin @('Running','Queued') -and (Test-Path -LiteralPath "$work/worker-entered.json") -and
+           $timer.Elapsed.TotalSeconds -ge 5){break}
+    }while($timer.Elapsed.TotalSeconds -lt 375)
+    $ti=Get-ScheduledTaskInfo -TaskName $name -ErrorAction Stop
+    $entered=Test-Path -LiteralPath "$work/worker-entered.json" -PathType Leaf
+    $hasReceipt=Test-Path -LiteralPath "$work/worker-receipt.json" -PathType Leaf
+    $lastPhase=$null
+    if(Test-Path -LiteralPath "$work/worker-progress.json" -PathType Leaf){
+        try{
+            $wp=Get-Content -Raw -LiteralPath "$work/worker-progress.json"|ConvertFrom-Json -AsHashtable
+            if([string]$wp.phase -cmatch '^[A-Z0-9_]{1,100}$'){$lastPhase=[string]$wp.phase}
+        }catch{}
+    }
+    $r.workerTask=[ordered]@{state=[string]$state;lastTaskResult=[long]$ti.LastTaskResult;lastRunChanged=($ti.LastRunTime -gt $priorRun);
+       entered=$entered;receiptPresent=$hasReceipt;lastPhase=$lastPhase;waitSeconds=[int]$timer.Elapsed.TotalSeconds}
+    if($state -in @('Running','Queued') -or !$hasReceipt){throw 'WORKER_RECEIPT_REQUIRED'}
     $wr=Get-Content -Raw -LiteralPath "$work/worker-receipt.json"|ConvertFrom-Json -AsHashtable
+    $r.workerFailure=$wr.failure;$r.workerStopFailure=$wr.stopFailure
     $r.actualPgStarted=($wr.actualPgStarted -eq $true);$r.actualPgStopped=($wr.actualPgStopped -eq $true)
     $r.ownedLoopbackObserved=($wr.ownedLoopbackObserved -eq $true)
-    if($wr.status -cne 'PG_OWNED_LOOPBACK_OBSERVED' -or !$wr.localService -or !$wr.nonElevated -or $wr.port -ne $port -or !$r.actualPgStarted -or !$r.actualPgStopped -or !$r.ownedLoopbackObserved){throw 'PG_PROBE_INCOMPLETE'}
+    if(!$entered -or $ti.LastTaskResult -ne 0 -or $wr.status -cne 'PG_OWNED_LOOPBACK_OBSERVED' -or !$wr.localService -or !$wr.nonElevated -or $wr.port -ne $port -or !$r.actualPgStarted -or !$r.actualPgStopped -or !$r.ownedLoopbackObserved){throw 'PG_PROBE_INCOMPLETE'}
     $r.status='PGPORT_LIVE_SCOPE_OBSERVED_NOT_FORMAL'
 }catch{
     # PowerShell ErrorRecord can contain paths or command arguments. Retain
@@ -144,13 +169,19 @@ finally{
             if((Get-ScheduledTask -TaskName $name).State -in @('Running','Queued')){Stop-ScheduledTask -TaskName $name;Start-Sleep -Seconds 2}
             if((Get-ScheduledTask -TaskName $name).State -notin @('Running','Queued')){Unregister-ScheduledTask -TaskName $name -Confirm:$false;$registered=$false}
         }
-        $remnant=@(if($owned){Get-CimInstance Win32_Process -Filter "Name='postgres.exe'"|Where-Object {$_.ExecutablePath -ieq "$base\pgsql\bin\postgres.exe"}})
+        # An incomplete worker can also leave an owned initdb/pg_ctl/psql.
+        # Count only the exact SDK programs in this Run's own scratch.
+        $ownedBins=@(if($owned){'postgres.exe','pg_ctl.exe','initdb.exe','psql.exe'|ForEach-Object {Join-Path $base "pgsql\bin\$_"}})
+        $remnant=@(if($owned){Get-CimInstance Win32_Process -Filter "Name='postgres.exe' OR Name='pg_ctl.exe' OR Name='initdb.exe' OR Name='psql.exe'"|Where-Object {$ownedBins -contains $_.ExecutablePath}})
         $live=$registered -or $remnant.Count -gt 0
         if(!$live){
             if($rules){Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue|Remove-NetFirewallRule -ErrorAction Stop;$rules=@(Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue).Count -gt 0}
             if($owned -and !(Test-Path -LiteralPath "$base/work/db/postmaster.pid")){Remove-Item -LiteralPath $base -Recurse -Force}
         }
-        $removed=(!$live -and !$rules -and (!$owned -or !(Test-Path -LiteralPath $base)))
+        $baseExists=($owned -and (Test-Path -LiteralPath $base))
+        $pidfileExists=($owned -and (Test-Path -LiteralPath "$base/work/db/postmaster.pid"))
+        if($null -ne $r){$r.cleanupDetails=[ordered]@{taskStillRegistered=$registered;ownedSdkProcesses=$remnant.Count;ownedRulesRemain=$rules;ownedBaseExists=$baseExists;pidfileExists=$pidfileExists}}
+        $removed=(!$live -and !$rules -and !$baseExists)
     }catch{
         $removed=$false
         Write-Host "HOLD_NOT_RUN: PGPORT OWNED_CLEANUP $($_.Exception.GetType().Name)"
