@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local-only fixed seq2-5 route tests; no network, genuine approval or dispatch."""
+"""Local-only fixed seq1-10 route tests; no network, genuine approval or dispatch."""
 import base64,copy,importlib.util,json,pathlib,time
 BASE=pathlib.Path(__file__).resolve().parent
 def module(n):
@@ -11,7 +11,7 @@ def reject(fn,label):
     try:fn()
     except (ValueError,KeyError,TypeError):return
     raise AssertionError(label)
-VERS={15:("15.20",376090444,21876),16:("16.16",378074150,21980),17:("17.12",386261230,22222),19:("19.0",68540492,4527)}
+VERS={15:("15.20",376090444,21876),16:("16.16",378074150,21980),17:("17.12",386261230,22222),18:("18.7",389514203,22285),19:("19.0",68540492,4527)}
 def fixture(slot):
     rt=q.route(slot);ver,size,count=VERS[rt["major"]]
     now=int(time.time());head="a"*40;dg="b"*64;repo=123
@@ -41,9 +41,9 @@ def fixture(slot):
                            "winflex_archive_bytes":1042625,"winflex_exe_sha256":win["exeSha256"],"winflex_exe_bytes":569344,"pg_tle_local_intake_wired":True})
         a.update({"winflex_url":q.WIN_URL,"winflex_sha256":q.WIN_SHA})
     return p,r,f,a,dg,rt
-def main():
+def exercise(slots):
     attempts=0
-    for slot in q.FIRST_SLOTS:
+    for slot in slots:
         p,r,f,a,d,rt=fixture(slot)
         v=w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,a,d)
         need(v["input_values"]["allow_source_get"] is True and v["input_values"]["allow_winflex_get"] is rt["needsWinflex"],"exact slot permissions");attempts+=1
@@ -58,6 +58,11 @@ def main():
         if not rt["needsWinflex"]:
             raw["receipts/winflex.json"]="e30="
             reject(lambda:q.read_files(q.canonical(raw).decode(),slot),"unneeded RUM WinFlex receipt");attempts+=1
-    reject(lambda:q.route("pg_tle|18"),"not first-five slot");attempts+=1
-    print(str(attempts)+"/"+str(attempts)+" local fixed-slot route fixtures passed; no GET, actual approval or dispatch")
+    reject(lambda:q.route("pg_tle|14"),"not fixed final-ten slot");attempts+=1
+    return attempts
+def main():
+    need(q.FIXED_SLOTS==("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18"),"exact #592 first-ten order")
+    need(all(q.route(s)["sequence"]==i for i,s in enumerate(q.FIXED_SLOTS,1)),"exact per-slot sequence")
+    first=exercise(q.FIRST_SLOTS);nxt=exercise(q.NEXT_SLOTS)
+    print(str(first)+"/"+str(first)+" existing first-five and "+str(nxt)+"/"+str(nxt)+" next-five local fixed-slot route fixtures passed; no GET, actual approval or dispatch")
 if __name__=="__main__":main()
