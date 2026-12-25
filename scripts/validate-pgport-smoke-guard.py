@@ -14,7 +14,11 @@ Detects:
      (e.g. `if ($PgPort -ge 49152 -and $PgPort -le 65535) { $PgPort = 15432 }`).
   4. Direct hardcoded dynamic-range port assignments/flags in smoke scripts
      (ignoring non-port numeric literals like SQL generate_series or statement_timeout).
-  5. PGPORT / TestPort entry scripts (scripts/*.ps1) lacking a 49152-65535 rejection guard.
+  5. PGPORT / TestPort lexical candidates (scripts/*.ps1) with/without both range markers.
+
+All script matches are heuristic findings, not proof of PowerShell control flow,
+an effective caller guard, or actual host/runtime readiness. Repository guard
+readiness stays HOLD until the existing independent implementation review.
 
 Provides `--self-test` to verify rejection of in-range ports (49152, 55432, 65535),
 acceptance of out-of-range static candidates (1024, 15432, 49151), and detection of
@@ -44,7 +48,8 @@ RE_EXACT_55432_GUARD = re.compile(
     re.IGNORECASE,
 )
 RE_LOCAL_FALLBACK_COND = re.compile(
-    r"\$PgPort\s*-ge\s*49152\s*-and\s*\$PgPort\s*-le\s*65535",
+    r"(?:\$PgPort\s*-ge\s*49152\s*-and\s*\$PgPort\s*-le\s*65535|"
+    r"\$PgPort\s*-le\s*65535\s*-and\s*\$PgPort\s*-ge\s*49152)",
     re.IGNORECASE,
 )
 RE_LOCAL_FALLBACK_ASSIGN = re.compile(
@@ -55,9 +60,11 @@ RE_HARDCODED_PORT_ASSIGN = re.compile(
     r"(?:\$PgPort\s*=\s*|\$TestPort\s*=\s*|-PgPort\s+|\bPGPORT\s*=\s*|-p\s+)(\d{4,5})\b",
     re.IGNORECASE,
 )
-RE_PGPORT_REF = re.compile(r"\$PgPort\b|\$env:PGPORT\b|\bPGPORT\b")
-RE_INSTALL_TESTPORT_PARAM = re.compile(r"\$TestPort\b")
-RE_DYNAMIC_RANGE_GUARD = re.compile(r"49152.*65535|65535.*49152")
+RE_PGPORT_REF = re.compile(r"\$PgPort\b|\$env:PGPORT\b|\bPGPORT\b", re.IGNORECASE)
+RE_INSTALL_TESTPORT_PARAM = re.compile(r"\$TestPort\b", re.IGNORECASE)
+# These are only lexical boundary markers; never a proof of control flow,
+# an executable rejection guard, or the caller consuming that port.
+RE_DYNAMIC_RANGE_GUARD = re.compile(r"\b49152\b.*\b65535\b|\b65535\b.*\b49152\b", re.DOTALL)
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -98,7 +105,7 @@ def evaluate_port(port: Any) -> dict[str, Any]:
 
 
 def strip_ps_comment(line: str) -> str:
-    """Return the non-comment prefix of a PowerShell line (simple single-line # stripping)."""
+    """Skip whole-line comments; remaining text is only a heuristic, not an AST."""
     stripped = line.lstrip()
     if stripped.startswith("#"):
         return ""
@@ -108,7 +115,8 @@ def strip_ps_comment(line: str) -> str:
 def scan_smoke_file(path: Path, repo_root: Path, text: str) -> dict[str, Any]:
     rel = str(path.relative_to(repo_root)).replace("\\", "/")
     lines = text.splitlines()
-    has_pgport_ref = bool(RE_PGPORT_REF.search(text))
+    lexical_text = "\n".join(strip_ps_comment(line) for line in lines)
+    has_pgport_ref = bool(RE_PGPORT_REF.search(lexical_text))
 
     exact_55432_guards: list[dict[str, Any]] = []
     local_fallbacks: list[dict[str, Any]] = []
@@ -172,6 +180,8 @@ def scan_smoke_file(path: Path, repo_root: Path, text: str) -> dict[str, Any]:
         "localFallbacks": local_fallbacks,
         "hardcodedDynamicPorts": hardcoded_dynamic_ports,
         "passed": len(issues) == 0,
+        "classification": "LEXICAL_FINDINGS_ONLY",
+        "actualGuardProved": False,
         "issues": issues,
     }
 
@@ -193,29 +203,30 @@ def scan_entry_scripts(repo_root: Path, watched: dict[str, dict[str, Any]]) -> l
             code = strip_ps_comment(raw_line)
             if not code:
                 continue
-            if any(tok in code for tok in ("PGPORT", "PgPort", "TestPort", "testPort", "55432")):
+            if (RE_PGPORT_REF.search(code) or RE_INSTALL_TESTPORT_PARAM.search(code)
+                    or re.search(r"\btestport\b|\b55432\b", code, re.IGNORECASE)):
                 anchors.append({"line": idx, "code": raw_line.strip()})
 
-        if not anchors:
+        lexical_text = "\n".join(strip_ps_comment(line) for line in text.splitlines())
+        is_testport_entry = bool(RE_INSTALL_TESTPORT_PARAM.search(lexical_text))
+        if not anchors and not is_testport_entry:
             continue
 
-        is_testport_entry = bool(RE_INSTALL_TESTPORT_PARAM.search(text))
-        has_dynamic_guard = bool(RE_DYNAMIC_RANGE_GUARD.search(text))
+        boundary_text = bool(RE_DYNAMIC_RANGE_GUARD.search(lexical_text))
         guard_status = "NOT_APPLICABLE_CALLER"
         passed = True
         if is_testport_entry:
-            if has_dynamic_guard:
-                guard_status = "GUARD_PRESENT"
-                passed = True
-            else:
-                guard_status = "MISSING_DYNAMIC_RANGE_49152_65535_GUARD"
-                passed = False
+            guard_status = ("RANGE_BOUNDARY_TEXT_ONLY_NOT_VERIFIED" if boundary_text
+                            else "NO_RANGE_BOUNDARY_TEXT_OBSERVED")
+            passed = False
 
         results.append(
             {
                 "path": rel,
                 "role": "testport_entry_script" if is_testport_entry else "pgport_caller_script",
-                "hasDynamicRangeGuard": has_dynamic_guard,
+                "roleEvidence": "LEXICAL_REFERENCE_ONLY",
+                "hasDynamicRangeGuard": False,
+                "rangeBoundaryTextObserved": boundary_text,
                 "guardStatus": guard_status,
                 "passed": passed,
                 "anchors": anchors,
@@ -237,15 +248,27 @@ def validate_repository(
     watched[str(meta_path)] = desc_bytes(meta_raw)
     meta_json = json.loads(meta_raw.decode("utf-8-sig"))
 
+    require(type(meta_json) is dict and type(meta_json.get("postgresql")) is list,
+            "metadata postgresql must be a list")
+    central_majors_seen: list[int] = []
+    malformed_majors = 0
     meta_rows: list[dict[str, Any]] = []
     meta_fail_total = 0
     meta_fail_central = 0
     meta_pass_total = 0
     for entry in meta_json.get("postgresql", []):
+        require(type(entry) is dict, "metadata postgresql rows must be objects")
         major = entry.get("major")
         port = entry.get("testPort")
         ev = evaluate_port(port)
-        scope = "central_active" if major in CENTRAL_ACTIVE_MAJORS else "archived_non_central"
+        if type(major) is not int:
+            scope = "invalid_major"
+            malformed_majors += 1
+        elif major in CENTRAL_ACTIVE_MAJORS:
+            scope = "central_active"
+            central_majors_seen.append(major)
+        else:
+            scope = "archived_non_central"
         if ev["passed"]:
             meta_pass_total += 1
         else:
@@ -261,6 +284,13 @@ def validate_repository(
                 **ev,
             }
         )
+
+    central_coverage_complete = (
+        type(meta_json.get("schemaVersion")) is int and meta_json["schemaVersion"] == 1
+        and malformed_majors == 0
+        and len(central_majors_seen) == len(CENTRAL_ACTIVE_MAJORS)
+        and set(central_majors_seen) == CENTRAL_ACTIVE_MAJORS
+    )
 
     # 2. Scan all extensions/*/tests/*.ps1
     smoke_results: list[dict[str, Any]] = []
@@ -279,7 +309,8 @@ def validate_repository(
 
     # 3. Scan scripts/*.ps1 PGPORT/TestPort anchors
     script_results = scan_entry_scripts(repo_root, watched)
-    entry_missing_guard = [r for r in script_results if not r["passed"]]
+    entry_missing_guard = [r for r in script_results if r["guardStatus"] == "NO_RANGE_BOUNDARY_TEXT_OBSERVED"]
+    entry_text_unproved = [r for r in script_results if r["guardStatus"] == "RANGE_BOUNDARY_TEXT_ONLY_NOT_VERIFIED"]
 
     # 4. Evaluate explicit candidate ports (default: 55432 and 15432)
     ports_to_check = candidate_ports if candidate_ports is not None else [55432, 15432]
@@ -289,8 +320,13 @@ def validate_repository(
     for fpath, expected in watched.items():
         require(desc_bytes(Path(fpath).read_bytes()) == expected, f"input file mutated: {fpath}")
 
-    overall_repo_ready = (
-        meta_fail_total == 0
+    # Existing static diagnostics can report lexical findings, but neither
+    # marker hits nor the absence of a finding proves the effective guard.
+    no_matched_lexical_findings = (
+        central_coverage_complete
+        and bool(smoke_files)
+        and bool(entry_missing_guard or entry_text_unproved)
+        and meta_fail_central == 0
         and len(smoke_exact_55432) == 0
         and len(smoke_local_fallbacks) == 0
         and len(smoke_hardcoded_dyn) == 0
@@ -305,19 +341,19 @@ def validate_repository(
         },
         {
             "code": "METADATA_TESTPORT_PRODUCTION_UPDATE_PENDING",
-            "detail": f"{meta_fail_total}/{len(meta_rows)} rows in metadata/postgresql.json (including {meta_fail_central}/5 central PG15-19 rows) currently declare testPort 55432 inside 49152-65535. Production update is deferred per post-publication order.",
+            "detail": f"{meta_fail_total}/{len(meta_rows)} observed rows fail the static port range screen (central PG15-19 failures {meta_fail_central}; archived rows separate). Production update is deferred per post-publication order.",
         },
         {
             "code": "INSTALL_SCRIPT_DYNAMIC_RANGE_GUARD_PENDING",
-            "detail": f"{len(entry_missing_guard)} TestPort entry scripts ({', '.join(r['path'] for r in entry_missing_guard)}) do not yet reject 49152-65535 before exporting PGPORT.",
+            "detail": f"{len(entry_missing_guard)} lexical TestPort candidates without both boundary markers; {len(entry_text_unproved)} with boundary text only. Neither marker absence nor marker presence proves the actual rejection guard.",
         },
         {
             "code": "SMOKE_LOCAL_FALLBACK_REMOVAL_PENDING",
-            "detail": f"{len(smoke_local_fallbacks)} smoke scripts ({', '.join(r['path'] for r in smoke_local_fallbacks)}) still perform local 49152-65535 -> 15432 fallback reassignment instead of relying on a caller-supplied non-dynamic PGPORT.",
+            "detail": f"{len(smoke_local_fallbacks)} smoke files have lexical local fallback matches; review actual caller-supplied port use in the existing private route.",
         },
         {
             "code": "PRIVATE_CANDIDATE_ONLY_SMOKE_FILES_UNOBSERVED_IN_PUBLIC_STAGING",
-            "detail": f"Public staging main contains {len(smoke_files)} extensions/*/tests/*.ps1 files. Private-candidate-only smoke files referenced in #609 (11 additional files, including ip4r/pguint/q3c exact-55432 guards) are not materialized in public staging main and were not fabricated; re-run this validator directly against the private candidate tree when supplied.",
+            "detail": f"The selected tree contains {len(smoke_files)} extensions/*/tests/*.ps1 files. The historical public staging baseline had 53 and #609 recorded 64 private-candidate files; the selected tree/path roster must be independently identified before claiming coverage. No private-only files are invented.",
         },
     ]
 
@@ -331,28 +367,37 @@ def validate_repository(
             "windowsHostObserved": False,
             "liveNetshExecuted": False,
             "productionCodeMutated": False,
+            "lexicalScanOnly": True,
         },
         "governance": {
             "diagnosticSlots": 296,
             "repairPendingSlots": 0,
             "formalBindingSlots": 0,
             "validatorExecutionStatus": "PASS_VALIDATOR_EXECUTED_FINDINGS_RECORDED",
-            "repositoryGuardReadiness": "PASS" if overall_repo_ready else "HOLD_NOT_YET_APPLIED",
+            "repositoryGuardReadiness": "HOLD_NOT_YET_APPLIED",
+            "staticFindingClassification": ("NO_MATCHED_LEXICAL_FINDINGS_NOT_PROOF" if no_matched_lexical_findings
+                                            else "LEXICAL_FINDINGS_OR_INCOMPLETE_COVERAGE"),
+            "actualGuardProved": False,
         },
         "counts": {
             "metadataRowsTotal": len(meta_rows),
             "metadataRowsPassed": meta_pass_total,
             "metadataRowsFailedDynamicRange": meta_fail_total,
             "metadataCentralActiveRowsFailed": meta_fail_central,
+            "metadataCentralMajorCoverageComplete": central_coverage_complete,
+            "metadataCentralMajorRowsObserved": len(central_majors_seen),
+            "metadataMalformedMajorRows": malformed_majors,
             "smokeFilesScanned": len(smoke_files),
             "smokeFilesWithPgPortReference": len(smoke_files) - len(smoke_no_pgport),
             "smokeFilesWithoutPgPortReference": len(smoke_no_pgport),
             "smokeFilesCleanPassed": len(smoke_passed),
+            "smokeFilesNoMatchedLexicalFindings": len(smoke_passed),
             "smokeFilesWithExact55432Guard": len(smoke_exact_55432),
             "smokeFilesWithLocalFallback": len(smoke_local_fallbacks),
             "smokeFilesWithHardcodedDynamicPort": len(smoke_hardcoded_dyn),
             "entryScriptsScannedWithPgPort": len(script_results),
             "entryScriptsMissingDynamicGuard": len(entry_missing_guard),
+            "entryScriptsBoundaryTextUnverified": len(entry_text_unproved),
             "inputFilesAuditedUnchanged": len(watched),
         },
         "candidatePortChecks": candidate_checks,
@@ -374,6 +419,10 @@ def validate_repository(
             "entryScriptsMissingDynamicGuard": [
                 {"path": r["path"], "guardStatus": r["guardStatus"], "anchors": r["anchors"]}
                 for r in entry_missing_guard
+            ],
+            "entryScriptsBoundaryTextUnverified": [
+                {"path": r["path"], "guardStatus": r["guardStatus"], "anchors": r["anchors"]}
+                for r in entry_text_unproved
             ],
         },
         "missingInputs": missing_inputs,
