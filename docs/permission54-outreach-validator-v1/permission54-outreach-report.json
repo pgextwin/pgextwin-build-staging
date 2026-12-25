@@ -1,0 +1,88 @@
+{
+  "schema": "pgextwin.permission54-outreach-consistency-report/v1",
+  "generatedAtUtc": "2026-12-25T11:40:58Z",
+  "governance": {
+    "diagnosticSlots": 296,
+    "repairPendingSlots": 0,
+    "formalBindingSlots": 0,
+    "structuralCheckVerdict": "PASS",
+    "operationalReadinessVerdict": "HOLD",
+    "inputsUnchanged": true,
+    "productionDataMutated": false
+  },
+  "sourceInputs": {
+    "filesAudited": 5,
+    "fileSha256": {
+      "pr610_unified_outreach.json": "77fba5c5ffa65b95bc1864e6d3e658ae4fac1fba861cee5613a1d971495075b8",
+      "pr612_reassessment.json": "8cab184f0e62fb218e9137df7a7c00487b8e8030cee983a85f3ba63a8c3c0413",
+      "pr613_dispositions.json": "e9166bb6fc72d35c1ce4d080a59635dfbcd7531784873ebfa05c7d60e0747b94",
+      "pr614_summary.json": "850788b45f58e9eb06b54070f6ba82ffef6ee52c5e98ba439d6f85fb5a32a0a8",
+      "pr615_owner_packet.json": "e558c04742d482f35b68898de458a9e37cc54e26d59b90efb23f8ee82cebfb2f"
+    }
+  },
+  "counts": {
+    "checksExecuted": 21,
+    "checksPassed": 21,
+    "checksFailed": 0,
+    "findingsCount": 0,
+    "unifiedRows": 79,
+    "permissionRows": 54,
+    "contributionRows": 25,
+    "watchSubsetInsidePermission": 6,
+    "watchSubsetRowIds": [
+      "PERMISSION-05",
+      "PERMISSION-20",
+      "PERMISSION-24",
+      "PERMISSION-34",
+      "PERMISSION-43",
+      "PERMISSION-45"
+    ],
+    "duplicateRowIds": 0,
+    "duplicateContributionUrls": 0,
+    "duplicateWatchUrls": 0,
+    "crossListUrlOverlap": 0,
+    "missingPermissionRows": 0,
+    "missingContributionRows": 0,
+    "classificationMismatches": 0,
+    "authorizationViolations": 0,
+    "pr610FrozenLivePublicRefTrue": 71,
+    "pr610FrozenLivePublicRefFalse": 8,
+    "pr610FrozenLiveMissingRowIds": [
+      "PERMISSION-03",
+      "PERMISSION-04",
+      "PERMISSION-20",
+      "PERMISSION-24",
+      "PERMISSION-38",
+      "PERMISSION-40",
+      "PERMISSION-41",
+      "PERMISSION-48"
+    ],
+    "pr612RecordOnlyAdditionalRefs": 2,
+    "aggregateIdentifiedRefs": 73,
+    "residualUnidentifiedRefs": 6,
+    "holdItemCount": 4
+  },
+  "holdItems": [
+    {
+      "code": "PRIVATE_MASTER_ROW_BINDING_UNOBSERVED_IN_PUBLIC_STAGING",
+      "count": 79,
+      "detail": "The authoritative private master (54 permission + 25 contribution = 79 rows, sourceRowsPublicExportFalse=79, sha256=bbcb6e440e43065e4c4d81cbfbd2cec1bc077e659dada369162c3a76d4f465c8) is not exported to public staging. Exact recipient/repo-level de-duplication between the 54 private permission rows and 25 public contribution repos cannot be independently re-verified from masked public ordinals alone."
+    },
+    {
+      "code": "RESIDUAL_SIX_PERMISSION_ROWS_UNIDENTIFIED",
+      "count": 6,
+      "detail": "6/54 permission rows (RESIDUAL-A..F in #613: 3 scope/repo absent, 1 package index only, 2 private read-only watches) lack a confirmed public source repository or issue reference; not fabricated and closed against further search per #613."
+    },
+    {
+      "code": "TWO_EXISTING_RECORD_REFS_NOT_LIVE_RECHECKED",
+      "count": 2,
+      "detail": "2 permission references added in #612 (71 -> 73) are existing-record-only without live recheck; PR #610 frozen live snapshot retains 8 publicReferenceAvailableInPrivateMaster=false rows (PERMISSION-03, PERMISSION-04, PERMISSION-20, PERMISSION-24, PERMISSION-38, PERMISSION-40, PERMISSION-41, PERMISSION-48)."
+    },
+    {
+      "code": "ALL_79_ROWS_HELD_PENDING_PUBLICATION_AND_PER_CONTACT_APPROVAL",
+      "count": 79,
+      "detail": "All 79 rows remain contactAuthorized=false, actualContactSent=false, status=HOLD_POST_PUBLICATION_AND_SCOPE_APPROVAL; outreach is gated behind formal publication, SEO/PGPORT, and individual per-contact owner approval."
+    }
+  ],
+  "findings": []
+}
