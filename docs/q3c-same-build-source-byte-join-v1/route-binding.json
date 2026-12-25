@@ -1,0 +1,99 @@
+{
+  "schema": "pgextwin.q3c-private-source-route-binding-plan/v1",
+  "status": "PROPOSAL_ONLY_NO_ACTIVE_ROUTE_NO_DISPATCH",
+  "baseline": {
+    "pr600": "ac892c756b8157aa775f3ab55d88ac9d42d98e30",
+    "pr592": "89260da2c252a10462057d470e818f8e49f64816"
+  },
+  "upstream": {
+    "repository": "segasai/q3c",
+    "commit": "36a237667878cb8e8ece5fe98cc0d703cb056a28",
+    "version": "2.0.6",
+    "pg": [
+      15,
+      16,
+      17,
+      18,
+      19
+    ]
+  },
+  "reuseExistingPrivateFrame": true,
+  "existingStandardRoutes": [
+    {
+      "path": ".github/workflows/build-extension.yml",
+      "present": false,
+      "actualRawSha256": null
+    },
+    {
+      "path": ".github/workflows/central-extension-attested.yml",
+      "present": false,
+      "actualRawSha256": null
+    }
+  ],
+  "oldVectorOnlyWorkflowSubstitutionAllowed": false,
+  "proposedAdditionalSourceControl": {
+    "path": "scripts/q3c-source-byte-join.py",
+    "literalAttribute": "scripts/q3c-source-byte-join.py -text"
+  },
+  "commonArgs": [
+    "--root",
+    "<actual reviewed candidate root>",
+    "--manifest",
+    "<candidate>/extensions/q3c/corresponding-source.json",
+    "--control-lock",
+    "<existing owned reviewed control lock>",
+    "--control-lock-sha",
+    "<existing independently reviewed raw control lock SHA256>",
+    "--private-frame",
+    "<existing #592 actual private frame>",
+    "--private-frame-sha",
+    "<actual independently bound raw frame SHA256>",
+    "--upstream",
+    "<actual pinned upstream checkout>"
+  ],
+  "invocations": [
+    {
+      "mode": "before-generator",
+      "point": "Before generator cl/link; after existing source and license gates",
+      "args": []
+    },
+    {
+      "mode": "checkpoint",
+      "point": "After v3 prepare-c and normalize, before native cl /c",
+      "args": [
+        "--owned-work",
+        "<existing owned per-slot root>",
+        "--generated-dir",
+        "<actual native generated C/H directory beneath owned root>",
+        "--checkpoint",
+        "<new local private checkpoint.json beneath owned root>"
+      ]
+    },
+    {
+      "mode": "post-finalize",
+      "point": "After existing finalizer, before admission or cleanup; generated-dir is actual private retained compiler input copy, NOT extracted from source ZIP",
+      "args": [
+        "--owned-work",
+        "<same owned per-slot root>",
+        "--generated-dir",
+        "<retained actual generated directory>",
+        "--checkpoint",
+        "<same checkpoint.json>",
+        "--source-zip",
+        "<actual new sub-ZIP>",
+        "--final-zip",
+        "<actual finalized outer ZIP>",
+        "--built-dll",
+        "<actual newly linked DLL>",
+        "--pg-root",
+        "<actual owned SDK/cluster root with installed lib/q3c.dll>"
+      ]
+    }
+  ],
+  "successStatus": "Q3C_SOURCE_AND_DLL_BYTE_JOIN_ONLY_NOT_FORMAL",
+  "failure": "HOLD / no artifact admission / preserve permitted bounded diagnostic receipt / existing rollback and cleanup",
+  "actualTrustedHostRoute": null,
+  "actualCandidateHead": null,
+  "actualRuntimeJoinCount": 0,
+  "formalBindingCount": 0
+}
