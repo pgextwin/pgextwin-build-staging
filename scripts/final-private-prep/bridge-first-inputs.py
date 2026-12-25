@@ -20,7 +20,7 @@ PINS={
 }
 CRON="pg_cron|16"; RECORD="pgfr_record|16"
 HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
-HTTP_ADAPTER=[15706,"50afe054532f754d722d612b3564105f29ce98a7e322a4c557ab4d2905a8d22a"]
+HTTP_ADAPTER=[23410,"a52cb14046018dd12819fe99e7ff1027e42af0767b6f6cab079fa8a10138c15b"]
 HTTP_PATCH=[5934,"045896246a23c7786c30b42fd6034ebee57f5554867390d1182d268cb4940bd4"]
 CURL_URL="https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.gz"
 CURL_SHA="879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4"

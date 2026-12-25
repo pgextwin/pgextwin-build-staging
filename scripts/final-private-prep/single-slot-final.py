@@ -56,7 +56,7 @@ def driver_failure_observation(done):
         out.update(d);out["driverMarkerObserved"]=True
     a=marker(b"PGEXTWIN_ADAPTER_FAILURE_V1 ")
     if isinstance(a,dict):
-        keys=set(a)-{"pgTleAdapterDetailObserved","pgTleAdapterDetail"}
+        keys=set(a)-{"pgTleAdapterDetailObserved","pgTleAdapterDetail","httpAdapterDetailObserved","httpAdapterDetail","httpAdapterParseObservation"}
         if keys=={"exceptionType"} and type(a["exceptionType"]) is str and a["exceptionType"] in {"ValueError","RuntimeError","FileNotFoundError","PermissionError","TimeoutExpired","OSError","UnicodeError","UnicodeDecodeError","OTHER"}:
             out["adapterFailure"]={"exceptionType":a["exceptionType"]}
         elif keys in ({"adapterExitCode"},{"adapterExitCode","nativeStage","nativeExitCode"}) and exitnum(a["adapterExitCode"]):
@@ -71,6 +71,18 @@ def driver_failure_observation(done):
                 except (ImportError,OSError,ValueError,TypeError):inner=None
                 if inner is not None:
                     out["adapterFailure"].update(pgTleAdapterDetailObserved=True,pgTleAdapterDetail=inner)
+        if "adapterFailure" in out and "adapterExitCode" in out["adapterFailure"] and "httpAdapterDetailObserved" in a:
+            out["adapterFailure"]["httpAdapterDetailObserved"]=False
+            try:
+                h=module(ROOT/"build/scripts/http-failure-observation.py")
+                parse_status=a.get("httpAdapterParseObservation")
+                if type(parse_status) is str and parse_status in h.PARSE_STATUS:
+                    out["adapterFailure"]["httpAdapterParseObservation"]=parse_status
+                if a["httpAdapterDetailObserved"] is True:
+                    inner=h.detail(a.get("httpAdapterDetail"))
+                    if inner is not None:
+                        out["adapterFailure"].update(httpAdapterDetailObserved=True,httpAdapterDetail=inner)
+            except (ImportError,OSError,ValueError,TypeError):pass
     return out
 
 def fixed_plan():

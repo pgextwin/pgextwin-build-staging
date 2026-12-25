@@ -26,7 +26,7 @@ def main():
     malformed=adapter.replace(line,"$hit=[regex]::Match($curlCache,('(?m)^'+$key+':(?:FILEPATH|STRING)=(.+?)\\r?\n}\nfinally {\n    if (Test-Path -LiteralPath $curlWorkDir) {\n        try { Remove-Item -LiteralPath $curlWorkDir -Recurse -Force }\n        catch { throw 'HTTP_OWNED_CURL_WORK_CLEANUP_FAILED' }\n    }\n}\n))",1)
     before,after=malformed.rsplit("catch { throw 'HTTP_OWNED_CURL_WORK_CLEANUP_FAILED' }",1)
     malformed=before+'catch { Write-Warning "Failed to clean up temporary curl directory: $_" }'+after
-    need(b.sha(malformed.encode("utf-8"))=="8741e92e2a16d3bc8c22aeb1b411367e4971f350e8b940cacd8b95b9adcffa0f" and not cache_line_ok(malformed),"reproduced actual #764 bytes and corrupted boundary");n+=1
+    need(not cache_line_ok(malformed),"reproduced #764 cache-expression corruption after observation-only additions");n+=1
     # If PowerShell is actually installed, check the full native AST as well.
     # Local Linux environments without pwsh report this as unexecuted.
     pwsh=shutil.which("pwsh")
