@@ -126,6 +126,20 @@ def validate_future(p,row,mode,m,msha,approval,approval_sha):
             "repository":wf["repository"],"ref":wf["ref"],"input_values":x,"genuine_local_approval_file_sha256":approval_sha,
             "actualDispatchPerformed":False,"formalBindingCount":0}
 
+# Same previously reviewed public input as #622 (standalone CLI boundary only).
+REVIEWED_ROOT_BYTES = 308663
+REVIEWED_ROOT_SHA256 = "bf0adbee37d54c3b7003dc15a52a83e924c83f40174eb878b2c67042cda332fa"
+REVIEWED_ROOT_BLOB = "829a4e2331f26d4f00a71cef145713c5495e11e5"
+def reviewed_root(path):
+    # The caller's lock/plan must not define its own trust anchor.
+    need(path.is_file() and not path.is_symlink() and
+         path.stat().st_size == REVIEWED_ROOT_BYTES,"EXACT_REVIEWED_ROOT_REQUIRED")
+    raw=path.read_bytes()
+    blob=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+    need(len(raw)==REVIEWED_ROOT_BYTES and hashlib.sha256(raw).hexdigest()==REVIEWED_ROOT_SHA256
+         and blob==REVIEWED_ROOT_BLOB,"EXACT_REVIEWED_ROOT_REQUIRED")
+    return json.loads(raw)
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--plan",type=pathlib.Path,required=True)
@@ -133,8 +147,14 @@ def main():
     ap.add_argument("--followup-runtime-witness",action="store_true")
     ap.add_argument("--private-frame",type=pathlib.Path)
     ap.add_argument("--genuine-approval-file",type=pathlib.Path)
-    a=ap.parse_args();p,_=read_private_json(a.plan)
-    status=validate_plan(p)
+    a=ap.parse_args()
+    try:
+        p=reviewed_root(a.plan)
+        status=validate_plan(p)
+    except (ValueError, OSError, KeyError, TypeError):
+        print(json.dumps({"status":"HOLD_NO_DISPATCH_INPUTS","reason":"EXACT_REVIEWED_ROOT_REQUIRED",
+                          "actualDispatchPerformed":False,"formalBindingCount":0}))
+        return 2
     if not a.slot:print(json.dumps(status,indent=2));return 0
     rows=[r for r in p["actions"] if r["slot_key"]==a.slot];need(len(rows)==1,"exact one priority slot")
     row=rows[0]
