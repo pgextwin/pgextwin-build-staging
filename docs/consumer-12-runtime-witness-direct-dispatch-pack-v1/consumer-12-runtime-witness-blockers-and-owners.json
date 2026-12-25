@@ -1,0 +1,440 @@
+{
+  "schema": "pgextwin.consumer-12-runtime-witness-blockers-and-owners/v1",
+  "targetDescription": "12 consumer slots (28 dependency bridge edges: 20 central provider + 8 selected SDK)",
+  "verdict": "NO_GO_HOLD",
+  "readySlotsCount": 0,
+  "targetSlotsCount": 12,
+  "coveredEdgesCount": 28,
+  "measuredCandidateHead": "7e112b843c8ef1b687d2e09d35c2e07aef3ed049",
+  "resolvedPrerequisites": [
+    {
+      "id": "CANDIDATE-LIVE-HEAD-MEASURED",
+      "item": "Live private-prep candidate/final-296-v1 HEAD re-measured verbatim",
+      "owner": "Gemini",
+      "status": "MEASURED",
+      "evidence": "gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> 7e112b843c8ef1b687d2e09d35c2e07aef3ed049"
+    },
+    {
+      "id": "WORKFLOW-SLOT-AND-MODE-ACCEPTED",
+      "item": "All 12 consumer slots are in PR #592 priority 45 and mode=runtime_witness is accepted by single-slot-final.yml",
+      "owner": "verified_read_only",
+      "status": "VERIFIED",
+      "evidence": "Verified against live single-slot-final.yml & single-slot-final.py:317-321 on 7e112b843c8ef1b687d2e09d35c2e07aef3ed049; slot-plan.json SHA-256 matches PR #592 verbatim."
+    },
+    {
+      "id": "HOST-INTAKE-9-AND-PGPORT",
+      "item": "host-intake-9 (sdk:15..18) & PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "host-intake-9 Run 51808551945 (9/9 success, artifact 17857825772); PGPORT Run 51810712634 (artifact 17858506165)."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "dot": [
+      {
+        "id": "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "item": "Extend single-slot-final.py / private_input_envelope (or trusted local-original wiring) to support runtime_witness for pgfr_record / pgfr_analyze / timeseries",
+        "status": "BLOCKED",
+        "appliesTo": "all 12 consumer slots (28 edges)",
+        "evidence": "On live private-prep HEAD 7e112b843c8ef1b687d2e09d35c2e07aef3ed049, single-slot-final.py:91-93,105,111,114,322-335 restricts same_run to seq1 (pg_tle|17 BUILD_COMPARE) and q3c (BUILD_COMPARE). runtime_witness currently requires AUTHORIZED_PRIVATE_LOCAL_ORIGINAL, actual_toolchain_receipt_sha256, and private_transport_receipt_sha256."
+      }
+    ],
+    "Muse": [
+      {
+        "id": "MUSE-1",
+        "item": "allow_pinned_get (boolean) per-Run authorization decision（Muse確定待ち）",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "Muse確定待ち。捏造禁止。"
+      },
+      {
+        "id": "MUSE-2",
+        "item": "sdk_preflight capsule & genuine per-slot approval issuance（Muse確定待ち）",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "Muse確定待ち。1枠ごとに fresh v1:<targetScope>:<actualHEAD>:<epoch>:<rawApprovalSha256>:<sdkSha256> が必要。捏造禁止。"
+      },
+      {
+        "id": "MUSE-3",
+        "item": "private_input_envelope & provider_inputs frame/approval assembly（Muse確定待ち）",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "Muse確定待ち（DOT-RUNTIME-WITNESS-SAME-RUN および上流 provider 実測完了にも依存）。捏造禁止。"
+      },
+      {
+        "id": "MUSE-UPSTREAM-PROVIDERS",
+        "item": "Upstream final provider outputs & normal cleanup required before consumer runtime_witness (pg_cron|15..18, pg_partman|15..18, pgfr_record|15..18 build_compare)",
+        "status": "BLOCKED",
+        "appliesTo": "all 12 consumer slots (28 edges)",
+        "evidence": "single-slot-final.py:144-155 requires actual final provider_inputs with producer_normal_cleanup=True and actual_final_package."
+      },
+      {
+        "id": "MUSE-SEQ-ORDER",
+        "item": "Fixed PR #592 sequential gate (seq 20-23 pgfr_record, seq 38-41 pgfr_analyze, seq 42-45 timeseries)",
+        "status": "BLOCKED_UNTIL_PRIOR_SLOTS_COMPLETE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "PR #592 requires completing prior priority slots (including provider build_compare runs) before dispatching consumer runtime_witness slots."
+      }
+    ],
+    "Gemini": [],
+    "Owner": []
+  },
+  "perSlotSummary": [
+    {
+      "seq": 20,
+      "consumerSlot": "pgfr_record|16",
+      "pr592Kind": "BUILD_COMPARE",
+      "internalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-record-pg16-16-bounded-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|16"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 21,
+      "consumerSlot": "pgfr_record|15",
+      "pr592Kind": "BUILD_COMPARE",
+      "internalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-record-pg15-20-bounded-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|15"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 22,
+      "consumerSlot": "pgfr_record|17",
+      "pr592Kind": "BUILD_COMPARE",
+      "internalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-record-pg17-12-bounded-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|17"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 23,
+      "consumerSlot": "pgfr_record|18",
+      "pr592Kind": "BUILD_COMPARE",
+      "internalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-record-pg18-7-bounded-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|18"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 38,
+      "consumerSlot": "pgfr_analyze|16",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-analyze-pg16-16-dependency-bridge-v1",
+      "coveredEdgeCount": 3,
+      "dependsOnProviderSlots": [
+        "pg_cron|16",
+        "pgfr_record|16"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 39,
+      "consumerSlot": "pgfr_analyze|15",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-analyze-pg15-20-dependency-bridge-v1",
+      "coveredEdgeCount": 3,
+      "dependsOnProviderSlots": [
+        "pg_cron|15",
+        "pgfr_record|15"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 40,
+      "consumerSlot": "pgfr_analyze|17",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-analyze-pg17-12-dependency-bridge-v1",
+      "coveredEdgeCount": 3,
+      "dependsOnProviderSlots": [
+        "pg_cron|17",
+        "pgfr_record|17"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 41,
+      "consumerSlot": "pgfr_analyze|18",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-pgfr-analyze-pg18-7-dependency-bridge-v1",
+      "coveredEdgeCount": 3,
+      "dependsOnProviderSlots": [
+        "pg_cron|18",
+        "pgfr_record|18"
+      ],
+      "selectedSdkEdge": true,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 42,
+      "consumerSlot": "timeseries|16",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-timeseries-pg16-16-dependency-bridge-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|16",
+        "pg_partman|16"
+      ],
+      "selectedSdkEdge": false,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 43,
+      "consumerSlot": "timeseries|15",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-timeseries-pg15-20-dependency-bridge-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|15",
+        "pg_partman|15"
+      ],
+      "selectedSdkEdge": false,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 44,
+      "consumerSlot": "timeseries|17",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-timeseries-pg17-12-dependency-bridge-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|17",
+        "pg_partman|17"
+      ],
+      "selectedSdkEdge": false,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    },
+    {
+      "seq": 45,
+      "consumerSlot": "timeseries|18",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "internalScriptMode": "BRIDGE_WITNESS",
+      "targetRuntimeWitnessScope": "witness-final-timeseries-pg18-7-dependency-bridge-v1",
+      "coveredEdgeCount": 2,
+      "dependsOnProviderSlots": [
+        "pg_cron|18",
+        "pg_partman|18"
+      ],
+      "selectedSdkEdge": false,
+      "fixedInputsCount": 3,
+      "nullInputsCount": 3,
+      "nullPendingMuseInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ]
+    }
+  ]
+}
