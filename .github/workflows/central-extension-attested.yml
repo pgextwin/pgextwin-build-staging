@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   diagnostic:
-    if: (inputs.slot != 'pgfr_record|16' || inputs.mode != 'build_compare') && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
+    if: inputs.slot != 'pgfr_record|16' && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
     runs-on: windows-2022
     timeout-minutes: 45
     concurrency:
@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   provider-diagnostic:
-    if: inputs.slot == 'pgfr_record|16' && inputs.mode == 'build_compare' && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
+    if: inputs.slot == 'pgfr_record|16' && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
     permissions:
       contents: read
       actions: read
@@ -84,7 +84,11 @@ jobs:
           SDK_PREFLIGHT: ${{ inputs.sdk_preflight }}
           PGEXTWIN_PROVIDER_READ_TOKEN: ${{ github.token }}
         run: |
-          python -I -B scripts/final-private-prep/single-slot-final.py --expected-commit "$env:EXPECTED_COMMIT" --allow-pinned-get "$env:ALLOW_PINNED_GET" --slot "$env:SLOT_KEY" --mode "$env:MODE" --sdk-preflight "$env:SDK_PREFLIGHT"
+          if ($env:MODE -ceq 'runtime_witness') {
+            python -I -B scripts/final-private-prep/record16-runtime.py run --expected-commit "$env:EXPECTED_COMMIT" --allow-pinned-get "$env:ALLOW_PINNED_GET" --slot "$env:SLOT_KEY" --mode "$env:MODE" --sdk-preflight "$env:SDK_PREFLIGHT"
+          } else {
+            python -I -B scripts/final-private-prep/single-slot-final.py --expected-commit "$env:EXPECTED_COMMIT" --allow-pinned-get "$env:ALLOW_PINNED_GET" --slot "$env:SLOT_KEY" --mode "$env:MODE" --sdk-preflight "$env:SDK_PREFLIGHT"
+          }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Preserve bounded actual readback and unsigned diagnostic inner ZIP only
         if: always()

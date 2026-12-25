@@ -91,10 +91,12 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     runtime=(mode!="BUILD_COMPARE")
     fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pgfr_record|16") and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
-    same_run=(fixed_same_run or q3c_same_run)
-    q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run else None
+    record_runtime=(row["slot_key"]=="pgfr_record|16" and mode=="BOUNDED_RUNTIME_WITNESS")
+    same_run=(fixed_same_run or q3c_same_run or record_runtime)
+    q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run or record_runtime else None
     q3=module(BASE/"q3c-same-run-intake.py") if q3c_same_run else None
     if fixed_same_run:need(m.get("source_intake_mode")==q1.route(row["slot_key"])["mode"] and q1.approved(approval,row["slot_key"]),"EXPLICIT_FIXED_SLOT_SOURCE_TOOL_SCOPE")
+    if record_runtime:need(m.get("source_intake_mode")=="SAME_RUN_PINNED_RECORD16_AND_CRON_ARTIFACTS_RUNTIME" and approval.get("source_intake_mode")==m.get("source_intake_mode") and approval.get("allow_pinned_source_get") is False and approval.get("allow_pinned_winflex_get") is False and approval.get("source_git_url") is None and approval.get("winflex_url") is None,"EXPLICIT_RECORD_RUNTIME_NO_SOURCE_OR_WINFLEX_GET")
     if q3c_same_run:need(m.get("source_intake_mode")==q3.MODE and q3.approved(approval,row["pg_major"],row["sdk_expected"]["sha256"]) and hex64(m.get("q3c_control_lock_sha256")),"EXPLICIT_Q3C_SOURCE_CONTROL_SCOPE")
     need(m["schema"]=="pgextwin.final-candidate-private-frame/v1" and m["slot_key"]==row["slot_key"] and
          m["scope"]==scope and m["mode"]==mode,"explicit slot/scope/mode")
@@ -114,14 +116,14 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     bridge_planned=fixed_same_run and row["slot_key"] in q1.BRIDGE_SOURCE_SLOTS
     source_binding=(m["actual_source_archive_or_checkout_receipt_sha256"] is None and hex64(m.get("planned_source_descriptor_sha256"))) if bridge_planned else hex64(m["actual_source_archive_or_checkout_receipt_sha256"])
     need(source_binding and
-         (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")=="MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN" if same_run else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
+         (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")==("NO_COMPILER_RUNTIME_WITNESS" if record_runtime else "MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN") if same_run else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
          "actual source/toolchain/notice inputs")
     host=m["host"];wf=m["workflow"]
     need(host["windows_x64"] is True and (host["private_transport_receipt_sha256"] is None and host.get("input_transport_mode")=="PRIVATE_WORKFLOW_DISPATCH_EVENT" if same_run else hex64(host["private_transport_receipt_sha256"])) and
          hex64(host["approved_isolation_preflight_sha256"]),"Windows trust/transport still HOLD")
     if q3c_same_run:
         need(host.get("winflex_required") is False and host.get("q3c_corresponding_source_wired") is True,"q3c corresponding-source wiring required")
-    elif not fixed_same_run or q1.route(row["slot_key"])["needsWinflex"]:
+    elif not record_runtime and (not fixed_same_run or q1.route(row["slot_key"])["needsWinflex"]):
         need(host["host_local_winflex_positive"] is True and hex64(host["winflex_host_intake_receipt_sha256"]),"actual host WinFlex receipt")
         win=p["sourceExtras"]["winflex"]
         need(host["winflex_archive_sha256"]==win["sha256"] and host["winflex_archive_bytes"]==win["bytes"] and
@@ -155,7 +157,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
              hex64(x["true_producer_approval_rehash"]) and x["privately_preserved"] is True and
              x["producer_normal_cleanup"] is True,"actual final provider output, approval and cleanup")
     record_build=fixed_same_run and row["slot_key"]==q1.RECORD_SLOT
-    if record_build:
+    if record_build or record_runtime:
         provider=providers["pg_cron|16"]
         need(hex64(m.get("actual_provider_descriptor_sha256")) and m["actual_provider_descriptor_sha256"]==q1.sha(q1.canonical(provider)+b"\n") and q1.bridge_helper().approved_provider_get(approval,provider),"EXPLICIT_FIXED_CRON_PROVIDER_ARTIFACT_SCOPE")
     if runtime:
@@ -163,10 +165,12 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
         need(hex64(out["actual_inner_sha256"]) and hex64(out["actual_install_roster_sha256"]) and
              hex64(out["actual_producer_readback_sha256"]) and hex64(out["true_producer_approval_rehash"]) and
              out["privately_preserved"] is True,"final package producer/approval before runtime")
+        if record_runtime:
+            need(hex64(m.get("actual_record_output_descriptor_sha256")) and m["actual_record_output_descriptor_sha256"]==q1.sha(q1.canonical(out)+b"\n") and q1.bridge_helper().approved_record_get(approval,out),"EXPLICIT_RECORD_OWN_ARTIFACT_RUNTIME_SCOPE")
     pre=m["live_preflight_record"]
+    slot_run_count=(type(pre["same_head_workflow_slot_prior_runs"]) is int and pre["same_head_workflow_slot_prior_runs"]>=0 and type(pre.get("same_head_workflow_slot_mode_prior_runs")) is int and pre["same_head_workflow_slot_mode_prior_runs"]==0 and pre.get("same_head_workflow_slot_mode")=={"head":wf["head"],"workflow":wf["path"],"slot":row["slot_key"],"mode":"runtime_witness"} and (out["producer_head"]!=wf["head"] or pre["same_head_workflow_slot_prior_runs"]>=1)) if record_runtime else (type(pre["same_head_workflow_slot_prior_runs"]) is int and pre["same_head_workflow_slot_prior_runs"]==0)
     need(pre["branch_head"]==wf["head"] and pre["branch_ref"]==wf["ref"] and
-         pre["active_or_queued_runs"]==0 and type(pre["branch_prior_runs"]) is int and pre["branch_prior_runs"]>=0 and
-         type(pre["same_head_workflow_slot_prior_runs"]) is int and pre["same_head_workflow_slot_prior_runs"]==0 and
+         pre["active_or_queued_runs"]==0 and type(pre["branch_prior_runs"]) is int and pre["branch_prior_runs"]>=0 and slot_run_count and
          pre["same_head_workflow_slot"]=={"head":wf["head"],"workflow":wf["path"],"slot":row["slot_key"]} and
          pre["secrets"]==pre["variables"]==pre["environments"]==0 and pre["candidate_not_merged_to_main"] is True and
          pre["attempt"]==1 and pre["guard_expected"] is True,"live preflight not confirmed")
@@ -178,13 +182,13 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
          approval["workflow_head"]==wf["head"] and approval["workflow_ref"]==wf["ref"] and
          approval["repository_id"]==wf["repository_id"] and approval["candidate_input_manifest_sha256"]==msha and
          approval["approved"] is True and approval["attempt"]==1 and
-         (q1.approved(approval,row["slot_key"]) if fixed_same_run else (q3.approved(approval,row["pg_major"],e["sha256"]) if q3c_same_run else approval["local_private_inputs_only"] is True)) and approval["private_diagnostic_output_only"] is True and
+         (q1.approved(approval,row["slot_key"]) if fixed_same_run else (q3.approved(approval,row["pg_major"],e["sha256"]) if q3c_same_run else (approval.get("private_dispatch_inputs_only") is True if record_runtime else approval["local_private_inputs_only"] is True))) and approval["private_diagnostic_output_only"] is True and
          approval["allow_pinned_get"] is True and approval["no_other_external_get_or_public_output"] is True and approval["no_formal_actions"] is True,
          "genuine fresh private owner approval absent/mismatched")
     x={"extension":scope,"pg_slot":"pg"+row["pg_version"].replace(".","-"),"expected_commit":wf["head"],
        "candidate_input_manifest_sha256":msha,"allow_local_private_inputs":True,"allow_exact_declared_recipe":True,
        "allow_build_only":not runtime,"allow_runtime_witness":runtime,"allow_private_diagnostic_output":True,
-       "allow_edb_get":True,"allow_source_get":same_run,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":record_build,
+       "allow_edb_get":True,"allow_source_get":same_run and not record_runtime,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":record_build or record_runtime,
        "allow_public_output":False,"sdk_preflight":f"v1:{scope}:{wf['head']}:{epoch}:{approval_sha}:{sdk['sha256']}"}
     need(set(x)==set(p["workflowContract"]["requiredInputs"]),"existing semantic input vocabulary")
     return {"status":"APPROVAL_BOUND_PRIVATE_SINGLE_SLOT_WORKSHEET_NOT_EXECUTED","slot_key":row["slot_key"],"workflow":wf["path"],
@@ -198,8 +202,9 @@ def exact_numeric_frame(frame,approval,row,c):
                 (approval["repository_id"],c["id"]),(approval["attempt"],1),(pre["attempt"],1)]:
         need(type(v) is int and v==x,"EXACT_INTEGER_IDENTITY")
     need(type(pre["branch_prior_runs"]) is int and pre["branch_prior_runs"]>=0,"ACTUAL_BRANCH_RUN_COUNT")
-    for n in ("active_or_queued_runs","same_head_workflow_slot_prior_runs","secrets","variables","environments"):
-        need(type(pre[n]) is int and pre[n]==0,"EXACT_LIVE_ZERO_COUNT")
+    record_runtime=frame["slot_key"]=="pgfr_record|16" and frame["mode"]=="BOUNDED_RUNTIME_WITNESS"
+    counters=("active_or_queued_runs","same_head_workflow_slot_mode_prior_runs","secrets","variables","environments") if record_runtime else ("active_or_queued_runs","same_head_workflow_slot_prior_runs","secrets","variables","environments")
+    for n in counters:need(type(pre[n]) is int and pre[n]==0,"EXACT_LIVE_ZERO_COUNT")
     if row["selected_SDK_edge"]:
         need(type(s["selected_member_count"]) is int and s["selected_member_count"]==e["selectedPgfrMemberCount"],"EXACT_SELECTED_MEMBERS")
 def frame_inputs(c,row,mode,plan,args,input_dir):

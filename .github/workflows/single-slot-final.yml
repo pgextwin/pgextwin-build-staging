@@ -25,7 +25,7 @@ on:
         type: string
         required: true
       private_input_envelope:
-        description: First ten, seq11 cron16, seq20 record16 or Q3C build slots only; bounded private receipt/frame/approval JSON with base64 file bytes (no raw originals or secrets)
+        description: First ten, seq11 cron16, seq20 record16 or Q3C build slots plus record16 bounded runtime; bounded private receipt/frame/approval JSON with base64 file bytes (no raw originals or secrets)
         type: string
         required: false
         default: ''
@@ -33,7 +33,7 @@ permissions:
   contents: read
 jobs:
   diagnostic:
-    if: inputs.slot != 'pgfr_record|16' || inputs.mode != 'build_compare'
+    if: inputs.slot != 'pgfr_record|16'
     uses: ./.github/workflows/build-extension.yml
     with:
       expected_commit: ${{ inputs.expected_commit }}
@@ -42,7 +42,7 @@ jobs:
       mode: ${{ inputs.mode }}
       sdk_preflight: ${{ inputs.sdk_preflight }}
   provider-diagnostic:
-    if: inputs.slot == 'pgfr_record|16' && inputs.mode == 'build_compare'
+    if: inputs.slot == 'pgfr_record|16'
     permissions:
       contents: read
       actions: read

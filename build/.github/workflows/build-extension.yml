@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   diagnostic:
-    if: inputs.slot != 'pgfr_record|16' || inputs.mode != 'build_compare'
+    if: inputs.slot != 'pgfr_record|16'
     uses: ./.github/workflows/central-extension-attested.yml
     with:
       expected_commit: ${{ inputs.expected_commit }}
@@ -20,7 +20,7 @@ jobs:
       mode: ${{ inputs.mode }}
       sdk_preflight: ${{ inputs.sdk_preflight }}
   provider-diagnostic:
-    if: inputs.slot == 'pgfr_record|16' && inputs.mode == 'build_compare'
+    if: inputs.slot == 'pgfr_record|16'
     permissions:
       contents: read
       actions: read
