@@ -38,10 +38,17 @@ jobs:
         shell: pwsh
         env:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
-          ALLOW_PINNED_GET: ${{ inputs.allow_pinned_get }}
+          ALLOW_PINNED_GET: ${{ inputs.allow_pinned_get && 'true' || 'false' }}
         run: |
-          & scripts/final-private-prep/pgport-live-observe.ps1 -ExpectedCommit "$env:EXPECTED_COMMIT" -AllowPinnedGet "$env:ALLOW_PINNED_GET"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          try {
+            & (Join-Path $env:GITHUB_WORKSPACE 'scripts/final-private-prep/pgport-live-observe.ps1') -ExpectedCommit "$env:EXPECTED_COMMIT" -AllowPinnedGet "$env:ALLOW_PINNED_GET"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } catch {
+            $id=[string]$_.FullyQualifiedErrorId
+            if ($id -cnotmatch '^[A-Za-z0-9_.,:-]{1,160}$') { $id='UNCLASSIFIED' }
+            Write-Host "HOLD_NOT_RUN: PGPORT INVOCATION $($_.Exception.GetType().Name) $id line=$($_.InvocationInfo.ScriptLineNumber)"
+            exit 2
+          }
       - name: Preserve bounded diagnostic receipt only
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
