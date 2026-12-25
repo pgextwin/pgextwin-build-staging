@@ -1,0 +1,518 @@
+{
+  "schema": "pgextwin.preformal.owner-decision-minimization/v1",
+  "scope": "metadata-only; NO DISPATCH / NO MERGE / NO FORMAL COLLECTION / NO PUBLISH / NO SIGN",
+  "sourceRefs": {
+    "pr576": {
+      "head": "e1f63ed60454bbf7187dda6f82f9baf21fc22a7e",
+      "file": "docs/diagnostics/formal-candidate-scope-review.json"
+    },
+    "pr577": {
+      "head": "59b1bfb17b26f5946f611f83a08a46f9030d634b",
+      "file": "docs/diagnostic-adoption-preparation-v1/summary.json"
+    },
+    "pr578": {
+      "head": "e72800e6cb56478c7d64fad375fda1aa3e14149e",
+      "file": "docs/formal-closure-workset-v1/summary.json"
+    },
+    "officialCatalog": "pgextwin/catalog@main (53 extensions; 52 overlap with 63 central candidates; 11 new)"
+  },
+  "diagnosticState": {
+    "acceptedSlots": 296,
+    "totalSlots": 296,
+    "repairPending": 0,
+    "formalBinding": 0,
+    "dispatchAuthorized": false,
+    "mergeAuthorized": false,
+    "publicationAuthorized": false
+  },
+  "summary": {
+    "totalCentralExtensions": 63,
+    "totalCentralSlots": 296,
+    "existingCatalogOverlapExtensions": 52,
+    "newExtensionsNotInCatalog": [
+      "ip4r",
+      "pg_background",
+      "pg_bulkload",
+      "pg_jobmon",
+      "pgsentinel",
+      "pgtt",
+      "pguint",
+      "plan_filter",
+      "pllua",
+      "q3c",
+      "safeupdate"
+    ],
+    "pr578OwnerFlaggedExtensions": 17,
+    "pr578OwnerFlaggedSlots": 76,
+    "pr578OwnerFlaggedAlreadyInCatalogExtensions": 14,
+    "pr578OwnerFlaggedAlreadyInCatalogSlots": 65,
+    "minimizedExtensionsByDisposition": {
+      "OWNER_PREREQ_DECISION_REQUIRED": 1,
+      "OPERATIONAL_CLOSURE_EXISTING_POLICY": 9,
+      "FINAL_BATCH_CONFIRMATION_ONLY": 4,
+      "OPERATIONAL_CLOSURE_NO_SCOPE_EXPANSION": 3
+    },
+    "minimizedSlotsByDisposition": {
+      "OWNER_PREREQ_DECISION_REQUIRED": 5,
+      "OPERATIONAL_CLOSURE_EXISTING_POLICY": 40,
+      "FINAL_BATCH_CONFIRMATION_ONLY": 16,
+      "OPERATIONAL_CLOSURE_NO_SCOPE_EXPANSION": 15
+    },
+    "ownerPrerequisiteBlockingExtensions": 1,
+    "ownerPrerequisiteBlockingSlots": 5,
+    "operationalClosureWithoutNewOwnerDecisionExtensions": 12,
+    "operationalClosureWithoutNewOwnerDecisionSlots": 55,
+    "finalBatchConfirmationOnlyExtensions": 4,
+    "finalBatchConfirmationOnlySlots": 16,
+    "failureArtifactsOperationalClosure": {
+      "count": 7,
+      "disposition": "OPERATIONAL_CLOSURE_NO_RAW_RETRIEVAL",
+      "rationale": "Failure raw payloads are not required to adopt successful slots; keep metadata-only and let expire naturally without escalating to owner."
+    }
+  },
+  "worksetCrossCheck": {
+    "priorityUnionUniqueSlots": 106,
+    "remainingUniqueSlots": 190,
+    "generationDeltaSlots": 29,
+    "generationBreakdown": {
+      "pg_partman_sql_byte_equal_no_rerun_for_order": 5,
+      "rum_pg_tle_final_ten_rebuilt_and_witness_joined": 10,
+      "remaining_payload_compare_candidates": 14,
+      "pg_bigm_shared_def_potential_ripple_pg16_19": 4,
+      "pgfaceting_roaringbitmap_dependency_ripple": 5
+    },
+    "noticeDeltaSlots": 83,
+    "noticeOnlyUniqueSlotsNoRuntimeRerun": 65,
+    "generationAndNoticeOverlapSlots": 18,
+    "dependencyBridgeSlots": 12,
+    "dependencyBridgeEdges": 28,
+    "snapshotUnjoinedInitialBatchSlots": {
+      "total": 26,
+      "historicalIndependentReferences": 8,
+      "noArtifactMetadataInSnapshot": 18,
+      "overlapWithPriority106": [
+        "http|15",
+        "http|17",
+        "http|18",
+        "http|19"
+      ]
+    },
+    "selectedCandidateExpiryFrom20261225T0655Z": {
+      "alreadyExpiredPreserved": 5,
+      "expiring0to6hUnpreservedIn577Snapshot": 28,
+      "expiring0to6hOriginatorReported": 5,
+      "expiring6to12hUnpreservedIn577Snapshot": 178,
+      "expiring12to24hUnpreservedIn577Snapshot": 43,
+      "expiring12to24hWorkspaceVerified": 10,
+      "expiringOver48h": 1
+    }
+  },
+  "items": [
+    {
+      "extension": "q3c",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": false,
+      "existingOfficialCatalog": null,
+      "pr576FormalDecision": "GPL_CORRESPONDING_SOURCE_DISTRIBUTION_DECISION",
+      "pr578OwnerCategory": "OWNER_RIGHTS_DECISION_PENDING",
+      "minimizedDisposition": "OWNER_PREREQ_DECISION_REQUIRED",
+      "ownerBlockingNow": true,
+      "operationalClosureAction": "Fix the 6 mismatched Q3C guard controls (.gitattributes, workflow, THIRD-PARTY-NOTICES, Q3C adapter, invoke-central-build, q3c-corresponding-source) in staging so corresponding-source assembly is ready immediately upon owner GO/NO-GO.",
+      "ownerQuestion": "Approve GPL distribution of Q3C 2.0.6 (PG15-19) and choose corresponding-source delivery mode (bundled alongside release vs. companion source archive)."
+    },
+    {
+      "extension": "plpgsql_check",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "MIT",
+        "distributionAllowed": true,
+        "repository": "pgextwin/plpgsql_check",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/plpgsql_check/v2.12.1-windows.1"
+      },
+      "pr576FormalDecision": "LICENSE_CONFLICT_AUTHORITATIVE_DECISION",
+      "pr578OwnerCategory": "OWNER_RIGHTS_DECISION_PENDING",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Retain existing published pgextwin/catalog license determination (MIT, matching upstream LICENSE verbatim; distributionAllowed=true, v2.12.1-windows.1 already published). Record upstream META.json ('bsd') discrepancy in internal catalog/SPDX notes and queue for post-publish upstream notice list.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "rum",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/rum/v1.3.15-windows.1"
+      },
+      "pr576FormalDecision": "FORMAL_VENDOR_CONTRACT_SEPARATE",
+      "pr578OwnerCategory": "FORMAL_VENDOR_EVIDENCE_OR_OWNER_DISPOSITION_PENDING",
+      "minimizedDisposition": "FINAL_BATCH_CONFIRMATION_ONLY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Drop ambiguous UNVERIFIED_HOLD vendor-semantic-proof gate per standing policy (ambiguous gates without pass criteria/artifact/path do not block). Retain #550 Limited B patch, 5x(35+51) runtime witnesses, mark upstream-patch parity (--parity) and unsupported-config error-stop note in catalog; confirm in final pre-publish batch and notify upstream after publish.",
+      "ownerQuestion": "Included in final pre-publish batch confirmation: ship #550 Limited B local patch with --parity label and limitation note."
+    },
+    {
+      "extension": "pg_tle",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "Apache-2.0",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/pg_tle/v1.5.3-windows.1"
+      },
+      "pr576FormalDecision": "FORMAL_VENDOR_CONTRACT_SEPARATE",
+      "pr578OwnerCategory": "FORMAL_VENDOR_EVIDENCE_OR_OWNER_DISPOSITION_PENDING",
+      "minimizedDisposition": "FINAL_BATCH_CONFIRMATION_ONLY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Drop ambiguous UNVERIFIED_HOLD vendor-semantic-proof gate per standing policy. Retain #550 v3 patch, C11 all-5 supply, WinFlexBison 2.5.24 pins, 5x(10/10+lifecycle) witnesses; mark upstream-patch parity (--parity) and Windows EXEC_BACKEND / policy-response limitation note in catalog; confirm in final pre-publish batch and notify upstream after publish.",
+      "ownerQuestion": "Included in final pre-publish batch confirmation: ship #550 v3 local patch with --parity label and limitation note."
+    },
+    {
+      "extension": "http",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "MIT",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/http/v1.7.2-windows.1"
+      },
+      "pr576FormalDecision": "EXTERNAL_TLS_ONLY_IF_SEPARATE_SCOPE_APPROVED",
+      "pr578OwnerCategory": "BOUNDED_SCOPE_EXPANSION_REQUIRES_SEPARATE_APPROVAL",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_NO_SCOPE_EXPANSION",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Keep existing local API diagnostic scope and Schannel-only static libcurl note (already published in pgextwin/catalog). Do not expand to external URL/TLS testing unless separately requested later.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "odbc_fdw",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/odbc_fdw",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/odbc_fdw/v0.5.2.3-windows.1"
+      },
+      "pr576FormalDecision": "EXTERNAL_DSN_SCOPE_LABEL",
+      "pr578OwnerCategory": "BOUNDED_SCOPE_EXPANSION_REQUIRES_SEPARATE_APPROVAL",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_NO_SCOPE_EXPANSION",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Keep existing local FDW/privilege API scope and ODBC/TDS notices (already published in pgextwin/catalog). Explicitly document external DSN untested; no owner decision required unless expanding scope.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "pgbouncer_fdw",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/pgbouncer_fdw/v1.4.0-windows.1"
+      },
+      "pr576FormalDecision": "EXTERNAL_POOLER_SCOPE_LABEL",
+      "pr578OwnerCategory": "BOUNDED_SCOPE_EXPANSION_REQUIRES_SEPARATE_APPROVAL",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_NO_SCOPE_EXPANSION",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Keep existing local SQL/privilege API scope (already published in pgextwin/catalog). Explicitly document live PgBouncer endpoint untested; no owner decision required unless expanding scope.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "anon",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/anon/v3.4.0-windows.1"
+      },
+      "pr576FormalDecision": "PARTIAL_MASK_SCOPE_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Carry forward existing published catalog identity with local partial masking limitation note (auto-propagated from catalog SSOT).",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "h3",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "Apache-2.0",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/h3/v4.2.3-windows.1"
+      },
+      "pr576FormalDecision": "POSTGIS_SCOPE_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Carry forward existing published catalog note ('includes h3 only; h3_postgis is excluded due to PostGIS dependency').",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "pg_show_plans",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/pg_show_plans",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/pg_show_plans/v2.1.8-windows.1"
+      },
+      "pr576FormalDecision": "PROVIDER_ROUTE_PER_MAJOR_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Enforce adopted per-major provider route policy (PG15-18 external CYBERTEC priority, PG19 central route) consistently across catalog/CLI/Web.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "pg_textsearch",
+      "pgMajors": [
+        17,
+        18,
+        19
+      ],
+      "slotCount": 3,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/pg_textsearch/v1.6.1-windows.1"
+      },
+      "pr576FormalDecision": "POSIX_BINARY_IO_EXCLUSION_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Carry forward existing published PG17-19 scope and document Windows POSIX /tmp binary_io exclusion (87/88) in catalog SSOT.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "pg_wait_sampling",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/pg_wait_sampling",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/pg_wait_sampling/v1.1.11-windows.1"
+      },
+      "pr576FormalDecision": "INDEPENDENT_WINDOWS_PORT_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Carry forward existing published catalog identity with independent Windows port parity/note label.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "system_stats",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL License",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/system_stats/v4.1-windows.1"
+      },
+      "pr576FormalDecision": "WINDOWS_FUNCTIONAL_DIFFERENCE_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Carry forward existing published catalog identity with Windows alternate functional-difference (NULL/true) note and keep on post-publish upstream report list.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "timescaledb",
+      "pgMajors": [
+        16,
+        17,
+        18
+      ],
+      "slotCount": 3,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "Apache-2.0",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/timescaledb/v2.32.2-windows.1"
+      },
+      "pr576FormalDecision": "APACHE_ONLY_SCOPE_NO_TSL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Carry forward existing published Apache-2.0 only (-DAPACHE_ONLY=1, PG16-18, zero TSL objects) policy and catalog description.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "timeseries",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "slotCount": 4,
+      "inExistingOfficialCatalog": true,
+      "existingOfficialCatalog": {
+        "license": "PostgreSQL",
+        "distributionAllowed": true,
+        "repository": "pgextwin/build",
+        "evidenceRelease": "https://github.com/pgextwin/build/releases/tag/timeseries/v0.2.1-windows.1"
+      },
+      "pr576FormalDecision": "FORMAL_POLICY_A_SCOPE_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "OPERATIONAL_CLOSURE_EXISTING_POLICY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Carry forward existing published Policy A core scope (PG15-18, pg_cron+pg_partman; citus/columnar/ChuckHend fork excluded) in catalog SSOT.",
+      "ownerQuestion": null
+    },
+    {
+      "extension": "pg_bulkload",
+      "pgMajors": [
+        18
+      ],
+      "slotCount": 1,
+      "inExistingOfficialCatalog": false,
+      "existingOfficialCatalog": null,
+      "pr576FormalDecision": "DIRECT_PG18_SCOPE_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "FINAL_BATCH_CONFIRMATION_ONLY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Draft standard catalog limitation note (PG18 DIRECT only, native DLL + CLI) under standing catalog SSOT auto-reflection policy; confirm in final pre-publish batch.",
+      "ownerQuestion": "Included in final pre-publish batch confirmation: new extension PG18 DIRECT scope label."
+    },
+    {
+      "extension": "pgtt",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "slotCount": 5,
+      "inExistingOfficialCatalog": false,
+      "existingOfficialCatalog": null,
+      "pr576FormalDecision": "ROLE_COVERAGE_EXCLUSIONS_LABEL",
+      "pr578OwnerCategory": "FORMAL_LABEL_OR_PROVIDER_CONFIRMATION_ONLY",
+      "minimizedDisposition": "FINAL_BATCH_CONFIRMATION_ONLY",
+      "ownerBlockingNow": false,
+      "operationalClosureAction": "Draft standard catalog limitation note (role/security_grants & drop_authorization exclusions, 18/20 verified scope) under standing catalog SSOT policy; confirm in final pre-publish batch.",
+      "ownerQuestion": "Included in final pre-publish batch confirmation: new extension limitation label."
+    }
+  ],
+  "machineAssertions": [
+    {
+      "test": "all17FlaggedExtensionsAccounted",
+      "pass": true
+    },
+    {
+      "test": "exact76FlaggedSlots",
+      "pass": true
+    },
+    {
+      "test": "only1Extension5SlotsBlockingOwnerNow",
+      "pass": true
+    },
+    {
+      "test": "14Of17FlaggedAlreadyPublishedInCatalog",
+      "pass": true
+    },
+    {
+      "test": "formalBindingRemainsZero",
+      "pass": true
+    }
+  ]
+}
