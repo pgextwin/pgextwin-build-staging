@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Muse local seq1 frame/dispatch input preparation; no network, approval creation or dispatch."""
+"""Muse local first-five fixed slot frame/dispatch input preparation; no network, approval creation or dispatch."""
 import argparse, base64, importlib.util, json, pathlib, re, subprocess, types, time, os
 BASE=pathlib.Path(__file__).resolve().parent;ROOT=BASE.parents[1]
 def module(n):
@@ -17,14 +17,15 @@ def current_head(expected):
     p=subprocess.run(["git","--no-replace-objects","-C",str(ROOT),"rev-parse","HEAD"],capture_output=True,check=True)
     need(p.stdout.decode().strip()==expected and re.fullmatch("[0-9a-f]{40}",expected) is not None,"ACTUAL_NEW_PRIVATE_CANDIDATE_HEAD")
     return expected
-def row_plan():
-    plan=w.fixed_plan()
-    row=next(r for r in plan["actions"] if r["slot_key"]=="pg_tle|17")
-    need(row["sequence"]==1 and row["kind"]=="BUILD_COMPARE","FIXED_FIRST_SLOT")
+def row_plan(slot):
+    plan=w.fixed_plan();route=q.route(slot)
+    row=next(r for r in plan["actions"] if r["slot_key"]==slot)
+    need(row["sequence"]==route["sequence"] and row["kind"]=="BUILD_COMPARE","FIXED_FIRST_FIVE_SLOT")
+    need(row["candidate_source"]["upstreamCommit"]==route["source_commit"] and row["sdk_expected"]["sha256"]==route["sdk_sha256"],"ACTUAL_FIXED_SLOT_PLAN_PINS")
     return plan,row
 def make_frame(a):
     head=current_head(a.expected_commit)
-    plan,row=row_plan()
+    plan,row=row_plan(a.slot);route=q.route(a.slot)
     live=q.parse(read(a.live_preflight))
     need(live["repository"]=="pgextwin/private-prep" and live["repository_visibility"]=="private" and type(live["repository_id"]) is int
          and live["windows_x64"] is True,"MUSE_ACTUAL_PRIVATE_LIVE_PREFLIGHT")
@@ -32,33 +33,34 @@ def make_frame(a):
     need(pre["branch_head"]==head and pre["branch_ref"]=="refs/heads/candidate/final-296-v1"
          and type(pre["branch_prior_runs"]) is int and pre["branch_prior_runs"]>=0
          and type(pre["same_head_workflow_slot_prior_runs"]) is int and pre["same_head_workflow_slot_prior_runs"]==0
-         and pre["same_head_workflow_slot"]=={"head":head,"workflow":".github/workflows/single-slot-final.yml","slot":"pg_tle|17"}
+         and pre["same_head_workflow_slot"]=={"head":head,"workflow":".github/workflows/single-slot-final.yml","slot":a.slot}
          and all(type(pre[k]) is int and pre[k]==0 for k in ("active_or_queued_runs","secrets","variables","environments"))
          and pre["candidate_not_merged_to_main"] is True and pre["attempt"]==1 and pre["guard_expected"] is True
          and type(pre["observed_epoch"]) is int and -60<=int(time.time())-pre["observed_epoch"]<=900,"MUSE_CURRENT_SCOPE_PREFLIGHT_REQUIRED")
-    receipts={"source":read(a.source_reference),"sdk":read(a.sdk_receipt),"winflex":read(a.winflex_receipt),"isolation":read(a.isolation_receipt)}
-    source=q.parse(receipts["source"]);q.source_reference(ROOT,source)
-    notice={"schema":"pgextwin.seq1.notice-input-roster/v1","slot":"pg_tle|17","candidateHead":head,"sourceCommit":q.COMMIT,
+    receipts={"source":read(a.source_reference),"sdk":read(a.sdk_receipt),"isolation":read(a.isolation_receipt)}
+    if route["needsWinflex"]:
+        need(a.winflex_receipt is not None,"REQUIRED_WINFLEX_RECEIPT_FOR_PG_TLE")
+        receipts["winflex"]=read(a.winflex_receipt);q.prior_host_receipt(q.parse(receipts["winflex"]),"winflex")
+    else:need(a.winflex_receipt is None,"WINFLEX_RECEIPT_NOT_NEEDED_FOR_RUM")
+    source=q.parse(receipts["source"]);q.source_reference(ROOT,source,a.slot)
+    notice={"schema":"pgextwin.seq1.notice-input-roster/v1" if a.slot=="pg_tle|17" else "pgextwin.final-private.notice-input-roster/v1","slot":a.slot,"candidateHead":head,"sourceCommit":route["source_commit"],
             "members":source["noticeInputRoster"],"actualFinalZipClosure":False,"formalBindingCount":0}
-    q.notice_reference(ROOT,source,notice);receipts["notice"]=q.canonical(notice)+b"\n"
-    q.prior_host_receipt(q.parse(receipts["sdk"]),"sdk:17");q.prior_host_receipt(q.parse(receipts["winflex"]),"winflex")
+    q.notice_reference(ROOT,source,notice,a.slot);receipts["notice"]=q.canonical(notice)+b"\n"
+    q.prior_host_receipt(q.parse(receipts["sdk"]),"sdk:"+str(route["major"]))
     q.observed_isolation(q.parse(receipts["isolation"]))
     recipes=q.parse((ROOT/"metadata/final-private-prep/effective-recipes.json").read_bytes())
-    r=next(x for x in recipes["slots"] if x["slot_key"]=="pg_tle|17")
-    need(r["manifest_sha256"]==q.sha((ROOT/"build"/r["recipe_path"]).read_bytes()) and r["upstream_commit"]==q.COMMIT,"CURRENT_RECIPE_SOURCE_IDENTITY")
+    r=next(x for x in recipes["slots"] if x["slot_key"]==a.slot)
+    need(r["manifest_sha256"]==q.sha((ROOT/"build"/r["recipe_path"]).read_bytes()) and r["upstream_commit"]==route["source_commit"],"CURRENT_RECIPE_SOURCE_IDENTITY")
     path=ROOT/".github/workflows/single-slot-final.yml";raw=path.read_bytes();e=row["sdk_expected"];win=plan["sourceExtras"]["winflex"]
-    frame={"schema":"pgextwin.final-candidate-private-frame/v1","slot_key":"pg_tle|17","scope":row["planned_scope"],"mode":"BUILD_COMPARE",
-           "source_intake_mode":q.MODE,"candidate_source_head":head,"effective_recipe_sha256":r["effective_recipe_sha256"],"extension_upstream_commit":q.COMMIT,
+    frame={"schema":"pgextwin.final-candidate-private-frame/v1","slot_key":a.slot,"scope":row["planned_scope"],"mode":"BUILD_COMPARE",
+           "source_intake_mode":route["mode"],"candidate_source_head":head,"effective_recipe_sha256":r["effective_recipe_sha256"],"extension_upstream_commit":route["source_commit"],
            "sdk":{"sha256":e["sha256"],"bytes":e["bytes"],"entry_count":e["entryCount"],"actual_intake_receipt_sha256":q.sha(receipts["sdk"]),
                   "source":"PRIOR_HOST_STATIC_RECEIPT_SAME_RUN_PINNED_GET"},
            "actual_source_archive_or_checkout_receipt_sha256":q.sha(receipts["source"]),
            "actual_toolchain_receipt_sha256":None,"toolchain_observation":"MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN",
            "actual_notice_input_roster_sha256":q.sha(receipts["notice"]),
            "host":{"windows_x64":live["windows_x64"],"private_transport_receipt_sha256":None,"input_transport_mode":"PRIVATE_WORKFLOW_DISPATCH_EVENT",
-                   "approved_isolation_preflight_sha256":q.sha(receipts["isolation"]),"host_local_winflex_positive":True,
-                   "winflex_host_intake_receipt_sha256":q.sha(receipts["winflex"]),
-                   "winflex_archive_sha256":win["sha256"],"winflex_archive_bytes":win["bytes"],"winflex_exe_sha256":win["exeSha256"],"winflex_exe_bytes":win["exeBytes"],
-                   "pg_tle_local_intake_wired":True},
+                   "approved_isolation_preflight_sha256":q.sha(receipts["isolation"])},
            "workflow":{"repository_visibility":live["repository_visibility"],"repository_id":live["repository_id"],"repository":live["repository"],
                        "path":".github/workflows/single-slot-final.yml","ref":pre["branch_ref"],"head":head,
                        "reviewed_workflow_git_blob":q.blob(raw),"reviewed_workflow_raw_sha256":q.sha(raw),
@@ -66,15 +68,18 @@ def make_frame(a):
                        "one_slot_no_matrix":True,"guards_independently_reviewed":live["guards_independently_reviewed"],
                        "private_output_only":True,"no_formal_finalize_sign_release":True},
            "provider_inputs":[],"live_preflight_record":pre}
+    if route["needsWinflex"]:
+        frame["host"].update({"host_local_winflex_positive":True,"winflex_host_intake_receipt_sha256":q.sha(receipts["winflex"]),
+          "winflex_archive_sha256":win["sha256"],"winflex_archive_bytes":win["bytes"],"winflex_exe_sha256":win["exeSha256"],"winflex_exe_bytes":win["exeBytes"],"pg_tle_local_intake_wired":True})
     need(live["guards_independently_reviewed"] is True,"MUSE_REVIEWED_ACTUAL_WORKFLOW_GUARDS")
     w.recipe_row(row,frame)
     a.out.mkdir(exist_ok=False);(a.out/"receipts").mkdir()
     for n,b in receipts.items():put(a.out/"receipts"/(n+".json"),b)
     raw=q.canonical(frame)+b"\n";put(a.out/"private-frame.json",raw)
-    print(json.dumps({"privateFrameSha256":q.sha(raw),"actualPrivateHead":head,"seq1EffectiveRecipeSha256":r["effective_recipe_sha256"],
+    print(json.dumps({"privateFrameSha256":q.sha(raw),"actualPrivateHead":head,"slot":a.slot,"effectiveRecipeSha256":r["effective_recipe_sha256"],**({"seq1EffectiveRecipeSha256":r["effective_recipe_sha256"]} if a.slot=="pg_tle|17" else {}),
                       "previousBranchRuns":pre["branch_prior_runs"],"sameHeadWorkflowSlotPriorRuns":0,"genuineApprovalCreated":False}))
 def pack(a):
-    head=current_head(a.expected_commit);plan,row=row_plan()
+    head=current_head(a.expected_commit);plan,row=row_plan(a.slot)
     fr=read(a.inputs/"private-frame.json");ar=read(a.approval)
     m=q.parse(fr);aobj=q.parse(ar)
     need(m["candidate_source_head"]==head and aobj["workflow_head"]==head,"ACTUAL_CANDIDATE_HEAD")
@@ -85,23 +90,24 @@ def pack(a):
     c={"repo":m["workflow"]["repository"],"id":m["workflow"]["repository_id"],"ref":m["workflow"]["ref"],"head":head}
     w.frame_inputs(c,row,"BUILD_COMPARE",plan,types.SimpleNamespace(allow_pinned_get="true",sdk_preflight=capsule),a.inputs.resolve(strict=True))
     w.recipe_row(row,m)
-    files={n:base64.b64encode(read(a.inputs/n)).decode("ascii") for n in sorted(q.FIELDS)}
+    files={n:base64.b64encode(read(a.inputs/n)).decode("ascii") for n in sorted(q.fields_for(a.slot))}
     envelope=q.canonical(files).decode("ascii")
-    q.read_files(envelope)
-    inputs={"expected_commit":head,"slot":"pg_tle|17","mode":"build_compare","allow_pinned_get":True,"sdk_preflight":capsule,"private_input_envelope":envelope}
+    q.read_files(envelope,a.slot)
+    inputs={"expected_commit":head,"slot":a.slot,"mode":"build_compare","allow_pinned_get":True,"sdk_preflight":capsule,"private_input_envelope":envelope}
     payload=q.canonical(inputs)+b"\n"
     need(len(payload)<=65535,"GITHUB_WORKFLOW_INPUT_PAYLOAD_LIMIT")
     put(a.output,payload)
     # The actual dispatch-input file contains private true receipt data; do not print it.
     print(json.dumps({"privateDispatchInputBytes":len(payload),"privateEnvelopeCharacters":len(envelope),
                       "actualApprovalSha256":q.sha(ar),"expected_commit":head,"scope":row["planned_scope"],
-                      "slot":"pg_tle|17","mode":"build_compare","sdk_preflight":capsule,"dispatchPerformed":False}))
+                      "slot":a.slot,"mode":"build_compare","sdk_preflight":capsule,"dispatchPerformed":False}))
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest="op",required=True)
-    s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True)
-    for n in ("live-preflight","source-reference","sdk-receipt","winflex-receipt","isolation-receipt","out"):s.add_argument("--"+n,type=pathlib.Path,required=True)
+    s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIRST_SLOTS,default="pg_tle|17")
+    for n in ("live-preflight","source-reference","sdk-receipt","isolation-receipt","out"):s.add_argument("--"+n,type=pathlib.Path,required=True)
+    s.add_argument("--winflex-receipt",type=pathlib.Path)
     s.set_defaults(fn=make_frame)
-    s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True)
+    s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIRST_SLOTS,default="pg_tle|17")
     for n in ("inputs","approval","output"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.set_defaults(fn=pack)
     a=p.parse_args();a.fn(a)
