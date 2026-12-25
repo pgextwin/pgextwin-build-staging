@@ -152,10 +152,10 @@ $shape=@{schema='pgextwin.final-private-build-readback/v1';repo=$env:GITHUB_REPO
  stage=@{candidateInputManifestSha256=$i.actualFrameSha256;preflight=@{approvalRecordSha256=$i.actualApprovalSha256};effectiveRecipeSha256=$i.effectiveRecipeSha256;sdkSha256=$i.sdkArchiveSha256;packageSha256=(Sha $zip);packageBytes=(Get-Item -LiteralPath $zip).Length};
  result=@{status='BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY';runtimeExecuted=$false;buildExit=0;cleanupSafe=$true;normalServerStopOrNotStarted=$true};
  driverWorkspaceRemoved=$false;workspaceRemoved=$false;taskRemoved=$true;egressRulesRemoved=$true;runtimeTaskCreated=$false;runtimeEgressRulesCreated=$false}
-if ($ext -ceq 'pg_tle' -and $major -eq 17) {
+if ($Mode -ceq 'BUILD_COMPARE' -and $SlotKey -cin @('pg_tle|17','rum|16','pg_tle|19','rum|19','pg_tle|15')) {
     # This is the bounded actual adapter report, not a raw compiler log.
     $report=Join-Path $compiled 'final-ten-recipe-readback.json'
-    Need ((Test-Path -LiteralPath $report -PathType Leaf) -and (Get-Item -LiteralPath $report).Length -le 1048576) 'ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED'
+    Need ((Test-Path -LiteralPath $report -PathType Leaf) -and (Get-Item -LiteralPath $report).Length -le 1048576) 'ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED'
     $shape.actualAdapterRecipeReport=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json -AsHashtable
     $shape.actualAdapterRecipeReportSha256=Sha $report
 }
