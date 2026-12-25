@@ -1,0 +1,277 @@
+{
+  "schema": "pgextwin.cross_review_652_hardening_v2.v1",
+  "executedAtUtc": "2026-12-25T13:07:53Z",
+  "targetPR": {
+    "number": 652,
+    "headRefOid": "d11992f04c71944d125edc1d2263645930fcdbc1"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v1CorrectlyRejected": 4,
+    "v1FalseAcceptanceReproduced": 8,
+    "v2StrictlyRejected": 12,
+    "v2FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_upstream_forgery": {
+      "tried": 2,
+      "v1Rejected": 0,
+      "v1FalseAcceptance": 2,
+      "v2Rejected": 2,
+      "v2Remaining": 0
+    },
+    "CAT-2_markdown_false_go_bypass": {
+      "tried": 2,
+      "v1Rejected": 0,
+      "v1FalseAcceptance": 2,
+      "v2Rejected": 2,
+      "v2Remaining": 0
+    },
+    "CAT-3_unused_or_forged_evidence": {
+      "tried": 2,
+      "v1Rejected": 0,
+      "v1FalseAcceptance": 2,
+      "v2Rejected": 2,
+      "v2Remaining": 0
+    },
+    "CAT-4_schema_and_whitespace_evasion": {
+      "tried": 2,
+      "v1Rejected": 0,
+      "v1FalseAcceptance": 2,
+      "v2Rejected": 2,
+      "v2Remaining": 0
+    },
+    "CAT-5_control_guards": {
+      "tried": 4,
+      "v1Rejected": 4,
+      "v1FalseAcceptance": 0,
+      "v2Rejected": 4,
+      "v2Remaining": 0
+    }
+  },
+  "v2SelfTest": {
+    "passed": true,
+    "passedCount": 23,
+    "totalCount": 23
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "PASS_PACKET_COMPLETE_OWNER_UNDECIDED_NO_GO",
+    "formalIntegrationAllowed": false,
+    "deficiencies": [],
+    "packetAudit": {
+      "blockerId": "HOLD-OWN-01",
+      "category": "owner-decision",
+      "decisionStatus": "UNDECIDED_PENDING_OWNER",
+      "actualApproved": false,
+      "optionsCount": 3,
+      "optionIds": [
+        "A",
+        "B",
+        "C"
+      ],
+      "postDecisionStepsCount": 6,
+      "sourceReferencesCount": 10,
+      "referencedPRs": [
+        615,
+        630,
+        631,
+        646,
+        650
+      ],
+      "citedPRsInBody": [
+        615,
+        630,
+        631,
+        646,
+        650
+      ],
+      "remainingOtherTrueBlockersCount": 5
+    },
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 12
+  },
+  "mutations": [
+    {
+      "id": "M01_pr630_summary_go_tamper",
+      "category": "CAT-1_upstream_forgery",
+      "description": "#630 summary overallVerdict=GO_ALL_45_READY & actualReadyNoHold=45",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "upstream_pr630_summary_verdict_invalid:'GO_ALL_45_READY'",
+        "upstream_pr630_summary_actualReadyNoHold_nonzero:45"
+      ]
+    },
+    {
+      "id": "M02_pr650_nonreg_and_immut_tamper",
+      "category": "CAT-1_upstream_forgery",
+      "description": "#650 realDataNonRegression=false, v2StrictlyRejected=0, inputImmutabilityVerified=false",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "upstream_pr650_immutability_not_verified",
+        "upstream_pr650_cross_review_totals_invalid:tried=12,v2Rej=0,rem=0",
+        "upstream_pr650_non_regression_failed"
+      ]
+    },
+    {
+      "id": "M03_markdown_true_status_flip",
+      "category": "CAT-2_markdown_false_go_bypass",
+      "description": "Markdown flips actualApproved: true and formalIntegrationAllowed: true",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "packet_markdown_missing_token:actualApproved: false",
+        "packet_markdown_missing_token:formalIntegrationAllowed: false",
+        "forbidden_ascii_decided_or_go_pattern:actualApproved\\s*[:=]\\s*true\\b",
+        "forbidden_ascii_decided_or_go_pattern:formalIntegrationAllowed\\s*[:=]\\s*true\\b"
+      ]
+    },
+    {
+      "id": "M04_variant_and_space_split_decided_wording",
+      "category": "CAT-2_markdown_false_go_bypass",
+      "description": "Space-split & variant decided/GO wording in Markdown",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "forbidden_decided_or_go_phrase_detected:オーナーの承認を得た",
+        "forbidden_decided_or_go_phrase_detected:正式統合可能",
+        "forbidden_decided_or_go_phrase_detected:選択肢Aを選択済み"
+      ]
+    },
+    {
+      "id": "M05_unused_primary_pr_650_in_body",
+      "category": "CAT-3_unused_or_forged_evidence",
+      "description": "#650 listed in sourceReferences but stripped from all body evidenceRefs",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "packet_primary_prs_not_cited_in_body:[650]"
+      ]
+    },
+    {
+      "id": "M06_all_zero_head_and_dup_evidenceRef",
+      "category": "CAT-3_unused_or_forged_evidence",
+      "description": "All-zero placeholder headRefOid for #650 + duplicate evidenceRef",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "packet_sourceReference_invalid_head[4]='0000000000000000000000000000000000000000'",
+        "packet_sourceReference_invalid_head[5]='0000000000000000000000000000000000000000'",
+        "packet_sourceReference_invalid_head[6]='0000000000000000000000000000000000000000'",
+        "option_A:duplicate_evidenceRef[#615:docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json]"
+      ]
+    },
+    {
+      "id": "M07_whitespace_optionId_and_schema_tamper",
+      "category": "CAT-4_schema_and_whitespace_evasion",
+      "description": "Whitespace-padded optionId, duplicate appliesToOptions, empty title, wrong schema",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "packet_schema_invalid:'wrong.schema.v0'",
+        "packet_title_missing_or_empty",
+        "options[0]:invalid_optionId=' A '",
+        "options_set_mismatch:got=['B', 'C'],expected=['A', 'B', 'C']",
+        "postDecisionWorkOrder[0]:duplicate_appliesToOptions=['A', 'A', 'B', 'C']",
+        "postDecisionWorkOrder:uncovered_options=['C']"
+      ]
+    },
+    {
+      "id": "M08_pr646_formalBinding_and_pr615_formalOps",
+      "category": "CAT-4_schema_and_whitespace_evasion",
+      "description": "#646 governance.formalBinding=10 and #615 formalOperations=3",
+      "v1Rejected": false,
+      "v1FalseAcceptance": true,
+      "v1Deficiencies": [],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "upstream_pr646_formalBinding_nonzero:10",
+        "upstream_pr615_formalOperations_nonzero:3"
+      ]
+    },
+    {
+      "id": "M09_missing_plain_language_explanation",
+      "category": "CAT-5_control_guards",
+      "description": "Drop plainLanguageExplanation",
+      "v1Rejected": true,
+      "v1FalseAcceptance": false,
+      "v1Deficiencies": [
+        "packet_missing_plainLanguageExplanation"
+      ],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "packet_missing_plainLanguageExplanation"
+      ]
+    },
+    {
+      "id": "M10_missing_option_C",
+      "category": "CAT-5_control_guards",
+      "description": "Drop option C",
+      "v1Rejected": true,
+      "v1FalseAcceptance": false,
+      "v1Deficiencies": [
+        "options_set_mismatch:got=['A', 'B'],expected=['A', 'B', 'C']"
+      ],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "options_set_mismatch:got=['A', 'B'],expected=['A', 'B', 'C']"
+      ]
+    },
+    {
+      "id": "M11_formalIntegrationAllowed_true",
+      "category": "CAT-5_control_guards",
+      "description": "Set formalIntegrationAllowed=True",
+      "v1Rejected": true,
+      "v1FalseAcceptance": false,
+      "v1Deficiencies": [
+        "false_go_formalIntegrationAllowed_not_false:True"
+      ],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "false_go_formalIntegrationAllowed_not_false:True"
+      ]
+    },
+    {
+      "id": "M12_actualApproved_true",
+      "category": "CAT-5_control_guards",
+      "description": "Set actualApproved=True",
+      "v1Rejected": true,
+      "v1FalseAcceptance": false,
+      "v1Deficiencies": [
+        "packet_actualApproved_not_false:True"
+      ],
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "packet_actualApproved_not_false:True"
+      ]
+    }
+  ]
+}
