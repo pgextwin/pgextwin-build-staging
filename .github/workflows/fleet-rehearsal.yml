@@ -1,25 +1,15 @@
-name: Public F16 staging rehearsals
-run-name: "Public F16 staging / ${{ inputs.extension }}"
+name: Rebuild supply roaringbitmap PG15-19 (unsigned diagnostic)
+run-name: "Rebuild supply / roaringbitmap PG15-19"
 on:
   workflow_dispatch:
     inputs:
-      extension:
-        description: "Only the pinned cohort: policy-audit-20"
-        required: true
-        type: string
       expected_commit:
-        description: Audited commit of the Public F16 candidate
-        required: true
-        type: string
-      preflight_capsule:
-        description: Fresh machine-checked readback bound to this commit
+        description: Audited HEAD commit SHA of this rebuild supply branch (40 hex)
         required: true
         type: string
 permissions: {}
-env:
-  FIXED_MANIFEST_SHA256: 8ef6117b9b9e1a1480be6800d98758c09d3bf0583bc7a61b2d980ab49721f613
 concurrency:
-  group: private-packaging-rehearsal
+  group: rebuild-supply-roaringbitmap-v1
   cancel-in-progress: false
 jobs:
   plan:
@@ -28,54 +18,57 @@ jobs:
     permissions:
       contents: read
     outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - name: Require Public staging F16 ref and actor before checkout
+      - name: Verify public staging rebuild identity
         env:
           REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
-          VISIBILITY: ${{ github.event.repository.visibility }}
-          EXT: ${{ inputs.extension }}
           EXPECTED: ${{ inputs.expected_commit }}
           TRIGGERING_OWNER: ${{ github.triggering_actor }}
         shell: bash
         run: |
           set -eu
-          [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$VISIBILITY" == public && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
-          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/f16-public-policy-audit-v1 ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXT" == policy-audit-20 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
+          [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/rebuild-supply-roaringbitmap-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve exact 20 policy-and-audit slots and verify Public standard-runner readback before Windows
-        id: matrix
+      - name: Resolve PG15-19 matrix for roaringbitmap
+        id: plan
         shell: pwsh
-        env:
-          PREFLIGHT_CAPSULE: ${{ inputs.preflight_capsule }}
         run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'f10-resolver'
+          $dir = Join-Path $env:RUNNER_TEMP 'roaringbitmap-resolver'
           [void][IO.Directory]::CreateDirectory($dir)
           $actual = $env:GITHUB_OUTPUT
-          foreach ($n in @('credcheck','pg_tle','pgaudit','set_user')) {
-            python scripts/f16-public.py inputs --extension $n --manifest-sha $env:FIXED_MANIFEST_SHA256
-            if ($LASTEXITCODE) { throw 'F16 input hashes differ' }
-            try {
-              $env:GITHUB_OUTPUT = Join-Path $dir "$n.env"
-              & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/$n/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
-            } finally { $env:GITHUB_OUTPUT = $actual }
+          $tmpOut = Join-Path $dir 'roaringbitmap.env'
+          try {
+            $env:GITHUB_OUTPUT = $tmpOut
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/roaringbitmap/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
+          } finally {
+            $env:GITHUB_OUTPUT = $actual
           }
-          python scripts/f16-public.py plan --extension credcheck --manifest-sha $env:FIXED_MANIFEST_SHA256 --resolved-dir $dir --output $actual
-          if ($LASTEXITCODE) { throw 'F16 fixed scope, Public policy evidence or matrix mismatch; no Windows jobs' }
-          python scripts/f06-pg17-upstream.py
-          if ($LASTEXITCODE) { throw 'Official PG17 route is unconfirmed; no Windows jobs' }
+          $line = @(Get-Content -LiteralPath $tmpOut | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'Expected one matrix output' }
+          $rows = @((ConvertFrom-Json -InputObject ($line[0].Substring(7))).include)
+          if ($rows.Count -ne 5 -or (($rows.major | Sort-Object) -join ',') -cne '15,16,17,18,19') {
+            throw "Expected exactly PG15-19 (5 rows), got $($rows.Count)"
+          }
+          $extCfg = Get-Content -Raw -LiteralPath 'extensions/roaringbitmap/extension.json' | ConvertFrom-Json
+          if ($extCfg.upstream.repository -cne 'ChenHuajun/pg_roaringbitmap' -or $extCfg.upstream.commit -cne '9183dc7eb8a15c06541f10ec8a9039c94b282167') {
+            throw 'Unexpected upstream repository or commit pin'
+          }
+          foreach ($r in $rows) {
+            if ($r.upstreamCommit -cne '9183dc7eb8a15c06541f10ec8a9039c94b282167') { throw 'Row upstream commit mismatch' }
+            $r | Add-Member -NotePropertyName extension -NotePropertyValue 'roaringbitmap' -Force
+            $r | Add-Member -NotePropertyName upstreamRepository -NotePropertyValue $extCfg.upstream.repository -Force
+          }
+          $json = (@{ include = $rows } | ConvertTo-Json -Compress -Depth 6)
+          "matrix=$json" | Out-File -FilePath $actual -Encoding utf8 -Append
   windows:
-    env:
-      PG: ${{ matrix.major }}
-      NAME: ${{ matrix.extension }}
-      UPSTREAM: ${{ matrix.upstreamRepository }}
-      VERSION: ${{ matrix.upstreamVersion }}
-    name: Windows ${{ matrix.extension }} PG${{ matrix.major }}
+    name: Windows roaringbitmap PG${{ matrix.major }}
     needs: plan
     runs-on: windows-latest
     timeout-minutes: 30
@@ -83,7 +76,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -104,55 +97,47 @@ jobs:
           ref: ${{ matrix.upstreamCommit }}
           path: upstream
           persist-credentials: false
-      - name: Verify packaging bytes, upstream source, and notice before PG installation
-        shell: pwsh
-        env:
-          GIT_CONFIG_COUNT: '3'
-          GIT_CONFIG_KEY_0: core.autocrlf
-          GIT_CONFIG_VALUE_0: 'false'
-          GIT_CONFIG_KEY_1: core.eol
-          GIT_CONFIG_VALUE_1: lf
-          GIT_CONFIG_KEY_2: core.symlinks
-          GIT_CONFIG_VALUE_2: 'false'
-        run: |
-          python scripts/f16-public.py inputs --extension $env:NAME --manifest-sha $env:FIXED_MANIFEST_SHA256 --upstream upstream --major $env:PG
-          if ($LASTEXITCODE) { throw 'F16 packaging or upstream input hashes differ' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
           ROW: ${{ toJSON(matrix) }}
         run: |
           $m = ConvertFrom-Json $env:ROW
+          if ((git -C upstream rev-parse HEAD).Trim() -cne $m.upstreamCommit) { throw 'upstream SHA mismatch' }
           & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build, run functional smoke, verify all notices and package
+      - name: Build, run functional smoke, verify notices and package
         shell: pwsh
         env:
           ROW: ${{ toJSON(matrix) }}
+          UPSTREAM: ${{ matrix.upstreamRepository }}
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
           if ($LASTEXITCODE) { throw 'jsonschema setup failed' }
-          $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
+          $d = "extensions/roaringbitmap"
+          $m = ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
           if ($LASTEXITCODE) { throw 'test contract failed' }
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName roaringbitmap -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+      - name: Verify PE export count and inner ZIP roster
+        shell: pwsh
+        run: |
+          python ci/check_rebuild_gate.py --ext roaringbitmap --expected-exports 272 --expected-inner-count 19
+          if ($LASTEXITCODE) { throw 'PE export or inner ZIP gate failed' }
       - name: Generate and validate SPDX for this precise ZIP
         shell: pwsh
+        env:
+          VERSION: ${{ matrix.upstreamVersion }}
         run: |
           & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:NAME -ExtensionVersion $env:VERSION
+          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName roaringbitmap -ExtensionVersion $env:VERSION
           $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
           if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
+          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension roaringbitmap --expected-version $env:VERSION --expected-tool-version 1.54.1
           if ($LASTEXITCODE) { throw 'SBOM validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Inspect exact unsigned rehearsal ZIP, AMD64 DLL, PE imports, source SQL, notices and size cap
-        shell: pwsh
-        run: |
-          python scripts/f16-public.py package --extension $env:NAME --major $env:PG --dist dist
-          if ($LASTEXITCODE) { throw 'Public staging F16 ZIP inspection failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: f16-public-${{ matrix.extension }}-pg${{ matrix.major }}-a1
+          name: rebuild-supply-roaringbitmap-pg${{ matrix.major }}-a${{ github.run_attempt }}
           path: |
             dist/*.zip
             dist/*.spdx.json
