@@ -22,15 +22,6 @@ $declaration = Get-Content -LiteralPath $declarationPath -Raw | ConvertFrom-Json
 $expectedCommit = [string]$declaration.upstream.commit
 $sqlVersion = [string]$declaration.packaging.sqlVersion
 
-$pgCronVersion = "v1.6.8"
-$pgCronReleaseTag = "pg_cron/v1.6.8-windows.1"
-$pgCronChecksums = @{
-    15 = "b273220de7f744218900124b7f851caefd7cc792eec2f9fe080dd8d8a194c317"
-    16 = "88d66d7341c5c1fe842284735e06745d2bd7b15b846a09e3b5b679fb3bb8041d"
-    17 = "378f7386de458efcdc4cf5f8bef2dfe119c89aeea43f4cefda1adfd3bada4c9c"
-    18 = "7dbfd609175efe0dfeeefdc84c3b5d16b492ae583e535a4e323a77c02ba6c912"
-}
-
 $initdb = Join-Path $PgRoot "bin\initdb.exe"
 $pgCtl = Join-Path $PgRoot "bin\pg_ctl.exe"
 $pgIsReady = Join-Path $PgRoot "bin\pg_isready.exe"
@@ -41,8 +32,6 @@ $runId = [Guid]::NewGuid().ToString("N")
 $workRoot = Join-Path $tempRoot "pgfr_analyze-pg$PostgreSqlMajor-$runId"
 $dataDir = Join-Path $workRoot "data"
 $logFile = Join-Path $workRoot "postgres.log"
-$pgCronZip = Join-Path $workRoot "pg_cron-$pgCronVersion-pg$PostgreSqlMajor-windows-x64.zip"
-$pgCronExtractDir = Join-Path $workRoot "pg_cron-extract"
 $regressionSql = Join-Path $workRoot "regression.sql"
 
 [void][IO.Directory]::CreateDirectory($workRoot)
@@ -90,58 +79,10 @@ $installedDepFiles = [Collections.Generic.List[string]]::new()
 $started = $false
 
 try {
-    # 1. Stage pg_cron from the central pgextwin release with strict SHA-256 verification.
-    $expectedSha256 = $pgCronChecksums[$PostgreSqlMajor]
-    $pgCronUrl = "https://github.com/pgextwin/build/releases/download/$pgCronReleaseTag/pg_cron-$pgCronVersion-pg$PostgreSqlMajor-windows-x64.zip"
-    $downloaded = $false
-    for ($attempt = 1; $attempt -le 3; $attempt++) {
-        try {
-            Invoke-WebRequest -Uri $pgCronUrl -OutFile $pgCronZip -MaximumRedirection 5 -ErrorAction Stop
-            $downloaded = $true
-            break
-        }
-        catch {
-            if ($attempt -eq 3) {
-                throw "Failed to download required pg_cron package from $pgCronUrl after 3 attempts: $_"
-            }
-            Start-Sleep -Seconds (2 * $attempt)
-        }
-    }
-    if (-not $downloaded -or -not (Test-Path -LiteralPath $pgCronZip)) {
-        throw "Required pg_cron archive was not downloaded: $pgCronZip"
-    }
-
-    $actualSha256 = (Get-FileHash -LiteralPath $pgCronZip -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualSha256 -cne $expectedSha256) {
-        throw "SHA-256 mismatch for pg_cron PG$PostgreSqlMajor archive: expected $expectedSha256, got $actualSha256"
-    }
-
-    Expand-Archive -LiteralPath $pgCronZip -DestinationPath $pgCronExtractDir -Force
-
-    $pgCronDll = Get-ChildItem -Path $pgCronExtractDir -Filter "pg_cron.dll" -Recurse -File | Select-Object -First 1
-    if ($null -eq $pgCronDll) {
-        throw "Extracted pg_cron archive did not contain pg_cron.dll."
-    }
-    $targetDll = Join-Path $PgRoot "lib\pg_cron.dll"
-    if (-not (Test-Path -LiteralPath $targetDll)) {
-        Copy-Item -LiteralPath $pgCronDll.FullName -Destination $targetDll -Force
-        $installedDepFiles.Add($targetDll)
-    }
-
-    $pgCronShareFiles = @(Get-ChildItem -Path $pgCronExtractDir -Recurse -File | Where-Object {
-        $_.Name -eq "pg_cron.control" -or $_.Name -like "pg_cron--*.sql"
-    })
-    if ($pgCronShareFiles.Count -lt 2) {
-        throw "Extracted pg_cron archive did not contain pg_cron.control and SQL scripts."
-    }
-    $shareExtDir = Join-Path $PgRoot "share\extension"
-    foreach ($file in $pgCronShareFiles) {
-        $dest = Join-Path $shareExtDir $file.Name
-        if (-not (Test-Path -LiteralPath $dest)) {
-            Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
-            $installedDepFiles.Add($dest)
-        }
-    }
+    # Stage only the same-PG immutable pg_cron original fetched and validated by the workflow.
+    . (Join-Path $PSScriptRoot "../../../scripts/pgfr-cron-smoke.ps1")
+    Install-PgfrLockedCron -PgRoot $PgRoot -PostgreSqlMajor $PostgreSqlMajor -InstalledFiles $installedDepFiles
+    $shareExtDir = Join-Path $PgRoot "share/extension"
 
     # 2. Stage pgfr_record temporarily from the same commit-verified upstream checkout.
     $upstreamDir = Resolve-PinnedUpstreamDir -ExpectedSha $expectedCommit
@@ -177,14 +118,13 @@ try {
 
     $recordControlDest = Join-Path $shareExtDir "pgfr_record.control"
     $recordSqlDest = Join-Path $shareExtDir "pgfr_record--$sqlVersion.sql"
-    if (-not (Test-Path -LiteralPath $recordControlDest)) {
-        [IO.File]::WriteAllText($recordControlDest, $recordControlText, $utf8NoBom)
-        $installedDepFiles.Add($recordControlDest)
+    if ((Test-Path -LiteralPath $recordControlDest) -or (Test-Path -LiteralPath $recordSqlDest)) {
+        throw "Unexpected pre-existing pgfr_record dependency in disposable PG installation."
     }
-    if (-not (Test-Path -LiteralPath $recordSqlDest)) {
-        [IO.File]::WriteAllText($recordSqlDest, $sb.ToString().Replace("`r`n", "`n"), $utf8NoBom)
-        $installedDepFiles.Add($recordSqlDest)
-    }
+    [IO.File]::WriteAllText($recordControlDest, $recordControlText, $utf8NoBom)
+    $installedDepFiles.Add($recordControlDest)
+    [IO.File]::WriteAllText($recordSqlDest, $sb.ToString().Replace("`r`n", "`n"), $utf8NoBom)
+    $installedDepFiles.Add($recordSqlDest)
 
     & $initdb -D $dataDir -U postgres -A trust --encoding=UTF8 --no-locale
     if ($LASTEXITCODE -ne 0) {

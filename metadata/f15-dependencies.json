@@ -1,0 +1,51 @@
+{
+  "schema": "pgextwin.f15-dependencies/v1",
+  "targets": {
+    "pglogical": {
+      "upstreamCommit": "9a0e182745885ad0152ea387988c95a483396a81",
+      "version": "2.4.8",
+      "mainControl": "pglogical.control",
+      "upstreamReadmeRegularPath": "docs/README.md",
+      "neverCheckoutSubmodule": "pglogical_dump",
+      "compiler": "ClangCL and MSVC linker",
+      "packagingOriginNotices": {
+        "POSTGRESQL-COPYRIGHT": {
+          "url": "https://github.com/postgres/postgres/blob/REL_19_BETA1/COPYRIGHT",
+          "gitBlob": "0a397648dcd3c2177acc58bd7daecd11ad64be62",
+          "packagedSHA256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
+        },
+        "POSTGRESQL-GETOPT-LONG-NOTICE": {
+          "url": "https://github.com/postgres/postgres/blob/REL_19_BETA1/src/port/getopt_long.c",
+          "gitBlob": "20953db9db1e649e31bfd51810d9fdec18033d24",
+          "packagedSHA256": "20af6cad0b40c0bc8b333de17adb0dcaef729526eb6dab8bcd3161e93b4d8d2f"
+        }
+      },
+      "clientExecutable": {
+        "path": "bin/pglogical_create_subscriber.exe",
+        "disallowedImports": [
+          "postgres.exe",
+          "postgres.dll"
+        ]
+      }
+    },
+    "powa": {
+      "upstreamCommit": "1b30dc3a839eec10336f87f4251add7d80836f9b",
+      "version": "5.3.0",
+      "mainControl": "powa.control",
+      "requiredPgBundledExtensions": [
+        "plpgsql",
+        "pg_stat_statements",
+        "btree_gist"
+      ],
+      "externalBinaryDependencies": []
+    },
+    "pldebugger": {
+      "upstreamCommit": "03e01d79e2e96972f543a3209f75ee5aca66957e",
+      "version": "1.11",
+      "mainControl": "pldbgapi.control",
+      "upstreamSourceModified": false,
+      "standardSourceReference": "https://github.com/EnterpriseDB/pldebugger/tree/03e01d79e2e96972f543a3209f75ee5aca66957e",
+      "smoke": "isolated preload, CREATE EXTENSION pldbgapi, proxy metadata for current backend, drop; no debugger attach"
+    }
+  }
+}

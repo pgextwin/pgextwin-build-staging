@@ -65,7 +65,12 @@ param(
     [switch]$ValidateMetadata,
 
     [Parameter(Mandatory = $false)]
-    [string]$VersionOutputFile = ""
+    [string]$VersionOutputFile = "",
+
+    [Parameter(Mandatory = $false)]
+    [switch]$PrivatePgfrLockedDependency,
+
+    [switch]$PrivateF07LockedDependency
 )
 
 Set-StrictMode -Version Latest
@@ -165,8 +170,24 @@ $plan = Resolve-WindowsPackage $map $extension $UpstreamDir $build $licensesRoot
 Copy-PackageFiles $plan $env:PGROOT install
 
 if (-not $declaration["tests"]) { throw "Central packages require a declared smoke test." }
-# Smoke tests never receive build-toolchain extras.
-python $scriptFile $infraScripts "" (Join-Path $extension $declaration["tests"]["smokeTest"]) $extension `
+# No adapter toolchain extras, credentials or host environment are passed to smoke.
+# Narrow Private rehearsals opt into distinct validated noncredential fields.
+$smokeExtraEnvFile = ""
+if ($PrivatePgfrLockedDependency -and $PrivateF07LockedDependency) { throw "Never combine Private smoke bridges." }
+if ($PrivatePgfrLockedDependency) {
+    . (Join-Path $infraScripts "pgfr-context-bridge.ps1")
+    $smokeInputs = New-PgfrIsolatedSmokeInputs -ExtensionName $ExtensionName -PostgreSqlMajor $row.major `
+        -BuildMode $BuildMode -ReusableWorkflow $ReusableWorkflow -PackagingRepository $PackagingRepository
+    $smokeExtraEnvFile = Join-Path $work "pgfr-smoke-context.json"
+    $smokeInputs | ConvertTo-Json -Depth 3 -Compress | Set-Content -LiteralPath $smokeExtraEnvFile -Encoding utf8NoBOM
+}
+if ($PrivateF07LockedDependency) {
+    . (Join-Path $infraScripts "f07-timeseries-context.ps1")
+    $smokeInputs = New-F07TimeseriesInputs -ExtensionName $ExtensionName -PostgreSqlMajor $row.major -BuildMode $BuildMode -ReusableWorkflow $ReusableWorkflow -PackagingRepository $PackagingRepository
+    $smokeExtraEnvFile = Join-Path $work "f07-timeseries-context.json"
+    $smokeInputs | ConvertTo-Json -Depth 3 -Compress | Set-Content -LiteralPath $smokeExtraEnvFile -Encoding utf8NoBOM
+}
+python $scriptFile $infraScripts $smokeExtraEnvFile (Join-Path $extension $declaration["tests"]["smokeTest"]) $extension `
     -PgRoot $env:PGROOT -PgPort $env:PGPORT -PostgreSqlMajor $row.major
 if ($LASTEXITCODE -ne 0) { throw "Central smoke test failed." }
 
