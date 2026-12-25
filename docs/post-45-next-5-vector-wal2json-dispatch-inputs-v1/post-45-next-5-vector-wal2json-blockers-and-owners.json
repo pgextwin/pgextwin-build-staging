@@ -1,0 +1,199 @@
+{
+  "schema": "pgextwin.post-45-next-5-vector-wal2json-blockers-and-owners/v1",
+  "generatedAtUtc": "2026-12-25T22:19:24Z",
+  "verdict": "NO_GO_HOLD",
+  "readyCount": 0,
+  "targetSlotCount": 5,
+  "totalBlockers": 8,
+  "summaryByOwner": {
+    "claude_or_gemini_resolvable": {
+      "label": "Claude/Gemini単独解消可能",
+      "count": 0,
+      "blockerIds": []
+    },
+    "dot": {
+      "label": "dot",
+      "count": 2,
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-VECTOR-WAL2JSON",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-VECTOR-WAL2JSON-5"
+      ]
+    },
+    "agy": {
+      "label": "agy",
+      "count": 0,
+      "blockerIds": []
+    },
+    "manual_dispatch_muse": {
+      "label": "Muse手動dispatch",
+      "count": 4,
+      "blockerIds": [
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-VECTOR-WAL2JSON-5-SLOTS-DISPATCH"
+      ]
+    },
+    "owner": {
+      "label": "オーナー",
+      "count": 1,
+      "blockerIds": [
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-VECTOR-WAL2JSON-5"
+      ]
+    },
+    "upstream_external": {
+      "label": "上流外部",
+      "count": 1,
+      "blockerIds": [
+        "UPSTREAM-1-VECTOR-WAL2JSON-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  },
+  "blockers": [
+    {
+      "blockerId": "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-VECTOR-WAL2JSON",
+      "owner": "dot",
+      "ownerLabel": "dot",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "mode"
+      ],
+      "summary": "Extend scripts/final-private-prep/single-slot-final.py (filters plan['actions'] 45 priority slots only) to accept plan['otherSlots'] and define accepted diagnostic mode for vector|16..19, wal2json|15.",
+      "evidence": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 scripts/final-private-prep/single-slot-final.py filters plan['actions'] only and has zero references to plan['otherSlots']; rejects vector|16..19, wal2json|15."
+    },
+    {
+      "blockerId": "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-VECTOR-WAL2JSON-5",
+      "owner": "dot",
+      "ownerLabel": "dot",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "private_input_envelope"
+      ],
+      "summary": "Connect same-Run or authorized local private intake route for vector|16..19 (github.com/pgvector/pgvector 1.0.0 / v1.0.0 (commit 5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc)) and wal2json|15 (github.com/eulerto/wal2json 2.7 / wal2json_2_7 (commit 1fd8720d0145fba505822727c30cf0c5cc96f66f)) in single-slot-final.py.",
+      "evidence": "single-slot-final.py restricts same_run to fixed priority/bridge slots and q3c BUILD_COMPARE only."
+    },
+    {
+      "blockerId": "MUSE-1-ALLOW-PINNED-GET",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "allow_pinned_get"
+      ],
+      "summary": "Determine and supply allow_pinned_get ('true'/'false') at manual workflow_dispatch time for each of vector|16..19, wal2json|15.",
+      "evidence": "Runtime operator policy input; cannot be fabricated offline."
+    },
+    {
+      "blockerId": "MUSE-2-SDK-PREFLIGHT",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "sdk_preflight"
+      ],
+      "summary": "Determine and supply sdk_preflight ('true'/'false') at manual workflow_dispatch time for PG15/16/17/18/19 SDK checks.",
+      "evidence": "Runtime operator policy input; cannot be fabricated offline."
+    },
+    {
+      "blockerId": "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "private_input_envelope"
+      ],
+      "summary": "Supply private_input_envelope containing authorized host/SDK/source receipts at manual dispatch time once dot intake route is enabled.",
+      "evidence": "Contains private runtime transport/receipt material; must remain null in public staging pack."
+    },
+    {
+      "blockerId": "MUSE-4-EXECUTE-VECTOR-WAL2JSON-5-SLOTS-DISPATCH",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "dynamicReceipts"
+      ],
+      "summary": "Execute manual single-slot workflow_dispatch sequentially for vector|16..19, wal2json|15 after dot intake wiring is ready, and capture 4-hash actual final package and receipt readbacks.",
+      "evidence": "workflow_dispatch execution is prohibited in this pack; actual receipts remain null until executed."
+    },
+    {
+      "blockerId": "OWNER-1-FINAL-ADMISSION-SIGNOFF-VECTOR-WAL2JSON-5",
+      "owner": "owner",
+      "ownerLabel": "オーナー",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "actual_approval_sha256"
+      ],
+      "summary": "Issue genuine per-frame owner approval and formal binding signoff for vector|16..19, wal2json|15 after actual final build and readback verification.",
+      "evidence": "formalBindingCount=0 across all 5 slots; formal admission requires explicit owner GO."
+    },
+    {
+      "blockerId": "UPSTREAM-1-VECTOR-WAL2JSON-SOURCE-AND-SDK-AVAILABILITY",
+      "owner": "upstream_external",
+      "ownerLabel": "上流外部",
+      "severity": "DEPENDENCY",
+      "affectedSlots": [
+        "vector|16",
+        "vector|17",
+        "vector|18",
+        "vector|19",
+        "wal2json|15"
+      ],
+      "affectedFields": [
+        "allow_pinned_get",
+        "actual_sdk_bound_sha256"
+      ],
+      "summary": "Upstream vector|16..19 (github.com/pgvector/pgvector 1.0.0 / v1.0.0 (commit 5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc)) and wal2json|15 (github.com/eulerto/wal2json 2.7 / wal2json_2_7 (commit 1fd8720d0145fba505822727c30cf0c5cc96f66f)), and EDB PostgreSQL 15.20/16.16/17.12/18.7/19.0 Windows x64 SDK archives must remain reachable and hash-consistent if pinned GET is used.",
+      "evidence": "External upstream dependency outside repository control."
+    }
+  ]
+}
