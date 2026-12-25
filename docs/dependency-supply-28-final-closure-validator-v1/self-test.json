@@ -1,0 +1,49 @@
+{
+  "schema": "pgextwin.dependency_supply_28_selftest.v1",
+  "executedAtUtc": "2026-12-25T12:14:49Z",
+  "passed": true,
+  "passedCount": 8,
+  "totalCount": 8,
+  "checks": [
+    {
+      "id": "normal_hold_and_complete_counts",
+      "passed": true,
+      "detail": "counts={'targetEdges': 3, 'evaluatedEdges': 3, 'finalClosureComplete': 1, 'staticClosureValidActualHold': 2, 'staticOrGraphDeficient': 0, 'byUnit': {'CENTRAL_PROVIDER_DEPENDENCY_EDGE': 2, 'SELECTED_SDK_MEMBER_DEPENDENCY_EDGE': 1}, 'byPgMajor': {'15': 2, '16': 1}, 'holdEdgesByCategory': {'owner-decision': 2, 'data-missing': 2, 'implementation-missing': 0, 'live-check': 2}, 'missingActualFields': {'actual.consumerActualRuntimeMemberBeforeAfter': 1, 'actual.consumerFinalInnerSha256': 1, 'actual.consumerRuntimeBeforeAfter': 1, 'actual.formalBindingCount==0': 2, 'actual.hostActualWholeSdkReceipt': 1, 'actual.providerFinalInnerSha256': 1, 'actual.providerFinalInstallMap': 1, 'actual.trueActualProducerAndRuntimeApproval': 1, 'actual.trueActualRuntimeApproval': 1}}"
+    },
+    {
+      "id": "normal_dag_acyclic",
+      "passed": true,
+      "detail": "dagAcyclic=True"
+    },
+    {
+      "id": "normal_hold_categories_populated",
+      "passed": true,
+      "detail": "cats={'owner-decision': 2, 'data-missing': 2, 'implementation-missing': 0, 'live-check': 2}"
+    },
+    {
+      "id": "fault_detects_cycle",
+      "passed": true,
+      "detail": "cycle=['a|15', 'b|15']"
+    },
+    {
+      "id": "fault_detects_duplicate_edge_key",
+      "passed": true,
+      "detail": "dups=['b|15<-provider:a|15']"
+    },
+    {
+      "id": "fault_detects_corrupted_sha_cross_pg_and_false_acceptance",
+      "passed": true,
+      "detail": "def=['provider_pg_major_mismatch:y|16!=15', 'invalid_priorProviderActualOriginal', 'failed_or_missing_crosscheck:3', 'invalid_actual_field:trueActualProducerAndRuntimeApproval_not_hex64', 'invalid_actual_field:formalBindingCount_invalid:-1', 'ACTUAL_STATE_CONTRADICTION:state=ACTUAL_COMPLETE_with_missing_actual']"
+    },
+    {
+      "id": "fault_overall_fails",
+      "passed": true,
+      "detail": "FAIL_STATIC_OR_GRAPH_DEFICIENCY"
+    },
+    {
+      "id": "read_only_immutability",
+      "passed": true,
+      "detail": "immutability=True"
+    }
+  ]
+}
