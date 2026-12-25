@@ -2,6 +2,7 @@
 """Check a delivered exact source archive locally. No download/extraction/execution."""
 import argparse
 import hashlib
+import io
 import json
 import pathlib
 import re
@@ -63,9 +64,16 @@ def check_original(path, kind, pg_version=""):
         need(archive["bytes"] == s.st_size and archive["sha256"] == expected,
              "ORIGINAL_SHA256_OR_SIZE")
         f.seek(0)
+        # Keep the pre-hash before parsing; verify the exact bounded compressed
+        # bytes that the member observer will consume, not merely two separate
+        # observations bracketing a mutable file. The already verified archive
+        # size bounds this read. No extraction or temporary archive is written.
+        raw = f.read(archive["bytes"] + 1)
+        observed = {"bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+        need(observed == archive, "ORIGINAL_CHANGED_DURING_CHECK")
         seen = set()
         evidence = {}
-        with tarfile.open(fileobj=f, mode=mode) as tar:
+        with tarfile.open(fileobj=io.BytesIO(raw), mode=mode) as tar:
             for member in tar:
                 n = member.name.rstrip("/") if member.isdir() else member.name
                 parts = n.split("/")
