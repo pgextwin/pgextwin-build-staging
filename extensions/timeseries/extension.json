@@ -99,7 +99,9 @@
       "",
       "This is an unofficial pgextwin Windows package built from the official ChuckHend/pg_timeseries source.",
       "timeseries is a pure SQL/PLpgSQL extension and does not require a native DLL.",
-      "Runtime dependencies: requires pg_cron (with shared_preload_libraries = 'pg_cron') and pg_partman (install the matching pgextwin pg_cron and pg_partman packages first, run CREATE EXTENSION pg_partman; CREATE EXTENSION pg_cron; and then CREATE EXTENSION timeseries;)."
+      "Runtime dependencies: requires pg_cron (with shared_preload_libraries = 'pg_cron') and pg_partman (install the matching pgextwin pg_cron and pg_partman packages first, run CREATE EXTENSION pg_partman; CREATE EXTENSION pg_cron; and then CREATE EXTENSION timeseries;).",
+      "Unsupported optional features (Policy A): make_view_incremental() on partitioned tables is not supported (upstream pg_timeseries requires the ChuckHend/pg_ivm fork, whereas pgextwin packages upstream sraoss/pg_ivm which rejects partitioned tables on IMMVs).",
+      "Unsupported optional features (Policy A): compression policies (set_ts_compression_policy() / apply_compression_policy()) are not supported because citus and citus_columnar are not packaged in pgextwin."
     ]
   },
   "tests": {
