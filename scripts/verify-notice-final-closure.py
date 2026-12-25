@@ -167,8 +167,13 @@ def verify_checksum_and_spdx(sha_raw, sbom_raw, zip_hash, zip_name, ext, pg, man
         pkginfo=parse_json_bytes(members["PACKAGE-INFO.json"])
         upstream={**manifest["upstream"],**manifest["upstream"].get("perPostgresql",{}).get(str(pg),{})}
         expected_version=str(upstream["version"])
-        require(pkginfo["package"]["name"]==ext and type(pkginfo["postgresql"]["major"]) is int
-                and pkginfo["postgresql"]["major"]==pg and str(pkginfo["upstream"]["version"])==expected_version
+        # Existing package-info.schema.json requires this Windows x64 target
+        # and a string upstream version. Equal notices/checksum cannot turn
+        # a different target or a noncanonical version into this package slot.
+        require(pkginfo["package"]["name"]==ext and pkginfo["package"]["platform"]=="windows"
+                and pkginfo["package"]["architecture"]=="x64"
+                and type(pkginfo["postgresql"]["major"]) is int and pkginfo["postgresql"]["major"]==pg
+                and type(pkginfo["upstream"]["version"]) is str and pkginfo["upstream"]["version"]==expected_version
                 and pkginfo["upstream"]["commit"]==upstream["commit"],
                 "PACKAGE_INFO_SLOT_VERSION_MISMATCH")
         require(doc["spdxVersion"]=="SPDX-2.3" and doc["dataLicense"]=="CC0-1.0"
@@ -194,6 +199,17 @@ def verify_checksum_and_spdx(sha_raw, sbom_raw, zip_hash, zip_name, ext, pg, man
                 and isinstance(p["SPDXID"],str) and p["SPDXID"].startswith("SPDXRef-")
                 and str(p["versionInfo"])==expected_version and p["supplier"]=="Organization: pgextwin",
                 "SPDX_ROOT_SLOT_VERSION_IDENTITY")
+        # DESCRIBES resolves a document element ID, not just the selected
+        # package's name. No second declaration may reuse the final ZIP root
+        # ID, including an unrelated package, file, snippet, or the document.
+        root_id=p["SPDXID"]
+        declared=doc["packages"][:]
+        for field in ("files","snippets"):
+            elements=doc.get(field,[])
+            require(isinstance(elements,list),"SPDX_COLLECTION_TYPES")
+            declared.extend(elements)
+        require(root_id!=doc["SPDXID"] and sum(isinstance(e,dict) and e.get("SPDXID")==root_id
+                for e in declared)==1,"SPDX_ROOT_ID_NOT_UNIQUE")
         require(m.group(2) is None or m.group(2) in (zip_name,name+".zip"),"CHECKSUM_FILENAME_MISMATCH")
         checks=[x.get("checksumValue") for x in p["checksums"] if isinstance(x,dict) and x.get("algorithm")=="SHA256"]
         require(len(checks)==1 and isinstance(checks[0],str) and SHA.fullmatch(checks[0])
@@ -803,7 +819,7 @@ def run_self_test() -> dict[str, Any]:
         ref=[{"slot":"demo|18","zip":{"outer":desc_bytes(original)},"actualZipAudit":{"unchangedSupplementedFromRepo":{}},
               "closureProof":{"referenceFullNoticeSliceWithRepoSupplementDescriptor":{"slice":desc_bytes(
                 make_deterministic_zip({"LICENSE":license,"OPTIONAL":optional,"NOTICE":delta})),"memberCount":3}}}]
-        info={"package":{"name":"demo"},"postgresql":{"major":18},"upstream":{"version":"1.0","commit":"a"*40}}
+        info={"package":{"name":"demo","platform":"windows","architecture":"x64"},"postgresql":{"major":18},"upstream":{"version":"1.0","commit":"a"*40}}
         good={"lib/demo.dll":b"fixture","LICENSE":license,"OPTIONAL":optional,"NOTICE":delta,"PACKAGE-INFO.json":json.dumps(info).encode()}
         def install(entries,sha_text=None,spdx=None):
             raw=make_deterministic_zip(entries);(zips/name).write_bytes(raw);digest=sha256_bytes(raw)
