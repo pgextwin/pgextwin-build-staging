@@ -336,15 +336,7 @@ try {
     }
     $cacheFacts=@{}
     foreach ($key in @('CMAKE_C_COMPILER','CMAKE_MAKE_PROGRAM')) {
-        $hit=[regex]::Match($curlCache,('(?m)^'+$key+':(?:FILEPATH|STRING)=(.+?)\r?
-}
-finally {
-    if (Test-Path -LiteralPath $curlWorkDir) {
-        try { Remove-Item -LiteralPath $curlWorkDir -Recurse -Force }
-        catch { throw 'HTTP_OWNED_CURL_WORK_CLEANUP_FAILED' }
-    }
-}
-))
+        $hit=[regex]::Match($curlCache,('(?m)^'+$key+':(?:FILEPATH|STRING)=(.+?)\r?$'))
         if (-not $hit.Success) { throw 'HTTP_CMAKE_TOOL_OBSERVATION_REQUIRED' }
         $cacheFacts[$key]=Get-HttpBuildFileFact $hit.Groups[1].Value
     }
@@ -366,6 +358,6 @@ finally {
 finally {
     if (Test-Path -LiteralPath $curlWorkDir) {
         try { Remove-Item -LiteralPath $curlWorkDir -Recurse -Force }
-        catch { Write-Warning "Failed to clean up temporary curl directory: $_" }
+        catch { throw 'HTTP_OWNED_CURL_WORK_CLEANUP_FAILED' }
     }
 }
