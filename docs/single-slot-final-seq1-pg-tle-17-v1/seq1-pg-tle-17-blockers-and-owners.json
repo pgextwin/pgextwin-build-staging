@@ -1,0 +1,56 @@
+{
+  "schema": "pgextwin.single-slot-final-seq1-blockers-and-owners/v1",
+  "slot": "pg_tle|17",
+  "seq": 1,
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatch": false,
+  "counts": {
+    "totalBlockingOrUndeterminedItems": 5,
+    "dotOwnedBlockers": 3,
+    "museOwnedDispatchTimeInputs": 2
+  },
+  "dotOwnedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe failure (Run 51808556068)",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "evidence": "pgport-live-observe Run 51808556068 completed/failure; single-slot-final.py:169-173 enforces non-rehearsal live PGPORT isolation.",
+      "resolutionRequired": "Fix PGPORT guard workflow/driver on dot lane and confirm live-observe pass."
+    },
+    {
+      "id": "DOT-2",
+      "item": "Missing metadata/final-private-prep/effective-recipes.json & runtime recipe binding",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "evidence": "In PR #680 (3662a4af803b123688d6f912ff0ecb05a8547584), scripts/final-private-prep/single-slot-final.py:177 reads metadata/final-private-prep/effective-recipes.json, which does not exist in PR #680; only effective-recipes-delivery-index.json exists (with actual_final_runtime_recipe_sha256: null, runtime_input_state: HOLD_ACTUAL_INPUTS_AND_EXECUTION).",
+      "resolutionRequired": "Reconcile effective-recipes.json vs effective-recipes-delivery-index.json and materialize final effective_recipe_sha256 on candidate/final-296-v1."
+    },
+    {
+      "id": "DOT-3",
+      "item": "Final candidate/final-296-v1 HEAD (expected_commit) & FINAL_TEN_ADAPTER_PORT",
+      "owner": "dot",
+      "status": "UNDETERMINED",
+      "evidence": "slot-plan.json lists additional_holds: [WINFLEX_LOCAL_INTAKE_PG_TLE, FINAL_TEN_ADAPTER_PORT] and final_candidate_commit: null; PR #680 HEAD 3662a4af803b123688d6f912ff0ecb05a8547584 will advance after DOT-1 and DOT-2 fixes.",
+      "resolutionRequired": "Finalize candidate/final-296-v1 commit SHA (40 lowercase hex) and sync to pgextwin/private-prep refs/heads/candidate/final-296-v1."
+    }
+  ],
+  "museOwnedDispatchTimeInputs": [
+    {
+      "id": "MUSE-1",
+      "item": "allow_pinned_get (boolean)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "evidence": ".github/workflows/single-slot-final.yml requires boolean allow_pinned_get (default: false).",
+      "resolutionRequired": "Muse sets false or true at authorized manual dispatch time."
+    },
+    {
+      "id": "MUSE-2",
+      "item": "sdk_preflight (fresh one-slot approval/SDK capsule)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "evidence": ".github/workflows/single-slot-final.yml requires sdk_preflight string; host-intake-9 Run 51808551945 (9/9 success) verified sdk:17 and winflex on private-prep, but private receipt JSONs are not copied to public staging.",
+      "resolutionRequired": "Muse supplies fresh one-slot approval/SDK capsule referencing private-prep receipts at manual dispatch time."
+    }
+  ]
+}
