@@ -1,0 +1,244 @@
+{
+  "schema": "pgextwin.cross_review_671_hardening_v8.v1",
+  "executedAtUtc": "2026-12-25T14:28:15Z",
+  "targetPR": {
+    "number": 671,
+    "branch": "rehearsal/cross-review-669-hardening-v7",
+    "headRefOid": "20052e756ae4c306e2572c1756c62d9002798ef4"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v7CorrectlyRejected": 4,
+    "v7FalseAcceptanceReproduced": 8,
+    "v8StrictlyRejected": 12,
+    "v8FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_pr631_audit_and_nonblocker_integrity": {
+      "tried": 2,
+      "v7Rejected": 0,
+      "v7FalseAcceptance": 2,
+      "v8Rejected": 2,
+      "v8Remaining": 0
+    },
+    "CAT-2_matrix_and_packet_evidence_integrity": {
+      "tried": 2,
+      "v7Rejected": 0,
+      "v7FalseAcceptance": 2,
+      "v8Rejected": 2,
+      "v8Remaining": 0
+    },
+    "CAT-3_cross_review_v1_and_packet_subfields": {
+      "tried": 2,
+      "v7Rejected": 0,
+      "v7FalseAcceptance": 2,
+      "v8Rejected": 2,
+      "v8Remaining": 0
+    },
+    "CAT-4_unicode_confusables_matrix_false_go_and_json_constants": {
+      "tried": 2,
+      "v7Rejected": 0,
+      "v7FalseAcceptance": 2,
+      "v8Rejected": 2,
+      "v8Remaining": 0
+    },
+    "CAT-5_round6_control_guards": {
+      "tried": 4,
+      "v7Rejected": 4,
+      "v7FalseAcceptance": 0,
+      "v8Rejected": 4,
+      "v8Remaining": 0
+    }
+  },
+  "v8SelfTest": {
+    "passed": true,
+    "passedCount": 72,
+    "totalCount": 72
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2",
+    "formalIntegrationAllowed": false,
+    "deficiencies": [],
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 14
+  },
+  "mutations": [
+    {
+      "id": "R7-M01",
+      "category": "CAT-1_pr631_audit_and_nonblocker_integrity",
+      "description": "Forge pr631_summary auditedPRs (MERGED/non-draft/duplicate PR) and set nonBlocker blocksFormalIntegration=True",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr631:nonBlocker_blocksFormalIntegration_not_false[0]",
+        "pr631:auditedPR_entry_invalid[0]"
+      ]
+    },
+    {
+      "id": "R7-M02",
+      "category": "CAT-1_pr631_audit_and_nonblocker_integrity",
+      "description": "Desync pr631_deduplicated_holds rawSignalCount sum from rawHoldSignalCount and wipe sourcePRs",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr631:trueBlocker_sourcePRs_invalid[0]",
+        "pr631:rawSignalCount_sum_mismatch:obs=1038,expected=41"
+      ]
+    },
+    {
+      "id": "R7-M03",
+      "category": "CAT-2_matrix_and_packet_evidence_integrity",
+      "description": "Wipe coveredByPRs and evidenceSummary on pr646_matrix & pr650_matrix blockers",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr646_matrix:coveredByPRs_invalid:HOLD-OWN-01",
+        "pr646_matrix:evidenceSummary_empty:HOLD-OWN-01",
+        "pr650_matrix:coveredByPRs_invalid:HOLD-OWN-01",
+        "pr650_matrix:evidenceSummary_empty:HOLD-OWN-01"
+      ]
+    },
+    {
+      "id": "R7-M04",
+      "category": "CAT-2_matrix_and_packet_evidence_integrity",
+      "description": "Inject traversal in plainLanguageExplanation.evidenceRefs, empty deferralConsequences.evidenceRefs, and unbacked option evidenceRef",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr652_packet:option_evidenceRef_unbacked:A:(99999, 'docs/unbacked.json')",
+        "pr652_packet:plainLanguageExplanation_evidenceRefs_invalid",
+        "pr652_packet:deferralConsequences_evidenceRefs_invalid"
+      ]
+    },
+    {
+      "id": "R7-M05",
+      "category": "CAT-3_cross_review_v1_and_packet_subfields",
+      "description": "Contradict pr657_cross_review v1Deficiencies vs v1Rejected/v1FalseAcceptance and blank mutation description",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr657_cross_review:mutation_v1_fa_has_deficiencies:M01_matrix_closable_true"
+      ]
+    },
+    {
+      "id": "R7-M06",
+      "category": "CAT-3_cross_review_v1_and_packet_subfields",
+      "description": "Wipe required explanatory subfields in plainLanguageExplanation and deferralConsequences",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr652_packet:plainLanguageExplanation_invalid",
+        "pr652_packet:deferralConsequences_invalid"
+      ]
+    },
+    {
+      "id": "R7-M07",
+      "category": "CAT-4_unicode_confusables_matrix_false_go_and_json_constants",
+      "description": "Evade false-GO guard with soft-hyphen + Cyrillic homoglyphs in packet and inject false-GO text in pr650_matrix evidenceSummary",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary",
+        "pr650_matrix:false_go_text_detected:blockers[0].evidenceSummary"
+      ]
+    },
+    {
+      "id": "R7-M08",
+      "category": "CAT-4_unicode_confusables_matrix_false_go_and_json_constants",
+      "description": "Reload JSON containing non-standard NaN constant and inject rogue top-level goOverride key into pr652_packet",
+      "v7Rejected": false,
+      "v7FalseAcceptance": true,
+      "v7Deficiencies": [],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "reload_rejected:nonstandard_json_constant:NaN"
+      ]
+    },
+    {
+      "id": "R7-M09",
+      "category": "CAT-5_round6_control_guards",
+      "description": "Control: path traversal in sourceReferences (R6-M01)",
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr652_packet:sourceReference_invalid[0]"
+      ],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr652_packet:sourceReference_invalid[0]",
+        "pr652_packet:option_evidenceRef_unbacked:B:(631, 'docs/formal-prehold-aggregation-v1/summary.json')",
+        "pr652_packet:option_evidenceRef_unbacked:C:(631, 'docs/formal-prehold-aggregation-v1/summary.json')",
+        "pr652_packet:deferralConsequences_evidenceRefs_invalid"
+      ]
+    },
+    {
+      "id": "R7-M10",
+      "category": "CAT-5_round6_control_guards",
+      "description": "Control: duplicate JSON key on reload (R6-M03)",
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "reload_rejected:duplicate_json_key:formalIntegrationAllowed"
+      ],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "reload_rejected:duplicate_json_key:formalIntegrationAllowed"
+      ]
+    },
+    {
+      "id": "R7-M11",
+      "category": "CAT-5_round6_control_guards",
+      "description": "Control: fullwidth Unicode false-GO evasion (R6-M07)",
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ]
+    },
+    {
+      "id": "R7-M12",
+      "category": "CAT-5_round6_control_guards",
+      "description": "Control: duplicate PR ID in pr653_summary referencedPRs (R6-M08)",
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr653_summary:packetAudit_referencedPRs_duplicate_pr_ids:[615, 630, 631, 646, 650, 650]"
+      ],
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr653_summary:packetAudit_referencedPRs_duplicate_pr_ids:[615, 630, 631, 646, 650, 650]"
+      ]
+    }
+  ]
+}
