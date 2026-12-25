@@ -78,9 +78,24 @@ def join(helper,manifest,controls,date,upstream,generated,checkpoint,context,fra
     # generated = actual separately retained compiler input files. NEVER unpack
     # them from raw_source to substitute for the measured compiler input bytes.
     compare_compiler_inputs(checkpoint,generated,upstream,context,frame_sha,lock_sha)
-    helper["verify_nested"](raw_source,manifest,controls,date,upstream,generated)
     outer=helper["unzip"](raw_package,64*1024**2)
+    expected_install={"lib/q3c.dll","share/extension/q3c.control"}
+    expected_install.update("share/extension/"+p.removeprefix("scripts/") for p in upstream
+                            if p.startswith("scripts/q3c--") and p.endswith(".sql"))
+    # Count the Windows install targets irrespective of path casing. A ZIP-only
+    # source/NOTICE member is not installed. Do not admit undeclared files under
+    # lib/ or share/extension/ merely because the required files also exist.
+    def is_install(p):
+        parts=p.casefold().split("/")
+        return parts[0]=="lib" or parts[:2]==["share","extension"]
+    need(len(expected_install)==22 and {p for p in outer if is_install(p)}==expected_install,
+         "FINAL_EXACT_INSTALL_ROSTER")
+    need(outer.get("UPSTREAM-README.md")==upstream["README.md"],"FINAL_UPSTREAM_README_IDENTITY")
+    info=json.loads(outer["PACKAGE-INFO.json"])
+    pg=info["postgresql"]["major"]
+    need(type(pg) is int and context["slotKey"]==f"q3c|{pg}","FINAL_PACKAGE_SLOT_MISMATCH")
     need(outer.get("lib/q3c.dll")==actual_dll==installed_dll,"FINAL_DLL_BUILD_INSTALL_BYTE_JOIN")
+    helper["verify_nested"](raw_source,manifest,controls,date,upstream,generated)
     check=helper["inspect_final"](raw_package,raw_source,manifest,controls,date,upstream,generated)
     return {"status":"Q3C_SOURCE_AND_DLL_BYTE_JOIN_ONLY_NOT_FORMAL",
             "fixedSqlCount":check["sqlCount"],"source":facts(raw_source),"finalPackage":facts(raw_package),
