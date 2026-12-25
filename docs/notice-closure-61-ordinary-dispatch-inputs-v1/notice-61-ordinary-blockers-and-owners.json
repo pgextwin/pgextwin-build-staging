@@ -1,0 +1,1668 @@
+{
+  "schema": "pgextwin.notice-closure-61-ordinary-blockers-and-owners/v1",
+  "targetDescription": "NOTICE 83 minus priority-45 overlap 22 = 61 ordinary slots",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 61,
+  "resolvedPrerequisites": [
+    {
+      "id": "CANDIDATE-LIVE-HEAD-MEASURED",
+      "item": "Live private-prep candidate/final-296-v1 HEAD measured verbatim",
+      "owner": "verified_read_only",
+      "status": "MEASURED",
+      "evidence": "gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> b077e034baf068a7fc38c6bfa15969d4bf9cb8a6."
+    },
+    {
+      "id": "HOST-INTAKE-9-AND-PGPORT",
+      "item": "host-intake-9 (sdk:15..19) & PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "host-intake-9 Run 51808551945 (9/9 success, artifact 17857825772) covers sdk:15..19; PGPORT Run 51810712634 (artifact 17858506165) completed/success."
+    },
+    {
+      "id": "SPDX-PUBLIC-PROVENANCE-13-EXTS",
+      "item": "Verified public SPDX & upstream provenance for all 13 ordinary NOTICE extensions",
+      "owner": "staging_pr684",
+      "status": "VERIFIED_STATIC_IN_PR684",
+      "evidence": "PR #684 verified single public SPDX for all 13 ordinary NOTICE extensions (pg_hint_plan is the only non-single-SPDX extension and is inside priority 45, not in the ordinary 61)."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "dot": [
+      {
+        "id": "DOT-WF-MODE-UNSUPPORTED",
+        "item": "Missing unsigned build-only (no re-diagnosis) mode in single-slot-final.yml & single-slot-final.py",
+        "status": "BLOCKED",
+        "missingInputName": "mode",
+        "appliesTo": "all 61 ordinary NOTICE slots",
+        "evidence": "On live private-prep HEAD b077e034baf068a7fc38c6bfa15969d4bf9cb8a6, .github/workflows/single-slot-final.yml limits mode choice strictly to [build_compare, runtime_witness] and scripts/final-private-prep/single-slot-final.py:281 enforces args.mode in ('build_compare','runtime_witness'). No unsigned build-only without re-diagnosis mode exists (build-extension.yml has workflow_dispatch=False)."
+      },
+      {
+        "id": "DOT-WF-SLOT-45-ONLY",
+        "item": "single-slot-final.py restricts slot lookup strictly to PR #592 actions (priority 45) and rejects otherSlots (61 ordinary NOTICE slots)",
+        "status": "BLOCKED",
+        "missingInputName": "slot (route support for PR #592 otherSlots) & private_input_envelope (route support beyond Seq1/Q3C)",
+        "appliesTo": "all 61 ordinary NOTICE slots",
+        "evidence": "On live private-prep HEAD b077e034baf068a7fc38c6bfa15969d4bf9cb8a6, single-slot-final.yml describes slot as 'One extension|major key from the reviewed 45-row order' and scripts/final-private-prep/single-slot-final.py:272 filters only plan['actions'] (45 rows), so all 61 ordinary NOTICE slots (which reside in plan['otherSlots']) are rejected fail-closed."
+      },
+      {
+        "id": "DOT-PR684-EXTENSIONS-MERGE",
+        "item": "Merge NOTICE/SPDX delta provenance and extension.json metadata for the 13 ordinary NOTICE extensions",
+        "status": "BLOCKED",
+        "appliesTo": "all 61 ordinary NOTICE slots",
+        "evidence": "Per PR #684 (HEAD cd56ef16d7fba4fd39fbf664ac939120bcbd9979) and PR #687 (HEAD 4c8ea5d32585991c442224ccaa29f82f231dbf3f), dot-owned extensions/ metadata merge and final sidecar/SPDX emission during unsigned build-only runs are required for PR #617 final-closure verification."
+      }
+    ],
+    "Muse": [
+      {
+        "id": "MUSE-1",
+        "item": "allow_pinned_get (boolean) per-Run authorization decision",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 61 ordinary NOTICE slots",
+        "evidence": "Muse turn item; never fabricated before dispatch."
+      },
+      {
+        "id": "MUSE-2",
+        "item": "sdk_preflight capsule & genuine per-slot approval issuance",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 61 ordinary NOTICE slots",
+        "evidence": "Muse turn item; requires fresh per-slot approval bound to actual HEAD and matching SDK SHA."
+      },
+      {
+        "id": "MUSE-3",
+        "item": "private_input_envelope assembly from private artifacts at dispatch time",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 61 ordinary NOTICE slots",
+        "evidence": "Muse turn item (contingent on dot extending workflow & script to accept ordinary 61 slots in unsigned build-only mode)."
+      }
+    ]
+  },
+  "perSlotSummary": [
+    {
+      "ordinaryNoticeIndex": 1,
+      "slot": "h3|15",
+      "extension": "h3",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 2,
+      "slot": "h3|16",
+      "extension": "h3",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 3,
+      "slot": "h3|17",
+      "extension": "h3",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 4,
+      "slot": "h3|18",
+      "extension": "h3",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 5,
+      "slot": "h3|19",
+      "extension": "h3",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 6,
+      "slot": "hypopg|15",
+      "extension": "hypopg",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 7,
+      "slot": "hypopg|16",
+      "extension": "hypopg",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 8,
+      "slot": "hypopg|17",
+      "extension": "hypopg",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 9,
+      "slot": "hypopg|18",
+      "extension": "hypopg",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 10,
+      "slot": "hypopg|19",
+      "extension": "hypopg",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 11,
+      "slot": "odbc_fdw|15",
+      "extension": "odbc_fdw",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 12,
+      "slot": "odbc_fdw|16",
+      "extension": "odbc_fdw",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 13,
+      "slot": "odbc_fdw|17",
+      "extension": "odbc_fdw",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 14,
+      "slot": "odbc_fdw|18",
+      "extension": "odbc_fdw",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 15,
+      "slot": "odbc_fdw|19",
+      "extension": "odbc_fdw",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 16,
+      "slot": "orafce|15",
+      "extension": "orafce",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 17,
+      "slot": "orafce|16",
+      "extension": "orafce",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 18,
+      "slot": "orafce|17",
+      "extension": "orafce",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 19,
+      "slot": "orafce|18",
+      "extension": "orafce",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 20,
+      "slot": "orafce|19",
+      "extension": "orafce",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 21,
+      "slot": "pg_cron|19",
+      "extension": "pg_cron",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 22,
+      "slot": "pg_show_plans|15",
+      "extension": "pg_show_plans",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 23,
+      "slot": "pg_show_plans|16",
+      "extension": "pg_show_plans",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 24,
+      "slot": "pg_show_plans|17",
+      "extension": "pg_show_plans",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 25,
+      "slot": "pg_show_plans|18",
+      "extension": "pg_show_plans",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 26,
+      "slot": "pg_show_plans|19",
+      "extension": "pg_show_plans",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 27,
+      "slot": "pg_squeeze|15",
+      "extension": "pg_squeeze",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 28,
+      "slot": "pg_squeeze|16",
+      "extension": "pg_squeeze",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 29,
+      "slot": "pg_squeeze|17",
+      "extension": "pg_squeeze",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 30,
+      "slot": "pg_squeeze|18",
+      "extension": "pg_squeeze",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 31,
+      "slot": "pg_squeeze|19",
+      "extension": "pg_squeeze",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 32,
+      "slot": "pg_stat_monitor|15",
+      "extension": "pg_stat_monitor",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 33,
+      "slot": "pg_stat_monitor|16",
+      "extension": "pg_stat_monitor",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 34,
+      "slot": "pg_stat_monitor|17",
+      "extension": "pg_stat_monitor",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 35,
+      "slot": "pg_stat_monitor|18",
+      "extension": "pg_stat_monitor",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 36,
+      "slot": "pg_stat_monitor|19",
+      "extension": "pg_stat_monitor",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 37,
+      "slot": "pglogical|15",
+      "extension": "pglogical",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 38,
+      "slot": "pglogical|16",
+      "extension": "pglogical",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 39,
+      "slot": "pglogical|17",
+      "extension": "pglogical",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 40,
+      "slot": "pglogical|18",
+      "extension": "pglogical",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 41,
+      "slot": "pglogical|19",
+      "extension": "pglogical",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 42,
+      "slot": "pgmq|15",
+      "extension": "pgmq",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 43,
+      "slot": "pgmq|16",
+      "extension": "pgmq",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 44,
+      "slot": "pgmq|17",
+      "extension": "pgmq",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 45,
+      "slot": "pgmq|18",
+      "extension": "pgmq",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 46,
+      "slot": "pgmq|19",
+      "extension": "pgmq",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 47,
+      "slot": "pgq|15",
+      "extension": "pgq",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 48,
+      "slot": "pgq|16",
+      "extension": "pgq",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 49,
+      "slot": "pgq|17",
+      "extension": "pgq",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 50,
+      "slot": "pgq|18",
+      "extension": "pgq",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 51,
+      "slot": "pgq|19",
+      "extension": "pgq",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 52,
+      "slot": "pldebugger|15",
+      "extension": "pldebugger",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 53,
+      "slot": "pldebugger|16",
+      "extension": "pldebugger",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 54,
+      "slot": "pldebugger|17",
+      "extension": "pldebugger",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 55,
+      "slot": "pldebugger|18",
+      "extension": "pldebugger",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 56,
+      "slot": "pldebugger|19",
+      "extension": "pldebugger",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 57,
+      "slot": "set_user|15",
+      "extension": "set_user",
+      "pgMajor": 15,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 58,
+      "slot": "set_user|16",
+      "extension": "set_user",
+      "pgMajor": 16,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 59,
+      "slot": "set_user|17",
+      "extension": "set_user",
+      "pgMajor": 17,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 60,
+      "slot": "set_user|18",
+      "extension": "set_user",
+      "pgMajor": 18,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "ordinaryNoticeIndex": 61,
+      "slot": "set_user|19",
+      "extension": "set_user",
+      "pgMajor": 19,
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": {
+        "mode": "dot (unsupported unsigned build-only mode in current workflow)",
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-WF-MODE-UNSUPPORTED",
+        "DOT-WF-SLOT-45-ONLY",
+        "DOT-PR684-EXTENSIONS-MERGE",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    }
+  ]
+}
