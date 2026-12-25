@@ -1,0 +1,97 @@
+{
+  "schema": "pgextwin.consumer-runtime-witness-bridge-closure-missing-inputs/v1",
+  "summary": {
+    "actualFinalEdgesClosed": "0/28",
+    "actualCentralProviderEdgesClosed": "0/20",
+    "actualSelectedSdkEdgesClosed": "0/8",
+    "trustedHostSdkAdmissions": "0/4 (part of 0/9 shared host originals)",
+    "actualProviderTuplesSupplied": "0/12",
+    "actualConsumerTuplesSupplied": "0/12 (4 overlap with providers on pgfr_record|15-18 -> 0/20 unique packages)"
+  },
+  "missingByCategory": [
+    {
+      "category": "trusted_windows_host_raw_sdks",
+      "count": 4,
+      "targets": [
+        "sdk:15",
+        "sdk:16",
+        "sdk:17",
+        "sdk:18"
+      ],
+      "requiredInputs": [
+        "Exact EDB Windows x64 binary ZIPs on trusted Windows host (PG15.20-4, 16.16-4, 17.12-4, 18.7-4)",
+        "PR #598 Windows static local SDK intake receipt JSON (EXACT_STATIC_LOCAL_BYTES_ONLY) per major"
+      ]
+    },
+    {
+      "category": "actual_final_provider_tuples",
+      "count": 12,
+      "targets": [
+        "pg_cron|15",
+        "pg_cron|16",
+        "pg_cron|17",
+        "pg_cron|18",
+        "pg_partman|15",
+        "pg_partman|16",
+        "pg_partman|17",
+        "pg_partman|18",
+        "pgfr_record|15",
+        "pgfr_record|16",
+        "pgfr_record|17",
+        "pgfr_record|18"
+      ],
+      "requiredInputs": [
+        "package (actual new inner ZIP)",
+        "producerReadbackZip (actual bounded private producer artifact ZIP)",
+        "producerApproval (genuine original true producer approval JSON)",
+        "producerFrame (exact original PR #592 BUILD_COMPARE frame JSON)",
+        "producerRunRecord (independent actual private Run metadata JSON in PR #622 format)",
+        "genuineApprovalSha256 (Muse independent raw rehash)",
+        "receiptFiles (6 bound roles: reviewed_workflow, source, toolchain, transport, isolation, winflex)"
+      ],
+      "orderingConstraint": "Execute pg_cron|15-18 (seq 11-14) and pg_partman|15-18 (seq 15-19) before pgfr_record|15-18 (seq 20-23); pgfr_record|15-18 must complete before pgfr_analyze|15-18 (seq 38-41)."
+    },
+    {
+      "category": "actual_final_consumer_runtime_witness_tuples",
+      "count": 12,
+      "targets": [
+        "pgfr_analyze|15",
+        "pgfr_analyze|16",
+        "pgfr_analyze|17",
+        "pgfr_analyze|18",
+        "pgfr_record|15",
+        "pgfr_record|16",
+        "pgfr_record|17",
+        "pgfr_record|18",
+        "timeseries|15",
+        "timeseries|16",
+        "timeseries|17",
+        "timeseries|18"
+      ],
+      "requiredInputs": [
+        "readback (actual bounded private runtime outer ZIP preserving guardObservedEpoch & sdkPreflight)",
+        "identity (independent PR #622-style private Run-observation JSON)",
+        "frame (exact original PR #592 runtime private frame JSON)",
+        "approval (genuine actual runtime approval JSON)",
+        "genuineApprovalSha256 (Muse independent raw rehash)",
+        "package (actual new consumer inner ZIP)",
+        "receiptFiles (6 bound runtime-frame roles: reviewed_workflow, source, toolchain, transport, isolation, winflex)",
+        "For pgfr_analyze|15-18 & timeseries|15-18: ownProducerReadback, ownProducerApproval, ownGenuineProducerApprovalSha256"
+      ],
+      "historicalGapNote": "8/20 historical timeseries|15-18 (pg_cron + pg_partman) provider before/after maps are absent; requires actual Policy A 1/3 bounded runtime witness after dispatch."
+    },
+    {
+      "category": "notice_83_overlap_for_bridge_provider",
+      "count": 4,
+      "targets": [
+        "pg_cron|15",
+        "pg_cron|16",
+        "pg_cron|17",
+        "pg_cron|18"
+      ],
+      "requiredInputs": [
+        "Final built pg_cron ZIP containing 3 PR #601 NOTICE-83 delta files (VIXIE-CRON-NOTICE.txt, UC-BERKELEY-BITSTRING-NOTICE.txt, THIRD-PARTY-SOURCES.json) + .sha256 + .spdx.json sidecars (cross-ref PR #684)"
+      ]
+    }
+  ]
+}
