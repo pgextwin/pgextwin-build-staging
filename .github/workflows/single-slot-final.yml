@@ -1,0 +1,37 @@
+name: Private single-slot final diagnostic only
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Exact candidate/final-296-v1 HEAD (40 lowercase SHA)
+        type: string
+        required: true
+      allow_pinned_get:
+        description: Explicitly authorize this Run's exact previously reviewed pinned archive GET only
+        type: boolean
+        required: true
+        default: false
+      slot:
+        description: One extension|major key from the reviewed 45-row order
+        type: string
+        required: true
+      mode:
+        description: One existing diagnostic mode (no matrix)
+        type: choice
+        options: [build_compare, runtime_witness]
+        required: true
+      sdk_preflight:
+        description: Existing fresh one-slot approval/SDK capsule
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    uses: ./.github/workflows/build-extension.yml
+    with:
+      expected_commit: ${{ inputs.expected_commit }}
+      allow_pinned_get: ${{ inputs.allow_pinned_get }}
+      slot: ${{ inputs.slot }}
+      mode: ${{ inputs.mode }}
+      sdk_preflight: ${{ inputs.sdk_preflight }}

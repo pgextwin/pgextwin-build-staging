@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Private candidate's exact single-slot boundary; no automatic or formal operation.
+No GET: all raw inputs and genuine approval/frame must be supplied in this Run by
+the approved trusted local/private input route. No mock or old package fallback.
+"""
+import argparse, hashlib, importlib.util, json, os, pathlib, re, shutil, stat, subprocess, sys, time, types, zipfile, io
+BASE=pathlib.Path(__file__).resolve().parent; ROOT=BASE.parents[1]; META=ROOT/"metadata/final-private-prep"
+SHA=re.compile(r"[0-9a-f]{64}\Z"); COMMIT=re.compile(r"[0-9a-f]{40}\Z")
+class Hold(ValueError):pass
+def need(ok,code):
+    if not ok:raise Hold(code)
+def hex64(x):return isinstance(x,str) and SHA.fullmatch(x) is not None
+def hex40(x):return isinstance(x,str) and COMMIT.fullmatch(x) is not None
+def sha(raw):return hashlib.sha256(raw).hexdigest()
+def blob(raw):return hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+def parse(raw):
+    def pairs(xs):
+        d={}
+        for k,v in xs:
+            need(k not in d,"DUPLICATE_JSON");d[k]=v
+        return d
+    def constant(_):raise Hold("NONFINITE_JSON")
+    return json.loads(raw,object_pairs_hook=pairs,parse_constant=constant)
+def local_read(p,limit=16*1024*1024):
+    need(p.is_absolute(),"ABSOLUTE_LOCAL_INPUT_REQUIRED")
+    for v in (p,*p.parents):
+        s=v.lstat();need(not stat.S_ISLNK(s.st_mode) and not getattr(s,"st_file_attributes",0)&0x400,"LOCAL_REPARSE")
+    a=p.lstat();need(stat.S_ISREG(a.st_mode) and 0<a.st_size<=limit,"BOUNDED_LOCAL_FILE")
+    def sig(v):return (v.st_dev,v.st_ino,v.st_mtime_ns,v.st_size)
+    with p.open("rb") as b:
+        need(sig(os.fstat(b.fileno()))==sig(a),"LOCAL_FILE_CHANGED");raw=b.read(limit+1)
+        need(sig(os.fstat(b.fileno()))==sig(a),"LOCAL_FILE_CHANGED")
+    need(len(raw)==a.st_size and sig(p.lstat())==sig(a),"LOCAL_FILE_CHANGED")
+    return raw
+def module(path):
+    s=importlib.util.spec_from_file_location(path.stem,path);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def fixed_plan():
+    raw=(META/"slot-plan.json").read_bytes()
+    need(len(raw)==308663 and sha(raw)=="bf0adbee37d54c3b7003dc15a52a83e924c83f40174eb878b2c67042cda332fa"
+         and blob(raw)=="829a4e2331f26d4f00a71cef145713c5495e11e5","EXACT_REVIEWED_592_PLAN")
+    h=BASE/"reviewed/prepare-final-candidate-frame.py"
+    need(blob(h.read_bytes())=="b9c929b9e535e51f2d10bccafa51b24d6048685c","EXACT_REVIEWED_592_HELPER")
+    p=parse(raw);module(h).validate_plan(p);return p
+
+# Existing #592 frame semantics, with ONLY the owner-directed private candidate
+# route/ref and new four workflow-input names changed. No virtual approval or
+# workflow/ref rewrite; compare the actual private frame and actual raw approval.
+def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
+    # This tool validates an explicit review worksheet; a final live GitHub/host
+    # preflight is by Muse, not inferred from local JSON. Nothing is dispatched.
+    scope=row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]
+    runtime=(mode!="BUILD_COMPARE")
+    need(m["schema"]=="pgextwin.final-candidate-private-frame/v1" and m["slot_key"]==row["slot_key"] and
+         m["scope"]==scope and m["mode"]==mode,"explicit slot/scope/mode")
+    need(hex40(m["candidate_source_head"]) and hex64(m["effective_recipe_sha256"]) and
+         m["extension_upstream_commit"]==row["candidate_source"]["upstreamCommit"],"actual final private source/recipe")
+    sdk=m["sdk"]
+    e=row["sdk_expected"]
+    need(sdk["sha256"]==e["sha256"] and sdk["bytes"]==e["bytes"] and sdk["entry_count"]==e["entryCount"]
+         and hex64(sdk["actual_intake_receipt_sha256"]) and sdk["source"]=="AUTHORIZED_PRIVATE_LOCAL_ORIGINAL",
+         "actual same-major whole SDK verification")
+    if row["selected_SDK_edge"]:
+        need(sdk["selected_member_roster_sha256"]==e["selectedPgfrMemberRosterSha256"] and
+             sdk["selected_member_count"]==e["selectedPgfrMemberCount"],"selected SDK actual member roster")
+    need(hex64(m["actual_source_archive_or_checkout_receipt_sha256"]) and
+         hex64(m["actual_toolchain_receipt_sha256"]) and hex64(m["actual_notice_input_roster_sha256"]),
+         "actual source/toolchain/notice inputs")
+    host=m["host"];wf=m["workflow"]
+    need(host["windows_x64"] is True and hex64(host["private_transport_receipt_sha256"]) and
+         hex64(host["approved_isolation_preflight_sha256"]) and host["host_local_winflex_positive"] is True and
+         hex64(host["winflex_host_intake_receipt_sha256"]),"WinFlex/Windows trust/transport still HOLD")
+    win=p["sourceExtras"]["winflex"]
+    need(host["winflex_archive_sha256"]==win["sha256"] and host["winflex_archive_bytes"]==win["bytes"] and
+         host["winflex_exe_sha256"]==win["exeSha256"] and host["winflex_exe_bytes"]==win["exeBytes"],"actual host WinFlex identity")
+    if row["extension"]=="pg_tle":
+        need(host["pg_tle_local_intake_wired"] is True,"pg_tle local intake not wired")
+    if row["extension"]=="pg_hint_plan":
+        need(host["hint_separate_local_intake_wired"] is True and host["hint_flex_version_expected"]=="2.6.4","hint local intake not wired")
+    if row["extension"]=="http" and not runtime:
+        c=m["curl_source"];x=p["sourceExtras"]["httpCurl"]
+        need(c["sha256"]==x["sha256"] and type(c["bytes"]) is int and c["bytes"]>0 and
+             c["copying_sha256"]==x["licenseSha256"] and c["trusted_local_intake_wired"] is True
+             and hex64(c["receipt_sha256"]), "curl exact source/local wiring absent")
+    # The future private CI repository/workflow must be independently reviewed.
+    # The current staging repo is public and contains no compatible final workflow.
+    need(wf["repository_visibility"]=="private" and type(wf["repository_id"]) is int and
+         wf["repository_id"]>0 and wf["repository_id"]!=1504524330 and
+         isinstance(wf["repository"],str) and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",wf["repository"]) is not None,
+         "approved private diagnostic execution repository required")
+    need(wf["path"]==".github/workflows/single-slot-final.yml" and wf["ref"]=="refs/heads/candidate/final-296-v1" and
+         hex40(wf["head"]) and hex40(wf["reviewed_workflow_git_blob"]) and
+         hex64(wf["reviewed_workflow_raw_sha256"]) and set(wf["verified_dispatch_input_names"])=={"expected_commit","slot","mode","sdk_preflight","allow_pinned_get"} and
+         wf["one_slot_no_matrix"] is True and wf["guards_independently_reviewed"] is True and
+         wf["private_output_only"] is True and wf["no_formal_finalize_sign_release"] is True,
+         "future workflow unavailable or wrong ref/head/contract")
+    providers={k["provider_slot_key"]:k for k in m["provider_inputs"]}
+    need(len(providers)==len(m["provider_inputs"]) and set(providers)==set(row["depends_on_provider_slots"]),"exact same-major provider dependencies")
+    for name,x in providers.items():
+        need(name.rsplit("|",1)[1]==str(row["pg_major"]) and hex64(x["actual_final_inner_sha256"]) and
+             hex64(x["actual_final_install_roster_sha256"]) and hex64(x["producer_readback_sha256"]) and
+             hex64(x["true_producer_approval_rehash"]) and x["privately_preserved"] is True and
+             x["producer_normal_cleanup"] is True,"actual final provider output, approval and cleanup")
+    if runtime:
+        out=m["actual_final_package"]
+        need(hex64(out["actual_inner_sha256"]) and hex64(out["actual_install_roster_sha256"]) and
+             hex64(out["actual_producer_readback_sha256"]) and hex64(out["true_producer_approval_rehash"]) and
+             out["privately_preserved"] is True,"final package producer/approval before runtime")
+    pre=m["live_preflight_record"]
+    need(pre["branch_head"]==wf["head"] and pre["branch_ref"]==wf["ref"] and
+         pre["active_or_queued_runs"]==0 and pre["branch_prior_runs"]==0 and
+         pre["secrets"]==pre["variables"]==pre["environments"]==0 and pre["draft_not_merged"] is True and
+         pre["attempt"]==1 and pre["guard_expected"] is True,"live preflight not confirmed")
+    now=int(time.time());epoch=approval["recorded_epoch"]
+    need(type(epoch) is int and -60<=now-epoch<=900 and
+         type(pre["observed_epoch"]) is int and -60<=now-pre["observed_epoch"]<=900,"stale preflight/approval")
+    need(approval["schema"]=="pgextwin.final-candidate-private-approval/v1" and
+         approval["scope"]==scope and approval["slot_key"]==row["slot_key"] and approval["mode"]==mode and
+         approval["workflow_head"]==wf["head"] and approval["workflow_ref"]==wf["ref"] and
+         approval["repository_id"]==wf["repository_id"] and approval["candidate_input_manifest_sha256"]==msha and
+         approval["approved"] is True and approval["attempt"]==1 and
+         approval["local_private_inputs_only"] is True and approval["private_diagnostic_output_only"] is True and
+         approval["allow_pinned_get"] is True and approval["no_other_external_get_or_public_output"] is True and approval["no_formal_actions"] is True,
+         "genuine fresh private owner approval absent/mismatched")
+    x={"extension":scope,"pg_slot":"pg"+row["pg_version"].replace(".","-"),"expected_commit":wf["head"],
+       "candidate_input_manifest_sha256":msha,"allow_local_private_inputs":True,"allow_exact_declared_recipe":True,
+       "allow_build_only":not runtime,"allow_runtime_witness":runtime,"allow_private_diagnostic_output":True,
+       "allow_edb_get":True,"allow_source_get":False,"allow_winflex_get":False,"allow_prior_artifact":False,
+       "allow_public_output":False,"sdk_preflight":f"v1:{scope}:{wf['head']}:{epoch}:{approval_sha}:{sdk['sha256']}"}
+    need(set(x)==set(p["workflowContract"]["requiredInputs"]),"existing semantic input vocabulary")
+    return {"status":"APPROVAL_BOUND_PRIVATE_SINGLE_SLOT_WORKSHEET_NOT_EXECUTED","slot_key":row["slot_key"],"workflow":wf["path"],
+            "repository":wf["repository"],"ref":wf["ref"],"input_values":x,"genuine_local_approval_file_sha256":approval_sha,
+            "actualDispatchPerformed":False,"formalBindingCount":0}
+
+
+def exact_numeric_frame(frame,approval,row,c):
+    e=row["sdk_expected"];s=frame["sdk"];pre=frame["live_preflight_record"];w=frame["workflow"]
+    for v,x in [(s["bytes"],e["bytes"]),(s["entry_count"],e["entryCount"]),(w["repository_id"],c["id"]),
+                (approval["repository_id"],c["id"]),(approval["attempt"],1),(pre["attempt"],1)]:
+        need(type(v) is int and v==x,"EXACT_INTEGER_IDENTITY")
+    for n in ("active_or_queued_runs","branch_prior_runs","secrets","variables","environments"):
+        need(type(pre[n]) is int and pre[n]==0,"EXACT_LIVE_ZERO_COUNT")
+    if row["selected_SDK_edge"]:
+        need(type(s["selected_member_count"]) is int and s["selected_member_count"]==e["selectedPgfrMemberCount"],"EXACT_SELECTED_MEMBERS")
+def frame_inputs(c,row,mode,plan,args,input_dir):
+    frame_path=input_dir/"private-frame.json";approval_path=input_dir/"approval.json"
+    fr=local_read(frame_path);ar=local_read(approval_path);m=parse(fr);a=parse(ar)
+    h=module(BASE/"host-intake-9.py");_,_,_,specs=h.contract();sdk_spec=specs["sdk:"+str(row["pg_major"])]
+    need(args.allow_pinned_get=="true" and a["allow_pinned_get"] is True and a["sdk_url"]==h.SDK_ORIGINS[row["pg_major"]] and
+         a["sdk_sha256"]==sdk_spec["sha256"] and a["no_other_external_get_or_public_output"] is True,"EXACT_OWNER_APPROVED_SDK_GET_ONLY")
+    wf=m["workflow"];need(wf["repository"]==c["repo"] and wf["repository_id"]==c["id"] and
+                         wf["ref"]==c["ref"] and wf["head"]==c["head"],"REAL_CANDIDATE_WORKFLOW_IDENTITY")
+    exact_numeric_frame(m,a,row,c)
+    workflow=ROOT/".github/workflows/single-slot-final.yml";wr=workflow.read_bytes()
+    need(blob(wr)==wf["reviewed_workflow_git_blob"] and sha(wr)==wf["reviewed_workflow_raw_sha256"],"ACTUAL_REVIEWED_WORKFLOW_BYTES")
+    q=validate_single_slot_frame(plan,row,mode,m,sha(fr),a,sha(ar))
+    need(q["input_values"]["sdk_preflight"]==args.sdk_preflight,"EXACT_GENUINE_SINGLE_SLOT_CAPSULE")
+    # Every bound raw receipt must be supplied; a pointer alone is not an original.
+    hs=m["host"];refs={"source":m["actual_source_archive_or_checkout_receipt_sha256"],
+       "toolchain":m["actual_toolchain_receipt_sha256"],"transport":hs["private_transport_receipt_sha256"],
+       "isolation":hs["approved_isolation_preflight_sha256"],"winflex":hs["winflex_host_intake_receipt_sha256"],
+       "sdk":m["sdk"]["actual_intake_receipt_sha256"]}
+    if row["extension"]=="http" and mode=="BUILD_COMPARE":refs["curl"]=m["curl_source"]["receipt_sha256"]
+    for n,d in refs.items():
+        raw=local_read(input_dir/"receipts"/(n+".json"));need(sha(raw)==d,"ACTUAL_BOUND_INPUT_RECEIPT_BYTES")
+        if n=="isolation":
+            try:o=parse(raw)
+            except (ValueError,TypeError,UnicodeError):o={}
+            if isinstance(o,dict):
+                need(o.get("rehearsalOnly") is not True and o.get("schema") not in
+                      ("pgextwin.pgport-smoke-guard-validator-summary/v1","pgextwin.pgport-smoke-guard-validator-details/v1") and
+                      o.get("verdict") not in ("PASS_STATIC_CANDIDATE","REJECT_DYNAMIC_EXCLUSION_RANGE","INVALID_PORT_RANGE") and
+                      o.get("status") not in ("REHEARSAL_CANDIDATE_ONLY_NOT_RESERVED","HOLD_NO_ELIGIBLE_DECLARED_PG_PORT"),
+                      "STATIC_REHEARSAL_IS_NOT_ACTUAL_ISOLATION")
+    return frame_path,approval_path,q,m,sha(fr),sha(ar),parse(local_read(input_dir/"receipts/sdk.json"))
+
+def recipe_row(row,m):
+    p=META/"effective-recipes.json";data=parse(local_read(p))
+    need(data["schema"]=="pgextwin.private-prep-candidate-effective-recipe/v1" and len(data["slots"])==296 and
+         len({r["slot_key"] for r in data["slots"]})==296,"EXACT_CANDIDATE_RECIPE_ROSTER")
+    x=next(r for r in data["slots"] if r["slot_key"]==row["slot_key"])
+    need(x["pg_major"]==row["pg_major"] and x["pg_version"]==row["pg_version"] and x["extension"]==row["extension"] and
+         x["upstream_commit"]==row["candidate_source"]["upstreamCommit"] and
+         x["expected_sdk_sha256"]==row["sdk_expected"]["sha256"] and x["expected_sdk_bytes"]==row["sdk_expected"]["bytes"] and
+         x["effective_recipe_sha256"]==m["effective_recipe_sha256"] and hex64(x["effective_recipe_sha256"]),
+         "ACTUAL_CANDIDATE_RECIPE_IDENTITY")
+    return x
+
+def verify_driver_output(c,row,mode,m,fh,ah,driver_out):
+    # One bounded actual diagnostic receipt and one unsigned inner package only.
+    need({p.name for p in driver_out.iterdir()}=={"readback.json","unsigned-inner.zip"},"EXACT_DIAGNOSTIC_OUTPUT_ROSTER")
+    rb=local_read(driver_out/"readback.json",4*1024*1024);d=parse(rb)
+    need(d["repo"]==c["repo"] and d["ref"]==c["ref"] and d["commit"]==c["head"] and d["run"]==c["run"] and
+         type(d["attempt"]) is int and d["attempt"]==1 and d["slot"]==row["slot_key"] and d["mode"]==mode and
+         d["scope"]==(row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]) and
+         type(d["formalBindingCount"]) is int and d["formalBindingCount"]==0 and
+         d["driverWorkspaceRemoved"] is True and d["workspaceRemoved"] is False and all(d[k] is True for k in ("taskRemoved","egressRulesRemoved")),"ACTUAL_DIAGNOSTIC_READBACK_IDENTITY")
+    s=d["stage"];r=d["result"];p=s["preflight"]
+    need(s["candidateInputManifestSha256"]==fh and p["approvalRecordSha256"]==ah and
+         s["effectiveRecipeSha256"]==m["effective_recipe_sha256"] and
+         s["sdkSha256"]==m["sdk"]["sha256"] and r["cleanupSafe"] is True and
+         r["normalServerStopOrNotStarted"] is True,"ACTUAL_READBACK_SCOPE_PROVENANCE")
+    if mode=="BUILD_COMPARE":
+        need(d["schema"]=="pgextwin.final-private-build-readback/v1" and
+             r["status"]=="BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY" and r["runtimeExecuted"] is False and
+             type(r["buildExit"]) is int and r["buildExit"]==0,"BUILD_ONLY_RESULT")
+    else:
+        need(r["runtimeExecuted"] is True and isinstance(r["status"],str) and r["status"].startswith("PASS_"),"ACTUAL_RUNTIME_WITNESS_REQUIRED")
+    raw=local_read(driver_out/"unsigned-inner.zip",512*1024*1024)
+    need(s["packageSha256"]==sha(raw) and type(s["packageBytes"]) is int and s["packageBytes"]==len(raw),"ACTUAL_UNSIGNED_PACKAGE_BYTES")
+    # Reject known source/SDK original basenames and any unexpected transport
+    # archive. Deliberate Q3C corresponding source is a declared package member,
+    # not a raw host original; actual declaration/NOTICE checks belong to driver.
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        entries=z.infolist();names=[]
+        need(0<len(entries)<=32768 and sum(x.file_size for x in entries)<=1024*1024*1024,"BOUNDED_INNER_PACKAGE")
+        for e in entries:
+            n=e.filename.rstrip("/");parts=n.split("/")
+            need(n and all(v and v not in (".","..") and not v.endswith(("."," ")) for v in parts) and
+                 not any(v in n for v in '\\:*?"<>|\0') and not e.flag_bits&1,"INNER_PACKAGE_MEMBER_PATH")
+            need(not re.search(r"(?:postgresql-[0-9.]+-4-windows-x64-binaries\.zip|win_flex_bison-2\.5\.24\.zip|postgresql-[0-9.]+\.tar\.bz2|curl-8\.24\.0\.tar\.gz)$",n,re.I),"HOST_ORIGINAL_NOT_ARTIFACT_MEMBER")
+            names.append(n.casefold())
+        need(len(names)==len(set(names)) and z.testzip() is None,"INNER_PACKAGE_ROSTER_CRC")
+    return rb,raw
+
+def main():
+    a=argparse.ArgumentParser()
+    for n in ("expected-commit","slot","mode","sdk-preflight","allow-pinned-get"):a.add_argument("--"+n,required=True)
+    args=a.parse_args()
+    out=None;work=None;context=None
+    try:
+        context=module(BASE/"private-context.py").context(args.expected_commit)
+        c=context;out=c["temp"]/("pgextwin-single-slot-final-"+c["run"]);out.mkdir(exist_ok=False)
+        plan=fixed_plan();rows=[r for r in plan["actions"] if r["slot_key"]==args.slot];need(len(rows)==1,"EXACT_ONE_REVIEWED_PRIORITY_SLOT")
+        row=rows[0];need(args.mode in ("build_compare","runtime_witness"),"EXACT_DIAGNOSTIC_MODE")
+        if args.mode=="build_compare":
+            need(row["kind"]=="BUILD_COMPARE","BRIDGE_SLOT_REQUIRES_EXISTING_WITNESS")
+            mode="BUILD_COMPARE"
+        else:mode="BRIDGE_WITNESS" if row["kind"]=="BRIDGE_WITNESS" else "BOUNDED_RUNTIME_WITNESS"
+        input_dir=c["temp"]/"pgextwin-private-inputs"
+        fr,ar,q,m,fh,ah,prior_sdk=frame_inputs(c,row,mode,plan,args,input_dir)
+        source_manifest=recipe_row(row,m)
+        work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
+        # Exact same-Run SDK original GET only. The previous intake receipt is
+        # a genuine historical static reference, not transferred SDK bytes.
+        stage=module(BASE/"pgport-sdk-stage.py").download_and_stage(work,row["pg_major"],args.allow_pinned_get=="true")
+        actual=stage["actualStaticReceipt"]
+        need(stage["originalDeleted"] is True and stage["sdkSha256"]==row["sdk_expected"]["sha256"] and
+             prior_sdk["schema"]=="pgextwin.static-local-original-receipt/v1" and prior_sdk["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and
+             prior_sdk["key"]==actual["key"] and prior_sdk["actual"]==actual["actual"] and
+             prior_sdk["platformObserved"]==actual["platformObserved"]=="Windows","SAME_RUN_SDK_STATIC_IDENTITY")
+        upstream=input_dir/"upstream"
+        need(upstream.is_dir() and not upstream.is_symlink(),"EXACT_LOCAL_UPSTREAM_CHECKOUT_REQUIRED")
+        g=subprocess.run(["git","--no-replace-objects","-C",str(upstream),"rev-parse","HEAD"],capture_output=True,text=True,timeout=20)
+        need(g.returncode==0 and g.stdout.strip()==row["candidate_source"]["upstreamCommit"],"EXACT_LOCAL_UPSTREAM_COMMIT")
+        st=subprocess.run(["git","--no-replace-objects","-C",str(upstream),"status","--porcelain","--untracked-files=all"],capture_output=True,text=True,timeout=20)
+        need(st.returncode==0 and st.stdout=="","CLEAN_LOCAL_UPSTREAM_REQUIRED")
+        md=parse((ROOT/"build/metadata/postgresql.json").read_bytes())
+        ports=[x["testPort"] for x in md["postgresql"] if x["major"]==row["pg_major"]]
+        need(len(ports)==1 and type(ports[0]) is int and 1024<=ports[0]<49152,"DECLARED_PORT_REQUIRED")
+        host=module(BASE/"host-intake-9.py");composer,b,mods,specs=host.contract()
+        def extra(key,needed):
+            if not needed:return None
+            spec=specs[key];path=input_dir/"host-originals"/spec["filename"]
+            rec=composer.host_intake(spec,path,b,*mods)
+            need(rec["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY","LOCAL_TOOL_OR_SOURCE_NOT_VERIFIED")
+            return str(path)
+        ext=row["extension"]
+        win=extra("winflex",ext=="pg_tle" or (ext=="pg_hint_plan" and row["pg_major"]>=17))
+        core=extra("pg-core:"+row["pg_version"],ext=="pg_hint_plan" and row["pg_major"] in (15,16))
+        curl=extra("curl",ext=="http")
+        q3c=input_dir/"q3c-control-lock.json"
+        prepared=work/"prepared-inputs.json"
+        prepared.write_text(json.dumps({"semanticInputs":q["input_values"],"actualFrameSha256":fh,
+          "actualApprovalSha256":ah,"slot":row["slot_key"],"mode":mode,"buildMode":mode,
+          "sdkRoot":str(work/"pgsql"),"sdkArchiveSha256":stage["sdkSha256"],
+          "actualSdkStaticReceipt":actual,"sdkOriginalDeleted":True,
+          "upstreamDir":str(upstream),"ownedWorkRoot":str(work),"pgPort":ports[0],
+          "effectiveRecipeSha256":source_manifest["effective_recipe_sha256"],
+          "q3cControlLock":str(q3c) if q3c.is_file() else None,
+          "q3cControlLockSha256":sha(q3c.read_bytes()) if q3c.is_file() else None,
+          "winflexArchive":win,"pgCoreArchive":core,"curlArchive":curl,
+          "actualFormalBindingCount":0},sort_keys=True),encoding="utf-8")
+        driver=ROOT/"build/scripts/invoke-final-private-diagnostic.ps1"
+        need(driver.is_file() and not driver.is_symlink(),"DEDICATED_PRIVATE_DIAGNOSTIC_DRIVER_REQUIRED")
+        diag=work/"diagnostic-output";diag.mkdir()
+        # No prior formal driver/finalizer, no GET/no publish. The dedicated
+        # driver must validate exact source/recipe/license/host and owned runtime.
+        done=subprocess.run(["pwsh","-NoLogo","-NoProfile","-NonInteractive","-File",str(driver),
+          "-SlotKey",row["slot_key"],"-Mode",mode,"-FramePath",str(fr),"-ApprovalPath",str(ar),
+          "-PreparedInputsPath",str(prepared),"-OutputDir",str(diag)],cwd=ROOT,
+          env={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ("TOKEN","SECRET","PASSWORD","SIGNING","PUBLISH"))},
+          capture_output=True,timeout=1800)
+        need(done.returncode==0,"DEDICATED_DIAGNOSTIC_NOT_COMPLETE")
+        rb,raw=verify_driver_output(c,row,mode,m,fh,ah,diag)
+        shutil.rmtree(work);need(not work.exists(),"OUTER_WORKSPACE_CLEANUP_FAILED");work=None
+        actual=parse(rb);actual["workspaceRemoved"]=True
+        (out/"readback.json").write_text(json.dumps(actual,sort_keys=True),encoding="utf-8");(out/"unsigned-inner.zip").write_bytes(raw)
+        print("ACTUAL_DIAGNOSTIC_OUTPUT_ONLY; not formal")
+        return 0
+    except Exception as e:
+        if work is not None:
+            # Do not delete unknown live process state; driver must provide clean
+            # stop. Private runner owns scratch; no raw material is uploaded.
+            pass
+        if out is not None and out.is_dir():
+            if (out/"unsigned-inner.zip").exists():(out/"unsigned-inner.zip").unlink()
+            r={"status":"HOLD_NOT_RUN_OR_RESULT_UNVERIFIED","reason":str(e) if isinstance(e,Hold) and re.fullmatch("[A-Z0-9_]{1,100}",str(e)) else type(e).__name__,
+               "repo":context["repo"],"run":context["run"],"attempt":1,"commit":context["head"],"ref":context["ref"],"formalBindingCount":0,
+               "actualRuntimeCertified":False,"unsignedOutputReturned":False}
+            (out/"readback.json").write_text(json.dumps(r,sort_keys=True),encoding="utf-8")
+        print("HOLD_NOT_RUN_OR_RESULT_UNVERIFIED");return 2
+if __name__=="__main__":sys.exit(main())

@@ -1,0 +1,52 @@
+name: Private host original intake (9 receipts)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Exact candidate/final-296-v1 HEAD (40 lowercase SHA)
+        type: string
+        required: true
+      allow_pinned_get:
+        description: Explicitly authorize this Run's exact previously reviewed pinned archive GET only
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    if: github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
+    runs-on: windows-2022
+    timeout-minutes: 45
+    concurrency:
+      group: final-296-private-diagnostic
+      cancel-in-progress: false
+    steps:
+      - name: Checkout dispatched commit without retained credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Guard exact private diagnostic context
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          python -I -B scripts/final-private-prep/private-context.py --expected-commit "$env:EXPECTED_COMMIT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Fetch only nine approved fixed origins and verify static bytes
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          ALLOW_PINNED_GET: ${{ inputs.allow_pinned_get }}
+        run: |
+          python -I -B scripts/final-private-prep/host-intake-9.py --expected-commit "$env:EXPECTED_COMMIT" --allow-pinned-get "$env:ALLOW_PINNED_GET"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve bounded diagnostic receipt only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: host-intake-9-receipts-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pgextwin-host-intake-${{ github.run_id }}/*.json
+          if-no-files-found: error
+          retention-days: 3
