@@ -13,6 +13,12 @@ import stat
 import types
 import zipfile
 
+# #598 exact reviewed public root object. The root cannot supply its own trust
+# anchor; the existing subordinate helper and archive pins remain unchanged.
+LOCK_BYTES = 14122
+LOCK_SHA256 = "3257a3b3f8586535d71cb54878deba525f55d346427d0cc1f172f855e3b13bff"
+LOCK_BLOB = "780f28400f4ae306792a58fb8d53039edc85aeb8"
+
 class Hold(ValueError): pass
 def need(ok, code):
     if not ok: raise Hold(code)
@@ -46,6 +52,14 @@ def parse(raw):
             result[k]=x
         return result
     return json.loads(raw,object_pairs_hook=pairs)
+def reviewed_lock(raw):
+    blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+    need(facts(raw) == [LOCK_BYTES, LOCK_SHA256] and blob == LOCK_BLOB,
+         "EXACT_REVIEWED_ROOT_LOCK")
+    lock = parse(raw)
+    need(lock["schema"]=="pgextwin.host-and-bridge-receipt-composition/v1","LOCK_SCHEMA")
+    return lock
+
 def exact_input(data, spec):
     need(facts(data)==[spec["bytes"],spec["sha256"]],"EXACT_REVIEWED_HELPER_OR_LOCK")
 
@@ -299,8 +313,7 @@ def main():
     a.add_argument("--provider-zip",action="append",default=[])
     q=a.parse_args()
     try:
-        lock=parse(read(q.lock,2*1024*1024))
-        need(lock["schema"]=="pgextwin.host-and-bridge-receipt-composition/v1","LOCK_SCHEMA")
+        lock=reviewed_lock(read(q.lock,2*1024*1024))
         raw=read(q.bridge_lock,2*1024*1024);exact_input(raw,lock["existingExactInputs"]["provider-sdk-lock.json"])
         bridge=parse(raw)
         r=inventory(lock,bridge)
