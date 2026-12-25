@@ -1,0 +1,152 @@
+{
+  "schema": "pgextwin.generation-diff-29-final-compare-blockers-and-owners/v1",
+  "targetDescription": "Step 3 generation-difference final comparison (29 slots) direct dispatch inputs pack",
+  "verdict": "NO_GO_HOLD",
+  "readySlotsCount": 0,
+  "targetSlotsCount": 29,
+  "headTracking": {
+    "initialPremiseHead": "903325c333a273ed59e407c27d45efd23453bb31",
+    "measuredLiveCandidateHead": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "note": "candidate/final-296-v1 advanced from 903325c333a273ed59e407c27d45efd23453bb31 (seq1 Run 51821159116) to c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e (PR #717 applied; seq2 Run 51821829707). Old HEAD is not asserted as fixed premise."
+  },
+  "fleetProgressSnapshot": {
+    "priorityActionActualVerdicts": "2/45",
+    "diagnosedSlots": "296/296",
+    "pendingRepairSlots": 0,
+    "formalBindingSlots": "0/296",
+    "actualFinalOutputsCompared": "0/29"
+  },
+  "resolvedPrerequisites": [
+    {
+      "id": "CANDIDATE-LIVE-HEAD-AND-EFFECTIVE-RECIPES-MEASURED",
+      "item": "Live private-prep candidate/final-296-v1 HEAD and 29/29 effective_recipe_sha256 verified verbatim",
+      "owner": "verified_read_only",
+      "status": "MEASURED",
+      "evidence": "gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e (advanced from 903325c333a273ed59e407c27d45efd23453bb31)."
+    },
+    {
+      "id": "RETAINED-INSTALL-LOCK-AND-COMPARATOR-PINNED",
+      "item": "29-slot retained-install-lock.json (851 install / 1,050 inner members) and #660 namespace-hardened offline comparator verified",
+      "owner": "staging_pr586_pr648_pr660",
+      "status": "VERIFIED_STATIC",
+      "evidence": "PR #586 (7d9a818f), PR #648 (bd4c7769), PR #660 (b0806278); retained-install-lock.json 162,098 bytes SHA-256 a5ef5122bc7d4f71a1b2894a0b7ebb17c198b80f8a501821dc1229f893a846ab."
+    },
+    {
+      "id": "SEQ1-AND-SEQ2-ACTUAL-BUILD-COMPARE-RUNS",
+      "item": "seq1 pg_tle|17 (Run 51821159116 on 903325c3, artifact 17862666783) and seq2 rum|16 (Run 51821829707 on c7d9c8d8, artifact 17862198292) succeeded in private-prep",
+      "owner": "Muse_and_dot",
+      "status": "BUILD_SUCCEEDED_OFFLINE_COMPARE_PENDING",
+      "evidence": "GitHub Actions runs API in pgextwin/private-prep; offline #660 comparison verdict not yet recorded here."
+    },
+    {
+      "id": "FIRST-FIVE-SAME-RUN-LIVE-ON-C7D9C8D8",
+      "item": "PR #717 first-five same-run intake applied on live candidate/final-296-v1 (c7d9c8d8...)",
+      "owner": "dot",
+      "status": "RESOLVED_FOR_SEQ1_TO_SEQ5_ONLY",
+      "evidence": "private-prep scripts/final-private-prep/single-slot-final.py:92,324,329-332 and seq1-same-run-intake.py."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "claude_or_gemini_resolvable": [],
+    "dot": [
+      {
+        "id": "DOT-SAME-RUN-INTAKE-SEQ6-TO-SEQ37",
+        "item": "Extend single-slot-final.py / same-run event intake beyond first_five and q3c to cover the remaining 24 generation-diff slots (seq6-10, seq15-19, seq24-28, seq29-33, seq34-36, seq37) using PR #702-#710 fixed parity inputs",
+        "status": "BLOCKED",
+        "missingInputName": "private_input_envelope same-run route for seq6-37",
+        "appliesTo": "24 slots (seq6-10, seq15-19, seq24-28, seq29-33, seq34-36, seq37)",
+        "handoffNote": "dot担当領域（private-prep scripts/final-private-prep/）のため本PRでは未変更。",
+        "evidence": "Live single-slot-final.py:92,324,329-337 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e restricts same_run to first_five (pg_tle|17, rum|16, pg_tle|19, rum|19, pg_tle|15) and q3c."
+      },
+      {
+        "id": "DOT-PG-HINT-PLAN-WINFLEX-SEPARATE-INTAKE",
+        "item": "Wire separate WinFlex (win_flex_bison-2.5.24.zip, flex 2.6.4) same-run local intake for pg_hint_plan|17..19",
+        "status": "BLOCKED",
+        "missingInputName": "hint_separate_local_intake_wired & winflex_host_intake_receipt_sha256",
+        "appliesTo": "3 slots (pg_hint_plan|17, pg_hint_plan|18, pg_hint_plan|19; seq34-36)",
+        "handoffNote": "dot担当領域のため本PRでは未変更。",
+        "evidence": "Live single-slot-final.py:126-127,381 and slot-plan.json sourceExtras.winflex.hintSeparateIntakeRequired=true on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e."
+      },
+      {
+        "id": "DOT-HTTP-CURL-LOCAL-INTAKE-WIRING",
+        "item": "Wire curl-8.24.0.tar.gz trusted same-run local intake for http|15..19",
+        "status": "BLOCKED",
+        "missingInputName": "curl_source.trusted_local_intake_wired & curl_source_receipt_sha256",
+        "appliesTo": "5 slots (http|15..19; seq29-33)",
+        "handoffNote": "dot担当領域のため本PRでは未変更。",
+        "evidence": "Live single-slot-final.py:128-132,383 and slot-plan.json sourceExtras.httpCurl.localIntakeWiringPending=true on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e."
+      },
+      {
+        "id": "DOT-SEQ2-TO-SEQ5-AREA-BOUNDARY-HANDOFF",
+        "item": "Non-overlap boundary marker for dot seq2-seq5 / #708 / #717 area (rum|16, pg_tle|19, rum|19, pg_tle|15); same-run route is already live on c7d9c8d8 and seq2 Run 51821829707 succeeded",
+        "status": "HANDOFF_BOUNDARY_NO_OVERLAP",
+        "missingInputName": "none (boundary handoff only; no dot code change performed in this PR)",
+        "appliesTo": "4 slots (seq2 rum|16, seq3 pg_tle|19, seq4 rum|19, seq5 pg_tle|15)",
+        "handoffNote": "dotのseq2〜seq5／#708領域とは重ならない範囲で実施し、当該領域の作業自体は未実施。",
+        "evidence": "PR #708 (d1e15c73), PR #717 (1e885ddc), live candidate/final-296-v1 c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e."
+      }
+    ],
+    "agy": [],
+    "manual_dispatch_muse": [
+      {
+        "id": "MUSE-1-ALLOW-PINNED-GET",
+        "item": "Per-Run allow_pinned_get (boolean) explicit authorization at manual dispatch time",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 29 slots (27 unrun + any re-dispatch)",
+        "evidence": "single-slot-final.yml allow_pinned_get default=false; requires explicit Muse authorization per Run."
+      },
+      {
+        "id": "MUSE-2-SDK-PREFLIGHT",
+        "item": "Fresh 15-minute window sdk_preflight capsule (v1:<planned_scope>:<actual_HEAD>:<epoch>:<raw_approval_sha256>:<sdk_sha256>) per slot",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 29 slots (27 unrun + any re-dispatch)",
+        "evidence": "single-slot-final.py:179,215 requires exact genuine per-slot capsule; never fabricated."
+      },
+      {
+        "id": "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "item": "Assemble per-Run bounded private_input_envelope (private-frame.json, approval.json, receipts/source.json, notice.json, isolation.json, sdk.json, plus winflex.json/curl where required)",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 29 slots (seq3-5 ready for Muse assembly on live HEAD; seq6-37 after DOT-SAME-RUN-INTAKE-SEQ6-TO-SEQ37)",
+        "evidence": "single-slot-final.yml & seq1-same-run-intake.py on live HEAD."
+      },
+      {
+        "id": "MUSE-4-OFFLINE-COMPARE-SEQ1-SEQ2-EXISTING-ARTIFACTS",
+        "item": "Run offline #660 comparator (scripts/compare-final-install-roster.py) against retained-install-lock.json on existing Run 51821159116 (seq1 pg_tle|17, artifact 17862666783, prior HEAD 903325c3) and Run 51821829707 (seq2 rum|16, artifact 17862198292, live HEAD c7d9c8d8), and decide whether seq1 prior-HEAD receipt is accepted or re-dispatched on c7d9c8d8",
+        "status": "PENDING_MUSE_OFFLINE_COMPARE",
+        "appliesTo": "2 slots (seq1 pg_tle|17, seq2 rum|16)",
+        "evidence": "Both private artifacts expire 2026-12-28 UTC; offline comparison verdicts are not yet recorded here (0/29)."
+      },
+      {
+        "id": "MUSE-5-OFFLINE-COMPARE-REMAINING-27-SLOTS",
+        "item": "Execute manual build_compare dispatches (seq3-5 first, then seq6-37 after dot same-run wiring) and run offline #660 comparator on each unsigned-inner.zip",
+        "status": "PENDING_MUSE_DISPATCH_AND_COMPARE",
+        "appliesTo": "27 slots (seq3-5, seq6-10, seq15-19, seq24-28, seq29-33, seq34-36, seq37)",
+        "evidence": "0/29 final generated outputs compared."
+      },
+      {
+        "id": "MUSE-6-HTTP-HISTORICAL-APPROVAL-REHASH",
+        "item": "Check private preservation storage for 3 historical HTTP approval rehashes (http|15, http|17, http|18; staging API 404; http|19 already confirmed)",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "3 slots (http|15, http|17, http|18; seq30, seq31, seq32)",
+        "evidence": "PR #586 docs/stage1-output-comparison-v1/http-private-recovery-index.json."
+      },
+      {
+        "id": "MUSE-7-ROARINGBITMAP-SAME-PACKAGE-WITNESS-GATE",
+        "item": "Evaluate roaringbitmap|15..19 samePackageBindingPending after final build_compare comparison and decide targeted loaded-module SHA witness execution",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "5 slots (roaringbitmap|15..19; seq24-28)",
+        "evidence": "PR #586 README.md Roaringbitmap same-package evidence section."
+      }
+    ],
+    "upstream_external": [
+      {
+        "id": "UPSTREAM-EXTERNAL-PINNED-GET-AVAILABILITY",
+        "item": "Availability and byte-exact SHA-256 stability of pinned external downloads during same-Run GET (EDB PG 15-19 SDKs, 7 upstream Git repos, win_flex_bison-2.5.24.zip, curl-8.24.0.tar.gz) plus GitHub Actions artifact retention window (seq1/seq2 expire 2026-12-28 UTC)",
+        "status": "EXTERNAL_DEPENDENCY",
+        "appliesTo": "all 29 slots",
+        "evidence": "single-slot-final.py:343-383 & GitHub Actions artifacts API."
+      }
+    ]
+  }
+}
