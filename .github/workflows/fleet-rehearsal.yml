@@ -57,11 +57,11 @@ jobs:
             throw "Expected exactly PG15-19 (5 rows), got $($rows.Count)"
           }
           $extCfg = Get-Content -Raw -LiteralPath 'extensions/rum/extension.json' | ConvertFrom-Json
-          if ($extCfg.upstream.repository -cne 'postgrespro/rum' -or $extCfg.upstream.commit -cne 'd66640119063325b49b76060b10aa3478e2524c2') {
+          if ($extCfg.upstream.repository -cne 'postgrespro/rum' -or $extCfg.upstream.commit -cne 'd66640112d88572d21dc93ff873cafe3b11c9521') {
             throw 'Unexpected upstream repository or commit pin'
           }
           foreach ($r in $rows) {
-            if ($r.upstreamCommit -cne 'd66640119063325b49b76060b10aa3478e2524c2') { throw 'Row upstream commit mismatch' }
+            if ($r.upstreamCommit -cne 'd66640112d88572d21dc93ff873cafe3b11c9521') { throw 'Row upstream commit mismatch' }
             $r | Add-Member -NotePropertyName extension -NotePropertyValue 'rum' -Force
             $r | Add-Member -NotePropertyName upstreamRepository -NotePropertyValue $extCfg.upstream.repository -Force
           }
