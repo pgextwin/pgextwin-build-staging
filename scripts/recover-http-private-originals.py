@@ -5,13 +5,56 @@ A matching readback member alone is not a recovered original outer ZIP.
 """
 import argparse, hashlib, io, json, os, pathlib, stat, zipfile
 
+# Reviewed locator projection of the four original rows in #589
+# (HEAD 32413a48f18a4c0bd7bf1d138eaae4e383f24c92). Future replacement
+# planning metadata is deliberately excluded from this historical identity.
+REVIEWED_IDENTITY_SHA256="320950629938822c347f8c93dc880f1b2159cf38c65014e488f6e8665f923a1f"
+INTEGER_FIELDS=("pg","pr","id","zipBytes","readbackBytes")
+STRING_FIELDS=("slot_key","head","run","receipt_repo","zipSha","readbackSha","approval","required_receipt_member")
+
 def sha(x): return hashlib.sha256(x).hexdigest()
+def reviewed_receipts(rows):
+    if type(rows) is not list or len(rows)!=4:
+        raise ValueError("UNREVIEWED_HTTP_HISTORICAL_IDENTITY")
+    out=[]
+    for row in rows:
+        if type(row) is not dict or any(type(row.get(k)) is not int for k in INTEGER_FIELDS) or any(
+                type(row.get(k)) is not str for k in STRING_FIELDS):
+            raise ValueError("UNREVIEWED_HTTP_HISTORICAL_IDENTITY")
+        out.append({k:row[k] for k in INTEGER_FIELDS+STRING_FIELDS})
+    out.sort(key=lambda r:r["pg"])
+    if [r["pg"] for r in out]!=[15,17,18,19]:
+        raise ValueError("UNREVIEWED_HTTP_HISTORICAL_IDENTITY")
+    wire=json.dumps(out,sort_keys=True,separators=(",",":")).encode()
+    if sha(wire)!=REVIEWED_IDENTITY_SHA256:
+        raise ValueError("UNREVIEWED_HTTP_HISTORICAL_IDENTITY")
+    return out
+
+def read_reviewed_lock(raw):
+    def unique(pairs):
+        d={}
+        for k,v in pairs:
+            if k in d: raise ValueError("UNREVIEWED_HTTP_HISTORICAL_IDENTITY")
+            d[k]=v
+        return d
+    def nonfinite(_): raise ValueError("UNREVIEWED_HTTP_HISTORICAL_IDENTITY")
+    lock=json.loads(raw,object_pairs_hook=unique,parse_constant=nonfinite)
+    if type(lock) is not dict:
+        raise ValueError("UNREVIEWED_HTTP_HISTORICAL_IDENTITY")
+    return reviewed_receipts(lock.get("historicalReceipts"))
+
 def regular(p,s):
     return stat.S_ISREG(s.st_mode) and not p.is_symlink() and not getattr(s,"st_file_attributes",0)&0x400
 def check_json(raw):
     try: return isinstance(json.loads(raw),dict)
     except (ValueError,UnicodeError): return False
 def scan(root, rows, include_paths=False, scan_renamed=False):
+    # Bind fixed original identities before opening any path in a selected
+    # vault. The caller cannot provide a self-repinned historical record.
+    return _scan_candidates(root,reviewed_receipts(rows),include_paths,scan_renamed)
+
+def _scan_candidates(root, rows, include_paths=False, scan_renamed=False):
+    """Internal byte-matching implementation, also exercised by local fixtures."""
     root=root.resolve(strict=True)
     if not root.is_dir(): raise ValueError("private root must be a directory")
     result={r["slot_key"]:{"originalZip":[],"exactReadbackOnly":[],"trueApprovalFile":[]} for r in rows}
@@ -84,6 +127,9 @@ def main():
     a.add_argument("--scan-renamed",action="store_true",help="also hash same-sized renamed .zip/.json files in this selected vault")
     a.add_argument("--include-relative-paths",action="store_true",help="print relative matching file names privately, not to a public PR")
     x=a.parse_args()
-    lock=json.loads(x.lock.read_text(encoding="utf-8"))
-    print(json.dumps(scan(x.private_root,lock["historicalReceipts"],x.include_relative_paths,x.scan_renamed),indent=2,sort_keys=True))
+    try:
+        rows=read_reviewed_lock(x.lock.read_bytes())
+    except (OSError,ValueError):
+        raise SystemExit("HOLD_UNREVIEWED_HTTP_HISTORICAL_IDENTITY") from None
+    print(json.dumps(scan(x.private_root,rows,x.include_relative_paths,x.scan_renamed),indent=2,sort_keys=True))
 if __name__=="__main__":main()
