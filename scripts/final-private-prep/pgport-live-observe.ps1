@@ -1,22 +1,28 @@
 #Requires -Version 7.0
 param([Parameter(Mandatory)][string]$ExpectedCommit,[Parameter(Mandatory)][string]$AllowPinnedGet)
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
-$python=(Get-Command python.exe -CommandType Application|Select-Object -First 1).Source
-& $python -I -B "$PSScriptRoot/private-context.py" --expected-commit $ExpectedCommit
-if($LASTEXITCODE){exit 2}
-$root=(Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
-$out=Join-Path $env:RUNNER_TEMP ("pgextwin-pgport-observe-"+$env:GITHUB_RUN_ID)
-if(Test-Path -LiteralPath $out){throw 'FRESH_RECEIPT_DIR'}
-New-Item -ItemType Directory -Path $out|Out-Null
-$r=[ordered]@{schema='pgextwin.private-pgport-live/v1';repo=$env:GITHUB_REPOSITORY;run=$env:GITHUB_RUN_ID;attempt=1;commit=$ExpectedCommit;ref=$env:GITHUB_REF;status='HOLD_NOT_RUN';netshObserved=$false;actualBindObserved=$false;actualPgStarted=$false;actualPgStopped=$false;ownedLoopbackObserved=$false;cleanupSafe=$false;formalBindingCount=0}
+# A real first Run failed before returning any observation. Record only a
+# bounded phase/type/line, including errors before the old inner try.
+$phase='PRIVATE_CONTEXT';$out=$null;$outOwned=$false;$r=$null
 $base=$null;$registered=$false;$rules=$false;$owned=$false;$removed=$false
 $name="pgextwin-pgport-$env:GITHUB_RUN_ID";$group="$name-egress"
 try{
+    $python=(Get-Command python.exe -CommandType Application|Select-Object -First 1).Source
+    & $python -I -B "$PSScriptRoot/private-context.py" --expected-commit $ExpectedCommit
+    if($LASTEXITCODE){throw 'PRIVATE_CONTEXT_REJECTED'}
+    $phase='FRESH_RECEIPT_DIR'
+    $out=Join-Path $env:RUNNER_TEMP ("pgextwin-pgport-observe-"+$env:GITHUB_RUN_ID)
+    if(Test-Path -LiteralPath $out){throw 'FRESH_RECEIPT_DIR'}
+    New-Item -ItemType Directory -Path $out|Out-Null;$outOwned=$true
+    $r=[ordered]@{schema='pgextwin.private-pgport-live/v1';repo=$env:GITHUB_REPOSITORY;run=$env:GITHUB_RUN_ID;attempt=1;commit=$ExpectedCommit;ref=$env:GITHUB_REF;status='HOLD_NOT_RUN';phase=$phase;failure=$null;port=$null;dynamic=$null;excluded=@();sdkSha256=$null;sdkOriginalDeleted=$false;sdkStageFailure=$null;netshObserved=$false;actualBindObserved=$false;actualPgStarted=$false;actualPgStopped=$false;ownedLoopbackObserved=$false;cleanupSafe=$false;formalBindingCount=0}
+    $phase='CANDIDATE_METADATA'
+    $root=(Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
     $m=Get-Content -Raw -LiteralPath "$root/build/metadata/postgresql.json"|ConvertFrom-Json
     $row=@($m.postgresql|Where-Object {$_.major -eq 16})
     if($row.Count -ne 1){throw 'EXACT_PG16_SCOPE'}
     $port=[int]$row[0].testPort;$r.port=$port
     if($port -lt 1024 -or $port -ge 49152){throw 'DECLARED_PORT_EXCLUDED'}
+    $phase='NETSH_DYNAMIC'
     $netsh=Join-Path $env:SystemRoot 'System32/netsh.exe'
     $dynamic=(& $netsh interface ipv4 show dynamicport tcp 2>&1|Out-String)
     if($LASTEXITCODE){throw 'NETSH_DYNAMIC'}
@@ -25,6 +31,7 @@ try{
     if($start.Count -ne 1 -or $count.Count -ne 1){throw 'NETSH_DYNAMIC_FORMAT'}
     $a=[int]$start[0].Groups[1].Value;$n=[int]$count[0].Groups[1].Value
     if($a -lt 1 -or $n -lt 1 -or ($a+$n-1) -gt 65535){throw 'DYNAMIC_RANGE_SHAPE'}
+    $phase='NETSH_EXCLUDED'
     $excluded=(& $netsh interface ipv4 show excludedportrange protocol=tcp 2>&1|Out-String)
     if($LASTEXITCODE -or $excluded -notmatch '(?i)Start Port\s+End Port' -or $excluded -notmatch '(?i)(?:port exclusion ranges|excluded port ranges)'){throw 'NETSH_EXCLUDED_FORMAT'}
     $pairs=@()
@@ -37,14 +44,18 @@ try{
     }
     $r.netshObserved=$true;$r.dynamic=[ordered]@{start=$a;end=($a+$n-1)};$r.excluded=$pairs
     if(($port -ge $a -and $port -le ($a+$n-1)) -or @($pairs|Where-Object {$port -ge $_.start -and $port -le $_.end}).Count){throw 'OBSERVED_PORT_EXCLUDED'}
+    $phase='DECLARED_PORT_OCCUPANCY'
     $active=@(Get-NetTCPConnection -ErrorAction Stop|Where-Object {$_.LocalPort -eq $port})
     if($active.Count){throw 'DECLARED_PORT_OCCUPIED'}
     # Owned loopback exclusive bind; no bind(0), no fallback and no external traffic.
+    $phase='OWNED_LOOPBACK_BIND'
     $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$port)
     try{$listener.Server.ExclusiveAddressUse=$true;$listener.Start();$r.actualBindObserved=($listener.LocalEndpoint.Port -eq $port)}finally{$listener.Stop()}
     if(!$r.actualBindObserved){throw 'ACTUAL_BIND_NOT_OBSERVED'}
     # Owner-approved exact one SDK GET for this fresh Run; no reuse from intake.
+    $phase='EXPLICIT_PINNED_GET'
     if($AllowPinnedGet -cne 'true'){$r.status='HOLD_EXPLICIT_PINNED_GET_REQUIRED';throw 'PINNED_GET_FLAG_REQUIRED'}
+    $phase='OWNED_WINDOWS_SCRATCH'
     $base=Join-Path $env:ProgramData $name
     if($base -cnotmatch '^[A-Za-z]:\\[A-Za-z0-9_\\-]+$' -or (Test-Path -LiteralPath $base) -or (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) -or (Get-NetFirewallRule -Group $group -ErrorAction SilentlyContinue)){throw 'FRESH_OWNED_SCRATCH'}
     New-Item -ItemType Directory -Path $base|Out-Null;$owned=$true
@@ -53,11 +64,25 @@ try{
     $work=Join-Path $base 'work';New-Item -ItemType Directory -Path $work|Out-Null
     & icacls.exe $work /grant:r '*S-1-5-19:(OI)(CI)M'|Out-Null
     if($LASTEXITCODE){throw 'OWNED_WORK_ACL'}
+    $phase='EXACT_SAME_RUN_SDK_STAGE'
     $sdkResult=@(& $python -I -B "$PSScriptRoot/pgport-sdk-stage.py" --base $base --pg-major 16 --allow-pinned-get $AllowPinnedGet)
-    if($LASTEXITCODE -or $sdkResult.Count -ne 1){throw 'LOCAL_SDK_IDENTITY'}
+    $sdkExit=$LASTEXITCODE
+    if($sdkResult.Count -ne 1){throw 'LOCAL_SDK_IDENTITY'}
     $sdkReceipt=$sdkResult[0]|ConvertFrom-Json -AsHashtable
+    if($sdkExit){
+        # The stage tool returns a bounded error receipt, never raw archive or
+        # exception text. Keep its exact phase/code when the stage itself fails.
+        if($sdkReceipt.status -ceq 'HOLD_SAME_RUN_SDK_STAGE' -and
+           [string]$sdkReceipt.phase -cmatch '^[A-Z0-9_]{1,100}$' -and
+           [string]$sdkReceipt.reason -cmatch '^[A-Za-z0-9_]{1,100}$' -and
+           [string]$sdkReceipt.exceptionType -cmatch '^[A-Za-z0-9_]{1,100}$'){
+            $r.sdkStageFailure=[ordered]@{phase=$sdkReceipt.phase;reason=$sdkReceipt.reason;exceptionType=$sdkReceipt.exceptionType;exitCode=$sdkExit}
+        }
+        throw 'LOCAL_SDK_IDENTITY'
+    }
     if($sdkReceipt.status -cne 'EXACT_LOCAL_SDK_STAGED' -or $sdkReceipt.originalDeleted -ne $true){throw 'SDK_ORIGINAL_CLEANUP'}
     $r.sdkSha256=$sdkReceipt.sdkSha256;$r.sdkOriginalDeleted=$true
+    $phase='PROGRAM_FIREWALL'
     Copy-Item -LiteralPath "$PSScriptRoot/pgport-worker.ps1" -Destination $base
     $profiles=@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
     if(!$profiles.Count -or @($profiles|Where-Object {$_.Enabled -ne 'True'}).Count){throw 'ACTIVE_FIREWALL_REQUIRED'}
@@ -81,6 +106,7 @@ try{
         }
     }
     if($proof -ne 8){throw 'EGRESS_INCOMPLETE'}
+    $phase='OWNED_LOCALSERVICE_PG'
     $pwsh=(Get-Command pwsh.exe -CommandType Application|Select-Object -First 1).Source
     $action=New-ScheduledTaskAction -Execute $pwsh -Argument ('-NoLogo -NoProfile -NonInteractive -File "'+$base+'\pgport-worker.ps1" -Base "'+$base+'" -Port '+$port) -WorkingDirectory $base
     $low=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
@@ -98,7 +124,19 @@ try{
     if($wr.status -cne 'PG_OWNED_LOOPBACK_OBSERVED' -or !$wr.localService -or !$wr.nonElevated -or $wr.port -ne $port -or !$r.actualPgStarted -or !$r.actualPgStopped -or !$r.ownedLoopbackObserved){throw 'PG_PROBE_INCOMPLETE'}
     $r.status='PGPORT_LIVE_SCOPE_OBSERVED_NOT_FORMAL'
 }catch{
-    if($r.status -cne 'HOLD_EXPLICIT_PINNED_GET_REQUIRED'){$r.status='HOLD_NOT_RUN'}
+    # PowerShell ErrorRecord can contain paths or command arguments. Retain
+    # only type, bounded identifier and line number, never raw error text.
+    $type=$_.Exception.GetType().Name
+    $id=[string]$_.FullyQualifiedErrorId
+    if($id -cnotmatch '^[A-Za-z0-9_.,:-]{1,160}$'){$id='UNCLASSIFIED'}
+    $msg=[string]$_.Exception.Message
+    $reason=if($msg -cmatch '^[A-Z0-9_]{1,100}$'){$msg}else{$type}
+    $line=[int]$_.InvocationInfo.ScriptLineNumber
+    Write-Host "HOLD_NOT_RUN: PGPORT $phase $reason line=$line"
+    if($null -ne $r){
+        if($r.status -cne 'HOLD_EXPLICIT_PINNED_GET_REQUIRED'){$r.status='HOLD_NOT_RUN'}
+        $r.failure=[ordered]@{phase=$phase;reason=$reason;exceptionType=$type;errorId=$id;line=$line}
+    }
 }
 finally{
     try{
@@ -113,9 +151,23 @@ finally{
             if($owned -and !(Test-Path -LiteralPath "$base/work/db/postmaster.pid")){Remove-Item -LiteralPath $base -Recurse -Force}
         }
         $removed=(!$live -and !$rules -and (!$owned -or !(Test-Path -LiteralPath $base)))
-    }catch{$removed=$false}
-    $r.cleanupSafe=$removed
-    if(!$removed){$r.status='HOLD_CLEANUP_INCOMPLETE'}
-    [IO.File]::WriteAllText((Join-Path $out 'readback.json'),($r|ConvertTo-Json -Depth 9),[Text.UTF8Encoding]::new($false))
+    }catch{
+        $removed=$false
+        Write-Host "HOLD_NOT_RUN: PGPORT OWNED_CLEANUP $($_.Exception.GetType().Name)"
+    }
+    if($null -ne $r){
+        $r.phase=$phase
+        $r.cleanupSafe=$removed
+        if(!$removed){$r.status='HOLD_CLEANUP_INCOMPLETE'}
+        if($outOwned){
+            try {
+                [IO.File]::WriteAllText((Join-Path $out 'readback.json'),($r|ConvertTo-Json -Depth 9),[Text.UTF8Encoding]::new($false))
+            } catch {
+                $r.status='HOLD_RECEIPT_WRITE_INCOMPLETE'
+                Write-Host "HOLD_NOT_RUN: PGPORT RECEIPT_WRITE $($_.Exception.GetType().Name)"
+            }
+        }
+    }
 }
-if($r.status -cne 'PGPORT_LIVE_SCOPE_OBSERVED_NOT_FORMAL'){exit 2}
+if($null -eq $r -or $r.status -cne 'PGPORT_LIVE_SCOPE_OBSERVED_NOT_FORMAL'){exit 2}
+exit 0
