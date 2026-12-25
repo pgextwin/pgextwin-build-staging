@@ -1,14 +1,16 @@
 # NOTICE 最終閉包 83 枠 実検証器および既存保持パッケージ全数実測結果（NO-GO）
 
+> **後継修正:** 本票にある実83枠の旧保持ZIP・参照閉包実測は #617 の歴史記録で変更しない。検証器の旧 `final-closure` 合否は訂正済み。実際の最終生成元・通常license検証未結合のまま正式閉包を計上しない。下記の新しい入力と結果区分を使用し、独立の [修正・再現票](CORRECTION.md) を参照。
+
 **PASS_83_RETAINED_AUDIT_78_DIRECT_83_WITH_REPO_LICENSE_SUPPLEMENT_FINAL_0_OF_83_HOLD**。診断 **296/296 枠**・失敗修正待ち **0 枠**・正式結合 **0/296 枠** は不変。正式収録・公開・署名・マージ・dispatch は行わない。生の NOTICE 本文やバイナリ ZIP 本体はコミットせず、検証器スクリプト本体と実ファイル照合のハッシュ・件数・不足入力メタデータのみを収録する。
 
 ## 1. 検証器スクリプト本体
 
 - **`scripts/verify-notice-final-closure.py`**（Python 3 標準ライブラリのみ・オフライン・読み取り専用・入力改変ゼロ検証付き）
 - 3 モードを提供:
-  1. `--self-test`: 合成テストによるユニットテスト（`retained-audit` 参照閉包・4 種ネガティブ拒否・`final-closure` 不完全拒否・完全 ZIP＋sidecar 合格）。
+  1. `--self-test`: 明示fixture専用。25 component検証／7負例、実最終閉包は常に0。旧実測は下の歴史記録。
   2. `--mode retained-audit`: `#601` の `input-lock.json`（17 ベースライン `extension.json`・17 選択後 `extension.json`・33 固定デルタソース）と既存保持パッケージ実 ZIP（83 枠）および任意の repo 側 `license` 補完実ファイルを照合し、枠別の閉包実証範囲と具体的不足入力を出力。
-  3. `--mode final-closure --require-sidecars`: 将来の本番最終ビルド ZIP（`<ext>-pg<major>.zip`＋`.sha256`＋`.spdx.json`）が供給された際、全 83 枠の最終 ZIP 自体に全 397 `zip`-only NOTICE 宣言が 100% バイト一致で閉包されているかをそのまま合否判定する本番用実検証モード。
+  3. `--mode final-closure`: 将来の実候補ZIP/sidecarを固定旧参照にバイト比較し、NOTICE component一致のみ判定。sidecarは旗の有無にかかわらず必要。実最終生成元・正式採用・通常license照合は既存別工程なので、component一致でも実正式閉包0、CLI終了2 HOLD。両モードで正確な #601 input-lock と #617 slot-results-83.json を指定する。
 
 ### 再現コマンド
 
@@ -20,12 +22,13 @@ python3 scripts/verify-notice-final-closure.py --self-test
 python3 scripts/verify-notice-final-closure.py \
   --mode final-closure --require-sidecars \
   --spec <input-lock.json> \
+  --retained-reference-index <exact-617-slot-results-83.json> \
   --baseline-dir <baseline_manifests/> \
   --selected-dir <selected_manifests/> \
   --source-dir <sources/> \
   --zip-dir <final_built_zips/> \
-  --out-summary summary.json \
-  --out-slots slot-results-83.json
+  --out-summary private-review-summary.json \
+  --out-slots private-review-slots.json
 ```
 
 ## 2. 既存保持パッケージ全 83 枠の実測結果サマリ

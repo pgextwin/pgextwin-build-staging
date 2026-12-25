@@ -10,8 +10,9 @@ Supports two operational modes plus a built-in deterministic self-test:
                       closure (0/83 HOLD).
   2. final-closure  : Production gate verifier for newly built final Windows package ZIPs.
                       Requires every required unchanged NOTICE member and every selected delta
-                      member to be byte-identical inside the final ZIP itself, plus matching
-                      sidecar SHA-256 and SPDX SBOM files when --require-sidecars is set.
+                      member byte-bound to the fixed historical reference (or exact retained
+                      bytes), plus matching checksum and linked SPDX. Component proof only;
+                      actual final-producer provenance remains separately required.
   3. --self-test    : Runs built-in unit tests covering positive closure and negative rejections
                       (missing, altered, unplanned, case-collision, final-closure pass/fail).
 
@@ -24,9 +25,12 @@ import argparse
 import hashlib
 import io
 import json
+import re
+import stat
 import sys
 import tempfile
 import zipfile
+from urllib.parse import urlparse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -49,33 +53,185 @@ def require(cond: bool, msg: str) -> None:
         raise ValueError(msg)
 
 
+SPEC_BLOB = "ddd2f75085f6338da845fb239c7d4ff25d1bc645"
+REFERENCE_BLOB = "0d65d671c5b47fa5ab29070c1202458485863f4b"
+SPEC_FACT = {"bytes":53995,"sha256":"3e2f30c7fb0d9fc896aff8c9117688943ab00cdca3a28419d2d06f09eb1d0734"}
+REFERENCE_FACT = {"bytes":257537,"sha256":"acfdce6cc28123143956310d32495b66578a08202168941410dcd2e1657ea5e5"}
+MAX_ARCHIVE = 512 * 1024 * 1024
+MAX_EXPANDED = 1024 * 1024 * 1024
+MAX_MEMBERS = 32768
+SHA = re.compile(r"[0-9a-fA-F]{64}\Z")
+
+
 def parse_json_bytes(data: bytes) -> Any:
-    return json.loads(data.decode("utf-8-sig"))
+    def pairs(xs):
+        out = {}
+        for key, value in xs:
+            require(key not in out, "DUPLICATE_JSON_KEY")
+            out[key] = value
+        return out
+    def nonfinite(_):
+        raise ValueError("NONFINITE_JSON_VALUE")
+    return json.loads(data.decode("utf-8-sig"), object_pairs_hook=pairs, parse_constant=nonfinite)
+
+
+def member_path(name):
+    require(isinstance(name,str) and name and not name.startswith("/") and "\\" not in name
+            and not any(c in name for c in '\0:*?"<>|')
+            and all(ord(c)>=32 and ord(c)!=127 for c in name)
+            and all(seg not in ("",".","..") and not seg.endswith((" ",".")) for seg in name.split("/")),
+            "UNSAFE_ZIP_MEMBER_PATH")
+    return name.casefold()
 
 
 def ensure_safe_member_names(names: list[str]) -> None:
-    require(
-        len(names) == len(set(names)) == len({n.upper() for n in names}),
-        "duplicate or case-colliding ZIP member name",
-    )
-    for name in names:
-        require(
-            not name.startswith("/")
-            and "\\" not in name
-            and all(seg not in ("", ".", "..") for seg in name.split("/")),
-            f"unsafe ZIP member path: {name!r}",
-        )
+    keys = [member_path(n) for n in names]
+    require(len(keys) == len(set(keys)), "DUPLICATE_OR_CASE_COLLIDING_ZIP_MEMBER")
 
 
 def read_zip_entries(raw: bytes) -> dict[str, bytes]:
+    require(0 < len(raw) <= MAX_ARCHIVE, "BOUNDED_ZIP_ARCHIVE")
     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-        names = zf.namelist()
-        file_names = [n for n in names if not n.endswith("/")]
-        ensure_safe_member_names(file_names)
-        bad = zf.testzip()
-        require(bad is None, f"ZIP CRC failure on member: {bad}")
-        return {n: zf.read(n) for n in file_names}
+        info = zf.infolist()
+        require(0 < len(info) <= MAX_MEMBERS and sum(x.file_size for x in info) <= MAX_EXPANDED,
+                "BOUNDED_ZIP_MEMBERS")
+        names={}; files={}
+        for e in info:
+            is_dir=e.is_dir()
+            n=e.filename[:-1] if is_dir else e.filename
+            k=member_path(n)
+            require(k not in names,"DUPLICATE_OR_CASE_COLLIDING_ZIP_MEMBER")
+            names[k]=is_dir
+            kind=stat.S_IFMT((e.external_attr>>16)&0xffff)
+            require(not e.flag_bits&1 and (kind in (0,stat.S_IFDIR) if is_dir else kind in (0,stat.S_IFREG)),
+                    "UNSUPPORTED_ZIP_MEMBER")
+            if is_dir:
+                require(e.file_size==0 and e.CRC==0,"INVALID_DIRECTORY_MEMBER")
+            else:
+                files[n]=e
+        for k in names:
+            parts=k.split("/")
+            require(all(names.get("/".join(parts[:i]),True) for i in range(1,len(parts))),
+                    "ZIP_FILE_DIRECTORY_COLLISION")
+        return {n:zf.read(e) for n,e in files.items()}  # CRC checked by read
 
+
+def reviewed_reference(spec, spec_raw, reference_raw, fixture_reference):
+    fixture=fixture_reference is not None
+    if fixture:
+        # Internal self-test only. CLI cannot select a fixture and fixture
+        # outputs never claim any actual final or production status.
+        refs=fixture_reference
+    else:
+        require(isinstance(spec_raw,bytes) and git_blob_sha1(spec_raw)==SPEC_BLOB
+                and desc_bytes(spec_raw)==SPEC_FACT and parse_json_bytes(spec_raw)==spec,"EXACT_601_INPUT_LOCK_REQUIRED")
+        require(isinstance(reference_raw,bytes) and git_blob_sha1(reference_raw)==REFERENCE_BLOB and desc_bytes(reference_raw)==REFERENCE_FACT,
+                "EXACT_617_RETAINED_REFERENCE_REQUIRED")
+        refs=parse_json_bytes(reference_raw)
+    groups=spec["groups"]
+    keys=[]; source_keys=[]
+    for g in groups:
+        e=g["extension"]
+        require(isinstance(e,str) and re.fullmatch(r"[a-z0-9_]+",e) is not None,"INVALID_EXTENSION_KEY")
+        require(all(type(pg) is int for pg in g["majors"]),"INVALID_MAJOR_KEY")
+        keys.extend(f"{e}|{pg}" for pg in g["majors"])
+        for source in g["sources"]:
+            source_keys.append((e,source["destination"].replace("/","__")))
+    require(len({g["extension"] for g in groups})==len(groups) and len(set(keys))==len(keys)
+            and len(set(source_keys))==len(source_keys),"DUPLICATE_SPEC_GROUP_SLOT_OR_SOURCE")
+    if not fixture:
+        require(spec["schema"]=="pgextwin.preformal.notice-delta-rehearsal-input/v1"
+                and len(groups)==17 and len(keys)==83 and len(source_keys)==33,"EXACT_83_SLOT_SCOPE")
+    index={r["slot"]:r for r in refs}
+    require(len(index)==len(refs)==len(keys) and set(index)==set(keys),"EXACT_REFERENCE_SLOT_SET")
+    return index,fixture
+
+
+def pinned_supplement(raw, expected):
+    return (isinstance(expected,dict) and desc_bytes(raw)=={"bytes":expected["bytes"],"sha256":expected["sha256"]}
+            and git_blob_sha1(raw)==expected["gitBlob"])
+
+
+def verify_checksum_and_spdx(sha_raw, sbom_raw, zip_hash, zip_name, ext, pg, manifest, members):
+    # The existing package SBOM validator requires an SPDX document root
+    # describing the final ZIP, with SHA256 binding. Do not substitute size
+    # or nonempty content. A locally renamed transport filename is allowed.
+    sha_ok=False
+    try:
+        text=sha_raw.decode("utf-8-sig").strip()
+        m=re.fullmatch(r"([0-9A-Fa-f]{64})(?:[ \t]+\*?([A-Za-z0-9_.+-]+\.zip))?",text)
+        if not m or m.group(1).lower()!=zip_hash:
+            return {"sha256SidecarOk":False,"sbomSidecarLinked":False}
+        sha_ok=m.group(2) in (None,zip_name)
+        doc=parse_json_bytes(sbom_raw)
+        pkginfo=parse_json_bytes(members["PACKAGE-INFO.json"])
+        upstream={**manifest["upstream"],**manifest["upstream"].get("perPostgresql",{}).get(str(pg),{})}
+        expected_version=str(upstream["version"])
+        require(pkginfo["package"]["name"]==ext and type(pkginfo["postgresql"]["major"]) is int
+                and pkginfo["postgresql"]["major"]==pg and str(pkginfo["upstream"]["version"])==expected_version
+                and pkginfo["upstream"]["commit"]==upstream["commit"],
+                "PACKAGE_INFO_SLOT_VERSION_MISMATCH")
+        require(doc["spdxVersion"]=="SPDX-2.3" and doc["dataLicense"]=="CC0-1.0"
+                and doc["SPDXID"]=="SPDXRef-DOCUMENT" and bool(urlparse(doc["documentNamespace"]).scheme)
+                and isinstance(doc["creationInfo"]["creators"],list)
+                and "Tool: syft-1.54.1" in doc["creationInfo"]["creators"],"SPDX_DOCUMENT_IDENTITY")
+        require(isinstance(doc["packages"],list) and isinstance(doc.get("documentDescribes",[]),list)
+                and isinstance(doc.get("relationships",[]),list),"SPDX_COLLECTION_TYPES")
+        roots=[]
+        for p in doc["packages"]:
+            if not isinstance(p,dict):continue
+            pid=p.get("SPDXID")
+            described=pid in doc.get("documentDescribes",[]) or any(
+                isinstance(r,dict) and r.get("spdxElementId")=="SPDXRef-DOCUMENT"
+                and r.get("relationshipType")=="DESCRIBES" and r.get("relatedSpdxElement")==pid
+                for r in doc.get("relationships",[]))
+            name=p.get("name")
+            if described and isinstance(name,str) and name.startswith(ext+"-") and re.search(r"(?:^|-)pg"+str(pg)+r"(?:[.-]|$)",name):roots.append(p)
+        require(len(roots)==1,"SPDX_ROOT_NOT_UNIQUE")
+        p=roots[0]; name=p["name"]
+        require(isinstance(name,str) and re.fullmatch(r"[A-Za-z0-9_.+-]+",name)
+                and name.startswith(ext+"-") and re.search(r"(?:^|-)pg"+str(pg)+r"(?:[.-]|$)",name)
+                and isinstance(p["SPDXID"],str) and p["SPDXID"].startswith("SPDXRef-")
+                and str(p["versionInfo"])==expected_version and p["supplier"]=="Organization: pgextwin",
+                "SPDX_ROOT_SLOT_VERSION_IDENTITY")
+        require(m.group(2) is None or m.group(2) in (zip_name,name+".zip"),"CHECKSUM_FILENAME_MISMATCH")
+        checks=[x.get("checksumValue") for x in p["checksums"] if isinstance(x,dict) and x.get("algorithm")=="SHA256"]
+        require(len(checks)==1 and isinstance(checks[0],str) and SHA.fullmatch(checks[0])
+                and checks[0].lower()==zip_hash,"SPDX_SOURCE_ZIP_SHA_MISMATCH")
+        return {"sha256SidecarOk":True,"sbomSidecarLinked":True}
+    except (ValueError,KeyError,TypeError,AttributeError,IndexError,UnicodeError):
+        return {"sha256SidecarOk":sha_ok,"sbomSidecarLinked":False}
+
+
+def unchanged_proof(members, new_notices, unchanged_names, ref, old_raw):
+    """Byte proof, not presence; no actual-final origin inferred.
+    Exact old ZIP bytes can verify each unchanged included member; if they
+    are not available, an exact pinned deterministic full reference slice
+    match still proves identical bytes. Different serialization is HOLD and
+    not automatically a product defect.
+    """
+    if old_raw is not None:
+        if desc_bytes(old_raw)!=ref["zip"]["outer"]:
+            return {"state":"HOLD_RETAINED_ORIGINAL_IDENTITY_MISMATCH","mismatches":[]}
+        old=read_zip_entries(old_raw);supp=ref["actualZipAudit"]["unchangedSupplementedFromRepo"]
+        mismatches=[];unproved=[]
+        for n in unchanged_names:
+            if n not in members:
+                if not new_notices[n].get("optional",False):mismatches.append(n)
+                continue
+            pin=desc_bytes(old[n]) if n in old else ({"bytes":supp[n]["bytes"],"sha256":supp[n]["sha256"]} if n in supp else None)
+            if pin is None:unproved.append(n)
+            elif desc_bytes(members[n])!=pin:mismatches.append(n)
+        state=("HOLD_UNCHANGED_NOTICE_BYTES_DIFFER" if mismatches else
+               "HOLD_UNCHANGED_NOTICE_REFERENCE_MISSING" if unproved else
+               "MATCH_EXACT_RETAINED_MEMBER_BYTES")
+        return {"state":state,"mismatches":mismatches,"unproved":unproved}
+    proof=ref["closureProof"]["referenceFullNoticeSliceWithRepoSupplementDescriptor"]
+    if proof:
+        payload={n:members[n] for n in new_notices if n in members}
+        if len(payload)==proof["memberCount"] and desc_bytes(make_deterministic_zip(payload))==proof["slice"]:
+            return {"state":"MATCH_EXACT_PINNED_REFERENCE_SLICE_BYTES","mismatches":[]}
+    return {"state":"HOLD_REFERENCE_SLICE_MISMATCH_OR_SERIALIZER_DIFFERENCE","mismatches":[]}
 
 def make_deterministic_zip(entries: dict[str, bytes]) -> bytes:
     ensure_safe_member_names(list(entries.keys()))
@@ -163,13 +319,25 @@ def verify_all_slots(
     supplement_license_dir: Path | None = None,
     supplement_meta: dict[str, Any] | None = None,
     require_sidecars: bool = False,
+    spec_raw: bytes | None = None,
+    reference_raw: bytes | None = None,
+    retained_zip_dir: Path | None = None,
+    fixture_reference: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     require(mode in ("retained-audit", "final-closure"), f"unsupported mode: {mode}")
+    reference,fixture=reviewed_reference(spec,spec_raw,reference_raw,fixture_reference)
     watched_files: dict[str, dict[str, Any]] = {}
 
     def read_watched(path: Path) -> bytes:
+        if not fixture:
+            for part in (path,*path.parents):
+                d=part.lstat()
+                require(not stat.S_ISLNK(d.st_mode) and not getattr(d,"st_file_attributes",0)&0x400,"LOCAL_INPUT_REPARSE_OR_SYMLINK")
+            require(stat.S_ISREG(path.lstat().st_mode) and path.stat().st_size<=MAX_ARCHIVE,"BOUNDED_LOCAL_INPUT_FILE")
         raw = path.read_bytes()
-        watched_files[str(path)] = desc_bytes(raw)
+        fact=desc_bytes(raw)
+        require(watched_files.get(str(path),fact)==fact,"INPUT_FILE_CHANGED")
+        watched_files[str(path)] = fact
         return raw
 
     slot_results: list[dict[str, Any]] = []
@@ -189,8 +357,10 @@ def verify_all_slots(
     count_retained_zip_already_closed = 0
     count_ref_full_from_retained_only = 0
     count_ref_full_with_supplement = 0
-    count_final_production_closed = 0
+    count_final_production_closed = 0  # This tool never proves same-build production provenance.
+    count_final_component_closed = 0
     count_zips_present_and_crc_ok = 0
+    count_retained_identity_matched = 0
 
     for group in spec["groups"]:
         ext = group["extension"]
@@ -243,6 +413,7 @@ def verify_all_slots(
             "referenceFullSliceRetainedOnly": 0,
             "referenceFullSliceWithRepoSupplement": 0,
             "finalProductionZipClosed": 0,
+            "finalNoticeComponentMatched": 0,
             "deltaDeclared": 0,
             "deltaMatchInZip": 0,
             "deltaAbsentInZip": 0,
@@ -254,6 +425,7 @@ def verify_all_slots(
 
         for pg in group["majors"]:
             slot = f"{ext}|{pg}"
+            ref=reference[slot]
             ext_agg["slots"] += 1
 
             old_files = manifest_files_for_pg(old_man, pg)
@@ -304,6 +476,7 @@ def verify_all_slots(
             zip_path = zip_dir / f"{ext}-pg{pg}.zip"
             missing_inputs: list[str] = []
             zip_meta: dict[str, Any] = {"present": zip_path.exists()}
+            zip_usable=False
 
             if not zip_path.exists():
                 missing_inputs.append(f"PACKAGE_ZIP_MISSING: {zip_path.name}")
@@ -311,6 +484,11 @@ def verify_all_slots(
             else:
                 zip_raw = read_watched(zip_path)
                 members = read_zip_entries(zip_raw)
+                zip_usable=(mode=="final-closure" or desc_bytes(zip_raw)==ref["zip"]["outer"])
+                if mode=="retained-audit" and zip_usable:count_retained_identity_matched += 1
+                if not zip_usable:
+                    missing_inputs.append("RETAINED_ZIP_IDENTITY_MISMATCH")
+                    members={}
                 count_zips_present_and_crc_ok += 1
                 ext_agg["zipsCrcVerified"] += 1
                 zip_meta.update(
@@ -320,17 +498,11 @@ def verify_all_slots(
                         "crcVerified": True,
                         "totalMemberCount": len(members),
                         "hasPackageInfo": "PACKAGE-INFO.json" in members or "PACKAGE-INFO" in members,
+                        "retainedIdentityMatched": (zip_usable if mode=="retained-audit" else None),
                     }
                 )
-                if release_index and slot in release_index:
-                    ri = release_index[slot]
-                    zip_meta["retainedRelease"] = {
-                        "repo": ri.get("repo"),
-                        "tag": ri.get("tag"),
-                        "releaseId": ri.get("release_id"),
-                        "assetId": ri.get("asset_id"),
-                        "assetName": ri.get("asset_name"),
-                    }
+                if mode=="retained-audit" and zip_usable and "retainedRelease" in ref["zip"]:
+                    zip_meta["retainedRelease"]=ref["zip"]["retainedRelease"]
 
             # Compare delta members against actual ZIP members
             delta_payload = {dest: src_bytes[dest] for dest in sorted(selected_map.keys())}
@@ -390,22 +562,21 @@ def verify_all_slots(
                     cand = supplement_license_dir / ext / decl["path"]
                     if cand.exists():
                         sraw = read_watched(cand)
+                        expected=ref["actualZipAudit"]["unchangedSupplementedFromRepo"].get(name)
+                        if not pinned_supplement(sraw,expected):
+                            unresolved_after_supplement.append(name)
+                            missing_inputs.append(f"SUPPLEMENT_REFERENCE_IDENTITY_NOT_PROVED: {name}")
+                            continue
                         supplemented_members[name] = sraw
                         ext_agg["unchangedSupplementedFromRepo"] += 1
-                        meta_entry = (supplement_meta or {}).get(name, {})
-                        supplement_provenance[name] = {
-                            **desc_bytes(sraw),
-                            "gitBlob": git_blob_sha1(sraw),
-                            "sourcePath": meta_entry.get("sourcePath", f"extensions/{ext}/{decl['path']}"),
-                            "ref": meta_entry.get("ref"),
-                        }
+                        supplement_provenance[name] = expected
                         continue
                 unresolved_after_supplement.append(name)
 
             # 1) Reference full NOTICE slice from retained ZIP + 33 delta sources ONLY
             ref_retained_only_closed = False
             ref_retained_only_desc = None
-            if zip_path.exists() and not req_missing_in_zip:
+            if mode=="retained-audit" and zip_usable and not req_missing_in_zip:
                 full_payload = {**base_keep, **delta_payload}
                 require(
                     set(full_payload.keys()) | set(opt_missing_in_zip) == set(new_notices.keys()),
@@ -425,7 +596,7 @@ def verify_all_slots(
             # 2) Reference full NOTICE slice with repository license supplement (closes pglogical 5 slots)
             ref_with_supp_closed = False
             ref_with_supp_desc = None
-            if zip_path.exists() and not unresolved_after_supplement:
+            if mode=="retained-audit" and zip_usable and not unresolved_after_supplement:
                 full_payload_supp = {**base_keep, **supplemented_members, **delta_payload}
                 require(
                     set(full_payload_supp.keys()) | set(opt_missing_in_zip) == set(new_notices.keys()),
@@ -457,49 +628,53 @@ def verify_all_slots(
 
             # 4) Did the ZIP itself already contain all required NOTICE + delta bytes?
             zip_self_closed = (
-                zip_path.exists()
+                zip_usable
                 and not req_missing_in_zip
                 and slot_d_absent == 0
                 and slot_d_diff == 0
             )
-            if zip_self_closed:
+            if mode=="retained-audit" and zip_self_closed:
                 count_retained_zip_already_closed += 1
                 ext_agg["retainedZipAlreadyClosed"] += 1
 
-            # 5) Sidecar & final production closure judgment
+            # 5) Final component check. Require unchanged-byte evidence and
+            # linked actual candidate checksum/SPDX even if legacy flag is
+            # omitted. Do not promote a component match into actual final
+            # producer or formal closure; that existing join is external.
             sidecar_status = None
+            unchanged_bytes = None
+            component_closed=False
+            final_closed=False
             if mode == "final-closure":
+                old_raw=None
+                if retained_zip_dir is not None:
+                    f=retained_zip_dir/f"{ext}-pg{pg}.zip"
+                    if f.exists():old_raw=read_watched(f)
+                unchanged_bytes=unchanged_proof(members,new_notices,unchanged_names,ref,old_raw) if zip_usable else {"state":"HOLD_NO_PACKAGE","mismatches":[]}
+                proof_ok=unchanged_bytes["state"].startswith("MATCH_")
+                if not proof_ok:missing_inputs.append(unchanged_bytes["state"])
                 sha_sidecar = zip_dir / f"{ext}-pg{pg}.zip.sha256"
                 sbom_sidecar = zip_dir / f"{ext}-pg{pg}.spdx.json"
-                sha_ok = False
-                sbom_ok = sbom_sidecar.exists() and sbom_sidecar.stat().st_size > 0
-                if sha_sidecar.exists() and zip_path.exists():
-                    txt = read_watched(sha_sidecar).decode("utf-8", errors="replace").strip().split()[0].lower()
-                    sha_ok = (txt == zip_meta["outer"]["sha256"])
-                if sbom_ok:
-                    read_watched(sbom_sidecar)
-                sidecar_status = {"sha256SidecarOk": sha_ok, "sbomSidecarPresent": sbom_ok}
-                if require_sidecars:
-                    if not sha_ok:
-                        missing_inputs.append(f"SIDECAR_SHA256_MISSING_OR_MISMATCH: {sha_sidecar.name}")
-                    if not sbom_ok:
-                        missing_inputs.append(f"SIDECAR_SBOM_MISSING: {sbom_sidecar.name}")
-                final_closed = zip_self_closed and (not require_sidecars or (sha_ok and sbom_ok))
+                if not sha_sidecar.exists() or not sbom_sidecar.exists() or not zip_usable:
+                    sidecar_status={"sha256SidecarOk":False,"sbomSidecarLinked":False}
+                else:
+                    sidecar_status=verify_checksum_and_spdx(read_watched(sha_sidecar),read_watched(sbom_sidecar),
+                        zip_meta["outer"]["sha256"],zip_path.name,ext,pg,new_man,members)
+                if not sidecar_status["sha256SidecarOk"]:missing_inputs.append("CHECKSUM_SIDECAR_MISSING_OR_INVALID")
+                if not sidecar_status["sbomSidecarLinked"]:missing_inputs.append("SPDX_SOURCE_ZIP_LINK_MISSING_OR_INVALID")
+                zip_self_closed=zip_self_closed and proof_ok
+                component_closed=zip_self_closed and all(sidecar_status.values())
+                if component_closed:
+                    count_final_component_closed += 1
+                    ext_agg["finalNoticeComponentMatched"] += 1
+                missing_inputs.append("ACTUAL_FINAL_PRODUCER_RECIPE_AND_LICENSE_BINDING_SEPARATE")
             else:
-                # retained-audit mode: explicitly list production closure blockers
-                missing_inputs.extend(
-                    [
-                        "FINAL_BUILT_PRODUCTION_ZIP_PENDING",
-                        "FRESH_SBOM_AND_CHECKSUMS_PENDING",
-                        "ORDINARY_UPSTREAM_LICENSE_VERIFY_PENDING",
-                        "FORMAL_CLEAN_REPO_AND_OWNER_APPROVAL_PENDING",
-                    ]
-                )
-                final_closed = False
-
-            if final_closed:
-                count_final_production_closed += 1
-                ext_agg["finalProductionZipClosed"] += 1
+                missing_inputs.extend([
+                    "FINAL_BUILT_PRODUCTION_ZIP_PENDING",
+                    "FRESH_SBOM_AND_CHECKSUMS_PENDING",
+                    "ORDINARY_UPSTREAM_LICENSE_VERIFY_PENDING",
+                    "FORMAL_CLEAN_REPO_AND_OWNER_APPROVAL_PENDING",
+                ])
 
             slot_results.append(
                 {
@@ -534,6 +709,9 @@ def verify_all_slots(
                         "referenceFullNoticeSliceWithRepoSupplementDescriptor": ref_with_supp_desc,
                         "negativeCasesDenied": neg_denied,
                         "sidecarStatus": sidecar_status,
+                        "unchangedByteProof": unchanged_bytes,
+                        "finalNoticeComponentMatched": component_closed,
+                        "fixtureOnly": fixture,
                         "finalProductionZipClosed": final_closed,
                         "formalBindingCount": 0,
                     },
@@ -547,25 +725,24 @@ def verify_all_slots(
     for fpath, expected_desc in watched_files.items():
         require(desc_bytes(Path(fpath).read_bytes()) == expected_desc, f"input file mutated: {fpath}")
 
+    reviewed_total=len(slot_results)
+    retained_complete=(count_ref_full_with_supplement==reviewed_total and not fixture)
+    status=("FIXTURE_ONLY_NO_ACTUAL_OUTPUT" if fixture else
+            ("PASS_83_RETAINED_REFERENCE_AUDIT_FINAL_0_OF_83_HOLD" if retained_complete else "HOLD_RETAINED_REFERENCE_AUDIT_INCOMPLETE")
+            if mode=="retained-audit" else
+            ("NOTICE_83_COMPONENTS_MATCHED_FINAL_PRODUCER_HOLD" if count_final_component_closed==reviewed_total else "HOLD_FINAL_NOTICE_COMPONENTS_INCOMPLETE"))
     summary = {
         "schema": "pgextwin.notice-83-final-closure-verifier-result/v1",
         "mode": mode,
         "generatedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "governance": {
-            "diagnosticSlots": 296,
+            "diagnosticSlots": 0 if fixture else 296,
             "repairPendingSlots": 0,
             "formalBindingSlots": 0,
-            "noticePrioritySlots": 83,
+            "noticePrioritySlots": 0 if fixture else 83,
+            "fixtureOnly": fixture,
             "finalProductionNoticeClosure": f"{count_final_production_closed}/83",
-            "status": (
-                "PASS_83_RETAINED_AUDIT_78_DIRECT_83_WITH_REPO_LICENSE_SUPPLEMENT_FINAL_0_OF_83_HOLD"
-                if mode == "retained-audit"
-                else (
-                    "PASS_83_FINAL_PRODUCTION_NOTICE_CLOSURE"
-                    if count_final_production_closed == 83
-                    else "HOLD_FINAL_PRODUCTION_NOTICE_CLOSURE_INCOMPLETE"
-                )
-            ),
+            "status": status,
         },
         "counts": {
             "extensions": len(spec["groups"]),
@@ -574,11 +751,13 @@ def verify_all_slots(
             "selectedManifestsVerified": len(spec["groups"]),
             "selectedSourceFilesVerified": total_sources_verified,
             "actualZipsPresentAndCrcVerified": count_zips_present_and_crc_ok,
+            "retainedOriginalIdentityMatchedSlots": count_retained_identity_matched,
             "zipSelfAlreadyClosedSlots": count_retained_zip_already_closed,
             "referenceFullNoticeSliceRetainedOnlySlots": count_ref_full_from_retained_only,
             "referenceFullNoticeSliceRetainedOnlyMissingSlots": len(slot_results) - count_ref_full_from_retained_only,
             "referenceFullNoticeSliceWithRepoSupplementSlots": count_ref_full_with_supplement,
             "finalProductionZipClosedSlots": count_final_production_closed,
+            "finalNoticeComponentMatchedSlots": count_final_component_closed,
             "deltaMembersDeclared": total_delta_members,
             "deltaMembersMatchInZip": total_delta_match,
             "deltaMembersAbsentInZip": total_delta_absent,
@@ -596,107 +775,133 @@ def verify_all_slots(
 
 
 def run_self_test() -> dict[str, Any]:
+    # Only the internal test can supply a synthetic reference. It cannot
+    # emit an actual formal or final-production closure count.
     with tempfile.TemporaryDirectory() as td:
-        root = Path(td)
-        base_dir = root / "base"
-        sel_dir = root / "sel"
-        src_dir = root / "src"
-        zip_dir = root / "zips"
-        for d in (base_dir, sel_dir, src_dir, zip_dir):
-            d.mkdir()
+        root=Path(td)
+        base=root/"base";selected=root/"sel";source=root/"src";zips=root/"zips";retained=root/"retained"
+        for p in (base,selected,source,zips,retained):p.mkdir()
+        delta=b"FIXTURE NOTICE\n"; license=b"FIXTURE LICENSE\n"; optional=b"FIXTURE OPTIONAL\n"
+        old={"upstream":{"repository":"fixture/demo","version":"1.0","commit":"a"*40},"postgresql":{"majors":[18]},
+             "license":{"verifyAgainstUpstream":True,"files":[]},"packaging":{"files":[
+                 {"source":"build","path":"demo.dll","destination":"lib/demo.dll","targets":["install","zip"]},
+                 {"source":"license","path":"licenses/LICENSE","destination":"LICENSE","targets":["zip"]},
+                 {"source":"license","path":"licenses/OPTIONAL","destination":"OPTIONAL","targets":["zip"],"optional":True}]}}
+        new=parse_json_bytes(json.dumps(old).encode());new["packaging"]["files"].append(
+            {"source":"license","path":"licenses/NOTICE","destination":"NOTICE","targets":["zip"]})
+        new["license"]["files"].append({"repositoryPath":"licenses/NOTICE","sha256":sha256_bytes(delta)})
+        old_raw=json.dumps(old).encode();new_raw=json.dumps(new).encode()
+        (base/"demo.json").write_bytes(old_raw);(selected/"demo.json").write_bytes(new_raw)
+        (source/"demo__NOTICE").write_bytes(delta)
+        spec={"groups":[{"extension":"demo","baselineManifestSha256":sha256_bytes(old_raw),"manifestBlob":git_blob_sha1(new_raw),
+                         "majors":[18],"sources":[{"destination":"NOTICE","majors":[18],"sourceKind":"license",
+                          "path":"licenses/NOTICE","blob":git_blob_sha1(delta),"bytes":len(delta),
+                          "sha256":sha256_bytes(delta),"manifestPin":sha256_bytes(delta)}]}]}
+        original=make_deterministic_zip({"lib/demo.dll":b"fixture","LICENSE":license,"OPTIONAL":optional})
+        name="demo-pg18.zip"
+        (zips/name).write_bytes(original);(retained/name).write_bytes(original)
+        ref=[{"slot":"demo|18","zip":{"outer":desc_bytes(original)},"actualZipAudit":{"unchangedSupplementedFromRepo":{}},
+              "closureProof":{"referenceFullNoticeSliceWithRepoSupplementDescriptor":{"slice":desc_bytes(
+                make_deterministic_zip({"LICENSE":license,"OPTIONAL":optional,"NOTICE":delta})),"memberCount":3}}}]
+        info={"package":{"name":"demo"},"postgresql":{"major":18},"upstream":{"version":"1.0","commit":"a"*40}}
+        good={"lib/demo.dll":b"fixture","LICENSE":license,"OPTIONAL":optional,"NOTICE":delta,"PACKAGE-INFO.json":json.dumps(info).encode()}
+        def install(entries,sha_text=None,spdx=None):
+            raw=make_deterministic_zip(entries);(zips/name).write_bytes(raw);digest=sha256_bytes(raw)
+            doc={"spdxVersion":"SPDX-2.3","dataLicense":"CC0-1.0","SPDXID":"SPDXRef-DOCUMENT",
+                 "documentNamespace":"urn:fixture:notice","creationInfo":{"creators":["Tool: syft-1.54.1"]},
+                 "documentDescribes":["SPDXRef-fixture"],"packages":[{"SPDXID":"SPDXRef-fixture","name":"demo-pg18",
+                    "versionInfo":"1.0","supplier":"Organization: pgextwin","checksums":[{"algorithm":"SHA256","checksumValue":digest}]}]}
+            (zips/(name+".sha256")).write_text((digest+"  "+name+"\n") if sha_text is None else sha_text,encoding="utf-8")
+            (zips/"demo-pg18.spdx.json").write_text(json.dumps(doc if spdx is None else spdx),encoding="utf-8")
+        def check(mode="final-closure",old_dir=None):
+            s,r=verify_all_slots(spec,base,selected,source,zips,mode=mode,retained_zip_dir=old_dir,fixture_reference=ref)
+            require(s["governance"]["fixtureOnly"] and s["counts"]["finalProductionZipClosedSlots"]==0,"FIXTURE_NOT_ACTUAL")
+            return s,r
+        old_s,_=check("retained-audit")
+        require(old_s["counts"]["referenceFullNoticeSliceWithRepoSupplementSlots"]==1 and old_s["counts"]["negativeTestsDenied"]==4,
+                "FIXTURE_RETAINED_REF")
+        cases=[]
+        def expect(label,yes,old_dir=None):
+            s,_=check(old_dir=old_dir)
+            require((s["counts"]["finalNoticeComponentMatchedSlots"]==1)==yes,label)
+            cases.append(label)
+        install(good);expect("complete_checksum_spdx_component",True)
+        expect("complete_retained_members_component",True,retained)
+        install({**good,"LICENSE":b"altered"});expect("unchanged_member_tamper_slice",False)
+        expect("unchanged_member_tamper_exact_retained",False,retained)
+        install({k:v for k,v in good.items() if k!="LICENSE"});expect("required_member_missing",False,retained)
+        install({k:v for k,v in good.items() if k!="OPTIONAL"});expect("optional_missing_allowed_with_retained",True,retained)
+        install({**good,"NOTICE":b"altered"});expect("selected_delta_tamper",False,retained)
+        install(good,sha_text="");expect("malformed_empty_checksum",False)
+        install(good,sha_text="0"*64+"  demo-pg18.zip\n");expect("bad_checksum_digest",False)
+        install(good,sha_text=sha256_bytes(make_deterministic_zip(good))+"  different.zip\n");expect("bad_checksum_filename",False)
+        install(good,sha_text=sha256_bytes(make_deterministic_zip(good))+"\n"+"0"*64+"\n");expect("multiple_checksum_records",False)
+        install(good,spdx={});expect("unlinked_nonempty_spdx",False)
+        install(good,spdx={"spdxVersion":"SPDX-2.3"});expect("spdx_version_only",False)
+        for label,change in (
+            ("spdx_wrong_root_archive_sha", lambda d:d["packages"][0]["checksums"][0].update(checksumValue="f"*64)),
+            ("spdx_root_not_described",lambda d:d.update(documentDescribes=[])),
+            ("spdx_wrong_version",lambda d:d["packages"][0].update(versionInfo="wrong")),
+            ("spdx_ambiguous_sha256",lambda d:d["packages"][0]["checksums"].append({"algorithm":"SHA256","checksumValue":"f"*64})),
+        ):
+            install(good);doc=parse_json_bytes((zips/"demo-pg18.spdx.json").read_bytes());change(doc)
+            (zips/"demo-pg18.spdx.json").write_text(json.dumps(doc),encoding="utf-8");expect(label,False)
+        bad_info={**info,"postgresql":{"major":17}}
+        install({**good,"PACKAGE-INFO.json":json.dumps(bad_info).encode()});expect("package_info_wrong_pg",False)
+        install(good);(zips/"demo-pg18.spdx.json").write_text('{"spdxVersion":"SPDX-2.3","spdxVersion":"SPDX-2.3"}',encoding="utf-8");expect("duplicate_spdx_json_keys",False)
+        install(good);(zips/(name+".sha256")).unlink();expect("sidecar_omission_without_flag",False)
+        # Different same-named old file must not be mistaken for the locked original.
+        (zips/name).write_bytes(make_deterministic_zip({"lib/demo.dll":b"fixture","LICENSE":b"wrong"}))
+        r,_=check("retained-audit");require(r["counts"]["retainedOriginalIdentityMatchedSlots"]==0
+            and r["counts"]["referenceFullNoticeSliceWithRepoSupplementSlots"]==0,"RETAINED_IDENTITY_MISMATCH")
+        cases.append("retained_wrong_original_refused")
+        negative=[]
+        def deny(label,fn):
+            try:fn()
+            except (ValueError,zipfile.BadZipFile):negative.append(label)
+            else:raise ValueError("unexpected accepted test "+label)
+        deny("arbitrary_spec_without_pin",lambda:reviewed_reference(spec,None,None,None))
+        duplicated={"groups":[spec["groups"][0],spec["groups"][0]]}
+        deny("duplicate_slot",lambda:reviewed_reference(duplicated,None,None,ref))
+        deny("duplicate_json",lambda:parse_json_bytes(b'{"a":1,"a":2}'))
+        deny("nonfinite_json",lambda:parse_json_bytes(b'{"a":NaN}'))
+        def archive(items):
+            b=io.BytesIO()
+            with zipfile.ZipFile(b,"w") as z:
+                for n,v in items:z.writestr(n,v)
+            return b.getvalue()
+        deny("unsafe_directory",lambda:read_zip_entries(archive([("../",b""),("LICENSE",license)])))
+        deny("directory_file_case_collision",lambda:read_zip_entries(archive([("x/",b""),("X",b"file")])))
+        deny("file_directory_prefix_collision",lambda:read_zip_entries(archive([("x",b"file"),("x/LICENSE",license)])))
+        require(not pinned_supplement(b"wrong",{"bytes":len(license),"sha256":sha256_bytes(license),"gitBlob":git_blob_sha1(license)}),
+                "UNPINNED_SUPPLEMENT")
+        cases.append("unverified_supplement_refused")
+        # Exercise the actual retained-audit supplement path, not only the
+        # pin helper. The fixture reference describes the missing member.
+        missing_original=make_deterministic_zip({"lib/demo.dll":b"fixture","OPTIONAL":optional})
+        (zips/name).write_bytes(missing_original)
+        ref[0]["zip"]["outer"]=desc_bytes(missing_original)
+        ref[0]["actualZipAudit"]["unchangedSupplementedFromRepo"]["LICENSE"]={
+            **desc_bytes(license),"gitBlob":git_blob_sha1(license),"sourcePath":"fixture/LICENSE","ref":"a"*40}
+        supplement=root/"supplement";(supplement/"demo"/"licenses").mkdir(parents=True)
+        p=supplement/"demo"/"licenses"/"LICENSE";p.write_bytes(b"wrong")
+        r,_=verify_all_slots(spec,base,selected,source,zips,mode="retained-audit",supplement_license_dir=supplement,fixture_reference=ref)
+        require(r["counts"]["referenceFullNoticeSliceWithRepoSupplementSlots"]==0,"UNPINNED_SUPPLEMENT_PATH_REFUSED")
+        p.write_bytes(license)
+        r,_=verify_all_slots(spec,base,selected,source,zips,mode="retained-audit",supplement_license_dir=supplement,fixture_reference=ref)
+        require(r["counts"]["referenceFullNoticeSliceWithRepoSupplementSlots"]==1 and r["governance"]["fixtureOnly"],
+                "PINNED_SUPPLEMENT_PATH_ACCEPTED_FIXTURE_ONLY")
+        cases.extend(["unverified_supplement_path_refused","exact_supplement_path_accepted_fixture_only"])
+        require(exit_for("retained-audit","HOLD_RETAINED_REFERENCE_AUDIT_INCOMPLETE")==2
+                and exit_for("final-closure","NOTICE_83_COMPONENTS_MATCHED_FINAL_PRODUCER_HOLD")==2
+                and exit_for("retained-audit","PASS_83_RETAINED_REFERENCE_AUDIT_FINAL_0_OF_83_HOLD")==0,
+                "EXIT_CODES")
+        cases.append("machine_exit_hold_not_success")
+        return {"selfTest":"PASS","fixtureOnly":True,"componentCases":cases,"negativeCases":negative,"actualFinalProductionClosed":0}
 
-        old_man = {
-            "upstream": {"repository": "example/demo", "tag": "v1.0.0"},
-            "postgresql": {"majors": [18]},
-            "license": {"verifyAgainstUpstream": True, "files": []},
-            "packaging": {
-                "files": [
-                    {"source": "build", "path": "demo.dll", "destination": "lib/demo.dll", "targets": ["zip", "install"]},
-                    {"source": "license", "path": "licenses/LICENSE", "destination": "LICENSE", "targets": ["zip"]},
-                ]
-            },
-        }
-        delta_bytes = b"Apache-2.0 sample notice\n"
-        delta_sha = sha256_bytes(delta_bytes)
-        new_man = {
-            "upstream": {"repository": "example/demo", "tag": "v1.0.0"},
-            "postgresql": {"majors": [18]},
-            "license": {
-                "verifyAgainstUpstream": True,
-                "files": [{"repositoryPath": "licenses/THIRD-PARTY", "sha256": delta_sha}],
-            },
-            "packaging": {
-                "files": [
-                    {"source": "build", "path": "demo.dll", "destination": "lib/demo.dll", "targets": ["zip", "install"]},
-                    {"source": "license", "path": "licenses/LICENSE", "destination": "LICENSE", "targets": ["zip"]},
-                    {"source": "license", "path": "licenses/THIRD-PARTY", "destination": "LICENSES/THIRD-PARTY", "targets": ["zip"]},
-                ]
-            },
-        }
-        old_raw = json.dumps(old_man).encode("utf-8")
-        new_raw = json.dumps(new_man).encode("utf-8")
-        (base_dir / "demo.json").write_bytes(old_raw)
-        (sel_dir / "demo.json").write_bytes(new_raw)
-        (src_dir / "demo__LICENSES__THIRD-PARTY").write_bytes(delta_bytes)
 
-        spec = {
-            "groups": [
-                {
-                    "extension": "demo",
-                    "baselineManifestSha256": sha256_bytes(old_raw),
-                    "manifestBlob": git_blob_sha1(new_raw),
-                    "head": "0" * 40,
-                    "majors": [18],
-                    "sources": [
-                        {
-                            "extension": "demo",
-                            "majors": [18],
-                            "sourceKind": "license",
-                            "path": "licenses/THIRD-PARTY",
-                            "destination": "LICENSES/THIRD-PARTY",
-                            "blob": git_blob_sha1(delta_bytes),
-                            "bytes": len(delta_bytes),
-                            "sha256": delta_sha,
-                            "manifestPin": delta_sha,
-                        }
-                    ],
-                }
-            ]
-        }
-
-        # Case 1: retained ZIP missing delta -> retained-audit reference passes, zipSelfClosed=False
-        retained_zip = make_deterministic_zip({"lib/demo.dll": b"MZ", "LICENSE": b"MIT\n"})
-        (zip_dir / "demo-pg18.zip").write_bytes(retained_zip)
-        s1, r1 = verify_all_slots(spec, base_dir, sel_dir, src_dir, zip_dir, mode="retained-audit")
-        require(s1["counts"]["referenceFullNoticeSliceRetainedOnlySlots"] == 1, "self-test case 1 ref pass")
-        require(s1["counts"]["zipSelfAlreadyClosedSlots"] == 0, "self-test case 1 zip not self-closed")
-        require(s1["counts"]["finalProductionZipClosedSlots"] == 0, "self-test case 1 final hold")
-        require(s1["counts"]["negativeTestsDenied"] == 4, "self-test case 1 negatives")
-
-        # Case 2: final-closure mode with incomplete ZIP -> must fail closure
-        s2, _ = verify_all_slots(spec, base_dir, sel_dir, src_dir, zip_dir, mode="final-closure", require_sidecars=True)
-        require(s2["counts"]["finalProductionZipClosedSlots"] == 0, "self-test case 2 incomplete rejected")
-
-        # Case 3: final-closure mode with complete ZIP + valid sidecars -> must pass closure
-        complete_zip = make_deterministic_zip(
-            {"lib/demo.dll": b"MZ", "LICENSE": b"MIT\n", "LICENSES/THIRD-PARTY": delta_bytes}
-        )
-        (zip_dir / "demo-pg18.zip").write_bytes(complete_zip)
-        (zip_dir / "demo-pg18.zip.sha256").write_text(f"{sha256_bytes(complete_zip)}  demo-pg18.zip\n", encoding="utf-8")
-        (zip_dir / "demo-pg18.spdx.json").write_text('{"spdxVersion":"SPDX-2.3"}\n', encoding="utf-8")
-        s3, _ = verify_all_slots(spec, base_dir, sel_dir, src_dir, zip_dir, mode="final-closure", require_sidecars=True)
-        require(s3["counts"]["finalProductionZipClosedSlots"] == 1, "self-test case 3 complete passes")
-        require(s3["counts"]["zipSelfAlreadyClosedSlots"] == 1, "self-test case 3 zip self-closed")
-
-        return {
-            "selfTest": "PASS",
-            "cases": [
-                "retained-audit-missing-delta-ref-pass",
-                "negative-4-rejections",
-                "final-closure-incomplete-rejected",
-                "final-closure-complete-with-sidecars-passed",
-            ],
-        }
+def exit_for(mode,status):
+    return 0 if mode=="retained-audit" and status=="PASS_83_RETAINED_REFERENCE_AUDIT_FINAL_0_OF_83_HOLD" else 2
 
 
 def main() -> int:
@@ -711,7 +916,9 @@ def main() -> int:
     parser.add_argument("--release-index", type=Path, help="Optional JSON mapping slot to retained release metadata")
     parser.add_argument("--supplement-license-dir", type=Path, help="Optional repo license supplement directory")
     parser.add_argument("--supplement-meta", type=Path, help="Optional JSON with supplement provenance metadata")
-    parser.add_argument("--require-sidecars", action="store_true", help="In final-closure mode, require .sha256 and .spdx.json")
+    parser.add_argument("--retained-reference-index", type=Path, help="Exact #617 slot-results-83.json (pinned identity)")
+    parser.add_argument("--retained-zip-dir", type=Path, help="Optional existing original retained ZIP directory for direct per-member comparison")
+    parser.add_argument("--require-sidecars", action="store_true", help="Compatibility flag; sidecars are always required in final-closure mode")
     parser.add_argument("--out-summary", type=Path, help="Write summary JSON to path")
     parser.add_argument("--out-slots", type=Path, help="Write 83-slot detail JSON to path")
     args = parser.parse_args()
@@ -720,11 +927,12 @@ def main() -> int:
         print(json.dumps(run_self_test(), indent=2))
         return 0
 
-    for req_name in ("spec", "baseline_dir", "selected_dir", "source_dir", "zip_dir"):
+    for req_name in ("spec", "baseline_dir", "selected_dir", "source_dir", "zip_dir", "retained_reference_index"):
         if getattr(args, req_name) is None:
             parser.error(f"--{req_name.replace('_', '-')} is required unless --self-test is set")
 
-    spec = parse_json_bytes(args.spec.read_bytes())
+    spec_raw=args.spec.read_bytes();reference_raw=args.retained_reference_index.read_bytes()
+    spec = parse_json_bytes(spec_raw)
     release_index = parse_json_bytes(args.release_index.read_bytes()) if args.release_index else None
     supplement_meta = parse_json_bytes(args.supplement_meta.read_bytes()) if args.supplement_meta else None
 
@@ -739,6 +947,7 @@ def main() -> int:
         supplement_license_dir=args.supplement_license_dir,
         supplement_meta=supplement_meta,
         require_sidecars=args.require_sidecars,
+        spec_raw=spec_raw,reference_raw=reference_raw,retained_zip_dir=args.retained_zip_dir,
     )
 
     if args.out_summary:
@@ -749,8 +958,13 @@ def main() -> int:
         args.out_slots.write_text(json.dumps(slots, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     print(json.dumps(summary, indent=2, ensure_ascii=False))
-    return 0
+    return exit_for(args.mode,summary["governance"]["status"])
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (ValueError,KeyError,TypeError,AttributeError,StopIteration,OSError,zipfile.BadZipFile,RuntimeError) as e:
+        print(json.dumps({"status":"HOLD_NOTICE_VERIFICATION_INPUT","errorType":type(e).__name__,
+                          "actualFinalProductionClosed":0,"formalBindingCount":0}))
+        sys.exit(2)
