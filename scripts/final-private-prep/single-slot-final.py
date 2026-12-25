@@ -89,7 +89,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # preflight is by Muse, not inferred from local JSON. Nothing is dispatched.
     scope=row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]
     runtime=(mode!="BUILD_COMPARE")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16") and not runtime)
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
     record_runtime=(row["slot_key"]=="pgfr_record|16" and mode=="BOUNDED_RUNTIME_WITNESS")
     same_run=(fixed_same_run or q3c_same_run or record_runtime)
@@ -156,9 +156,9 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
              hex64(x["actual_final_install_roster_sha256"]) and hex64(x["producer_readback_sha256"]) and
              hex64(x["true_producer_approval_rehash"]) and x["privately_preserved"] is True and
              x["producer_normal_cleanup"] is True,"actual final provider output, approval and cleanup")
-    record_build=fixed_same_run and row["slot_key"]==q1.RECORD_SLOT
+    record_build=fixed_same_run and row["slot_key"] in q1.RECORD_SLOTS
     if record_build or record_runtime:
-        provider=providers["pg_cron|16"]
+        provider=providers["pg_cron|"+str(row["pg_major"])]
         need(hex64(m.get("actual_provider_descriptor_sha256")) and m["actual_provider_descriptor_sha256"]==q1.sha(q1.canonical(provider)+b"\n") and q1.bridge_helper().approved_provider_get(approval,provider),"EXPLICIT_FIXED_CRON_PROVIDER_ARTIFACT_SCOPE")
     if runtime:
         out=m["actual_final_package"]
@@ -213,7 +213,7 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     h=module(BASE/"host-intake-9.py");_,_,_,specs=h.contract();sdk_spec=specs["sdk:"+str(row["pg_major"])]
     need(args.allow_pinned_get=="true" and a["allow_pinned_get"] is True and a["sdk_url"]==h.SDK_ORIGINS[row["pg_major"]] and
          a["sdk_sha256"]==sdk_spec["sha256"] and a["no_other_external_get_or_public_output"] is True,"EXACT_OWNER_APPROVED_SDK_GET_ONLY")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16") and mode=="BUILD_COMPARE")
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and mode=="BUILD_COMPARE")
     q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
     same_run=(fixed_same_run or q3c_same_run)
     q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run else None
@@ -235,7 +235,7 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     if same_run:
         refs.pop("toolchain");refs.pop("transport") # future observations, never invented before dispatch
         refs["notice"]=m["actual_notice_input_roster_sha256"]
-    if fixed_same_run and row["slot_key"]==q1.RECORD_SLOT:
+    if fixed_same_run and row["slot_key"] in q1.RECORD_SLOTS:
         provider=m["provider_inputs"][0]
         refs.update(provider=m["actual_provider_descriptor_sha256"],**{"producer-frame":provider["producer_frame_sha256"],"producer-approval":provider["true_producer_approval_rehash"]})
     if row["extension"]=="http" and mode=="BUILD_COMPARE":refs["curl"]=m["curl_source"]["receipt_sha256"]
@@ -255,10 +255,10 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
         q1.notice_reference(ROOT,parse(local_read(input_dir/"receipts/source.json")),parse(local_read(input_dir/"receipts/notice.json")),row["slot_key"])
         q1.observed_isolation(parse(local_read(input_dir/"receipts/isolation.json")))
         q1.prior_host_receipt(parse(local_read(input_dir/"receipts/sdk.json")),"sdk:"+str(row["pg_major"]))
-        if row["slot_key"]==q1.RECORD_SLOT:
+        if row["slot_key"] in q1.RECORD_SLOTS:
             raw_provider=local_read(input_dir/"receipts/provider.json")
             need(parse(raw_provider)==m["provider_inputs"][0] and raw_provider==q1.canonical(m["provider_inputs"][0])+b"\n","ACTUAL_PROVIDER_DESCRIPTOR_BINDING")
-            q1.bridge_helper().verify_provider_descriptor_inputs(parse(raw_provider),local_read(input_dir/"receipts/producer-frame.json"),local_read(input_dir/"receipts/producer-approval.json"))
+            q1.bridge_helper().verify_provider_descriptor_inputs(parse(raw_provider),local_read(input_dir/"receipts/producer-frame.json"),local_read(input_dir/"receipts/producer-approval.json"),row["slot_key"])
         if q1.route(row["slot_key"])["needsWinflex"]:q1.prior_host_receipt(parse(local_read(input_dir/"receipts/winflex.json")),"winflex")
     if q3c_same_run:
         lock_raw=local_read(input_dir/"q3c-control-lock.json")
@@ -342,12 +342,12 @@ def main():
             need(row["kind"]=="BUILD_COMPARE","BRIDGE_SLOT_REQUIRES_EXISTING_WITNESS")
             mode="BUILD_COMPARE"
         else:mode="BRIDGE_WITNESS" if row["kind"]=="BRIDGE_WITNESS" else "BOUNDED_RUNTIME_WITNESS"
-        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16") and mode=="BUILD_COMPARE")
+        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and mode=="BUILD_COMPARE")
         q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
         work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
         actual_transport=None;actual_source=None;actual_winflex=None;actual_provider=None;provider_before=None;sdk_before=None
         provider_token=os.environ.pop("PGEXTWIN_PROVIDER_READ_TOKEN",None)
-        record_build=fixed_same_run and row["slot_key"]=="pgfr_record|16"
+        record_build=fixed_same_run and row["slot_key"] in ("pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18")
         need(provider_token is None or provider_token=="" or record_build,"PROVIDER_TOKEN_NOT_DECLARED_FOR_SLOT")
         phase="PRIVATE_INPUT_RECEIPTS"
         if fixed_same_run:
@@ -412,8 +412,8 @@ def main():
             b=q1.bridge_helper();descriptor=m["provider_inputs"][0]
             owned_inner,actual_provider=b.fetch_provider_after_consumer_admission(ROOT,work,descriptor,parse(local_read(ar)),local_read(input_dir/"receipts/producer-frame.json"),local_read(input_dir/"receipts/producer-approval.json"),provider_token)
             provider_token=None
-            sdk_before=b.selected_sdk_map(ROOT,work/"pgsql")
-            provider_before=b.install_cron_owned(ROOT,work/"pgsql",local_read(owned_inner),descriptor)
+            sdk_before=b.selected_sdk_map(ROOT,work/"pgsql",row["slot_key"])
+            provider_before=b.install_cron_owned(ROOT,work/"pgsql",local_read(owned_inner),descriptor,row["slot_key"])
             owned_inner.unlink();need(not owned_inner.exists(),"OWNED_PROVIDER_RAW_DELETE")
             actual_provider["innerOwnedOriginalDeleted"]=True
         q3c=input_dir/"q3c-control-lock.json"
@@ -459,7 +459,7 @@ def main():
                     if comp is not None:result["providerBuildComparison"]=comp
                 else:
                     if record_build:
-                        comp,bridge_obs=q1.bridge_helper().actual_record_build_observation(ROOT,work/"pgsql",raw,provider_before,sdk_before)
+                        comp,bridge_obs=q1.bridge_helper().actual_record_build_observation(ROOT,work/"pgsql",raw,provider_before,sdk_before,row["slot_key"])
                         result["actualBridgeBuildInputs"]=bridge_obs
                         result["actualBridgeBuildInputs"]["actualProviderReceipt"]=actual_provider
                     else:comp=q1.bridge_helper().compare_cron(ROOT,raw,row["slot_key"])
