@@ -68,6 +68,11 @@ def make_frame(a):
                        "one_slot_no_matrix":True,"guards_independently_reviewed":live["guards_independently_reviewed"],
                        "private_output_only":True,"no_formal_finalize_sign_release":True},
            "provider_inputs":[],"live_preflight_record":pre}
+    if a.slot==q.CRON_SLOT:
+        # No retained source archive or prior actual checkout exists. Bind the
+        # planned exact Git descriptor now, and measure real source in the Run.
+        frame["planned_source_descriptor_sha256"]=q.sha(receipts["source"])
+        frame["actual_source_archive_or_checkout_receipt_sha256"]=None
     if route["needsWinflex"]:
         frame["host"].update({"host_local_winflex_positive":True,"winflex_host_intake_receipt_sha256":q.sha(receipts["winflex"]),
           "winflex_archive_sha256":win["sha256"],"winflex_archive_bytes":win["bytes"],"winflex_exe_sha256":win["exeSha256"],"winflex_exe_bytes":win["exeBytes"],"pg_tle_local_intake_wired":True})
@@ -103,11 +108,11 @@ def pack(a):
                       "slot":a.slot,"mode":"build_compare","sdk_preflight":capsule,"dispatchPerformed":False}))
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest="op",required=True)
-    s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIXED_SLOTS,default="pg_tle|17")
+    s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.SAME_RUN_SLOTS,default="pg_tle|17")
     for n in ("live-preflight","source-reference","sdk-receipt","isolation-receipt","out"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.add_argument("--winflex-receipt",type=pathlib.Path)
     s.set_defaults(fn=make_frame)
-    s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIXED_SLOTS,default="pg_tle|17")
+    s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.SAME_RUN_SLOTS,default="pg_tle|17")
     for n in ("inputs","approval","output"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.set_defaults(fn=pack)
     a=p.parse_args();a.fn(a)

@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Fixed #592 seq11/20 source and PG16 provider input preparation.
+Preflight is a planned fixed Git descriptor, never a retained-source archive
+or actual checkout. Only the explicitly approved seq11 route can acquire.
+No dispatch, formal operation, provider download, or consumer execution.
+"""
+import argparse,hashlib,importlib.util,json,pathlib,re,subprocess,sys,io,zipfile,os
+BASE=pathlib.Path(__file__).resolve().parent
+ROOT=BASE.parents[1]
+PINS={
+ "pg_cron|16":{"sequence":11,"extension":"pg_cron","repository":"citusdata/pg_cron","ref":"v1.6.8","version":"1.6.8",
+  "source_commit":"5cedfa472ccc83567aa23ec645925ed8489a7797","manifest":[4245,"cace83c37b8d0f1b54219776e9534c29786f4d5e2077bf32b90d76dfa17b3ae6"],
+  "licenseFiles":{"licenses/LICENSE":[918,"fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9"],
+   "licenses/VIXIE-CRON-NOTICE.txt":[806,"a4d6f94b48118e33cb782973224db15031dc77b0c56fb3540e3b2093be5d8501"],
+   "licenses/UC-BERKELEY-BITSTRING-NOTICE.txt":[952,"dab4a38f33fc1811c1821e80b69713adf2a2d2aad4feb4a46dfc8cbc612cb7a5"],
+   "licenses/THIRD-PARTY-SOURCES.json":[1686,"d851a69691bd7d3e6215318c89694045df89c44ec4891740db8075dac659b235"]}},
+ "pgfr_record|16":{"sequence":20,"extension":"pgfr_record","repository":"neptunestation-com/pg_flight_recorder","ref":"v2.32.1","version":"2.32.1",
+  "source_commit":"9510407846835cf38152fc5abc93485c006aeb9d","manifest":[3263,"00a86bd40dcc2f0aef9335ac0a02e77d4f249d0d270dcf569c61b8df19d2cc43"],
+  "licenseFiles":{"licenses/LICENSE":[11308,"ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e"],"licenses/NOTICE":[168,"7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84"]}}
+}
+CRON="pg_cron|16"; RECORD="pgfr_record|16"
+SDK_SHA="0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+SDK_URL="https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip"
+SELECTED_SDK={"count":14,"rosterSha256":"cb4811181c46eb2f100397784761e8ce4786b8f33d552bf2fdb36687a1e02de6"}
+def need(ok,code):
+    if not ok:raise ValueError(code)
+def sha(raw):return hashlib.sha256(raw).hexdigest()
+def fact(raw):return {"bytes":len(raw),"sha256":sha(raw)}
+def pair(raw):return [len(raw),sha(raw)]
+def canon(obj):return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()
+def parse(raw):
+    def pairs(items):
+        result={}
+        for k,v in items:
+            need(k not in result,"DUPLICATE_BRIDGE_INPUT");result[k]=v
+        return result
+    return json.loads(raw,object_pairs_hook=pairs)
+def local(p):
+    need(p.is_file() and not p.is_symlink() and not getattr(p.lstat(),"st_file_attributes",0)&0x400,"BRIDGE_REGULAR_FILE")
+    return p.read_bytes()
+def mod(p):
+    spec=importlib.util.spec_from_file_location(p.stem,p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
+def route(slot):
+    need(slot==CRON,"BRIDGE_FIRST_DISPATCH_IS_CRON_ONLY")
+    p=PINS[slot]
+    return {"slot":slot,"sequence":11,"extension":p["extension"],"major":16,"mode":"SAME_RUN_PINNED_CRON16_SOURCE",
+            "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
+            "sdk_url":SDK_URL,"sdk_sha256":SDK_SHA,"needsWinflex":False}
+def planned_reference(root,slot):
+    need(slot in PINS,"EXACT_BRIDGE_FIRST_SOURCE_SLOT")
+    p=PINS[slot];ext=root/"build/extensions"/p["extension"]
+    raw=local(ext/"extension.json");need(pair(raw)==p["manifest"],"EXACT_BRIDGE_CANDIDATE_MANIFEST")
+    m=parse(raw)
+    need(m["name"]==p["extension"] and m["upstream"]=={"repository":p["repository"],"ref":p["ref"],"version":p["version"],"commit":p["source_commit"]} and m["license"]["verifyAgainstUpstream"] is True,"EXACT_BRIDGE_SOURCE_MANIFEST")
+    obs={}
+    for v in m["license"]["files"]:
+        name=v["repositoryPath"];b=local(ext/name)
+        need(name in p["licenseFiles"] and pair(b)==p["licenseFiles"][name],"EXACT_BRIDGE_NOTICE_INPUT_BYTES")
+        obs[name]={"origin":v.get("origin","upstream"),**fact(b)}
+    need(set(obs)==set(p["licenseFiles"]),"EXACT_BRIDGE_NOTICE_INPUT_SET")
+    return {"schema":"pgextwin.bridge-first.planned-fixed-git-reference/v1","status":"PLANNED_FIXED_COMMIT_NOT_ACQUIRED",
+      "slot":slot,"sourceGitUrl":"https://github.com/"+p["repository"]+".git","sourceCommit":p["source_commit"],
+      "candidateManifest":fact(raw),"noticeInputRoster":obs,"actualGitCheckoutVerified":False,
+      "sourceArchive":None,"sourceRoster":None,"formalBindingCount":0}
+def source_reference(root,obj,slot):
+    need(obj==planned_reference(root,slot),"PLANNED_BRIDGE_SOURCE_REFERENCE_MISMATCH")
+    return obj
+def notice_reference(root,source,notice,slot):
+    obs=source_reference(root,source,slot)["noticeInputRoster"]
+    need(notice["members"]==obs and notice["slot"]==slot and notice["sourceCommit"]==PINS[slot]["source_commit"] and notice["actualFinalZipClosure"] is False,"EXACT_BRIDGE_NOTICE_INPUT_ROSTER")
+    return obs
+def verify_git_tree(up,commit,git):
+    need(git(up,"rev-parse","HEAD").strip().decode()==commit and git(up,"cat-file","-t",commit).strip()==b"commit" and git(up,"status","--porcelain","--untracked-files=all")==b"","ACTUAL_BRIDGE_FIXED_GIT_HEAD")
+    tree=git(up,"rev-parse",commit+"^{tree}").strip().decode()
+    need(re.fullmatch("[a-f0-9]{40}",tree) is not None,"ACTUAL_BRIDGE_GIT_TREE")
+    roster={};fold=set()
+    for row in git(up,"ls-tree","-r","-z","--full-tree",commit).split(b"\0"):
+        if not row:continue
+        header,name=row.split(b"\t",1);mode,kind,blob=header.split()
+        n=name.decode("utf-8");parts=n.split("/")
+        need(mode in (b"100644",b"100755") and kind==b"blob" and re.fullmatch(b"[a-f0-9]{40}",blob) is not None and all(v and v not in (".","..") for v in parts) and not any(c in n for c in '\\:*?"<>|\0') and n.casefold() not in fold,"BRIDGE_GIT_REGULAR_MEMBER_REQUIRED")
+        fold.add(n.casefold());f=up/n
+        need(f.resolve().is_relative_to(up.resolve()),"BRIDGE_GIT_MEMBER_PATH")
+        raw=local(f)
+        expected=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest().encode()
+        need(blob==expected and git(up,"cat-file","blob",blob.decode())==raw,"ACTUAL_BRIDGE_GIT_BLOB_BYTES")
+        roster[n]={"gitBlob":blob.decode(),**fact(raw)}
+    need(roster,"BRIDGE_NONEMPTY_GIT_TREE")
+    return tree,roster
+def acquire_source(root,work,prior,slot,git):
+    r=route(slot);source_reference(root,prior,slot)
+    up=work/"upstream";up.mkdir(exist_ok=False)
+    git(up,"init","--quiet")
+    git(up,"fetch","--quiet","--depth=1","--no-tags","--no-recurse-submodules",r["source_url"],r["source_commit"],timeout=180)
+    git(up,"checkout","--quiet","--detach",r["source_commit"])
+    tree,roster=verify_git_tree(up,r["source_commit"],git)
+    ext=root/"build/extensions"/r["extension"];m=parse(local(ext/"extension.json"))
+    for v in m["license"]["files"]:
+        if "upstreamPath" in v:
+            n=v["upstreamPath"];need(n in roster and local(up/n)==local(ext/v["repositoryPath"]),"ACTUAL_BRIDGE_UPSTREAM_LICENSE_BYTES")
+    # Existing adapter/packager inputs must come from observed checkout; no
+    # prior binary ZIP or retained-package README substitutes for source.
+    need({"README.md","Makefile.win","pg_cron.control","LICENSE"}<=set(roster),"ACTUAL_CRON_SOURCE_INPUTS")
+    return up,{"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
+      "actualTree":tree,"matchedSourceFiles":len(roster),"sourceRosterSha256":sha(canon(roster)),
+      "plannedSourceReferenceSha256":sha(canon(prior)+b"\n"),"retainedSourceArchiveSha256":None,
+      "actualGitCheckoutVerified":True,"actualUpstreamReadme":roster["README.md"],"formalBindingCount":0}
+def compare_cron(root,inner):
+    # Reuse the exact already-reviewed #590 compare_final and locked provider
+    # baseline. No new finality decision or package mutation.
+    helper=root/"scripts/final-private-prep/reviewed/compare-final-dependency-inputs.py"
+    lock=root/"metadata/final-private-prep/provider-sdk-lock.json"
+    need(pair(local(helper))==[8978,"c798781ba02a7eba62eb416cd48bfc0d4e7ea512a3b554ac7bdb14b655832453"] and pair(local(lock))==[130166,"4967273f64f43fc90bc87e3a76dfac2125b57de5ff7305318de03468d622f66b"],"REVIEWED_PROVIDER_COMPARATOR_AND_LOCK")
+    p=mod(helper);data=parse(local(lock));spec=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==CRON)
+    result=p.compare_final(inner,spec,data["actualRetainedProviderInstallMembers"][CRON])
+    return result
+def provider_reference(root,outer,locator,frame_raw,approval_raw,true_sha):
+    """Create seq20's actual producer-input descriptor from an actual private
+    archive, independent locator, raw original frame, and true approval.
+    A retained old ZIP never satisfies this current private producer identity.
+    """
+    need(locator["repository"]=="pgextwin/private-prep" and locator["slot"]==CRON
+      and locator["ref"]=="refs/heads/candidate/final-296-v1" and type(locator["attempt"]) is int and locator["attempt"]==1
+      and locator["status"]=="completed" and locator["conclusion"]=="success"
+      and re.fullmatch("[a-f0-9]{40}",locator["head"]) is not None
+      and type(locator["run"]) is int and locator["run"]>0 and type(locator["artifactId"]) is int and locator["artifactId"]>0
+      and type(locator["outerBytes"]) is int and locator["outerBytes"]==len(outer) and locator["outerSha256"]==sha(outer),
+      "ACTUAL_CRON_PRIVATE_PRODUCER_LOCATOR")
+    need(0<len(outer)<=16*1024*1024,"BOUNDED_CRON_OUTER")
+    with zipfile.ZipFile(io.BytesIO(outer)) as z:
+        p=z.infolist()
+        need(len(p)==2 and {x.filename for x in p}=={"unsigned-inner.zip","readback.json"} and all(not x.is_dir() and not x.flag_bits&1 for x in p)
+          and sum(x.file_size for x in p)<=16*1024*1024 and z.testzip() is None,"EXACT_CRON_PRODUCER_OUTER")
+        inner=z.read("unsigned-inner.zip");rb=z.read("readback.json")
+    need(sha(rb)==locator["readbackSha256"],"ACTUAL_CRON_READBACK_SHA")
+    d=parse(rb);f=parse(frame_raw);a=parse(approval_raw);r=d["result"];stage=d["stage"];pre=stage["preflight"]
+    need(d["repo"]==locator["repository"] and d["ref"]==locator["ref"] and d["commit"]==locator["head"] and d["run"]==str(locator["run"])
+      and type(d["attempt"]) is int and d["attempt"]==1 and d["slot"]==CRON and d["mode"]=="BUILD_COMPARE"
+      and d["schema"]=="pgextwin.final-private-build-readback/v1" and d["scope"]=="build-final-pg-cron-pg16-16-private-compare-v1"
+      and type(d["formalBindingCount"]) is int and d["formalBindingCount"]==0
+      and r["status"]=="BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY" and r["runtimeExecuted"] is False
+      and type(r["buildExit"]) is int and r["buildExit"]==0 and r["normalServerStopOrNotStarted"] is True and r["cleanupSafe"] is True
+      and all(d[k] is True for k in ("workspaceRemoved","driverWorkspaceRemoved","taskRemoved","egressRulesRemoved")),"ACTUAL_CRON_PRODUCER_SUCCESS_CLEANUP")
+    need(f["slot_key"]==a["slot_key"]==CRON and f["mode"]==a["mode"]=="BUILD_COMPARE" and f["scope"]==a["scope"]==d["scope"]
+      and f["workflow"]["head"]==a["workflow_head"]==locator["head"] and f["workflow"]["ref"]==a["workflow_ref"]==locator["ref"]
+      and f["candidate_source_head"]==locator["head"] and f["workflow"]["repository"]==locator["repository"]
+      and f["extension_upstream_commit"]==PINS[CRON]["source_commit"] and f["sdk"]["sha256"]==SDK_SHA
+      and stage["candidateInputManifestSha256"]==a["candidate_input_manifest_sha256"]==sha(frame_raw)
+      and stage["effectiveRecipeSha256"]==f["effective_recipe_sha256"] and stage["sdkSha256"]==SDK_SHA
+      and a["schema"]=="pgextwin.final-candidate-private-approval/v1" and a["approved"] is True
+      and type(a["attempt"]) is int and a["attempt"]==1 and a["no_formal_actions"] is True
+      and type(a["recorded_epoch"]) is int and pre["issuedEpoch"]==a["recorded_epoch"]
+      and pre["approvalRecordSha256"]==sha(approval_raw)==true_sha,"ACTUAL_CRON_PRODUCER_FRAME_TRUE_APPROVAL")
+    need(stage["packageSha256"]==sha(inner) and type(stage["packageBytes"]) is int and stage["packageBytes"]==len(inner),"ACTUAL_CRON_INNER_IDENTITY")
+    comp=compare_cron(root,inner);need(comp==d["providerBuildComparison"] and comp["actualInstallMemberCount"]==10
+      and comp["added"]==comp["removed"]==comp["extraRuntimePaths"]==[]
+      and stage["installedMemberRosterSha256"]==comp["actualInstallRosterSha256"],"EXACT_CRON_PROVIDER_MEMBER_COMPARISON")
+    obs=d["sameRunInputs"]["actualSourceCheckoutReceipt"]
+    need(obs["actualGitCheckoutVerified"] is True and obs["actualCommit"]==PINS[CRON]["source_commit"]
+      and obs["plannedSourceReferenceSha256"]==f["planned_source_descriptor_sha256"],"ACTUAL_CRON_PRODUCER_SOURCE")
+    return {"schema":"pgextwin.bridge-first.private-provider-input/v1","status":"ACTUAL_BUILD_PROVIDER_INPUT_NOT_RUNTIME_CERTIFIED",
+      "provider_slot_key":CRON,"consumer_slot_key":RECORD,"provider_repository":locator["repository"],"provider_head":locator["head"],
+      "provider_run":locator["run"],"provider_attempt":1,"provider_artifact_id":locator["artifactId"],
+      "provider_outer_bytes":len(outer),"provider_outer_sha256":sha(outer),
+      "actual_final_inner_bytes":len(inner),"actual_final_inner_sha256":sha(inner),
+      "actual_final_install_roster_sha256":comp["actualInstallRosterSha256"],
+      "provider_install_member_count":10,"producer_readback_sha256":sha(rb),
+      "producer_frame_sha256":sha(frame_raw),"true_producer_approval_rehash":true_sha,
+      "privately_preserved":True,"producer_normal_cleanup":True,
+      "provider_runtime_certified":False,"actualFinalBridgeBinding":False,"formalBindingCount":0}
+def approved_provider_get(a,descriptor):
+    """Explicit per-consumer grant for one actual new private artifact only."""
+    return (a["slot_key"]==RECORD and a["allow_pinned_provider_artifact_get"] is True and
+        a["provider_repository"]==descriptor["provider_repository"]=="pgextwin/private-prep" and
+        type(a["provider_run"]) is int and a["provider_run"]==descriptor["provider_run"] and
+        type(a["provider_artifact_id"]) is int and a["provider_artifact_id"]==descriptor["provider_artifact_id"] and
+        a["provider_head"]==descriptor["provider_head"] and
+        type(a["provider_outer_bytes"]) is int and a["provider_outer_bytes"]==descriptor["provider_outer_bytes"] and
+        a["provider_outer_sha256"]==descriptor["provider_outer_sha256"] and
+        a["provider_input_sha256"]==sha(canon(descriptor)+b"\n") and
+        a["private_diagnostic_output_only"] is True and a["no_formal_actions"] is True)
+def provider_api_paths(descriptor):
+    need(descriptor["provider_repository"]=="pgextwin/private-prep" and
+         descriptor["consumer_slot_key"]==RECORD and descriptor["provider_slot_key"]==CRON and
+         type(descriptor["provider_artifact_id"]) is int and descriptor["provider_artifact_id"]>0 and
+         type(descriptor["provider_run"]) is int and descriptor["provider_run"]>0,"EXACT_PRIVATE_PROVIDER_ARTIFACT_ROUTE")
+    path="/repos/pgextwin/private-prep/actions/artifacts/"+str(descriptor["provider_artifact_id"])
+    return path,path+"/zip"
+def fetch_provider_after_consumer_admission(root,work,descriptor,consumer_approval,producer_frame_raw,producer_approval_raw,token):
+    """Future seq20 runtime input adapter: call only after genuine current-frame
+    admission in the exact private workflow. No other artifact lookup, fallback,
+    publication, or credential forwarding to the build/LocalService worker.
+    This entry is prepared, but seq20 remains HOLD until the real owned runtime
+    driver is connected; it is not exposed as a local CLI command.
+    """
+    need(os.environ.get("GITHUB_REPOSITORY")=="pgextwin/private-prep" and os.environ.get("GITHUB_REF")=="refs/heads/candidate/final-296-v1"
+         and os.environ.get("GITHUB_RUN_ATTEMPT")=="1" and approved_provider_get(consumer_approval,descriptor),"EXACT_CONSUMER_PROVIDER_GET_APPROVAL")
+    need(isinstance(token,str) and bool(token.strip()),"PROVIDER_ARTIFACT_READ_TOKEN_REQUIRED")
+    metadata_path,archive_path=provider_api_paths(descriptor)
+    ghdir=work/"private-provider-gh-config";ghdir.mkdir(exist_ok=False)
+    e={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ("TOKEN","SECRET","PASSWORD","CREDENTIAL","GH_","GITHUB_","ACTIONS_"))}
+    e.update({"GH_TOKEN":token,"GH_HOST":"github.com","GH_CONFIG_DIR":str(ghdir),"GH_PROMPT_DISABLED":"1","GH_NO_UPDATE_NOTIFIER":"1","GH_NO_EXTENSION_UPDATE_NOTIFIER":"1"})
+    def get(path):
+        r=subprocess.run(["gh","api","--hostname","github.com","--method","GET",path],capture_output=True,env=e,timeout=120)
+        need(r.returncode==0,"PINNED_PRIVATE_PROVIDER_ARTIFACT_GET_FAILED")
+        return r.stdout
+    meta=parse(get(metadata_path));run=meta["workflow_run"]
+    need(type(meta["id"]) is int and meta["id"]==descriptor["provider_artifact_id"] and meta["expired"] is False
+      and type(run["id"]) is int and run["id"]==descriptor["provider_run"] and run["head_sha"]==descriptor["provider_head"]
+      and meta["name"]==f"single-slot-final-{descriptor['provider_run']}-a1"
+      and type(meta["size_in_bytes"]) is int and meta["size_in_bytes"]==descriptor["provider_outer_bytes"],"PINNED_PRIVATE_PROVIDER_ARTIFACT_METADATA")
+    outer=get(archive_path)
+    need(pair(outer)==[descriptor["provider_outer_bytes"],descriptor["provider_outer_sha256"]],"PINNED_PRIVATE_PROVIDER_ARTIFACT_BYTES")
+    loc={"repository":descriptor["provider_repository"],"slot":CRON,"ref":"refs/heads/candidate/final-296-v1",
+      "attempt":1,"status":"completed","conclusion":"success","head":descriptor["provider_head"],"run":descriptor["provider_run"],
+      "artifactId":descriptor["provider_artifact_id"],"outerBytes":len(outer),"outerSha256":sha(outer),"readbackSha256":descriptor["producer_readback_sha256"]}
+    again=provider_reference(root,outer,loc,producer_frame_raw,producer_approval_raw,descriptor["true_producer_approval_rehash"])
+    need(again==descriptor,"EXACT_ACTUAL_PROVIDER_SOURCE_JOIN")
+    with zipfile.ZipFile(io.BytesIO(outer)) as z:inner=z.read("unsigned-inner.zip")
+    out=work/"actual-cron-provider-inner.zip"
+    with out.open("xb") as stream:stream.write(inner)
+    # Outer archive was never written to disk. Owned inner is for this Run
+    # only, must be removed by the eventual existing owned cleanup boundary.
+    return out,{"status":"ACTUAL_PINNED_PROVIDER_INPUT_BYTES","outerInMemoryOnly":True,"innerOwnedByCurrentRun":True,
+      "actualProviderOuterSha256":sha(outer),"actualProviderInnerSha256":sha(inner),"providerInputDescriptorSha256":sha(canon(descriptor)+b"\n"),
+      "providerRuntimeCertified":False,"formalBindingCount":0}
+def main():
+    a=argparse.ArgumentParser(description=__doc__);s=a.add_subparsers(dest="op",required=True)
+    n=s.add_parser("source-reference");n.add_argument("--slot",choices=list(PINS),required=True);n.add_argument("--out",type=pathlib.Path,required=True)
+    n=s.add_parser("compare-cron");n.add_argument("--inner",type=pathlib.Path,required=True)
+    n=s.add_parser("provider-reference")
+    for flag in ("outer","locator","frame","approval","out"):n.add_argument("--"+flag,type=pathlib.Path,required=True)
+    n.add_argument("--true-approval-rehash",required=True)
+    n=s.add_parser("record-required-inputs")
+    p=a.parse_args()
+    if p.op=="source-reference":
+        raw=canon(planned_reference(ROOT,p.slot))+b"\n"
+        with p.out.open("xb") as f:f.write(raw)
+        try:p.out.chmod(0o600)
+        except OSError:pass
+        print(json.dumps({"slot":p.slot,"bytes":len(raw),"sha256":sha(raw),"status":"PLANNED_FIXED_COMMIT_NOT_ACQUIRED","formalBindingCount":0}))
+    elif p.op=="provider-reference":
+        obj=provider_reference(ROOT,local(p.outer),parse(local(p.locator)),local(p.frame),local(p.approval),p.true_approval_rehash)
+        raw=canon(obj)+b"\n"
+        with p.out.open("xb") as f:f.write(raw)
+        try:p.out.chmod(0o600)
+        except OSError:pass
+        print(json.dumps({"status":obj["status"],"bytes":len(raw),"sha256":sha(raw),"actualFinalBridgeBinding":False,"formalBindingCount":0}))
+    elif p.op=="compare-cron":
+        print(json.dumps(compare_cron(ROOT,local(p.inner)),sort_keys=True))
+    else:
+        print(json.dumps({"slot":RECORD,"sequence":20,"status":"HOLD_ACTUAL_PROVIDER_AND_RUNTIME_ROUTE",
+          "providerSlot":CRON,"providerInputs":["actual unsigned inner ZIP","independent successful Run/artifact identity","original readback.json","original producer frame","original producer approval JSON and true independent rehash","actual ten-member install roster","actual runtime evidence as required"],
+          "sdkSha256":SDK_SHA,"selectedSdk":SELECTED_SDK,"sourceCommit":PINS[RECORD]["source_commit"],
+          "providerRawTransport":"OWNER_APPROVED_PINNED_SAME_PRIVATE_REPO_ARTIFACT_GET_NOT_YET_WIRED_TO_CONSUMER_RUNTIME","formalBindingCount":0},sort_keys=True))
+if __name__=="__main__":main()
