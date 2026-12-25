@@ -1,0 +1,735 @@
+{
+  "schema": "pgextwin.notice-closure-consumer-12-blockers-and-owners/v1",
+  "targetDescription": "Step 4 NOTICE closure for the 12 consumer slots (pgfr_record|15..18, pgfr_analyze|15..18, timeseries|15..18) predicated on PR #718 consumer runtime witness",
+  "verdict": "NO_GO_HOLD",
+  "readySlotsCount": 0,
+  "targetSlotsCount": 12,
+  "measuredCandidateHead": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+  "resolvedPrerequisites": [
+    {
+      "id": "CANDIDATE-LIVE-HEAD-MEASURED",
+      "item": "Live private-prep candidate/final-296-v1 HEAD re-verified verbatim",
+      "owner": "verified_read_only",
+      "status": "MEASURED",
+      "evidence": "gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+    },
+    {
+      "id": "CONSUMER-12-STATIC-SPDX-AND-BASE-LICENSES",
+      "item": "Public SPDX identifiers and origin/main base LICENSE/NOTICE files verified byte-for-byte for pgfr_record, pgfr_analyze, timeseries, pg_cron, and pg_partman",
+      "owner": "staging_pr684_and_origin_main",
+      "status": "VERIFIED_STATIC",
+      "evidence": "PR #684 (cd56ef16d7fba4fd39fbf664ac939120bcbd9979) + SHA-256 re-verification against origin/main (33e169ccceb5b2b73b289deba6874a5f6eaa44ab)."
+    },
+    {
+      "id": "HOST-INTAKE-9-AND-PGPORT",
+      "item": "host-intake-9 (sdk:15..18) & PGPORT guard live-observe completed",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "host-intake-9 Run 51808551945 (9/9 success, artifact 17857825772); PGPORT Run 51810712634 (artifact 17858506165)."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "dot": [
+      {
+        "id": "DOT-NOTICE-DISPATCH-MODE",
+        "item": "Define or wire NOTICE closure / unsigned NOTICE+SPDX sidecar generation mode in single-slot-final.yml & single-slot-final.py",
+        "status": "BLOCKED",
+        "missingInputName": "mode",
+        "appliesTo": "all 12 consumer slots",
+        "handoffNote": "dot担当領域のため本PRでは未変更。single-slot-final.yml の mode は現行 [build_compare, runtime_witness] のみ受理（single-slot-final.py:317）。",
+        "evidence": "Live single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e."
+      },
+      {
+        "id": "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "item": "Extend single-slot-final.py / private_input_envelope to support consumer runtime_witness for pgfr_record / pgfr_analyze / timeseries (prerequisite PR #718)",
+        "status": "BLOCKED",
+        "missingInputName": "private_input_envelope (same-run / trusted local-original wiring)",
+        "appliesTo": "all 12 consumer slots (28 edges)",
+        "handoffNote": "dot担当領域（PR #718 引き継ぎ継続）。本PRでは未変更。",
+        "evidence": "Live single-slot-final.py:91-93,105,111,114,322-335 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e restricts same_run to seq1 (pg_tle|17) and q3c."
+      },
+      {
+        "id": "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "item": "Populate dot-owned extensions/{pgfr_record,pgfr_analyze,timeseries,pg_cron,pg_partman}/extension.json spdx field and merge pg_cron NOTICE-83 delta files (3 files verified at ref b7c02ec6)",
+        "status": "BLOCKED",
+        "missingInputName": "extension_json_spdx_field_on_main & provider pg_cron NOTICE-83 delta merge",
+        "appliesTo": "all 12 consumer slots (all 12 depend on pg_cron|15..18)",
+        "handoffNote": "dot担当領域（extensions/）のため本PRでは未変更。PR #684 で 3 delta files の SHA-256 は検証済み。",
+        "evidence": "origin/main (33e169ccceb5b2b73b289deba6874a5f6eaa44ab) extension.json spdx=None; PR #684 (cd56ef16d7fba4fd39fbf664ac939120bcbd9979) remainingStaticGaps."
+      }
+    ],
+    "agy": [],
+    "Muse": [
+      {
+        "id": "MUSE-1-ALLOW-PINNED-GET",
+        "item": "allow_pinned_get (boolean) per-Run authorization decision（手動dispatch担当 / Muse確定待ち）",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "手動dispatch時にMuseが確定。捏造禁止。"
+      },
+      {
+        "id": "MUSE-2-SDK-PREFLIGHT",
+        "item": "sdk_preflight capsule & genuine per-slot approval issuance（手動dispatch担当 / Muse確定待ち）",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "1枠ごとに15分窓内の fresh v1:<targetScope>:<actualHEAD>:<epoch>:<rawApprovalSha256>:<sdkSha256> が必要。捏造禁止。"
+      },
+      {
+        "id": "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "item": "private_input_envelope & actual_notice_input_roster_sha256 assembly from private receipts（手動dispatch担当 / Muse確定待ち）",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "single-slot-final.py:111 の actual_notice_input_roster_sha256 および provider/runtime receipts 組み込みが必要。捏造禁止。"
+      },
+      {
+        "id": "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "item": "Execute prerequisite PR #718 consumer 12 slots runtime_witness manual dispatches (currently 0/12)",
+        "status": "BLOCKED",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) ready=0/12 (NO_GO_HOLD). Consumer runtime witness receipt is a prerequisite for NOTICE closure."
+      },
+      {
+        "id": "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "item": "Complete upstream provider final outputs, normal cleanup, and pg_cron NOTICE-83 closure (pg_cron|15..18, pg_partman|15..18, pgfr_record|15..18 build_compare)",
+        "status": "BLOCKED",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "single-slot-final.py:144-155 requires completed provider final outputs & producer_normal_cleanup=True; pg_cron|15..18 is also in NOTICE-83 (0/5 closed)."
+      },
+      {
+        "id": "MUSE-SEQ-ORDER",
+        "item": "Fixed PR #592 sequential gate (seq 20-23 pgfr_record -> seq 38-41 pgfr_analyze -> seq 42-45 timeseries)",
+        "status": "BLOCKED_UNTIL_PRIOR_SLOTS_COMPLETE",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "PR #592 sequential ordering requires prior priority slots and upstream providers before consumer runtime witness and NOTICE closure."
+      }
+    ],
+    "Owner": [
+      {
+        "id": "OWNER-K4-RIGHTS-SIGNOFF",
+        "item": "Owner K4 source/rights sign-off for NOTICE closure (including upstream provider pg_cron|15..18 NOTICE-83 delta files and final consumer NOTICE/SPDX sidecars)",
+        "status": "BLOCKED",
+        "appliesTo": "all 12 consumer slots",
+        "evidence": "PR #687 (4c8ea5d32585991c442224ccaa29f82f231dbf3f) updated-blockers-and-unacquired-receipts.json OWNER_K4_RIGHTS_SIGNOFF_AND_COMPOUND_SPDX."
+      }
+    ],
+    "Claude_or_Gemini_resolvable": []
+  },
+  "perSlotSummary": [
+    {
+      "index": 1,
+      "pr592Seq": 20,
+      "slot": "pgfr_record|16",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|16"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 2,
+      "pr592Seq": 21,
+      "slot": "pgfr_record|15",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|15"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 3,
+      "pr592Seq": 22,
+      "slot": "pgfr_record|17",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|17"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 4,
+      "pr592Seq": 23,
+      "slot": "pgfr_record|18",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|18"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 5,
+      "pr592Seq": 38,
+      "slot": "pgfr_analyze|16",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|16",
+        "pgfr_record|16"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 6,
+      "pr592Seq": 39,
+      "slot": "pgfr_analyze|15",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|15",
+        "pgfr_record|15"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 7,
+      "pr592Seq": 40,
+      "slot": "pgfr_analyze|17",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|17",
+        "pgfr_record|17"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 8,
+      "pr592Seq": 41,
+      "slot": "pgfr_analyze|18",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+      "verifiedPublicSpdxIdentifier": "Apache-2.0",
+      "dependsOnProviderSlots": [
+        "pg_cron|18",
+        "pgfr_record|18"
+      ],
+      "selectedSdkEdge": true,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 7,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff",
+        "edb_bundled_third_party_lib_notices_host_only"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 9,
+      "pr592Seq": 42,
+      "slot": "timeseries|16",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+      "verifiedPublicSpdxIdentifier": "PostgreSQL",
+      "dependsOnProviderSlots": [
+        "pg_cron|16",
+        "pg_partman|16"
+      ],
+      "selectedSdkEdge": false,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 6,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 10,
+      "pr592Seq": 43,
+      "slot": "timeseries|15",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+      "verifiedPublicSpdxIdentifier": "PostgreSQL",
+      "dependsOnProviderSlots": [
+        "pg_cron|15",
+        "pg_partman|15"
+      ],
+      "selectedSdkEdge": false,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 6,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 11,
+      "pr592Seq": 44,
+      "slot": "timeseries|17",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+      "verifiedPublicSpdxIdentifier": "PostgreSQL",
+      "dependsOnProviderSlots": [
+        "pg_cron|17",
+        "pg_partman|17"
+      ],
+      "selectedSdkEdge": false,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 6,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 12,
+      "pr592Seq": 45,
+      "slot": "timeseries|18",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+      "verifiedPublicSpdxIdentifier": "PostgreSQL",
+      "dependsOnProviderSlots": [
+        "pg_cron|18",
+        "pg_partman|18"
+      ],
+      "selectedSdkEdge": false,
+      "workflowFixedInputsCount": 2,
+      "workflowNullInputsCount": 4,
+      "workflowFixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "workflowNullInputs": {
+        "mode": "dot",
+        "allow_pinned_get": "Muse (manual_dispatch)",
+        "sdk_preflight": "Muse (manual_dispatch)",
+        "private_input_envelope": "Muse (manual_dispatch) / dot"
+      },
+      "noticeNullFieldsCount": 6,
+      "noticeNullFields": [
+        "actual_notice_input_roster_sha256",
+        "consumer_runtime_witness_run_receipt",
+        "provider_notice_closure_receipts",
+        "extension_json_spdx_field_on_main",
+        "final_built_zip_and_spdx_sidecar",
+        "owner_k4_rights_signoff"
+      ],
+      "readyForManualDispatch": false,
+      "verdict": "NO_GO_HOLD",
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    }
+  ]
+}
