@@ -1,0 +1,216 @@
+{
+  "schema": "pgextwin.cross_review_634_hardening_proof.v1",
+  "executedAtUtc": "2026-12-25T12:20:03Z",
+  "targetPR": "#634 (HEAD a4f84e2350c1325f1fb403c44f5acfdcdb851e43)",
+  "companionPRsReadOnlyUntouched": [
+    "#628",
+    "#629",
+    "#632"
+  ],
+  "counterExampleCount": 7,
+  "allFalseAcceptancesReproducedOnV1": true,
+  "allCounterExamplesRejectedOnV2": true,
+  "v2SelfTest": {
+    "passed": true,
+    "passedCount": 9,
+    "totalCount": 9
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+    "counts": {
+      "targetEdges": 28,
+      "evaluatedEdges": 28,
+      "finalClosureComplete": 0,
+      "staticClosureValidActualHold": 28,
+      "staticOrGraphDeficient": 0,
+      "byUnit": {
+        "CENTRAL_PROVIDER_DEPENDENCY_EDGE": 20,
+        "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE": 8
+      },
+      "byPgMajor": {
+        "15": 7,
+        "16": 7,
+        "17": 7,
+        "18": 7
+      },
+      "holdEdgesByCategory": {
+        "owner-decision": 28,
+        "data-missing": 28,
+        "implementation-missing": 28,
+        "live-check": 28
+      },
+      "missingActualFields": {
+        "actual.consumerActualRuntimeMemberBeforeAfter": 8,
+        "actual.consumerFinalInnerSha256": 20,
+        "actual.consumerRuntimeBeforeAfter": 20,
+        "actual.formalBindingCount==0": 28,
+        "actual.hostActualWholeSdkReceipt": 8,
+        "actual.providerFinalInnerSha256": 20,
+        "actual.providerFinalInstallMap": 20,
+        "actual.trueActualProducerAndRuntimeApproval": 20,
+        "actual.trueActualRuntimeApproval": 8
+      }
+    },
+    "dagAcyclic": true,
+    "linkedCrosscheck": "64/64",
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 10
+  },
+  "counterExamples": [
+    {
+      "id": "CE-1_bool_as_int_fields",
+      "description": "bool True/False passed for outerBytes, bytes, selectedMemberCount, formalBindingCount",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "STATIC_CLOSURE_VALID_ACTUAL_HOLD",
+        "focusEdgeDeficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_STATIC_OR_GRAPH_DEFICIENCY",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "STATIC_OR_GRAPH_DEFICIENT",
+        "focusEdgeDeficiencies": [
+          "invalid_priorConsumerHistoricalReceipt",
+          "invalid_actual_field:formalBindingCount_bool_rejected:False"
+        ]
+      }
+    },
+    {
+      "id": "CE-2_key_swap_and_whitespace_dup",
+      "description": "swapped provider/consumer key and trailing-whitespace duplicate edge key",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "STATIC_CLOSURE_VALID_ACTUAL_HOLD",
+        "focusEdgeDeficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_STATIC_OR_GRAPH_DEFICIENCY",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "STATIC_OR_GRAPH_DEFICIENT",
+        "focusEdgeDeficiencies": [
+          "canonical_key_mismatch:pg_cron|15<-provider:pgfr_analyze|15!=pgfr_analyze|15<-provider:pg_cron|15"
+        ]
+      }
+    },
+    {
+      "id": "CE-3_case_evaded_self_loop",
+      "description": "uppercase provider PGFR_ANALYZE|15 -> pgfr_analyze|15 self-loop",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "STATIC_CLOSURE_VALID_ACTUAL_HOLD",
+        "focusEdgeDeficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_STATIC_OR_GRAPH_DEFICIENCY",
+        "globalDeficiencies": [
+          "dependency_graph_cycle_detected:['pgfr_analyze|15']"
+        ],
+        "focusEdgeVerdict": "STATIC_OR_GRAPH_DEFICIENT",
+        "focusEdgeDeficiencies": [
+          "non_canonical_case_in_identifiers",
+          "self_loop_detected:pgfr_analyze|15",
+          "edge_participates_in_cycle",
+          "canonical_key_mismatch:pgfr_analyze|15<-provider:pg_cron|15!=pgfr_analyze|15<-provider:PGFR_ANALYZE|15"
+        ]
+      }
+    },
+    {
+      "id": "CE-4_summary_count_and_fb_tamper",
+      "description": "pr603_summary.json dependencyEdges=99 & formalBindingCount=5",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": null,
+        "focusEdgeDeficiencies": null
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_STATIC_OR_GRAPH_DEFICIENCY",
+        "globalDeficiencies": [
+          "summary_dependencyEdges_mismatch:99!=28",
+          "summary_formalBindingCount_mismatch:5!=0"
+        ],
+        "focusEdgeVerdict": null,
+        "focusEdgeDeficiencies": null
+      }
+    },
+    {
+      "id": "CE-5_missing_pr632_and_pr629_tamper",
+      "description": "deleted pr632 evidence + pr629 formalBindingCount=3 & reviewableEdges=28",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": null,
+        "focusEdgeDeficiencies": null
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_STATIC_OR_GRAPH_DEFICIENCY",
+        "globalDeficiencies": [
+          "missing_companion_pr_evidence:pr632",
+          "companion_pr_formalBindingCount_mismatch:3!=0",
+          "companion_pr_reviewable_edges_contradiction:28>0_while_closed==0"
+        ],
+        "focusEdgeVerdict": null,
+        "focusEdgeDeficiencies": null
+      }
+    },
+    {
+      "id": "CE-6_placeholder_TBD_FAIL_actuals",
+      "description": "actual.*='TBD'/'FAIL' falsely accepted as FINAL_CLOSURE_COMPLETE",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "FINAL_CLOSURE_COMPLETE",
+        "focusEdgeDeficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_STATIC_OR_GRAPH_DEFICIENCY",
+        "globalDeficiencies": [
+          "summary_formalBindingCount_mismatch:0!=1",
+          "companion_pr_formalBindingCount_mismatch:0!=1"
+        ],
+        "focusEdgeVerdict": "STATIC_OR_GRAPH_DEFICIENT",
+        "focusEdgeDeficiencies": [
+          "invalid_actual_field:providerFinalInstallMap_invalid",
+          "invalid_actual_field:consumerRuntimeBeforeAfter_invalid",
+          "ACTUAL_STATE_CONTRADICTION:state=ACTUAL_COMPLETE_with_missing_actual"
+        ]
+      }
+    },
+    {
+      "id": "CE-7_sdk_verified_without_host_receipt",
+      "description": "SDK actualWholeSdkOriginalPreviouslyVerified=True with null host receipt",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "STATIC_CLOSURE_VALID_ACTUAL_HOLD",
+        "focusEdgeDeficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_STATIC_OR_GRAPH_DEFICIENCY",
+        "globalDeficiencies": [],
+        "focusEdgeVerdict": "STATIC_OR_GRAPH_DEFICIENT",
+        "focusEdgeDeficiencies": [
+          "sdk_previously_verified_without_host_receipt"
+        ]
+      }
+    }
+  ]
+}
