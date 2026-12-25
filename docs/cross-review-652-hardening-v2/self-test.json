@@ -1,0 +1,124 @@
+{
+  "schema": "pgextwin.owner_decision_packet_selftest.v2",
+  "executedAtUtc": "2026-12-25T13:07:53Z",
+  "passed": true,
+  "passedCount": 23,
+  "totalCount": 23,
+  "checks": [
+    {
+      "id": "normal_valid_packet_undecided_no_go",
+      "passed": true,
+      "detail": "PASS_PACKET_COMPLETE_OWNER_UNDECIDED_NO_GO"
+    },
+    {
+      "id": "rejects_missing_plain_language_explanation",
+      "passed": true,
+      "detail": "[\"packet_missing_plainLanguageExplanation\"]"
+    },
+    {
+      "id": "rejects_missing_deferral_consequences",
+      "passed": true,
+      "detail": "[\"packet_missing_deferralConsequences\"]"
+    },
+    {
+      "id": "rejects_missing_post_decision_work_order",
+      "passed": true,
+      "detail": "[\"packet_missing_or_insufficient_postDecisionWorkOrder\"]"
+    },
+    {
+      "id": "rejects_missing_option_C",
+      "passed": true,
+      "detail": "[\"options_set_mismatch:got=['A', 'B'],expected=['A', 'B', 'C']\"]"
+    },
+    {
+      "id": "rejects_option_missing_reversibility_and_pros",
+      "passed": true,
+      "detail": "[\"option_A:missing_reversibility\", \"option_A:missing_pros\"]"
+    },
+    {
+      "id": "rejects_missing_evidence_ref_in_option",
+      "passed": true,
+      "detail": "[\"option_B:missing_evidenceRefs\"]"
+    },
+    {
+      "id": "rejects_unregistered_evidence_ref",
+      "passed": true,
+      "detail": "[\"deferralConsequences:unregistered_evidenceRef[#999:docs/fake/none.json]\"]"
+    },
+    {
+      "id": "rejects_missing_required_primary_input_pr_650",
+      "passed": true,
+      "detail": "[\"packet_missing_required_primary_input_prs:[650]\", \"plainLanguageExplanation:unregistered_evidenceRef[#650:docs/650/s.json]\", \"postDecisionWorkOrder[2]:unregistered_evidenceRef[#650:docs/650/s.json]\", \"packet_primary_prs_not_cited_in_body:[650]\"]"
+    },
+    {
+      "id": "rejects_false_go_formal_integration_allowed_true",
+      "passed": true,
+      "detail": "[\"false_go_formalIntegrationAllowed_not_false:True\"]"
+    },
+    {
+      "id": "rejects_false_go_decision_alone_unlocks_formal",
+      "passed": true,
+      "detail": "[\"false_go_decisionAloneUnlocksFormalIntegration_not_false:True\"]"
+    },
+    {
+      "id": "rejects_premature_owner_approved_or_decided_status",
+      "passed": true,
+      "detail": "[\"packet_decisionStatus_not_undecided:'APPROVED_BY_OWNER'\", \"packet_actualApproved_not_false:True\"]"
+    },
+    {
+      "id": "rejects_forbidden_decided_or_go_wording",
+      "passed": true,
+      "detail": "[\"forbidden_decided_or_go_phrase_detected:オーナー承認済み\", \"forbidden_decided_or_go_phrase_detected:正式統合可能\"]"
+    },
+    {
+      "id": "rejects_bool_as_int_counts",
+      "passed": true,
+      "detail": "[\"packet_remainingOtherTrueBlockersCount_invalid:True\", \"packet_governance_formalBinding_invalid:got=False,expected=0\"]"
+    },
+    {
+      "id": "m01_rejects_pr630_summary_go_tamper",
+      "passed": true,
+      "detail": "[\"upstream_pr630_summary_verdict_invalid:'GO_ALL_45_READY'\", \"upstream_pr630_summary_actualReadyNoHold_nonzero:45\"]"
+    },
+    {
+      "id": "m02_rejects_pr650_nonreg_and_immut_tamper",
+      "passed": true,
+      "detail": "[\"upstream_pr650_immutability_not_verified\", \"upstream_pr650_cross_review_totals_invalid:tried=12,v2Rej=0,rem=0\", \"upstream_pr650_non_regression_failed\"]"
+    },
+    {
+      "id": "m03_rejects_markdown_true_status_flip",
+      "passed": true,
+      "detail": "[\"packet_markdown_missing_token:actualApproved: false\", \"packet_markdown_missing_token:formalIntegrationAllowed: false\", \"forbidden_ascii_decided_or_go_pattern:actualApproved\\\\s*[:=]\\\\s*true\\\\b\", \"forbidden_ascii_decided_or_go_pattern:formalIntegrationAllowed\\\\s*[:=]\\\\s*true\\\\b\"]"
+    },
+    {
+      "id": "m04_rejects_space_split_and_variant_decided_wording",
+      "passed": true,
+      "detail": "[\"forbidden_decided_or_go_phrase_detected:オーナーの承認を得た\", \"forbidden_decided_or_go_phrase_detected:正式統合可能\"]"
+    },
+    {
+      "id": "m05_rejects_unused_primary_pr_650_in_body",
+      "passed": true,
+      "detail": "[\"packet_primary_prs_not_cited_in_body:[650]\"]"
+    },
+    {
+      "id": "m06_rejects_all_zero_head_and_dup_evidenceRef",
+      "passed": true,
+      "detail": "[\"packet_sourceReference_invalid_head[2]='0000000000000000000000000000000000000000'\", \"option_A:duplicate_evidenceRef[#631:docs/631/s.json]\"]"
+    },
+    {
+      "id": "m07_rejects_whitespace_optionId_and_schema_tamper",
+      "passed": true,
+      "detail": "[\"packet_schema_invalid:'wrong.schema.v0'\", \"packet_title_missing_or_empty\", \"options[0]:invalid_optionId=' A '\", \"options_set_mismatch:got=['B', 'C'],expected=['A', 'B', 'C']\", \"postDecisionWorkOrder[0]:duplicate_appliesToOptions=['A', 'A', 'B', 'C']\", \"postDecisionWorkOrder:uncovered_options=['C']\"]"
+    },
+    {
+      "id": "m08_rejects_pr646_formalBinding_and_pr615_formalOps",
+      "passed": true,
+      "detail": "[\"upstream_pr646_formalBinding_nonzero:10\", \"upstream_pr615_formalOperations_nonzero:3\"]"
+    },
+    {
+      "id": "read_only_input_sha256_immutability",
+      "passed": true,
+      "detail": "tracked=12"
+    }
+  ]
+}
