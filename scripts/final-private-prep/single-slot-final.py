@@ -89,7 +89,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # preflight is by Muse, not inferred from local JSON. Nothing is dispatched.
     scope=row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]
     runtime=(mode!="BUILD_COMPARE")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16") and not runtime)
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pgfr_record|16") and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
     same_run=(fixed_same_run or q3c_same_run)
     q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run else None
@@ -111,8 +111,8 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # Seq11 has no retained source archive or earlier actual checkout. Its
     # separately named planned descriptor is bound here; real Git tree bytes
     # are observed by the explicitly approved same-Run acquisition below.
-    cron_planned=fixed_same_run and row["slot_key"]=="pg_cron|16"
-    source_binding=(m["actual_source_archive_or_checkout_receipt_sha256"] is None and hex64(m.get("planned_source_descriptor_sha256"))) if cron_planned else hex64(m["actual_source_archive_or_checkout_receipt_sha256"])
+    bridge_planned=fixed_same_run and row["slot_key"] in q1.BRIDGE_SOURCE_SLOTS
+    source_binding=(m["actual_source_archive_or_checkout_receipt_sha256"] is None and hex64(m.get("planned_source_descriptor_sha256"))) if bridge_planned else hex64(m["actual_source_archive_or_checkout_receipt_sha256"])
     need(source_binding and
          (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")=="MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN" if same_run else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
          "actual source/toolchain/notice inputs")
@@ -154,6 +154,10 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
              hex64(x["actual_final_install_roster_sha256"]) and hex64(x["producer_readback_sha256"]) and
              hex64(x["true_producer_approval_rehash"]) and x["privately_preserved"] is True and
              x["producer_normal_cleanup"] is True,"actual final provider output, approval and cleanup")
+    record_build=fixed_same_run and row["slot_key"]==q1.RECORD_SLOT
+    if record_build:
+        provider=providers["pg_cron|16"]
+        need(hex64(m.get("actual_provider_descriptor_sha256")) and m["actual_provider_descriptor_sha256"]==q1.sha(q1.canonical(provider)+b"\n") and q1.bridge_helper().approved_provider_get(approval,provider),"EXPLICIT_FIXED_CRON_PROVIDER_ARTIFACT_SCOPE")
     if runtime:
         out=m["actual_final_package"]
         need(hex64(out["actual_inner_sha256"]) and hex64(out["actual_install_roster_sha256"]) and
@@ -180,7 +184,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     x={"extension":scope,"pg_slot":"pg"+row["pg_version"].replace(".","-"),"expected_commit":wf["head"],
        "candidate_input_manifest_sha256":msha,"allow_local_private_inputs":True,"allow_exact_declared_recipe":True,
        "allow_build_only":not runtime,"allow_runtime_witness":runtime,"allow_private_diagnostic_output":True,
-       "allow_edb_get":True,"allow_source_get":same_run,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":False,
+       "allow_edb_get":True,"allow_source_get":same_run,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":record_build,
        "allow_public_output":False,"sdk_preflight":f"v1:{scope}:{wf['head']}:{epoch}:{approval_sha}:{sdk['sha256']}"}
     need(set(x)==set(p["workflowContract"]["requiredInputs"]),"existing semantic input vocabulary")
     return {"status":"APPROVAL_BOUND_PRIVATE_SINGLE_SLOT_WORKSHEET_NOT_EXECUTED","slot_key":row["slot_key"],"workflow":wf["path"],
@@ -204,7 +208,7 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     h=module(BASE/"host-intake-9.py");_,_,_,specs=h.contract();sdk_spec=specs["sdk:"+str(row["pg_major"])]
     need(args.allow_pinned_get=="true" and a["allow_pinned_get"] is True and a["sdk_url"]==h.SDK_ORIGINS[row["pg_major"]] and
          a["sdk_sha256"]==sdk_spec["sha256"] and a["no_other_external_get_or_public_output"] is True,"EXACT_OWNER_APPROVED_SDK_GET_ONLY")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16") and mode=="BUILD_COMPARE")
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pgfr_record|16") and mode=="BUILD_COMPARE")
     q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
     same_run=(fixed_same_run or q3c_same_run)
     q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run else None
@@ -219,13 +223,16 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     q=validate_single_slot_frame(plan,row,mode,m,sha(fr),a,sha(ar))
     need(q["input_values"]["sdk_preflight"]==args.sdk_preflight,"EXACT_GENUINE_SINGLE_SLOT_CAPSULE")
     # Every bound raw receipt must be supplied; a pointer alone is not an original.
-    hs=m["host"];refs={"source":m["planned_source_descriptor_sha256"] if fixed_same_run and row["slot_key"]=="pg_cron|16" else m["actual_source_archive_or_checkout_receipt_sha256"],
+    hs=m["host"];refs={"source":m["planned_source_descriptor_sha256"] if fixed_same_run and row["slot_key"] in q1.BRIDGE_SOURCE_SLOTS else m["actual_source_archive_or_checkout_receipt_sha256"],
        "toolchain":m["actual_toolchain_receipt_sha256"],"transport":hs["private_transport_receipt_sha256"],
        "isolation":hs["approved_isolation_preflight_sha256"],"sdk":m["sdk"]["actual_intake_receipt_sha256"]}
     if not q3c_same_run and (not fixed_same_run or q1.route(row["slot_key"])["needsWinflex"]):refs["winflex"]=hs["winflex_host_intake_receipt_sha256"]
     if same_run:
         refs.pop("toolchain");refs.pop("transport") # future observations, never invented before dispatch
         refs["notice"]=m["actual_notice_input_roster_sha256"]
+    if fixed_same_run and row["slot_key"]==q1.RECORD_SLOT:
+        provider=m["provider_inputs"][0]
+        refs.update(provider=m["actual_provider_descriptor_sha256"],**{"producer-frame":provider["producer_frame_sha256"],"producer-approval":provider["true_producer_approval_rehash"]})
     if row["extension"]=="http" and mode=="BUILD_COMPARE":refs["curl"]=m["curl_source"]["receipt_sha256"]
     for n,d in refs.items():
         raw=local_read(input_dir/"receipts"/(n+".json"));need(sha(raw)==d,"ACTUAL_BOUND_INPUT_RECEIPT_BYTES")
@@ -243,6 +250,10 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
         q1.notice_reference(ROOT,parse(local_read(input_dir/"receipts/source.json")),parse(local_read(input_dir/"receipts/notice.json")),row["slot_key"])
         q1.observed_isolation(parse(local_read(input_dir/"receipts/isolation.json")))
         q1.prior_host_receipt(parse(local_read(input_dir/"receipts/sdk.json")),"sdk:"+str(row["pg_major"]))
+        if row["slot_key"]==q1.RECORD_SLOT:
+            raw_provider=local_read(input_dir/"receipts/provider.json")
+            need(parse(raw_provider)==m["provider_inputs"][0] and raw_provider==q1.canonical(m["provider_inputs"][0])+b"\n","ACTUAL_PROVIDER_DESCRIPTOR_BINDING")
+            q1.bridge_helper().verify_provider_descriptor_inputs(parse(raw_provider),local_read(input_dir/"receipts/producer-frame.json"),local_read(input_dir/"receipts/producer-approval.json"))
         if q1.route(row["slot_key"])["needsWinflex"]:q1.prior_host_receipt(parse(local_read(input_dir/"receipts/winflex.json")),"winflex")
     if q3c_same_run:
         lock_raw=local_read(input_dir/"q3c-control-lock.json")
@@ -326,10 +337,13 @@ def main():
             need(row["kind"]=="BUILD_COMPARE","BRIDGE_SLOT_REQUIRES_EXISTING_WITNESS")
             mode="BUILD_COMPARE"
         else:mode="BRIDGE_WITNESS" if row["kind"]=="BRIDGE_WITNESS" else "BOUNDED_RUNTIME_WITNESS"
-        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16") and mode=="BUILD_COMPARE")
+        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pgfr_record|16") and mode=="BUILD_COMPARE")
         q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
         work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
-        actual_transport=None;actual_source=None;actual_winflex=None
+        actual_transport=None;actual_source=None;actual_winflex=None;actual_provider=None;provider_before=None;sdk_before=None
+        provider_token=os.environ.pop("PGEXTWIN_PROVIDER_READ_TOKEN",None)
+        record_build=fixed_same_run and row["slot_key"]=="pgfr_record|16"
+        need(provider_token is None or provider_token=="" or record_build,"PROVIDER_TOKEN_NOT_DECLARED_FOR_SLOT")
         phase="PRIVATE_INPUT_RECEIPTS"
         if fixed_same_run:
             q1=module(BASE/"seq1-same-run-intake.py")
@@ -386,6 +400,17 @@ def main():
             win=extra("winflex",ext=="pg_tle" or (ext=="pg_hint_plan" and row["pg_major"]>=17))
         core=extra("pg-core:"+row["pg_version"],ext=="pg_hint_plan" and row["pg_major"] in (15,16))
         curl=extra("curl",ext=="http")
+        if record_build:
+            # Current genuine frame/approval and actual SDK/source have already
+            # passed. Only this exact private producer artifact can be read.
+            phase="ACTUAL_FIXED_CRON_PROVIDER"
+            b=q1.bridge_helper();descriptor=m["provider_inputs"][0]
+            owned_inner,actual_provider=b.fetch_provider_after_consumer_admission(ROOT,work,descriptor,parse(local_read(ar)),local_read(input_dir/"receipts/producer-frame.json"),local_read(input_dir/"receipts/producer-approval.json"),provider_token)
+            provider_token=None
+            sdk_before=b.selected_sdk_map(ROOT,work/"pgsql")
+            provider_before=b.install_cron_owned(ROOT,work/"pgsql",local_read(owned_inner),descriptor)
+            owned_inner.unlink();need(not owned_inner.exists(),"OWNED_PROVIDER_RAW_DELETE")
+            actual_provider["innerOwnedOriginalDeleted"]=True
         q3c=input_dir/"q3c-control-lock.json"
         prepared=work/"prepared-inputs.json"
         prepared.write_text(json.dumps({"semanticInputs":q["input_values"],"actualFrameSha256":fh,
@@ -397,6 +422,7 @@ def main():
           "q3cControlLock":str(q3c) if q3c.is_file() else None,
           "q3cControlLockSha256":sha(q3c.read_bytes()) if q3c.is_file() else None,
           "winflexArchive":win,"pgCoreArchive":core,"curlArchive":curl,
+          "actualRecordBridgeBuildInputs":None if not record_build else {"provider":actual_provider,"providerDescriptorSha256":m["actual_provider_descriptor_sha256"],"providerInstalledMembers":provider_before,"selectedSdkMembers":sdk_before},
           "actualFormalBindingCount":0},sort_keys=True),encoding="utf-8")
         driver=ROOT/"build/scripts/invoke-final-private-diagnostic.ps1"
         need(driver.is_file() and not driver.is_symlink(),"DEDICATED_PRIVATE_DIAGNOSTIC_DRIVER_REQUIRED")
@@ -417,11 +443,15 @@ def main():
             # Actual adapter facts are captured before its owned workspace is deleted.
             if row["slot_key"] in q1.FIXED_SLOTS:
                 need(result.get("actualAdapterRecipeReport",{}).get("extension")==row["extension"] and result["actualAdapterRecipeReport"].get("pgMajor")==row["pg_major"],"ACTUAL_FIXED_SLOT_BUILD_REPORT_REQUIRED")
-            elif row["slot_key"]==q1.CRON_SLOT:
+            elif row["slot_key"] in q1.BRIDGE_SOURCE_SLOTS:
                 need(actual_source["plannedSourceReferenceSha256"]==m["planned_source_descriptor_sha256"] and actual_source["actualGitCheckoutVerified"] is True,"ACTUAL_CRON_SOURCE_DESCRIPTOR_JOIN")
                 # #590 comparison of this actual new private unsigned package,
                 # not a historical provider substitution or runtime certification.
-                comp=q1.bridge_helper().compare_cron(ROOT,raw)
+                if record_build:
+                    comp,bridge_obs=q1.bridge_helper().actual_record_build_observation(ROOT,work/"pgsql",raw,provider_before,sdk_before)
+                    result["actualBridgeBuildInputs"]=bridge_obs
+                    result["actualBridgeBuildInputs"]["actualProviderReceipt"]=actual_provider
+                else:comp=q1.bridge_helper().compare_cron(ROOT,raw)
                 result["providerBuildComparison"]=comp
                 result["stage"]["installedMemberRosterSha256"]=comp["actualInstallRosterSha256"]
                 result["stage"]["preflight"]["issuedEpoch"]=parse(local_read(ar))["recorded_epoch"]
