@@ -55,16 +55,18 @@ if ($control -cnotmatch "(?m)^default_version\s*=\s*'$controlVersion'\s*$") {
     throw "Upstream control version disagrees with packaging.sqlVersion ($expectedSqlVersion)"
 }
 
+$patchNames = @('win32-msvc-compat.patch')
 if ($pgMajor -ge 19) {
-    foreach ($patchName in @('pg19-compat.patch')) {
-        $patchPath = Join-Path $PSScriptRoot ("patches\$patchName")
-        if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) {
-            throw "Patch missing: $patchPath"
-        }
-        & git -C $UpstreamDir apply --ignore-space-change $patchPath
-        if ($LASTEXITCODE -ne 0) {
-            throw "Could not apply patch: $patchName"
-        }
+    $patchNames += 'pg19-compat.patch'
+}
+foreach ($patchName in $patchNames) {
+    $patchPath = Join-Path $PSScriptRoot ("patches\$patchName")
+    if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) {
+        throw "Patch missing: $patchPath"
+    }
+    & git -C $UpstreamDir apply --ignore-space-change $patchPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not apply patch: $patchName"
     }
 }
 

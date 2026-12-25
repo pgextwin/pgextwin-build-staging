@@ -1,19 +1,15 @@
-name: Private Windows packaging rehearsal
-run-name: "Private packaging rehearsal / ${{ inputs.extension }}"
+name: Rebuild supply rum PG15-19 (unsigned diagnostic)
+run-name: "Rebuild supply / rum PG15-19"
 on:
   workflow_dispatch:
     inputs:
-      extension:
-        description: One-off private pilot extension (only vector)
-        required: true
-        type: string
       expected_commit:
-        description: Audited HEAD of the private build candidate (40 hex)
+        description: Audited HEAD commit SHA of this rebuild supply branch (40 hex)
         required: true
         type: string
 permissions: {}
 concurrency:
-  group: private-packaging-rehearsal
+  group: rebuild-supply-rum-v1
   cancel-in-progress: false
 jobs:
   plan:
@@ -23,44 +19,56 @@ jobs:
       contents: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
-      upstream_host: ${{ steps.plan.outputs.upstream_host }}
-      upstream_repository: ${{ steps.plan.outputs.upstream_repository }}
-      extension_name: ${{ steps.plan.outputs.extension_name }}
     steps:
-      - name: Require nonpublishing staging identity and approved commit
+      - name: Verify public staging rebuild identity
         env:
-          ID: ${{ github.repository_id }}
+          REPO_ID: ${{ github.repository_id }}
           VIS_PRIVATE: ${{ github.event.repository.private }}
-          NAME: ${{ inputs.extension }}
           EXPECTED: ${{ inputs.expected_commit }}
+          TRIGGERING_OWNER: ${{ github.triggering_actor }}
         shell: bash
         run: |
           set -eu
-          [[ "$ID" == 1504524330 && "$VIS_PRIVATE" == true && "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
-          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" && "$NAME" == vector ]]
+          [[ "$REPO_ID" == 1504524330 && "$VIS_PRIVATE" == false && "$GITHUB_REPOSITORY" == pgextwin/pgextwin-build-staging ]]
+          [[ "$GITHUB_ACTOR" == ShutenOishi && "$TRIGGERING_OWNER" == ShutenOishi && "$GITHUB_REF" == refs/heads/rehearsal/rebuild-supply-rum-v1 ]]
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$EXPECTED" =~ ^[a-f0-9]{40}$ && "$EXPECTED" == "$GITHUB_SHA" ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Resolve published major and commit pins from checked-out candidate
+      - name: Resolve PG15-19 matrix for rum
         id: plan
         shell: pwsh
-        env:
-          NAME: ${{ inputs.extension }}
         run: |
-          if ($env:NAME -cne 'vector') { throw 'Only the approved one-extension pilot is permitted' }
-          $p = "extensions/$env:NAME/extension.json"
-          $d = Get-Content -Raw -LiteralPath $p | ConvertFrom-Json
-          if ($d.name -cne $env:NAME -or -not $d.license.verifyAgainstUpstream) { throw "Unreviewed declaration." }
-          if ($d.upstream.repository -cne 'pgvector/pgvector' -or $d.upstream.ref -cne 'v1.0.0' -or $d.upstream.version -cne '1.0.0' -or $d.upstream.commit -cne '5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc') { throw 'Unexpected pilot recipe or upstream pin' }
-          if (($d.postgresql.majors -join ',') -cne '15,16,17,18,19') { throw 'Expected PG15–19' }
-          & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath $p -PostgreSqlConfigPath metadata/postgresql.json
-          $line = @(Get-Content -LiteralPath $env:GITHUB_OUTPUT | Where-Object { $_.StartsWith('matrix=') })
-          if ($line.Count -ne 1) { throw 'Expected exactly one matrix plan' }
+          $dir = Join-Path $env:RUNNER_TEMP 'rum-resolver'
+          [void][IO.Directory]::CreateDirectory($dir)
+          $actual = $env:GITHUB_OUTPUT
+          $tmpOut = Join-Path $dir 'rum.env'
+          try {
+            $env:GITHUB_OUTPUT = $tmpOut
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath "extensions/rum/extension.json" -PostgreSqlConfigPath metadata/postgresql.json
+          } finally {
+            $env:GITHUB_OUTPUT = $actual
+          }
+          $line = @(Get-Content -LiteralPath $tmpOut | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'Expected one matrix output' }
           $rows = @((ConvertFrom-Json -InputObject ($line[0].Substring(7))).include)
-          if ($rows.Count -ne 5 -or (($rows.major | Sort-Object) -join ',') -cne '15,16,17,18,19' -or @($rows | Where-Object { ($_.upstreamCommit -cne $d.upstream.commit) -or ($_.upstreamVersion -cne $d.upstream.version) }).Count -ne 0) { throw 'Pilot matrix changed; no Windows jobs authorized' }
+          if ($rows.Count -ne 5 -or (($rows.major | Sort-Object) -join ',') -cne '15,16,17,18,19') {
+            throw "Expected exactly PG15-19 (5 rows), got $($rows.Count)"
+          }
+          $extCfg = Get-Content -Raw -LiteralPath 'extensions/rum/extension.json' | ConvertFrom-Json
+          if ($extCfg.upstream.repository -cne 'postgrespro/rum' -or $extCfg.upstream.commit -cne 'd66640112d88572d21dc93ff873cafe3b11c9521') {
+            throw 'Unexpected upstream repository or commit pin'
+          }
+          foreach ($r in $rows) {
+            if ($r.upstreamCommit -cne 'd66640112d88572d21dc93ff873cafe3b11c9521') { throw 'Row upstream commit mismatch' }
+            $r | Add-Member -NotePropertyName extension -NotePropertyValue 'rum' -Force
+            $r | Add-Member -NotePropertyName upstreamRepository -NotePropertyValue $extCfg.upstream.repository -Force
+          }
+          $json = (@{ include = $rows } | ConvertTo-Json -Compress -Depth 6)
+          "matrix=$json" | Out-File -FilePath $actual -Encoding utf8 -Append
   windows:
-    name: Windows PG${{ matrix.major }}
+    name: Windows rum PG${{ matrix.major }}
     needs: plan
     runs-on: windows-latest
     timeout-minutes: 30
@@ -68,37 +76,27 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 5
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Require immutable upstream pin
-        shell: pwsh
-        env:
-          PIN: ${{ matrix.upstreamCommit }}
-        run: |
-          if ($env:PIN -cnotmatch '^[a-f0-9]{40}$') { throw 'Missing immutable upstream commit' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: needs.plan.outputs.upstream_host == 'github.com'
+        env:
+          GIT_CONFIG_COUNT: '3'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+          GIT_CONFIG_KEY_1: core.eol
+          GIT_CONFIG_VALUE_1: lf
+          GIT_CONFIG_KEY_2: core.symlinks
+          GIT_CONFIG_VALUE_2: 'false'
         with:
-          repository: ${{ needs.plan.outputs.upstream_repository }}
+          repository: ${{ matrix.upstreamRepository }}
           ref: ${{ matrix.upstreamCommit }}
           path: upstream
           persist-credentials: false
-      - name: Fetch non-GitHub upstream by pinned identity
-        if: needs.plan.outputs.upstream_host != 'github.com'
-        shell: pwsh
-        env:
-          HOST: ${{ needs.plan.outputs.upstream_host }}
-          OWNER_REPO: ${{ needs.plan.outputs.upstream_repository }}
-          REF: ${{ matrix.upstreamRef }}
-          PIN: ${{ matrix.upstreamCommit }}
-        run: |
-          python scripts/upstream_source.py checkout --host $env:HOST --repository $env:OWNER_REPO --ref $env:REF --commit $env:PIN --dest upstream
-          if ($LASTEXITCODE) { throw 'upstream fetch failed' }
       - name: Prepare PostgreSQL on disposable Windows runner
         shell: pwsh
         env:
@@ -107,42 +105,39 @@ jobs:
           $m = ConvertFrom-Json $env:ROW
           if ((git -C upstream rev-parse HEAD).Trim() -cne $m.upstreamCommit) { throw 'upstream SHA mismatch' }
           & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
-      - name: Build, run functional smoke, verify all notices and package
+      - name: Build, run functional smoke, verify notices and package
         shell: pwsh
         env:
           ROW: ${{ toJSON(matrix) }}
-          NAME: ${{ needs.plan.outputs.extension_name }}
-          UPSTREAM: ${{ needs.plan.outputs.upstream_repository }}
+          UPSTREAM: ${{ matrix.upstreamRepository }}
         run: |
           python -m pip install --disable-pip-version-check jsonschema==4.26.0
-          if ($LASTEXITCODE) {throw 'jsonschema setup failed'}
-          $d="extensions/$env:NAME"; $m = ConvertFrom-Json $env:ROW
+          if ($LASTEXITCODE) { throw 'jsonschema setup failed' }
+          $d = "extensions/rum"
+          $m = ConvertFrom-Json $env:ROW
           python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
-          if ($LASTEXITCODE) {throw 'test contract failed'}
-          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName $env:NAME -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+          if ($LASTEXITCODE) { throw 'test contract failed' }
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName rum -UpstreamRepository $env:UPSTREAM -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow ".github/workflows/fleet-rehearsal.yml" -VerifyLicense $true -ExpectedUpstreamCommit $m.upstreamCommit -ValidateMetadata
+      - name: Verify PE export count and inner ZIP roster
+        shell: pwsh
+        run: |
+          python ci/check_rebuild_gate.py --ext rum --expected-exports 306 --expected-inner-count 11
+          if ($LASTEXITCODE) { throw 'PE export or inner ZIP gate failed' }
       - name: Generate and validate SPDX for this precise ZIP
         shell: pwsh
         env:
-          NAME: ${{ needs.plan.outputs.extension_name }}
           VERSION: ${{ matrix.upstreamVersion }}
         run: |
           & ./scripts/install-syft.ps1
-          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName $env:NAME -ExtensionVersion $env:VERSION
+          & ./scripts/generate-sbom.ps1 -SyftPath (Join-Path $PWD '.pgextwin-tools/syft/syft.exe') -ExtensionName rum -ExtensionVersion $env:VERSION
           $zip = @(Get-ChildItem dist/*.zip); $sbom = @(Get-ChildItem dist/*.spdx.json)
-          if ($zip.Count -ne 1 -or $sbom.Count -ne 1) {throw 'One exact ZIP/SPDX pair required'}
-          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension $env:NAME --expected-version $env:VERSION --expected-tool-version 1.54.1
-          if ($LASTEXITCODE) {throw 'SBOM validation failed'}
+          if ($zip.Count -ne 1 -or $sbom.Count -ne 1) { throw 'One exact ZIP/SPDX pair required' }
+          python scripts/validate-sbom.py --sbom $sbom[0].FullName --zip $zip[0].FullName --expected-extension rum --expected-version $env:VERSION --expected-tool-version 1.54.1
+          if ($LASTEXITCODE) { throw 'SBOM validation failed' }
           $(foreach ($f in ($zip + $sbom)) { "$((Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLowerInvariant())  $($f.Name)" }) | Set-Content -Encoding Ascii dist/SHA256SUMS.txt
-      - name: Bound the private pilot artifact
-        shell: pwsh
-        run: |
-          $members = @(Get-ChildItem -File dist/*.zip,dist/*.spdx.json,dist/SHA256SUMS.txt)
-          if ($members.Count -ne 3) { throw 'Expected exactly ZIP, SPDX and checksums' }
-          $total = ($members | Measure-Object -Property Length -Sum).Sum
-          if ($total -gt 5MB) { throw 'The pilot upload cap is 5 MiB; no artifact uploaded' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: rehearsal-${{ needs.plan.outputs.extension_name }}-pg${{ matrix.major }}-a${{ github.run_attempt }}
+          name: rebuild-supply-rum-pg${{ matrix.major }}-a${{ github.run_attempt }}
           path: |
             dist/*.zip
             dist/*.spdx.json

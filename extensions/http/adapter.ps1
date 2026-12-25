@@ -125,6 +125,16 @@ try {
         '-DENABLE_CURL_MANUAL=OFF',
         '-DCURL_STATIC_CRT=OFF',
         '-DCURL_USE_SCHANNEL=ON',
+        '-DCURL_USE_OPENSSL=OFF',
+        '-DCURL_USE_MBEDTLS=OFF',
+        '-DCURL_USE_WOLFSSL=OFF',
+        '-DCURL_USE_GNUTLS=OFF',
+        '-DCURL_USE_RUSTLS=OFF',
+        '-DCURL_USE_GSASL=OFF',
+        '-DCURL_USE_GSSAPI=OFF',
+        '-DENABLE_ARES=OFF',
+        '-DUSE_QUICHE=OFF',
+        '-DCURL_DISABLE_HTTPSIG=ON',
         '-DUSE_WIN32_IDN=ON',
         '-DUSE_LIBIDN2=OFF',
         '-DCURL_USE_LIBPSL=OFF',
@@ -155,6 +165,22 @@ try {
     & cmake @cmakeArgs
     if ($LASTEXITCODE -ne 0) {
         throw "CMake configure for static libcurl $curlVersion failed (exit code $LASTEXITCODE)"
+    }
+
+    $curlCache = Get-Content -LiteralPath (Join-Path $curlBuildDir 'CMakeCache.txt') -Raw
+    $curlOn = @('BUILD_STATIC_LIBS', 'CURL_USE_SCHANNEL', 'USE_WIN32_IDN')
+    $curlOff = @('BUILD_SHARED_LIBS', 'CURL_USE_OPENSSL', 'CURL_USE_MBEDTLS', 'CURL_USE_WOLFSSL',
+        'CURL_USE_GNUTLS', 'CURL_USE_RUSTLS', 'CURL_USE_GSASL', 'CURL_USE_GSSAPI', 'ENABLE_ARES',
+        'USE_QUICHE', 'USE_LIBIDN2', 'CURL_USE_LIBPSL', 'CURL_USE_LIBSSH2', 'CURL_USE_LIBSSH', 'USE_NGHTTP2')
+    foreach ($on in $curlOn) {
+        if ($curlCache -cnotmatch ('(?m)^' + [regex]::Escape($on) + ':BOOL=ON\r?$')) {
+            throw "curl build dependency profile expected $on=ON"
+        }
+    }
+    foreach ($off in $curlOff) {
+        if ($curlCache -cnotmatch ('(?m)^' + [regex]::Escape($off) + ':(?:BOOL|INTERNAL)=OFF\r?$')) {
+            throw "curl build dependency profile expected $off=OFF"
+        }
     }
 
     & cmake --build $curlBuildDir --parallel
