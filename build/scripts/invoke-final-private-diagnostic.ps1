@@ -132,6 +132,14 @@ if r.returncode!=0:
     if len(facts)==1:
         stage,status=next(iter(facts));status=int(status)
         if -2147483648<=status<=4294967295:obs.update(nativeStage=stage,nativeExitCode=status)
+    # Only this actual failed pg_tle adapter has the explicit inner marker.
+    if Path(root).name=="pg_tle" and Path(path).name=="adapter.ps1":
+        try:
+            inner=importlib.import_module("pg-tle-failure-observation").captured(r.stdout)
+        except (ImportError,OSError,ValueError,TypeError):
+            inner=None
+        obs["pgTleAdapterDetailObserved"]=inner is not None
+        if inner is not None:obs["pgTleAdapterDetail"]=inner
     print("PGEXTWIN_ADAPTER_FAILURE_V1 "+json.dumps(obs,separators=(",",":")))
 sys.exit(r.returncode)
 '@ | Set-Content -LiteralPath $runner -Encoding utf8NoBOM
