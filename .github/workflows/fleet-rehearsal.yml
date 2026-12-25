@@ -16,7 +16,7 @@ name: RUM PG18.7 final-ten diagnostic rebuild only
         type: boolean
         default: false
       allow_prior_artifact:
-        description: Individual approval for the future exact PG19 actual canary metadata-only anchor receipt, not #531 old DLL
+        description: Individual approval for the #571 exact PG19 actual canary metadata-only anchor receipt, not #531 old DLL
         required: true
         type: boolean
         default: false
@@ -31,7 +31,7 @@ name: RUM PG18.7 final-ten diagnostic rebuild only
         type: boolean
         default: false
       prior_approval_file_sha256:
-        description: Muse's actual future PG19 actual approval-file rehash, not an inferred pointer
+        description: Muse's actual #571 actual PG19 approval-file rehash, not an inferred pointer
         required: true
         type: string
         default: DENY
@@ -66,13 +66,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          # This draft is intentionally non-dispatchable until the PG19 actual canary and genuine approval are pinned in a new head.
-          throw 'HOLD_PENDING_PG19_CANARY'
+          # PG19 actual runtime anchor and genuine file rehash independently verified; exact fresh approval still required.
           if($env:PV_SCOPE -cne 'verify-rum-pg18-7-final-ten-rebuild-v1' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-rum-pg18-7-final-ten-rebuild-v1' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
-          if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $env:PV_ALLOW_SOURCE -cne 'true' -or $env:PV_ALLOW_OUTPUT -cne 'true' -or $env:PV_PRIOR_APPROVAL -cne 'PENDING_PG19_ACTUAL_APPROVAL'){throw 'DENIED individual source/SDK/receipt/output approvals or prior genuine rehash'}
+          if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $env:PV_ALLOW_SOURCE -cne 'true' -or $env:PV_ALLOW_OUTPUT -cne 'true' -or $env:PV_PRIOR_APPROVAL -cne '0a2d6e1478f0ec4a9c3697e1dce306714a9b9ca8ccbc11d3189818f173a6573d'){throw 'DENIED individual source/SDK/receipt/output approvals or prior genuine rehash'}
           $x=@($env:PV_PREFLIGHT.Split(':'))
           if($x.Count -ne 6 -or $x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'){throw 'DENIED receipt binding'}
-          $deny=@('PENDING_PG19_ACTUAL_APPROVAL','PENDING_PG19_CANARY_ARTIFACT_SHA','PENDING_PG19_CANARY_READBACK_SHA','067c9b8ff4e178edb5494df6b9deb2efb68d8a93fdd4228728d19ed438eae15b','c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347','9931ec09685abcf1752bb6a56758558de4c6b6a8ad8dba279fe1d228f5bc4cfb','PENDING_PG19_TARGET_DLL_SHA','PENDING_PG19_ANCHOR_SDK_SHA','2f8d691ae675c8caaaefe20b67c14a0c3976b45b7b3b32f1e1f450050094041b','1688c1c0a1dff444c51bbda858ebd43c3ce70c940e820f42e8a146426631c918','e33bdd2d77e2fbafe84deed9dc5f782d793de14693b00524d904c4c3022def0c')
+          $deny=@('0a2d6e1478f0ec4a9c3697e1dce306714a9b9ca8ccbc11d3189818f173a6573d','4b3bb1d11a3be169216ab48dc65e1b19b313746f50cce7db390f07ed4c4d1d12','ea8cb5f3972b68f4e724e5b77ce5771e2b0f75a3623e82072400583b0f509a63','067c9b8ff4e178edb5494df6b9deb2efb68d8a93fdd4228728d19ed438eae15b','c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347','9931ec09685abcf1752bb6a56758558de4c6b6a8ad8dba279fe1d228f5bc4cfb','13036760a9acb255e995535df018d9e19c587a40fb33cef3eff333940ca8c12a','f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80','2f8d691ae675c8caaaefe20b67c14a0c3976b45b7b3b32f1e1f450050094041b','1688c1c0a1dff444c51bbda858ebd43c3ce70c940e820f42e8a146426631c918','e33bdd2d77e2fbafe84deed9dc5f782d793de14693b00524d904c4c3022def0c')
           if($deny -ccontains $x[4]){throw 'DENIED approval file is not an input or earlier approval digest'}
           $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]$x[3]
           if($age -lt -60 -or $age -gt 900){throw 'DENIED stale receipt'}
