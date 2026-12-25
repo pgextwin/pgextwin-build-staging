@@ -1,0 +1,679 @@
+diff --git a/src/rum.h b/src/rum.h
+--- a/src/rum.h
++++ b/src/rum.h
+@@ -729,6 +729,25 @@
+ 	RumFullScan
+ }	RumScanType;
+ 
++/*
++ * Proposal-only exact executor recheck for the named distance composite.
++ * Slots correspond 1:1 to IndexScanDesc.orderByData, not RumScanKey.
++ * The original SQL expression stays intact in the executor.
++ */
++typedef struct RumOrderByRecheckKey
++{
++	Oid			resultType;
++	AttrNumber	attnum;
++	Datum		lowerBound;
++	Oid			compositeType;
++	Datum		query;
++	int32		method;
++	bool		argumentIsNull;
++	bool		queryIsNull;
++	bool		queryIsEmpty;
++	bool		methodIsNull;
++} RumOrderByRecheckKey;
++
+ typedef struct RumScanOpaqueData
+ {
+ 	/* tempCtx is used to hold consistent and ordering functions data */
+@@ -748,6 +767,9 @@
+ 									   sortedEntries[] */
+ 
+ 	RumTuplesortstate *sortstate;
++	bool		exactOrderRecheck;
++	AttrNumber	orderRecheckAttnum;	/* validated EVERYTHING driver */
++	RumOrderByRecheckKey *orderRecheck;
+ 	int			norderbys;		/* Number of columns in ordering.
+ 								   Will be assigned to sortstate->nKeys */
+ 
+diff --git a/src/rumscan.c b/src/rumscan.c
+--- a/src/rumscan.c
++++ b/src/rumscan.c
+@@ -13,8 +13,27 @@
+ 
+ #include "postgres.h"
+ 
++#include "access/htup_details.h"
+ #include "access/relscan.h"
++#include "catalog/dependency.h"
++#include "catalog/pg_am.h"
++#include "catalog/pg_language.h"
++#include "catalog/pg_namespace.h"
++#include "catalog/pg_operator.h"
++#include "catalog/pg_opfamily.h"
++#include "catalog/pg_proc.h"
++#include "catalog/pg_type.h"
++#include "commands/extension.h"
+ #include "pgstat.h"
++#include "tsearch/ts_type.h"
++#include "utils/builtins.h"
++#include "utils/float.h"
++#include "utils/fmgroids.h"
++#include "utils/lsyscache.h"
++#include "utils/rel.h"
++#include "utils/relcache.h"
++#include "utils/syscache.h"
++#include "utils/typcache.h"
+ 
+ #include "rum.h"
+ 
+@@ -29,6 +48,9 @@
+ 	/* allocate private workspace */
+ 	so = (RumScanOpaque) palloc(sizeof(RumScanOpaqueData));
+ 	so->sortstate = NULL;
++	so->exactOrderRecheck = false;
++	so->orderRecheckAttnum = InvalidAttrNumber;
++	so->orderRecheck = NULL;
+ 	so->keys = NULL;
+ 	so->nkeys = 0;
+ 	so->firstCall = true;
+@@ -351,6 +373,9 @@
+ 	freeScanEntries(so->entries, so->totalentries);
+ 
+ 	MemoryContextReset(so->keyCtx);
++	so->exactOrderRecheck = false;
++	so->orderRecheckAttnum = InvalidAttrNumber;
++	so->orderRecheck = NULL;
+ 	so->keys = NULL;
+ 	so->nkeys = 0;
+ 
+@@ -365,6 +390,359 @@
+ 		rum_tuplesort_end(so->sortstate);
+ 		so->sortstate = NULL;
+ 	}
++}
++
++
++static bool
++rumProposalIsDistanceComposite(Oid typeid, Oid extension)
++{
++	HeapTuple	tup;
++	Form_pg_type typ;
++	bool		match;
++
++	if (!OidIsValid(typeid) || !OidIsValid(extension) ||
++		getExtensionOfObject(TypeRelationId, typeid) != extension)
++		return false;
++	tup = SearchSysCache1(TYPEOID, ObjectIdGetDatum(typeid));
++	if (!HeapTupleIsValid(tup))
++		return false;
++	typ = (Form_pg_type) GETSTRUCT(tup);
++	match = typ->typtype == TYPTYPE_COMPOSITE &&
++		strcmp(NameStr(typ->typname), "rum_distance_query") == 0;
++	ReleaseSysCache(tup);
++	return match;
++}
++
++/* Check the installed extension member, declared scalar/nonvariadic ABI,
++ * and the C symbol. Names alone do not authorize interpreting a Datum as
++ * a TSQuery or tuple. */
++static bool
++rumProposalFunctionMatches(Oid funcid, Oid extension, const char *name,
++							const char *symbol, Oid result, int nargs,
++							const Oid *argtypes)
++{
++	HeapTuple	tup;
++	Form_pg_proc proc;
++	bool		match, isnull;
++	Datum		val;
++	char	   *str;
++
++	if (!OidIsValid(funcid) || !OidIsValid(extension) ||
++		getExtensionOfObject(ProcedureRelationId, funcid) != extension)
++		return false;
++	tup = SearchSysCache1(PROCOID, ObjectIdGetDatum(funcid));
++	if (!HeapTupleIsValid(tup))
++		return false;
++	proc = (Form_pg_proc) GETSTRUCT(tup);
++	match = proc->prolang == ClanguageId &&
++		proc->prokind == PROKIND_FUNCTION && !proc->proretset &&
++		!OidIsValid(proc->provariadic) && proc->proisstrict &&
++		proc->provolatile == PROVOLATILE_IMMUTABLE &&
++		proc->prorettype == result && proc->pronargs == nargs &&
++		strcmp(NameStr(proc->proname), name) == 0 &&
++		memcmp(proc->proargtypes.values, argtypes, nargs * sizeof(Oid)) == 0;
++	if (match)
++	{
++		val = SysCacheGetAttr(PROCOID, tup, Anum_pg_proc_prosrc, &isnull);
++		if (isnull)
++			match = false;
++		else
++		{
++			str = TextDatumGetCString(val);
++			match = strcmp(str, symbol) == 0;
++			pfree(str);
++		}
++	}
++	if (match)
++	{
++		val = SysCacheGetAttr(PROCOID, tup, Anum_pg_proc_probin, &isnull);
++		if (isnull)
++			match = false;
++		else
++		{
++			str = TextDatumGetCString(val);
++			match = strcmp(str, "$libdir/rum") == 0;
++			pfree(str);
++		}
++	}
++	ReleaseSysCache(tup);
++	return match;
++}
++
++/* Require an actual ORDER BY member of pg_catalog's float_ops sort family.
++ * Only float4/float8 results have a proven typed -infinity lower bound here. */
++static Oid
++rumProposalOrderResult(IndexScanDesc scan, ScanKey skey, Oid *opoid)
++{
++	Relation	index = scan->indexRelation;
++	Oid		   *args;
++	int			nargs;
++	Oid			result;
++	Oid			righttype;
++	Oid			sortfamily;
++	HeapTuple	tup;
++	Form_pg_opfamily family;
++	bool		match;
++	int			attidx = skey->sk_attno - 1;
++
++	if (!(skey->sk_flags & SK_ORDER_BY) || attidx < 0 ||
++		attidx >= index->rd_index->indnkeyatts ||
++		!OidIsValid(skey->sk_func.fn_oid))
++		elog(ERROR, "RUM exact ORDER BY recheck: invalid order key");
++
++	result = get_func_signature(skey->sk_func.fn_oid, &args, &nargs);
++	if (nargs != 2 || (result != FLOAT4OID && result != FLOAT8OID))
++		elog(ERROR, "RUM exact ORDER BY recheck requires a float4/float8 operator");
++	if (args[0] != index->rd_opcintype[attidx] ||
++		(OidIsValid(skey->sk_subtype) && skey->sk_subtype != args[1]))
++		elog(ERROR, "RUM exact ORDER BY recheck: operand type mismatch");
++	righttype = args[1];
++	pfree(args);
++
++	/* A mixed ORDER BY slot must also be a scalar immutable strict operator.
++	 * Do not infer compatible semantics from its return type alone. */
++	tup = SearchSysCache1(PROCOID, ObjectIdGetDatum(skey->sk_func.fn_oid));
++	if (!HeapTupleIsValid(tup))
++		elog(ERROR, "RUM exact ORDER BY recheck: missing order procedure");
++	{
++		Form_pg_proc proc = (Form_pg_proc) GETSTRUCT(tup);
++
++		match = proc->prokind == PROKIND_FUNCTION && !proc->proretset &&
++			!OidIsValid(proc->provariadic) && proc->proisstrict &&
++			proc->provolatile == PROVOLATILE_IMMUTABLE;
++	}
++	ReleaseSysCache(tup);
++	if (!match)
++		elog(ERROR, "RUM exact ORDER BY recheck: unsupported order procedure");
++	*opoid = get_opfamily_member(index->rd_opfamily[attidx],
++								 index->rd_opcintype[attidx],
++								 righttype, skey->sk_strategy);
++	if (!OidIsValid(*opoid) || get_opcode(*opoid) != skey->sk_func.fn_oid)
++		elog(ERROR, "RUM exact ORDER BY recheck: operator identity mismatch");
++	sortfamily = get_op_opfamily_sortfamily(*opoid, index->rd_opfamily[attidx]);
++	if (!OidIsValid(sortfamily))
++		elog(ERROR, "RUM exact ORDER BY recheck requires an ORDER BY sort family");
++	tup = SearchSysCache1(OPFAMILYOID, ObjectIdGetDatum(sortfamily));
++	if (!HeapTupleIsValid(tup))
++		elog(ERROR, "RUM exact ORDER BY recheck: missing sort family");
++	family = (Form_pg_opfamily) GETSTRUCT(tup);
++	match = family->opfmethod == BTREE_AM_OID &&
++		family->opfnamespace == PG_CATALOG_NAMESPACE &&
++		strcmp(NameStr(family->opfname), "float_ops") == 0;
++	ReleaseSysCache(tup);
++	if (!match)
++		elog(ERROR, "RUM exact ORDER BY recheck: unsupported sort family");
++	return result;
++}
++
++/* Inspect a named RUM composite using tuple APIs, never by casting the
++ * HeapTupleHeader to TSQuery.  The executor owns the original order expression
++ * and will evaluate it, with the original method, on the visible heap row. */
++static void
++rumProposalDecodeDistance(ScanKey skey, Oid typeid,
++						   RumOrderByRecheckKey *key)
++{
++	HeapTupleHeader header = NULL;
++	TupleDesc	desc;
++	HeapTupleData tuple;
++	Datum		value;
++	bool		isnull;
++
++	key->argumentIsNull = (skey->sk_flags & SK_ISNULL) != 0;
++	key->queryIsNull = true;
++	key->queryIsEmpty = false;
++	key->methodIsNull = true;
++	key->method = 0;
++	if (!key->argumentIsNull)
++	{
++		header = DatumGetHeapTupleHeader(skey->sk_argument);
++		if (HeapTupleHeaderGetTypeId(header) != typeid)
++			elog(ERROR, "RUM exact ORDER BY recheck: composite header type mismatch");
++	}
++	desc = lookup_rowtype_tupdesc(typeid,
++								header ? HeapTupleHeaderGetTypMod(header) : -1);
++	if (desc->natts != 2 ||
++		RumTupleDescAttr(desc, 0)->attisdropped ||
++		RumTupleDescAttr(desc, 1)->attisdropped ||
++		RumTupleDescAttr(desc, 0)->atttypid != TSQUERYOID ||
++		RumTupleDescAttr(desc, 1)->atttypid != INT4OID ||
++		strcmp(NameStr(RumTupleDescAttr(desc, 0)->attname), "query") != 0 ||
++		strcmp(NameStr(RumTupleDescAttr(desc, 1)->attname), "method") != 0)
++	{
++		ReleaseTupleDesc(desc);
++		elog(ERROR, "RUM exact ORDER BY recheck: incompatible rum_distance_query definition");
++	}
++	if (key->argumentIsNull)
++	{
++		ReleaseTupleDesc(desc);
++		return;
++	}
++	tuple.t_len = HeapTupleHeaderGetDatumLength(header);
++	ItemPointerSetInvalid(&tuple.t_self);
++	tuple.t_tableOid = InvalidOid;
++	tuple.t_data = header;
++
++	value = heap_getattr(&tuple, 1, desc, &isnull);
++	key->queryIsNull = isnull;
++	if (!isnull)
++	{
++		TSQuery query = (TSQuery) PG_DETOAST_DATUM_COPY(value);
++
++		key->query = PointerGetDatum(query);
++		key->queryIsEmpty = query->size == 0;
++	}
++	value = heap_getattr(&tuple, 2, desc, &isnull);
++	key->methodIsNull = isnull;
++	if (!isnull)
++		key->method = DatumGetInt32(value);
++	ReleaseTupleDesc(desc);
++	if ((void *) header != (void *) DatumGetPointer(skey->sk_argument))
++		pfree(header);
++
++	/*
++	 * Keep every int32 method (NULL means 0 in calc_score_parse_opt()).
++	 * Do not mask or approximate it. NULL query field and empty query are
++	 * evaluated by the unchanged SQL operator, not by an index approximation.
++	 */
++}
++
++/* Recognize the exact PGPRO-1175 shape with catalogue identities, not a
++ * generic type-category mismatch.  Valid built-in opclasses retain their
++ * normal support calls, including timestamp/timestamptz and binary aliases. */
++static void
++rumProposalPrepareOrderRecheck(IndexScanDesc scan, RumScanOpaque so)
++{
++	Relation	index = scan->indexRelation;
++	Oid			extension = InvalidOid;
++	int			i;
++	AttrNumber	driver = InvalidAttrNumber;
++	RumOrderByRecheckKey *keys;
++
++	Assert(!so->exactOrderRecheck && so->orderRecheck == NULL &&
++		!AttributeNumberIsValid(so->orderRecheckAttnum));
++	if (scan->numberOfOrderBys == 0)
++		return;
++	keys = palloc0(sizeof(*keys) * scan->numberOfOrderBys);
++
++	for (i = 0; i < scan->numberOfOrderBys; i++)
++	{
++		ScanKey		skey = &scan->orderByData[i];
++		int			attidx = skey->sk_attno - 1;
++		Oid			typeid = InvalidOid;
++		Oid			opoid;
++		Oid		   *args;
++		int			nargs;
++		bool		declaredComposite, subtypeComposite;
++		char	   *opname;
++		Oid			distanceArgs[2];
++		const Oid	extractArgs[] = {TSQUERYOID, INTERNALOID, INT2OID,
++			INTERNALOID, INTERNALOID, INTERNALOID, INTERNALOID};
++		const Oid	valueArgs[] = {TSVECTOROID, INTERNALOID, INTERNALOID,
++			INTERNALOID, INTERNALOID};
++		const Oid	configArgs[] = {INTERNALOID};
++		const Oid	joinArgs[] = {INTERNALOID, INTERNALOID};
++		/* Upstream SQL declares nine arguments; the internal call site
++		 * passes ten. Do not change that legacy convention in this fix. */
++		const Oid	orderArgs[] = {INTERNALOID, INT2OID, TSVECTOROID,
++			INT4OID, INTERNALOID, INTERNALOID, INTERNALOID, INTERNALOID,
++			INTERNALOID};
++
++		if (attidx < 0 || attidx >= index->rd_index->indnkeyatts ||
++			index->rd_opcintype[attidx] != TSVECTOROID)
++			continue;
++
++		/* Inspect BOTH the declared RHS and the ScanKey subtype. Do not
++		 * trust one to override a conflicting declaration of the other. */
++		if (OidIsValid(skey->sk_func.fn_oid))
++		{
++			(void) get_func_signature(skey->sk_func.fn_oid, &args, &nargs);
++			if (nargs == 2)
++				typeid = args[1];
++			pfree(args);
++		}
++		if (!OidIsValid(extension))
++			extension = get_extension_oid("rum", true);
++		declaredComposite = rumProposalIsDistanceComposite(typeid, extension);
++		subtypeComposite = rumProposalIsDistanceComposite(skey->sk_subtype, extension);
++		if (!declaredComposite && !subtypeComposite)
++			continue;
++		if (!declaredComposite ||
++			(OidIsValid(skey->sk_subtype) && skey->sk_subtype != typeid))
++			elog(ERROR, "RUM exact ORDER BY recheck: composite signature mismatch");
++
++		/* Restrict this proposal to the ordinary text-storage tsvector
++		 * configuration, not hash storage, attached ordering or partial /
++		 * expression index coverage. Every candidate must have a posting
++		 * or EMPTY/NULL placeholder on the validated driver attribute. */
++		if (so->rumstate.useAlternativeOrder ||
++			AttributeNumberIsValid(so->rumstate.attrnAttachColumn) ||
++			AttributeNumberIsValid(so->rumstate.attrnAddToColumn) ||
++			RelationGetIndexPredicate(index) != NIL ||
++			RelationGetIndexExpressions(index) != NIL ||
++			index->rd_index->indkey.values[attidx] <= 0 ||
++			RumTupleDescAttr(so->rumstate.origTupdesc, attidx)->atttypid != TEXTOID ||
++			so->rumstate.rumConfig[attidx].addInfoTypeOid != BYTEAOID ||
++			so->rumstate.compareFn[attidx].fn_oid != F_GIN_CMP_TSLEXEME ||
++			!so->rumstate.canJoinAddInfo[attidx] ||
++			!rumProposalFunctionMatches(so->rumstate.extractValueFn[attidx].fn_oid,
++				extension, "rum_extract_tsvector", "rum_extract_tsvector", INTERNALOID,
++				lengthof(valueArgs), valueArgs) ||
++			!rumProposalFunctionMatches(so->rumstate.configFn[attidx].fn_oid,
++				extension, "rum_tsvector_config", "rum_tsvector_config", VOIDOID,
++				lengthof(configArgs), configArgs) ||
++			!rumProposalFunctionMatches(so->rumstate.joinAddInfoFn[attidx].fn_oid,
++				extension, "rum_ts_join_pos", "rum_ts_join_pos", BYTEAOID,
++				lengthof(joinArgs), joinArgs))
++			elog(ERROR, "RUM exact ORDER BY recheck: unproven candidate storage configuration");
++
++		keys[i].resultType = rumProposalOrderResult(scan, skey, &opoid);
++		opname = get_opname(opoid);
++		if (opname == NULL || strcmp(opname, "<=>") != 0)
++			elog(ERROR, "RUM exact ORDER BY recheck: unexpected distance operator");
++		pfree(opname);
++		distanceArgs[0] = TSVECTOROID;
++		distanceArgs[1] = typeid;
++		if (keys[i].resultType != FLOAT4OID || skey->sk_strategy != 2 ||
++			getExtensionOfObject(OperatorRelationId, opoid) != extension ||
++			!so->rumstate.canOrdering[attidx] ||
++			!rumProposalFunctionMatches(skey->sk_func.fn_oid, extension,
++				"rum_ts_distance", "rum_ts_distance_td", FLOAT4OID,
++				lengthof(distanceArgs), distanceArgs) ||
++			!rumProposalFunctionMatches(so->rumstate.extractQueryFn[attidx].fn_oid,
++				extension, "rum_extract_tsquery", "rum_extract_tsquery", INTERNALOID,
++				lengthof(extractArgs), extractArgs) ||
++			!rumProposalFunctionMatches(so->rumstate.orderingFn[attidx].fn_oid,
++				extension, "rum_tsquery_distance", "rum_tsquery_distance", FLOAT8OID,
++				lengthof(orderArgs), orderArgs))
++			elog(ERROR, "RUM exact ORDER BY recheck: unproven distance operator ABI");
++		keys[i].compositeType = typeid;
++		rumProposalDecodeDistance(skey, typeid, &keys[i]);
++		if (!AttributeNumberIsValid(driver))
++			driver = skey->sk_attno;
++	}
++
++	if (!AttributeNumberIsValid(driver))
++	{
++		pfree(keys);
++		return;
++	}
++
++	/* Every original ORDER BY key participates in exact executor reordering,
++	 * not just the offending slot. These typed lower bounds are not distances. */
++	for (i = 0; i < scan->numberOfOrderBys; i++)
++	{
++		Oid			opoid;
++
++		keys[i].resultType = rumProposalOrderResult(scan,
++											&scan->orderByData[i], &opoid);
++		keys[i].attnum = scan->orderByData[i].sk_attno;
++		keys[i].lowerBound = keys[i].resultType == FLOAT4OID ?
++			Float4GetDatum(-get_float4_infinity()) :
++			Float8GetDatum(-get_float8_infinity());
++	}
++	so->orderRecheck = keys;
++	so->orderRecheckAttnum = driver;
++	so->exactOrderRecheck = true;
+ }
+ 
+ static void
+@@ -586,6 +964,9 @@
+ 	 */
+ 	oldCtx = MemoryContextSwitchTo(so->keyCtx);
+ 
++	/* Detect and decode the exact composite ORDER BY before any support calls. */
++	rumProposalPrepareOrderRecheck(scan, so);
++
+ 	/* if no scan keys provided, allocate extra EVERYTHING RumScanKey */
+ 	so->keys = (RumScanKey *)
+ 		palloc((Max(scan->numberOfKeys, 1) + scan->numberOfOrderBys) *
+@@ -594,29 +975,42 @@
+ 
+ 	so->isVoidRes = false;
+ 
+-	for (i = 0; i < scan->numberOfKeys; i++)
+-	{
+-		initScanKey(so, &scan->keyData[i], &hasPartialMatch);
+-		if (so->isVoidRes)
+-			break;
+-	}
+-
+-	/*
+-	 * If there are no regular scan keys, generate an EVERYTHING scankey to
+-	 * drive a full-index scan.
+-	 */
+-	if (so->nkeys == 0 && !so->isVoidRes)
+-	{
+-		rumFillScanKey(so, FirstOffsetNumber,
+-					   InvalidStrategy,
+-					   GIN_SEARCH_MODE_EVERYTHING,
+-					   (Datum) 0, 0,
++	if (so->exactOrderRecheck)
++	{
++		/* One ordinary EVERYTHING key drives the full validated column.
++		 * Do not call any original qual/order extraction or pruning here.
++		 * The executor retains all original predicates and ORDER BY slots. */
++		rumFillScanKey(so, so->orderRecheckAttnum, InvalidStrategy,
++					   GIN_SEARCH_MODE_EVERYTHING, (Datum) 0, 0,
+ 					   NULL, NULL, NULL, NULL, false);
+-		checkEmptyEntry = true;
+-	}
+-
+-	for (i = 0; i < scan->numberOfOrderBys; i++)
+-		initScanKey(so, &scan->orderByData[i], NULL);
++		Assert(so->nkeys == 1 && !so->keys[0]->orderBy);
++	}
++	else
++	{
++		for (i = 0; i < scan->numberOfKeys; i++)
++		{
++			initScanKey(so, &scan->keyData[i], &hasPartialMatch);
++			if (so->isVoidRes)
++				break;
++		}
++
++		/*
++		 * If there are no regular scan keys, generate an EVERYTHING scankey to
++		 * drive a full-index scan.
++		 */
++		if (so->nkeys == 0 && !so->isVoidRes)
++		{
++			rumFillScanKey(so, FirstOffsetNumber,
++						   InvalidStrategy,
++						   GIN_SEARCH_MODE_EVERYTHING,
++						   (Datum) 0, 0,
++						   NULL, NULL, NULL, NULL, false);
++			checkEmptyEntry = true;
++		}
++
++		for (i = 0; i < scan->numberOfOrderBys; i++)
++			initScanKey(so, &scan->orderByData[i], NULL);
++	}
+ 
+ 	/*
+ 	 * Fill markAddInfo if possible
+@@ -683,6 +1077,8 @@
+ 	}
+ 
+ 	adjustScanDirection(so);
++	if (so->exactOrderRecheck && so->naturalOrder != NoMovementScanDirection)
++		elog(ERROR, "RUM exact ORDER BY recheck cannot use natural index ordering");
+ 
+ 	/* initialize expansible array of RumScanEntry pointers */
+ 	so->totalentries = 0;
+diff --git a/src/rumget.c b/src/rumget.c
+--- a/src/rumget.c
++++ b/src/rumget.c
+@@ -768,6 +768,13 @@
+ 	uint32		i;
+ 	RumScanType	scanType = RumFastScan;
+ 
++	if (so->exactOrderRecheck &&
++		(so->nkeys != 1 || so->totalentries != 1 ||
++		 so->keys[0]->searchMode != GIN_SEARCH_MODE_EVERYTHING ||
++		 so->entries[0]->attnumOrig != so->orderRecheckAttnum ||
++		 so->entries[0]->scanWithAddInfo))
++		elog(ERROR, "RUM exact ORDER BY recheck: invalid candidate driver");
++
+ 	MemoryContextSwitchTo(so->keyCtx);
+ 	for (i = 0; i < so->totalentries; i++)
+ 	{
+@@ -775,7 +782,8 @@
+ 	}
+ 	MemoryContextSwitchTo(oldCtx);
+ 
+-	if (RumFuzzySearchLimit > 0)
++	/* Exact executor reordering must see every candidate, never a fuzzy sample. */
++	if (RumFuzzySearchLimit > 0 && !so->exactOrderRecheck)
+ 	{
+ 		/*
+ 		 * If all of keys more than threshold we will try to reduce result, we
+@@ -829,6 +837,11 @@
+ 			break;
+ 		}
+ 	}
++
++	/* The validated dummy key uses complete candidate enumeration, not
++	 * fast/pre-consistency pruning or the natural-order full-scan variant. */
++	if (so->exactOrderRecheck)
++		scanType = RumRegularScan;
+ 
+ 	if (scanType == RumFastScan)
+ 	{
+@@ -2156,6 +2169,9 @@
+ 	if (RumIsNewKey(scan))
+ 		rumNewScanKey(scan);
+ 
++	if (so->exactOrderRecheck)
++		elog(ERROR, "RUM exact ORDER BY recheck requires tuple index scan");
++
+ 	if (RumIsVoidRes(scan))
+ 		return 0;
+ 
+@@ -2266,7 +2282,20 @@
+ 		MemoryContextAllocZero(rum_tuplesort_get_memorycontext(so->sortstate),
+ 							   RumSortItemSize(so->norderbys));
+ 	item->iptr = so->item.iptr;
+-	item->recheck = recheck;
++	item->recheck = recheck || so->exactOrderRecheck;
++
++	/*
++	 * Every float_ops slot has the same conservative -infinity lower bound.
++	 * This is NOT a computed distance. The executor must re-evaluate its
++	 * original ORDER BY expressions against the visible heap tuple.
++	 */
++	if (so->exactOrderRecheck)
++	{
++		for (i = 0; i < so->norderbys; i++)
++			item->data[i] = -get_float8_infinity();
++		rum_tuplesort_putrum(so->sortstate, item);
++		return;
++	}
+ 
+ 	if (AttributeNumberIsValid(so->rumstate.attrnAddToColumn) || so->willSort)
+ 	{
+@@ -2382,6 +2411,10 @@
+ #define SET_SCAN_TID(scan, tid)	((scan)->xs_ctup.t_self = (tid))
+ #endif
+ 
++	if (!so->firstCall && so->exactOrderRecheck &&
++		!ScanDirectionIsForward(direction))
++		elog(ERROR, "RUM exact ORDER BY recheck requires forward index scan");
++
+ 	if (so->firstCall)
+ 	{
+ 		/*
+@@ -2396,15 +2429,19 @@
+ 		if (RumIsVoidRes(scan))
+ 			return false;
+ 
++		if (so->exactOrderRecheck && !ScanDirectionIsForward(direction))
++			elog(ERROR, "RUM exact ORDER BY recheck requires forward index scan");
+ 		startScan(scan);
+ 		if (so->naturalOrder == NoMovementScanDirection)
+ 		{
+ 			so->sortstate = rum_tuplesort_begin_rum(work_mem, so->norderbys,
+-						false, so->scanType == RumFullScan);
++						false, so->exactOrderRecheck || so->scanType == RumFullScan);
+ 
+ 
+ 			while (scanGetItem(scan, &so->item, &so->item, &recheck))
+ 			{
++				if (so->exactOrderRecheck)
++					CHECK_FOR_INTERRUPTS();
+ 				insertScanItem(so, recheck);
+ 			}
+ 			rum_tuplesort_performsort(so->sortstate);
+@@ -2446,17 +2483,30 @@
+ 		}
+ 
+ 		SET_SCAN_TID(scan, item->iptr);
+-		scan->xs_recheck = item->recheck;
+-		scan->xs_recheckorderby = false;
+-
+-		for (i = 0; i < so->nkeys; i++)
+-		{
+-			if (!so->keys[i]->orderBy)
+-				continue;
+-			scan->xs_orderbyvals[j] = Float8GetDatum(item->data[j]);
+-			scan->xs_orderbynulls[j] = false;
+-
+-			j++;
++		scan->xs_recheck = item->recheck || so->exactOrderRecheck;
++		scan->xs_recheckorderby = so->exactOrderRecheck;
++
++		if (so->exactOrderRecheck)
++		{
++			Assert(so->norderbys == scan->numberOfOrderBys);
++			for (i = 0; i < so->norderbys; i++)
++			{
++				Assert(so->orderRecheck[i].attnum == scan->orderByData[i].sk_attno);
++				scan->xs_orderbyvals[i] = so->orderRecheck[i].lowerBound;
++				scan->xs_orderbynulls[i] = false;
++			}
++		}
++		else
++		{
++			for (i = 0; i < so->nkeys; i++)
++			{
++				if (!so->keys[i]->orderBy)
++					continue;
++				scan->xs_orderbyvals[j] = Float8GetDatum(item->data[j]);
++				scan->xs_orderbynulls[j] = false;
++
++				j++;
++			}
+ 		}
+ 
+ 		if (should_free)
