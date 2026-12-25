@@ -1,0 +1,223 @@
+{
+  "schemaVersion": 1,
+  "name": "anon",
+  "displayName": "anon",
+  "description": "Provides static and dynamic data anonymization and masking for PostgreSQL using Rust/pgrx. Requires shared_preload_libraries = 'anon' or session_preload_libraries = 'anon'.",
+  "repository": "pgextwin/build",
+  "license": "PostgreSQL",
+  "architecture": "x64",
+  "parity": "P",
+  "runtime": {
+    "sharedPreloadLibraries": [
+      "anon"
+    ],
+    "requirements": {
+      "extensionCreation": "required",
+      "preload": "shared",
+      "backgroundWorker": false,
+      "clientExecutable": {
+        "required": false,
+        "packagePaths": []
+      }
+    }
+  },
+  "capabilities": {
+    "testContractVersion": 2,
+    "coverage": {
+      "createExtension": "covered",
+      "backgroundWorker": "not-applicable",
+      "clientExecutable": "not-applicable",
+      "serverLogAssertions": "not-applicable",
+      "upgrade": "not-applicable"
+    },
+    "functionalScenarios": [
+      {
+        "id": "create-extension-and-init-csv",
+        "description": "Preloads anon via shared_preload_libraries, runs CREATE EXTENSION anon verifying SQL version 3.4.0, runs SELECT anon.init() to load bundled share/extension/anon/*.csv datasets, and verifies anon.fake_first_name() and anon.dummy_first_name().",
+        "evidence": [
+          "sql-result"
+        ]
+      },
+      {
+        "id": "static-and-dynamic-masking",
+        "description": "Applies SECURITY LABEL FOR anon masking rules to test tables, verifies static masking via anon.anonymize_table(), verifies transparent dynamic masking (anon.transparent_dynamic_masking = true) for a MASKED role versus unmasked superuser, and cleanly runs DROP EXTENSION anon.",
+        "evidence": [
+          "sql-result"
+        ]
+      }
+    ]
+  },
+  "capabilitiesSource": {
+    "repository": "pgextwin/build",
+    "path": "extensions/anon/tests/test-contract.json",
+    "commit": "3a43524616683f2706b025f5f5ca7de52cdaf3ba"
+  },
+  "upstream": {
+    "repository": "dalibo/postgresql_anonymizer"
+  },
+  "repositoryId": 1405931353,
+  "latestReleaseId": 484699464,
+  "unavailableMajors": [],
+  "releases": [
+    {
+      "releaseTag": "anon/v3.4.0-windows.2",
+      "releaseId": 484699464,
+      "repository": "pgextwin/build",
+      "repositoryId": 1405931353,
+      "publishedAt": "2026-12-16T11:34:54Z",
+      "checksumsAsset": "SHA256SUMS.txt",
+      "packages": [
+        {
+          "pgMajor": "15",
+          "version": "3.4.0",
+          "asset": "anon-3.4.0-pg15-windows-x64.zip",
+          "assetId": 890168261,
+          "sha256": "4c665690352a7b15414cbd6556425ceff9a3410c64e26f165511d09a944613f7",
+          "license": {
+            "name": "PostgreSQL",
+            "evidenceUrls": [
+              "https://github.com/pgextwin/build/blob/3a43524616683f2706b025f5f5ca7de52cdaf3ba/extensions/anon/licenses/LICENSE"
+            ]
+          },
+          "evidence": {
+            "buildProvenanceAttestation": {
+              "available": true
+            },
+            "sbom": {
+              "available": true,
+              "asset": "anon-3.4.0-pg15-windows-x64.spdx.json",
+              "downloadUrl": "https://github.com/pgextwin/build/releases/download/anon/v3.4.0-windows.2/anon-3.4.0-pg15-windows-x64.spdx.json",
+              "sha256": "f84900205e71799e366903d1780dafceabbe64de89ffe00b797f2ab26b8222ff"
+            },
+            "sbomAttestation": {
+              "available": true
+            },
+            "vulnerabilityReport": {
+              "available": false
+            }
+          }
+        },
+        {
+          "pgMajor": "16",
+          "version": "3.4.0",
+          "asset": "anon-3.4.0-pg16-windows-x64.zip",
+          "assetId": 890168312,
+          "sha256": "af85c818c3fc15b2a02cdc763e7bb7795a2e4492cbd15ca15de06f78d289ddc9",
+          "license": {
+            "name": "PostgreSQL",
+            "evidenceUrls": [
+              "https://github.com/pgextwin/build/blob/3a43524616683f2706b025f5f5ca7de52cdaf3ba/extensions/anon/licenses/LICENSE"
+            ]
+          },
+          "evidence": {
+            "buildProvenanceAttestation": {
+              "available": true
+            },
+            "sbom": {
+              "available": true,
+              "asset": "anon-3.4.0-pg16-windows-x64.spdx.json",
+              "downloadUrl": "https://github.com/pgextwin/build/releases/download/anon/v3.4.0-windows.2/anon-3.4.0-pg16-windows-x64.spdx.json",
+              "sha256": "42eefcadaade4b2ed083f3acd39d635b01b544e068d0a51659e38f87976d7e3e"
+            },
+            "sbomAttestation": {
+              "available": true
+            },
+            "vulnerabilityReport": {
+              "available": false
+            }
+          }
+        },
+        {
+          "pgMajor": "17",
+          "version": "3.4.0",
+          "asset": "anon-3.4.0-pg17-windows-x64.zip",
+          "assetId": 890168373,
+          "sha256": "edd9dec711326d7eab118ecf06918e3870fb3357a7fee81e0642d7b3d74d4f8c",
+          "license": {
+            "name": "PostgreSQL",
+            "evidenceUrls": [
+              "https://github.com/pgextwin/build/blob/3a43524616683f2706b025f5f5ca7de52cdaf3ba/extensions/anon/licenses/LICENSE"
+            ]
+          },
+          "evidence": {
+            "buildProvenanceAttestation": {
+              "available": true
+            },
+            "sbom": {
+              "available": true,
+              "asset": "anon-3.4.0-pg17-windows-x64.spdx.json",
+              "downloadUrl": "https://github.com/pgextwin/build/releases/download/anon/v3.4.0-windows.2/anon-3.4.0-pg17-windows-x64.spdx.json",
+              "sha256": "4aa0e26763299ba6ef5c9921089adcec081edd2f20a17f6f2549d1363e05378f"
+            },
+            "sbomAttestation": {
+              "available": true
+            },
+            "vulnerabilityReport": {
+              "available": false
+            }
+          }
+        },
+        {
+          "pgMajor": "18",
+          "version": "3.4.0",
+          "asset": "anon-3.4.0-pg18-windows-x64.zip",
+          "assetId": 890168423,
+          "sha256": "7645e49fb750150a2052ca0b3a4ad19c74dac387b17a05058004097f2998c4e9",
+          "license": {
+            "name": "PostgreSQL",
+            "evidenceUrls": [
+              "https://github.com/pgextwin/build/blob/3a43524616683f2706b025f5f5ca7de52cdaf3ba/extensions/anon/licenses/LICENSE"
+            ]
+          },
+          "evidence": {
+            "buildProvenanceAttestation": {
+              "available": true
+            },
+            "sbom": {
+              "available": true,
+              "asset": "anon-3.4.0-pg18-windows-x64.spdx.json",
+              "downloadUrl": "https://github.com/pgextwin/build/releases/download/anon/v3.4.0-windows.2/anon-3.4.0-pg18-windows-x64.spdx.json",
+              "sha256": "56549699c9cc9e53f3ee30298fba423f2fa48fdbbe8461bd56570447509b4a99"
+            },
+            "sbomAttestation": {
+              "available": true
+            },
+            "vulnerabilityReport": {
+              "available": false
+            }
+          }
+        },
+        {
+          "pgMajor": "19",
+          "version": "3.4.0",
+          "asset": "anon-3.4.0-pg19-windows-x64.zip",
+          "assetId": 890168471,
+          "sha256": "3b8ce29a4844adb1a11767600a660093677fea14ed3cc72e961736d8c444e88a",
+          "license": {
+            "name": "PostgreSQL",
+            "evidenceUrls": [
+              "https://github.com/pgextwin/build/blob/3a43524616683f2706b025f5f5ca7de52cdaf3ba/extensions/anon/licenses/LICENSE"
+            ]
+          },
+          "evidence": {
+            "buildProvenanceAttestation": {
+              "available": true
+            },
+            "sbom": {
+              "available": true,
+              "asset": "anon-3.4.0-pg19-windows-x64.spdx.json",
+              "downloadUrl": "https://github.com/pgextwin/build/releases/download/anon/v3.4.0-windows.2/anon-3.4.0-pg19-windows-x64.spdx.json",
+              "sha256": "e40774be7749b332b53246195ab058046273e94d935571adeeb2c61c3b32e78e"
+            },
+            "sbomAttestation": {
+              "available": true
+            },
+            "vulnerabilityReport": {
+              "available": false
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

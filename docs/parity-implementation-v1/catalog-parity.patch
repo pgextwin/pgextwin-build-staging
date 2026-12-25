@@ -1,0 +1,1044 @@
+diff --git a/dotnet/src/PgExtWin.Catalog/CatalogReader.cs b/dotnet/src/PgExtWin.Catalog/CatalogReader.cs
+index 1376973..b4d2866 100644
+--- a/dotnet/src/PgExtWin.Catalog/CatalogReader.cs
++++ b/dotnet/src/PgExtWin.Catalog/CatalogReader.cs
+@@ -6,7 +6,7 @@ namespace PgExtWin.Catalog;
+ 
+ public sealed record PgVersion(string Major, string Version, string Asset);
+ public sealed record CatalogEntry(string Name, string DisplayName, string Description,
+-    string ReleaseTag, string Preload, IReadOnlyList<PgVersion> Versions);
++    string ReleaseTag, string Preload, IReadOnlyList<PgVersion> Versions, string? Parity = null);
+ 
+ /// <summary>
+ /// Untrusted LOCAL Catalog metadata reader (identities+ledger and legacy v2 snapshots).
+@@ -262,10 +262,20 @@ public static class CatalogReader
+         var preload = r.TryGetProperty("runtime", out var runtime) &&
+             runtime.TryGetProperty("requirements", out var req) &&
+             req.TryGetProperty("preload", out var p) ? p.GetString() ?? "unknown" : "unknown";
++        string? parity = null;
++        if (r.TryGetProperty("parity", out var parityEl))
++        {
++            if (parityEl.ValueKind != JsonValueKind.String)
++                throw new InvalidDataException("Invalid Catalog parity field: " + name);
++            var code = parityEl.GetString();
++            if (code is not ("C" or "N" or "D" or "R" or "P"))
++                throw new InvalidDataException("Non-canonical Catalog parity code: " + name);
++            parity = code;
++        }
+         return new CatalogEntry(name,
+             r.TryGetProperty("displayName", out var display) ? display.GetString() ?? name : name,
+             r.TryGetProperty("description", out var desc) ? desc.GetString() ?? "" : "",
+-            releaseTag, preload, versions);
++            releaseTag, preload, versions, parity);
+     }
+ 
+     private static bool ReadCentralOnlyIdentity(string full, string name)
+diff --git a/dotnet/src/PgExtWin.Cli/CliJsonContext.cs b/dotnet/src/PgExtWin.Cli/CliJsonContext.cs
+index a8186f9..4adc1da 100644
+--- a/dotnet/src/PgExtWin.Cli/CliJsonContext.cs
++++ b/dotnet/src/PgExtWin.Cli/CliJsonContext.cs
+@@ -7,7 +7,8 @@ namespace PgExtWin.Cli;
+ // listing contracts (including explicit authenticity/authorization flags).
+ internal sealed record CliCatalogRow(
+     string Extension, string PgMajor, string UpstreamVersion,
+-    string ReleaseTag, string AssetName, string Preload, string Trust);
++    string ReleaseTag, string AssetName, string Preload, string Trust,
++    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Parity = null);
+ 
+ internal sealed record CliListEnvelope(
+     string SchemaVersion, string Source, string Trust,
+diff --git a/dotnet/src/PgExtWin.Cli/CommandHelp.cs b/dotnet/src/PgExtWin.Cli/CommandHelp.cs
+index 5b707a8..e414752 100644
+--- a/dotnet/src/PgExtWin.Cli/CommandHelp.cs
++++ b/dotnet/src/PgExtWin.Cli/CommandHelp.cs
+@@ -33,8 +33,8 @@ internal static class CommandHelp
+             "list" => """
+                 List available packages from the signed unified Catalog feed (v4) or a local Catalog.
+ 
+-                  pgextwin list [--source pgextwin|external|all] [--category CATEGORY] [--pg MAJOR[.MINOR]|all] [--format text|json]
+-                  pgextwin list --catalog-dir DIR [--source pgextwin|external|all] [--pg MAJOR[.MINOR]|all] [--format text|json]
++                  pgextwin list [--source pgextwin|external|all] [--category CATEGORY] [--pg MAJOR[.MINOR]|all] [--parity C|N|D|R|P] [--format text|json]
++                  pgextwin list --catalog-dir DIR [--source pgextwin|external|all] [--pg MAJOR[.MINOR]|all] [--parity C|N|D|R|P] [--format text|json]
+ 
+                 --source filters origins (pgextwin=central/legacy, external=external/standalone, all=all origins).
+                 Categories are extensions, spatial, tools, and drivers.
+@@ -45,8 +45,8 @@ internal static class CommandHelp
+                 Search available packages in the signed unified Catalog feed (v4) or a local Catalog for TERM.
+                 TERM must not be blank; leading and trailing whitespace is ignored.
+ 
+-                  pgextwin search TERM [--source pgextwin|external|all] [--category CATEGORY] [--pg MAJOR[.MINOR]|all] [--format text|json]
+-                  pgextwin search TERM --catalog-dir DIR [--source pgextwin|external|all] [--pg MAJOR[.MINOR]|all] [--format text|json]
++                  pgextwin search TERM [--source pgextwin|external|all] [--category CATEGORY] [--pg MAJOR[.MINOR]|all] [--parity C|N|D|R|P] [--format text|json]
++                  pgextwin search TERM --catalog-dir DIR [--source pgextwin|external|all] [--pg MAJOR[.MINOR]|all] [--parity C|N|D|R|P] [--format text|json]
+ 
+                 --source filters origins (pgextwin=central/legacy, external=external/standalone, all=all origins).
+                 Categories are extensions, spatial, tools, and drivers.
+diff --git a/dotnet/src/PgExtWin.Cli/Program.cs b/dotnet/src/PgExtWin.Cli/Program.cs
+index b281772..4e9b212 100644
+--- a/dotnet/src/PgExtWin.Cli/Program.cs
++++ b/dotnet/src/PgExtWin.Cli/Program.cs
+@@ -67,6 +67,7 @@ static async Task<int> RunAsync(string[] args)
+         string? format = null;
+         string? sourceGroup = null;
+         string? category = null;
++        string? parity = null;
+         string? requestedVersion = null;
+         string? reviewLedger = null;
+         string? inputDir = null;
+@@ -135,6 +136,14 @@ static async Task<int> RunAsync(string[] args)
+                         throw new ArgumentException("Invalid/duplicate --category");
+                     category = value; break;
+                 }
++                case "--parity":
++                {
++                    var value = ReadValue(option);
++                    if (parity is not null || command is not ("list" or "search") ||
++                        value is not ("C" or "N" or "D" or "R" or "P"))
++                        throw new ArgumentException("Invalid/duplicate --parity");
++                    parity = value; break;
++                }
+                 case "--format":
+                 {
+                     var value = ReadValue(option);
+@@ -240,6 +249,8 @@ static async Task<int> RunAsync(string[] args)
+         }
+         if (directory is null)
+         {
++            if (parity is not null)
++                throw new ArgumentException("Local --catalog-dir DIR is required when using --parity.");
+             var effectiveSource = sourceGroup ?? "all";
+             var pgQuery = pg ?? "all";
+             var v4Selection = await SignedPublicCatalogFeed.AcquireAsync(
+@@ -299,6 +310,7 @@ static async Task<int> RunAsync(string[] args)
+         var displayed = 0;
+         if (sourceGroup != "external") foreach (var entry in records)
+         {
++            if (parity is not null && !string.Equals(entry.Parity, parity, StringComparison.Ordinal)) continue;
+             if (query is not null && !entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                 !entry.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                 !entry.Description.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+@@ -308,13 +320,15 @@ static async Task<int> RunAsync(string[] args)
+                 if (outputJson)
+                     rows.Add(new CliCatalogRow(
+                         entry.Name, version.Major, version.Version,
+-                        entry.ReleaseTag, version.Asset, entry.Preload, "UNVERIFIED"));
++                        entry.ReleaseTag, version.Asset, entry.Preload, "UNVERIFIED", entry.Parity));
+                 else
+-                    Console.WriteLine($"{entry.Name}\tPG{version.Major}\t{version.Version}\tpreload={entry.Preload}\tUNVERIFIED");
++                    Console.WriteLine(entry.Parity is null
++                        ? $"{entry.Name}\tPG{version.Major}\t{version.Version}\tpreload={entry.Preload}\tUNVERIFIED"
++                        : $"{entry.Name}\tPG{version.Major}\t{version.Version}\tpreload={entry.Preload}\tparity={entry.Parity}\tUNVERIFIED");
+                 displayed++;
+             }
+         }
+-        if (sourceGroup is "external" or "all")
++        if (parity is null && sourceGroup is "external" or "all")
+         {
+             // Metadata discovery only. No SHA256, trust, permission or source promotion.
+             foreach (var entry in WindowsSourceRegistry.LoadLocal(directory))
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+index 640bf00..1e0e79b 100644
+--- a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+@@ -384,4 +384,36 @@ if (File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "external", "windo
+ 
+ P1HandoffTests.Run(Check);
+ P1ReportCommandTests.Run(Check);
++// Parity (C/N/D/R/P) catalog metadata & CLI --parity contract checks.
++if (File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "index.json")))
++{
++    var parityRecords = CatalogReader.LoadLocal(Directory.GetCurrentDirectory());
++    var canonicalCodes = new HashSet<string>(["C", "N", "D", "R", "P"], StringComparer.Ordinal);
++    Check(parityRecords.Count == 53, "parity catalog contains 53 packages");
++    Check(parityRecords.All(r => r.Parity is not null && canonicalCodes.Contains(r.Parity)),
++        "all 53 catalog packages carry canonical parity code (C/N/D/R/P)");
++    Check(parityRecords.Count(r => r.Parity == "C") == 26, "catalog parity count C == 26");
++    Check(parityRecords.Count(r => r.Parity == "N") == 14, "catalog parity count N == 14");
++    Check(parityRecords.Count(r => r.Parity == "D") == 6, "catalog parity count D == 6");
++    Check(parityRecords.Count(r => r.Parity == "R") == 6, "catalog parity count R == 6");
++    Check(parityRecords.Count(r => r.Parity == "P") == 1, "catalog parity count P == 1");
++    Check(parityRecords.Single(r => r.Parity == "P").Name == "anon", "catalog parity P == anon");
++
++    // Verify non-canonical parity value is denied fail-closed by CatalogReader.
++    var badParityDir = Path.Combine(Path.GetTempPath(), "pgextwin-bad-parity-" + Guid.NewGuid().ToString("N"));
++    try
++    {
++        Directory.CreateDirectory(Path.Combine(badParityDir, "identities"));
++        Directory.CreateDirectory(Path.Combine(badParityDir, "packages"));
++        File.WriteAllText(Path.Combine(badParityDir, "index.json"),
++            "{\"schemaVersion\":3,\"identitiesDir\":\"identities\",\"packagesDir\":\"packages\",\"extensions\":[\"anon\"],\"identities\":[{\"name\":\"anon\",\"path\":\"identities/anon.json\",\"intakeClass\":\"distributed\",\"ledgerPath\":\"packages/anon.json\"}]}");
++        File.Copy(Path.Combine(Directory.GetCurrentDirectory(), "identities", "anon.json"),
++            Path.Combine(badParityDir, "identities", "anon.json"));
++        var anonJson = File.ReadAllText(Path.Combine(Directory.GetCurrentDirectory(), "packages", "anon.json"))
++            .Replace("\"parity\": \"P\"", "\"parity\": \"p\"");
++        File.WriteAllText(Path.Combine(badParityDir, "packages", "anon.json"), anonJson);
++        Denies(() => CatalogReader.LoadLocal(badParityDir), "non-canonical lowercase parity code denied");
++    }
++    finally { Directory.Delete(badParityDir, recursive: true); }
++}
+ Console.WriteLine($"PASS: {cases} local read-only contract checks. SIGNATURE_VERIFIED=0 PUBLISH=DENY");
+diff --git a/packages/anon.json b/packages/anon.json
+index 04d3cdb..57f14ca 100644
+--- a/packages/anon.json
++++ b/packages/anon.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "P",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "anon"
+diff --git a/packages/credcheck.json b/packages/credcheck.json
+index 91faf5a..3730b4d 100644
+--- a/packages/credcheck.json
++++ b/packages/credcheck.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "credcheck"
+diff --git a/packages/duckdb_fdw.json b/packages/duckdb_fdw.json
+index 92ffa0e..9580b11 100644
+--- a/packages/duckdb_fdw.json
++++ b/packages/duckdb_fdw.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "MIT",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/h3.json b/packages/h3.json
+index a58682f..16521b7 100644
+--- a/packages/h3.json
++++ b/packages/h3.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "Apache-2.0",
+   "architecture": "x64",
++  "parity": "R",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/http.json b/packages/http.json
+index 2ddfa3c..82391c3 100644
+--- a/packages/http.json
++++ b/packages/http.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "MIT",
+   "architecture": "x64",
++  "parity": "R",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/hypopg.json b/packages/hypopg.json
+index 33122cd..33736e2 100644
+--- a/packages/hypopg.json
++++ b/packages/hypopg.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/hypopg",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/index_advisor.json b/packages/index_advisor.json
+index 296e5ba..65e6d78 100644
+--- a/packages/index_advisor.json
++++ b/packages/index_advisor.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/odbc_fdw.json b/packages/odbc_fdw.json
+index 44c2e8e..40904cd 100644
+--- a/packages/odbc_fdw.json
++++ b/packages/odbc_fdw.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/odbc_fdw",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "R",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/orafce.json b/packages/orafce.json
+index 63b10ca..b865abd 100644
+--- a/packages/orafce.json
++++ b/packages/orafce.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/orafce",
+   "license": "0BSD",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_bigm.json b/packages/pg_bigm.json
+index 56c7003..e18a5c7 100644
+--- a/packages/pg_bigm.json
++++ b/packages/pg_bigm.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_bigm",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_bigm"
+diff --git a/packages/pg_cron.json b/packages/pg_cron.json
+index 99f3738..97864e5 100644
+--- a/packages/pg_cron.json
++++ b/packages/pg_cron.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_cron",
+   "license": "PostgreSQL-style",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_cron"
+diff --git a/packages/pg_dbms_metadata.json b/packages/pg_dbms_metadata.json
+index 1a57d9b..9435af3 100644
+--- a/packages/pg_dbms_metadata.json
++++ b/packages/pg_dbms_metadata.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_failover_slots.json b/packages/pg_failover_slots.json
+index 8264da4..45a5502 100644
+--- a/packages/pg_failover_slots.json
++++ b/packages/pg_failover_slots.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_failover_slots",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_failover_slots"
+diff --git a/packages/pg_hint_plan.json b/packages/pg_hint_plan.json
+index 3b1fddf..28fb2da 100644
+--- a/packages/pg_hint_plan.json
++++ b/packages/pg_hint_plan.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_hint_plan",
+   "license": "BSD-style and PostgreSQL-derived notices",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_incremental.json b/packages/pg_incremental.json
+index 221f4ac..5bacb9d 100644
+--- a/packages/pg_incremental.json
++++ b/packages/pg_incremental.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_ivm.json b/packages/pg_ivm.json
+index be14965..fd67324 100644
+--- a/packages/pg_ivm.json
++++ b/packages/pg_ivm.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_ivm",
+   "license": "PostgreSQL-style",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_ivm"
+diff --git a/packages/pg_partman.json b/packages/pg_partman.json
+index 7fe8793..ba33c75 100644
+--- a/packages/pg_partman.json
++++ b/packages/pg_partman.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_partman",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_partman_bgw"
+diff --git a/packages/pg_permissions.json b/packages/pg_permissions.json
+index 7812ddf..7569c19 100644
+--- a/packages/pg_permissions.json
++++ b/packages/pg_permissions.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_permissions",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_profile.json b/packages/pg_profile.json
+index b66344d..f83704b 100644
+--- a/packages/pg_profile.json
++++ b/packages/pg_profile.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_profile",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_qualstats.json b/packages/pg_qualstats.json
+index fd12364..28e95cf 100644
+--- a/packages/pg_qualstats.json
++++ b/packages/pg_qualstats.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_qualstats",
+   "license": "PostgreSQL-style",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_qualstats"
+diff --git a/packages/pg_repack.json b/packages/pg_repack.json
+index 40f9b1a..d7ebedd 100644
+--- a/packages/pg_repack.json
++++ b/packages/pg_repack.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_repack",
+   "license": "BSD-style and PostgreSQL License",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_show_plans.json b/packages/pg_show_plans.json
+index 76c27cc..6e79e19 100644
+--- a/packages/pg_show_plans.json
++++ b/packages/pg_show_plans.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_show_plans",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "D",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_show_plans"
+diff --git a/packages/pg_squeeze.json b/packages/pg_squeeze.json
+index 8d485eb..c12aefa 100644
+--- a/packages/pg_squeeze.json
++++ b/packages/pg_squeeze.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_squeeze",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_squeeze"
+diff --git a/packages/pg_stat_monitor.json b/packages/pg_stat_monitor.json
+index e6ae0ef..518326c 100644
+--- a/packages/pg_stat_monitor.json
++++ b/packages/pg_stat_monitor.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_stat_monitor",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_stat_monitor"
+diff --git a/packages/pg_statviz.json b/packages/pg_statviz.json
+index f50485e..011a00d 100644
+--- a/packages/pg_statviz.json
++++ b/packages/pg_statviz.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_store_plans.json b/packages/pg_store_plans.json
+index c736c0e..800c594 100644
+--- a/packages/pg_store_plans.json
++++ b/packages/pg_store_plans.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_store_plans",
+   "license": "BSD-3-Clause",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_store_plans"
+diff --git a/packages/pg_textsearch.json b/packages/pg_textsearch.json
+index 9cfae27..8f50eb9 100644
+--- a/packages/pg_textsearch.json
++++ b/packages/pg_textsearch.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "D",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_textsearch"
+diff --git a/packages/pg_tle.json b/packages/pg_tle.json
+index 7f53568..f895a62 100644
+--- a/packages/pg_tle.json
++++ b/packages/pg_tle.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "Apache-2.0",
+   "architecture": "x64",
++  "parity": "D",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_tle"
+diff --git a/packages/pg_track_settings.json b/packages/pg_track_settings.json
+index cf36ff4..712fc4a 100644
+--- a/packages/pg_track_settings.json
++++ b/packages/pg_track_settings.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_track_settings",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_variables.json b/packages/pg_variables.json
+index 1163487..6db0594 100644
+--- a/packages/pg_variables.json
++++ b/packages/pg_variables.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_variables",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pg_wait_sampling.json b/packages/pg_wait_sampling.json
+index 1e85428..0cf8022 100644
+--- a/packages/pg_wait_sampling.json
++++ b/packages/pg_wait_sampling.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pg_wait_sampling",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "D",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_wait_sampling"
+diff --git a/packages/pgaudit.json b/packages/pgaudit.json
+index 9e5db98..2a35d5b 100644
+--- a/packages/pgaudit.json
++++ b/packages/pgaudit.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pgaudit",
+   "license": "PostgreSQL License",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pgaudit"
+diff --git a/packages/pgbouncer_fdw.json b/packages/pgbouncer_fdw.json
+index b2d0112..aeb89a7 100644
+--- a/packages/pgbouncer_fdw.json
++++ b/packages/pgbouncer_fdw.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "R",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pgfaceting.json b/packages/pgfaceting.json
+index 78f3cc5..6b0c95b 100644
+--- a/packages/pgfaceting.json
++++ b/packages/pgfaceting.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "BSD-3-Clause",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pgfr_analyze.json b/packages/pgfr_analyze.json
+index 30dcf13..c87cd04 100644
+--- a/packages/pgfr_analyze.json
++++ b/packages/pgfr_analyze.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "Apache-2.0",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pgfr_record.json b/packages/pgfr_record.json
+index 5432e8f..1e45f29 100644
+--- a/packages/pgfr_record.json
++++ b/packages/pgfr_record.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "Apache-2.0",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pglogical.json b/packages/pglogical.json
+index d71dea9..a3979a2 100644
+--- a/packages/pglogical.json
++++ b/packages/pglogical.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pglogical"
+diff --git a/packages/pgmq.json b/packages/pgmq.json
+index 40d0b5c..4a226a4 100644
+--- a/packages/pgmq.json
++++ b/packages/pgmq.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pgq.json b/packages/pgq.json
+index bb645d3..6e8b418 100644
+--- a/packages/pgq.json
++++ b/packages/pgq.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "ISC",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pgtap.json b/packages/pgtap.json
+index 665badb..e98311e 100644
+--- a/packages/pgtap.json
++++ b/packages/pgtap.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pgtap",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/pldebugger.json b/packages/pldebugger.json
+index e97788f..7bacd67 100644
+--- a/packages/pldebugger.json
++++ b/packages/pldebugger.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/pldebugger",
+   "license": "Artistic-2.0",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "plugin_debugger"
+diff --git a/packages/plpgsql_check.json b/packages/plpgsql_check.json
+index bdbcf54..dac81c3 100644
+--- a/packages/plpgsql_check.json
++++ b/packages/plpgsql_check.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/plpgsql_check",
+   "license": "MIT",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "plpgsql_check"
+diff --git a/packages/powa.json b/packages/powa.json
+index 990b19d..129ac2f 100644
+--- a/packages/powa.json
++++ b/packages/powa.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "pg_stat_statements",
+diff --git a/packages/roaringbitmap.json b/packages/roaringbitmap.json
+index d8bac2d..1015389 100644
+--- a/packages/roaringbitmap.json
++++ b/packages/roaringbitmap.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "Apache-2.0",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/rum.json b/packages/rum.json
+index 14ac558..e8b79ae 100644
+--- a/packages/rum.json
++++ b/packages/rum.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "D",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/set_user.json b/packages/set_user.json
+index 85ed307..a5ba2af 100644
+--- a/packages/set_user.json
++++ b/packages/set_user.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/set_user",
+   "license": "PostgreSQL License",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "set_user"
+diff --git a/packages/sslutils.json b/packages/sslutils.json
+index 6c04a57..3be2a0f 100644
+--- a/packages/sslutils.json
++++ b/packages/sslutils.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/system_stats.json b/packages/system_stats.json
+index 5daafba..2c98956 100644
+--- a/packages/system_stats.json
++++ b/packages/system_stats.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL License",
+   "architecture": "x64",
++  "parity": "D",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/tdigest.json b/packages/tdigest.json
+index 93e265b..f804dcb 100644
+--- a/packages/tdigest.json
++++ b/packages/tdigest.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "C",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/timescaledb.json b/packages/timescaledb.json
+index 8a3aff9..1cbb924 100644
+--- a/packages/timescaledb.json
++++ b/packages/timescaledb.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "Apache-2.0",
+   "architecture": "x64",
++  "parity": "R",
+   "runtime": {
+     "sharedPreloadLibraries": [
+       "timescaledb"
+diff --git a/packages/timeseries.json b/packages/timeseries.json
+index a1e072a..39c175f 100644
+--- a/packages/timeseries.json
++++ b/packages/timeseries.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "R",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/vector.json b/packages/vector.json
+index 824ff23..a69fec2 100644
+--- a/packages/vector.json
++++ b/packages/vector.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/build",
+   "license": "PostgreSQL",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/packages/wal2json.json b/packages/wal2json.json
+index c232ddd..3f274c9 100644
+--- a/packages/wal2json.json
++++ b/packages/wal2json.json
+@@ -6,6 +6,7 @@
+   "repository": "pgextwin/wal2json",
+   "license": "BSD-3-Clause",
+   "architecture": "x64",
++  "parity": "N",
+   "runtime": {
+     "sharedPreloadLibraries": [],
+     "requirements": {
+diff --git a/schema/extension.schema.json b/schema/extension.schema.json
+index c371d43..3081141 100644
+--- a/schema/extension.schema.json
++++ b/schema/extension.schema.json
+@@ -260,6 +260,17 @@
+       "type": "string",
+       "const": "external/windows-candidates-v1.json",
+       "description": "Optional companion source registry; unsigned discovery is not admitted to signed Catalog ZIP pins"
++    },
++    "parity": {
++      "type": "string",
++      "enum": [
++        "C",
++        "N",
++        "D",
++        "R",
++        "P"
++      ],
++      "description": "Canonical Windows parity classification code (C/N/D/R/P)."
+     }
+   },
+   "$defs": {
+diff --git a/schema/package-ledger.schema.json b/schema/package-ledger.schema.json
+index 334901c..67febd0 100644
+--- a/schema/package-ledger.schema.json
++++ b/schema/package-ledger.schema.json
+@@ -93,6 +93,17 @@
+       "items": {
+         "$ref": "#/$defs/release"
+       }
++    },
++    "parity": {
++      "type": "string",
++      "enum": [
++        "C",
++        "N",
++        "D",
++        "R",
++        "P"
++      ],
++      "description": "Canonical Windows parity classification code (C/N/D/R/P)."
+     }
+   },
+   "$defs": {
+diff --git a/scripts/build_pages.py b/scripts/build_pages.py
+index a75dfb9..978c8ef 100644
+--- a/scripts/build_pages.py
++++ b/scripts/build_pages.py
+@@ -3771,6 +3771,10 @@ def render_home_page(
+         f'<option value="{esc(k)}">{esc(v)}</option>'
+         for k, v in u["reqFilterOptions"].items()
+     )
++    parity_filter_options_html = "\n                ".join(
++        f'<option value="{esc(k)}">{esc(v)}</option>'
++        for k, v in u["parityFilterOptions"].items()
++    )
+ 
+     catalog_status_text = format_template(u["catalogStatusTemplate"], count=ext_count, date=effective_date)
+     results_count_text = format_template(u["resultsCountTemplate"], shown=ext_count, total=ext_count)
+@@ -3875,6 +3879,8 @@ def render_home_page(
+             "sortOptionsHtml": sort_options_html,
+             "reqFilterLabel": esc(u["reqFilterLabel"]),
+             "reqFilterOptionsHtml": req_filter_options_html,
++            "parityFilterLabel": esc(u["parityFilterLabel"]),
++            "parityFilterOptionsHtml": parity_filter_options_html,
+             "resetFilters": esc(u["resetFilters"]),
+             "viewModeAria": esc(u["viewModeAria"]),
+             "viewGrid": esc(u["viewGrid"]),
+@@ -4267,6 +4273,7 @@ def build_site(
+             "tags": list(tags_cfg.get("extensions", {}).get(name, [])),
+             "license": rec["license"],
+             "preload": rec["runtime"]["requirements"].get("preload", "unknown"),
++            **({"parity": rec["parity"]} if "parity" in rec else {}),
+             "archived": bool(upstream_meta.get("archived") is True),
+             "upstreamReleaseDate": upstream_meta.get("latestReleaseDate"),
+             "upstreamCommitDate": upstream_meta.get("lastCommitDate"),
+diff --git a/scripts/package_ledger.py b/scripts/package_ledger.py
+index c9131cc..d13a0a1 100644
+--- a/scripts/package_ledger.py
++++ b/scripts/package_ledger.py
+@@ -881,6 +881,7 @@ def website_record(ledger, *, central_only: bool = False):
+         "postgresql": dict(sorted(matrix.items(), key=lambda item: int(item[0]))),
+         "runtime": ledger["runtime"], "capabilities": ledger["capabilities"],
+         "capabilitiesSource": ledger["capabilitiesSource"],
++        **({"parity": ledger["parity"]} if "parity" in ledger else {}),
+         **({"externalSourceRegistry": ledger["externalSourceRegistry"]}
+            if "externalSourceRegistry" in ledger else {}),
+     }
+diff --git a/site/assets/site.js b/site/assets/site.js
+index c8dcecd..b407eb8 100644
+--- a/site/assets/site.js
++++ b/site/assets/site.js
+@@ -66,6 +66,7 @@
+       : null;
+     const tag = opts.tag ? String(opts.tag) : "";
+     const req = opts.req ? String(opts.req) : "all";
++    const parity = opts.parity ? String(opts.parity) : "";
+ 
+     return list.filter((entry) => {
+       if (major) {
+@@ -79,6 +80,7 @@
+       if (req === "no-preload" && entry.preload !== "none") return false;
+       if (req === "no-archived" && entry.archived === true) return false;
+       if (req === "hybrid" && entry.hasExternalOfficial !== true) return false;
++      if (parity && entry.parity !== parity) return false;
+       if (!query) return true;
+       const haystack = (entry.searchText && (entry.searchText[lang] || entry.searchText.en)) || "";
+       return haystack.toLowerCase().includes(query);
+@@ -330,6 +332,7 @@
+     const tagChips = document.getElementById("tag-chips");
+     const sortSelect = document.getElementById("sort-select");
+     const reqFilter = document.getElementById("req-filter");
++    const parityFilter = document.getElementById("parity-filter");
+     const viewToggle = document.getElementById("view-toggle");
+     const resetFiltersBtn = document.getElementById("reset-filters");
+     const externalBanner = document.getElementById("external-match-banner");
+@@ -686,10 +689,11 @@
+       const query = searchInput ? searchInput.value : "";
+       const sortKey = sortSelect ? sortSelect.value : "name-asc";
+       const reqVal = reqFilter ? reqFilter.value : "all";
++      const parityVal = parityFilter ? parityFilter.value : "";
+ 
+       if (clearSearchBtn) clearSearchBtn.hidden = !query;
+       if (resetFiltersBtn) {
+-        resetFiltersBtn.hidden = !(query || selectedMajor || activeTag || reqVal !== "all" || sortKey !== "name-asc");
++        resetFiltersBtn.hidden = !(query || selectedMajor || activeTag || reqVal !== "all" || parityVal || sortKey !== "name-asc");
+       }
+ 
+       const filtered = filterExtensions(filtersData.extensions, {
+@@ -697,7 +701,8 @@
+         query,
+         major: selectedMajor,
+         tag: activeTag,
+-        req: reqVal
++        req: reqVal,
++        parity: parityVal
+       });
+       const sorted = sortExtensions(filtered, sortKey);
+       const matchedIds = new Set(sorted.map((e) => e.name));
+@@ -989,6 +994,7 @@
+       }
+       if (sortSelect) sortSelect.addEventListener("change", applyExtensionFilters);
+       if (reqFilter) reqFilter.addEventListener("change", applyExtensionFilters);
++      if (parityFilter) parityFilter.addEventListener("change", applyExtensionFilters);
+       if (resetFiltersBtn) {
+         resetFiltersBtn.addEventListener("click", () => {
+           if (searchInput) searchInput.value = "";
+@@ -996,6 +1002,7 @@
+           syncTagUi("");
+           if (sortSelect) sortSelect.value = "name-asc";
+           if (reqFilter) reqFilter.value = "all";
++          if (parityFilter) parityFilter.value = "";
+           applyExtensionFilters();
+         });
+       }
+@@ -1039,6 +1046,8 @@
+         if (tagParam) syncTagUi(tagParam);
+         const reqParam = currentUrl.searchParams.get("req");
+         if (reqParam && reqFilter) reqFilter.value = reqParam;
++        const parityParam = currentUrl.searchParams.get("parity");
++        if (parityParam && parityFilter) parityFilter.value = parityParam;
+         const sortParam = currentUrl.searchParams.get("sort");
+         if (sortParam && sortSelect) sortSelect.value = sortParam;
+       } else if (pageType === "cli") {
+@@ -1077,7 +1086,7 @@
+     const message = document.getElementById("filter-feedback-message");
+     const retry = document.getElementById("filter-retry");
+     const controls = [
+-      searchInput, clearSearchBtn, pgFilter, sortSelect, reqFilter, resetFiltersBtn,
++      searchInput, clearSearchBtn, pgFilter, sortSelect, reqFilter, parityFilter, resetFiltersBtn,
+       landscapeSearch, landscapeFilter, landscapeSourceFilter, landscapeResetBtn,
+       ...document.querySelectorAll("#pg-pills button, #tag-chips button, [data-tag-pick], #landscape-quick-pills button")
+     ].filter(Boolean);
+diff --git a/site/i18n/ui.json b/site/i18n/ui.json
+index cd6d618..a3dc201 100644
+--- a/site/i18n/ui.json
++++ b/site/i18n/ui.json
+@@ -424,7 +424,16 @@
+     "tagHubOtherTagsLabel": "Browse other categories",
+     "tagHubFilterInCatalog": "Filter {tagLabel} in interactive catalog",
+     "tagHubListHeading": "Extensions in {tagLabel} ({count})",
+-    "hubBackToCatalog": "Browse all extensions"
++    "hubBackToCatalog": "Browse all extensions",
++    "parityFilterLabel": "Parity",
++    "parityFilterOptions": {
++      "": "All parity classes",
++      "C": "C — Compatible (full parity)",
++      "N": "N — Native / SQL-only",
++      "D": "D — Difference / Windows port",
++      "R": "R — Restricted scope",
++      "P": "P — Partial scope"
++    }
+   },
+   "ja": {
+     "languageName": "日本語",
+@@ -850,6 +859,15 @@
+     "tagHubOtherTagsLabel": "他の用途カテゴリを見る",
+     "tagHubFilterInCatalog": "対話型カタログで「{tagLabel}」を絞り込む",
+     "tagHubListHeading": "「{tagLabel}」の拡張機能（{count}件）",
+-    "hubBackToCatalog": "全拡張機能一覧へ戻る"
++    "hubBackToCatalog": "全拡張機能一覧へ戻る",
++    "parityFilterLabel": "パリティ分類",
++    "parityFilterOptions": {
++      "": "すべてのパリティ分類",
++      "C": "C — 完全互換（フルパリティ）",
++      "N": "N — ネイティブ / SQLのみ",
++      "D": "D — 差分・Windows移植あり",
++      "R": "R — スコープ制限あり",
++      "P": "P — 部分対応"
++    }
+   }
+ }
+diff --git a/site/templates/home.html b/site/templates/home.html
+index c852388..64cae78 100644
+--- a/site/templates/home.html
++++ b/site/templates/home.html
+@@ -125,6 +125,12 @@
+                 {{reqFilterOptionsHtml}}
+               </select>
+             </div>
++            <div class="inline-select">
++              <label for="parity-filter">{{parityFilterLabel}}</label>
++              <select id="parity-filter" name="parity-filter">
++                {{parityFilterOptionsHtml}}
++              </select>
++            </div>
+           </div>
+ 
+           <div class="toolbar-right">
