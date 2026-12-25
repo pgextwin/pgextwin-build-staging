@@ -1,0 +1,213 @@
+{
+  "schema": "pgextwin.single-slot-final-seq36-to-seq40-blockers-and-owners/v1",
+  "targetRange": "seq 36..seq 40",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "resolvedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "Muse-confirmed PGPORT re-run Run 51810712634 completed/success."
+    }
+  ],
+  "remainingBlockers": [
+    {
+      "id": "DOT-2",
+      "item": "Missing metadata/final-private-prep/effective-recipes.json & runtime recipe binding",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pg_hint_plan|19",
+        "pg_bigm|15",
+        "pgfr_analyze|16",
+        "pgfr_analyze|15",
+        "pgfr_analyze|17"
+      ],
+      "evidence": "scripts/final-private-prep/single-slot-final.py:196 (PR #691, applied to 09ccfe92) reads metadata/final-private-prep/effective-recipes.json, absent in PR #680/#691 (only effective-recipes-delivery-index.json exists, actual_final_runtime_recipe_sha256: null)."
+    },
+    {
+      "id": "DOT-3",
+      "item": "Full 40-char expected_commit SHA on private-prep candidate/final-296-v1 & slot additional_holds",
+      "owner": "dot",
+      "status": "UNDETERMINED",
+      "appliesTo": [
+        "pg_hint_plan|19",
+        "pg_bigm|15",
+        "pgfr_analyze|16",
+        "pgfr_analyze|15",
+        "pgfr_analyze|17"
+      ],
+      "evidence": "Observed private-prep short HEAD is 09ccfe92; full 40-char lowercase SHA required after DOT-2/holds clear (pg_hint_plan|19: HINT_WIN_FLEX_LOCAL_INTAKE_NOT_PG_TLE_ROUTE + manifest_sha256 befec09f... vs extension.json 3224caaa...; pg_bigm|15: BIGM_PG_INIT_DEF, manifest_sha256 matches; pgfr_analyze|16/15/17: CONSUMER_OWN_RUNTIME_BRIDGE + SDK_SELECTED_MEMBER_EDGE, manifest_sha256 matches)."
+    },
+    {
+      "id": "DEP-1",
+      "item": "Upstream final provider packages & bridge closure prerequisites (pg_cron + pgfr_record)",
+      "owner": "Muse/upstream_execution_order",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pgfr_analyze|16",
+        "pgfr_analyze|15",
+        "pgfr_analyze|17"
+      ],
+      "evidence": "PR #592 / #685 require completed final same-PG provider outputs for pg_cron|16 & pgfr_record|16 (seq 38), pg_cron|15 & pgfr_record|15 (seq 39), and pg_cron|17 & pgfr_record|17 (seq 40) plus selected SDK member edges before BRIDGE_WITNESS dispatch (live bridge closure 0/28)."
+    },
+    {
+      "id": "MUSE-1",
+      "item": "allow_pinned_get (boolean)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_hint_plan|19",
+        "pg_bigm|15",
+        "pgfr_analyze|16",
+        "pgfr_analyze|15",
+        "pgfr_analyze|17"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires boolean allow_pinned_get (default: false) per Run."
+    },
+    {
+      "id": "MUSE-2",
+      "item": "sdk_preflight (fresh one-slot approval/SDK capsule)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_hint_plan|19",
+        "pg_bigm|15",
+        "pgfr_analyze|16",
+        "pgfr_analyze|15",
+        "pgfr_analyze|17"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires sdk_preflight string per Run; host-intake-9 Run 51808551945 (9/9 success) verified sdk:15, sdk:16, sdk:17, sdk:19 on private-prep, but private receipt JSONs are not copied to public staging."
+    }
+  ],
+  "perSlotSummary": [
+    {
+      "seq": 36,
+      "slot": "pg_hint_plan|19",
+      "kind": "BUILD_COMPARE",
+      "mode": "build_compare",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "upstreamProviderDependencies": [],
+      "slotSpecificAdditionalHolds": [
+        "HINT_WIN_FLEX_LOCAL_INTAKE_NOT_PG_TLE_ROUTE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 37,
+      "slot": "pg_bigm|15",
+      "kind": "BUILD_COMPARE",
+      "mode": "build_compare",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "upstreamProviderDependencies": [],
+      "slotSpecificAdditionalHolds": [
+        "BIGM_PG_INIT_DEF"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 38,
+      "slot": "pgfr_analyze|16",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2",
+        "DEP-1"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|16",
+        "pgfr_record|16"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 39,
+      "slot": "pgfr_analyze|15",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2",
+        "DEP-1"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|15",
+        "pgfr_record|15"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 40,
+      "slot": "pgfr_analyze|17",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2",
+        "DEP-1"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|17",
+        "pgfr_record|17"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    }
+  ]
+}
