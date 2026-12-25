@@ -14,21 +14,21 @@
     "commit": "6340fd2ef19a806dc0f2588d6aec10a0a12f7e8b"
   },
   "artifact": {
-    "id": 17430796866,
-    "run": 50783718052,
-    "job": 156716503052,
+    "id": 17817320821,
+    "run": 51705332138,
+    "job": 159836514392,
     "attempt": 1,
-    "head": "c78909c664452d7e1fd18c0ad088162e5a33a280",
-    "ref": "rehearsal/f16-public-policy-audit-v1",
-    "name": "f16-public-pg_tle-pg19-a1",
-    "bytes": 81790,
-    "sha256": "9f8e7098f5b52e59ce2b8631c4917ccf60eb44543bbbf1a53c17ef8a7f2ce65b",
+    "head": "599cd0b8757d4fd1c6e23c09f6f6c111c2bfad36",
+    "ref": "rehearsal/rebuild-supply-pg-tle-v1",
+    "name": "rebuild-supply-pg_tle-pg19-a1",
+    "bytes": 82266,
+    "sha256": "6050ef617e2c730a67bd7c523f487ee27d5a1d4286eaa02804e56cd31f1b1a50",
     "runConclusion": "success",
     "runEvent": "workflow_dispatch",
-    "runName": "Public F16 staging / policy-audit-20",
+    "runName": "Rebuild supply / pg_tle PG15-19",
     "workflowId": 461795154,
     "workflowPath": ".github/workflows/fleet-rehearsal.yml",
-    "jobCount": 21,
+    "jobCount": 6,
     "jobName": "Windows pg_tle PG19",
     "stepRoster": [
       {
@@ -45,15 +45,15 @@
       },
       {
         "number": 4,
-        "name": "Verify packaging bytes, upstream source, and notice before PG installation"
-      },
-      {
-        "number": 5,
         "name": "Prepare PostgreSQL on disposable Windows runner"
       },
       {
+        "number": 5,
+        "name": "Build, run functional smoke, verify notices and package"
+      },
+      {
         "number": 6,
-        "name": "Build, run functional smoke, verify all notices and package"
+        "name": "Verify PE export count and inner ZIP roster"
       },
       {
         "number": 7,
@@ -61,22 +61,18 @@
       },
       {
         "number": 8,
-        "name": "Inspect exact unsigned rehearsal ZIP, AMD64 DLL, PE imports, source SQL, notices and size cap"
-      },
-      {
-        "number": 9,
         "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
       },
       {
+        "number": 15,
+        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+      },
+      {
+        "number": 16,
+        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+      },
+      {
         "number": 17,
-        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-      },
-      {
-        "number": 18,
-        "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
-      },
-      {
-        "number": 19,
         "name": "Complete job"
       }
     ]
@@ -84,47 +80,23 @@
   "innerName": "pg_tle-v1.5.3-pg19-windows-x64.zip",
   "spdxName": "pg_tle-v1.5.3-pg19-windows-x64.spdx.json",
   "outerMembers": {
-    "pg_tle-v1.5.3-pg19-windows-x64.spdx.json": {
-      "bytes": 2991,
-      "sha256": "d3aba166ea24371f4687662d5898aad555e9db16fee984f6fe8de9f85365f15f"
-    },
-    "pg_tle-v1.5.3-pg19-windows-x64.zip": {
-      "bytes": 83404,
-      "sha256": "51bd1b7d1f97712ebe0f848808533996f20087aa75ec20ae7ce6927271e903f7"
-    },
     "SHA256SUMS.txt": {
       "bytes": 210,
-      "sha256": "976861251356e54211372619909abe0008c914e4ec229c94462b2fb37f7f456c"
+      "sha256": "d2be1b6cc9dadaffcf71bd61c8225897b674cc08030d93d7e49a375f6e8a6052"
+    },
+    "pg_tle-v1.5.3-pg19-windows-x64.spdx.json": {
+      "bytes": 2991,
+      "sha256": "b550338b13936318c87f971ac0caca10571d77c9e4d936ec98cacdcb1d36e84e"
+    },
+    "pg_tle-v1.5.3-pg19-windows-x64.zip": {
+      "bytes": 83891,
+      "sha256": "7638bafa1e1c1234c87e3efe76d37765c7ac37dfbf15c4a938fba7b1064054d4"
     }
   },
   "innerMembers": {
     "LICENSE": {
       "bytes": 10142,
       "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b"
-    },
-    "NOTICE": {
-      "bytes": 119,
-      "sha256": "998b4d010da84e61ef19c7d14a70dce411f07999d596302bc4fe90ace9804d89"
-    },
-    "PACKAGE-INFO.json": {
-      "bytes": 1408,
-      "sha256": "607b6a3e80311784581f79b1659f77480eb3b18431dd0ca79df26b6b38b8bfb3"
-    },
-    "PACKAGE-INFO.txt": {
-      "bytes": 950,
-      "sha256": "af2b883128649476a917d42f7f1ed4b229499f35375579a74f6d4f08ab1916fd"
-    },
-    "PGEXTWIN-README.md": {
-      "bytes": 647,
-      "sha256": "d03e370237b19c9e81fbac2e5bdc9f35e7860e111c92edb6e8600996c5acefbc"
-    },
-    "UPSTREAM-README.md": {
-      "bytes": 4168,
-      "sha256": "701b756f5dcfc870280c887995e9537e4de907d569a4ac0caa4f5a9406bd1b9f"
-    },
-    "lib/pg_tle.dll": {
-      "bytes": 99328,
-      "sha256": "ed796ed9a5337488edef05c19c3b087dbfcf1d20f2cd5e286d0f438728b6d200"
     },
     "LICENSES/FLEX-COPYING": {
       "bytes": 1855,
@@ -141,6 +113,30 @@
     "LICENSES/POSTGRESQL-REL_15_0-COPYRIGHT": {
       "bytes": 1192,
       "sha256": "f6d6616acdb598742e2a7c64fa0551c1c72c309d279fd2d90370e5fdd41c8945"
+    },
+    "NOTICE": {
+      "bytes": 119,
+      "sha256": "998b4d010da84e61ef19c7d14a70dce411f07999d596302bc4fe90ace9804d89"
+    },
+    "PACKAGE-INFO.json": {
+      "bytes": 1406,
+      "sha256": "981e4f06f43be5a714b72a9a5cea6556ae06064e032cc2275c612e4861ff4855"
+    },
+    "PACKAGE-INFO.txt": {
+      "bytes": 950,
+      "sha256": "af2b883128649476a917d42f7f1ed4b229499f35375579a74f6d4f08ab1916fd"
+    },
+    "PGEXTWIN-README.md": {
+      "bytes": 647,
+      "sha256": "d03e370237b19c9e81fbac2e5bdc9f35e7860e111c92edb6e8600996c5acefbc"
+    },
+    "UPSTREAM-README.md": {
+      "bytes": 4168,
+      "sha256": "701b756f5dcfc870280c887995e9537e4de907d569a4ac0caa4f5a9406bd1b9f"
+    },
+    "lib/pg_tle.dll": {
+      "bytes": 100864,
+      "sha256": "3b57867e34e26b4f64d984118419267f5345b22aeaf12da215d56a9034997f11"
     },
     "share/extension/pg_tle--1.0.0--1.0.1.sql": {
       "bytes": 1765,
