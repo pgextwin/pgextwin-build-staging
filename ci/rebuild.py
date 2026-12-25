@@ -142,6 +142,8 @@ def read_anchor_receipt(base):
     need(s["artifactId"]==a["priorTargetArtifact"] and s["sdkSha256"]==a["priorSdkSha256"] and
          s["nativeDll"]=={"bytes":a["priorTargetDllBytes"],"sha256":a["priorTargetDllSha256"]} and
          s["candidateProfile"]["selectedDesign"]["patchSha256"]==PIN["proposal"]["sha256"] and
+         s["candidateProfile"]["selectedDesign"]["pg19Compat"]["patchSha256"]==a["pg19CompatSha256"] and
+         s["vendorCoreBinding"]["requiredPg19CompatPatchSha256"]==a["pg19CompatSha256"] and
          r["formalBindingCount"]==d["formalBindingCount"]==0 and not d["productAcceptance"] and
          r["cleanupSafe"] and r["normalServerStopOrNotStarted"] and all(d[k] is True for k in ("workspaceRemoved","taskRemoved","egressRulesRemoved")),
          "ANCHOR_SUPPLY_AND_CLEANUP")
