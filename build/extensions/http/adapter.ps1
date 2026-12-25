@@ -19,6 +19,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $adapterPhase='LOAD_MSVC_HELPER'; $nativeExitCode=$null; $nativeStage=$null
+$script:httpObservationOperation='NONE'; $script:httpObservationMember='NONE'; $script:httpObservationPathKind='OTHER'
 try {
 . (Join-Path $PSScriptRoot '..\..\scripts\msvc-direct-build.ps1')
 
@@ -336,6 +337,7 @@ try {
     # Track only the fixed member label and a bounded shape of the supplied
     # reference. Do not resolve a different executable or publish a path.
     function Get-HttpBuildFileFact([string]$Path,[string]$Member) {
+        $script:httpObservationOperation='NONE'
         $script:httpObservationMember=$Member
         $script:httpObservationPathKind='OTHER'
         if ([string]::IsNullOrWhiteSpace($Path)) { $script:httpObservationPathKind='EMPTY' }
@@ -354,7 +356,12 @@ try {
                 '^dumpbin(?:\.exe)?$' { $script:httpObservationPathKind='BARE_DUMPBIN' }
             }
         } else { $script:httpObservationPathKind='RELATIVE' }
+        # Retain the exact literal lookup context across *any* terminating
+        # Get-Item exception. Clear immediately on success; later errors must
+        # not inherit the failed-lookup label. Never substitute a path.
+        $script:httpObservationOperation='GET_ITEM'
         $item=Get-Item -LiteralPath $Path -ErrorAction Stop
+        $script:httpObservationOperation='NONE'
         if ($item.PSIsContainer) { throw 'HTTP_BUILD_FILE_REQUIRED' }
         return @{ name=$item.Name; bytes=$item.Length; sha256=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
     }
@@ -515,10 +522,21 @@ finally {
         $reason='NATIVE_NONZERO_EXIT'
     }
     $kind=$caught.Exception.GetType().Name
-    if ($adapterPhase -cin @('NATIVE_COMMAND_PREPARATION','BUILD_OBSERVATION') -and $kind -ceq 'ItemNotFoundException' -and
+    $getItemCategory=$null
+    if ($adapterPhase -cin @('NATIVE_COMMAND_PREPARATION','BUILD_OBSERVATION') -and
         $script:httpObservationMember -cin @('CMAKE_C_COMPILER','CMAKE_MAKE_PROGRAM','MSVC_CL','MSVC_LINK','MSVC_DUMPBIN','CMAKE_EXE','CURL_STATIC_LIB','HTTP_DLL') -and
         $script:httpObservationPathKind -cin @('EMPTY','CONTROL_CHAR','QUOTED','EDGE_WHITESPACE','FULL_PATH','BARE_CL','BARE_NINJA','BARE_NMAKE','BARE_CMAKE','BARE_LINK','BARE_DUMPBIN','BARE_OTHER','RELATIVE','OTHER')) {
-        $reason='HTTP_MEMBER_PATH_NOT_FOUND_'+$script:httpObservationMember+'_'+$script:httpObservationPathKind
+        if ($script:httpObservationOperation -ceq 'GET_ITEM') {
+            $prefix=if ($kind -ceq 'ItemNotFoundException') { 'HTTP_MEMBER_PATH_NOT_FOUND_' } else { 'HTTP_MEMBER_GET_ITEM_FAILED_' }
+            $reason=$prefix+$script:httpObservationMember+'_'+$script:httpObservationPathKind
+            # ErrorCategory is an enum, not exception text or a file path.
+            $getItemCategory='OTHER'
+            if ($null -ne $caught.CategoryInfo) { $getItemCategory=[string]$caught.CategoryInfo.Category }
+            if ($getItemCategory -cnotin @('ObjectNotFound','InvalidArgument','InvalidData','InvalidOperation','PermissionDenied','SecurityError','ResourceUnavailable','ReadError','OpenError','NotSpecified','InvalidType','MetadataError','LimitsExceeded','OperationStopped','OTHER')) { $getItemCategory='OTHER' }
+        } elseif ($kind -ceq 'ItemNotFoundException') {
+            # Preserve the previous bounded classification for a subsequent fact lookup.
+            $reason='HTTP_MEMBER_PATH_NOT_FOUND_'+$script:httpObservationMember+'_'+$script:httpObservationPathKind
+        }
     }
     if ($kind -cnotin @('RuntimeException','CmdletInvocationException','ActionPreferenceStopException','ParameterBindingException','CommandNotFoundException','ItemNotFoundException','IOException','UnauthorizedAccessException','InvalidOperationException','ArgumentException','FileNotFoundException','DirectoryNotFoundException','NativeCommandExitException','MethodInvocationException','PropertyNotFoundException','ParseException','OTHER')) { $kind='OTHER' }
     if ($kind -ceq 'NativeCommandExitException' -and $null -ne $nativeStage -and $null -eq $nativeExitCode -and $null -ne $caught.Exception.PSObject.Properties['ExitCode']) {
@@ -538,6 +556,7 @@ finally {
         }
     }
     $obs=[ordered]@{adapterPhase=$adapterPhase;reason=$reason;exceptionType=$kind;errorId=$id;scriptClass=$scriptClass;scriptLine=$line;nativeStage=$nativeStage;nativeExitCode=$nativeExitCode}
+    if ($null -ne $getItemCategory) { $obs['errorCategory']=$getItemCategory }
     [Console]::Out.WriteLine('PGEXTWIN_HTTP_ADAPTER_FAILURE_V1 '+($obs|ConvertTo-Json -Compress))
     throw
 }

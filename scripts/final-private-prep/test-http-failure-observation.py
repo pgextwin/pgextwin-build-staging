@@ -72,5 +72,22 @@ def main():
     for member in h.OBSERVATION_MEMBERS:
         for kind in h.PATH_KINDS:
             assert h.captured(emit(dict(missing,reason="HTTP_MEMBER_PATH_NOT_FOUND_"+member+"_"+kind))) is not None
-    print(f"39/39 bounded HTTP inner/outer/parse-observation and source-binding fixtures + {len(h.OBSERVATION_MEMBERS)*len(h.PATH_KINDS)} fixed reason combinations; no actual Windows, GET, approval or dispatch")
+    # Reproduce actual #777 retry evidence: both prior exception labels were
+    # OTHER; the Get-Item lookup itself must still retain member and path kind.
+    prior=dict(missing,reason="UNCLASSIFIED_HTTP_EXCEPTION",exceptionType="OTHER",errorId="OTHER",scriptLine=357)
+    assert h.captured(emit(prior))==prior and "errorCategory" not in prior
+    unknown=dict(missing,reason="HTTP_MEMBER_GET_ITEM_FAILED_CMAKE_EXE_EMPTY",exceptionType="OTHER",errorId="OTHER",errorCategory="InvalidArgument")
+    assert h.captured(emit(unknown))==unknown
+    assert outer({"adapterExitCode":1,"httpAdapterDetailObserved":True,"httpAdapterDetail":unknown,"httpAdapterParseObservation":"NOT_REQUIRED"})["httpAdapterDetail"]==unknown
+    assert h.captured(emit(dict(unknown,errorCategory="private raw message"))) is None
+    assert h.captured(emit(dict(unknown,reason="UNCLASSIFIED_HTTP_EXCEPTION"))) is None
+    assert h.captured(emit(dict(unknown,adapterPhase="CMAKE_BUILD"))) is None
+    assert h.captured(emit(dict(unknown,reason="HTTP_MEMBER_GET_ITEM_FAILED_UNKNOWN_FULL_PATH"))) is None
+    assert h.captured(emit(dict(unknown,reason="HTTP_MEMBER_GET_ITEM_FAILED_CMAKE_EXE_C:\\Users\\private"))) is None
+    assert source.index("$script:httpObservationOperation='GET_ITEM'")<source.index("$item=Get-Item -LiteralPath $Path -ErrorAction Stop")<source.index("$script:httpObservationOperation='NONE'",source.index("$item=Get-Item -LiteralPath $Path -ErrorAction Stop"))
+    assert "elseif ($kind -ceq 'ItemNotFoundException')" in source
+    for member in h.OBSERVATION_MEMBERS:
+        for kind in h.PATH_KINDS:
+            assert h.captured(emit(dict(unknown,reason="HTTP_MEMBER_GET_ITEM_FAILED_"+member+"_"+kind))) is not None
+    print(f"49/49 bounded HTTP observation and source-binding fixtures + {2*len(h.OBSERVATION_MEMBERS)*len(h.PATH_KINDS)} fixed reason combinations; no actual Windows, GET, approval or dispatch")
 if __name__=="__main__":main()
