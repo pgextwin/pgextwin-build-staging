@@ -32,7 +32,7 @@ def main():
     a2=copy.deepcopy(a);a2["allow_pinned_winflex_get"]=True
     reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,a2,d),"cron no WinFlex");count+=1
     need(q.route(b.RECORD)["sequence"]==20 and q.route(b.RECORD)["needsWinflex"] is False,"record16 precise build-compare candidate");count+=1
-    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS==q.FIXED_SLOTS+b.CRON_SLOTS+b.PARTMAN_SLOTS+b.RECORD_SLOTS,"no original slot replacement");count+=1
+    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS==q.FIXED_SLOTS+b.CRON_SLOTS+b.PARTMAN_SLOTS+b.RECORD_SLOTS+b.ROARING_SLOTS,"no original slot replacement");count+=1
     plan=w.fixed_plan()
     for slot,total in ((b.CRON,4),(b.RECORD,2)):
         ref=b.planned_reference(ROOT,slot);row=next(r for r in plan["actions"] if r["slot_key"]==slot)
