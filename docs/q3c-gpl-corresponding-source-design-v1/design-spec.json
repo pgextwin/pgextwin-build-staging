@@ -1,0 +1,267 @@
+{
+  "schema": "pgextwin.design.q3c-gpl-corresponding-source/v1",
+  "scope": "metadata-only design; NO DISPATCH / NO MERGE / NO FORMAL COLLECTION / NO PUBLISH / NO SIGN",
+  "ownerDecision": {
+    "extension": "q3c",
+    "version": "2.0.6",
+    "pgMajors": [15, 16, 17, 18, 19],
+    "slotCount": 5,
+    "decision": "APPROVED_FOR_INCLUSION_UNDER_GPL_TERMS",
+    "decidedBy": "owner",
+    "formalBindingAuthorized": false,
+    "publicationAuthorized": false,
+    "signingAuthorized": false
+  },
+  "prerequisitePlanRefs": {
+    "pr579": {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "number": 579,
+      "commit": "9c01584528e8bc6631131eb0ee239fdc974a6938",
+      "role": "Stage 0-3 preformal execution plan; Q3C was the sole owner prerequisite blocker"
+    },
+    "pr576": {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "number": 576,
+      "commit": "e1f63ed60454bbf7187dda6f82f9baf21fc22a7e",
+      "role": "Scope review noting 6 mismatched Q3C guard controls and SPDX suffix verification requirement"
+    },
+    "q3cRehearsalV2": {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "branch": "rehearsal/q3c-2.0.6-windows-v2",
+      "commit": "4db299e704544a432847549d273e681d3b2f9a3a",
+      "runId": 50877053095,
+      "diagnosticPRs": [414, 415, 416, 417, 420]
+    }
+  },
+  "upstreamLicenseVerification": {
+    "repository": "segasai/q3c",
+    "ref": "v2.0.6",
+    "version": "2.0.6",
+    "commit": "36a237667878cb8e8ece5fe98cc0d703cb056a28",
+    "tree": "04c027b97ee3b8e127907435ed12f69b486401c",
+    "upstreamFileCount": 69,
+    "copyingFile": {
+      "path": "COPYING",
+      "bytes": 17992,
+      "sha256": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670",
+      "textIdentity": "GNU General Public License Version 2, June 1991"
+    },
+    "verifiedSourceHeaders": [
+      "q3c.c",
+      "q3cube.c",
+      "q3c_poly.c",
+      "prepare.c",
+      "common.h",
+      "gen_data.c"
+    ],
+    "headerGrantSummary": "Copyright (C) 2004-2026 Sergey Koposov; GNU GPL version 2 or (at your option) any later version",
+    "thirdPartyLicenseConflictsFound": false,
+    "resolvedSpdxExpression": "GPL-2.0-or-later",
+    "pgextwinBuildScriptsLicense": "PostgreSQL",
+    "runtimeImports": "PostgreSQL backend (postgres.exe) + standard Windows CRT/API only; no third-party DLLs bundled"
+  },
+  "measuredBaselineSizesPg16": {
+    "sourceRunId": 50877053095,
+    "sourceJobId": 157038755062,
+    "packageZipName": "q3c-v2.0.6-pg16-windows-x64.zip",
+    "packageZipBytes": 1683036,
+    "correspondingSourceZipPath": "SOURCES/q3c-2.0.6-corresponding-source.zip",
+    "correspondingSourceZipBytes": 1531236,
+    "correspondingSourceZipSha256": "fd31cf75c1e7c9899f222e1199a9b329a06adfa80f8cb5d43f0992f766aefb57",
+    "correspondingSourceMembers": {
+      "upstream": 69,
+      "buildInputs": 32,
+      "generated": 3,
+      "total": 104
+    },
+    "dllUncompressedBytes": 2164736,
+    "spdxBytes": 2341,
+    "standardZipProfileMaxBytes": 67108864,
+    "standardZipProfileUtilizationPercent": 2.51,
+    "standardZipProfileMaxEntries": 1000
+  },
+  "deliveryOptions": [
+    {
+      "id": "A",
+      "name": "self_contained_bundle_in_binary_zip",
+      "recommended": true,
+      "gplClause": "GPL v2 Section 3(a) / GPL v3 Section 6(a)",
+      "mechanism": "Bundle deterministic SOURCES/q3c-2.0.6-corresponding-source.zip inside each PG15-19 binary release ZIP with targets=[\"zip\"] (excluded from install target).",
+      "centralBuildPipelineChangesRequired": false,
+      "feedV1SchemaChangesRequired": false,
+      "receiptV1SchemaChangesRequired": false,
+      "cliV1ChangesRequired": false,
+      "writtenOfferLiability3Years": false,
+      "cryptographicallyCoveredBySinglePinAndSlsaSpdx": true,
+      "estimatedTotal5MajorsBytes": 8415180,
+      "rationale": "Zero breaking changes to central-signed-main, generate-sbom, fleet-publish-release, feed-v1, receipt-v1, or CLI CheckNoExtras; satisfies GPL §3(a) across GitHub Release direct download, CLI single/bulk download, and offline redistribution at only 2.51% of standard ZIP profile limit."
+    },
+    {
+      "id": "B",
+      "name": "separate_companion_source_download_only",
+      "recommended": false,
+      "gplClause": "GPL v2 Section 3(a) adjacent network hosting or Section 3(b) written offer",
+      "mechanism": "Omit SOURCES/ from binary ZIP (~0.15 MiB) and publish q3c-v2.0.6-corresponding-source.zip as a separate GitHub Release asset referenced by URL/feed or fetched separately by CLI.",
+      "centralBuildPipelineChangesRequired": true,
+      "feedV1SchemaChangesRequired": true,
+      "receiptV1SchemaChangesRequired": true,
+      "cliV1ChangesRequired": true,
+      "writtenOfferLiability3Years": true,
+      "cryptographicallyCoveredBySinglePinAndSlsaSpdx": false,
+      "estimatedTotal5MajorsBytes": 2281236,
+      "rationale": "Saves only ~5.8 MiB across all 5 PG majors while violating strict 1-ZIP-per-major invariants across central-extension-attested.yml, generate-sbom.ps1, fleet-publish-release.py, compile_feed.py, feed-v1/receipt-v1 additionalProperties:false, and CLI CheckNoExtras; URL-only separation also weakens GPL §3(a) accompaniment for offline/CLI flows."
+    },
+    {
+      "id": "C",
+      "name": "threshold_policy_bundle_default_future_large_split",
+      "recommended": true,
+      "appliesTo": "Future large GPL/LGPL/AGPL extensions beyond q3c 2.0.6",
+      "mechanism": "Standardize Option A for any extension whose corresponding source archive is <= 10 MiB and total package ZIP is <= 32 MiB; reserve separate companion source asset design (feed/v2) exclusively for future extensions exceeding those thresholds.",
+      "q3c206ResolvedMode": "A"
+    }
+  ],
+  "recommendedMode": "A",
+  "distributionChannels": {
+    "zipPackage": {
+      "assetPattern": "q3c-v2.0.6-pg{15..19}-windows-x64.zip",
+      "installTargets": [
+        "lib/q3c.dll",
+        "share/extension/q3c.control",
+        "share/extension/q3c--*.sql (18 files)"
+      ],
+      "zipOnlyTargets": [
+        "LICENSE",
+        "NOTICE",
+        "PACKAGE-INFO.txt",
+        "PACKAGE-INFO.json",
+        "UPSTREAM-README.md",
+        "SOURCES/q3c-2.0.6-corresponding-source.zip"
+      ],
+      "correspondingSourceArchiveLayout": {
+        "rootPrefix": "q3c-2.0.6/",
+        "deterministicZipEpoch": [1980, 1, 1, 0, 0, 0],
+        "maxCompressedBytes": 8388608,
+        "maxExpandedBytes": 16777216,
+        "sections": [
+          "upstream/ (69 verbatim upstream files incl. COPYING)",
+          "windows-build/ (clean production build/packaging scripts only; zero rehearsal files)",
+          "generated/ (q3c-version.h, q3c.c with GPL §2(a) header, dump.c with GPL §2(a) header)",
+          "WINDOWS-MODIFICATIONS-NOTICE.txt",
+          "REBUILD-WINDOWS.md"
+        ]
+      },
+      "dualVerification": [
+        "Adapter boundary self-verification via q3c-corresponding-source.py bundle",
+        "Trusted-host post-finalize independent verification inside invoke-central-build.ps1 via q3c-corresponding-source.py inspect on dist/*.zip"
+      ],
+      "releaseAssetCountUnchanged": 21
+    },
+    "signedFeedAndCatalog": {
+      "registrySchema": "pgextwin.registry/v1",
+      "feedSchema": "pgextwin.catalog.feed/v1",
+      "schemaBreakingChanges": false,
+      "licenseField": "GPL-2.0-or-later",
+      "zipProfile": "standard",
+      "evidenceRefKindsUsed": ["license", "provenance", "sbom"],
+      "parityLabel": "Windows MSVC build (PGDLLEXPORT forward declarations + dump.c line-length normalization; all 22 upstream SQL functions preserved)",
+      "websiteAutoReflection": "Display GPL-2.0-or-later license badge, parity note, and bundled SOURCES/ corresponding-source notice from catalog SSOT"
+    },
+    "cli": {
+      "version": "1.0",
+      "listBehavior": "Displays license GPL-2.0-or-later and summary noting bundled corresponding source",
+      "downloadBehavior": "Single pinned ZIP fetch via feed/v1 delivers binary + LICENSE + NOTICE + SOURCES/q3c-2.0.6-corresponding-source.zip atomically",
+      "verifyBehavior": "Offline Sigstore envelope + DOWNLOAD-RECEIPT.json + ExternalOriginalZipIntegrity + CheckNoExtras verify the entire ZIP including nested SOURCES archive with zero changes",
+      "futureInstallContract": "Install only lib/ and share/extension/ into $PGROOT; never extract SOURCES/ into $PGROOT; preserve downloaded ZIP; optionally place LICENSE and NOTICE under $PGROOT/share/doc/extension/q3c/"
+    }
+  },
+  "noticeLayers": [
+    {
+      "layer": 1,
+      "location": "Package ZIP root: LICENSE",
+      "source": "upstream COPYING (17,992 B, SHA-256 32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670)",
+      "verification": "K4 verifyAgainstUpstream exact byte match"
+    },
+    {
+      "layer": 2,
+      "location": "Package ZIP root: NOTICE",
+      "source": "extensions/q3c/licenses/NOTICE",
+      "verification": "K4 origin=packaging pinned SHA-256 match"
+    },
+    {
+      "layer": 3,
+      "location": "Corresponding source ZIP: WINDOWS-MODIFICATIONS-NOTICE.txt + generated/q3c.c & generated/dump.c headers + REBUILD-WINDOWS.md",
+      "source": "Deterministic generation & validation by scripts/q3c-corresponding-source.py",
+      "verification": "Adapter bundle verify + trusted-host invoke-central-build inspect"
+    },
+    {
+      "layer": 4,
+      "location": "Repository THIRD-PARTY-NOTICES.md + PACKAGE-INFO.txt + catalog/Website SSOT",
+      "source": "Clean production build/catalog repositories",
+      "verification": "PR review + validate-package-metadata.py + compile_feed.py"
+    }
+  ],
+  "sixControlClosurePlan": [
+    {
+      "index": 1,
+      "control": ".gitattributes",
+      "stage": "Stage 1a",
+      "action": "Pin literal Git bytes (-text) for extensions/q3c/*, scripts/q3c-coff-def.py, scripts/q3c-corresponding-source.py, LICENSE, and THIRD-PARTY-NOTICES.md."
+    },
+    {
+      "index": 2,
+      "control": "workflow",
+      "stage": "Stage 1a",
+      "action": "Retire rehearsal-only fleet-rehearsal.yml binding; route Q3C solely through standard build-extension.yml and central-extension-attested.yml."
+    },
+    {
+      "index": 3,
+      "control": "THIRD-PARTY-NOTICES.md",
+      "stage": "Stage 1a",
+      "action": "Add q3c table row (COPYING, NOTICE) and GPL-2.0-or-later bundled corresponding-source provenance bullet."
+    },
+    {
+      "index": 4,
+      "control": "extensions/q3c/adapter.ps1",
+      "stage": "Stage 1a",
+      "action": "Pass --manifest extensions/q3c/corresponding-source.json instead of staging metadata/q3c-rehearsal.json; update extension.json with NOTICE and production packageInfo text."
+    },
+    {
+      "index": 5,
+      "control": "scripts/invoke-central-build.ps1",
+      "stage": "Stage 1a",
+      "action": "Add trusted-host post-finalize verification hook that inspects SOURCES/q3c-2.0.6-corresponding-source.zip inside dist/*.zip and fails closed on mismatch."
+    },
+    {
+      "index": 6,
+      "control": "scripts/q3c-corresponding-source.py",
+      "stage": "Stage 1a",
+      "action": "Accept --manifest path, strip staging rehearsal files from correspondingBuildFiles, emit/verify WINDOWS-MODIFICATIONS-NOTICE.txt, REBUILD-WINDOWS.md, and GPL v2 §2(a) headers on generated/q3c.c and generated/dump.c, and standardize ZIP_EPOCH=(1980,1,1,0,0,0)."
+    }
+  ],
+  "stage2RetestPolicy": {
+    "recommendedPath": "Add GPL v2 §2(a) comment headers to generated/q3c.c and generated/dump.c and run clean Stage 2 verification build + sky-regression.sql (8 assertions) to bind final lib/q3c.dll SHA.",
+    "zeroRerunFallbackPath": "If generated C bytes are left untouched and modification notice is carried solely in WINDOWS-MODIFICATIONS-NOTICE.txt + NOTICE, compare output lib/q3c.dll against retained 5/5 diagnostic SHAs (less strict on §2(a) file-level header wording; not preferred)."
+  },
+  "machineAssertions": [
+    {
+      "test": "spdxVerifiedFromCopyingAndAllSourceHeaders",
+      "pass": true
+    },
+    {
+      "test": "bundledZipWithinStandardProfileCap",
+      "pass": true
+    },
+    {
+      "test": "zeroBreakingChangesToCentralReleaseAndFeedV1AndCliV1",
+      "pass": true
+    },
+    {
+      "test": "allSixMismatchedControlsMappedToStage1a",
+      "pass": true
+    },
+    {
+      "test": "noFormalActionOrDispatchOrPublishAuthorized",
+      "pass": true
+    }
+  ]
+}
