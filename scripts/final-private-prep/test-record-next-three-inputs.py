@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Offline same-major record BUILD_COMPARE fixtures only; no actual artifact GET."""
-import argparse,base64,copy,importlib.util,io,pathlib,tempfile,zipfile
+import argparse,base64,copy,importlib.util,io,pathlib,tempfile,zipfile,subprocess,sys
 BASE=pathlib.Path(__file__).resolve().parent;ROOT=BASE.parents[1]
 def module(n):
     s=importlib.util.spec_from_file_location(n,BASE/(n+".py"));m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
-q=module("seq1-same-run-intake");b=module("bridge-first-inputs");w=module("single-slot-final");t=module("test-first-five-same-run")
+q=module("seq1-same-run-intake");b=module("bridge-first-inputs");w=module("single-slot-final");t=module("test-first-five-same-run");rfixture=module("test-record16-runtime")
 def need(ok,n):
     if not ok:raise AssertionError(n)
 def reject(fn,n):
@@ -78,6 +78,23 @@ def main():
             pg=pathlib.Path(sd);(pg/"lib").mkdir();(pg/"share/extension").mkdir(parents=True)
             facts=b.install_cron_owned(ROOT,pg,cron_inner,desc,slot)
             need(len(facts)==10 and b.current_install_map(pg,facts)==facts,"actual historical same-major provider fixture staged");n+=1
+        # Read-only next-runtime inputs. The held historical package bytes are
+        # used in deliberately synthetic producer tuples, never actual custody.
+        ro,rl,rf,ra=rfixture.fixture(slot,record_inner,22340+major,300+major,desc)
+        own=b.record_output_reference(ROOT,ro,rl,rf,ra,b.sha(ra),desc,slot)
+        need(own["slot_key"]==slot and own["status"]=="ACTUAL_RECORD_BUILD_OUTPUT_NOT_RUNTIME_CERTIFIED" and own["actualRuntimeCertified"] is False and own["formalBindingCount"]==0 and own["actual_install_roster_sha256"]==comp["actualInstallRosterSha256"],"same-major local record descriptor only");n+=1
+        reject(lambda:b.record_output_reference(ROOT,ro,rl,rf,ra,b.sha(ra),desc,b.RECORD),"record16 cannot substitute next-major");n+=1
+        reject(lambda:b.record_output_reference(ROOT,ro,rl,rf,ra,"0"*64,desc,slot),"wrong independent true approval rehash");n+=1
+        reject(lambda:b.record_output_reference(ROOT,ro,rl,rf,ra,b.sha(ra),dict(desc,provider_slot_key=b.CRON),slot),"wrong-major cron provider descriptor");n+=1
+        need(b.approved_record_get({"slot_key":slot,"mode":"BOUNDED_RUNTIME_WITNESS"},own) is False,"local output reference grants no runtime retrieval");n+=1
+        with tempfile.TemporaryDirectory() as td:
+            tmp=pathlib.Path(td);out=tmp/"output.json"
+            inputs={"outer":ro,"locator":b.canon(rl),"frame":rf,"approval":ra,"provider-reference":b.canon(desc)}
+            cli=[sys.executable,str(BASE/"bridge-first-inputs.py"),"record-output-reference","--slot",slot,"--true-approval-rehash",b.sha(ra),"--out",str(out)]
+            for name,data in inputs.items():
+                fpath=tmp/(name+".input");fpath.write_bytes(data);cli.extend(["--"+name,str(fpath)])
+            done=subprocess.run(cli,check=True,capture_output=True)
+            need(out.read_bytes()==b.canon(own)+b"\n" and b.parse(done.stdout)["formalBindingCount"]==0,"same-major local output CLI");n+=1
     reject(lambda:q.route("pgfr_record|19"),"not an existing provider edge");n+=1
     print(f"{n}/{n} next-three record build-only source/approval/historical package tests; no actual network, SDK extraction, true approval, runtime or dispatch")
 if __name__=="__main__":main()
