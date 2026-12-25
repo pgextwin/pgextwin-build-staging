@@ -155,6 +155,17 @@ if r.returncode!=0:
             inner=None
         obs["pgTleAdapterDetailObserved"]=inner is not None
         if inner is not None:obs["pgTleAdapterDetail"]=inner
+    if Path(root).name=="http" and Path(path).name=="adapter.ps1":
+        inner=None;parse_status="PARSE_UNAVAILABLE"
+        try:
+            h=importlib.import_module("http-failure-observation")
+            inner=h.captured(r.stdout)
+            if inner is None:parse_status,inner=h.parse_after_failure(path)
+            else:parse_status="NOT_REQUIRED"
+        except (ImportError,OSError,ValueError,TypeError):pass
+        obs["httpAdapterDetailObserved"]=inner is not None
+        obs["httpAdapterParseObservation"]=parse_status
+        if inner is not None:obs["httpAdapterDetail"]=inner
     print("PGEXTWIN_ADAPTER_FAILURE_V1 "+json.dumps(obs,separators=(",",":")))
 sys.exit(r.returncode)
 '@ | Set-Content -LiteralPath $runner -Encoding utf8NoBOM
