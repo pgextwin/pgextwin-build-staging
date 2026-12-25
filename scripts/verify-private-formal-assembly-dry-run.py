@@ -81,8 +81,13 @@ def apply_anchors(raw, edits):
     need(for_rev==raw,"SHARED_RUNNER_REVERSE_NOT_EXACT")
     return result
 
+def exact_slot_major(value):
+    need(type(value) is int,"SLOT_MAJOR_INTEGER")
+    return value
+
 def slot_key(x):
-    return x["name"],int(x["pgMajor"])
+    need(type(x["name"]) is str and bool(x["name"]),"SLOT_NAME_STRING")
+    return x["name"],exact_slot_major(x["pgMajor"])
 
 def read_json_bytes(data):
     def pairs(v):
@@ -91,26 +96,53 @@ def read_json_bytes(data):
             need(k not in d,"DUPLICATE_JSON_KEY")
             d[k]=x
         return d
-    return json.loads(data,object_pairs_hook=pairs)
+    def invalid(_):
+        raise Hold("NONFINITE_JSON")
+    return json.loads(data,object_pairs_hook=pairs,parse_constant=invalid)
 
 def validate_rosters(original, after, catalog, lock):
     src = read_json_bytes(original["metadata/staging-candidate-roster.json"])
     dst = copy.deepcopy(src)
     cat = read_json_bytes(catalog["registry/private/central-candidates.json"])
-    need(src["dispatchAuthorized"] is False and src["publicationAuthorized"] is False,
+    need(src["schema"]=="pgextwin.staging-candidate-plan/v1" and src["lane"]=="LOCAL_PLAN_ONLY"
+         and src["dispatchAuthorized"] is False and src["publicationAuthorized"] is False,
          "BASE_IS_NOT_PRIVATE_PLAN")
+    need(cat["schema"]=="pgextwin.private-central-input/v1","CATALOG_PRIVATE_SCHEMA")
     need(cat["releaseEligible"] is False,"CATALOG_ALREADY_RELEASE_ELIGIBLE")
+    # The existing candidate PG metadata is the version authority for these
+    # rows. Equal copies of an incorrect PG minor in Build and Catalog do not
+    # establish the same reviewed PG slot. Archive-only rows are not added.
+    metadata=read_json_bytes(original["metadata/postgresql.json"])
+    need(type(metadata["schemaVersion"]) is int and metadata["schemaVersion"]==1
+         and type(metadata["postgresql"]) is list,"PG_METADATA_SCHEMA")
+    versions={}
+    for target in metadata["postgresql"]:
+        major=exact_slot_major(target["major"])
+        minor=target["minor"]
+        need(major not in versions and type(minor) is str
+             and re.fullmatch(str(major)+r"\.[0-9]+",minor) is not None,"PG_METADATA_VERSION_IDENTITY")
+        versions[major]=minor
+    need(all(int(k) in versions for k in lock["expectedSlotsByMajor"]),"PG_METADATA_SLOT_MISSING")
     oldrows=src["slots"]
+    need(type(oldrows) is list,"BASE_SLOT_LIST")
     keys=[slot_key(x) for x in oldrows]
     need(len(keys)==len(set(keys))==lock["expectedCentralSlots"],"BASE_SLOT_CARDINALITY")
     need(len({k[0] for k in keys})==lock["expectedExtensionCount"],"BASE_EXTENSION_CARDINALITY")
     need(collections.Counter(str(v) for _,v in keys)==lock["expectedSlotsByMajor"],"BASE_MAJOR_CARDINALITY")
     cp={}
+    package_ids=set()
+    need(type(cat["packages"]) is list,"CATALOG_PACKAGE_LIST")
     for package in cat["packages"]:
+        name=package["id"]
+        need(type(name) is str and bool(name) and name not in package_ids,
+             "DUPLICATE_OR_INVALID_CATALOG_PACKAGE")
+        package_ids.add(name)
+        need(type(package["targets"]) is list and bool(package["targets"]),"CATALOG_TARGET_LIST")
         for a in package["targets"]:
-            key=(package["id"],int(a["pgMajor"]))
+            key=(name,exact_slot_major(a["pgMajor"]))
             need(key not in cp,"DUPLICATE_CATALOG_SLOT")
             cp[key]=a
+    need(package_ids=={k[0] for k in keys},"CATALOG_BUILD_PACKAGE_SET_MISMATCH")
     need(set(cp)==set(keys),"CATALOG_BUILD_SLOT_SET_MISMATCH")
     fields=("pgMajor","postgresqlVersion","source","sourceHost","upstreamVersion",
             "upstreamRef","upstreamCommit","recipeKind")
@@ -119,12 +151,18 @@ def validate_rosters(original, after, catalog, lock):
         key=slot_key(old)
         cp_row=cp[key]
         need(cp_row["assetSHA256"] is None and cp_row["architecture"]=="x64","CATALOG_NOT_UNBOUND")
+        need(all(type(old[k]) is str and bool(old[k]) and type(cp_row[k]) is str
+                 for k in fields if k!="pgMajor"),"CATALOG_BUILD_PIN_STRING_TYPES")
         need(all(old[k]==cp_row[k] for k in fields),"CATALOG_BUILD_PIN_MISMATCH")
+        need(old["postgresqlVersion"]==versions[key[1]],"PG_METADATA_SLOT_VERSION_MISMATCH")
         path=old["recipe"]
         need(path in original and path in after,"RECIPE_PATH_MISSING")
         need(hash_bytes(original[path])["sha256"]==old["recipeSHA256"],"PRIVATE_ROSTER_PREIMAGE_DRIFT")
         m=read_json_bytes(after[path])
-        need(m["name"]==old["name"] and old["pgMajor"] in m["postgresql"]["majors"],
+        majors=m["postgresql"]["majors"]
+        need(type(majors) is list and all(type(v) is int for v in majors)
+             and len(majors)==len(set(majors)),"MATERIALIZED_MANIFEST_MAJOR_IDENTITY")
+        need(m["name"]==old["name"] and key[1] in majors,
              "MATERIALIZED_MANIFEST_SLOT_MISMATCH")
         u=m["upstream"]
         v=u.get("perPostgresql",{}).get(str(old["pgMajor"]),u)
