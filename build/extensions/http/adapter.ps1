@@ -421,15 +421,16 @@ try {
     }
 
     $adapterPhase='DLL_EXPORT_CHECK'; $nativeStage=$null
-    $dump = $output -join [Environment]::NewLine
+    # Preserve $dump as the exact executed dumpbin.exe path for post-build SHA.
+    $dumpText = $output -join [Environment]::NewLine
     foreach ($symbol in $exports) {
-        if ($dump -notmatch ('(?m)\s' + [regex]::Escape($symbol) + '\s*$')) {
+        if ($dumpText -notmatch ('(?m)\s' + [regex]::Escape($symbol) + '\s*$')) {
             throw "Required DLL export missing: $symbol"
         }
     }
 
     $dependents = @(
-        [regex]::Matches($dump, '(?m)^\s+([A-Za-z0-9_.+-]+\.(?:dll|exe))\s*$') |
+        [regex]::Matches($dumpText, '(?m)^\s+([A-Za-z0-9_.+-]+\.(?:dll|exe))\s*$') |
             ForEach-Object { $_.Groups[1].Value } |
             Sort-Object -Unique
     )

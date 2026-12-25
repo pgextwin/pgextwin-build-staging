@@ -89,5 +89,17 @@ def main():
     for member in h.OBSERVATION_MEMBERS:
         for kind in h.PATH_KINDS:
             assert h.captured(emit(dict(unknown,reason="HTTP_MEMBER_GET_ITEM_FAILED_"+member+"_"+kind))) is not None
-    print(f"49/49 bounded HTTP observation and source-binding fixtures + {2*len(h.OBSERVATION_MEMBERS)*len(h.PATH_KINDS)} fixed reason combinations; no actual Windows, GET, approval or dispatch")
+    # Reproduce the observed CONTROL_CHAR collision without raw MSVC output.
+    # #780 assigned the joined dumpbin stdout to the same variable as exe path;
+    # the synthetic joined output necessarily contains CR/LF, not a file path.
+    import re
+    dummy_path="C:\\fixed-toolset\\Hostx64\\x64\\dumpbin.exe"
+    synthetic_output=["dummy export line","dummy import line"]
+    overwritten="\r\n".join(synthetic_output)
+    assert re.search(r"[\x00-\x1f\x7f]",overwritten) and not re.search(r"[\x00-\x1f\x7f]",dummy_path)
+    assert len(re.findall(r"(?m)^\s*\$dump\s*=",source))==1 and "$dump=[IO.Path]::GetFullPath" in source
+    assert "$dumpText = $output -join [Environment]::NewLine" in source
+    assert "$dumpText -notmatch" in source and "[regex]::Matches($dumpText," in source
+    assert source.count("Get-HttpBuildFileFact -Path $dump -Member 'MSVC_DUMPBIN'")==2
+    print(f"54/54 bounded HTTP observation and source-binding fixtures + {2*len(h.OBSERVATION_MEMBERS)*len(h.PATH_KINDS)} fixed reason combinations; no actual Windows, GET, approval or dispatch")
 if __name__=="__main__":main()
