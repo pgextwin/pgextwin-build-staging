@@ -85,13 +85,31 @@ def compare(raw, record):
         "formal_binding_count":0
     }
 
+# Same previously reviewed public input as #622 (standalone CLI boundary only).
+REVIEWED_ROOT_BYTES = 162098
+REVIEWED_ROOT_SHA256 = "a5ef5122bc7d4f71a1b2894a0b7ebb17c198b80f8a501821dc1229f893a846ab"
+REVIEWED_ROOT_BLOB = "3d3fbd527fae6b44f0fc2dfac21379ef918795a0"
+def reviewed_root(path):
+    # The caller's lock/plan must not define its own trust anchor.
+    need(path.is_file() and not path.is_symlink() and
+         path.stat().st_size == REVIEWED_ROOT_BYTES,"EXACT_REVIEWED_ROOT_REQUIRED")
+    raw=path.read_bytes()
+    blob=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+    need(len(raw)==REVIEWED_ROOT_BYTES and hashlib.sha256(raw).hexdigest()==REVIEWED_ROOT_SHA256
+         and blob==REVIEWED_ROOT_BLOB,"EXACT_REVIEWED_ROOT_REQUIRED")
+    return json.loads(raw)
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--lock",type=pathlib.Path,required=True)
     ap.add_argument("--slot",required=True)
     ap.add_argument("--candidate-zip",type=pathlib.Path,required=True)
     args=ap.parse_args()
-    lock=json.loads(args.lock.read_text(encoding="utf-8"))
+    try:
+        lock=reviewed_root(args.lock)
+    except (ValueError,OSError,KeyError,TypeError):
+        print(json.dumps({"status":"HOLD_NOT_RUN","reason":"EXACT_REVIEWED_ROOT_REQUIRED","formal_binding_count":0}))
+        return 2
     entries=[r for r in lock["slots"] if r["slot_key"]==args.slot]
     need(len(entries)==1,"slot must match exactly one locked baseline")
     p=args.candidate_zip
