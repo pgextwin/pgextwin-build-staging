@@ -103,12 +103,12 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     runtime=(mode!="BUILD_COMPARE")
     fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19") and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
-    record_runtime=(row["slot_key"]=="pgfr_record|16" and mode=="BOUNDED_RUNTIME_WITNESS")
+    record_runtime=(row["slot_key"] in ("pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and mode=="BOUNDED_RUNTIME_WITNESS")
     same_run=(fixed_same_run or q3c_same_run or record_runtime)
     q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run or record_runtime else None
     q3=module(BASE/"q3c-same-run-intake.py") if q3c_same_run else None
     if fixed_same_run:need(m.get("source_intake_mode")==q1.route(row["slot_key"])["mode"] and q1.approved(approval,row["slot_key"]),"EXPLICIT_FIXED_SLOT_SOURCE_TOOL_SCOPE")
-    if record_runtime:need(m.get("source_intake_mode")=="SAME_RUN_PINNED_RECORD16_AND_CRON_ARTIFACTS_RUNTIME" and approval.get("source_intake_mode")==m.get("source_intake_mode") and approval.get("allow_pinned_source_get") is False and approval.get("allow_pinned_winflex_get") is False and approval.get("source_git_url") is None and approval.get("winflex_url") is None,"EXPLICIT_RECORD_RUNTIME_NO_SOURCE_OR_WINFLEX_GET")
+    if record_runtime:need(m.get("source_intake_mode")==f"SAME_RUN_PINNED_RECORD{row['pg_major']}_AND_CRON_ARTIFACTS_RUNTIME" and approval.get("source_intake_mode")==m.get("source_intake_mode") and approval.get("allow_pinned_source_get") is False and approval.get("allow_pinned_winflex_get") is False and approval.get("source_git_url") is None and approval.get("winflex_url") is None,"EXPLICIT_RECORD_RUNTIME_NO_SOURCE_OR_WINFLEX_GET")
     if q3c_same_run:need(m.get("source_intake_mode")==q3.MODE and q3.approved(approval,row["pg_major"],row["sdk_expected"]["sha256"]) and hex64(m.get("q3c_control_lock_sha256")),"EXPLICIT_Q3C_SOURCE_CONTROL_SCOPE")
     need(m["schema"]=="pgextwin.final-candidate-private-frame/v1" and m["slot_key"]==row["slot_key"] and
          m["scope"]==scope and m["mode"]==mode,"explicit slot/scope/mode")
@@ -214,7 +214,7 @@ def exact_numeric_frame(frame,approval,row,c):
                 (approval["repository_id"],c["id"]),(approval["attempt"],1),(pre["attempt"],1)]:
         need(type(v) is int and v==x,"EXACT_INTEGER_IDENTITY")
     need(type(pre["branch_prior_runs"]) is int and pre["branch_prior_runs"]>=0,"ACTUAL_BRANCH_RUN_COUNT")
-    record_runtime=frame["slot_key"]=="pgfr_record|16" and frame["mode"]=="BOUNDED_RUNTIME_WITNESS"
+    record_runtime=frame["slot_key"] in ("pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and frame["mode"]=="BOUNDED_RUNTIME_WITNESS"
     counters=("active_or_queued_runs","same_head_workflow_slot_mode_prior_runs","secrets","variables","environments") if record_runtime else ("active_or_queued_runs","same_head_workflow_slot_prior_runs","secrets","variables","environments")
     for n in counters:need(type(pre[n]) is int and pre[n]==0,"EXACT_LIVE_ZERO_COUNT")
     if row["selected_SDK_edge"]:

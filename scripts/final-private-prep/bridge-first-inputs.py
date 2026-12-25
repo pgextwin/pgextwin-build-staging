@@ -479,11 +479,11 @@ def fetch_provider_after_consumer_admission(root,work,descriptor,consumer_approv
     """Future seq20 runtime input adapter: call only after genuine current-frame
     admission in the exact private workflow. No other artifact lookup, fallback,
     publication, or credential forwarding to the build/LocalService worker.
-    Used only by exact seq20-23 build-compare or separately approved record16
+    Used only by exact seq20-23 build-compare or separately approved exact record15–18
     runtime witness route. No other consumer is admitted. It is not a CLI command.
     """
     record_slot=consumer_approval["slot_key"];_,cron_slot,_,_=record_contract(record_slot)
-    need(consumer_approval["mode"]=="BUILD_COMPARE" or (record_slot==RECORD and consumer_approval["mode"]=="BOUNDED_RUNTIME_WITNESS"),"EXACT_RECORD_BUILD_OR_PRIOR_RUNTIME_SCOPE")
+    need(consumer_approval["mode"]=="BUILD_COMPARE" or (record_slot in RECORD_SLOTS and consumer_approval["mode"]=="BOUNDED_RUNTIME_WITNESS"),"EXACT_RECORD_BUILD_OR_PRIOR_RUNTIME_SCOPE")
     verify_provider_descriptor_inputs(descriptor,producer_frame_raw,producer_approval_raw,record_slot)
     need(os.environ.get("GITHUB_REPOSITORY")=="pgextwin/private-prep" and os.environ.get("GITHUB_REF")=="refs/heads/candidate/final-296-v1"
          and os.environ.get("GITHUB_RUN_ATTEMPT")=="1" and approved_provider_get(consumer_approval,descriptor),"EXACT_CONSUMER_PROVIDER_GET_APPROVAL")
@@ -516,8 +516,10 @@ def fetch_provider_after_consumer_admission(root,work,descriptor,consumer_approv
     return out,{"status":"ACTUAL_PINNED_PROVIDER_INPUT_BYTES","outerInMemoryOnly":True,"innerOwnedByCurrentRun":True,
       "actualProviderOuterSha256":sha(outer),"actualProviderInnerSha256":sha(inner),"providerInputDescriptorSha256":sha(canon(descriptor)+b"\n"),
       "providerRuntimeCertified":False,"formalBindingCount":0}
-def record_output_reference(root,outer,locator,frame_raw,approval_raw,true_sha,provider):
-    need(locator["repository"]=="pgextwin/private-prep" and locator["slot"]==RECORD
+def record_output_reference(root,outer,locator,frame_raw,approval_raw,true_sha,provider,record_slot=RECORD):
+    """Read-only descriptor from already held actual build originals, not runtime admission."""
+    major,_,sdksha,selection=record_contract(record_slot)
+    need(locator["repository"]=="pgextwin/private-prep" and locator["slot"]==record_slot
       and locator["ref"]=="refs/heads/candidate/final-296-v1" and type(locator["attempt"]) is int and locator["attempt"]==1 and locator["status"]=="completed" and locator["conclusion"]=="success"
       and re.fullmatch("[a-f0-9]{40}",locator["head"]) is not None and type(locator["run"]) is int and locator["run"]>0 and type(locator["artifactId"]) is int and locator["artifactId"]>0
       and type(locator["outerBytes"]) is int and locator["outerBytes"]==len(outer) and locator["outerSha256"]==sha(outer) and 0<len(outer)<=16*1024*1024,"ACTUAL_RECORD_PRIVATE_PRODUCER_LOCATOR")
@@ -528,21 +530,21 @@ def record_output_reference(root,outer,locator,frame_raw,approval_raw,true_sha,p
         inner=z.read("unsigned-inner.zip");rb=z.read("readback.json")
     need(sha(rb)==locator["readbackSha256"],"ACTUAL_RECORD_READBACK_SHA")
     d=parse(rb);f=parse(frame_raw);a=parse(approval_raw);s=d["stage"];r=d["result"];pre=s["preflight"]
-    scope="build-final-pgfr-record-pg16-16-private-compare-v1"
+    scope=CRON_SCOPES[major].replace("pg-cron","pgfr-record",1)
     need(d["repo"]==locator["repository"] and d["ref"]==locator["ref"] and d["commit"]==locator["head"] and d["run"]==str(locator["run"])
-      and type(d["attempt"]) is int and d["attempt"]==1 and d["slot"]==RECORD and d["mode"]=="BUILD_COMPARE" and d["scope"]==scope
+      and type(d["attempt"]) is int and d["attempt"]==1 and d["slot"]==record_slot and d["mode"]=="BUILD_COMPARE" and d["scope"]==scope
       and d["schema"]=="pgextwin.final-private-build-readback/v1" and type(d["formalBindingCount"]) is int and d["formalBindingCount"]==0
       and r["status"]=="BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY" and type(r["buildExit"]) is int and r["buildExit"]==0 and r["runtimeExecuted"] is False
       and r["normalServerStopOrNotStarted"] is True and r["cleanupSafe"] is True and all(d[k] is True for k in ("workspaceRemoved","driverWorkspaceRemoved","taskRemoved","egressRulesRemoved")),"ACTUAL_RECORD_PRODUCER_SUCCESS_CLEANUP")
-    need(f["slot_key"]==a["slot_key"]==RECORD and f["mode"]==a["mode"]=="BUILD_COMPARE" and f["scope"]==a["scope"]==scope
+    need(f["slot_key"]==a["slot_key"]==record_slot and f["mode"]==a["mode"]=="BUILD_COMPARE" and f["scope"]==a["scope"]==scope
       and f["candidate_source_head"]==f["workflow"]["head"]==a["workflow_head"]==locator["head"]
       and f["workflow"]["ref"]==a["workflow_ref"]==locator["ref"] and f["workflow"]["repository"]==locator["repository"]
-      and f["extension_upstream_commit"]==PINS[RECORD]["source_commit"] and s["sdkSha256"]==f["sdk"]["sha256"]==SDK_SHA
+      and f["extension_upstream_commit"]==PINS[record_slot]["source_commit"] and s["sdkSha256"]==f["sdk"]["sha256"]==sdksha
       and s["candidateInputManifestSha256"]==a["candidate_input_manifest_sha256"]==sha(frame_raw) and s["effectiveRecipeSha256"]==f["effective_recipe_sha256"]
       and a["schema"]=="pgextwin.final-candidate-private-approval/v1" and a["approved"] is True and a["attempt"]==1 and a["no_formal_actions"] is True
       and type(a["recorded_epoch"]) is int and pre["issuedEpoch"]==a["recorded_epoch"] and pre["approvalRecordSha256"]==sha(approval_raw)==true_sha
       and f["provider_inputs"]==[provider] and f["actual_provider_descriptor_sha256"]==sha(canon(provider)+b"\n") and approved_provider_get(a,provider),"ACTUAL_RECORD_PRODUCER_FRAME_TRUE_APPROVAL")
-    comp=compare_provider(root,RECORD,inner)
+    comp=compare_provider(root,record_slot,inner)
     need(comp==d["providerBuildComparison"] and comp["actualInstallMemberCount"]==2 and comp["added"]==comp["removed"]==comp["extraRuntimePaths"]==[]
       and s["packageSha256"]==sha(inner) and s["packageBytes"]==len(inner) and s["installedMemberRosterSha256"]==comp["actualInstallRosterSha256"],"EXACT_ACTUAL_RECORD_PACKAGE_COMPARISON")
     j=d["actualBridgeBuildInputs"];src=d["sameRunInputs"]["actualSourceCheckoutReceipt"]
@@ -550,37 +552,40 @@ def record_output_reference(root,outer,locator,frame_raw,approval_raw,true_sha,p
       and j["providerInstalledBefore"]==j["providerInstalledAfter"] and j["sdkSelectedBefore"]==j["sdkSelectedAfter"]
       and j["actualProviderReceipt"]["actualProviderOuterSha256"]==provider["provider_outer_sha256"]
       and j["actualProviderReceipt"]["actualProviderInnerSha256"]==provider["actual_final_inner_sha256"]
-      and src["actualGitCheckoutVerified"] is True and src["actualCommit"]==PINS[RECORD]["source_commit"]
+      and src["actualGitCheckoutVerified"] is True and src["actualCommit"]==PINS[record_slot]["source_commit"]
       and src["plannedSourceReferenceSha256"]==f["planned_source_descriptor_sha256"],"ACTUAL_RECORD_PRODUCER_SOURCE_AND_DEPENDENCY_INPUTS")
     pc,_=bridge_comparator(root)
-    need(pc.canon(j["providerInstalledAfter"])==provider["actual_final_install_roster_sha256"] and pc.canon(j["sdkSelectedAfter"])==SELECTED_SDK["rosterSha256"] and pc.canon(j["recordInstalled"])==comp["actualInstallRosterSha256"],"ACTUAL_RECORD_PRODUCER_MEMBER_ROSTERS")
+    need(pc.canon(j["providerInstalledAfter"])==provider["actual_final_install_roster_sha256"] and pc.canon(j["sdkSelectedAfter"])==selection["rosterSha256"] and pc.canon(j["recordInstalled"])==comp["actualInstallRosterSha256"],"ACTUAL_RECORD_PRODUCER_MEMBER_ROSTERS")
     return {"schema":"pgextwin.bridge-first.private-record-output/v1","status":"ACTUAL_RECORD_BUILD_OUTPUT_NOT_RUNTIME_CERTIFIED",
-      "slot_key":RECORD,"producer_repository":locator["repository"],"producer_head":locator["head"],"producer_run":locator["run"],"producer_attempt":1,"producer_artifact_id":locator["artifactId"],
+      "slot_key":record_slot,"producer_repository":locator["repository"],"producer_head":locator["head"],"producer_run":locator["run"],"producer_attempt":1,"producer_artifact_id":locator["artifactId"],
       "producer_outer_bytes":len(outer),"producer_outer_sha256":sha(outer),"actual_inner_bytes":len(inner),"actual_inner_sha256":sha(inner),"actual_install_roster_sha256":comp["actualInstallRosterSha256"],
       "actual_producer_readback_sha256":sha(rb),"producer_frame_sha256":sha(frame_raw),"true_producer_approval_rehash":true_sha,
       "producer_effective_recipe_sha256":f["effective_recipe_sha256"],"prior_source_checkout_receipt":src,"prior_source_checkout_receipt_sha256":sha(canon(src)+b"\n"),
       "notice_input_roster_sha256":f["actual_notice_input_roster_sha256"],"provider_input_sha256":sha(canon(provider)+b"\n"),
       "privately_preserved":True,"producer_normal_cleanup":True,"actualRuntimeCertified":False,"formalBindingCount":0}
-def verify_record_descriptor_inputs(descriptor,producer_frame_raw,producer_approval_raw,provider):
-    need(descriptor["schema"]=="pgextwin.bridge-first.private-record-output/v1" and descriptor["slot_key"]==RECORD and descriptor["status"]=="ACTUAL_RECORD_BUILD_OUTPUT_NOT_RUNTIME_CERTIFIED"
+def verify_record_descriptor_inputs(descriptor,producer_frame_raw,producer_approval_raw,provider,record_slot=RECORD):
+    _,cron_slot,_,_=record_contract(record_slot)
+    need(provider["provider_slot_key"]==cron_slot and provider["consumer_slot_key"]==record_slot,"EXACT_RUNTIME_RECORD_PROVIDER_SLOT")
+    need(descriptor["schema"]=="pgextwin.bridge-first.private-record-output/v1" and descriptor["slot_key"]==record_slot and descriptor["status"]=="ACTUAL_RECORD_BUILD_OUTPUT_NOT_RUNTIME_CERTIFIED"
       and descriptor["producer_repository"]=="pgextwin/private-prep" and descriptor["privately_preserved"] is True and descriptor["producer_normal_cleanup"] is True
       and descriptor["actualRuntimeCertified"] is False and descriptor["formalBindingCount"]==0
       and descriptor["producer_frame_sha256"]==sha(producer_frame_raw) and descriptor["true_producer_approval_rehash"]==sha(producer_approval_raw)
       and descriptor["provider_input_sha256"]==sha(canon(provider)+b"\n") and descriptor["prior_source_checkout_receipt_sha256"]==sha(canon(descriptor["prior_source_checkout_receipt"])+b"\n"),"ACTUAL_RECORD_OUTPUT_DESCRIPTOR_INPUT")
     f=parse(producer_frame_raw);a=parse(producer_approval_raw)
-    need(f["slot_key"]==a["slot_key"]==RECORD and f["mode"]==a["mode"]=="BUILD_COMPARE"
+    need(f["slot_key"]==a["slot_key"]==record_slot and f["mode"]==a["mode"]=="BUILD_COMPARE"
       and f["workflow"]["head"]==a["workflow_head"]==descriptor["producer_head"] and f["workflow"]["repository"]==descriptor["producer_repository"]
       and a["candidate_input_manifest_sha256"]==sha(producer_frame_raw) and a["approved"] is True and a["no_formal_actions"] is True
       and f["provider_inputs"]==[provider] and f["actual_notice_input_roster_sha256"]==descriptor["notice_input_roster_sha256"],"ACTUAL_RECORD_PRODUCER_ORIGINAL_RECEIPTS")
     return descriptor
 def approved_record_get(a,d):
-    return (a["slot_key"]==RECORD and a["mode"]=="BOUNDED_RUNTIME_WITNESS" and a["allow_pinned_record_artifact_get"] is True
+    return (a["slot_key"] in RECORD_SLOTS and d["slot_key"]==a["slot_key"] and a["mode"]=="BOUNDED_RUNTIME_WITNESS" and a.get("allow_pinned_record_artifact_get") is True
       and a["record_repository"]==d["producer_repository"]=="pgextwin/private-prep" and a["record_run"]==d["producer_run"]
       and a["record_artifact_id"]==d["producer_artifact_id"] and a["record_head"]==d["producer_head"]
       and a["record_outer_bytes"]==d["producer_outer_bytes"] and a["record_outer_sha256"]==d["producer_outer_sha256"]
       and a["record_output_descriptor_sha256"]==sha(canon(d)+b"\n") and a["private_diagnostic_output_only"] is True and a["no_formal_actions"] is True)
 def fetch_record_after_runtime_admission(root,work,d,approval,fr,ar,provider,token):
-    verify_record_descriptor_inputs(d,fr,ar,provider)
+    record_slot=approval["slot_key"];record_contract(record_slot)
+    verify_record_descriptor_inputs(d,fr,ar,provider,record_slot)
     need(os.environ.get("GITHUB_REPOSITORY")=="pgextwin/private-prep" and os.environ.get("GITHUB_REF")=="refs/heads/candidate/final-296-v1"
       and os.environ.get("GITHUB_RUN_ATTEMPT")=="1" and approved_record_get(approval,d) and approved_provider_get(approval,provider)
       and isinstance(token,str) and bool(token.strip()),"EXACT_RECORD_RUNTIME_ARTIFACT_APPROVAL")
@@ -597,15 +602,16 @@ def fetch_record_after_runtime_admission(root,work,d,approval,fr,ar,provider,tok
     need(type(meta["id"]) is int and meta["id"]==d["producer_artifact_id"] and meta["expired"] is False and run["id"]==d["producer_run"] and run["head_sha"]==d["producer_head"]
       and meta["name"]==f"single-slot-final-{d['producer_run']}-a1" and meta["size_in_bytes"]==d["producer_outer_bytes"],"PINNED_PRIVATE_RECORD_ARTIFACT_METADATA")
     outer=get(path+"/zip");need(pair(outer)==[d["producer_outer_bytes"],d["producer_outer_sha256"]],"PINNED_PRIVATE_RECORD_ARTIFACT_BYTES")
-    loc={"repository":d["producer_repository"],"slot":RECORD,"ref":"refs/heads/candidate/final-296-v1","attempt":1,"status":"completed","conclusion":"success","head":d["producer_head"],"run":d["producer_run"],"artifactId":d["producer_artifact_id"],"outerBytes":len(outer),"outerSha256":sha(outer),"readbackSha256":d["actual_producer_readback_sha256"]}
-    need(record_output_reference(root,outer,loc,fr,ar,d["true_producer_approval_rehash"],provider)==d,"ACTUAL_RECORD_PRODUCER_OUTPUT_JOIN")
+    loc={"repository":d["producer_repository"],"slot":record_slot,"ref":"refs/heads/candidate/final-296-v1","attempt":1,"status":"completed","conclusion":"success","head":d["producer_head"],"run":d["producer_run"],"artifactId":d["producer_artifact_id"],"outerBytes":len(outer),"outerSha256":sha(outer),"readbackSha256":d["actual_producer_readback_sha256"]}
+    need(record_output_reference(root,outer,loc,fr,ar,d["true_producer_approval_rehash"],provider,record_slot)==d,"ACTUAL_RECORD_PRODUCER_OUTPUT_JOIN")
     with zipfile.ZipFile(io.BytesIO(outer)) as z:inner=z.read("unsigned-inner.zip")
     return inner,{"status":"ACTUAL_PINNED_RECORD_INPUT_BYTES","actualOuterSha256":sha(outer),"actualInnerSha256":sha(inner),"outerInMemoryOnly":True,"formalBindingCount":0}
-def install_record_owned(root,pg,inner,d):
-    p,data=bridge_comparator(root);comp=compare_provider(root,RECORD,inner)
+def install_record_owned(root,pg,inner,d,record_slot=RECORD):
+    record_contract(record_slot);need(d["slot_key"]==record_slot,"RECORD_RUNTIME_OWN_SLOT")
+    p,data=bridge_comparator(root);comp=compare_provider(root,record_slot,inner)
     need(comp["actualInnerSha256"]==d["actual_inner_sha256"] and comp["actualInnerBytes"]==d["actual_inner_bytes"]
       and comp["actualInstallRosterSha256"]==d["actual_install_roster_sha256"] and comp["actualInstallMemberCount"]==2 and comp["added"]==comp["removed"]==comp["extraRuntimePaths"]==[],"ACTUAL_RECORD_PACKAGE_MEMBER_JOIN")
-    expected=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==RECORD)["install_paths"]
+    expected=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==record_slot)["install_paths"]
     af=p.closed_roster(inner,allow_dirs=True);facts={n:af[n] for n in expected}
     with zipfile.ZipFile(io.BytesIO(inner)) as z:
         for name in sorted(expected):
@@ -621,7 +627,7 @@ def main():
     n=s.add_parser("provider-reference");n.add_argument("--slot",choices=RECORD_SLOTS,default=RECORD)
     for flag in ("outer","locator","frame","approval","out"):n.add_argument("--"+flag,type=pathlib.Path,required=True)
     n.add_argument("--true-approval-rehash",required=True)
-    n=s.add_parser("record-output-reference")
+    n=s.add_parser("record-output-reference");n.add_argument("--slot",choices=RECORD_SLOTS,default=RECORD)
     for flag in ("outer","locator","frame","approval","provider-reference","out"):n.add_argument("--"+flag,type=pathlib.Path,required=True)
     n.add_argument("--true-approval-rehash",required=True)
     n=s.add_parser("record-required-inputs")
@@ -640,7 +646,7 @@ def main():
         except OSError:pass
         print(json.dumps({"status":obj["status"],"bytes":len(raw),"sha256":sha(raw),"actualFinalBridgeBinding":False,"formalBindingCount":0}))
     elif p.op=="record-output-reference":
-        obj=record_output_reference(ROOT,local(p.outer),parse(local(p.locator)),local(p.frame),local(p.approval),p.true_approval_rehash,parse(local(p.provider_reference)))
+        obj=record_output_reference(ROOT,local(p.outer),parse(local(p.locator)),local(p.frame),local(p.approval),p.true_approval_rehash,parse(local(p.provider_reference)),p.slot)
         raw=canon(obj)+b"\n"
         with p.out.open("xb") as f:f.write(raw)
         try:p.out.chmod(0o600)
