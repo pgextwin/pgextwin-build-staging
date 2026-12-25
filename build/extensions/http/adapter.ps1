@@ -64,7 +64,7 @@ $curlAssetName = "curl-$curlVersion.tar.gz"
 $curlAssetSha256 = '879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4'
 $curlLicenseSha256 = '82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681'
 
-$temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
+$temp = $BuildOutputDir # Adapter-owned diagnostics are inside the dedicated driver workspace.
 $curlWorkDir = Join-Path $temp ("curl-$curlVersion-pg$PostgreSqlMajor-" + [Guid]::NewGuid().ToString('N'))
 $curlArchivePath = Join-Path $curlWorkDir $curlAssetName
 $curlExtractDir = Join-Path $curlWorkDir 'src'
@@ -304,7 +304,7 @@ try {
     $commands.Add('dumpbin /nologo /dependents "' + $dllPath + '"')
     $commands.Add('if errorlevel 1 exit /b %errorlevel%')
 
-    $cmd = Join-Path $temp "http-pg$PostgreSqlMajor-msvc-build.cmd"
+    $cmd = Join-Path $curlWorkDir "http-pg$PostgreSqlMajor-msvc-build.cmd"
     [IO.File]::WriteAllLines($cmd, [string[]]$commands.ToArray(), [Text.Encoding]::ASCII)
 
     $output = @(& cmd.exe /d /c $cmd)
@@ -327,6 +327,41 @@ try {
     )
     Write-Host "Verified DLL dependents: $($dependents -join ', ')"
     Write-Host "Built pinned pgsql-http $expectedVersion (SQL $expectedSqlVersion, static libcurl $curlVersion with Schannel) for PostgreSQL $PostgreSqlMajor; verified $($exports.Count) DLL exports."
+    # Bounded actual build evidence required by the fixed HTTP comparison row.
+    # No raw compiler/cache text or absolute host paths leave this workspace.
+    function Get-HttpBuildFileFact([string]$Path) {
+        $item=Get-Item -LiteralPath $Path -ErrorAction Stop
+        if ($item.PSIsContainer) { throw 'HTTP_BUILD_FILE_REQUIRED' }
+        return @{ name=$item.Name; bytes=$item.Length; sha256=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+    }
+    $cacheFacts=@{}
+    foreach ($key in @('CMAKE_C_COMPILER','CMAKE_MAKE_PROGRAM')) {
+        $hit=[regex]::Match($curlCache,('(?m)^'+$key+':(?:FILEPATH|STRING)=(.+?)\r?
+}
+finally {
+    if (Test-Path -LiteralPath $curlWorkDir) {
+        try { Remove-Item -LiteralPath $curlWorkDir -Recurse -Force }
+        catch { throw 'HTTP_OWNED_CURL_WORK_CLEANUP_FAILED' }
+    }
+}
+))
+        if (-not $hit.Success) { throw 'HTTP_CMAKE_TOOL_OBSERVATION_REQUIRED' }
+        $cacheFacts[$key]=Get-HttpBuildFileFact $hit.Groups[1].Value
+    }
+    $tools=@{}
+    foreach ($key in @('cl.exe','link.exe','dumpbin.exe')) {
+        $tools[$key]=Get-HttpBuildFileFact (Get-Command -Name $key -CommandType Application -ErrorAction Stop).Source
+    }
+    $report=[ordered]@{
+        schema='pgextwin.http-private-build-observation/v1'; extension='http'; pgMajor=$pgMajor;
+        upstreamCommit=$actual; curlVersion=$curlVersion; curlArchiveSha256=$actualHash;
+        curlCopyingSha256=$actualLicenseHash; cmakeGenerator=$cmakeGenerator;
+        cmake=(Get-HttpBuildFileFact $cmakeCmd.Source); cmakeTools=$cacheFacts; msvcTools=$tools;
+        curlStaticLibrary=(Get-HttpBuildFileFact $curlLibPath); httpDll=(Get-HttpBuildFileFact $dllPath);
+        requiredExports=@($exports); schannelBuildProfileVerified=$true;
+        runtimeExecuted=$false; formalBindingCount=0
+    }
+    $report | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath (Join-Path $BuildOutputDir 'http-build-readback.json') -Encoding utf8NoBOM
 }
 finally {
     if (Test-Path -LiteralPath $curlWorkDir) {
