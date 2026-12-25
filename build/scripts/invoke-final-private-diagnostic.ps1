@@ -152,8 +152,15 @@ $shape=@{schema='pgextwin.final-private-build-readback/v1';repo=$env:GITHUB_REPO
  stage=@{candidateInputManifestSha256=$i.actualFrameSha256;preflight=@{approvalRecordSha256=$i.actualApprovalSha256};effectiveRecipeSha256=$i.effectiveRecipeSha256;sdkSha256=$i.sdkArchiveSha256;packageSha256=(Sha $zip);packageBytes=(Get-Item -LiteralPath $zip).Length};
  result=@{status='BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY';runtimeExecuted=$false;buildExit=0;cleanupSafe=$true;normalServerStopOrNotStarted=$true};
  driverWorkspaceRemoved=$false;workspaceRemoved=$false;taskRemoved=$true;egressRulesRemoved=$true;runtimeTaskCreated=$false;runtimeEgressRulesCreated=$false}
+if ($ext -ceq 'pg_tle' -and $major -eq 17) {
+    # This is the bounded actual adapter report, not a raw compiler log.
+    $report=Join-Path $compiled 'final-ten-recipe-readback.json'
+    Need ((Test-Path -LiteralPath $report -PathType Leaf) -and (Get-Item -LiteralPath $report).Length -le 1048576) 'ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED'
+    $shape.actualAdapterRecipeReport=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json -AsHashtable
+    $shape.actualAdapterRecipeReportSha256=Sha $report
+}
 [IO.File]::Copy($zip,(Join-Path $out 'unsigned-inner.zip'),$false)
 Remove-Item -LiteralPath $job -Recurse -Force
 Need (-not (Test-Path -LiteralPath $job)) 'BUILD_WORKSPACE_CLEANUP_FAILED'
 $shape.driverWorkspaceRemoved=$true
-$shape|ConvertTo-Json -Depth 10|Set-Content -LiteralPath (Join-Path $out 'readback.json') -Encoding utf8NoBOM
+$shape|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $out 'readback.json') -Encoding utf8NoBOM

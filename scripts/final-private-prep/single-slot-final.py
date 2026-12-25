@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Private candidate's exact single-slot boundary; no automatic or formal operation.
-No GET: all raw inputs and genuine approval/frame must be supplied in this Run by
-the approved trusted local/private input route. No mock or old package fallback.
+Seq1 build_compare may obtain its explicitly approved fixed Git source and WinFlex
+plus SDK in the same Run. Private raw receipt inputs arrive through the dispatch
+event, never the candidate commit. Other slots retain the existing local-only path.
 """
 import argparse, hashlib, importlib.util, json, os, pathlib, re, shutil, stat, subprocess, sys, time, types, zipfile, io
 BASE=pathlib.Path(__file__).resolve().parent; ROOT=BASE.parents[1]; META=ROOT/"metadata/final-private-prep"
@@ -50,6 +51,9 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # preflight is by Muse, not inferred from local JSON. Nothing is dispatched.
     scope=row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]
     runtime=(mode!="BUILD_COMPARE")
+    seq1=(row["slot_key"]=="pg_tle|17" and not runtime)
+    q1=module(BASE/"seq1-same-run-intake.py") if seq1 else None
+    if seq1:need(m.get("source_intake_mode")==q1.MODE and q1.approved(approval),"EXPLICIT_SEQ1_SOURCE_TOOL_SCOPE")
     need(m["schema"]=="pgextwin.final-candidate-private-frame/v1" and m["slot_key"]==row["slot_key"] and
          m["scope"]==scope and m["mode"]==mode,"explicit slot/scope/mode")
     need(hex40(m["candidate_source_head"]) and hex64(m["effective_recipe_sha256"]) and
@@ -57,16 +61,16 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     sdk=m["sdk"]
     e=row["sdk_expected"]
     need(sdk["sha256"]==e["sha256"] and sdk["bytes"]==e["bytes"] and sdk["entry_count"]==e["entryCount"]
-         and hex64(sdk["actual_intake_receipt_sha256"]) and sdk["source"]=="AUTHORIZED_PRIVATE_LOCAL_ORIGINAL",
+         and hex64(sdk["actual_intake_receipt_sha256"]) and sdk["source"]==("PRIOR_HOST_STATIC_RECEIPT_SAME_RUN_PINNED_GET" if seq1 else "AUTHORIZED_PRIVATE_LOCAL_ORIGINAL"),
          "actual same-major whole SDK verification")
     if row["selected_SDK_edge"]:
         need(sdk["selected_member_roster_sha256"]==e["selectedPgfrMemberRosterSha256"] and
              sdk["selected_member_count"]==e["selectedPgfrMemberCount"],"selected SDK actual member roster")
     need(hex64(m["actual_source_archive_or_checkout_receipt_sha256"]) and
-         hex64(m["actual_toolchain_receipt_sha256"]) and hex64(m["actual_notice_input_roster_sha256"]),
+         (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")=="MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN" if seq1 else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
          "actual source/toolchain/notice inputs")
     host=m["host"];wf=m["workflow"]
-    need(host["windows_x64"] is True and hex64(host["private_transport_receipt_sha256"]) and
+    need(host["windows_x64"] is True and (host["private_transport_receipt_sha256"] is None and host.get("input_transport_mode")=="PRIVATE_WORKFLOW_DISPATCH_EVENT" if seq1 else hex64(host["private_transport_receipt_sha256"])) and
          hex64(host["approved_isolation_preflight_sha256"]) and host["host_local_winflex_positive"] is True and
          hex64(host["winflex_host_intake_receipt_sha256"]),"WinFlex/Windows trust/transport still HOLD")
     win=p["sourceExtras"]["winflex"]
@@ -89,7 +93,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
          "approved private diagnostic execution repository required")
     need(wf["path"]==".github/workflows/single-slot-final.yml" and wf["ref"]=="refs/heads/candidate/final-296-v1" and
          hex40(wf["head"]) and hex40(wf["reviewed_workflow_git_blob"]) and
-         hex64(wf["reviewed_workflow_raw_sha256"]) and set(wf["verified_dispatch_input_names"])=={"expected_commit","slot","mode","sdk_preflight","allow_pinned_get"} and
+         hex64(wf["reviewed_workflow_raw_sha256"]) and set(wf["verified_dispatch_input_names"])=={"expected_commit","slot","mode","sdk_preflight","allow_pinned_get","private_input_envelope"} and
          wf["one_slot_no_matrix"] is True and wf["guards_independently_reviewed"] is True and
          wf["private_output_only"] is True and wf["no_formal_finalize_sign_release"] is True,
          "future workflow unavailable or wrong ref/head/contract")
@@ -107,8 +111,10 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
              out["privately_preserved"] is True,"final package producer/approval before runtime")
     pre=m["live_preflight_record"]
     need(pre["branch_head"]==wf["head"] and pre["branch_ref"]==wf["ref"] and
-         pre["active_or_queued_runs"]==0 and pre["branch_prior_runs"]==0 and
-         pre["secrets"]==pre["variables"]==pre["environments"]==0 and pre["draft_not_merged"] is True and
+         pre["active_or_queued_runs"]==0 and type(pre["branch_prior_runs"]) is int and pre["branch_prior_runs"]>=0 and
+         type(pre["same_head_workflow_slot_prior_runs"]) is int and pre["same_head_workflow_slot_prior_runs"]==0 and
+         pre["same_head_workflow_slot"]=={"head":wf["head"],"workflow":wf["path"],"slot":row["slot_key"]} and
+         pre["secrets"]==pre["variables"]==pre["environments"]==0 and pre["candidate_not_merged_to_main"] is True and
          pre["attempt"]==1 and pre["guard_expected"] is True,"live preflight not confirmed")
     now=int(time.time());epoch=approval["recorded_epoch"]
     need(type(epoch) is int and -60<=now-epoch<=900 and
@@ -118,13 +124,13 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
          approval["workflow_head"]==wf["head"] and approval["workflow_ref"]==wf["ref"] and
          approval["repository_id"]==wf["repository_id"] and approval["candidate_input_manifest_sha256"]==msha and
          approval["approved"] is True and approval["attempt"]==1 and
-         approval["local_private_inputs_only"] is True and approval["private_diagnostic_output_only"] is True and
+         (q1.approved(approval) if seq1 else approval["local_private_inputs_only"] is True) and approval["private_diagnostic_output_only"] is True and
          approval["allow_pinned_get"] is True and approval["no_other_external_get_or_public_output"] is True and approval["no_formal_actions"] is True,
          "genuine fresh private owner approval absent/mismatched")
     x={"extension":scope,"pg_slot":"pg"+row["pg_version"].replace(".","-"),"expected_commit":wf["head"],
        "candidate_input_manifest_sha256":msha,"allow_local_private_inputs":True,"allow_exact_declared_recipe":True,
        "allow_build_only":not runtime,"allow_runtime_witness":runtime,"allow_private_diagnostic_output":True,
-       "allow_edb_get":True,"allow_source_get":False,"allow_winflex_get":False,"allow_prior_artifact":False,
+       "allow_edb_get":True,"allow_source_get":seq1,"allow_winflex_get":seq1,"allow_prior_artifact":False,
        "allow_public_output":False,"sdk_preflight":f"v1:{scope}:{wf['head']}:{epoch}:{approval_sha}:{sdk['sha256']}"}
     need(set(x)==set(p["workflowContract"]["requiredInputs"]),"existing semantic input vocabulary")
     return {"status":"APPROVAL_BOUND_PRIVATE_SINGLE_SLOT_WORKSHEET_NOT_EXECUTED","slot_key":row["slot_key"],"workflow":wf["path"],
@@ -137,7 +143,8 @@ def exact_numeric_frame(frame,approval,row,c):
     for v,x in [(s["bytes"],e["bytes"]),(s["entry_count"],e["entryCount"]),(w["repository_id"],c["id"]),
                 (approval["repository_id"],c["id"]),(approval["attempt"],1),(pre["attempt"],1)]:
         need(type(v) is int and v==x,"EXACT_INTEGER_IDENTITY")
-    for n in ("active_or_queued_runs","branch_prior_runs","secrets","variables","environments"):
+    need(type(pre["branch_prior_runs"]) is int and pre["branch_prior_runs"]>=0,"ACTUAL_BRANCH_RUN_COUNT")
+    for n in ("active_or_queued_runs","same_head_workflow_slot_prior_runs","secrets","variables","environments"):
         need(type(pre[n]) is int and pre[n]==0,"EXACT_LIVE_ZERO_COUNT")
     if row["selected_SDK_edge"]:
         need(type(s["selected_member_count"]) is int and s["selected_member_count"]==e["selectedPgfrMemberCount"],"EXACT_SELECTED_MEMBERS")
@@ -147,6 +154,9 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     h=module(BASE/"host-intake-9.py");_,_,_,specs=h.contract();sdk_spec=specs["sdk:"+str(row["pg_major"])]
     need(args.allow_pinned_get=="true" and a["allow_pinned_get"] is True and a["sdk_url"]==h.SDK_ORIGINS[row["pg_major"]] and
          a["sdk_sha256"]==sdk_spec["sha256"] and a["no_other_external_get_or_public_output"] is True,"EXACT_OWNER_APPROVED_SDK_GET_ONLY")
+    seq1=(row["slot_key"]=="pg_tle|17" and mode=="BUILD_COMPARE")
+    q1=module(BASE/"seq1-same-run-intake.py") if seq1 else None
+    if seq1:need(q1.approved(a),"EXPLICIT_SEQ1_SOURCE_TOOL_SCOPE")
     wf=m["workflow"];need(wf["repository"]==c["repo"] and wf["repository_id"]==c["id"] and
                          wf["ref"]==c["ref"] and wf["head"]==c["head"],"REAL_CANDIDATE_WORKFLOW_IDENTITY")
     exact_numeric_frame(m,a,row,c)
@@ -159,6 +169,9 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
        "toolchain":m["actual_toolchain_receipt_sha256"],"transport":hs["private_transport_receipt_sha256"],
        "isolation":hs["approved_isolation_preflight_sha256"],"winflex":hs["winflex_host_intake_receipt_sha256"],
        "sdk":m["sdk"]["actual_intake_receipt_sha256"]}
+    if seq1:
+        refs.pop("toolchain");refs.pop("transport") # future observations, never invented before dispatch
+        refs["notice"]=m["actual_notice_input_roster_sha256"]
     if row["extension"]=="http" and mode=="BUILD_COMPARE":refs["curl"]=m["curl_source"]["receipt_sha256"]
     for n,d in refs.items():
         raw=local_read(input_dir/"receipts"/(n+".json"));need(sha(raw)==d,"ACTUAL_BOUND_INPUT_RECEIPT_BYTES")
@@ -171,6 +184,12 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
                       o.get("verdict") not in ("PASS_STATIC_CANDIDATE","REJECT_DYNAMIC_EXCLUSION_RANGE","INVALID_PORT_RANGE") and
                       o.get("status") not in ("REHEARSAL_CANDIDATE_ONLY_NOT_RESERVED","HOLD_NO_ELIGIBLE_DECLARED_PG_PORT"),
                       "STATIC_REHEARSAL_IS_NOT_ACTUAL_ISOLATION")
+    if seq1:
+        q1.source_reference(ROOT,parse(local_read(input_dir/"receipts/source.json")))
+        q1.notice_reference(ROOT,parse(local_read(input_dir/"receipts/source.json")),parse(local_read(input_dir/"receipts/notice.json")))
+        q1.observed_isolation(parse(local_read(input_dir/"receipts/isolation.json")))
+        q1.prior_host_receipt(parse(local_read(input_dir/"receipts/sdk.json")),"sdk:17")
+        q1.prior_host_receipt(parse(local_read(input_dir/"receipts/winflex.json")),"winflex")
     return frame_path,approval_path,q,m,sha(fr),sha(ar),parse(local_read(input_dir/"receipts/sdk.json"))
 
 def recipe_row(row,m):
@@ -226,7 +245,7 @@ def main():
     a=argparse.ArgumentParser()
     for n in ("expected-commit","slot","mode","sdk-preflight","allow-pinned-get"):a.add_argument("--"+n,required=True)
     args=a.parse_args()
-    out=None;work=None;context=None
+    out=None;work=None;context=None;driver_started=False;phase="PRIVATE_CONTEXT";seq1=False;win=None
     try:
         context=module(BASE/"private-context.py").context(args.expected_commit)
         c=context;out=c["temp"]/("pgextwin-single-slot-final-"+c["run"]);out.mkdir(exist_ok=False)
@@ -236,19 +255,32 @@ def main():
             need(row["kind"]=="BUILD_COMPARE","BRIDGE_SLOT_REQUIRES_EXISTING_WITNESS")
             mode="BUILD_COMPARE"
         else:mode="BRIDGE_WITNESS" if row["kind"]=="BRIDGE_WITNESS" else "BOUNDED_RUNTIME_WITNESS"
-        input_dir=c["temp"]/"pgextwin-private-inputs"
+        seq1=(row["slot_key"]=="pg_tle|17" and mode=="BUILD_COMPARE")
+        work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
+        actual_transport=None;actual_source=None;actual_winflex=None
+        phase="PRIVATE_INPUT_RECEIPTS"
+        if seq1:
+            q1=module(BASE/"seq1-same-run-intake.py")
+            input_dir=work/"private-event-inputs"
+            actual_transport=q1.extract_event(os.environ["GITHUB_EVENT_PATH"],input_dir)
+        else:
+            input_dir=c["temp"]/"pgextwin-private-inputs"
         fr,ar,q,m,fh,ah,prior_sdk=frame_inputs(c,row,mode,plan,args,input_dir)
         source_manifest=recipe_row(row,m)
-        work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
         # Exact same-Run SDK original GET only. The previous intake receipt is
         # a genuine historical static reference, not transferred SDK bytes.
+        phase="ACTUAL_SDK_GET_AND_STAGE"
         stage=module(BASE/"pgport-sdk-stage.py").download_and_stage(work,row["pg_major"],args.allow_pinned_get=="true")
         actual=stage["actualStaticReceipt"]
         need(stage["originalDeleted"] is True and stage["sdkSha256"]==row["sdk_expected"]["sha256"] and
              prior_sdk["schema"]=="pgextwin.static-local-original-receipt/v1" and prior_sdk["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and
              prior_sdk["key"]==actual["key"] and prior_sdk["actual"]==actual["actual"] and
              prior_sdk["platformObserved"]==actual["platformObserved"]=="Windows","SAME_RUN_SDK_STATIC_IDENTITY")
-        upstream=input_dir/"upstream"
+        phase="EXACT_UPSTREAM_SOURCE"
+        if seq1:
+            upstream,actual_source=q1.acquire_source(ROOT,work,parse(local_read(input_dir/"receipts/source.json")))
+        else:
+            upstream=input_dir/"upstream"
         need(upstream.is_dir() and not upstream.is_symlink(),"EXACT_LOCAL_UPSTREAM_CHECKOUT_REQUIRED")
         g=subprocess.run(["git","--no-replace-objects","-C",str(upstream),"rev-parse","HEAD"],capture_output=True,text=True,timeout=20)
         need(g.returncode==0 and g.stdout.strip()==row["candidate_source"]["upstreamCommit"],"EXACT_LOCAL_UPSTREAM_COMMIT")
@@ -265,7 +297,12 @@ def main():
             need(rec["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY","LOCAL_TOOL_OR_SOURCE_NOT_VERIFIED")
             return str(path)
         ext=row["extension"]
-        win=extra("winflex",ext=="pg_tle" or (ext=="pg_hint_plan" and row["pg_major"]>=17))
+        phase="ACTUAL_WINFLEX_INPUT"
+        if seq1:
+            win,actual_winflex=q1.acquire_winflex(host,work,parse(local_read(input_dir/"receipts/winflex.json")))
+            win=str(win)
+        else:
+            win=extra("winflex",ext=="pg_tle" or (ext=="pg_hint_plan" and row["pg_major"]>=17))
         core=extra("pg-core:"+row["pg_version"],ext=="pg_hint_plan" and row["pg_major"] in (15,16))
         curl=extra("curl",ext=="http")
         q3c=input_dir/"q3c-control-lock.json"
@@ -285,6 +322,7 @@ def main():
         diag=work/"diagnostic-output";diag.mkdir()
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
+        phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
         done=subprocess.run(["pwsh","-NoLogo","-NoProfile","-NonInteractive","-File",str(driver),
           "-SlotKey",row["slot_key"],"-Mode",mode,"-FramePath",str(fr),"-ApprovalPath",str(ar),
           "-PreparedInputsPath",str(prepared),"-OutputDir",str(diag)],cwd=ROOT,
@@ -292,19 +330,34 @@ def main():
           capture_output=True,timeout=1800)
         need(done.returncode==0,"DEDICATED_DIAGNOSTIC_NOT_COMPLETE")
         rb,raw=verify_driver_output(c,row,mode,m,fh,ah,diag)
+        result=parse(rb)
+        if seq1:
+            # Actual adapter facts are captured before its owned workspace is deleted.
+            need(result.get("actualAdapterRecipeReport",{}).get("extension")=="pg_tle","ACTUAL_PG_TLE_BUILD_REPORT_REQUIRED")
+            result["sameRunInputs"]={"privateEventInputReceipt":actual_transport,
+              "actualSourceCheckoutReceipt":actual_source,"actualWinflexReceipt":actual_winflex,
+              "actualSdkReceipt":stage["actualStaticReceipt"],"actualSdkOriginalDeleted":stage["originalDeleted"]}
+            result["sameRunInputs"]["actualWinflexOriginalDeleted"]=False
+            pathlib.Path(win).unlink()
+            need(not pathlib.Path(win).exists(),"OWNED_WINFLEX_ORIGINAL_DELETE")
+            result["sameRunInputs"]["actualWinflexOriginalDeleted"]=True
+        phase="OWNED_OUTER_CLEANUP"
         shutil.rmtree(work);need(not work.exists(),"OUTER_WORKSPACE_CLEANUP_FAILED");work=None
-        actual=parse(rb);actual["workspaceRemoved"]=True
+        actual=result;actual["workspaceRemoved"]=True
         (out/"readback.json").write_text(json.dumps(actual,sort_keys=True),encoding="utf-8");(out/"unsigned-inner.zip").write_bytes(raw)
         print("ACTUAL_DIAGNOSTIC_OUTPUT_ONLY; not formal")
         return 0
     except Exception as e:
-        if work is not None:
-            # Do not delete unknown live process state; driver must provide clean
-            # stop. Private runner owns scratch; no raw material is uploaded.
-            pass
+        cleanup=False
+        if work is not None and not driver_started:
+            # No compiler/server launched yet; only this Run owns this scratch.
+            try:shutil.rmtree(work);cleanup=not work.exists()
+            except OSError:cleanup=False
+        # After an unknown driver failure, never claim cleanup or publish partial artifacts.
         if out is not None and out.is_dir():
             if (out/"unsigned-inner.zip").exists():(out/"unsigned-inner.zip").unlink()
-            r={"status":"HOLD_NOT_RUN_OR_RESULT_UNVERIFIED","reason":str(e) if isinstance(e,Hold) and re.fullmatch("[A-Z0-9_]{1,100}",str(e)) else type(e).__name__,
+            r={"status":"HOLD_NOT_RUN_OR_RESULT_UNVERIFIED","reason":str(e) if isinstance(e,(Hold,ValueError)) and re.fullmatch("[A-Z0-9_]{1,100}",str(e)) else type(e).__name__,
+               "phase":phase,"workspaceRemoved":cleanup,
                "repo":context["repo"],"run":context["run"],"attempt":1,"commit":context["head"],"ref":context["ref"],"formalBindingCount":0,
                "actualRuntimeCertified":False,"unsignedOutputReturned":False}
             (out/"readback.json").write_text(json.dumps(r,sort_keys=True),encoding="utf-8")
