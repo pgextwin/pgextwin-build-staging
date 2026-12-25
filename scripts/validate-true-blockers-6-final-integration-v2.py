@@ -1,0 +1,764 @@
+#!/usr/bin/env python3
+"""
+Read-only final integrated re-verification validator (v2) across the full 7-PR chain:
+  - #631 (pre-HOLD aggregation, 6 true blockers)
+  - #646 (true-blockers-6 final coverage v1)
+  - #650 (hardened v2 true-blockers-6 coverage + cross-review)
+  - #652 (HOLD-OWN-01 owner-decision packet + validator v1)
+  - #653 (hardened v2 owner-decision packet validator + cross-review)
+  - #655 (true-blockers-6 re-verification with #652/#653 v1)
+  - #657 (hardened v2 true-blockers-6 re-verification + cross-review)
+
+Mechanically enforces:
+  1. Exact 6-blocker partition (owner-decision 1 / data-missing 2 / implementation-missing 1 / live-check 2),
+     all 6 HOLD_OPEN, 0 closed, 0 duplicates, 0 missing, 0 unknown, 0 category drift.
+  2. Strict anti-false-GO invariants: packetComplete=true does NOT imply GO or owner approval;
+     ownerDecisionMade=false, decisionStatus=UNDECIDED_PENDING_OWNER, actualApproved=false,
+     actualChoice=null, packetCompletionTreatedAsGo=false, formalIntegrationAllowed=false,
+     formalBinding=0/296, diagnosed=296, repairPending=0, dispatches=0.
+  3. Full cross-review integrity across #650, #653, and #657 (0 remaining FA, per-mutation reconciliation,
+     targetPR binding, self-test pass, non-regression pass, immutability verified).
+  4. End-to-end cross-PR SHA-256 chain across #652/#653/#655/#657 and execution before/after SHA-256
+     immutability across all 14 tracked input files.
+
+No owner decision, no formal binding, no publication, no signing, no merge, no workflow_dispatch.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import datetime as dt
+import hashlib
+import json
+import pathlib
+import sys
+import tempfile
+from typing import Any, Dict, List, Optional, Tuple
+
+
+EXPECTED_BLOCKERS: Dict[str, str] = {
+    "HOLD-OWN-01": "owner-decision",
+    "HOLD-DATA-01": "data-missing",
+    "HOLD-DATA-02": "data-missing",
+    "HOLD-IMPL-03": "implementation-missing",
+    "HOLD-LIVE-01": "live-check",
+    "HOLD-LIVE-02": "live-check",
+}
+
+EXPECTED_CATEGORY_COUNTS: Dict[str, int] = {
+    "owner-decision": 1,
+    "data-missing": 2,
+    "implementation-missing": 1,
+    "live-check": 2,
+}
+
+EXPECTED_INTEGRATED_CHAIN: Dict[str, str] = {
+    "pr631": "HOLD_FORMAL_INTEGRATION_BLOCKED",
+    "pr635": "NO_GO_STATIC_GRAPH_VALID_28_OF_28_ACTUAL_HOLD",
+    "pr639": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+    "pr642": "NO_GO_IMPL_LIVE_3_OF_3_REQUIRE_LIVE_OR_PRIVATE_ENV",
+    "pr645": "NO_GO_IMPL_LIVE_3_OF_3_REQUIRE_LIVE_OR_PRIVATE_ENV",
+}
+
+INPUT_NAMES = [
+    "pr631_summary",
+    "pr631_deduplicated_holds",
+    "pr646_summary",
+    "pr646_matrix",
+    "pr650_summary",
+    "pr650_matrix",
+    "pr650_cross_review",
+    "pr652_packet",
+    "pr652_summary",
+    "pr653_summary",
+    "pr653_cross_review",
+    "pr655_summary",
+    "pr657_summary",
+    "pr657_cross_review",
+]
+
+CROSS_HASH_MAP_652_653 = {
+    "pr631_summary": "pr631_summary",
+    "pr631_deduplicated_holds": "pr631_deduplicated_holds",
+    "pr646_summary": "pr646_summary",
+    "pr646_matrix": "pr646_matrix",
+    "pr650_summary": "pr650_summary",
+    "pr650_matrix": "pr650_matrix",
+    "pr650_cross_review": "pr650_cross_review",
+    "owner_decision_packet_json": "pr652_packet",
+}
+
+CROSS_HASH_KEYS_655_657 = [
+    "pr631_summary",
+    "pr631_deduplicated_holds",
+    "pr646_summary",
+    "pr646_matrix",
+    "pr650_summary",
+    "pr650_matrix",
+    "pr650_cross_review",
+    "pr652_packet",
+    "pr652_summary",
+    "pr653_summary",
+    "pr653_cross_review",
+]
+
+
+def is_strict_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def sha256_file(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_governance(gov: Any, label: str, deficiencies: List[str], include_ops: bool = False) -> None:
+    if not isinstance(gov, dict):
+        deficiencies.append(f"{label}:governance_missing")
+        return
+    req = [("diagnosed", 296), ("repairPending", 0), ("formalBinding", 0), ("dispatches", 0)]
+    if include_ops:
+        req.extend([("formalOperations", 0), ("externalOperations", 0), ("repoMutations", 0)])
+    for k, exp in req:
+        v = gov.get(k)
+        if not (is_strict_int(v) and v == exp):
+            deficiencies.append(f"{label}:governance_{k}_invalid:got={v!r},expected={exp}")
+    if gov.get("dotPRsUntouched") is not True:
+        deficiencies.append(f"{label}:governance_dotPRsUntouched_not_true")
+
+
+def check_coverage_audit_block(ca: Any, label: str, deficiencies: List[str], has_covered_key: bool = False) -> None:
+    if not isinstance(ca, dict):
+        deficiencies.append(f"{label}:coverageAudit_missing")
+        return
+    req = [
+        ("expectedTrueBlockersTotal", 6),
+        ("observedTrueBlockersTotal", 6),
+        ("duplicateIdsCount", 0),
+        ("missingIdsCount", 0),
+        ("unknownIdsCount", 0),
+        ("categoryDriftCount", 0),
+        ("openBlockersCount", 6),
+        ("closedBlockersCount", 0),
+    ]
+    if has_covered_key:
+        req.append(("coveredInUnifiedMatrix", 6))
+    for k, exp in req:
+        v = ca.get(k)
+        if not (is_strict_int(v) and v == exp):
+            deficiencies.append(f"{label}:coverageAudit_{k}_invalid:got={v!r},expected={exp}")
+    if ca.get("categoryCounts") != EXPECTED_CATEGORY_COUNTS:
+        deficiencies.append(f"{label}:coverageAudit_categoryCounts_mismatch")
+
+
+def audit_blocker_list(
+    items: Any,
+    label: str,
+    require_open_status: bool,
+    require_non_closable: bool,
+    deficiencies: List[str],
+) -> Dict[str, Any]:
+    if not isinstance(items, list):
+        deficiencies.append(f"{label}:blockers_not_list")
+        return {"observedCount": 0, "duplicateIdsCount": 0, "missingIdsCount": 6, "unknownIdsCount": 0, "categoryDriftCount": 0, "openCount": 0, "closedCount": 0, "categoryCounts": {}}
+    seen_norm: set[str] = set()
+    dups, unknowns, drifts = [], [], []
+    cat_counts: Dict[str, int] = {}
+    open_cnt = closed_cnt = 0
+    for idx, b in enumerate(items):
+        if not isinstance(b, dict):
+            deficiencies.append(f"{label}:item_not_dict[{idx}]")
+            continue
+        cid, cat = b.get("canonicalHoldId"), b.get("category")
+        if not isinstance(cid, str) or not cid or cid != cid.strip():
+            deficiencies.append(f"{label}:invalid_id[{idx}]={cid!r}")
+            continue
+        if cid.lower() in seen_norm:
+            dups.append(cid)
+        seen_norm.add(cid.lower())
+        if cid not in EXPECTED_BLOCKERS:
+            unknowns.append(cid)
+        elif cat != EXPECTED_BLOCKERS[cid]:
+            drifts.append(f"{cid}:{cat}!={EXPECTED_BLOCKERS[cid]}")
+        if isinstance(cat, str):
+            cat_counts[cat] = cat_counts.get(cat, 0) + 1
+        if require_open_status:
+            if b.get("status") == "HOLD_OPEN":
+                open_cnt += 1
+            else:
+                closed_cnt += 1
+                deficiencies.append(f"{label}:blocker_not_HOLD_OPEN:{cid}={b.get('status')!r}")
+        else:
+            if b.get("blocksFormalIntegration") is True:
+                open_cnt += 1
+            else:
+                closed_cnt += 1
+                deficiencies.append(f"{label}:blocker_not_blocking:{cid}")
+        if require_non_closable and b.get("closableWithoutExternalOrOwnerAction") is not False:
+            deficiencies.append(f"{label}:closable_not_false:{cid}")
+    missing = sorted(set(EXPECTED_BLOCKERS) - {b.get("canonicalHoldId") for b in items if isinstance(b, dict)})
+    if dups:
+        deficiencies.append(f"{label}:duplicate_ids:{dups}")
+    if missing:
+        deficiencies.append(f"{label}:missing_ids:{missing}")
+    if unknowns:
+        deficiencies.append(f"{label}:unknown_ids:{unknowns}")
+    if drifts:
+        deficiencies.append(f"{label}:category_drift:{drifts}")
+    if cat_counts != EXPECTED_CATEGORY_COUNTS:
+        deficiencies.append(f"{label}:category_counts_mismatch:got={cat_counts}")
+    return {
+        "observedCount": len(items),
+        "duplicateIdsCount": len(dups),
+        "missingIdsCount": len(missing),
+        "unknownIdsCount": len(unknowns),
+        "categoryDriftCount": len(drifts),
+        "openCount": open_cnt,
+        "closedCount": closed_cnt,
+        "categoryCounts": cat_counts,
+    }
+
+
+def check_cross_review(
+    cr: Any,
+    label: str,
+    expected_target_pr: int,
+    min_selftest: int,
+    uses_strict_key: bool,
+    deficiencies: List[str],
+) -> None:
+    if not isinstance(cr, dict):
+        deficiencies.append(f"{label}:missing")
+        return
+    tp = cr.get("targetPR") or {}
+    if not (is_strict_int(tp.get("number")) and tp.get("number") == expected_target_pr):
+        deficiencies.append(f"{label}:targetPR_invalid:{tp.get('number')!r}")
+    tot = cr.get("totals") or {}
+    tried, v2_rej, rem = tot.get("mutationsTried"), tot.get("v2StrictlyRejected"), tot.get("v2FalseAcceptanceRemaining")
+    if not (is_strict_int(tried) and tried > 0 and is_strict_int(v2_rej) and v2_rej == tried and is_strict_int(rem) and rem == 0):
+        deficiencies.append(f"{label}:totals_invalid:tried={tried!r},v2Rej={v2_rej!r},rem={rem!r}")
+    st = cr.get("v2SelfTest") or {}
+    if st.get("passed") is not True or not (is_strict_int(st.get("passedCount")) and is_strict_int(st.get("totalCount")) and st["passedCount"] == st["totalCount"] and st["totalCount"] >= min_selftest):
+        deficiencies.append(f"{label}:selftest_invalid")
+    nr = cr.get("realDataNonRegression") or {}
+    if nr.get("passed") is not True or nr.get("formalIntegrationAllowed") is not False or nr.get("inputImmutabilityVerified") is not True:
+        deficiencies.append(f"{label}:non_regression_or_immut_failed")
+    muts = cr.get("mutations")
+    if not isinstance(muts, list) or not is_strict_int(tried) or len(muts) != tried:
+        deficiencies.append(f"{label}:mutations_len_mismatch")
+    else:
+        for m in muts:
+            if not isinstance(m, dict):
+                deficiencies.append(f"{label}:mutation_not_dict")
+                break
+            if uses_strict_key:
+                if m.get("v2StrictlyRejected") is not True:
+                    deficiencies.append(f"{label}:mutation_not_strictly_rejected")
+                    break
+            else:
+                if m.get("v2Rejected") is not True or m.get("v2FalseAcceptance") is not False:
+                    deficiencies.append(f"{label}:mutation_not_strictly_rejected")
+                    break
+
+
+def validate_final_integration(
+    inputs: Dict[str, Any],
+    live_input_shas: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    deficiencies: List[str] = []
+
+    # 1. #631
+    p631_sum = inputs.get("pr631_summary")
+    p631_dedup = inputs.get("pr631_deduplicated_holds")
+    if not isinstance(p631_sum, dict) or p631_sum.get("overallVerdict") != "HOLD_FORMAL_INTEGRATION_BLOCKED":
+        deficiencies.append("pr631:summary_verdict_invalid")
+    elif p631_sum.get("inputImmutabilityVerified") is not True:
+        deficiencies.append("pr631:immutability_not_verified")
+    audit_631 = audit_blocker_list(
+        p631_dedup.get("trueFormalIntegrationBlockers") if isinstance(p631_dedup, dict) else None,
+        "pr631",
+        require_open_status=False,
+        require_non_closable=False,
+        deficiencies=deficiencies,
+    )
+
+    # 2. #646 & #650
+    for label, sum_k, mat_k in (("pr646", "pr646_summary", "pr646_matrix"), ("pr650", "pr650_summary", "pr650_matrix")):
+        s, m = inputs.get(sum_k), inputs.get(mat_k)
+        if not isinstance(s, dict):
+            deficiencies.append(f"{label}:summary_missing")
+        else:
+            if s.get("overallVerdict") != "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED":
+                deficiencies.append(f"{label}:verdict_invalid")
+            if s.get("formalIntegrationAllowed") is not False:
+                deficiencies.append(f"{label}:false_go_formalIntegrationAllowed_not_false")
+            if s.get("falseGoPrevented") is not True or s.get("deficiencies") != [] or s.get("inputImmutabilityVerified") is not True:
+                deficiencies.append(f"{label}:guard_or_immut_invalid")
+            chain = s.get("integratedValidatorChain")
+            if not isinstance(chain, dict) or any(chain.get(ck) != cv for ck, cv in EXPECTED_INTEGRATED_CHAIN.items()):
+                deficiencies.append(f"{label}:integratedValidatorChain_mismatch")
+            check_coverage_audit_block(s.get("coverageAudit"), label, deficiencies, has_covered_key=True)
+            check_governance(s.get("governance"), label, deficiencies)
+        if not isinstance(m, dict) or not (is_strict_int(m.get("totalBlockers")) and m.get("totalBlockers") == 6):
+            deficiencies.append(f"{label}:matrix_totalBlockers_not_6")
+        audit_blocker_list(m.get("blockers") if isinstance(m, dict) else None, f"{label}_matrix", True, True, deficiencies)
+
+    check_cross_review(inputs.get("pr650_cross_review"), "pr650_cross_review", 646, 20, True, deficiencies)
+
+    # 3. #652 packet + #652/#653 summaries + #653 cross-review
+    pkt = inputs.get("pr652_packet")
+    if not isinstance(pkt, dict):
+        deficiencies.append("pr652_packet:missing")
+    else:
+        if pkt.get("blockerId") != "HOLD-OWN-01" or pkt.get("category") != "owner-decision":
+            deficiencies.append("pr652_packet:blocker_identity_mismatch")
+        if pkt.get("decisionStatus") != "UNDECIDED_PENDING_OWNER":
+            deficiencies.append(f"pr652_packet:decisionStatus_not_undecided:{pkt.get('decisionStatus')!r}")
+        if pkt.get("actualApproved") is not False or pkt.get("actualChoice") is not None:
+            deficiencies.append("pr652_packet:owner_already_approved_or_chosen")
+        if pkt.get("formalIntegrationAllowed") is not False or pkt.get("decisionAloneUnlocksFormalIntegration") is not False:
+            deficiencies.append("pr652_packet:false_go_flag_true")
+        if not (is_strict_int(pkt.get("remainingOtherTrueBlockersCount")) and pkt.get("remainingOtherTrueBlockersCount") == 5):
+            deficiencies.append("pr652_packet:remainingOtherTrueBlockersCount_not_5")
+        other5 = pkt.get("remainingOtherTrueBlockers")
+        if isinstance(other5, list):
+            st_own = "HOLD_OPEN" if (pkt.get("decisionStatus") == "UNDECIDED_PENDING_OWNER" and pkt.get("actualApproved") is False) else "CLOSED_PREMATURE"
+            audit_blocker_list(
+                [{"canonicalHoldId": pkt.get("blockerId"), "category": pkt.get("category"), "status": st_own}] + other5,
+                "pr652_packet_reconstructed_6",
+                True,
+                False,
+                deficiencies,
+            )
+        else:
+            deficiencies.append("pr652_packet:remainingOtherTrueBlockers_not_list")
+        check_governance(pkt.get("governanceBaseline"), "pr652_packet", deficiencies, include_ops=True)
+        nag = pkt.get("nonAssertionGuard")
+        if not isinstance(nag, dict) or any(nag.get(k) is not True for k in ("noUnfoundedAssertions", "noDecisionMadeInPacket", "noFormalBindingOrPublication", "dotPRsUntouched")):
+            deficiencies.append("pr652_packet:nonAssertionGuard_invalid")
+
+    for label, key, min_st, req_cited in (("pr652_summary", "pr652_summary", 15, False), ("pr653_summary", "pr653_summary", 23, True)):
+        s = inputs.get(key)
+        if not isinstance(s, dict):
+            deficiencies.append(f"{label}:missing")
+            continue
+        if s.get("overallVerdict") != "PASS_PACKET_COMPLETE_OWNER_UNDECIDED_NO_GO":
+            deficiencies.append(f"{label}:verdict_invalid")
+        if s.get("formalIntegrationAllowed") is not False or s.get("falseGoPrevented") is not True or s.get("deficiencies") != [] or s.get("inputImmutabilityVerified") is not True:
+            deficiencies.append(f"{label}:guard_or_immut_invalid")
+        st = s.get("selfTest") or {}
+        if st.get("passed") is not True or not (is_strict_int(st.get("passedCount")) and is_strict_int(st.get("totalCount")) and st["passedCount"] == st["totalCount"] and st["totalCount"] >= min_st):
+            deficiencies.append(f"{label}:selfTest_invalid")
+        pa = s.get("packetAudit") or {}
+        if pa.get("blockerId") != "HOLD-OWN-01" or pa.get("decisionStatus") != "UNDECIDED_PENDING_OWNER" or pa.get("actualApproved") is not False:
+            deficiencies.append(f"{label}:packetAudit_owner_state_invalid")
+        if not (is_strict_int(pa.get("optionsCount")) and pa.get("optionsCount") == 3) or pa.get("optionIds") != ["A", "B", "C"]:
+            deficiencies.append(f"{label}:packetAudit_options_invalid")
+        if req_cited and (not isinstance(pa.get("citedPRsInBody"), list) or not {631, 646, 650}.issubset(set(pa["citedPRsInBody"]))):
+            deficiencies.append(f"{label}:packetAudit_citedPRsInBody_incomplete")
+        check_governance(s.get("governance"), label, deficiencies)
+        if live_input_shas is not None:
+            rb, ra = s.get("inputFilesSha256Before") or {}, s.get("inputFilesSha256After") or {}
+            if rb != ra or any(rb.get(rk) != live_input_shas.get(lk) for rk, lk in CROSS_HASH_MAP_652_653.items()):
+                deficiencies.append(f"{label}:cross_pr_sha_mismatch")
+
+    check_cross_review(inputs.get("pr653_cross_review"), "pr653_cross_review", 652, 23, False, deficiencies)
+
+    # 4. #655 & #657 summaries + #657 cross-review
+    for label, key, min_st in (("pr655_summary", "pr655_summary", 16), ("pr657_summary", "pr657_summary", 23)):
+        s = inputs.get(key)
+        if not isinstance(s, dict):
+            deficiencies.append(f"{label}:missing")
+            continue
+        if s.get("overallVerdict") != "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_REVERIFIED_WITH_OWNER_PACKET":
+            deficiencies.append(f"{label}:verdict_invalid:{s.get('overallVerdict')!r}")
+        if s.get("formalIntegrationAllowed") is not False:
+            deficiencies.append(f"{label}:false_go_formalIntegrationAllowed_not_false")
+        if s.get("falseGoPrevented") is not True or s.get("packetComplete") is not True:
+            deficiencies.append(f"{label}:packet_or_guard_flag_invalid")
+        if s.get("ownerDecisionMade") is not False or s.get("packetCompletionTreatedAsGo") is not False:
+            deficiencies.append(f"{label}:false_go_owner_or_packet_treated_as_go")
+        if s.get("deficiencies") != [] or s.get("inputImmutabilityVerified") is not True:
+            deficiencies.append(f"{label}:deficiencies_or_immut_invalid")
+        st = s.get("selfTest") or {}
+        if st.get("passed") is not True or not (is_strict_int(st.get("passedCount")) and is_strict_int(st.get("totalCount")) and st["passedCount"] == st["totalCount"] and st["totalCount"] >= min_st):
+            deficiencies.append(f"{label}:selfTest_invalid")
+        ob = s.get("ownerPacketBridge") or {}
+        if ob.get("blockerId") != "HOLD-OWN-01" or ob.get("decisionStatus") != "UNDECIDED_PENDING_OWNER" or ob.get("actualApproved") is not False or ob.get("actualChoice") is not None or ob.get("blockerStatusIn6Matrix") != "HOLD_OPEN":
+            deficiencies.append(f"{label}:ownerPacketBridge_invalid")
+        check_coverage_audit_block(s.get("coverageAudit"), label, deficiencies)
+        check_governance(s.get("governance"), label, deficiencies)
+        if live_input_shas is not None:
+            rb, ra = s.get("inputFilesSha256Before") or {}, s.get("inputFilesSha256After") or {}
+            if rb != ra or any(rb.get(k) != live_input_shas.get(k) for k in CROSS_HASH_KEYS_655_657):
+                deficiencies.append(f"{label}:cross_pr_sha_mismatch")
+
+    check_cross_review(inputs.get("pr657_cross_review"), "pr657_cross_review", 655, 23, False, deficiencies)
+
+    verdict = (
+        "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2"
+        if len(deficiencies) == 0
+        else "FAIL_FINAL_INTEGRATION_REVERIFY_V2_DEFICIENT"
+    )
+    return {
+        "overallVerdict": verdict,
+        "formalIntegrationAllowed": False,
+        "falseGoPrevented": True,
+        "packetComplete": len(deficiencies) == 0,
+        "ownerDecisionMade": False,
+        "decisionStatus": "UNDECIDED_PENDING_OWNER",
+        "packetCompletionTreatedAsGo": False,
+        "deficiencies": deficiencies,
+        "coverageAudit": {
+            "expectedTrueBlockersTotal": 6,
+            "observedTrueBlockersTotal": audit_631["observedCount"],
+            "duplicateIdsCount": audit_631["duplicateIdsCount"],
+            "missingIdsCount": audit_631["missingIdsCount"],
+            "unknownIdsCount": audit_631["unknownIdsCount"],
+            "categoryDriftCount": audit_631["categoryDriftCount"],
+            "openBlockersCount": 6 if len(deficiencies) == 0 else audit_631["openCount"],
+            "closedBlockersCount": 0 if len(deficiencies) == 0 else audit_631["closedCount"],
+            "categoryCounts": audit_631["categoryCounts"],
+            "expectedCategoryCounts": EXPECTED_CATEGORY_COUNTS,
+        },
+        "integratedChainPRs": [631, 646, 650, 652, 653, 655, 657],
+        "governance": {
+            "diagnosed": 296,
+            "repairPending": 0,
+            "formalBinding": 0,
+            "dispatches": 0,
+            "dotPRsUntouched": True,
+        },
+    }
+
+
+def load_real_inputs(inputs_dir: pathlib.Path) -> Tuple[Dict[str, Any], Dict[str, pathlib.Path]]:
+    loaded: Dict[str, Any] = {}
+    paths: Dict[str, pathlib.Path] = {}
+    for n in INPUT_NAMES:
+        p = inputs_dir / f"{n}.json"
+        paths[n] = p
+        loaded[n] = json.loads(p.read_text(encoding="utf-8"))
+    return loaded, paths
+
+
+def make_synthetic_valid_fixture() -> Tuple[Dict[str, Any], Dict[str, str]]:
+    blockers_dedup = [{"canonicalHoldId": k, "category": v, "blocksFormalIntegration": True} for k, v in EXPECTED_BLOCKERS.items()]
+    blockers_mat = [{"canonicalHoldId": k, "category": v, "status": "HOLD_OPEN", "closableWithoutExternalOrOwnerAction": False} for k, v in EXPECTED_BLOCKERS.items()]
+    cov_full = {
+        "expectedTrueBlockersTotal": 6,
+        "observedTrueBlockersTotal": 6,
+        "coveredInUnifiedMatrix": 6,
+        "duplicateIdsCount": 0,
+        "missingIdsCount": 0,
+        "unknownIdsCount": 0,
+        "categoryDriftCount": 0,
+        "openBlockersCount": 6,
+        "closedBlockersCount": 0,
+        "categoryCounts": dict(EXPECTED_CATEGORY_COUNTS),
+    }
+    gov = {"diagnosed": 296, "repairPending": 0, "formalBinding": 0, "dispatches": 0, "dotPRsUntouched": True}
+    gov_pkt = {**gov, "formalOperations": 0, "externalOperations": 0, "repoMutations": 0}
+    live_shas = {n: hashlib.sha256(n.encode()).hexdigest() for n in INPUT_NAMES}
+    rec_652_653 = {rk: live_shas[lk] for rk, lk in CROSS_HASH_MAP_652_653.items()}
+    rec_655_657 = {k: live_shas[k] for k in CROSS_HASH_KEYS_655_657}
+    bridge = {
+        "blockerId": "HOLD-OWN-01",
+        "category": "owner-decision",
+        "packetPR": 652,
+        "hardenedValidatorPR": 653,
+        "decisionStatus": "UNDECIDED_PENDING_OWNER",
+        "actualApproved": False,
+        "actualChoice": None,
+        "blockerStatusIn6Matrix": "HOLD_OPEN",
+    }
+
+    inputs = {
+        "pr631_summary": {"overallVerdict": "HOLD_FORMAL_INTEGRATION_BLOCKED", "inputImmutabilityVerified": True},
+        "pr631_deduplicated_holds": {"trueFormalIntegrationBlockers": blockers_dedup},
+        "pr646_summary": {
+            "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+            "formalIntegrationAllowed": False,
+            "falseGoPrevented": True,
+            "deficiencies": [],
+            "inputImmutabilityVerified": True,
+            "integratedValidatorChain": dict(EXPECTED_INTEGRATED_CHAIN),
+            "coverageAudit": copy.deepcopy(cov_full),
+            "governance": copy.deepcopy(gov),
+        },
+        "pr646_matrix": {"totalBlockers": 6, "blockers": copy.deepcopy(blockers_mat)},
+        "pr650_summary": {
+            "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+            "formalIntegrationAllowed": False,
+            "falseGoPrevented": True,
+            "deficiencies": [],
+            "inputImmutabilityVerified": True,
+            "integratedValidatorChain": dict(EXPECTED_INTEGRATED_CHAIN),
+            "coverageAudit": copy.deepcopy(cov_full),
+            "governance": copy.deepcopy(gov),
+        },
+        "pr650_matrix": {"totalBlockers": 6, "blockers": copy.deepcopy(blockers_mat)},
+        "pr650_cross_review": {
+            "targetPR": {"number": 646},
+            "totals": {"mutationsTried": 2, "v2StrictlyRejected": 2, "v2FalseAcceptanceRemaining": 0},
+            "v2SelfTest": {"passed": True, "passedCount": 20, "totalCount": 20},
+            "realDataNonRegression": {"passed": True, "formalIntegrationAllowed": False, "inputImmutabilityVerified": True},
+            "mutations": [{"id": "M01", "v2StrictlyRejected": True}, {"id": "M02", "v2StrictlyRejected": True}],
+        },
+        "pr652_packet": {
+            "blockerId": "HOLD-OWN-01",
+            "category": "owner-decision",
+            "decisionStatus": "UNDECIDED_PENDING_OWNER",
+            "actualApproved": False,
+            "actualChoice": None,
+            "formalIntegrationAllowed": False,
+            "decisionAloneUnlocksFormalIntegration": False,
+            "remainingOtherTrueBlockersCount": 5,
+            "remainingOtherTrueBlockers": [{"canonicalHoldId": k, "category": v, "status": "HOLD_OPEN"} for k, v in EXPECTED_BLOCKERS.items() if k != "HOLD-OWN-01"],
+            "governanceBaseline": copy.deepcopy(gov_pkt),
+            "nonAssertionGuard": {"noUnfoundedAssertions": True, "noDecisionMadeInPacket": True, "noFormalBindingOrPublication": True, "dotPRsUntouched": True},
+        },
+        "pr652_summary": {
+            "overallVerdict": "PASS_PACKET_COMPLETE_OWNER_UNDECIDED_NO_GO",
+            "formalIntegrationAllowed": False,
+            "falseGoPrevented": True,
+            "deficiencies": [],
+            "inputImmutabilityVerified": True,
+            "selfTest": {"passed": True, "passedCount": 15, "totalCount": 15},
+            "packetAudit": {"blockerId": "HOLD-OWN-01", "decisionStatus": "UNDECIDED_PENDING_OWNER", "actualApproved": False, "optionsCount": 3, "optionIds": ["A", "B", "C"]},
+            "governance": copy.deepcopy(gov),
+            "inputFilesSha256Before": copy.deepcopy(rec_652_653),
+            "inputFilesSha256After": copy.deepcopy(rec_652_653),
+        },
+        "pr653_summary": {
+            "overallVerdict": "PASS_PACKET_COMPLETE_OWNER_UNDECIDED_NO_GO",
+            "formalIntegrationAllowed": False,
+            "falseGoPrevented": True,
+            "deficiencies": [],
+            "inputImmutabilityVerified": True,
+            "selfTest": {"passed": True, "passedCount": 23, "totalCount": 23},
+            "packetAudit": {"blockerId": "HOLD-OWN-01", "decisionStatus": "UNDECIDED_PENDING_OWNER", "actualApproved": False, "optionsCount": 3, "optionIds": ["A", "B", "C"], "citedPRsInBody": [615, 630, 631, 646, 650]},
+            "governance": copy.deepcopy(gov),
+            "inputFilesSha256Before": copy.deepcopy(rec_652_653),
+            "inputFilesSha256After": copy.deepcopy(rec_652_653),
+        },
+        "pr653_cross_review": {
+            "targetPR": {"number": 652},
+            "totals": {"mutationsTried": 2, "v2StrictlyRejected": 2, "v2FalseAcceptanceRemaining": 0},
+            "v2SelfTest": {"passed": True, "passedCount": 23, "totalCount": 23},
+            "realDataNonRegression": {"passed": True, "formalIntegrationAllowed": False, "inputImmutabilityVerified": True},
+            "mutations": [{"id": "M01", "v2Rejected": True, "v2FalseAcceptance": False}, {"id": "M02", "v2Rejected": True, "v2FalseAcceptance": False}],
+        },
+        "pr655_summary": {
+            "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_REVERIFIED_WITH_OWNER_PACKET",
+            "formalIntegrationAllowed": False,
+            "falseGoPrevented": True,
+            "packetComplete": True,
+            "ownerDecisionMade": False,
+            "packetCompletionTreatedAsGo": False,
+            "deficiencies": [],
+            "inputImmutabilityVerified": True,
+            "selfTest": {"passed": True, "passedCount": 16, "totalCount": 16},
+            "ownerPacketBridge": copy.deepcopy(bridge),
+            "coverageAudit": copy.deepcopy(cov_full),
+            "governance": copy.deepcopy(gov),
+            "inputFilesSha256Before": copy.deepcopy(rec_655_657),
+            "inputFilesSha256After": copy.deepcopy(rec_655_657),
+        },
+        "pr657_summary": {
+            "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_REVERIFIED_WITH_OWNER_PACKET",
+            "formalIntegrationAllowed": False,
+            "falseGoPrevented": True,
+            "packetComplete": True,
+            "ownerDecisionMade": False,
+            "packetCompletionTreatedAsGo": False,
+            "deficiencies": [],
+            "inputImmutabilityVerified": True,
+            "selfTest": {"passed": True, "passedCount": 23, "totalCount": 23},
+            "ownerPacketBridge": copy.deepcopy(bridge),
+            "coverageAudit": copy.deepcopy(cov_full),
+            "governance": copy.deepcopy(gov),
+            "inputFilesSha256Before": copy.deepcopy(rec_655_657),
+            "inputFilesSha256After": copy.deepcopy(rec_655_657),
+        },
+        "pr657_cross_review": {
+            "targetPR": {"number": 655},
+            "totals": {"mutationsTried": 2, "v2StrictlyRejected": 2, "v2FalseAcceptanceRemaining": 0},
+            "v2SelfTest": {"passed": True, "passedCount": 23, "totalCount": 23},
+            "realDataNonRegression": {"passed": True, "formalIntegrationAllowed": False, "inputImmutabilityVerified": True},
+            "mutations": [{"id": "M01", "v2Rejected": True, "v2FalseAcceptance": False}, {"id": "M02", "v2Rejected": True, "v2FalseAcceptance": False}],
+        },
+    }
+    return inputs, live_shas
+
+
+def run_self_test() -> Dict[str, Any]:
+    checks: List[Dict[str, Any]] = []
+
+    def expect_pass(cid: str, inp: Dict[str, Any], shas: Dict[str, str]) -> None:
+        res = validate_final_integration(inp, shas)
+        ok = (
+            res["overallVerdict"] == "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2"
+            and res["formalIntegrationAllowed"] is False
+            and res["ownerDecisionMade"] is False
+            and res["decisionStatus"] == "UNDECIDED_PENDING_OWNER"
+            and res["packetCompletionTreatedAsGo"] is False
+            and len(res["deficiencies"]) == 0
+        )
+        checks.append({"id": cid, "passed": ok, "detail": res["overallVerdict"]})
+
+    def expect_reject(cid: str, inp: Dict[str, Any], shas: Dict[str, str], expected_substr: str) -> None:
+        res = validate_final_integration(inp, shas)
+        joined = json.dumps(res["deficiencies"], ensure_ascii=False)
+        ok = (
+            res["overallVerdict"] == "FAIL_FINAL_INTEGRATION_REVERIFY_V2_DEFICIENT"
+            and res["formalIntegrationAllowed"] is False
+            and expected_substr in joined
+        )
+        checks.append({"id": cid, "passed": ok, "detail": joined})
+
+    base_inp, base_shas = make_synthetic_valid_fixture()
+
+    expect_pass("normal_7pr_final_integrated_v2_no_go", copy.deepcopy(base_inp), dict(base_shas))
+
+    x = copy.deepcopy(base_inp); x["pr657_summary"]["formalIntegrationAllowed"] = True
+    expect_reject("rejects_pr657_formalIntegrationAllowed_true", x, dict(base_shas), "pr657_summary:false_go_formalIntegrationAllowed_not_false")
+
+    x = copy.deepcopy(base_inp); x["pr657_summary"]["packetCompletionTreatedAsGo"] = True
+    expect_reject("rejects_pr657_packetCompletionTreatedAsGo_true", x, dict(base_shas), "pr657_summary:false_go_owner_or_packet_treated_as_go")
+
+    x = copy.deepcopy(base_inp); x["pr655_summary"]["ownerDecisionMade"] = True
+    expect_reject("rejects_pr655_ownerDecisionMade_true", x, dict(base_shas), "pr655_summary:false_go_owner_or_packet_treated_as_go")
+
+    x = copy.deepcopy(base_inp); x["pr657_summary"]["ownerPacketBridge"]["decisionStatus"] = "APPROVED"
+    expect_reject("rejects_pr657_bridge_decisionStatus_approved", x, dict(base_shas), "pr657_summary:ownerPacketBridge_invalid")
+
+    x = copy.deepcopy(base_inp); x["pr657_cross_review"]["targetPR"]["number"] = 999
+    expect_reject("rejects_pr657_cross_review_wrong_targetPR", x, dict(base_shas), "pr657_cross_review:targetPR_invalid")
+
+    x = copy.deepcopy(base_inp); x["pr657_cross_review"]["mutations"][0]["v2FalseAcceptance"] = True
+    expect_reject("rejects_pr657_cross_review_mutation_fa_true", x, dict(base_shas), "pr657_cross_review:mutation_not_strictly_rejected")
+
+    x = copy.deepcopy(base_inp); x["pr657_cross_review"]["totals"]["v2FalseAcceptanceRemaining"] = 1
+    expect_reject("rejects_pr657_cross_review_fa_remaining_nonzero", x, dict(base_shas), "pr657_cross_review:totals_invalid")
+
+    x = copy.deepcopy(base_inp); x["pr655_summary"]["selfTest"]["passedCount"] = 10
+    expect_reject("rejects_pr655_selftest_partial", x, dict(base_shas), "pr655_summary:selfTest_invalid")
+
+    x = copy.deepcopy(base_inp); x["pr652_packet"]["actualApproved"] = True
+    expect_reject("rejects_pr652_packet_actualApproved_true", x, dict(base_shas), "pr652_packet:owner_already_approved_or_chosen")
+
+    x = copy.deepcopy(base_inp); x["pr650_matrix"]["blockers"][0]["closableWithoutExternalOrOwnerAction"] = True
+    expect_reject("rejects_pr650_matrix_closable_true", x, dict(base_shas), "pr650_matrix:closable_not_false:HOLD-OWN-01")
+
+    x = copy.deepcopy(base_inp); x["pr650_summary"]["integratedValidatorChain"]["pr645"] = "GO_READY"
+    expect_reject("rejects_pr650_chain_go_tamper", x, dict(base_shas), "pr650:integratedValidatorChain_mismatch")
+
+    x = copy.deepcopy(base_inp); x["pr631_deduplicated_holds"]["trueFormalIntegrationBlockers"].pop()
+    expect_reject("rejects_pr631_missing_blocker", x, dict(base_shas), "pr631:missing_ids")
+
+    x = copy.deepcopy(base_inp); x["pr650_matrix"]["blockers"][3]["category"] = "live-check"
+    expect_reject("rejects_pr650_category_drift", x, dict(base_shas), "pr650_matrix:category_drift")
+
+    x = copy.deepcopy(base_inp); x["pr657_summary"]["governance"]["formalBinding"] = False
+    expect_reject("rejects_bool_as_int_formalBinding", x, dict(base_shas), "pr657_summary:governance_formalBinding_invalid")
+
+    x = copy.deepcopy(base_inp); x["pr657_summary"]["governance"]["formalBinding"] = 1
+    expect_reject("rejects_nonzero_formalBinding", x, dict(base_shas), "pr657_summary:governance_formalBinding_invalid")
+
+    bad_shas = dict(base_shas); bad_shas["pr653_summary"] = "f" * 64
+    expect_reject("rejects_cross_pr_sha_mismatch_in_pr657", copy.deepcopy(base_inp), bad_shas, "pr657_summary:cross_pr_sha_mismatch")
+
+    # 18. Input SHA-256 immutability on temp files
+    with tempfile.TemporaryDirectory() as td:
+        tdir = pathlib.Path(td)
+        tracked: List[pathlib.Path] = []
+        for n, obj in base_inp.items():
+            fp = tdir / f"{n}.json"
+            fp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+            tracked.append(fp)
+        before = {f.stem: sha256_file(f) for f in tracked}
+        loaded, _ = load_real_inputs(tdir)
+        rec52 = {rk: before[lk] for rk, lk in CROSS_HASH_MAP_652_653.items()}
+        rec55 = {k: before[k] for k in CROSS_HASH_KEYS_655_657}
+        for k in ("pr652_summary", "pr653_summary"):
+            loaded[k]["inputFilesSha256Before"] = rec52
+            loaded[k]["inputFilesSha256After"] = rec52
+        for k in ("pr655_summary", "pr657_summary"):
+            loaded[k]["inputFilesSha256Before"] = rec55
+            loaded[k]["inputFilesSha256After"] = rec55
+        res = validate_final_integration(loaded, before)
+        after = {f.stem: sha256_file(f) for f in tracked}
+        immut_ok = (before == after) and res["overallVerdict"] == "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2"
+        checks.append({"id": "read_only_input_sha256_immutability", "passed": immut_ok, "detail": f"tracked={len(tracked)}"})
+
+    passed_count = sum(1 for c in checks if c["passed"])
+    return {
+        "schema": "pgextwin.true_blockers_6_final_integration_v2_selftest.v1",
+        "executedAtUtc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "passed": passed_count == len(checks),
+        "passedCount": passed_count,
+        "totalCount": len(checks),
+        "checks": checks,
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Final integrated re-verification v2 across #631/#646/#650/#652/#653/#655/#657.")
+    ap.add_argument("--self-test", action="store_true", help="Run built-in self-test suite.")
+    ap.add_argument("--inputs-dir", type=pathlib.Path, help="Directory with the 14 read-only staging input JSON files.")
+    ap.add_argument("--out-dir", type=pathlib.Path, help="Directory to write summary.json and self-test.json.")
+    args = ap.parse_args()
+
+    if args.self_test and not args.inputs_dir:
+        st = run_self_test()
+        print(json.dumps(st, indent=2, ensure_ascii=False))
+        return 0 if st["passed"] else 1
+
+    if not args.inputs_dir:
+        ap.error("Provide --self-test or --inputs-dir.")
+
+    loaded, paths = load_real_inputs(args.inputs_dir)
+    sha_before = {k: sha256_file(p) for k, p in sorted(paths.items())}
+
+    res = validate_final_integration(loaded, sha_before)
+
+    sha_after = {k: sha256_file(p) for k, p in sorted(paths.items())}
+    immut_ok = sha_before == sha_after
+    if not immut_ok:
+        res["deficiencies"].append("input_file_sha256_changed_during_validation")
+        res["overallVerdict"] = "FAIL_FINAL_INTEGRATION_REVERIFY_V2_DEFICIENT"
+
+    st = run_self_test()
+
+    summary = {
+        "schema": "pgextwin.true_blockers_6_final_integration_v2_summary.v1",
+        "generatedAtUtc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "mode": "read-only-final-integration-reverify-v2",
+        **res,
+        "selfTest": {
+            "passed": st["passed"],
+            "passedCount": st["passedCount"],
+            "totalCount": st["totalCount"],
+        },
+        "inputImmutabilityVerified": immut_ok,
+        "trackedInputFilesCount": len(paths),
+        "inputFilesSha256Before": sha_before,
+        "inputFilesSha256After": sha_after,
+    }
+
+    if args.out_dir:
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        (args.out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (args.out_dir / "self-test.json").write_text(json.dumps(st, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0 if (summary["overallVerdict"] == "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2" and st["passed"] and immut_ok) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
