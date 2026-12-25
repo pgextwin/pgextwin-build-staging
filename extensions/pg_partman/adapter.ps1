@@ -67,12 +67,14 @@ foreach ($group in @('sql/types', 'sql/tables', 'sql/functions', 'sql/procedures
     if (-not (Test-Path -LiteralPath $groupDir -PathType Container)) {
         throw "Missing SQL directory: $group"
     }
-    $files = @(Get-ChildItem -LiteralPath $groupDir -File -Filter '*.sql' | Sort-Object Name)
+    $files = [string[]]@(Get-ChildItem -LiteralPath $groupDir -File -Filter '*.sql' | ForEach-Object Name)
     if ($files.Count -eq 0) {
         throw "Missing SQL components in $group"
     }
+    # Filenames here are ASCII; ordinal order matches the upstream Makefile's wildcard expansion.
+    [Array]::Sort($files, [StringComparer]::Ordinal)
     foreach ($file in $files) {
-        $chunks.Add([IO.File]::ReadAllText($file.FullName, [Text.Encoding]::UTF8).TrimEnd([char[]]@(13, 10)))
+        $chunks.Add([IO.File]::ReadAllText((Join-Path $groupDir $file), [Text.Encoding]::UTF8).TrimEnd([char[]]@(13, 10)))
         $sqlFileCount++
     }
 }

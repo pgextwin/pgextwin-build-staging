@@ -17,36 +17,12 @@ if ($PostgreSqlMajor -notin @(15, 16, 17, 18)) {
     throw "Unsupported PostgreSQL major for timeseries: $PostgreSqlMajor"
 }
 
-$dependencies = @(
-    @{
-        Name = "pg_cron"
-        Version = "v1.6.8"
-        ReleaseTag = "pg_cron/v1.6.8-windows.1"
-        DllName = "pg_cron.dll"
-        ControlName = "pg_cron.control"
-        SqlGlob = "pg_cron--*.sql"
-        Checksums = @{
-            15 = "b273220de7f744218900124b7f851caefd7cc792eec2f9fe080dd8d8a194c317"
-            16 = "88d66d7341c5c1fe842284735e06745d2bd7b15b846a09e3b5b679fb3bb8041d"
-            17 = "378f7386de458efcdc4cf5f8bef2dfe119c89aeea43f4cefda1adfd3bada4c9c"
-            18 = "7dbfd609175efe0dfeeefdc84c3b5d16b492ae583e535a4e323a77c02ba6c912"
-        }
-    },
-    @{
-        Name = "pg_partman"
-        Version = "v5.5.1"
-        ReleaseTag = "pg_partman/v5.5.1-windows.1"
-        DllName = "pg_partman_bgw.dll"
-        ControlName = "pg_partman.control"
-        SqlGlob = "pg_partman--*.sql"
-        Checksums = @{
-            15 = "e0fbbf8216e1be0e29bd56bac5567be879bbbcd79bf1af4929315ec6ea5baf2b"
-            16 = "a3e090f89628696880670ae0e7887f3613a7065616407f2cd8ed836c97ea28d5"
-            17 = "c14becdac532ccea40c237944fc849f541c3f90bb5650fd433096746e126c2a7"
-            18 = "6a827d38ffde650cb072ebcc7b680dcb893e6a82f0d991d1478515806e6f271f"
-        }
-    }
-)
+# Only files prepared from the two authenticated, same-PG Private artifacts are accepted.
+. (Join-Path $PSScriptRoot '../../../scripts/f07-timeseries-context.ps1')
+Assert-F07IsolatedContext
+$depStage = [Environment]::GetEnvironmentVariable('F07_VERIFIED_STAGE','Process')
+if ([string]::IsNullOrEmpty($depStage) -or -not [IO.Path]::IsPathFullyQualified($depStage)) { throw 'Verified F07 dependency stage missing' }
+$depStage = (Get-Item -LiteralPath $depStage).FullName
 
 $initdb = Join-Path $PgRoot "bin\initdb.exe"
 $pgCtl = Join-Path $PgRoot "bin\pg_ctl.exe"
@@ -86,65 +62,37 @@ $installedDependencyFiles = [Collections.Generic.List[string]]::new()
 $started = $false
 
 try {
-    # Stage the required pg_cron and pg_partman runtime dependencies from central
-    # pgextwin/build releases with strict SHA-256 verification before starting PostgreSQL.
-    $shareExtDir = Join-Path $PgRoot "share\extension"
-    foreach ($dep in $dependencies) {
-        $depName = $dep.Name
-        $depVersion = $dep.Version
-        $depTag = $dep.ReleaseTag
-        $expectedSha256 = $dep.Checksums[$PostgreSqlMajor]
-        $zipName = "$depName-$depVersion-pg$PostgreSqlMajor-windows-x64.zip"
-        $depZip = Join-Path $workRoot $zipName
-        $depExtractDir = Join-Path $workRoot "$depName-extract"
-        $depUrl = "https://github.com/pgextwin/build/releases/download/$depTag/$zipName"
-
-        $downloaded = $false
-        for ($attempt = 1; $attempt -le 3; $attempt++) {
-            try {
-                Invoke-WebRequest -Uri $depUrl -OutFile $depZip -MaximumRedirection 5 -ErrorAction Stop
-                $downloaded = $true
-                break
+    # Refuse pre-existing target files; every byte must be installed from the verified stage.
+    $witnessPath = Join-Path $depStage 'F07-DEPENDENCIES.json'
+    $witness = Get-Content -LiteralPath $witnessPath -Raw | ConvertFrom-Json -AsHashtable -Depth 24
+    if ($witness.schema -cne 'pgextwin.f07-timeseries-stage/v1' -or
+        $witness.lockSHA256 -cne $env:F07_VERIFIED_LOCK -or
+        $witness.pgMajor -ne $PostgreSqlMajor -or $witness.publicationAuthorized -ne $false -or
+        @($witness.providers.Keys).Count -ne 2 -or
+        -not $witness.providers.Contains('pg_cron') -or -not $witness.providers.Contains('pg_partman')) {
+        throw 'Invalid verified F07 dependency stage identity'
+    }
+    foreach ($name in @('pg_cron','pg_partman')) {
+        $provider = $witness.providers[$name]
+        $native = if ($name -ceq 'pg_cron') { 'lib/pg_cron.dll' } else { 'lib/pg_partman_bgw.dll' }
+        $requiredCount = if ($name -ceq 'pg_cron') { 10 } else { 104 }
+        if ($provider.files.Count -ne $requiredCount -or -not $provider.files.Contains($native)) {
+            throw "Wrong exact F07 dependency file count or DLL for $name"
+        }
+        foreach ($p in $provider.files.Keys) {
+            $shape = '^share/extension/' + [regex]::Escape($name) + '(?:[.]control|--[0-9A-Za-z._-]+[.]sql)$'
+            if ($p -cne $native -and $p -cnotmatch $shape) { throw "Unexpected F07 dependency path for $name" }
+            $source = Get-Item -LiteralPath (Join-Path (Join-Path $depStage $name) $p)
+            if ($source.PSIsContainer -or ($source.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                (Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $provider.files[$p]) {
+                throw "F07 dependency source bytes differ for $p"
             }
-            catch {
-                if ($attempt -eq 3) {
-                    throw "Failed to download required $depName package from $depUrl after 3 attempts: $_"
-                }
-                Start-Sleep -Seconds (2 * $attempt)
-            }
-        }
-        if (-not $downloaded -or -not (Test-Path -LiteralPath $depZip)) {
-            throw "Required $depName archive was not downloaded: $depZip"
-        }
-
-        $actualSha256 = (Get-FileHash -LiteralPath $depZip -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($actualSha256 -cne $expectedSha256) {
-            throw "SHA-256 mismatch for $depName PG$PostgreSqlMajor archive: expected $expectedSha256, got $actualSha256"
-        }
-
-        Expand-Archive -LiteralPath $depZip -DestinationPath $depExtractDir -Force
-
-        $dllFile = Get-ChildItem -Path $depExtractDir -Filter $dep.DllName -Recurse -File | Select-Object -First 1
-        if ($null -eq $dllFile) {
-            throw "Extracted $depName archive did not contain $($dep.DllName)."
-        }
-        $targetDll = Join-Path $PgRoot "lib\$($dep.DllName)"
-        if (-not (Test-Path -LiteralPath $targetDll)) {
-            Copy-Item -LiteralPath $dllFile.FullName -Destination $targetDll -Force
-            $installedDependencyFiles.Add($targetDll)
-        }
-
-        $shareFiles = @(Get-ChildItem -Path $depExtractDir -Recurse -File | Where-Object {
-            $_.Name -eq $dep.ControlName -or $_.Name -like $dep.SqlGlob
-        })
-        if ($shareFiles.Count -lt 2) {
-            throw "Extracted $depName archive did not contain $($dep.ControlName) and SQL scripts."
-        }
-        foreach ($file in $shareFiles) {
-            $dest = Join-Path $shareExtDir $file.Name
-            if (-not (Test-Path -LiteralPath $dest)) {
-                Copy-Item -LiteralPath $file.FullName -Destination $dest -Force
-                $installedDependencyFiles.Add($dest)
+            $dest = Join-Path $PgRoot $p
+            if (Test-Path -LiteralPath $dest) { throw "F07 dependency path exists before smoke: $p" }
+            $installedDependencyFiles.Add($dest)
+            Copy-Item -LiteralPath $source.FullName -Destination $dest
+            if ((Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant() -cne $provider.files[$p]) {
+                throw "F07 installed dependency bytes differ for $p"
             }
         }
     }
