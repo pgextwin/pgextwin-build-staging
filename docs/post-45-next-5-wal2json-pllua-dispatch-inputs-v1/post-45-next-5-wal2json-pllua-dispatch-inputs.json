@@ -1,0 +1,554 @@
+{
+  "schema": "pgextwin.post-45-next-5-wal2json-pllua-dispatch-inputs/v1",
+  "generatedAtUtc": "2026-12-25T22:24:38Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[240..243, 249]: wal2json|16..19, pllua|16; skipping otherSlots[244..248] q3c|15..19 covered in PR #697)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr796": "PR #732..#794 and #796 (vector|16..19, wal2json|15) are followed by otherSlots[240..243] (seq 286..289/296: wal2json|16..19) and, after skipping otherSlots[244..248] (seq 290..294/296: q3c|15..19 already covered in Draft PR #697 HEAD cfbfb7785742de2b9e5004a675e8940f5eb9a0cb with knownAdditionalHOLD=Q3C_CORRESPONDING_SOURCE_OWNER_DECISION_SEPARATE), otherSlots[249] (seq 295/296: pllua|16).",
+    "nextOrderSource": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[240..243, 249] (ordinals 286..289, 295 of 296 total slots).",
+    "selectedSlots": [
+      "wal2json|16",
+      "wal2json|17",
+      "wal2json|18",
+      "wal2json|19",
+      "pllua|16"
+    ],
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "post45SingleSlotPacks_732_to_796": 0,
+      "q3cStandard5_697": 0,
+      "sameLaneDuplicates": 0,
+      "skippedAlreadyCoveredByPr697": [
+        "q3c|15",
+        "q3c|16",
+        "q3c|17",
+        "q3c|18",
+        "q3c|19"
+      ],
+      "noticeOrdinary61_713_crossLaneOverlap": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 241,
+      "ordinalIn296": 286,
+      "slot": "wal2json|16",
+      "extension": "wal2json",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[240]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "eulerto/wal2json",
+        "upstreamRef": "wal2json_2_7",
+        "upstreamCommit": "1fd8720d0145fba505822727c30cf0c5cc96f66f",
+        "manifestPath": "extensions/wal2json/extension.json",
+        "manifestSha256": "1d061fb21d5e279145e05cd2d3f40912f2129e77b7e02d3403228d94e9aec184",
+        "extensionTreeSha256": "b1854409fdfd8cb66202b50a42db254a40e0178d0f0281f71903272e36cc2cf4",
+        "effectiveRecipeSha256": "e97731e2d6b08df8adefc3f2711ed4d28c5a09bde1e5924e122a4ae1a1f486a8",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "wal2json|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[240].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for wal2json|16..19, pllua|16 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-WAL2JSON-PLLUA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-WAL2JSON-PLLUA-5",
+        "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 242,
+      "ordinalIn296": 287,
+      "slot": "wal2json|17",
+      "extension": "wal2json",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[241]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "eulerto/wal2json",
+        "upstreamRef": "wal2json_2_7",
+        "upstreamCommit": "1fd8720d0145fba505822727c30cf0c5cc96f66f",
+        "manifestPath": "extensions/wal2json/extension.json",
+        "manifestSha256": "1d061fb21d5e279145e05cd2d3f40912f2129e77b7e02d3403228d94e9aec184",
+        "extensionTreeSha256": "b1854409fdfd8cb66202b50a42db254a40e0178d0f0281f71903272e36cc2cf4",
+        "effectiveRecipeSha256": "79d61b740b8dd4028c6ad0795b3adc4eb6515b1114479bc1b054330ac2522fb8",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "wal2json|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[241].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for wal2json|16..19, pllua|16 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-WAL2JSON-PLLUA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-WAL2JSON-PLLUA-5",
+        "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 243,
+      "ordinalIn296": 288,
+      "slot": "wal2json|18",
+      "extension": "wal2json",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[242]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "eulerto/wal2json",
+        "upstreamRef": "wal2json_2_7",
+        "upstreamCommit": "1fd8720d0145fba505822727c30cf0c5cc96f66f",
+        "manifestPath": "extensions/wal2json/extension.json",
+        "manifestSha256": "1d061fb21d5e279145e05cd2d3f40912f2129e77b7e02d3403228d94e9aec184",
+        "extensionTreeSha256": "b1854409fdfd8cb66202b50a42db254a40e0178d0f0281f71903272e36cc2cf4",
+        "effectiveRecipeSha256": "2d921b753728d45df966e869a539e559adaf9166488dd60643edc57c66773bb1",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "wal2json|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[242].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for wal2json|16..19, pllua|16 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-WAL2JSON-PLLUA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-WAL2JSON-PLLUA-5",
+        "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 244,
+      "ordinalIn296": 289,
+      "slot": "wal2json|19",
+      "extension": "wal2json",
+      "pgMajor": 19,
+      "pgVersion": "19.0",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[243]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "eulerto/wal2json",
+        "upstreamRef": "wal2json_2_7",
+        "upstreamCommit": "1fd8720d0145fba505822727c30cf0c5cc96f66f",
+        "manifestPath": "extensions/wal2json/extension.json",
+        "manifestSha256": "1d061fb21d5e279145e05cd2d3f40912f2129e77b7e02d3403228d94e9aec184",
+        "extensionTreeSha256": "b1854409fdfd8cb66202b50a42db254a40e0178d0f0281f71903272e36cc2cf4",
+        "effectiveRecipeSha256": "ea6d3085950f8ee49cb1c4f9c4243324b7806928ace1a9db00ef76654faf8708",
+        "expectedSdkBytes": 68540492,
+        "expectedSdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "wal2json|19",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[243].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for wal2json|16..19, pllua|16 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-WAL2JSON-PLLUA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-WAL2JSON-PLLUA-5",
+        "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 250,
+      "ordinalIn296": 295,
+      "slot": "pllua|16",
+      "extension": "pllua",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[249]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "pllua/pllua",
+        "upstreamRef": "REL_2_0_12",
+        "upstreamCommit": "92fe71f07a1ce82e0b75d61167f22b502e758cce",
+        "manifestPath": "extensions/pllua/extension.json",
+        "manifestSha256": "a4890efb93302ce6e41be317b1195eff13f4eda8f5151e21b9082f8d9a855242",
+        "extensionTreeSha256": "9918419ac00ca25138db1c005c6d2a7e1c4495e4b03964e815da9e10373032b2",
+        "effectiveRecipeSha256": "79c08380491b805e321ee8a56258bc972516757d98c74d85f1aa05e82f6685e3",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pllua|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[249].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for wal2json|16..19, pllua|16 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-WAL2JSON-PLLUA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-WAL2JSON-PLLUA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-WAL2JSON-PLLUA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-WAL2JSON-PLLUA-5",
+        "UPSTREAM-1-WAL2JSON-PLLUA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ]
+}
