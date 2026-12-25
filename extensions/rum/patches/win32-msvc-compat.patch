@@ -1,0 +1,57 @@
+diff --git a/src/rumscan.c b/src/rumscan.c
+index 6114a55..b4ae17a 100644
+--- a/src/rumscan.c
++++ b/src/rumscan.c
+@@ -13,8 +13,13 @@
+ 
+ #include "postgres.h"
+ 
++#include "access/htup_details.h"
+ #include "access/relscan.h"
++#include "catalog/pg_proc.h"
++#include "catalog/pg_type.h"
+ #include "pgstat.h"
++#include "utils/lsyscache.h"
++#include "utils/syscache.h"
+ 
+ #include "rum.h"
+ 
+@@ -389,6 +394,38 @@ initScanKey(RumScanOpaque so, ScanKey skey, bool *hasPartialMatch)
+ 		return;
+ 	}
+ 
++	/*
++	 * Guard against mismatched operator right-hand argument types (such as a
++	 * composite ORDER BY argument passed to an extractQueryFn expecting a
++	 * concrete non-composite type like tsquery). Calling extractQueryFn with
++	 * an incompatible Datum layout is undefined behavior.
++	 */
++	if (OidIsValid(skey->sk_subtype))
++	{
++		FmgrInfo   *flinfo = &so->rumstate.extractQueryFn[skey->sk_attno - 1];
++		HeapTuple	proctup = SearchSysCache1(PROCOID,
++											  ObjectIdGetDatum(flinfo->fn_oid));
++
++		if (HeapTupleIsValid(proctup))
++		{
++			Form_pg_proc procform = (Form_pg_proc) GETSTRUCT(proctup);
++			Oid			expectedType = (procform->pronargs > 0) ?
++				procform->proargtypes.values[0] : InvalidOid;
++
++			ReleaseSysCache(proctup);
++
++			if (OidIsValid(expectedType) &&
++				expectedType != skey->sk_subtype &&
++				!IsPolymorphicType(expectedType) &&
++				get_typtype(skey->sk_subtype) != get_typtype(expectedType))
++			{
++				if ((skey->sk_flags & SK_ORDER_BY) == 0)
++					so->isVoidRes = true;
++				return;
++			}
++		}
++	}
++
+ 	/* OK to call the extractQueryFn */
+ 	queryValues = (Datum *)
+ 		DatumGetPointer(FunctionCall7Coll(&so->rumstate.extractQueryFn[skey->sk_attno - 1],
