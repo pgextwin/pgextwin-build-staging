@@ -1,0 +1,34 @@
+# PGPORT 動的範囲回避：実挿入点とoffline判定（提案、NO-GO）
+
+**Windows動的TCP既定 49152–65535 と、実hostで観測した動的範囲・個別除外範囲を区別する。** 既定範囲は全てPGの固定listen port候補外とするが、これが全hostにてnetsh除外済という意味ではない。実host設定は未観測。対象は将来適用する自分のisolated PostgreSQL診断・smokeのlisten portのみ。既存のCLI利用者設定、既設server、HTTP mock listener/client ephemeral port、一般OS設定は変更しない。
+
+現診断296/296、修正待ち0、正式0/296、#604/#606/#608の供給・実HOLD数不変。既診断のやり直しや未特定4gateの具体化ではない。ユーザー指定の施策順を維持し、準備のみ。実build/dispatch、正式収録、公開、署名、マージ、ネットアクセスなし。
+
+## 実コード／設定の確認
+
+| 実経路／証拠 | 現動作・必要な挿入 |
+|---|---|
+| [staging base metadata/postgresql.json](https://github.com/pgextwin/pgextwin-build-staging/blob/33e169ccceb5b2b73b289deba6874a5f6eaa44ab/metadata/postgresql.json#L10)（blob `627b36bcc16aed6bef4a6ef0a56107379c2d25b2`）、実private候補同path | PG14–19の6/6行が`testPort:55432`。centralはPG15–19の5行を候補15432へ最小転記する設計。PG14は非中央・未使用の歴史行として改変しない、もし起動を検討する時も55432は拒否。実private/公開metadata双方のメモリ上で5/5 testPort以外差0確認。現ファイル変更なし。 |
+| [resolve-matrix.ps1](https://github.com/pgextwin/pgextwin-build-staging/blob/33e169ccceb5b2b73b289deba6874a5f6eaa44ab/scripts/resolve-matrix.ps1#L152) | `foreach ($property in $entry.PSObject.Properties) { $resolved[$property.Name] = $property.Value }`でtestPortをmatrixに伝播。レビュー済みactive rowのportをstatic確認してから出力する。Linux planではWindows実予約を判断しない。 |
+| [install-postgresql.ps1](https://github.com/pgextwin/pgextwin-build-staging/blob/33e169ccceb5b2b73b289deba6874a5f6eaa44ab/scripts/install-postgresql.ps1#L164)、component-only variant | `"PGPORT=$TestPort" >> $env:GITHUB_ENV`。実private版では176行。旧Chocolatey/GET routeは最終採用しない、将来正規local SDK入口にも同じ選択済portを明示的に渡す。もし旧installerを別正規対象で扱う時は副作用前のstatic reject（実インストール今回は無）。 |
+| [invoke-central-build.ps1](https://github.com/pgextwin/pgextwin-build-staging/blob/33e169ccceb5b2b73b289deba6874a5f6eaa44ab/scripts/invoke-central-build.ps1#L170)／[invoke-windows-package.ps1](https://github.com/pgextwin/pgextwin-build-staging/blob/33e169ccceb5b2b73b289deba6874a5f6eaa44ab/scripts/invoke-windows-package.ps1#L46) | common smoke呼出直前 `-PgRoot $env:PGROOT -PgPort $env:PGPORT -PostgreSqlMajor $row.major`（private版178行）また旧hook `-PgPort ([int]$env:PGPORT)` が明確な挿入点。既存license/DLL/依存HOLD・credential-free runnerは保持。PGPORTはadapterのenvironment allowlistにないため子で`$env:PGPORT`を要求したりallowlist全開をしない。実選択値を既存の明示引数で渡す。 |
+| private候補 smoke 64ファイル（63拡張＋variant） | 64/64 `$PgPort` を参照。3つ（ip4r/pguint/q3c）でexact `$PgPort -ne 55432` を要求。metadata変更だけではこれらが失敗するので、候補15432に揃える際にこの1定数を各1箇所同期（major/SQL/TLS/正常機能保持）。実privateで可逆1箇所×3確認。3つ（pg_qualstats/pg_store_plans/pg_variables）は局所55432近傍→15432 fallback済。将来central callerが選んだ非予約portをそのまま用いるようこの局所再割当を廃止、禁止範囲時HOLD。実source更新/正式routeは未実施。 |
+| [#557 RUM probe.py:128–141](https://github.com/pgextwin/pgextwin-build-staging/blob/cf4f183dca3605d8481ce5fd2407ecd488c9bb7a/ci/probe.py#L128) と [#575](https://github.com/pgextwin/pgextwin-build-staging/blob/3626ee40364b70e0884baffef212c1332bf91536/ci/probe.py#L128) | `bind(("127.0.0.1",0));port=getsockname()[1]`、pgpass作成・confのport・postgres起動・実ready/own_postmasterへ。同一probe blob実照合。将来新scopeの既存egress gate後、この割当箇所を宣言済非動的port候補に変更、同じportをpgpass/PGPORT/psql/regress/ownershipへ伝播。 |
+| [#568 pg_tle alloc_port:123、補助cluster:182、main:850](https://github.com/pgextwin/pgextwin-build-staging/blob/82539ea38bb96ef7b820e781c9638a44232b2512/ci/probe.py#L123) | `alloc_port()` はbind(0)で1024–65535しか制約していない。main＋disposable clusters全て同allocatorを修正対象とする。実同時所有PG間でport重複禁止。意図的な起動失敗のcaseはport競合を認証失敗と計上しない。 |
+| [#110 pg_partman](https://github.com/pgextwin/pgextwin-build-staging/blob/97fa46d0a59d0fa964e430abcf5901c36216288b/ci/probe.py#L144)／[#19 Q3C](https://github.com/pgextwin/pgextwin-build-staging/blob/5c30ee782234a25944b76afa78175a77ecf42d2e/ci/q3c-pg16-v1/probe.py#L154)／[#39 HTTP](https://github.com/pgextwin/pgextwin-build-staging/blob/52c6d068dee350c46c086dc87ac393d908ab038f/ci/http-pg18-v2/probe.py#L188) | いずれもPG portにbind(0)を採用。HTTP fixture自身は同#39 line83の`ThreadingHTTPServer(("127.0.0.1",0),Witness)`で、起動したowned HTTP serverを維持する別port。この施策のPGPORT変更をHTTP fixtureやOSのclient ephemeral portsへ広げない。 |
+| [#18 semver Windows worker](https://github.com/pgextwin/pgextwin-build-staging/blob/b0c3e105ee9289330bfd7fb5fe52ef7e6f9dcd0c/diagnostics/semver-0430/ci/worker.ps1#L25)／[serverctl](https://github.com/pgextwin/pgextwin-build-staging/blob/b0c3e105ee9289330bfd7fb5fe52ef7e6f9dcd0c/diagnostics/semver-0430/ci/serverctl.py#L66) | `TcpListener(Loopback,0)`→port→既存owned serverctl。ここも将来新scopeに限って明示候補へ、serverctlのport引数検査とPID/data-dir/readyを保つ。 |
+
+診断の全歴史枝を改変・一括再実行しない。上の代表実anchorと実private共通pathは確認済み。実最終候補/新private standard workflowが供給される段階で、同様の直書き・bind(0)・派生複数portの入口が残っていないか実使用routeのみ確認する。Q3Cの旧`metadata/q3c-rehearsal.json`や歴史source packは旧portを含むが改変しない。新recipe/source lockとQ3C対応sourceの同一性はactual #600/#602の最終結合に反映する。既存診断の成功を取り消す根拠にはしない。
+
+## 実hostでの適用仕様（将来、別受入済環境のみ）
+
+1. 既存のscope/host/LocalService/egress/cleanup保護を確認した後、信頼Windows hostで **読み取り専用** `netsh interface ipv4 show dynamicport tcp` と `netsh interface ipv4 show excludedportrange protocol=tcp`、`Get-NetTCPConnection` のactual local portsを取得する。コマンド成功と実outputの形式を確認し、動的start/countをinclusive end=start+count−1に変換。実除外start/end全件と全local TCP 使用portを正確に読み、実hostの新鮮な観測を私的保存。ローカライズされた出力は実確認してから構造化する。不明/失敗を空配列と仮定しない。IPv6 routeは今回のIPv4 127.0.0.1 scopeに含めず、実適用がある時だけ同familyの動的・除外を確認する。**netsh set/add/delete、OS/firewall予約変更はしない。**
+2. 実確認値を`host-observation.template.json`の形（nullは未供給）に記録する。将来実hostで read-only `python -B scripts/check-pgport-policy.py --snapshot <ACTUAL_PRIVATE_HOST_OBSERVATION_JSON> --candidate 15432`。single shared smokeの15432は既3局所テストで使用済み候補であり、当該hostで空いているとは限らない。default範囲、actual dynamic/excluded、actual local-use、他owned clusterと重複なら拒否。single固定15432が拒否されたらHOLDし、実routeで別の非予約固定値をレビュー。複数cluster診断は必要な独立候補を事前宣言して`--candidate`反復、保有中portは`--other-owned-port`へ。範囲総当たりや無断関数の再設定なし。
+3. `CANDIDATE_ONLY_NOT_RESERVED`は数値上の候補だけ。実owned LocalService workerのactual loopback限定 exclusive bind（Windowsの`SO_EXCLUSIVEADDRUSE`等、既context内でのみ）で確認。外部connect/listenはしない。既設定ファイル・pgpass・client引数には同一選択値のみ。予約socketを閉じてからpostgresが実bindする間のraceをなくせない。起動失敗・他processとの競合時はHOLD、他serviceに接続/停止したりport予約を解除しない。別の明示候補がある時のみ未起動の段階で再選択可。既に作成したconf/pgpassを黙って別portへ差し替えない。
+4. 既存のowned process/creation/PID/data-directory、loopback、実server portの一致を確認の上でのみ既診断SQL/regressへ進む。pg_isreadyは他のlistenerでも応答するため、それだけで成功としない。失敗ならhost/port/起動基盤のHOLD、auto retryで製品passにしない。cleanupは従来どおり**今回所有したPID/clusterのみ**。port policyのpassは正式許可でもruntime合格でもない。
+
+## 実測済み範囲
+
+純粋数値判定13/13（既定範囲境界、legacy55432、actual dynamic移動、実除外・occupied、owned重複と宣言済secondary、inclusive count）、不正値/未観測shapeの負例10/10。metadata候補変更5/5×2はメモリ、strict port guard3/3 anchor可逆確認、64 smokeの参照確認。数値テストはsynthetic observed-shapeで**Windows実設定読み取り・実予約・実起動ではない**。実Windows host未接続、live netsh 0、socket bind 0、実PG start 0、dispatch 0。元コード・metadata・既pinを変更していない。
+
+標準private route/実Windows hostと実原本が揃わないため、実invoke/workerへの有効化は未実施。新判定toolはoffline補助のみ、未供給host情報からpositive admissionを作らない。診断296/296、修正待ち0、正式0/296・0/45・0/28・0/9不変。dispatch不要。
