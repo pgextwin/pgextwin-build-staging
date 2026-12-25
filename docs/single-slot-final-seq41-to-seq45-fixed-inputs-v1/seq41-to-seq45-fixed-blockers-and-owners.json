@@ -1,0 +1,307 @@
+{
+  "schema": "pgextwin.single-slot-final-seq41-to-seq45-fixed-blockers-and-owners/v1",
+  "targetRange": "seq 41..seq 45",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "resolvedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "PGPORT re-run Run 51810712634 (artifact 17858506165) completed/success."
+    },
+    {
+      "id": "CANDIDATE-FULL-SHA-OBSERVED",
+      "item": "Full 40-char candidate/final-296-v1 HEAD observed (post-#697)",
+      "owner": "dot",
+      "status": "FIXED_AT_0b0352c5",
+      "evidence": "Primary source candidate/final-296-v1 HEAD confirmed verbatim as 0b0352c58e9bf7b3d1f0bb45fa5ff48ca9ae6564 (post-#697; re-pin if dot advances candidate HEAD)."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "dot": [
+      {
+        "id": "DOT-EXTEND-SEQ41-45",
+        "item": "Extend PR #700 same-Run route & local-input wiring to seq 41-45 (pgfr_analyze|18 & timeseries|15..18 runtime_witness bridges)",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "pgfr_analyze|18",
+          "timeseries|16",
+          "timeseries|15",
+          "timeseries|17",
+          "timeseries|18"
+        ],
+        "evidence": "PR #700 limits prepare-seq1-dispatch.py / single-slot-final.py / private_input_envelope to seq 1-5 only. seq 41-45 require route extension for runtime_witness mode and slot holds (pgfr_analyze|18: CONSUMER_OWN_RUNTIME_BRIDGE / SDK_SELECTED_MEMBER_EDGE; timeseries|15..18: CONSUMER_OWN_RUNTIME_BRIDGE / TIMESERIES_POLICY_A)."
+      },
+      {
+        "id": "DOT-EFFECTIVE-RECIPES",
+        "item": "Materialize/recompute private metadata/final-private-prep/effective-recipes.json",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "pgfr_analyze|18",
+          "timeseries|16",
+          "timeseries|15",
+          "timeseries|17",
+          "timeseries|18"
+        ],
+        "evidence": "effective-recipes.json is absent in PR #680/#691/#700 (only effective-recipes-delivery-index.json exists, actual_final_runtime_recipe_sha256: null). Note: all 5 slots match PR #680 extension.json manifest_sha256 (pgfr_analyze: 1a347ff4..., timeseries: 0f9af310...)."
+      }
+    ],
+    "Muse": [
+      {
+        "id": "MUSE-1",
+        "item": "allow_pinned_get (boolean) per-Run authorization decision",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": [
+          "pgfr_analyze|18",
+          "timeseries|16",
+          "timeseries|15",
+          "timeseries|17",
+          "timeseries|18"
+        ],
+        "evidence": "Muse turn item; workflow default is false and must not be fabricated here."
+      },
+      {
+        "id": "MUSE-2",
+        "item": "sdk_preflight capsule & genuine per-slot approval issuance",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": [
+          "pgfr_analyze|18",
+          "timeseries|16",
+          "timeseries|15",
+          "timeseries|17",
+          "timeseries|18"
+        ],
+        "evidence": "Muse turn item; requires fresh v1:<fixedScope>:<actualHEAD>:<genuineEpoch>:<genuineRawApprovalSHA>:<matchingSdkSHA> and independent per-slot approval."
+      },
+      {
+        "id": "MUSE-3",
+        "item": "private_input_envelope assembly from private artifacts at dispatch time",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": [
+          "pgfr_analyze|18",
+          "timeseries|16",
+          "timeseries|15",
+          "timeseries|17",
+          "timeseries|18"
+        ],
+        "evidence": "Muse turn item (contingent on dot extending PR #700 route to seq 41-45); assembled from private artifacts 17857825772 / 17858506165 without copying private receipts to public staging."
+      },
+      {
+        "id": "MUSE-SEQ-ORDER",
+        "item": "Fixed #592 sequential gate (post seq 1-40; seq 1 Run 51815397631 currently active)",
+        "status": "BLOCKED_UNTIL_PRIOR_SLOTS_COMPLETE",
+        "appliesTo": [
+          "pgfr_analyze|18",
+          "timeseries|16",
+          "timeseries|15",
+          "timeseries|17",
+          "timeseries|18"
+        ],
+        "evidence": "PR #592 / #700 require completing seq 1-40 review in fixed order before dispatching seq 41-45 one slot at a time."
+      },
+      {
+        "id": "DEP-1",
+        "item": "Upstream final provider outputs for pg_cron|15..18, pgfr_record|18, and pg_partman|15..18",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "pgfr_analyze|18",
+          "timeseries|16",
+          "timeseries|15",
+          "timeseries|17",
+          "timeseries|18"
+        ],
+        "evidence": "PR #592 / #685 require completed final same-PG provider outputs for pg_cron|18 & pgfr_record|18 + selected sdk:18 edge (seq 41) and pg_cron|15..18 & pg_partman|15..18 (seq 42..45) before runtime_witness dispatch (live bridge closure 0/28)."
+      }
+    ]
+  },
+  "perSlotSummary": [
+    {
+      "seq": 41,
+      "slot": "pgfr_analyze|18",
+      "mode": "runtime_witness",
+      "centralProvider": false,
+      "providerDependencies": [
+        "pg_cron|18",
+        "pgfr_record|18"
+      ],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": true,
+      "additionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ41-45",
+        "DOT-EFFECTIVE-RECIPES",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER",
+        "DEP-1"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 42,
+      "slot": "timeseries|16",
+      "mode": "runtime_witness",
+      "centralProvider": false,
+      "providerDependencies": [
+        "pg_cron|16",
+        "pg_partman|16"
+      ],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": true,
+      "additionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ41-45",
+        "DOT-EFFECTIVE-RECIPES",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER",
+        "DEP-1"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 43,
+      "slot": "timeseries|15",
+      "mode": "runtime_witness",
+      "centralProvider": false,
+      "providerDependencies": [
+        "pg_cron|15",
+        "pg_partman|15"
+      ],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": true,
+      "additionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ41-45",
+        "DOT-EFFECTIVE-RECIPES",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER",
+        "DEP-1"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 44,
+      "slot": "timeseries|17",
+      "mode": "runtime_witness",
+      "centralProvider": false,
+      "providerDependencies": [
+        "pg_cron|17",
+        "pg_partman|17"
+      ],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": true,
+      "additionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ41-45",
+        "DOT-EFFECTIVE-RECIPES",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER",
+        "DEP-1"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 45,
+      "slot": "timeseries|18",
+      "mode": "runtime_witness",
+      "centralProvider": false,
+      "providerDependencies": [
+        "pg_cron|18",
+        "pg_partman|18"
+      ],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": true,
+      "additionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ41-45",
+        "DOT-EFFECTIVE-RECIPES",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER",
+        "DEP-1"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    }
+  ]
+}
