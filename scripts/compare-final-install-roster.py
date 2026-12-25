@@ -4,7 +4,7 @@ Read only one user-supplied local inner package ZIP. No extraction or network.
 Compare exactly the retained diagnostic DLL/SQL/control path/size/SHA roster.
 Other package members (including NOTICE) are independent review dimensions.
 """
-import argparse, hashlib, io, json, pathlib, re, stat, sys, zipfile
+import argparse, bisect, hashlib, io, json, pathlib, re, stat, sys, zipfile
 
 INSTALL = re.compile(r"(?:lib/[A-Za-z0-9_.+-]+\.dll|share/extension/[A-Za-z0-9_.+-]+\.(?:sql|control))")
 MAX_ARCHIVE=512*1024*1024
@@ -23,21 +23,28 @@ def safe_path(n):
             all(ord(c)>=32 and ord(c)!=127 for c in n))
 def inspect_bytes(raw):
     need(0<len(raw)<=MAX_ARCHIVE,"local package size bound")
-    result={};other={};extra=[];dirs=[];seen=set()
+    result={};other={};extra=[];dirs=[];seen={}
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         entries=z.infolist()
         need(0<len(entries)<=MAX_MEMBERS,"inner member count bound")
         need(sum(x.file_size for x in entries)<=MAX_EXPANDED,"uncompressed package bound")
         for e in entries:
             n=e.filename[:-1] if e.is_dir() else e.filename
-            need(safe_path(n) and n.casefold() not in seen,"unsafe or duplicate inner path")
-            seen.add(n.casefold())
+            key=n.casefold()
+            # ZipInfo can truncate a raw member name at NUL, so its normalized
+            # filename alone is not the actual path presented by the archive.
+            need(e.orig_filename==e.filename and safe_path(n) and key not in seen,
+                 "unsafe or duplicate inner path")
+            seen[key]=e.is_dir()
             mode=(e.external_attr>>16)&0xffff
             kind=stat.S_IFMT(mode)
             need(kind in (0,stat.S_IFREG,stat.S_IFDIR),"special inner member")
             need(not(e.flag_bits&1),"encrypted inner member")
             if e.is_dir():
-                need(e.file_size==0 and kind in (0,stat.S_IFDIR),"invalid ZIP directory")
+                need(e.file_size==0 and e.CRC==0 and kind in (0,stat.S_IFDIR),"invalid ZIP directory")
+                # Like a regular member, its local header must agree with its
+                # central-directory identity. Do not extract.
+                need(z.read(e)==b"","invalid ZIP directory payload")
                 dirs.append(n)
                 continue
             need(kind!=stat.S_IFDIR,"invalid regular member")
@@ -50,6 +57,15 @@ def inspect_bytes(raw):
                 other[n]=f
                 if n.casefold().startswith(("lib/","share/extension/","bin/")):
                     extra.append(n)
+    # Windows-relative member names must describe one coherent file/directory
+    # namespace. A file cannot be the parent of another member (including an
+    # empty directory); check case-insensitively and independent of ZIP order.
+    names=sorted(seen)
+    for key in names:
+        if not seen[key]:
+            prefix=key+"/"
+            i=bisect.bisect_left(names,prefix)
+            need(i==len(names) or not names[i].startswith(prefix),"ZIP file-directory prefix collision")
     return {"archive_bytes":len(raw),"archive_sha256":sha(raw),"install_members":result,
             "other_members":other,"extra_runtime_paths":sorted(extra),"directories":sorted(dirs)}
 
