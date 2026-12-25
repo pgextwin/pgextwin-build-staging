@@ -1,0 +1,445 @@
+{
+  "schema": "pgextwin.owner_decision_packet.v1",
+  "generatedAtUtc": "2026-12-25T12:59:00Z",
+  "blockerId": "HOLD-OWN-01",
+  "category": "owner-decision",
+  "title": "Per-frame genuine owner approval & final formal binding authorization (0/296)",
+  "decisionStatus": "UNDECIDED_PENDING_OWNER",
+  "actualApproved": false,
+  "actualChoice": null,
+  "formalIntegrationAllowed": false,
+  "decisionAloneUnlocksFormalIntegration": false,
+  "remainingOtherTrueBlockersCount": 5,
+  "remainingOtherTrueBlockers": [
+    {
+      "canonicalHoldId": "HOLD-DATA-01",
+      "category": "data-missing",
+      "status": "HOLD_OPEN"
+    },
+    {
+      "canonicalHoldId": "HOLD-DATA-02",
+      "category": "data-missing",
+      "status": "HOLD_OPEN"
+    },
+    {
+      "canonicalHoldId": "HOLD-IMPL-03",
+      "category": "implementation-missing",
+      "status": "HOLD_OPEN"
+    },
+    {
+      "canonicalHoldId": "HOLD-LIVE-01",
+      "category": "live-check",
+      "status": "HOLD_OPEN"
+    },
+    {
+      "canonicalHoldId": "HOLD-LIVE-02",
+      "category": "live-check",
+      "status": "HOLD_OPEN"
+    }
+  ],
+  "governanceBaseline": {
+    "diagnosed": 296,
+    "repairPending": 0,
+    "formalBinding": 0,
+    "dispatches": 0,
+    "formalOperations": 0,
+    "externalOperations": 0,
+    "repoMutations": 0,
+    "dotPRsUntouched": true
+  },
+  "plainLanguageExplanation": {
+    "summary": "pgextwin の正式統合・正式公開に向けて、診断済み 296/296 枠（失敗修正待ち 0、正式収録 0/296）のうち、どの範囲をどの操作権限・ロールバック条件のもとで正式統合対象とするか（全選択枠の正式許可 A / 実証済みサブセットのみ許可 B / 今回は見送り・現行旧公開を維持 C）をオーナーが最終的に判断するための材料パケットです。本パケットの作成時点でオーナー判断は一切行われておらず（actualApproved=false, actualChoice=null）、正式収録・公開・署名・マージ・workflow dispatch はすべて未実施（0件）です。",
+    "whatIsBeingDecided": [
+      "正式統合の対象範囲（選択された中央スロット集合と除外範囲）および対象リポジトリの数値ID・名称・可視性・旧リポジトリ保持/ロールバック経路の承認範囲",
+      "各工程で許可する操作範囲（リポジトリ作成・リネーム・可視性変更・署名・公開・デプロイの明示的許可。削除・課金・外部連絡は暗黙許可しない）",
+      "優先45行（PRIORITY45）の実フレーム単位の真の承認（TRUE_APPROVAL_PER_ACTUAL_FRAME, 45/45 未承認）と、最終正式収録（FORMAL296, 0/296）を進めるか、現行旧公開を維持して先送りするかの選択（A / B / C）"
+    ],
+    "whatIsAlreadyDecidedSeparately": [
+      "Q3C の GPL 準拠収録および source-in-ZIP 方針（2026-12-25 16:08 JST にオーナー方針決定済み、再諮問不要）",
+      "クリーン新規リポジトリID を用いる基本方向性（ただし実際の作成・署名・公開の実行許可は未取得）"
+    ],
+    "whatIsNotYetDecided": [
+      "選択肢 A / B / C のいずれの採択も未決定（actualChoice=null）",
+      "クリーン新規リポジトリ（CLEAN2: 0/2）の実作成・名称確定・可視性切替の実行許可",
+      "優先45行（PRIORITY45: 0/45）および中央296枠（FORMAL296: 0/296）に対する実最終成果物ベースの真の承認・署名・公開許可",
+      "公開後の外部施策（SEO6: 0/6）や上流連絡（permission54 / contribution25: actualApproved=0, actualSent=0）に関する個別実行許可"
+    ],
+    "criticalBoundaryNote": "仮にオーナーが選択肢 A または B を選んだとしても、オーナー判断単独では正式統合は解禁されません。#631・#646・#650 が示す通り、残り5件の真のブロッカー（data-missing 2件: HOLD-DATA-01/02、implementation-missing 1件: HOLD-IMPL-03、live-check 2件: HOLD-LIVE-01/02）がすべて未解消（HOLD_OPEN）であり、実ホストアテステーション・実ビルド・実リードバック・実旧バイト保全タプルが揃うまで正式収録・署名・公開は NO-GO のままです。",
+    "evidenceRefs": [
+      {
+        "pr": 631,
+        "path": "docs/formal-prehold-aggregation-v1/deduplicated-holds.json"
+      },
+      {
+        "pr": 646,
+        "path": "docs/true-blockers-6-coverage-v1/summary.json"
+      },
+      {
+        "pr": 650,
+        "path": "docs/cross-review-646-hardening-v2/summary.json"
+      },
+      {
+        "pr": 615,
+        "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+      },
+      {
+        "pr": 630,
+        "path": "docs/priority-actions-45-validator-v1/hold-breakdown.json"
+      }
+    ]
+  },
+  "options": [
+    {
+      "optionId": "A",
+      "title": "実証済み・選択済みの全中央スロットと明示操作を正式許可（条件達成後）",
+      "description": "実際に実証・選択された中央スロット全範囲と、明示的に列挙された許可操作（リポジトリ作成・設定・署名・公開等）を正式に許可する選択肢。ただし #615 が明記する通り、意図した全範囲の実証証拠と検証済みロールバック可能性（旧バイト・旧署名/経路復元タプル）がすべて提示・検証された後にのみ推奨される選択肢であり、現時点の未供給・未観測状態では即時実行できない。",
+      "pros": [
+        "選択済み中央スロット全体を一貫したレジストリ・フィード・CLI 1.0・サイト投影へ単一整合で移行できる",
+        "部分移行（サブセット再投影）に伴う除外範囲の説明・再配布コストを避けられる"
+      ],
+      "cons": [
+        "全対象範囲の実証完了が前提となるため、残り5件の真のブロッカー（HOST9 の実ホスト投入、PRIORITY45 の実ビルド・リードバック、BRIDGE28 の実依存閉包、NOTICE83/Q3C5/PLPGSQL5/ROARING5 の実最終ZIP・SBOM・観測証拠）がすべて揃うまで着工・公開できない",
+        "影響範囲が最大であり、名称確定・署名・公開工程にミスがあった場合のロールバック手順と旧サービス保全の検証負荷が高い"
+      ],
+      "reversibility": "許可表明自体は実際の外部公開・署名実行前であれば撤回・変更可能。ただし実際にクリーン新規リポジトリへ正式署名・公開・切替を実行した後は完全な無痕跡撤回は困難であり、#615 が要求する「検証済み旧リポジトリ（build1405931353 / catalog1405939279）の実保持バイト・旧署名/経路復元タプル」に基づく明示的ロールバック手順が必須となる。",
+      "prerequisites": [
+        "CLEAN2（0/2）のクリーン新規リポジトリ実作成・実数値ID確認・設定/権限リードバック完了",
+        "HOST9（0/9）の信頼済み Windows ホストへの原本投入と実ハッシュ/ACL/隔離レシート取得（HOLD-DATA-01/02 解消）",
+        "PRIORITY45（0/45）・BRIDGE28（0/28）・NOTICE83（0/83）・Q3C5（0/5）・PLPGSQL5（0/5）・ROARING5（0/5）の実最終ビルド・実リードバック・条件付きランタイム証跡の取得（HOLD-IMPL-03 / HOLD-LIVE-01 / HOLD-LIVE-02 解消）",
+        "旧公開サービス（build1405931353 / catalog1405939279）の実保持バイトおよび検証済みロールバックタプルの確認",
+        "最終名称依存の署名・公開より前に、許可操作・実行者・対象スロット・除外範囲を明示したオーナー最終承認の確定（#608 ORDER-01 準拠）"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        },
+        {
+          "pr": 631,
+          "path": "docs/formal-prehold-aggregation-v1/deduplicated-holds.json"
+        },
+        {
+          "pr": 630,
+          "path": "docs/priority-actions-45-validator-v1/summary.json"
+        },
+        {
+          "pr": 650,
+          "path": "docs/cross-review-646-hardening-v2/blockers-6-coverage-matrix.json"
+        }
+      ]
+    },
+    {
+      "optionId": "B",
+      "title": "明示された実証済みサブセットのみを許可（296枠全体の合格とはしない）",
+      "description": "実証が完了した明示的なサブセットのみを正式統合の対象として許可し、その選択サブセットに合わせてレジストリ・フィード・CLI・サイト投影および除外範囲を再投影する選択肢。296枠全体の合格（296 pass）としては扱わず、未実証スロットは明示的に除外状態を維持する。",
+      "pros": [
+        "全296枠の実証完了を待たずに、実証済みサブセットに限定してリスクを局所化しつつ段階的に正式統合を進められる",
+        "未実証・未供給のスロットを除外リストとして明示することで、根拠のない 296/296 正式化（false-GO）を防げる"
+      ],
+      "cons": [
+        "選択サブセットに合わせてレジストリ・フィード・CLI・サイトの再投影と除外境界の厳密な整合検証を追加で行う必要がある",
+        "依存辺（BRIDGE28）や同一ビルド証跡がサブセット境界で分断されないよう、サブセット選定自体に追加の閉包検証が必要になる",
+        "残余スロットの後続バッチで再度承認・再投影・公開手順が発生する"
+      ],
+      "reversibility": "許可表明自体は実署名・実公開前であれば撤回・対象変更可能。実公開後は選択肢 A と同様に、検証済み旧バイト・旧署名/経路復元タプルによるロールバックが必要となるが、変更対象スロットが限定されるため影響範囲は A より小さい。",
+      "prerequisites": [
+        "サブセットに含める正確なスロット集合と除外スロット集合の明示定義",
+        "選択サブセット内の全スロットについて、実ホスト原本投入・実最終ビルド・実リードバック・依存閉包・ライセンス/NOTICE/SBOM 実証が完了していること",
+        "選択サブセットに厳密一致するレジストリ・フィード・CLI・サイト再投影および除外境界の検証完了",
+        "旧公開サービスの実保持バイトと検証済みロールバックタプルの確認",
+        "296枠全体の合格ではないことを明記したオーナー承認（#608 ORDER-01 準拠）"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        },
+        {
+          "pr": 631,
+          "path": "docs/formal-prehold-aggregation-v1/summary.json"
+        },
+        {
+          "pr": 646,
+          "path": "docs/true-blockers-6-coverage-v1/blockers-6-coverage-matrix.json"
+        },
+        {
+          "pr": 650,
+          "path": "docs/cross-review-646-hardening-v2/summary.json"
+        }
+      ]
+    },
+    {
+      "optionId": "C",
+      "title": "判断を先送り・保留（現行旧公開サービスを維持、新規正式操作なし）",
+      "description": "現時点では正式統合の許可を行わず判断を保留し、現行の旧公開サービスを維持したまま新規の正式操作（リポジトリ切替・正式収録・署名・公開・外部送信）を一切行わない選択肢。#615 の記録では現時点（実素材・実リードバック・旧復元タプル未完備の段階）の推奨状態として `C_DEFER_MAINTAIN_OLD_PUBLIC` が記載されている。",
+      "pros": [
+        "未供給・未検証の状態で正式統合や署名・公開へ誤って進むリスク（false-GO）をゼロに保てる",
+        "現行の旧公開サービスへの影響・破壊リスクが発生しない（formalOperations=0, externalOperations=0, repoMutations=0）",
+        "残り5件の真のブロッカー（実ホスト原本投入、実プライベートビルド、実ランタイム観測等）が揃った時点で、実データに基づき A または B を再判断できる"
+      ],
+      "cons": [
+        "正式収録数は 0/296 のまま停止し、新規クリーンリポジトリでの正式公開および CLI 1.0 / 新フィード切替が後ろ倒しになる",
+        "公開後にのみ着手可能な外部施策（SEO6: 0/6、PGPORT 実機確認、permission54/contribution25 外部連絡）も開始できない"
+      ],
+      "reversibility": "完全に可逆。正式操作・リポジトリ変更・署名・公開を一切実行しないため、前提証拠が揃った任意の時点で選択肢 A または B へ移行できる。",
+      "prerequisites": [
+        "追加の事前実ビルドや外部操作は不要（現行の読み取り専用・ドラフトPR・NO-GO 統治ベースラインを維持するのみ）"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        },
+        {
+          "pr": 631,
+          "path": "docs/formal-prehold-aggregation-v1/summary.json"
+        },
+        {
+          "pr": 646,
+          "path": "docs/true-blockers-6-coverage-v1/summary.json"
+        },
+        {
+          "pr": 650,
+          "path": "docs/cross-review-646-hardening-v2/summary.json"
+        }
+      ]
+    }
+  ],
+  "deferralConsequences": {
+    "summary": "オーナーが判断を先送りした場合（または選択肢 C を採択して保留を継続した場合）、現行の旧公開サービスがそのまま維持され、正式統合・署名・公開・外部連絡はいずれも実行されません。",
+    "operationalImpact": [
+      "正式収録は 0/296（診断済み 296/296、失敗修正待ち 0）のまま維持される",
+      "新規の正式操作（formalOperations=0）、外部操作（externalOperations=0）、リポジトリ変更（repoMutations=0）、workflow dispatch（0件）は一切発生しない",
+      "公開後フェーズの施策（SEO6: 0/6、PGPORT 実機確認、上流連絡 queue 79件）は開始されない（これらは #615・#631 上、正式公開前ブロッカーではなく公開後工程と位置づけられている）"
+    ],
+    "governanceImpact": [
+      "残り5件の真のブロッカー（HOLD-DATA-01, HOLD-DATA-02, HOLD-IMPL-03, HOLD-LIVE-01, HOLD-LIVE-02）はオーナー判断とは独立に HOLD_OPEN のまま残存するため、先送りしてもこれら5件の静的検証資産（#631/#635/#639/#642/#645/#646/#650）は失われない",
+      "前提素材（実ホスト原本9件・プライベート候補リポジトリ/ワークフロー・実最終ビルドとリードバック・旧公開サービスの検証済み復元タプル）が揃うまで待つことで、根拠不足のまま承認するリスクを回避できる"
+    ],
+    "evidenceRefs": [
+      {
+        "pr": 615,
+        "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+      },
+      {
+        "pr": 631,
+        "path": "docs/formal-prehold-aggregation-v1/summary.json"
+      },
+      {
+        "pr": 646,
+        "path": "docs/true-blockers-6-coverage-v1/summary.json"
+      },
+      {
+        "pr": 650,
+        "path": "docs/cross-review-646-hardening-v2/summary.json"
+      }
+    ]
+  },
+  "postDecisionWorkOrder": [
+    {
+      "stepOrder": 1,
+      "phase": "decision_recording_and_scope_lock",
+      "appliesToOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "action": "オーナー判断（A / B / C）と明示的許可範囲（対象スロット・除外範囲・許可操作・実行者・ロールバック条件）を公式記録へ反映する。選択肢 C の場合はここで終了し、現行旧公開を維持（以降の正式工程へ進まない）。",
+      "preconditions": [
+        "オーナー本人の明示的判断が提示されていること"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        },
+        {
+          "pr": 631,
+          "path": "docs/formal-prehold-aggregation-v1/deduplicated-holds.json"
+        }
+      ]
+    },
+    {
+      "stepOrder": 2,
+      "phase": "private_clean_repo_and_rollback_tuple_verification",
+      "appliesToOptions": [
+        "A",
+        "B"
+      ],
+      "action": "許可された範囲内でクリーン新規プライベートリポジトリ（CLEAN2）の実作成・実数値ID確認・設定/ブランチ保護/権限リードバックを実施し、同時に旧公開サービス（build1405931353 / catalog1405939279）の実保持バイトと署名/経路復元タプルを検証する。",
+      "preconditions": [
+        "Step 1 で A または B の明示的作成許可が得られていること",
+        "最終名称切替・正式署名はまだ実施しない（#608 ORDER-01 準拠）"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        }
+      ]
+    },
+    {
+      "stepOrder": 3,
+      "phase": "trusted_host_intake_and_data_missing_closure",
+      "appliesToOptions": [
+        "A",
+        "B"
+      ],
+      "action": "信頼済み Windows ホストへ原本9件（HOST9: SDK 5件・ソース3件・WinFlex 1件）を投入し、実ハッシュ・メンバー検証・ACL/隔離レシートを取得して data-missing 2件（HOLD-DATA-01 / HOLD-DATA-02）の未供給状態を解消する。",
+      "preconditions": [
+        "Step 2 のクリーン準備が完了していること"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        },
+        {
+          "pr": 650,
+          "path": "docs/cross-review-646-hardening-v2/blockers-6-coverage-matrix.json"
+        }
+      ]
+    },
+    {
+      "stepOrder": 4,
+      "phase": "private_build_runtime_witness_and_per_frame_approval",
+      "appliesToOptions": [
+        "A",
+        "B"
+      ],
+      "action": "実プライベート候補ツリーおよびレビュー済み単一スロット標準ワークフローで対象スロット（PRIORITY45 含む選択範囲）をビルドし、依存辺（BRIDGE28）・NOTICE83・Q3C5・PLPGSQL5・ROARING5 の実最終ZIP/SBOM/ランタイム証跡を独立リードバックで検証し、実フレーム単位の真の承認（TRUE_APPROVAL_PER_ACTUAL_FRAME）を確定して HOLD-IMPL-03 / HOLD-LIVE-01 / HOLD-LIVE-02 を解消する。",
+      "preconditions": [
+        "Step 3 の原本投入・実レシートが完了していること",
+        "全6ブロッカーの統合検証（#650 hardened v2 相当）が不足ゼロで再評価可能であること"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 630,
+          "path": "docs/priority-actions-45-validator-v1/hold-breakdown.json"
+        },
+        {
+          "pr": 646,
+          "path": "docs/true-blockers-6-coverage-v1/blockers-6-coverage-matrix.json"
+        },
+        {
+          "pr": 650,
+          "path": "docs/cross-review-646-hardening-v2/summary.json"
+        }
+      ]
+    },
+    {
+      "stepOrder": 5,
+      "phase": "authorized_formal_signing_publication_and_readback",
+      "appliesToOptions": [
+        "A",
+        "B"
+      ],
+      "action": "#608 ORDER-01 に従い、明示許可された最終名称依存の署名・正式レジストリ/フィード/CLI 1.0/サイト反映を実行し、匿名ダウンロード・署名・整合性の独立リードバックを確認する。異常検知時は Step 2 で検証済みの復元タプルを用いて許可済みロールバックを実行する。",
+      "preconditions": [
+        "Step 1〜4 により 6/6 の真のブロッカー（HOLD-OWN-01 含む）がすべて実データで解消されていること",
+        "選択肢 B の場合は選択サブセットの再投影と除外範囲の整合が独立検証済みであること"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        },
+        {
+          "pr": 650,
+          "path": "docs/cross-review-646-hardening-v2/summary.json"
+        }
+      ]
+    },
+    {
+      "stepOrder": 6,
+      "phase": "post_publication_external_and_pgport_followups",
+      "appliesToOptions": [
+        "A",
+        "B"
+      ],
+      "action": "正式公開および匿名検証の完了後、別途の明示的許可を得たうえで、公開後工程（SEO6、PGPORT 実機確認、上流連絡 queue 79件の個別許可済み送信）を順次実施する。",
+      "preconditions": [
+        "Step 5 の正式公開と独立リードバックが完了していること",
+        "外部アカウント操作・上流連絡について別途の個別許可が得られていること"
+      ],
+      "evidenceRefs": [
+        {
+          "pr": 615,
+          "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json"
+        },
+        {
+          "pr": 631,
+          "path": "docs/formal-prehold-aggregation-v1/deduplicated-holds.json"
+        }
+      ]
+    }
+  ],
+  "sourceReferences": [
+    {
+      "pr": 631,
+      "headRefOid": "e88d9e2f8a68a34281f0255d3680090438fa20d4",
+      "path": "docs/formal-prehold-aggregation-v1/summary.json",
+      "role": "pre-HOLD 集約サマリ（HOLD_FORMAL_INTEGRATION_BLOCKED、真のブロッカー6件の根拠）"
+    },
+    {
+      "pr": 631,
+      "headRefOid": "e88d9e2f8a68a34281f0255d3680090438fa20d4",
+      "path": "docs/formal-prehold-aggregation-v1/deduplicated-holds.json",
+      "role": "HOLD-OWN-01（owner-decision 1件）を含む重複除去済み真のブロッカー6件の定義"
+    },
+    {
+      "pr": 646,
+      "headRefOid": "1605471fa8013f773d722373e796a64446ea9945",
+      "path": "docs/true-blockers-6-coverage-v1/summary.json",
+      "role": "真のブロッカー6件統合カバレッジ validator v1 サマリ（NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED）"
+    },
+    {
+      "pr": 646,
+      "headRefOid": "1605471fa8013f773d722373e796a64446ea9945",
+      "path": "docs/true-blockers-6-coverage-v1/blockers-6-coverage-matrix.json",
+      "role": "6件統合カバレッジマトリクス v1（HOLD-OWN-01 と残り5件の対応表）"
+    },
+    {
+      "pr": 650,
+      "headRefOid": "3bef5886f826370d9b3d35b8e83407f032a1ac19",
+      "path": "docs/cross-review-646-hardening-v2/summary.json",
+      "role": "硬化版 v2 統合カバレッジサマリ（NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED、formalIntegrationAllowed=false）"
+    },
+    {
+      "pr": 650,
+      "headRefOid": "3bef5886f826370d9b3d35b8e83407f032a1ac19",
+      "path": "docs/cross-review-646-hardening-v2/blockers-6-coverage-matrix.json",
+      "role": "硬化版 v2 6件マトリクス（HOLD-OWN-01 + 残り5件すべて HOLD_OPEN）"
+    },
+    {
+      "pr": 650,
+      "headRefOid": "3bef5886f826370d9b3d35b8e83407f032a1ac19",
+      "path": "docs/cross-review-646-hardening-v2/cross-review-646-results.json",
+      "role": "#646 敵対的クロス監査結果（12/12 変異を v2 が厳格棄却、残存 FA 0、self-test 20/20）"
+    },
+    {
+      "pr": 615,
+      "headRefOid": "5b875dad7fb1c832b335bb28938297c2bae570d9",
+      "path": "docs/owner-final-single-readiness-packet-v2/owner-ready-input-packet.json",
+      "role": "オーナー最終単一レディネスパケット（選択肢 A/B/C、actualApproved=0、#608 ORDER-01、CLEAN2/HOST9/FORMAL296/SEO6 の原典）"
+    },
+    {
+      "pr": 630,
+      "headRefOid": "03cb6b4e79e162584cf52064a333c68129b3ae8f",
+      "path": "docs/priority-actions-45-validator-v1/summary.json",
+      "role": "優先45行 validator サマリ（45/45 HOLD、actualReadyNoHold=0）"
+    },
+    {
+      "pr": 630,
+      "headRefOid": "03cb6b4e79e162584cf52064a333c68129b3ae8f",
+      "path": "docs/priority-actions-45-validator-v1/hold-breakdown.json",
+      "role": "優先45行 HOLD 内訳（TRUE_APPROVAL_PER_ACTUAL_FRAME 45/45）"
+    }
+  ],
+  "nonAssertionGuard": {
+    "noUnfoundedAssertions": true,
+    "noDecisionMadeInPacket": true,
+    "noFormalBindingOrPublication": true,
+    "dotPRsUntouched": true
+  }
+}
