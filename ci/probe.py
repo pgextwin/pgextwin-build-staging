@@ -1,7 +1,9 @@
-"""Exercise only the exact retained rum DLL+SQL package inside one LocalService cluster."""
+"""Exercise exact retained rum DLL+SQL package: fixed 35/35 upstream REGRESS + differential canary."""
 import hashlib,json,os,re,runpy,secrets,socket,struct,subprocess,sys,time
 from pathlib import Path
 B=Path(__file__).resolve().parent; W=B/"work"; PG=B/"pgsql"; BIN=PG/"bin"
+sys.path.insert(0,str(B))
+import canary as canary_mod
 PIN=json.loads((B/"pin.json").read_bytes())
 STAGE=B/"staged.json"
 phase="RUNNER_TOKEN"; suite_started=False; suite_started_count=0; suite_exit=None; cleanup_ok=False
@@ -193,13 +195,31 @@ def main():
     result["libpqSha256After"]=sha(lp);need(result["libpqSha256After"]==lpin["sha256"] and lp.stat().st_size==lpin["bytes"],"LIBPQ_PIN")
     result["declaredCases"]=35;result["matchedCases"]=0
     result["upstreamFullSuiteRan"]=False
+    result["candidateProfile"]=PIN["candidateProfile"]
+    regress_passed=False
     if x["status"]=="PASS_REVIEWED_SCOPE" and x["passed"]==35 and x["skipReasons"]=={}:
         api=json.loads(q(db,"SELECT json_build_object('installed',e.extversion,'amExists',EXISTS(SELECT 1 FROM pg_am WHERE amname='rum'),'distanceOk',(to_tsvector('english','alpha beta') <=> to_tsquery('english','alpha')) < 'infinity'::float4) FROM pg_extension e WHERE e.extname='rum'"))
         need(api["installed"]=="1.3" and api["amExists"] is True and api["distanceOk"] is True,"POST_SUITE_NATIVE_API")
         result["installedApiAfter"]=api
         result["matchedCases"]=35
-        result["status"]="PASS_UPSTREAM_REGRESS_35_OF_35"
-    else: result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+        result["upstreamFullSuiteRan"]=True
+        regress_passed=True
+    else:
+        result["status"]="SUITE_FAILED" if suite_exit not in (0,None) else "SUITE_INCOMPLETE"
+    # Run the separate-DB differential canary (Real Index Scan vs Real Seq Scan + exact Sort)
+    # regardless of candidate profile so both negative-control and target candidates emit full evidence.
+    phase="DIFFERENTIAL_CANARY"
+    canary_db="pgextwin_canary_"+secrets.token_hex(8)
+    q("postgres","CREATE DATABASE "+canary_db)
+    need(q(canary_db,"SELECT count(*) FROM pg_extension WHERE extname='rum'")=="0","CANARY_DB_NOT_EMPTY")
+    canary_res=canary_mod.run_canary(BIN/"psql.exe",psql_args(canary_db),env,W,postmaster_pid=p.pid)
+    result["canary"]=canary_res
+    result["installedAfterCanary"]=installed_facts();need(result["installedAfterCanary"]==result["installedBefore"],"INSTALLED_MEMBER_CHANGED")
+    result["libpqSha256AfterCanary"]=sha(lp);need(result["libpqSha256AfterCanary"]==lpin["sha256"] and lp.stat().st_size==lpin["bytes"],"LIBPQ_PIN")
+    if regress_passed and canary_res["status"]=="PASS_DIFFERENTIAL_CANARY":
+        result["status"]="PASS_CANARY_AND_UPSTREAM_REGRESS_35_OF_35"
+    elif regress_passed:
+        result["status"]="CANARY_FAILED_AFTER_REGRESS_35_OF_35"
 
 try:
     main()

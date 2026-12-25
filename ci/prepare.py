@@ -2,6 +2,8 @@
 import hashlib, io, json, os, re, shutil, stat, struct, subprocess, sys, time, zipfile
 from pathlib import Path
 BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+from sdk_abi import inspect_sdk_zip
 PIN = json.loads((BASE/"pin.json").read_bytes())
 
 def need(ok, reason):
@@ -182,6 +184,7 @@ def main(base):
         libpq_bytes=z.read(libpq_es[0]);amd64(libpq_bytes,dll=True)
         libpq_pin={'bytes':len(libpq_bytes),'sha256':sha(libpq_bytes)}
         del libpq_bytes
+        sdk_abi_facts=inspect_sdk_zip(z)
         seen=set()
         for e in es:
             n=archive_safe(e)
@@ -202,7 +205,8 @@ def main(base):
         "spdxSha256":PIN["outerMembers"][PIN["spdxName"]]["sha256"],
         "sdkSha256":s["sha256"],"tools":tools,"derivedLibpqPinOrigin":dh["pinOrigin"],"derivedLibpqZipMember":libpq_pin,"notice":PIN["innerMembers"]["LICENSE"],"installedMembers":{n:PIN["innerMembers"][n] for n in PIN["install"]},
         "nativeDll":PIN["innerMembers"]["lib/rum.dll"],
-        "fixtureLicenseSha256":PIN["suite"]["members"]["LICENSE"]["sha256"],"spdxDeclared":"NOASSERTION","spdxConcluded":"NOASSERTION","noticeReadbackMatched":True,"suiteOrder":PIN["suite"]["order"],"sdkZipRemoved":not dest.exists(),"priorArchiveRemoved":not raw.exists(),"fixturesExpanded":len(PIN["suite"]["members"]),"sourceFixtureCount":len(PIN["suite"]["sourceMembers"]),"sdkContribMembers":{},"sdkContribMissing":[],"sqlOnly":False,"sdkEntryCount":len(es)
+        "fixtureLicenseSha256":PIN["suite"]["members"]["LICENSE"]["sha256"],"spdxDeclared":"NOASSERTION","spdxConcluded":"NOASSERTION","noticeReadbackMatched":True,"suiteOrder":PIN["suite"]["order"],"sdkZipRemoved":not dest.exists(),"priorArchiveRemoved":not raw.exists(),"fixturesExpanded":len(PIN["suite"]["members"]),"sourceFixtureCount":len(PIN["suite"]["sourceMembers"]),"sdkContribMembers":{},"sdkContribMissing":[],"sqlOnly":False,"sdkEntryCount":len(es),
+        "candidateProfile":PIN["candidateProfile"],"sdkAbiInventory":sdk_abi_facts
     },indent=2).encode())
 
 if __name__=="__main__":

@@ -1,6 +1,6 @@
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3
 if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{6,15}$'){throw 'own job id required'}
-$name="pgextwin-rum16-regress-$env:GITHUB_RUN_ID"
+$name="pgextwin-rum16-canary-$env:GITHUB_RUN_ID"
 $base=Join-Path $env:ProgramData $name
 $work=Join-Path $base 'work'
 $out=Join-Path $env:GITHUB_WORKSPACE 'ci-receipt'
@@ -22,7 +22,7 @@ try{
  if($LASTEXITCODE){throw 'fixed inputs not staged'}
  Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
  $stage=Get-Content -Raw -LiteralPath "$base/staged.json"|ConvertFrom-Json -AsHashtable
- foreach($f in @('token.cs','attest.ps1','probe.py','verify-egress.py','pin.json')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
+ foreach($f in @('token.cs','attest.ps1','probe.py','canary.py','sdk_abi.py','verify-egress.py','pin.json')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
  Copy-Item -LiteralPath "$PSScriptRoot/../scripts/run-upstream-regress.py" -Destination "$base/runner-v2.py"
  $pwsh=(Get-Command pwsh.exe -CommandType Application|Select-Object -First 1).Source
  [IO.File]::WriteAllText("$base/pwsh.txt",$pwsh)
@@ -95,7 +95,7 @@ try{
  $phase='LOCALSERVICE_DIAGNOSTIC'
  $action=New-ScheduledTaskAction -Execute $python -Argument ('-I -B "'+$base+'\probe.py"') -WorkingDirectory $base
  $low=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
- Register-ScheduledTask -TaskName $name -Action $action -Principal $low -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -MultipleInstances IgnoreNew)|Out-Null
+ Register-ScheduledTask -TaskName $name -Action $action -Principal $low -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 12) -MultipleInstances IgnoreNew)|Out-Null
  $registered=$true
  Start-ScheduledTask -TaskName $name
  $t=[Diagnostics.Stopwatch]::StartNew()
@@ -104,7 +104,7 @@ try{
   $state=(Get-ScheduledTask -TaskName $name).State
   if($t.Elapsed.TotalSeconds -gt 45 -and !(Test-Path -LiteralPath "$work/entered")){throw 'LocalService entry missing'}
   if((Test-Path -LiteralPath "$work/entered") -and $state -notin @('Running','Queued')){break}
- }while($t.Elapsed.TotalSeconds -lt 565)
+ }while($t.Elapsed.TotalSeconds -lt 680)
  if($state -in @('Running','Queued') -or !(Test-Path -LiteralPath "$work/work-facts.json")){throw 'no complete isolated worker receipt'}
  $result=Get-Content -Raw -LiteralPath "$work/work-facts.json"|ConvertFrom-Json -AsHashtable
 }
@@ -156,8 +156,8 @@ if(!$result){
 if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$removed)){
  $result.status='SUITE_INCOMPLETE'
 }
-$all=[ordered]@{scope='RUM_PG16_16_PRIOR_PACKAGE_UPSTREAM_REGRESS';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
+$all=[ordered]@{scope='RUM_PG16_16_CANARY_AND_UPSTREAM_REGRESS';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
 New-Item -ItemType Directory -Path $out|Out-Null
 [IO.File]::WriteAllText("$out/readback.json",($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
-Write-Host "rum upstream REGRESS diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"
-if($result.status -cne 'PASS_UPSTREAM_REGRESS_35_OF_35' -or !$removed){exit 1}
+Write-Host "rum PG16 canary + upstream REGRESS diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"
+if($result.status -cne 'PASS_CANARY_AND_UPSTREAM_REGRESS_35_OF_35' -or !$removed){exit 1}
