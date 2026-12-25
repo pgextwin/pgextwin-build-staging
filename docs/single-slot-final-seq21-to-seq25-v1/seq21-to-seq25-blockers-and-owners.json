@@ -1,0 +1,205 @@
+{
+  "schema": "pgextwin.single-slot-final-seq21-to-seq25-blockers-and-owners/v1",
+  "targetRange": "seq 21..seq 25",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "resolvedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "Muse-confirmed PGPORT re-run Run 51810712634 completed/success (superseding failed Run 51808556068)."
+    }
+  ],
+  "remainingBlockers": [
+    {
+      "id": "DOT-2",
+      "item": "Missing metadata/final-private-prep/effective-recipes.json & runtime recipe binding",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pgfr_record|15",
+        "pgfr_record|17",
+        "pgfr_record|18",
+        "roaringbitmap|16",
+        "roaringbitmap|15"
+      ],
+      "evidence": "scripts/final-private-prep/single-slot-final.py:196 (PR #691, applied to private-prep 09ccfe92) reads metadata/final-private-prep/effective-recipes.json, which is absent in PR #680/#691 (only effective-recipes-delivery-index.json exists with actual_final_runtime_recipe_sha256: null)."
+    },
+    {
+      "id": "DOT-3",
+      "item": "Full 40-char expected_commit SHA on private-prep candidate/final-296-v1 & slot additional_holds",
+      "owner": "dot",
+      "status": "UNDETERMINED",
+      "appliesTo": [
+        "pgfr_record|15",
+        "pgfr_record|17",
+        "pgfr_record|18",
+        "roaringbitmap|16",
+        "roaringbitmap|15"
+      ],
+      "evidence": "Observed private-prep short HEAD advanced to 09ccfe92 (dot #691 applied from 7c0775e3); full 40-char lowercase SHA required for workflow_dispatch expected_commit after DOT-2/holds clear (pgfr_record: CENTRAL_PROVIDER_BINDING/CONSUMER_OWN_RUNTIME_BRIDGE/SDK_SELECTED_MEMBER_EDGE; roaringbitmap: ROARING_ACTUAL_LOADED_DLL_WITNESS/NO_RAW_CAPTURE + manifest_sha256 ad9fbf65... vs extension.json 02fe1ec6...)."
+    },
+    {
+      "id": "DEP-1",
+      "item": "Upstream central provider slots pg_cron|15/17/18 (seq 12/13/14) not yet executed",
+      "owner": "Muse/execution_order",
+      "status": "BLOCKED_BY_UPSTREAM_SEQ",
+      "appliesTo": [
+        "pgfr_record|15",
+        "pgfr_record|17",
+        "pgfr_record|18"
+      ],
+      "evidence": "seq 21..23 depend on pg_cron|15 (seq 12), pg_cron|17 (seq 13), and pg_cron|18 (seq 14) respectively with runtimeCondition: FINAL_DEPENDENCY_STAGE_WITNESS_REQUIRED."
+    },
+    {
+      "id": "MUSE-1",
+      "item": "allow_pinned_get (boolean)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pgfr_record|15",
+        "pgfr_record|17",
+        "pgfr_record|18",
+        "roaringbitmap|16",
+        "roaringbitmap|15"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires boolean allow_pinned_get (default: false) per Run."
+    },
+    {
+      "id": "MUSE-2",
+      "item": "sdk_preflight (fresh one-slot approval/SDK capsule)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pgfr_record|15",
+        "pgfr_record|17",
+        "pgfr_record|18",
+        "roaringbitmap|16",
+        "roaringbitmap|15"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires sdk_preflight string per Run; host-intake-9 Run 51808551945 (9/9 success) verified sdk:15..18 on private-prep, but private receipt JSONs are not copied to public staging."
+    }
+  ],
+  "perSlotSummary": [
+    {
+      "seq": 21,
+      "slot": "pgfr_record|15",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2",
+        "DEP-1"
+      ],
+      "dependsOnProviderSlots": [
+        "pg_cron|15"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING",
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 22,
+      "slot": "pgfr_record|17",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2",
+        "DEP-1"
+      ],
+      "dependsOnProviderSlots": [
+        "pg_cron|17"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING",
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 23,
+      "slot": "pgfr_record|18",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2",
+        "DEP-1"
+      ],
+      "dependsOnProviderSlots": [
+        "pg_cron|18"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING",
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 24,
+      "slot": "roaringbitmap|16",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "dependsOnProviderSlots": [],
+      "slotSpecificAdditionalHolds": [
+        "ROARING_ACTUAL_LOADED_DLL_WITNESS",
+        "NO_RAW_CAPTURE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 25,
+      "slot": "roaringbitmap|15",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "dependsOnProviderSlots": [],
+      "slotSpecificAdditionalHolds": [
+        "ROARING_ACTUAL_LOADED_DLL_WITNESS",
+        "NO_RAW_CAPTURE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    }
+  ]
+}
