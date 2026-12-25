@@ -1,4 +1,4 @@
-name: Private record16 scoped provider diagnostic executor only
+name: Private fixed record scoped provider diagnostic executor only
 on:
   workflow_call:
     inputs:
@@ -12,7 +12,7 @@ permissions:
   actions: read
 jobs:
   provider-diagnostic:
-    if: inputs.slot == 'pgfr_record|16' && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
+    if: ((inputs.slot == 'pgfr_record|16' && inputs.mode == 'runtime_witness') || (inputs.mode == 'build_compare' && (inputs.slot == 'pgfr_record|16' || inputs.slot == 'pgfr_record|15' || inputs.slot == 'pgfr_record|17' || inputs.slot == 'pgfr_record|18'))) && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
     permissions:
       contents: read
       actions: read

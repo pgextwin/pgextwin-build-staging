@@ -39,10 +39,10 @@ def make_frame(a):
          and type(pre["observed_epoch"]) is int and -60<=int(time.time())-pre["observed_epoch"]<=900,"MUSE_CURRENT_SCOPE_PREFLIGHT_REQUIRED")
     receipts={"source":read(a.source_reference),"sdk":read(a.sdk_receipt),"isolation":read(a.isolation_receipt)}
     provider=None
-    if a.slot==q.RECORD_SLOT:
+    if a.slot in q.RECORD_SLOTS:
         need(all(x is not None for x in (a.provider_reference,a.producer_frame,a.producer_approval)),"ACTUAL_CRON_PRODUCER_INPUTS_REQUIRED")
         receipts.update(provider=read(a.provider_reference),**{"producer-frame":read(a.producer_frame),"producer-approval":read(a.producer_approval)})
-        provider=q.bridge_helper().verify_provider_descriptor_inputs(q.parse(receipts["provider"]),receipts["producer-frame"],receipts["producer-approval"])
+        provider=q.bridge_helper().verify_provider_descriptor_inputs(q.parse(receipts["provider"]),receipts["producer-frame"],receipts["producer-approval"],a.slot)
         need(receipts["provider"]==q.canonical(provider)+b"\n","EXACT_PROVIDER_DESCRIPTOR_RAW_ENCODING")
     else:need(all(x is None for x in (a.provider_reference,a.producer_frame,a.producer_approval)),"PROVIDER_NOT_DECLARED_FOR_SLOT")
     if route["needsWinflex"]:
@@ -80,7 +80,7 @@ def make_frame(a):
         # planned exact Git descriptor now, and measure real source in the Run.
         frame["planned_source_descriptor_sha256"]=q.sha(receipts["source"])
         frame["actual_source_archive_or_checkout_receipt_sha256"]=None
-    if a.slot==q.RECORD_SLOT:
+    if a.slot in q.RECORD_SLOTS:
         actual_sdk=q.parse(receipts["sdk"])["actual"]
         need(actual_sdk["selectedMemberCount"]==e["selectedPgfrMemberCount"] and actual_sdk["selectedMemberRosterSha256"]==e["selectedPgfrMemberRosterSha256"],"ACTUAL_PRIOR_SELECTED_SDK_RECEIPT")
         frame["sdk"].update(selected_member_count=e["selectedPgfrMemberCount"],selected_member_roster_sha256=e["selectedPgfrMemberRosterSha256"])
