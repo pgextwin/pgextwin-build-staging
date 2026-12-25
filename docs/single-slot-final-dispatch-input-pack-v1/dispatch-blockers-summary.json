@@ -1,0 +1,34 @@
+{
+  "schema": "pgextwin.single-slot-final-dispatch-blockers/v1",
+  "summary": {
+    "totalSlots": 45,
+    "readyForImmediateDispatch": 0,
+    "holdUnsupplied": 45
+  },
+  "remainingBlockers": [
+    {
+      "id": "MUSE_TRUSTED_HOST_ORIGINALS_0_OF_9",
+      "owner": "Muse -> trusted Windows host",
+      "affectedSlots": 45,
+      "detail": "0/9 shared host originals admitted (5 EDB PG SDKs PG15-19, 2 PG core source tars, 1 curl source archive, 1 WinFlex 2.5.24 local transport). Required static intake receipt: EXACT_STATIC_LOCAL_BYTES_ONLY."
+    },
+    {
+      "id": "DOT_OWNED_CANDIDATE_AND_WORKFLOW_LANE",
+      "owner": "dot (candidate/final-296-v1 & .github/workflows/)",
+      "affectedSlots": 45,
+      "detail": "candidate_final_head, effective_recipe_sha256, and future_workflow_head belong to dot-owned candidate/workflow integration (e.g. PR #680 / PGPORT guard / Q3C) and are intentionally left null here to maintain zero overlap."
+    },
+    {
+      "id": "MUSE_LIVE_SINGLE_SLOT_APPROVAL_AND_PREFLIGHT",
+      "owner": "Muse",
+      "affectedSlots": 45,
+      "detail": "Each manual dispatch requires fresh (<=900s) genuine approval JSON raw SHA-256 rehash, queue/active=0, branchRun=0, secrets/vars/env=0, and PR #592 prepare-final-candidate-frame.py preflight pass."
+    },
+    {
+      "id": "PROVIDER_BEFORE_CONSUMER_SEQUENCING",
+      "owner": "Dispatch order (PR #592)",
+      "affectedSlots": 12,
+      "detail": "pgfr_record|15-18 (seq 20-23) requires same-PG pg_cron|15-18 (seq 11-14); pgfr_analyze|15-18 (seq 38-41) requires pg_cron|15-18 + pgfr_record|15-18; timeseries|15-18 (seq 42-45) requires pg_cron|15-18 + pg_partman|15-18."
+    }
+  ]
+}
