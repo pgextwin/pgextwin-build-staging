@@ -1,0 +1,303 @@
+{
+  "schema": "pgextwin.single-slot-final-seq31-to-seq35-fixed-blockers-and-owners/v1",
+  "targetRange": "seq 31..seq 35",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "resolvedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "PGPORT re-run Run 51810712634 (artifact 17858506165) completed/success."
+    },
+    {
+      "id": "CANDIDATE-FULL-SHA-OBSERVED",
+      "item": "Full 40-char candidate/final-296-v1 HEAD observed (post-#697)",
+      "owner": "dot",
+      "status": "FIXED_AT_0b0352c5",
+      "evidence": "Primary source candidate/final-296-v1 HEAD confirmed verbatim as 0b0352c58e9bf7b3d1f0bb45fa5ff48ca9ae6564 (post-#697; re-pin if dot advances candidate HEAD after PR #700 3-way merge / PR #706)."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "dot": [
+      {
+        "id": "DOT-EXTEND-SEQ31-35",
+        "item": "Complete PR #700 3-way merge (separate dot lane) and extend same-Run route & local-input wiring to seq 31-35 (http + curl / pg_hint_plan + WinFlex)",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "http|17",
+          "http|18",
+          "http|19",
+          "pg_hint_plan|17",
+          "pg_hint_plan|18"
+        ],
+        "evidence": "PR #700 currently limits prepare-seq1-dispatch.py / single-slot-final.py / private_input_envelope to seq 1-5 only. seq 31-35 require route extension and slot hold readiness (http: HTTP_CURL_LOCAL_SOURCE_INTAKE / HTTP_NO_TLS_EXTERNAL; pg_hint_plan: HINT_WIN_FLEX_LOCAL_INTAKE_NOT_PG_TLE_ROUTE)."
+      },
+      {
+        "id": "DOT-EFFECTIVE-RECIPES",
+        "item": "Materialize/recompute private metadata/final-private-prep/effective-recipes.json",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "http|17",
+          "http|18",
+          "http|19",
+          "pg_hint_plan|17",
+          "pg_hint_plan|18"
+        ],
+        "evidence": "effective-recipes.json is absent in PR #680/#691/#700 (only effective-recipes-delivery-index.json exists, actual_final_runtime_recipe_sha256: null)."
+      },
+      {
+        "id": "DOT-MANIFEST-RECONCILE-HTTP",
+        "item": "Reconcile http manifest_sha256 drift between #592 virtualSelected and PR #680 extension.json",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "http|17",
+          "http|18",
+          "http|19"
+        ],
+        "evidence": "PR #592 virtualSelectedManifestSha256 is 1aef5f5f754ca9039559062820cee2808f4bf834b53ff4ab3383363dc8e08a20 while PR #680 extensions/http/extension.json is 2956af910581bb4ed988880c750feeb9bf03002dc9ca675dedda58c3dec0a577; dot-lane recipe/manifest binding must reconcile selected local curl source intake state."
+      },
+      {
+        "id": "DOT-MANIFEST-RECONCILE-PG-HINT-PLAN",
+        "item": "Reconcile pg_hint_plan manifest_sha256 drift between #592 virtualSelected and PR #680 extension.json",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "pg_hint_plan|17",
+          "pg_hint_plan|18"
+        ],
+        "evidence": "PR #592 virtualSelectedManifestSha256 is d4dc10b71400b4a5b949494936ea17c6ede99f4e6e404e8432bdd23cfec602bb while PR #680 extensions/pg_hint_plan/extension.json is 3224caaad26e1bafba6e843a741c54cd7f47dd3900bc3d50275bfc5c75ab498f; dot-lane recipe/manifest binding must reconcile WinFlex local intake route (distinct from pg_tle route)."
+      }
+    ],
+    "Muse": [
+      {
+        "id": "MUSE-1",
+        "item": "allow_pinned_get (boolean) per-Run authorization decision",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": [
+          "http|17",
+          "http|18",
+          "http|19",
+          "pg_hint_plan|17",
+          "pg_hint_plan|18"
+        ],
+        "evidence": "Muse turn item; workflow default is false and must not be fabricated here."
+      },
+      {
+        "id": "MUSE-2",
+        "item": "sdk_preflight capsule & genuine per-slot approval issuance",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": [
+          "http|17",
+          "http|18",
+          "http|19",
+          "pg_hint_plan|17",
+          "pg_hint_plan|18"
+        ],
+        "evidence": "Muse turn item; requires fresh v1:<fixedScope>:<actualHEAD>:<genuineEpoch>:<genuineRawApprovalSHA>:<matchingSdkSHA> and independent per-slot approval."
+      },
+      {
+        "id": "MUSE-3",
+        "item": "private_input_envelope assembly from private artifacts at dispatch time",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": [
+          "http|17",
+          "http|18",
+          "http|19",
+          "pg_hint_plan|17",
+          "pg_hint_plan|18"
+        ],
+        "evidence": "Muse turn item (contingent on dot completing PR #700 3-way merge and extending route to seq 31-35); assembled from private artifacts 17857825772 / 17858506165 without copying private receipts to public staging."
+      },
+      {
+        "id": "MUSE-SEQ-ORDER",
+        "item": "Fixed #592 sequential gate (post seq 1-30; seq 1 Run 51815397631 currently active)",
+        "status": "BLOCKED_UNTIL_PRIOR_SLOTS_COMPLETE",
+        "appliesTo": [
+          "http|17",
+          "http|18",
+          "http|19",
+          "pg_hint_plan|17",
+          "pg_hint_plan|18"
+        ],
+        "evidence": "PR #592 / #700 require completing seq 1-30 review in fixed order (seq 1 pg_tle|17 Run 51815397631 is currently running) before dispatching seq 31-35 one slot at a time."
+      }
+    ]
+  },
+  "perSlotSummary": [
+    {
+      "seq": 31,
+      "slot": "http|17",
+      "mode": "build_compare",
+      "centralProvider": false,
+      "providerDependencies": [],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "curlLocalIntakeRequired": true,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "HTTP_CURL_LOCAL_SOURCE_INTAKE",
+        "HTTP_NO_TLS_EXTERNAL"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ31-35",
+        "DOT-EFFECTIVE-RECIPES",
+        "DOT-MANIFEST-RECONCILE-HTTP",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 32,
+      "slot": "http|18",
+      "mode": "build_compare",
+      "centralProvider": false,
+      "providerDependencies": [],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "curlLocalIntakeRequired": true,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "HTTP_CURL_LOCAL_SOURCE_INTAKE",
+        "HTTP_NO_TLS_EXTERNAL"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ31-35",
+        "DOT-EFFECTIVE-RECIPES",
+        "DOT-MANIFEST-RECONCILE-HTTP",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 33,
+      "slot": "http|19",
+      "mode": "build_compare",
+      "centralProvider": false,
+      "providerDependencies": [],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": false,
+      "curlLocalIntakeRequired": true,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "HTTP_CURL_LOCAL_SOURCE_INTAKE",
+        "HTTP_NO_TLS_EXTERNAL"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ31-35",
+        "DOT-EFFECTIVE-RECIPES",
+        "DOT-MANIFEST-RECONCILE-HTTP",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 34,
+      "slot": "pg_hint_plan|17",
+      "mode": "build_compare",
+      "centralProvider": false,
+      "providerDependencies": [],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": true,
+      "curlLocalIntakeRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "HINT_WIN_FLEX_LOCAL_INTAKE_NOT_PG_TLE_ROUTE"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ31-35",
+        "DOT-EFFECTIVE-RECIPES",
+        "DOT-MANIFEST-RECONCILE-PG-HINT-PLAN",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 35,
+      "slot": "pg_hint_plan|18",
+      "mode": "build_compare",
+      "centralProvider": false,
+      "providerDependencies": [],
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "winFlexRequired": true,
+      "curlLocalIntakeRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "HINT_WIN_FLEX_LOCAL_INTAKE_NOT_PG_TLE_ROUTE"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ31-35",
+        "DOT-EFFECTIVE-RECIPES",
+        "DOT-MANIFEST-RECONCILE-PG-HINT-PLAN",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    }
+  ]
+}
