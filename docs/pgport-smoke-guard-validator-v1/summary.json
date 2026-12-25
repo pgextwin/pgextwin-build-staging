@@ -1,0 +1,190 @@
+{
+  "schema": "pgextwin.pgport-smoke-guard-validator-summary/v1",
+  "generatedAtUtc": "2026-12-25T11:22:12Z",
+  "policy": {
+    "defaultDynamicExclusionRange": [
+      49152,
+      65535
+    ],
+    "minUnprivilegedPort": 1024,
+    "maxTcpPort": 65535,
+    "windowsHostObserved": false,
+    "liveNetshExecuted": false,
+    "productionCodeMutated": false
+  },
+  "governance": {
+    "diagnosticSlots": 296,
+    "repairPendingSlots": 0,
+    "formalBindingSlots": 0,
+    "validatorExecutionStatus": "PASS_VALIDATOR_EXECUTED_FINDINGS_RECORDED",
+    "repositoryGuardReadiness": "HOLD_NOT_YET_APPLIED"
+  },
+  "counts": {
+    "metadataRowsTotal": 6,
+    "metadataRowsPassed": 0,
+    "metadataRowsFailedDynamicRange": 6,
+    "metadataCentralActiveRowsFailed": 5,
+    "smokeFilesScanned": 53,
+    "smokeFilesWithPgPortReference": 53,
+    "smokeFilesWithoutPgPortReference": 0,
+    "smokeFilesCleanPassed": 50,
+    "smokeFilesWithExact55432Guard": 0,
+    "smokeFilesWithLocalFallback": 3,
+    "smokeFilesWithHardcodedDynamicPort": 0,
+    "entryScriptsScannedWithPgPort": 4,
+    "entryScriptsMissingDynamicGuard": 2,
+    "inputFilesAuditedUnchanged": 65
+  },
+  "candidatePortChecks": [
+    {
+      "port": 55432,
+      "passed": false,
+      "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE",
+      "reason": "Port 55432 falls inside Windows default dynamic TCP range 49152-65535."
+    },
+    {
+      "port": 15432,
+      "passed": true,
+      "verdict": "PASS_STATIC_CANDIDATE",
+      "reason": "Port 15432 is outside 49152-65535 (static candidate only; live Windows host observation still required)."
+    }
+  ],
+  "detectedFindings": {
+    "metadataDynamicRangeViolations": [
+      {
+        "major": 14,
+        "scope": "archived_non_central",
+        "testPort": 55432,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE"
+      },
+      {
+        "major": 15,
+        "scope": "central_active",
+        "testPort": 55432,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE"
+      },
+      {
+        "major": 16,
+        "scope": "central_active",
+        "testPort": 55432,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE"
+      },
+      {
+        "major": 17,
+        "scope": "central_active",
+        "testPort": 55432,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE"
+      },
+      {
+        "major": 18,
+        "scope": "central_active",
+        "testPort": 55432,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE"
+      },
+      {
+        "major": 19,
+        "scope": "central_active",
+        "testPort": 55432,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE"
+      }
+    ],
+    "smokeExact55432Guards": [],
+    "smokeLocalFallbacks": [
+      {
+        "path": "extensions/pg_qualstats/tests/smoke-test.ps1",
+        "hits": [
+          {
+            "line": 37,
+            "code": "if ($PgPort -ge 49152 -and $PgPort -le 65535) {",
+            "fallbackTargetPort": 15432,
+            "assignLine": 39,
+            "assignCode": "$PgPort = 15432"
+          }
+        ]
+      },
+      {
+        "path": "extensions/pg_store_plans/tests/smoke-test.ps1",
+        "hits": [
+          {
+            "line": 68,
+            "code": "if ($PgPort -ge 49152 -and $PgPort -le 65535) {",
+            "fallbackTargetPort": 15432,
+            "assignLine": 70,
+            "assignCode": "$PgPort = 15432"
+          }
+        ]
+      },
+      {
+        "path": "extensions/pg_variables/tests/smoke-test.ps1",
+        "hits": [
+          {
+            "line": 18,
+            "code": "if ($PgPort -ge 49152 -and $PgPort -le 65535) { $PgPort = 15432 }",
+            "fallbackTargetPort": 15432
+          }
+        ]
+      }
+    ],
+    "smokeHardcodedDynamicPorts": [],
+    "entryScriptsMissingDynamicGuard": [
+      {
+        "path": "scripts/install-postgresql-component-only.ps1",
+        "guardStatus": "MISSING_DYNAMIC_RANGE_49152_65535_GUARD",
+        "anchors": [
+          {
+            "line": 6,
+            "code": "[Parameter(Mandatory = $true)][ValidateRange(1,65535)][int]$TestPort"
+          },
+          {
+            "line": 65,
+            "code": "$env:PGPORT = [string]$TestPort"
+          },
+          {
+            "line": 69,
+            "code": "\"PGPORT=$TestPort\" >> $env:GITHUB_ENV"
+          }
+        ]
+      },
+      {
+        "path": "scripts/install-postgresql.ps1",
+        "guardStatus": "MISSING_DYNAMIC_RANGE_49152_65535_GUARD",
+        "anchors": [
+          {
+            "line": 13,
+            "code": "[int]$TestPort"
+          },
+          {
+            "line": 164,
+            "code": "\"PGPORT=$TestPort\" >> $env:GITHUB_ENV"
+          },
+          {
+            "line": 168,
+            "code": "Write-Host \"PGPORT=$TestPort\""
+          }
+        ]
+      }
+    ]
+  },
+  "missingInputs": [
+    {
+      "code": "WINDOWS_HOST_DYNAMIC_AND_EXCLUDED_PORT_RANGE_UNOBSERVED",
+      "detail": "Live Windows IPv4 TCP dynamicport / excludedportrange (netsh) and active local listeners have not been observed on the target trusted host. Static pass on 15432 does not prove host-side availability."
+    },
+    {
+      "code": "METADATA_TESTPORT_PRODUCTION_UPDATE_PENDING",
+      "detail": "6/6 rows in metadata/postgresql.json (including 5/5 central PG15-19 rows) currently declare testPort 55432 inside 49152-65535. Production update is deferred per post-publication order."
+    },
+    {
+      "code": "INSTALL_SCRIPT_DYNAMIC_RANGE_GUARD_PENDING",
+      "detail": "2 TestPort entry scripts (scripts/install-postgresql-component-only.ps1, scripts/install-postgresql.ps1) do not yet reject 49152-65535 before exporting PGPORT."
+    },
+    {
+      "code": "SMOKE_LOCAL_FALLBACK_REMOVAL_PENDING",
+      "detail": "3 smoke scripts (extensions/pg_qualstats/tests/smoke-test.ps1, extensions/pg_store_plans/tests/smoke-test.ps1, extensions/pg_variables/tests/smoke-test.ps1) still perform local 49152-65535 -> 15432 fallback reassignment instead of relying on a caller-supplied non-dynamic PGPORT."
+    },
+    {
+      "code": "PRIVATE_CANDIDATE_ONLY_SMOKE_FILES_UNOBSERVED_IN_PUBLIC_STAGING",
+      "detail": "Public staging main contains 53 extensions/*/tests/*.ps1 files. Private-candidate-only smoke files referenced in #609 (11 additional files, including ip4r/pguint/q3c exact-55432 guards) are not materialized in public staging main and were not fabricated; re-run this validator directly against the private candidate tree when supplied."
+    }
+  ]
+}
