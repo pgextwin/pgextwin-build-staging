@@ -1,0 +1,650 @@
+{
+  "schema": "pgextwin.pgport-smoke-guard-validator-details/v1",
+  "generatedAtUtc": "2026-12-25T11:22:12Z",
+  "metadataFile": {
+    "path": "metadata/postgresql.json",
+    "descriptor": {
+      "bytes": 1171,
+      "sha256": "bec0645fb7029dd93d2d22a705b0e5469e6693c6a4030aec9cbb62e4c7125398"
+    },
+    "rows": [
+      {
+        "major": 14,
+        "minor": "14.24",
+        "scope": "archived_non_central",
+        "testPort": 55432,
+        "port": 55432,
+        "passed": false,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE",
+        "reason": "Port 55432 falls inside Windows default dynamic TCP range 49152-65535."
+      },
+      {
+        "major": 15,
+        "minor": "15.20",
+        "scope": "central_active",
+        "testPort": 55432,
+        "port": 55432,
+        "passed": false,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE",
+        "reason": "Port 55432 falls inside Windows default dynamic TCP range 49152-65535."
+      },
+      {
+        "major": 16,
+        "minor": "16.16",
+        "scope": "central_active",
+        "testPort": 55432,
+        "port": 55432,
+        "passed": false,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE",
+        "reason": "Port 55432 falls inside Windows default dynamic TCP range 49152-65535."
+      },
+      {
+        "major": 17,
+        "minor": "17.12",
+        "scope": "central_active",
+        "testPort": 55432,
+        "port": 55432,
+        "passed": false,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE",
+        "reason": "Port 55432 falls inside Windows default dynamic TCP range 49152-65535."
+      },
+      {
+        "major": 18,
+        "minor": "18.7",
+        "scope": "central_active",
+        "testPort": 55432,
+        "port": 55432,
+        "passed": false,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE",
+        "reason": "Port 55432 falls inside Windows default dynamic TCP range 49152-65535."
+      },
+      {
+        "major": 19,
+        "minor": "19.0",
+        "scope": "central_active",
+        "testPort": 55432,
+        "port": 55432,
+        "passed": false,
+        "verdict": "REJECT_DYNAMIC_EXCLUSION_RANGE",
+        "reason": "Port 55432 falls inside Windows default dynamic TCP range 49152-65535."
+      }
+    ]
+  },
+  "entryScripts": [
+    {
+      "path": "scripts/install-postgresql-component-only.ps1",
+      "role": "testport_entry_script",
+      "hasDynamicRangeGuard": false,
+      "guardStatus": "MISSING_DYNAMIC_RANGE_49152_65535_GUARD",
+      "passed": false,
+      "anchors": [
+        {
+          "line": 6,
+          "code": "[Parameter(Mandatory = $true)][ValidateRange(1,65535)][int]$TestPort"
+        },
+        {
+          "line": 65,
+          "code": "$env:PGPORT = [string]$TestPort"
+        },
+        {
+          "line": 69,
+          "code": "\"PGPORT=$TestPort\" >> $env:GITHUB_ENV"
+        }
+      ]
+    },
+    {
+      "path": "scripts/install-postgresql.ps1",
+      "role": "testport_entry_script",
+      "hasDynamicRangeGuard": false,
+      "guardStatus": "MISSING_DYNAMIC_RANGE_49152_65535_GUARD",
+      "passed": false,
+      "anchors": [
+        {
+          "line": 13,
+          "code": "[int]$TestPort"
+        },
+        {
+          "line": 164,
+          "code": "\"PGPORT=$TestPort\" >> $env:GITHUB_ENV"
+        },
+        {
+          "line": 168,
+          "code": "Write-Host \"PGPORT=$TestPort\""
+        }
+      ]
+    },
+    {
+      "path": "scripts/invoke-central-build.ps1",
+      "role": "pgport_caller_script",
+      "hasDynamicRangeGuard": false,
+      "guardStatus": "NOT_APPLICABLE_CALLER",
+      "passed": true,
+      "anchors": [
+        {
+          "line": 170,
+          "code": "-PgRoot $env:PGROOT -PgPort $env:PGPORT -PostgreSqlMajor $row.major"
+        }
+      ]
+    },
+    {
+      "path": "scripts/invoke-windows-package.ps1",
+      "role": "pgport_caller_script",
+      "hasDynamicRangeGuard": false,
+      "guardStatus": "NOT_APPLICABLE_CALLER",
+      "passed": true,
+      "anchors": [
+        {
+          "line": 46,
+          "code": "& (Join-Path $hooks 'smoke-test.ps1') -PgRoot $env:PGROOT -PgPort ([int]$env:PGPORT) -PostgreSqlMajor $matrix.major"
+        }
+      ]
+    }
+  ],
+  "smokeFiles": [
+    {
+      "path": "extensions/anon/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/credcheck/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/duckdb_fdw/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/h3/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/http/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/hypopg/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/index_advisor/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/odbc_fdw/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/orafce/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_bigm/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_cron/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_dbms_metadata/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_failover_slots/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_hint_plan/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_incremental/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_ivm/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_partman/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_permissions/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_profile/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_qualstats/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [
+        {
+          "line": 37,
+          "code": "if ($PgPort -ge 49152 -and $PgPort -le 65535) {",
+          "fallbackTargetPort": 15432,
+          "assignLine": 39,
+          "assignCode": "$PgPort = 15432"
+        }
+      ],
+      "hardcodedDynamicPorts": [],
+      "passed": false,
+      "issues": [
+        "LOCAL_DYNAMIC_FALLBACK_PRESENT (1)"
+      ]
+    },
+    {
+      "path": "extensions/pg_repack/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_show_plans/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_squeeze/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_stat_monitor/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_statviz/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_store_plans/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [
+        {
+          "line": 68,
+          "code": "if ($PgPort -ge 49152 -and $PgPort -le 65535) {",
+          "fallbackTargetPort": 15432,
+          "assignLine": 70,
+          "assignCode": "$PgPort = 15432"
+        }
+      ],
+      "hardcodedDynamicPorts": [],
+      "passed": false,
+      "issues": [
+        "LOCAL_DYNAMIC_FALLBACK_PRESENT (1)"
+      ]
+    },
+    {
+      "path": "extensions/pg_textsearch/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_tle/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_track_settings/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pg_variables/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [
+        {
+          "line": 18,
+          "code": "if ($PgPort -ge 49152 -and $PgPort -le 65535) { $PgPort = 15432 }",
+          "fallbackTargetPort": 15432
+        }
+      ],
+      "hardcodedDynamicPorts": [],
+      "passed": false,
+      "issues": [
+        "LOCAL_DYNAMIC_FALLBACK_PRESENT (1)"
+      ]
+    },
+    {
+      "path": "extensions/pg_wait_sampling/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgaudit/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgbouncer_fdw/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgfaceting/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgfr_analyze/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgfr_record/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pglogical/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgmq/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgq/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pgtap/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/pldebugger/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/plpgsql_check/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/powa/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/roaringbitmap/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/rum/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/set_user/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/sslutils/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/system_stats/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/tdigest/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/timescaledb/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/timeseries/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/vector/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    },
+    {
+      "path": "extensions/wal2json/tests/smoke-test.ps1",
+      "hasPgPortReference": true,
+      "exact55432Guards": [],
+      "localFallbacks": [],
+      "hardcodedDynamicPorts": [],
+      "passed": true,
+      "issues": []
+    }
+  ]
+}
