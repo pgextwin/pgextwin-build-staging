@@ -65,7 +65,10 @@ param(
     [switch]$ValidateMetadata,
 
     [Parameter(Mandatory = $false)]
-    [string]$VersionOutputFile = ""
+    [string]$VersionOutputFile = "",
+
+    [Parameter(Mandatory = $false)]
+    [string]$PinnedWinFlexArchivePath = ""
 )
 
 Set-StrictMode -Version Latest
@@ -94,6 +97,19 @@ $configFile = if ([IO.Path]::IsPathRooted($ExtensionConfigPath)) {
     Join-Path $SourceDir $ExtensionConfigPath
 }
 $declaration = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json -AsHashtable
+$usesLocalWinFlex = $false
+if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
+    $usesLocalWinFlex = ($declaration["build"]["toolchain"]["kind"] -ceq "winflexbison-local")
+}
+if ($usesLocalWinFlex) {
+    if ($ExtensionName -cne "pg_tle" -or $declaration["name"] -cne "pg_tle" -or
+        $declaration["build"]["toolchain"]["version"] -cne "2.5.24") {
+        throw "Local WinFlexBison intake requires the exact pg_tle toolchain declaration."
+    }
+    if ([string]::IsNullOrWhiteSpace($PinnedWinFlexArchivePath)) { throw "HOLD_WIN_FLEX_ORIGINAL_PROVISIONING" }
+} elseif (-not [string]::IsNullOrWhiteSpace($PinnedWinFlexArchivePath)) {
+    throw "WinFlexBison input is not declared for this slot."
+}
 $tokens = Get-PackageTokens $ExtensionName $UpstreamRepository $row $UpstreamDir
 $work = [IO.Directory]::CreateTempSubdirectory('pgextwin-central-package-').FullName
 
@@ -109,6 +125,8 @@ foreach ($entry in $licenses.verified.licenses) {
 # Provision declared build toolchain on the trusted host (outside the isolated
 # adapter boundary) and collect explicit non-secret extra_values for adapter.ps1.
 $adapterExtraEnvFile = ""
+$winFlexStage = $null
+try {
 if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
     $toolchain = $declaration["build"]["toolchain"]
     if ($toolchain["kind"] -ceq "pgrx") {
@@ -117,6 +135,11 @@ if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
         $toolchainEnv = Initialize-PgrxToolchain -PgrxVersion ([string]$toolchain["pgrxVersion"]) -RustToolchain $rustToolchain
         $adapterExtraEnvFile = Join-Path $work "adapter-extra-env.json"
         $toolchainEnv | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $adapterExtraEnvFile -Encoding utf8NoBOM
+    } elseif ($toolchain["kind"] -ceq "winflexbison-local") {
+        . (Join-Path $infraScripts "winflex-local-original.ps1")
+        $winFlexStage = Initialize-WinFlexLocalOriginal -OriginalArchive $PinnedWinFlexArchivePath -OwnedWorkRoot $work
+        $adapterExtraEnvFile = Join-Path $work "adapter-extra-env.json"
+        $winFlexStage.extra | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $adapterExtraEnvFile -Encoding utf8NoBOM
     } else {
         throw "Unsupported declared build.toolchain.kind: '$($toolchain["kind"])'"
     }
@@ -153,6 +176,21 @@ if ($declaration["adapter"]) {
     python $scriptFile $infraScripts $adapterExtraEnvFile (Join-Path $extension $declaration["adapter"]["path"]) $extension `
         -PgRoot $env:PGROOT -UpstreamDir $UpstreamDir -BuildOutputDir $build -PostgreSqlMajor $row.major
     if ($LASTEXITCODE -ne 0) { throw "Central Windows adapter failed." }
+}
+} finally {
+    if ($null -ne $winFlexStage) {
+        try {
+            # Post-use verification before removing only the owned temporary original.
+            [void](Get-WinFlexOriginalStaticReceipt $winFlexStage.archive)
+        } finally {
+            try { Remove-WinFlexLocalStage $winFlexStage }
+            finally {
+                if ($adapterExtraEnvFile -and (Test-Path -LiteralPath $adapterExtraEnvFile)) {
+                    Remove-Item -LiteralPath $adapterExtraEnvFile -Force -ErrorAction Stop
+                }
+            }
+        }
+    }
 }
 
 $map = Join-Path $work "package.json"
