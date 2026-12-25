@@ -49,6 +49,10 @@ def make_frame(a):
         need(a.winflex_receipt is not None,"REQUIRED_WINFLEX_RECEIPT_FOR_PG_TLE")
         receipts["winflex"]=read(a.winflex_receipt);q.prior_host_receipt(q.parse(receipts["winflex"]),"winflex")
     else:need(a.winflex_receipt is None,"WINFLEX_RECEIPT_NOT_NEEDED_FOR_RUM")
+    if a.slot in q.HTTP_SLOTS:
+        need(a.curl_receipt is not None,"HTTP_CURL_HOST_RECEIPT_REQUIRED")
+        receipts["curl"]=read(a.curl_receipt);q.curl_receipt(q.parse(receipts["curl"]))
+    else:need(a.curl_receipt is None,"CURL_NOT_DECLARED_FOR_SLOT")
     source=q.parse(receipts["source"]);q.source_reference(ROOT,source,a.slot)
     notice={"schema":"pgextwin.seq1.notice-input-roster/v1" if a.slot=="pg_tle|17" else "pgextwin.final-private.notice-input-roster/v1","slot":a.slot,"candidateHead":head,"sourceCommit":route["source_commit"],
             "members":source["noticeInputRoster"],"actualFinalZipClosure":False,"formalBindingCount":0}
@@ -80,6 +84,10 @@ def make_frame(a):
         # planned exact Git descriptor now, and measure real source in the Run.
         frame["planned_source_descriptor_sha256"]=q.sha(receipts["source"])
         frame["actual_source_archive_or_checkout_receipt_sha256"]=None
+    if a.slot in q.HTTP_SLOTS:
+        b=q.bridge_helper()
+        frame["curl_source"]={"sha256":b.CURL_SHA,"bytes":b.CURL_BYTES,"copying_sha256":b.CURL_COPYING_SHA,
+                              "trusted_local_intake_wired":True,"receipt_sha256":q.sha(receipts["curl"])}
     if a.slot in q.RECORD_SLOTS:
         actual_sdk=q.parse(receipts["sdk"])["actual"]
         need(actual_sdk["selectedMemberCount"]==e["selectedPgfrMemberCount"] and actual_sdk["selectedMemberRosterSha256"]==e["selectedPgfrMemberRosterSha256"],"ACTUAL_PRIOR_SELECTED_SDK_RECEIPT")
@@ -124,6 +132,7 @@ def main():
     s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.SAME_RUN_SLOTS,default="pg_tle|17")
     for n in ("live-preflight","source-reference","sdk-receipt","isolation-receipt","out"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.add_argument("--winflex-receipt",type=pathlib.Path)
+    s.add_argument("--curl-receipt",type=pathlib.Path)
     for flag in ("provider-reference","producer-frame","producer-approval"):s.add_argument("--"+flag,type=pathlib.Path)
     s.set_defaults(fn=make_frame)
     s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.SAME_RUN_SLOTS,default="pg_tle|17")

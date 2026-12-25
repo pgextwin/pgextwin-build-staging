@@ -19,6 +19,20 @@ PINS={
   "licenseFiles":{"licenses/LICENSE":[11308,"ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e"],"licenses/NOTICE":[168,"7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84"]}}
 }
 CRON="pg_cron|16"; RECORD="pgfr_record|16"
+HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
+HTTP_ADAPTER=[15924,"8741e92e2a16d3bc8c22aeb1b411367e4971f350e8b940cacd8b95b9adcffa0f"]
+HTTP_PATCH=[5934,"045896246a23c7786c30b42fd6034ebee57f5554867390d1182d268cb4940bd4"]
+CURL_URL="https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.gz"
+CURL_SHA="879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4"
+CURL_BYTES=4534211
+CURL_COPYING_SHA="82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681"
+for sequence,slot in enumerate(HTTP_SLOTS,29):
+    PINS[slot]={"sequence":sequence,"extension":"http","repository":"pramsey/pgsql-http","ref":"v1.7.2","version":"1.7.2",
+      "source_commit":"ee52345b5929f63a3871685f85974f34b5fa8508","manifest":[4350,"d1415507ca6106642f5b320857555ae29f07b12dd212b057c93198e1ffc4904c"],
+      "licenseFiles":{"licenses/LICENSE":[1083,"7ba0ea7e6eb66a2d14ee8689bdce819989bd2e4140b812e041587b8083fc55c7"],
+        "licenses/LICENSE-curl":[1088,CURL_COPYING_SHA],
+        "licenses/CURL-8.24.0-ISC-INET-NTOP":[868,"6086a3002ae69532c387f26d696af01479b8e9d9757344cc12d5e2ea2c6469bf"],
+        "licenses/CURL-8.24.0-ISC-INET-PTON":[854,"ad2808dc8b823cb15a4656061fd47d079ee6985464a23b2ae70ab2482d0ecc57"]}}
 ROARING_SLOTS=("roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19")
 ROARING_ADAPTER=[7526,"8e874c16efe1e2d1bf8c5d656958d797cd7cd051224145444e85a56a8ebb817e"]
 ROARING_PATCH=[2388,"3911cb0edc59ed7b7fa04f235198da8113699d8cec7ba148bf33c2bcbb453923"]
@@ -92,6 +106,7 @@ def route(slot):
     mode=("SAME_RUN_PINNED_CRON"+str(major)+"_SOURCE" if slot in CRON_SLOTS else
           "SAME_RUN_PINNED_PARTMAN"+str(major)+"_SOURCE" if slot in PARTMAN_SLOTS else
           "SAME_RUN_PINNED_ROARING"+str(major)+"_SOURCE" if slot in ROARING_SLOTS else
+          "SAME_RUN_PINNED_HTTP"+str(major)+"_SOURCE_AND_CURL" if slot in HTTP_SLOTS else
           "SAME_RUN_PINNED_PGFR_RECORD"+str(major)+"_SOURCE_AND_CRON_PROVIDER")
     return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":mode,
             "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
@@ -119,6 +134,11 @@ def planned_reference(root,slot):
     elif slot in ROARING_SLOTS:
         adapter=local(ext/"adapter.ps1");patch=local(ext/"patches/win32-msvc-compat.patch")
         need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==ROARING_ADAPTER and pair(patch)==ROARING_PATCH,"EXACT_SELECTED_ROARING_ADAPTER_PATCH_BYTES")
+        ref["candidateAdapter"]=fact(adapter);ref["candidatePatch"]=fact(patch)
+    elif slot in HTTP_SLOTS:
+        adapter=local(ext/"adapter.ps1");patch=local(ext/"patches/win32-msvc-compat.patch")
+        need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==HTTP_ADAPTER and pair(patch)==HTTP_PATCH and
+             m["build"]["toolchain"]=={"kind":"http-curl-local-original","version":"8.24.0"},"EXACT_HTTP_LOCAL_ADAPTER_PATCH")
         ref["candidateAdapter"]=fact(adapter);ref["candidatePatch"]=fact(patch)
     return ref
 def source_reference(root,obj,slot):
@@ -162,6 +182,7 @@ def acquire_source(root,work,prior,slot,git):
     required=({"README.md","Makefile.win","pg_cron.control","LICENSE"} if slot in CRON_SLOTS else
               {"README.md","LICENSE.txt","pg_partman.control","src/pg_partman_bgw.c"} if slot in PARTMAN_SLOTS else
               set(ROARING_TRACKED)|{"README.md","LICENSE","roaringbitmap.control"} if slot in ROARING_SLOTS else
+              {"README.md","LICENSE.md","http.c","http.control"} if slot in HTTP_SLOTS else
               {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"})
     need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
     observed={"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
@@ -207,6 +228,29 @@ def compare_roaring(root,slot,inner):
     need(slot in ROARING_SLOTS,"EXACT_ROARING_GENERATION_SLOT")
     c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)
     return c.compare(inner,row)
+def compare_http(root,slot,inner,report):
+    need(slot in HTTP_SLOTS,"EXACT_HTTP_GENERATION_SLOT")
+    c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)
+    generated=c.compare(inner,row)
+    r=route(slot)
+    need(report["schema"]=="pgextwin.http-private-build-observation/v1" and report["extension"]=="http" and
+      report["pgMajor"]==r["major"] and report["upstreamCommit"]==r["source_commit"] and report["curlVersion"]=="8.24.0" and
+      report["curlArchiveSha256"]==CURL_SHA and report["curlCopyingSha256"]==CURL_COPYING_SHA and
+      report["schannelBuildProfileVerified"] is True and report["runtimeExecuted"] is False and report["formalBindingCount"]==0,
+      "ACTUAL_HTTP_BUILD_REPORT_SCOPE")
+    need(report["cmakeGenerator"] in ("Ninja","NMake Makefiles") and
+         set(report["cmakeTools"])=={"CMAKE_C_COMPILER","CMAKE_MAKE_PROGRAM"} and
+         set(report["msvcTools"])=={"cl.exe","link.exe","dumpbin.exe"},"ACTUAL_HTTP_TOOL_OBSERVATION")
+    for tool in [report["cmake"],report["curlStaticLibrary"],*report["cmakeTools"].values(),*report["msvcTools"].values()]:
+        need(type(tool["bytes"]) is int and tool["bytes"]>0 and re.fullmatch("[a-f0-9]{64}",tool["sha256"]) is not None and
+             isinstance(tool["name"],str) and pathlib.PureWindowsPath(tool["name"]).name==tool["name"],"ACTUAL_HTTP_TOOL_MEMBER_FACT")
+    actual=c.inspect_bytes(inner);dll=actual["install_members"]["lib/http.dll"]
+    need([report["httpDll"]["bytes"],report["httpDll"]["sha256"]]==dll and report["httpDll"]["name"]=="http.dll","ACTUAL_HTTP_BUILD_DLL_JOIN")
+    # The selected adapter already verified all required names with dumpbin.
+    exported=("http_reset_curlopt","http_list_curlopt","http_set_curlopt","http_request","urlencode","urlencode_jsonb","bytea_to_text","text_to_bytea")
+    required={"Pg_magic_func","_PG_init","_PG_fini"}|set(exported)|{"pg_finfo_"+n for n in exported}
+    need(len(report["requiredExports"])==19 and set(report["requiredExports"])==required,"ACTUAL_HTTP_REQUIRED_EXPORT_OBSERVATION")
+    return generated
 def roaring_build_observation(root,slot,upstream,source,inner,git):
     # Called only after the exact selected adapter's actual BUILD_COMPARE exit
     # and private unsigned ZIP/readback validation. Record observed postimages

@@ -35,7 +35,8 @@ CRON_SLOTS=(CRON_SLOT,"pg_cron|15","pg_cron|17","pg_cron|18")
 PARTMAN_SLOTS=("pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19")
 RECORD_SLOTS=(RECORD_SLOT,"pgfr_record|15","pgfr_record|17","pgfr_record|18")
 ROARING_SLOTS=("roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19")
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS
+HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
@@ -52,6 +53,7 @@ def route(slot="pg_tle|17"):
 def fields_for(slot="pg_tle|17"):
     fields=FIELDS if route(slot)["needsWinflex"] else FIELDS-{"receipts/winflex.json"}
     if slot in RECORD_SLOTS:fields=fields|{"receipts/provider.json","receipts/producer-frame.json","receipts/producer-approval.json"}
+    if slot in HTTP_SLOTS:fields=fields|{"receipts/curl.json"}
     return fields
 def rum_helper():
     p=pathlib.Path(__file__).resolve().parent/"seq4-5-inputs.py"
@@ -95,7 +97,8 @@ def approved(a,slot="pg_tle|17"):
     # Explicit scope only, in addition to existing exact slot/capsule/auth checks.
     r=route(slot)
     win=(a.get("allow_pinned_winflex_get") is True and a.get("winflex_url")==WIN_URL and a.get("winflex_sha256")==WIN_SHA) if r["needsWinflex"] else (a.get("allow_pinned_winflex_get") is False and a.get("winflex_url") is None and a.get("winflex_sha256") is None)
-    return (a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    curl=(a.get("allow_pinned_curl_get") is True and a.get("curl_url")==bridge_helper().CURL_URL and a.get("curl_sha256")==bridge_helper().CURL_SHA) if slot in HTTP_SLOTS else (a.get("allow_pinned_curl_get") in (None,False) and a.get("curl_url") is None and a.get("curl_sha256") is None)
+    return (curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -177,4 +180,22 @@ def acquire_winflex(host,work,prior,slot="pg_tle|17"):
     rec=composer.host_intake(spec,p,bridge,*mods)
     need(rec["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and rec["actual"]==prior["actual"]
          and rec["platformObserved"]==prior["platformObserved"]=="Windows","SAME_RUN_WINFLEX_STATIC_IDENTITY")
+    return p,{"download":info,"actualStaticReceipt":rec,"rawFileOwnedByCurrentRun":True}
+def curl_receipt(prior):
+    b=bridge_helper();prior_host_receipt(prior,"curl")
+    download=prior["download"];actual=prior["actual"]
+    need(download["origin"]==b.CURL_URL and download["sha256"]==b.CURL_SHA and download["bytes"]==b.CURL_BYTES and
+         actual["archive"]["sha256"]==b.CURL_SHA and actual["archive"]["bytes"]==b.CURL_BYTES and
+         actual["requiredMembers"]["COPYING"]["sha256"]==b.CURL_COPYING_SHA and "CMakeLists.txt" in actual["requiredMembers"] and prior["executedOriginal"] is False,
+         "ACTUAL_PRIOR_CURL_ORIGINAL_IDENTITY")
+    return prior
+def acquire_curl(host,work,prior,slot):
+    need(slot in HTTP_SLOTS,"CURL_NOT_DECLARED_FOR_SLOT")
+    b=bridge_helper();curl_receipt(prior)
+    composer,bridge,mods,specs=host.contract();spec=specs["curl"]
+    need(spec["officialOrigin"]==b.CURL_URL and spec["sha256"]==b.CURL_SHA and spec["bytes"]==b.CURL_BYTES and
+         spec["requiredMembers"]["COPYING"]["sha256"]==b.CURL_COPYING_SHA,"FIXED_CURL_ORIGIN_AND_LICENSE")
+    p=work/spec["filename"];info=host.download(spec,p)
+    rec=composer.host_intake(spec,p,bridge,*mods)
+    need(rec["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and rec["actual"]==prior["actual"] and rec["platformObserved"]=="Windows","SAME_RUN_CURL_STATIC_IDENTITY")
     return p,{"download":info,"actualStaticReceipt":rec,"rawFileOwnedByCurrentRun":True}

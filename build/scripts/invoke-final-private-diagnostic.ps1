@@ -220,6 +220,12 @@ if ($Mode -ceq 'BUILD_COMPARE' -and $SlotKey -cin @('pg_tle|17','rum|16','pg_tle
     $shape.actualAdapterRecipeReport=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json -AsHashtable
     $shape.actualAdapterRecipeReportSha256=Sha $report
 }
+if ($Mode -ceq 'BUILD_COMPARE' -and $ext -ceq 'http') {
+    $report=Join-Path $compiled 'http-build-readback.json'
+    Need ((Test-Path -LiteralPath $report -PathType Leaf) -and (Get-Item -LiteralPath $report).Length -le 65536) 'ACTUAL_HTTP_BUILD_REPORT_REQUIRED'
+    $shape.actualHttpBuildObservation=Get-Content -LiteralPath $report -Raw | ConvertFrom-Json -AsHashtable
+    $shape.actualHttpBuildObservationSha256=Sha $report
+}
 $driverPhase='DRIVER_WORKSPACE_CLEANUP'
 [IO.File]::Copy($zip,(Join-Path $out 'unsigned-inner.zip'),$false)
 Remove-Item -LiteralPath $job -Recurse -Force
