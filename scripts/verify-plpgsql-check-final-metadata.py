@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import re
+import stat
 import sys
 import zipfile
 from pathlib import Path
@@ -37,7 +38,10 @@ def no_duplicate_object(pairs):
     return out
 
 def parse_json(data):
-    return json.loads(data.decode("utf-8-sig"), object_pairs_hook=no_duplicate_object)
+    def invalid_constant(_):
+        raise ValueError("nonfinite JSON constant")
+    return json.loads(data.decode("utf-8-sig"), object_pairs_hook=no_duplicate_object,
+                      parse_constant=invalid_constant)
 
 def describe_bytes(data):
     return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
@@ -60,16 +64,60 @@ def read_locked_review(raw, pg):
     demand(len(matches) == 1, "review does not identify exactly one covered slot")
     return matches[0]
 
+def valid_sha(pattern, value):
+    return type(value) is str and pattern.fullmatch(value) is not None
+
+def validate_identity(pg, identity):
+    # Keep programmatic callers on the same wire-type boundary as the CLI.
+    # Equality alone permits True/1 and 17.0/17 in Python.
+    demand(type(pg) is int and pg in PG_MAJORS, "invalid PostgreSQL major")
+    demand(type(identity["zipBytes"]) is int and identity["zipBytes"] > 0
+           and valid_sha(SHA256, identity["zipSha256"]), "invalid ZIP receipt")
+    demand(valid_sha(SHA1, identity["packagingCommit"])
+           and valid_sha(SHA1, identity["buildCommit"]), "actual packaging/build commit required")
+    demand(all(type(identity[k]) is int and identity[k] > 0 for k in ("run", "attempt")),
+           "actual run and attempt must be positive integers")
+    demand(all(type(identity[k]) is str and identity[k] for k in
+               ("packagingRepository", "buildRepository", "testedVersion")),
+           "actual string repository/version identity required")
+
+def archive_member_names(archive):
+    # A package member is a canonical Windows-relative ZIP file or directory,
+    # not an alias, special file, or a path truncated by ZipInfo at NUL.
+    # Same canonical member scope already used by the ordinary NOTICE and
+    # package readers; this reader never extracts a ZIP.
+    names = {}
+    for item in archive.infolist():
+        is_dir = item.is_dir()
+        name = item.filename[:-1] if is_dir else item.filename
+        demand(item.orig_filename == item.filename and name and not name.startswith("/")
+               and "\\" not in name and not any(c in name for c in '\0:*?"<>|')
+               and all(ord(c) >= 32 and ord(c) != 127 for c in name)
+               and all(p not in ("", ".", "..") and not p.endswith((" ", "."))
+                       for p in name.split("/")), "unsafe ZIP member path")
+        key = name.casefold()
+        demand(key not in names, "duplicate or case-colliding ZIP member")
+        names[key] = is_dir
+        mode = stat.S_IFMT((item.external_attr >> 16) & 0xffff)
+        demand(not item.flag_bits & 1 and
+               (mode in (0, stat.S_IFDIR) if is_dir else mode in (0, stat.S_IFREG)),
+               "unsupported ZIP member type")
+        if is_dir:
+            demand(item.file_size == 0 and item.CRC == 0, "invalid ZIP directory member")
+    for key in names:
+        parts = key.split("/")
+        demand(all(names.get("/".join(parts[:i]), True) for i in range(1, len(parts))),
+               "ZIP file-directory prefix collision")
+    return {item.filename for item in archive.infolist()}
+
 def assert_archive_identity(archive, extension, pg, source, identity):
     """Bind what is compared to the supplied ordinary build/packaging receipt, not an old archive."""
-    names = [item.filename for item in archive.infolist()]
-    demand(len(names) == len(set(names)) == len({name.casefold() for name in names}),
-           "duplicate or case-colliding ZIP member")
+    names = archive_member_names(archive)
     demand("PACKAGE-INFO.json" in names, "root PACKAGE-INFO.json missing")
     metadata = parse_json(archive.read("PACKAGE-INFO.json"))
     demand(metadata["package"] == {"name": extension, "platform": "windows", "architecture": "x64"},
            "wrong package extension/platform/architecture")
-    demand(metadata["postgresql"]["major"] == pg and
+    demand(type(metadata["postgresql"]["major"]) is int and metadata["postgresql"]["major"] == pg and
            metadata["postgresql"]["testedVersion"] == identity["testedVersion"],
            "wrong PostgreSQL identity")
     demand(metadata["upstream"] == source, "wrong upstream identity")
@@ -78,7 +126,8 @@ def assert_archive_identity(archive, extension, pg, source, identity):
            metadata["buildInfrastructure"]["commit"] == identity["buildCommit"] and
            metadata["buildInfrastructure"]["repository"] == identity["buildRepository"],
            "current packaging/build commit identity mismatch")
-    demand(metadata["workflowRun"]["id"] == identity["run"] and
+    demand(type(metadata["workflowRun"]["id"]) is int and type(metadata["workflowRun"]["attempt"]) is int and
+           metadata["workflowRun"]["id"] == identity["run"] and
            metadata["workflowRun"]["attempt"] == identity["attempt"],
            "current workflow run/attempt identity mismatch")
     return set(names)
@@ -98,10 +147,13 @@ def compare_plpgsql(archive, row, names):
         demand(actual == expected[path], "fixed plpgsql_check source notice differs: " + path)
     demand("PACKAGE-INFO.txt" in names, "root PACKAGE-INFO.txt missing")
     lines = archive.read("PACKAGE-INFO.txt").decode("utf-8-sig").splitlines()
-    license_lines = [line for line in lines if line.startswith("License:")]
+    license_lines = [line for line in lines if re.match(r"^\s*license\s*:", line, re.IGNORECASE)]
     demand(license_lines == [PLPGSQL_DISPLAY], "incorrect or duplicate plpgsql_check display license")
     install_paths = sorted(path for path in expected if path.startswith(("lib/", "share/extension/")))
-    actual_install_paths = sorted(path for path in names if path.startswith(("lib/", "share/extension/"))
+    # Any file under a runtime prefix, including Windows case variants or
+    # previously unmodeled bin/, must leave the existing same-install route.
+    actual_install_paths = sorted(path for path in names
+                                  if path.casefold().startswith(("lib/", "share/extension/", "bin/"))
                                   and not archive.getinfo(path).is_dir())
     actual_install = {path: read_member(archive, path, names) for path in actual_install_paths}
     missing_install = sorted(set(install_paths) - set(actual_install_paths))
@@ -118,10 +170,12 @@ def compare_plpgsql(archive, row, names):
         "actualInstallMembers": actual_install,
         "installComparisonToHistoricalReference": install_comparison,
         "missingRequiredInstallMembers": missing_install,
+        "additionalRuntimeMemberPaths": sorted(set(actual_install_paths) - set(install_paths)),
         "freshSbomAndCurrentRecipeBindingStillRequired": True,
     }
 
 def inspect(zip_path, pg, row, identity):
+    validate_identity(pg, identity)
     extension = "plpgsql_check"
     source = PLPGSQL_SOURCE
     with zip_path.open("rb") as stream:
