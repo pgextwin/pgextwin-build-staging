@@ -29,14 +29,25 @@ $i=Get-Content -LiteralPath $PreparedInputsPath -Raw | ConvertFrom-Json -AsHasht
 Need ($f.slot_key -ceq $SlotKey -and $a.slot_key -ceq $SlotKey -and $i.slot -ceq $SlotKey -and $f.mode -ceq $Mode -and $a.mode -ceq $Mode -and $i.mode -ceq $Mode) 'SLOT_MODE_BINDING'
 Need ($a.workflow_head -ceq $head -and $f.workflow.head -ceq $head -and $a.candidate_input_manifest_sha256 -ceq (Sha $FramePath) -and $i.actualFrameSha256 -ceq (Sha $FramePath) -and $i.actualApprovalSha256 -ceq (Sha $ApprovalPath) -and $a.no_formal_actions -eq $true) 'APPROVAL_BINDING'
 Need ($i.sdkArchiveSha256 -ceq $f.sdk.sha256 -and $i.sdkOriginalDeleted -eq $true -and $i.effectiveRecipeSha256 -ceq $f.effective_recipe_sha256) 'SDK_OR_RECIPE_IDENTITY'
-Need ($Mode -ceq 'BUILD_COMPARE') 'HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE'
 Need ($SlotKey -cmatch '^[a-z][a-z0-9_]*\|(15|16|17|18|19)$') 'SLOT_KEY'
 $ext,$majorText=$SlotKey.Split('|'); $major=[int]$majorText
-# Other dependency slots and all runtime modes remain HOLD. The owner-approved
+$analyzeMaterialization=($SlotKey -cin @('pgfr_analyze|15','pgfr_analyze|16','pgfr_analyze|17','pgfr_analyze|18') -and $Mode -ceq 'BRIDGE_WITNESS')
+Need ($Mode -ceq 'BUILD_COMPARE' -or $analyzeMaterialization) 'HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE'
+# Runtime execution itself remains outside this driver. Exact analyze BRIDGE_WITNESS
+# calls only materialize their own SQL package here; other than those, the owner-approved
 # fixed record15/16/17/18 BUILD_COMPARE exceptions require a real same-major newly produced cron ZIP,
 # staged exact provider and SDK maps from the same owned Run, not an old ZIP
 # or a runtime-certification claim.
-if ($ext -cin @('pgfr_record','pgfr_analyze','timeseries')) {
+if ($analyzeMaterialization) {
+    $b=$i.actualAnalyzeBridgeBuildInputs
+    $selectedCount=@{15=14;16=14;17=15;18=16}[$major]
+    Need ($null -ne $b -and $f.provider_inputs.Count -eq 2 -and $f.provider_inputs[0].provider_slot_key -ceq ("pg_cron|"+$majorText) -and $f.provider_inputs[1].provider_slot_key -ceq ("pgfr_record|"+$majorText) -and
+      $a.allow_pinned_provider_artifact_get -eq $true -and $a.allow_pinned_record_artifact_get -eq $true -and $a.allow_pinned_source_get -eq $true -and
+      $a.provider_input_sha256 -ceq $f.actual_provider_descriptor_sha256 -and $a.record_output_descriptor_sha256 -ceq $f.actual_record_output_descriptor_sha256 -and
+      $b.provider.status -ceq 'ACTUAL_PINNED_PROVIDER_INPUT_BYTES' -and $b.provider.actualProviderOuterSha256 -ceq $f.provider_inputs[0].provider_outer_sha256 -and $b.provider.actualProviderInnerSha256 -ceq $f.provider_inputs[0].actual_final_inner_sha256 -and $b.provider.innerOwnedOriginalDeleted -eq $true -and
+      $b.record.status -ceq 'ACTUAL_PINNED_RECORD_INPUT_BYTES' -and $b.record.actualOuterSha256 -ceq $f.actual_record_output.producer_outer_sha256 -and $b.record.actualInnerSha256 -ceq $f.actual_record_output.actual_inner_sha256 -and $b.record.outerInMemoryOnly -eq $true -and
+      $b.providerInstalledMembers.Count -eq 10 -and $b.recordInstalledMembers.Count -eq 2 -and $b.selectedSdkMembers.Count -eq $selectedCount -and $f.sdk.selected_member_count -eq $selectedCount -and $f.actual_final_package -eq $null) 'DEPENDENCY_RUNTIME_HOLD'
+} elseif ($ext -cin @('pgfr_record','pgfr_analyze','timeseries')) {
     $bridge=$i.actualRecordBridgeBuildInputs
     $selectedCount=@{15=14;16=14;17=15;18=16}[$major]
     Need ($SlotKey -cin @('pgfr_record|15','pgfr_record|16','pgfr_record|17','pgfr_record|18') -and $Mode -ceq 'BUILD_COMPARE' -and $null -ne $bridge -and
@@ -58,6 +69,7 @@ $recipe=Join-Path $buildRoot "extensions/$ext/extension.json"
 $extension=Split-Path -Parent $recipe
 $manifest=Get-Content -LiteralPath $recipe -Raw | ConvertFrom-Json -AsHashtable
 Need ($manifest.name -ceq $ext -and $manifest.license.verifyAgainstUpstream -ne $false) 'EXACT_LICENSE_REQUIRED'
+if ($analyzeMaterialization) { Need ($manifest.build.distribution -ceq 'sql-only' -and -not $manifest.build.ContainsKey('toolchain')) 'DEPENDENCY_RUNTIME_HOLD' }
 $upstream=(Resolve-Path -LiteralPath $i.upstreamDir).Path
 $upCommit=(& git -C $upstream rev-parse HEAD).Trim()
 Need ($LASTEXITCODE -eq 0 -and $upCommit -ceq $f.extension_upstream_commit) 'UPSTREAM_COMMIT'

@@ -104,11 +104,15 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15") and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
     record_runtime=(row["slot_key"] in ("pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and mode=="BOUNDED_RUNTIME_WITNESS")
-    same_run=(fixed_same_run or q3c_same_run or record_runtime)
-    q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run or record_runtime else None
+    analyze_runtime=(row["slot_key"] in ("pgfr_analyze|16","pgfr_analyze|15","pgfr_analyze|17","pgfr_analyze|18") and mode=="BRIDGE_WITNESS")
+    same_run=(fixed_same_run or q3c_same_run or record_runtime or analyze_runtime)
+    q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run or record_runtime or analyze_runtime else None
     q3=module(BASE/"q3c-same-run-intake.py") if q3c_same_run else None
     if fixed_same_run:need(m.get("source_intake_mode")==q1.route(row["slot_key"])["mode"] and q1.approved(approval,row["slot_key"]),"EXPLICIT_FIXED_SLOT_SOURCE_TOOL_SCOPE")
     if record_runtime:need(m.get("source_intake_mode")==f"SAME_RUN_PINNED_RECORD{row['pg_major']}_AND_CRON_ARTIFACTS_RUNTIME" and approval.get("source_intake_mode")==m.get("source_intake_mode") and approval.get("allow_pinned_source_get") is False and approval.get("allow_pinned_winflex_get") is False and approval.get("source_git_url") is None and approval.get("winflex_url") is None,"EXPLICIT_RECORD_RUNTIME_NO_SOURCE_OR_WINFLEX_GET")
+    if analyze_runtime:
+        rt=q1.bridge_helper().route(row["slot_key"])
+        need(m.get("source_intake_mode")==rt["mode"]==approval.get("source_intake_mode") and approval.get("allow_pinned_source_get") is True and approval.get("source_git_url")==rt["source_url"] and approval.get("source_commit")==rt["source_commit"] and approval.get("allow_pinned_winflex_get") is False and approval.get("winflex_url") is None,"EXACT_ANALYZE_SOURCE_SCOPE")
     if q3c_same_run:need(m.get("source_intake_mode")==q3.MODE and q3.approved(approval,row["pg_major"],row["sdk_expected"]["sha256"]) and hex64(m.get("q3c_control_lock_sha256")),"EXPLICIT_Q3C_SOURCE_CONTROL_SCOPE")
     need(m["schema"]=="pgextwin.final-candidate-private-frame/v1" and m["slot_key"]==row["slot_key"] and
          m["scope"]==scope and m["mode"]==mode,"explicit slot/scope/mode")
@@ -125,17 +129,17 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # Seq11 has no retained source archive or earlier actual checkout. Its
     # separately named planned descriptor is bound here; real Git tree bytes
     # are observed by the explicitly approved same-Run acquisition below.
-    bridge_planned=fixed_same_run and row["slot_key"] in q1.BRIDGE_SOURCE_SLOTS
+    bridge_planned=analyze_runtime or (fixed_same_run and row["slot_key"] in q1.BRIDGE_SOURCE_SLOTS)
     source_binding=(m["actual_source_archive_or_checkout_receipt_sha256"] is None and hex64(m.get("planned_source_descriptor_sha256"))) if bridge_planned else hex64(m["actual_source_archive_or_checkout_receipt_sha256"])
     need(source_binding and
-         (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")==("NO_COMPILER_RUNTIME_WITNESS" if record_runtime else "MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN") if same_run else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
+         (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")==("NO_COMPILER_RUNTIME_WITNESS" if record_runtime or analyze_runtime else "MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN") if same_run else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
          "actual source/toolchain/notice inputs")
     host=m["host"];wf=m["workflow"]
     need(host["windows_x64"] is True and (host["private_transport_receipt_sha256"] is None and host.get("input_transport_mode")=="PRIVATE_WORKFLOW_DISPATCH_EVENT" if same_run else hex64(host["private_transport_receipt_sha256"])) and
          hex64(host["approved_isolation_preflight_sha256"]),"Windows trust/transport still HOLD")
     if q3c_same_run:
         need(host.get("winflex_required") is False and host.get("q3c_corresponding_source_wired") is True,"q3c corresponding-source wiring required")
-    elif not record_runtime and (not fixed_same_run or q1.route(row["slot_key"])["needsWinflex"]):
+    elif not record_runtime and not analyze_runtime and (not fixed_same_run or q1.route(row["slot_key"])["needsWinflex"]):
         need(host["host_local_winflex_positive"] is True and hex64(host["winflex_host_intake_receipt_sha256"]),"actual host WinFlex receipt")
         win=p["sourceExtras"]["winflex"]
         need(host["winflex_archive_sha256"]==win["sha256"] and host["winflex_archive_bytes"]==win["bytes"] and
@@ -172,7 +176,11 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     if record_build or record_runtime:
         provider=providers["pg_cron|"+str(row["pg_major"])]
         need(hex64(m.get("actual_provider_descriptor_sha256")) and m["actual_provider_descriptor_sha256"]==q1.sha(q1.canonical(provider)+b"\n") and q1.bridge_helper().approved_provider_get(approval,provider),"EXPLICIT_FIXED_CRON_PROVIDER_ARTIFACT_SCOPE")
-    if runtime:
+    if analyze_runtime:
+        provider=providers["pg_cron|"+str(row["pg_major"])];record=m["actual_record_output"]
+        h=q1.bridge_helper()
+        need(providers["pgfr_record|"+str(row["pg_major"])]==h.analyze_record_provider_projection(record,row["slot_key"]) and m.get("actual_provider_descriptor_sha256")==q1.sha(q1.canonical(provider)+b"\n") and m.get("actual_record_output_descriptor_sha256")==q1.sha(q1.canonical(record)+b"\n") and h.approved_provider_get(approval,provider) and h.approved_record_get(approval,record) and m.get("actual_final_package") is None,"EXACT_ANALYZE_PROVIDER_ARTIFACT_SCOPES_AND_OWN_PLAN")
+    elif runtime:
         out=m["actual_final_package"]
         need(hex64(out["actual_inner_sha256"]) and hex64(out["actual_install_roster_sha256"]) and
              hex64(out["actual_producer_readback_sha256"]) and hex64(out["true_producer_approval_rehash"]) and
@@ -194,13 +202,13 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
          approval["workflow_head"]==wf["head"] and approval["workflow_ref"]==wf["ref"] and
          approval["repository_id"]==wf["repository_id"] and approval["candidate_input_manifest_sha256"]==msha and
          approval["approved"] is True and approval["attempt"]==1 and
-         (q1.approved(approval,row["slot_key"]) if fixed_same_run else (q3.approved(approval,row["pg_major"],e["sha256"]) if q3c_same_run else (approval.get("private_dispatch_inputs_only") is True if record_runtime else approval["local_private_inputs_only"] is True))) and approval["private_diagnostic_output_only"] is True and
+         (q1.approved(approval,row["slot_key"]) if fixed_same_run else (q3.approved(approval,row["pg_major"],e["sha256"]) if q3c_same_run else (approval.get("private_dispatch_inputs_only") is True if record_runtime or analyze_runtime else approval["local_private_inputs_only"] is True))) and approval["private_diagnostic_output_only"] is True and
          approval["allow_pinned_get"] is True and approval["no_other_external_get_or_public_output"] is True and approval["no_formal_actions"] is True,
          "genuine fresh private owner approval absent/mismatched")
     x={"extension":scope,"pg_slot":"pg"+row["pg_version"].replace(".","-"),"expected_commit":wf["head"],
        "candidate_input_manifest_sha256":msha,"allow_local_private_inputs":True,"allow_exact_declared_recipe":True,
        "allow_build_only":not runtime,"allow_runtime_witness":runtime,"allow_private_diagnostic_output":True,
-       "allow_edb_get":True,"allow_source_get":same_run and not record_runtime,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":record_build or record_runtime,
+       "allow_edb_get":True,"allow_source_get":same_run and not record_runtime,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":record_build or record_runtime or analyze_runtime,
        "allow_public_output":False,"sdk_preflight":f"v1:{scope}:{wf['head']}:{epoch}:{approval_sha}:{sdk['sha256']}"}
     need(set(x)==set(p["workflowContract"]["requiredInputs"]),"existing semantic input vocabulary")
     return {"status":"APPROVAL_BOUND_PRIVATE_SINGLE_SLOT_WORKSHEET_NOT_EXECUTED","slot_key":row["slot_key"],"workflow":wf["path"],
@@ -298,7 +306,7 @@ def recipe_row(row,m):
          "ACTUAL_CANDIDATE_RECIPE_IDENTITY")
     return x
 
-def verify_driver_output(c,row,mode,m,fh,ah,driver_out):
+def verify_driver_output(c,row,mode,m,fh,ah,driver_out,internal_analyze=False):
     # One bounded actual diagnostic receipt and one unsigned inner package only.
     need({p.name for p in driver_out.iterdir()}=={"readback.json","unsigned-inner.zip"},"EXACT_DIAGNOSTIC_OUTPUT_ROSTER")
     rb=local_read(driver_out/"readback.json",4*1024*1024);d=parse(rb)
@@ -312,7 +320,8 @@ def verify_driver_output(c,row,mode,m,fh,ah,driver_out):
          s["effectiveRecipeSha256"]==m["effective_recipe_sha256"] and
          s["sdkSha256"]==m["sdk"]["sha256"] and r["cleanupSafe"] is True and
          r["normalServerStopOrNotStarted"] is True,"ACTUAL_READBACK_SCOPE_PROVENANCE")
-    if mode=="BUILD_COMPARE":
+    if internal_analyze:need(mode=="BRIDGE_WITNESS" and row["slot_key"] in ("pgfr_analyze|16","pgfr_analyze|15","pgfr_analyze|17","pgfr_analyze|18"),"EXACT_INTERNAL_ANALYZE_MATERIALIZATION")
+    if mode=="BUILD_COMPARE" or internal_analyze:
         need(d["schema"]=="pgextwin.final-private-build-readback/v1" and
              r["status"]=="BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY" and r["runtimeExecuted"] is False and
              type(r["buildExit"]) is int and r["buildExit"]==0,"BUILD_ONLY_RESULT")
