@@ -1,0 +1,194 @@
+{
+  "schema": "pgextwin.not-included-remaining-6-blockers-and-owners/v1",
+  "generatedAtUtc": "2026-12-25T18:01:00Z",
+  "verdict": "NO_GO_HOLD",
+  "displayableCount": 0,
+  "remainingTargetCount": 6,
+  "totalBlockers": 7,
+  "summaryByOwner": {
+    "claude_or_gemini_resolvable": {
+      "label": "Claude/Gemini単独解消可能",
+      "count": 0,
+      "blockerIds": []
+    },
+    "dot": {
+      "label": "dot",
+      "count": 0,
+      "blockerIds": []
+    },
+    "agy": {
+      "label": "agy",
+      "count": 0,
+      "blockerIds": []
+    },
+    "manual_dispatch_muse": {
+      "label": "Muse手動確認・適用",
+      "count": 2,
+      "blockerIds": [
+        "MUSE-1-VERIFY-LAST-REVIEWED-AND-OFFICIAL-URLS-6",
+        "MUSE-2-APPLY-TO-CATALOG-AND-RUN-PARITY-CHECKS"
+      ]
+    },
+    "owner": {
+      "label": "オーナー",
+      "count": 4,
+      "blockerIds": [
+        "OWNER-1-AUTHORIZE-PUBLIC-SAFE-EXPORT-REMAINING-6",
+        "OWNER-2-CONFIRM-PG-STAT-KCACHE-INCLUSION-AND-IDENTITY",
+        "OWNER-3-APPROVE-PUBLIC-REASONS-AND-TIER-ASSIGNMENT-6",
+        "OWNER-4-CONFIRM-CANDIDATE-4-SCOPE-AND-FINAL-29-SIGNOFF"
+      ]
+    },
+    "upstream_external": {
+      "label": "上流外部",
+      "count": 1,
+      "blockerIds": [
+        "UPSTREAM-EXTERNAL-OFFICIAL-LINK-AVAILABILITY-6"
+      ]
+    }
+  },
+  "blockers": [
+    {
+      "blockerId": "OWNER-1-AUTHORIZE-PUBLIC-SAFE-EXPORT-REMAINING-6",
+      "owner": "owner",
+      "ownerLabel": "オーナー",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "remaining_01",
+        "remaining_02",
+        "remaining_03",
+        "remaining_04",
+        "remaining_05",
+        "remaining_06"
+      ],
+      "affectedFields": [
+        "id",
+        "displayName.en",
+        "displayName.ja"
+      ],
+      "summary": "Authorize public-safe export of the 6 remaining non-included item IDs and display names from the private 29-item master.",
+      "evidence": "PR #610 unified-outreach-public-safe-worksheet.json (sha256=bbcb6e440e43065e4c4d81cbfbd2cec1bc077e659dada369162c3a76d4f465c8) enforces sourcePrivateAudienceOnly=true, sourceRowsPublicExportFalse=79, noPrivateContentExported=true; policy/staging-boundary.json enforces privateReceiptsNeverCopied=true."
+    },
+    {
+      "blockerId": "OWNER-2-CONFIRM-PG-STAT-KCACHE-INCLUSION-AND-IDENTITY",
+      "owner": "owner",
+      "ownerLabel": "オーナー",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "remaining_01"
+      ],
+      "affectedFields": [
+        "id",
+        "displayName.en",
+        "displayName.ja"
+      ],
+      "summary": "Confirm whether pg_stat_kcache (kcacheNotCentral=true hint in PR #610) occupies remaining_01 and approve its public catalog identity record.",
+      "evidence": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b has 0 files matching kcache and no identities/pg_stat_kcache.json; PR #681 remaining-6-missing-records.json lists pg_stat_kcache only as an unverified public staging hint."
+    },
+    {
+      "blockerId": "OWNER-3-APPROVE-PUBLIC-REASONS-AND-TIER-ASSIGNMENT-6",
+      "owner": "owner",
+      "ownerLabel": "オーナー",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "remaining_01",
+        "remaining_02",
+        "remaining_03",
+        "remaining_04",
+        "remaining_05",
+        "remaining_06"
+      ],
+      "affectedFields": [
+        "reason.en",
+        "reason.ja",
+        "targetTierId"
+      ],
+      "summary": "Approve public-safe bilingual exclusion rationale (reason.en, reason.ja) and site/data/not-included.json tier assignment (targetTierId) for all 6 remaining items.",
+      "evidence": "Zero fabrication policy prohibits synthesizing exclusion reasons or copying private outreach rationales into public pgextwin/pgextwin-build-staging."
+    },
+    {
+      "blockerId": "OWNER-4-CONFIRM-CANDIDATE-4-SCOPE-AND-FINAL-29-SIGNOFF",
+      "owner": "owner",
+      "ownerLabel": "オーナー",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "remaining_01",
+        "remaining_02",
+        "remaining_03",
+        "remaining_04",
+        "remaining_05",
+        "remaining_06"
+      ],
+      "affectedFields": [
+        "targetTierId"
+      ],
+      "summary": "Confirm PR #681's 4 research-only candidate items (hll, ip4r, pg_uuidv7, semver) remain included in the 29-item non-included page and sign off final 29/29 display.",
+      "evidence": "PR #627 summary.json notes CANDIDATE_INCLUSION_SCOPE_HOLD: if the 4 candidate items are excluded, the unidentified remainder increases from 6 to 10."
+    },
+    {
+      "blockerId": "MUSE-1-VERIFY-LAST-REVIEWED-AND-OFFICIAL-URLS-6",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動確認・適用",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "remaining_01",
+        "remaining_02",
+        "remaining_03",
+        "remaining_04",
+        "remaining_05",
+        "remaining_06"
+      ],
+      "affectedFields": [
+        "lastReviewed",
+        "officialUrl",
+        "officialLabel.en",
+        "officialLabel.ja"
+      ],
+      "summary": "After owner releases the 6 public-safe IDs, record verified ISO-8601 lastReviewed dates and authoritative HTTPS officialUrl / officialLabel values.",
+      "evidence": "No public catalog identity or staging evidence currently exists for the 6 remaining slots; all 6 lastReviewed and officialUrl fields are intentionally left null."
+    },
+    {
+      "blockerId": "MUSE-2-APPLY-TO-CATALOG-AND-RUN-PARITY-CHECKS",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動確認・適用",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "remaining_01",
+        "remaining_02",
+        "remaining_03",
+        "remaining_04",
+        "remaining_05",
+        "remaining_06"
+      ],
+      "affectedFields": [
+        "id",
+        "reason.en",
+        "reason.ja",
+        "lastReviewed",
+        "officialUrl",
+        "targetTierId"
+      ],
+      "summary": "Merge populated 6 items into site/data/not-included.json on top of PR #681 (23/29 -> 29/29) and run sync_not_included_readme.py, test_not_included.py, build_pages.py, projection-parity.mjs, and validate-not-included-29.py.",
+      "evidence": "Requires all 60 leaf display fields across remaining_01..remaining_06 to be non-null and owner-approved before catalog integration."
+    },
+    {
+      "blockerId": "UPSTREAM-EXTERNAL-OFFICIAL-LINK-AVAILABILITY-6",
+      "owner": "upstream_external",
+      "ownerLabel": "上流外部",
+      "severity": "DEPENDENCY",
+      "affectedSlots": [
+        "remaining_01",
+        "remaining_02",
+        "remaining_03",
+        "remaining_04",
+        "remaining_05",
+        "remaining_06"
+      ],
+      "affectedFields": [
+        "officialUrl"
+      ],
+      "summary": "Upstream official release/distribution HTTPS URLs must be publicly reachable (HTTP 200) once the 6 remaining items are publicly identified.",
+      "evidence": "PR #681 not-included-23-report.json also records LIVE_OFFICIAL_URL_HTTP_CHECK_NOT_EXECUTED for offline static validation."
+    }
+  ]
+}
