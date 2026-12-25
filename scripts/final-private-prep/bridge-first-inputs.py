@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixed #592 seq11-14 cron and seq20 PG16 provider input preparation.
+"""Fixed #592 seq11-19 provider builds and seq20 PG16 provider input preparation.
 Preflight is a planned fixed Git descriptor, never a retained-source archive
 or actual checkout. Each fixed slot must have its own genuine approval.
 No dispatch, formal operation, provider download, or consumer execution.
@@ -19,6 +19,15 @@ PINS={
   "licenseFiles":{"licenses/LICENSE":[11308,"ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e"],"licenses/NOTICE":[168,"7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84"]}}
 }
 CRON="pg_cron|16"; RECORD="pgfr_record|16"
+PARTMAN="pg_partman|16"
+PARTMAN_SLOTS=(PARTMAN,"pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19")
+PARTMAN_ADAPTER=[6420,"0b9bbd0c3f87f5c9a6201e0a3632392cf9fa25a52a50b8f31dae6b022dd0bdea"]
+# Five exact selected build recipes share the fixed source and selected adapter.
+# PG19 is a generation-comparison slot, not a consumer bridge provider.
+for sequence,slot in enumerate(PARTMAN_SLOTS,15):
+    PINS[slot]={"sequence":sequence,"extension":"pg_partman","repository":"pgpartman/pg_partman","ref":"v5.5.1","version":"5.5.1",
+      "source_commit":"e0a6c384a6c77846d2560f9251089339c9637814","manifest":[3073,"e4a3f001d4ad102a96c5a31d478e2f6bf3e249cf8d7e6a62c6dab300a6833f5c"],
+      "licenseFiles":{"licenses/LICENSE":[1201,"657cd7bde17fc758e47824280a7ccb9bc7d44067e3f3790c2ef4b07e8a04223a"]}}
 # Same fixed upstream release and exact candidate notice input bytes in all
 # four #592 build-compare provider slots. Record16 artifact authority remains
 # bound to CRON above; these additions do not authorize any artifact read.
@@ -27,11 +36,12 @@ for sequence,slot in enumerate(CRON_SLOTS[1:],12):
     PINS[slot]={**PINS[CRON],"sequence":sequence}
 SDK_SHA="0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
 SDK_URL="https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip"
-CRON_SDK_PINS={
+PROVIDER_SDK_PINS={
   15:("https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip","7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"),
   16:(SDK_URL,SDK_SHA),
   17:("https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip","a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"),
-  18:("https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip","c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347")}
+  18:("https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip","c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"),
+  19:("https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip","f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80")}
 SELECTED_SDK={"count":14,"rosterSha256":"cb4811181c46eb2f100397784761e8ce4786b8f33d552bf2fdb36687a1e02de6"}
 def need(ok,code):
     if not ok:raise ValueError(code)
@@ -53,8 +63,11 @@ def mod(p):
     spec=importlib.util.spec_from_file_location(p.stem,p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 def route(slot):
     need(slot in PINS,"BRIDGE_FIRST_FIXED_SLOT")
-    p=PINS[slot];major=int(slot.split("|")[1]);url,sdksha=CRON_SDK_PINS[major]
-    return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":"SAME_RUN_PINNED_CRON"+str(major)+"_SOURCE" if slot in CRON_SLOTS else "SAME_RUN_PINNED_PGFR_RECORD16_SOURCE_AND_CRON_PROVIDER",
+    p=PINS[slot];major=int(slot.split("|")[1]);url,sdksha=PROVIDER_SDK_PINS[major]
+    mode=("SAME_RUN_PINNED_CRON"+str(major)+"_SOURCE" if slot in CRON_SLOTS else
+          "SAME_RUN_PINNED_PARTMAN"+str(major)+"_SOURCE" if slot in PARTMAN_SLOTS else
+          "SAME_RUN_PINNED_PGFR_RECORD16_SOURCE_AND_CRON_PROVIDER")
+    return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":mode,
             "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
             "sdk_url":url,"sdk_sha256":sdksha,"needsWinflex":False}
 def planned_reference(root,slot):
@@ -69,10 +82,15 @@ def planned_reference(root,slot):
         need(name in p["licenseFiles"] and pair(b)==p["licenseFiles"][name],"EXACT_BRIDGE_NOTICE_INPUT_BYTES")
         obs[name]={"origin":v.get("origin","upstream"),**fact(b)}
     need(set(obs)==set(p["licenseFiles"]),"EXACT_BRIDGE_NOTICE_INPUT_SET")
-    return {"schema":"pgextwin.bridge-first.planned-fixed-git-reference/v1","status":"PLANNED_FIXED_COMMIT_NOT_ACQUIRED",
+    ref={"schema":"pgextwin.bridge-first.planned-fixed-git-reference/v1","status":"PLANNED_FIXED_COMMIT_NOT_ACQUIRED",
       "slot":slot,"sourceGitUrl":"https://github.com/"+p["repository"]+".git","sourceCommit":p["source_commit"],
       "candidateManifest":fact(raw),"noticeInputRoster":obs,"actualGitCheckoutVerified":False,
       "sourceArchive":None,"sourceRoster":None,"formalBindingCount":0}
+    if slot in PARTMAN_SLOTS:
+        adapter=local(ext/"adapter.ps1")
+        need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==PARTMAN_ADAPTER,"EXACT_SELECTED_PARTMAN_ADAPTER_BYTES")
+        ref["candidateAdapter"]=fact(adapter)
+    return ref
 def source_reference(root,obj,slot):
     need(obj==planned_reference(root,slot),"PLANNED_BRIDGE_SOURCE_REFERENCE_MISMATCH")
     return obj
@@ -111,7 +129,9 @@ def acquire_source(root,work,prior,slot,git):
             n=v["upstreamPath"];need(n in roster and local(up/n)==local(ext/v["repositoryPath"]),"ACTUAL_BRIDGE_UPSTREAM_LICENSE_BYTES")
     # Existing adapter/packager inputs must come from observed checkout; no
     # prior binary ZIP or retained-package README substitutes for source.
-    required={"README.md","Makefile.win","pg_cron.control","LICENSE"} if slot in CRON_SLOTS else {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"}
+    required=({"README.md","Makefile.win","pg_cron.control","LICENSE"} if slot in CRON_SLOTS else
+              {"README.md","LICENSE.txt","pg_partman.control","src/pg_partman_bgw.c"} if slot in PARTMAN_SLOTS else
+              {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"})
     need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
     return up,{"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
       "actualTree":tree,"matchedSourceFiles":len(roster),"sourceRosterSha256":sha(canon(roster)),
@@ -130,6 +150,25 @@ def compare_provider(root,slot,inner):
 def compare_cron(root,inner,slot=CRON):
     need(slot in CRON_SLOTS,"EXACT_CRON_PROVIDER_COMPARISON_SLOT")
     return compare_provider(root,slot,inner)
+def generation_comparator(root):
+    # Exact unchanged reviewed #660 helper and its public retained-only lock.
+    helper=root/"scripts/final-private-prep/reviewed/compare-final-install-roster.py"
+    lock=root/"metadata/final-private-prep/retained-install-lock.json"
+    need(pair(local(helper))==[7321,"68f192c4cd26e0652d3bf08cfc96317c1c37c4309ceb50cd8392fa8b97595c94"],"EXACT_REVIEWED_GENERATION_COMPARATOR")
+    c=mod(helper);return c,c.reviewed_root(lock)
+def compare_partman(root,slot,inner):
+    need(slot in PARTMAN_SLOTS,"EXACT_PARTMAN_GENERATION_SLOT")
+    c,data=generation_comparator(root)
+    row=next(x for x in data["slots"] if x["slot_key"]==slot)
+    generated=c.compare(inner,row)
+    # #590 has actual retained provider rows for PG15-18 only; PG19 is
+    # an ordinary generation comparison, not a new dependency edge.
+    provider=None
+    if slot!="pg_partman|19":
+        provider=compare_provider(root,slot,inner)
+        need(provider["actualInstallRosterSha256"]==generated["candidate_install_roster_sha256"] and
+             provider["sameProviderInstallBytesOnly"]==(generated["comparison"]=="SAME_INSTALL_MEMBER_BYTES_ONLY"),"SAME_SLOT_INSTALL_COMPARISON_PARITY")
+    return generated,provider
 def provider_reference(root,outer,locator,frame_raw,approval_raw,true_sha):
     """Create seq20's actual producer-input descriptor from an actual private
     archive, independent locator, raw original frame, and true approval.
