@@ -28,6 +28,2215 @@ index 35587d5..cdcf8f1 100644
  #elif PG_VERSION_NUM >= 140000
  #define FUNCNAME_GET_CANDIDATES(names, nargs, argnames, expand_variadic, expand_defaults, missing_ok) \
  	FuncnameGetCandidates(names, nargs, argnames, expand_variadic, expand_defaults, false /* include_out_arguments */, missing_ok)
+diff --git a/src/clientauth.c b/src/clientauth.c
+index 1127d1a..d865619 100644
+--- a/src/clientauth.c
++++ b/src/clientauth.c
+@@ -73,6 +73,7 @@
+ 
+ /* These are necessary for background worker */
+ #include "miscadmin.h"
++#include "port/atomics.h"
+ #include "postmaster/bgworker.h"
+ #if (PG_VERSION_NUM >= 130000)
+ #include "postmaster/interrupt.h"
+@@ -81,6 +82,8 @@
+ #include "storage/ipc.h"
+ #include "storage/latch.h"
+ #include "storage/lwlock.h"
++#include "storage/pg_shmem.h"
++#include "storage/pmsignal.h"
+ #include "storage/proc.h"
+ #include "storage/procarray.h"
+ #include "storage/shm_mq.h"
+@@ -97,6 +100,18 @@
+  */
+ #define CLIENT_AUTH_USER_ERROR_MAX_STRLEN 256
+ 
++/* Shared memory layout validation and lifecycle constants */
++#define CLIENTAUTH_SHMEM_MAGIC			0x544C4541U /* "TLEA" */
++#define CLIENTAUTH_SHMEM_LAYOUT_VERSION 1U
++#define CLIENTAUTH_SHMEM_UNINITIALIZED	0U
++#define CLIENTAUTH_SHMEM_READY			1U
++
++/* Bounded wait limits (milliseconds) */
++#define CLIENTAUTH_WAIT_SLICE_MS		250L
++#define CLIENTAUTH_READY_TIMEOUT_MS		30000
++#define CLIENTAUTH_SLOT_TIMEOUT_MS		30000
++#define CLIENTAUTH_REQUEST_TIMEOUT_MS	60000
++
+ /*
+  * Fixed-length subset of Port, passed to user function. A corresponding SQL
+  * base type is defined. Shared memory structs are required to be fixed-size,
+@@ -150,6 +165,10 @@ typedef struct ClientAuthStatusEntry
+ 	/* Keeps track of this entry's state */
+ 	bool		done_processing;
+ 	bool		available_entry;
++	bool		in_progress;
++
++	/* Generation of the worker that claimed this request */
++	uint64		worker_generation;
+ 
+ 	/* PID of backend process that is currently using this entry */
+ 	int			pid;
+@@ -159,26 +178,63 @@ typedef struct ClientAuthStatusEntry
+ 	char		error_msg[CLIENT_AUTH_USER_ERROR_MAX_STRLEN];
+ }			ClientAuthStatusEntry;
+ 
++typedef enum ClientAuthWorkerState
++{
++	CLIENTAUTH_WORKER_NOT_STARTED = 0,
++	CLIENTAUTH_WORKER_STARTING,
++	CLIENTAUTH_WORKER_READY,
++	CLIENTAUTH_WORKER_STOPPING
++} ClientAuthWorkerState;
++
++typedef struct ClientAuthWorkerSlot
++{
++	ClientAuthWorkerState state;
++	uint64		generation;
++	pid_t		pid;
++	int			active_request_idx;
++	ConditionVariable ready_cv;
++} ClientAuthWorkerSlot;
++
+ /*
+  * Shared state between clientauth and background workers. Contains array of
+  * pending connections
+  */
+ typedef struct ClientAuthBgwShmemSharedState
+ {
++	/*
++	 * Layout validation and initialization publication header. Postmaster
++	 * populates the complete structure and synchronization objects before
++	 * publishing init_state = CLIENTAUTH_SHMEM_READY.
++	 */
++	uint32		magic;
++	uint32		layout_version;
++	Size		struct_size;
++	pg_atomic_uint32 init_state;
++
+ 	/*
+ 	 * Controls accesses to this struct. Any process should hold this lock
+ 	 * before accessing this struct
+ 	 */
+ 	LWLock	   *lock;
+ 
++	/*
++	 * Whether clientauth workers were configured and registered by the
++	 * postmaster at startup, and the exact worker count configured.
++	 */
++	bool		configured_at_startup;
++	int			num_workers;
++
++	/* Per-worker synchronized readiness and lifecycle state */
++	ClientAuthWorkerSlot workers[CLIENT_AUTH_MAX_PENDING_ENTRIES];
++
+ 	/*
+ 	 * bgw_process_cv[idx] is signalled to tell worker idx to process its
+ 	 * entries. available_entry_cv[idx] is signalled to tell clients that
+ 	 * worker idx has a free slot.
+ 	 *
+-	 * Only the first clientauth_num_parallel_workers entries of each array
+-	 * will be initialized! clientauth_num_parallel_workers is restricted to
+-	 * be less than CLIENT_AUTH_MAX_PENDING_ENTRIES.
++	 * Only the first num_workers entries of each array will be initialized!
++	 * clientauth_num_parallel_workers is restricted to be less than
++	 * CLIENT_AUTH_MAX_PENDING_ENTRIES.
+ 	 *
+ 	 * requests[idx] contains a pointer to each of the CVs that the entry
+ 	 * corresponds to. Use those instead of directly using these CVs.
+@@ -190,6 +246,12 @@ typedef struct ClientAuthBgwShmemSharedState
+ 	ClientAuthStatusEntry requests[CLIENT_AUTH_MAX_PENDING_ENTRIES];
+ }			ClientAuthBgwShmemSharedState;
+ 
++typedef struct ClientAuthRequestCleanupCtx
++{
++	int			idx;
++	bool		owns_slot;
++} ClientAuthRequestCleanupCtx;
++
+ static const char *clientauth_shmem_name = "pgtle_clientauth";
+ static const char *clientauth_feature = "clientauth";
+ static const char *clientauth_worker_name = "pg_tle_clientauth worker";
+@@ -201,8 +263,23 @@ PGDLLEXPORT void clientauth_launcher_main(Datum arg);
+ static ClientAuthentication_hook_type prev_clientauth_hook = NULL;
+ static void clientauth_hook(Port *port, int status);
+ 
++#if (PG_VERSION_NUM >= 190000)
++static void clientauth_shmem_request_cb(void *arg);
++static void clientauth_shmem_init_cb(void *arg);
++static void clientauth_shmem_attach_cb(void *arg);
++
++static const ShmemCallbacks clientauth_shmem_callbacks = {
++	.flags = 0,
++	.request_fn = clientauth_shmem_request_cb,
++	.init_fn = clientauth_shmem_init_cb,
++	.attach_fn = clientauth_shmem_attach_cb,
++	.opaque_arg = NULL
++};
++#else
+ static shmem_startup_hook_type prev_shmem_startup_hook = NULL;
+ static void clientauth_shmem_startup(void);
++static void *clientauth_find_existing_shmem(const char *name, Size expected_size);
++#endif
+ 
+ #if (PG_VERSION_NUM >= 150000)
+ static shmem_request_hook_type prev_shmem_request_hook = NULL;
+@@ -211,6 +288,12 @@ static void clientauth_shmem_request(void);
+ 
+ /* Helper functions */
+ static Size clientauth_shared_memsize(void);
++static void clientauth_init_shmem_state(void);
++static bool clientauth_validate_shmem_state(ClientAuthBgwShmemSharedState *ss);
++static void clientauth_ensure_shmem_attached(void);
++static void clientauth_worker_on_exit(int code, Datum arg);
++static void clientauth_request_cleanup(int code, Datum arg);
++static bool clientauth_worker_is_live_locked(int bgw_idx);
+ static void clientauth_sighup(SIGNAL_ARGS);
+ 
+ void		clientauth_init(void);
+@@ -235,10 +318,14 @@ static char *clientauth_users_to_skip = "";
+ static char *clientauth_databases_to_skip = "";
+ 
+ /* Global flags */
+-static bool clientauth_reload_config = false;
++static volatile sig_atomic_t clientauth_reload_config = 0;
+ 
+ static ClientAuthBgwShmemSharedState * clientauth_ss = NULL;
+ 
++/* Process-local worker identity (valid only inside clientauth_launcher_main) */
++static int	clientauth_worker_idx = -1;
++static uint64 clientauth_worker_generation = 0;
++
+ void		clientauth_launcher_run_user_functions(bool *error, char (*error_msg)[CLIENT_AUTH_USER_ERROR_MAX_STRLEN], PortSubset * port, int *status);
+ 
+ void
+@@ -305,36 +392,64 @@ clientauth_init(void)
+ 	/* Do not register hooks or background workers if we are in pg_upgrade */
+ 	if (IsBinaryUpgrade)
+ 		return;
+-	/* Do not register hooks or background workers if clientauth is disabled */
+-	if (enable_clientauth_feature == FEATURE_OFF)
++	/* Only register shared memory, hooks, or workers when preloaded */
++	if (!process_shared_preload_libraries_in_progress)
+ 		return;
+ 
+-	/* For PG<=15, request shared memory space in _init */
++	/*
++	 * Always register clientauth shared memory when preloaded so the
++	 * postmaster is the exclusive creator and EXEC_BACKEND children always
++	 * attach to the existing, fully initialized region even across SIGHUP
++	 * configuration transitions.
++	 */
++	if (!IsUnderPostmaster)
++	{
++		/* For PG<15, request shared memory space in _init */
+ #if (PG_VERSION_NUM < 150000)
+-	RequestNamedLWLockTranche(clientauth_shmem_name, 1);
+-	RequestAddinShmemSpace(clientauth_shared_memsize());
++		RequestNamedLWLockTranche(clientauth_shmem_name, 1);
++		RequestAddinShmemSpace(clientauth_shared_memsize());
+ #endif
+ 
+-	/* PG15 requires shared memory space to be requested in shmem_request_hook */
++		/* PG15+ requires LWLock/shmem requests in shmem_request_hook */
+ #if (PG_VERSION_NUM >= 150000)
+-	prev_shmem_request_hook = shmem_request_hook;
+-	shmem_request_hook = clientauth_shmem_request;
++		prev_shmem_request_hook = shmem_request_hook;
++		shmem_request_hook = clientauth_shmem_request;
++#endif
++	}
++
++#if (PG_VERSION_NUM >= 190000)
++	/* PG19+ uses ShmemCallbacks for postmaster init and EXEC_BACKEND attach */
++	RegisterShmemCallbacks(&clientauth_shmem_callbacks);
++#else
++	/* Install our shmem startup/attach hook */
++	prev_shmem_startup_hook = shmem_startup_hook;
++	shmem_startup_hook = clientauth_shmem_startup;
+ #endif
+ 
+-	/* Install our client authentication hook */
++	/*
++	 * Install our client authentication hook unconditionally during preload
++	 * so SIGHUP transitions (e.g. on -> off -> on, or off -> on/require
++	 * pending restart) are handled consistently under EXEC_BACKEND. When
++	 * disabled, clientauth_hook immediately returns after chaining.
++	 */
+ 	prev_clientauth_hook = ClientAuthentication_hook;
+ 	ClientAuthentication_hook = clientauth_hook;
+ 
+-	/* Install our shmem hooks */
+-	prev_shmem_startup_hook = shmem_startup_hook;
+-	shmem_startup_hook = clientauth_shmem_startup;
++	/* Do not register background workers if clientauth is disabled at startup */
++	if (enable_clientauth_feature == FEATURE_OFF)
++		return;
++
++	/* Static background workers must only be registered in the postmaster */
++	if (IsUnderPostmaster)
++		return;
+ 
++	memset(&worker, 0, sizeof(worker));
+ 	worker.bgw_flags = BGWORKER_SHMEM_ACCESS | BGWORKER_BACKEND_DATABASE_CONNECTION;
+ 	worker.bgw_start_time = BgWorkerStart_ConsistentState;
+ 	worker.bgw_restart_time = 1;
+ 	worker.bgw_notify_pid = 0;
+-	sprintf(worker.bgw_library_name, PG_TLE_EXTNAME);
+-	sprintf(worker.bgw_function_name, "clientauth_launcher_main");
++	strlcpy(worker.bgw_library_name, PG_TLE_EXTNAME, BGW_MAXLEN);
++	strlcpy(worker.bgw_function_name, "clientauth_launcher_main", BGW_MAXLEN);
+ 	snprintf(worker.bgw_type, BGW_MAXLEN, "%s", clientauth_worker_name);
+ 
+ 	for (int i = 0; i < clientauth_num_parallel_workers; i++)
+@@ -368,15 +483,63 @@ void
+ clientauth_launcher_main(Datum arg)
+ {
+ 	int			bgw_idx = DatumGetInt32(arg);
++	int			num_workers;
++	uint64		my_gen;
+ 
+ 	/* Establish signal handlers before unblocking signals */
+ 	pqsignal(SIGHUP, clientauth_sighup);
+ 	pqsignal(SIGTERM, die);
+ 	BackgroundWorkerUnblockSignals();
+ 
++	/* Attach to existing, postmaster-initialized shared memory */
++	clientauth_ensure_shmem_attached();
++
++	if (!clientauth_ss->configured_at_startup ||
++		bgw_idx < 0 || bgw_idx >= clientauth_ss->num_workers)
++		ereport(FATAL,
++				(errmsg("\"%s.clientauth\" background worker %d started with invalid shared configuration (configured=%d, num_workers=%d)",
++						PG_TLE_NSPNAME, bgw_idx,
++						clientauth_ss->configured_at_startup ? 1 : 0,
++						clientauth_ss->num_workers)));
++
++	num_workers = clientauth_ss->num_workers;
++
++	/*
++	 * Register our teardown hook and record STARTING state under a new
++	 * generation before connecting to the database. Readiness is NOT
++	 * published until database initialization succeeds.
++	 */
++	LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
++	my_gen = ++clientauth_ss->workers[bgw_idx].generation;
++	clientauth_ss->workers[bgw_idx].state = CLIENTAUTH_WORKER_STARTING;
++	clientauth_ss->workers[bgw_idx].pid = MyProcPid;
++	clientauth_ss->workers[bgw_idx].active_request_idx = -1;
++	clientauth_worker_idx = bgw_idx;
++	clientauth_worker_generation = my_gen;
++	LWLockRelease(clientauth_ss->lock);
++
++	before_shmem_exit(clientauth_worker_on_exit, (Datum) 0);
++
+ 	/* Initialize connection to the database */
+ 	BackgroundWorkerInitializeConnection(clientauth_database_name, NULL, 0);
+ 
++	/* Apply any SIGHUP received during startup before publishing readiness */
++	if (clientauth_reload_config)
++	{
++		clientauth_reload_config = 0;
++		ProcessConfigFile(PGC_SIGHUP);
++	}
++
++	/* Publish live READY state now that shmem and DB connection succeeded */
++	LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
++	if (clientauth_ss->workers[bgw_idx].generation == my_gen &&
++		clientauth_ss->workers[bgw_idx].pid == MyProcPid)
++	{
++		clientauth_ss->workers[bgw_idx].state = CLIENTAUTH_WORKER_READY;
++	}
++	LWLockRelease(clientauth_ss->lock);
++	ConditionVariableBroadcast(&clientauth_ss->workers[bgw_idx].ready_cv);
++
+ 	/* Main worker loop */
+ 	while (true)
+ 	{
+@@ -384,71 +547,83 @@ clientauth_launcher_main(Datum arg)
+ 		 * Arguments to ClientAuthentication_hook, copied from shared memory
+ 		 */
+ 		PortSubset	port;
+-		int			status;
++		int			status = 0;
+ 
+ 		/* Tracks which entry to process this loop. */
+-		int			idx;
++		int			idx = -1;
+ 
+ 		/*
+ 		 * Values returned by the user function, to be copied into shared
+ 		 * memory
+ 		 */
+ 		char		error_msg[CLIENT_AUTH_USER_ERROR_MAX_STRLEN];
+-		bool		error;
++		bool		error = false;
+ 
+ 		/* Used for error handling */
+ 		MemoryContext old_context;
+ 		ResourceOwner old_owner;
++		bool		client_aborted = false;
+ 
+ 		/*
+ 		 * Sleep until clientauth_hook signals that a connection is ready to
+-		 * process
++		 * process, handling SIGHUP promptly outside CV sleep.
+ 		 */
+-		ConditionVariablePrepareToSleep(clientauth_ss->requests[bgw_idx].bgw_process_cv_ptr);
+-		while (true)
++		for (;;)
+ 		{
+ 			bool		need_to_wake = false;
+ 
+-			LWLockAcquire(clientauth_ss->lock, LW_SHARED);
++			CHECK_FOR_INTERRUPTS();
++			if (clientauth_reload_config)
++			{
++				clientauth_reload_config = 0;
++				ProcessConfigFile(PGC_SIGHUP);
++			}
+ 
+-			/* Check if this worker's assigned entries need processing. */
+-			for (int i = bgw_idx; i < CLIENT_AUTH_MAX_PENDING_ENTRIES; i += clientauth_num_parallel_workers)
++			ConditionVariablePrepareToSleep(&clientauth_ss->bgw_process_cvs[bgw_idx]);
++			while (true)
+ 			{
+-				idx = i;
+-				if (!clientauth_ss->requests[idx].done_processing)
++				LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
++
++				/* Check if this worker's assigned entries need processing. */
++				for (int i = bgw_idx; i < CLIENT_AUTH_MAX_PENDING_ENTRIES; i += num_workers)
+ 				{
+-					need_to_wake = true;
+-					break;
++					if (!clientauth_ss->requests[i].done_processing &&
++						!clientauth_ss->requests[i].in_progress)
++					{
++						idx = i;
++						clientauth_ss->requests[idx].in_progress = true;
++						clientauth_ss->requests[idx].worker_generation = my_gen;
++						clientauth_ss->workers[bgw_idx].active_request_idx = idx;
++						memcpy(&port, &clientauth_ss->requests[idx].port_info, sizeof(port));
++						status = clientauth_ss->requests[idx].status;
++						need_to_wake = true;
++						break;
++					}
+ 				}
++
++				LWLockRelease(clientauth_ss->lock);
++				if (need_to_wake || clientauth_reload_config)
++					break;
++
++				ConditionVariableSleep(&clientauth_ss->bgw_process_cvs[bgw_idx],
++									   WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
+ 			}
++			ConditionVariableCancelSleep();
+ 
+-			LWLockRelease(clientauth_ss->lock);
+ 			if (need_to_wake)
+ 				break;
+-
+-			ConditionVariableSleep(clientauth_ss->requests[bgw_idx].bgw_process_cv_ptr, WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
+ 		}
+-		ConditionVariableCancelSleep();
+ 
+-		/* Check for signals that came in while asleep */
++		/* Check for signals that came in while waking */
+ 		CHECK_FOR_INTERRUPTS();
+ 
+-		/* In case of a SIGHUP, just reload the configuration. */
++		/* In case of a SIGHUP, reload configuration before running policy */
+ 		if (clientauth_reload_config)
+ 		{
+-			clientauth_reload_config = false;
++			clientauth_reload_config = 0;
+ 			ProcessConfigFile(PGC_SIGHUP);
+ 		}
+ 
+-		/*
+-		 * Copy the entry to local memory and then release the lock to unblock
+-		 * other workers/clients.
+-		 */
+-		LWLockAcquire(clientauth_ss->lock, LW_SHARED);
+-		memcpy(&port, &clientauth_ss->requests[idx].port_info, sizeof(port));
+-		status = clientauth_ss->requests[idx].status;
+-		LWLockRelease(clientauth_ss->lock);
+-
+ 		/* Start a transaction in which we can run queries */
+ 		SetCurrentStatementStartTimestamp();
+ 		StartTransactionCommand();
+@@ -501,14 +676,42 @@ clientauth_launcher_main(Datum arg)
+ 
+ 		/*
+ 		 * Copy execution results back to shared memory and signal
+-		 * clientauth_hook
++		 * clientauth_hook. If the client already aborted and released slot
++		 * ownership, erase request data here so the next client sees a clean
++		 * entry.
+ 		 */
+ 		LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
+-		clientauth_ss->requests[idx].error = error;
+-		snprintf(clientauth_ss->requests[idx].error_msg, CLIENT_AUTH_USER_ERROR_MAX_STRLEN, "%s", error_msg);
+-		clientauth_ss->requests[idx].done_processing = true;
++		if (clientauth_ss->requests[idx].in_progress &&
++			!clientauth_ss->requests[idx].done_processing &&
++			clientauth_ss->requests[idx].worker_generation == my_gen)
++		{
++			client_aborted = clientauth_ss->requests[idx].available_entry;
++			if (client_aborted)
++			{
++				memset(&clientauth_ss->requests[idx].port_info, 0, sizeof(PortSubset));
++				clientauth_ss->requests[idx].status = 0;
++				memset(clientauth_ss->requests[idx].error_msg, 0,
++					   sizeof(char) * CLIENT_AUTH_USER_ERROR_MAX_STRLEN);
++				clientauth_ss->requests[idx].error = false;
++				clientauth_ss->requests[idx].pid = 0;
++			}
++			else
++			{
++				clientauth_ss->requests[idx].error = error;
++				snprintf(clientauth_ss->requests[idx].error_msg,
++						 CLIENT_AUTH_USER_ERROR_MAX_STRLEN, "%s", error_msg);
++			}
++			clientauth_ss->requests[idx].in_progress = false;
++			clientauth_ss->requests[idx].worker_generation = 0;
++			clientauth_ss->requests[idx].done_processing = true;
++		}
++		if (clientauth_ss->workers[bgw_idx].generation == my_gen &&
++			clientauth_ss->workers[bgw_idx].active_request_idx == idx)
++			clientauth_ss->workers[bgw_idx].active_request_idx = -1;
+ 		LWLockRelease(clientauth_ss->lock);
+-		ConditionVariableSignal(&clientauth_ss->requests[idx].client_cv);
++
++		if (!client_aborted)
++			ConditionVariableSignal(&clientauth_ss->requests[idx].client_cv);
+ 
+ 		/*
+ 		 * Just in case the client backend has terminated uncleanly, also
+@@ -637,9 +840,15 @@ clientauth_hook(Port *port, int status)
+ 	 * its PID. This should be roughly sequential in the case of a connection
+ 	 * storm.
+ 	 */
+-	int			idx = MyProc->pid % CLIENT_AUTH_MAX_PENDING_ENTRIES;
++	int			idx = (int) ((uint32) MyProc->pid % CLIENT_AUTH_MAX_PENDING_ENTRIES);
++	int			bgw_idx;
+ 	char		error_msg[CLIENT_AUTH_USER_ERROR_MAX_STRLEN];
+-	bool		error;
++	bool		error = false;
++	TimestampTz wait_start;
++	uint64		last_signaled_gen = 0;
++	ClientAuthRequestCleanupCtx cleanup_ctx;
++
++	error_msg[0] = '\0';
+ 
+ 	if (prev_clientauth_hook)
+ 		prev_clientauth_hook(port, status);
+@@ -654,13 +863,85 @@ clientauth_hook(Port *port, int status)
+ 	if (check_string_in_guc_list(port->database_name, clientauth_databases_to_skip, "pgtle.clientauth_databases_to_skip"))
+ 		return;
+ 
++	/* Attach and validate existing, postmaster-initialized shared memory */
++	clientauth_ensure_shmem_attached();
++
+ 	/*
+-	 * If the queue entry is not available, wait until another client using it
+-	 * has signalled that they are done
++	 * Upstream contract (docs/04_hooks.md): enabling clientauth from 'off'
++	 * requires a server restart because static background workers are
++	 * registered only at postmaster startup. Expose pending restart
++	 * explicitly; for 'require' mode, fail closed so policy is never weakened.
+ 	 */
++	if (!clientauth_ss->configured_at_startup)
++	{
++		if (enable_clientauth_feature == FEATURE_REQUIRE)
++			ereport(ERROR,
++					(errcode(ERRCODE_CONNECTION_EXCEPTION),
++					 errmsg("\"%s.clientauth\" is set to require, but clientauth background workers were not started at postmaster startup",
++							PG_TLE_NSPNAME),
++					 errhint("Restart PostgreSQL to start clientauth background workers.")));
++
++		ereport(LOG,
++				(errmsg("\"%s.clientauth\" is pending server restart; pgtle.enable_clientauth was off at postmaster startup",
++						PG_TLE_NSPNAME),
++				 errhint("Restart PostgreSQL to start clientauth background workers and activate clientauth.")));
++		return;
++	}
++
++	bgw_idx = idx % clientauth_ss->num_workers;
++
++	/*
++	 * Wait (bounded) until the assigned background worker has published
++	 * synchronized READY state and its process is confirmed alive.
++	 */
++	wait_start = GetCurrentTimestamp();
++	ConditionVariablePrepareToSleep(&clientauth_ss->workers[bgw_idx].ready_cv);
++	while (true)
++	{
++		bool		worker_ready;
++
++		CHECK_FOR_INTERRUPTS();
++		if (!PostmasterIsAlive())
++		{
++			ConditionVariableCancelSleep();
++			ereport(ERROR,
++					(errcode(ERRCODE_CONNECTION_EXCEPTION),
++					 errmsg("\"%s.clientauth\" cannot authenticate because postmaster is not alive",
++							PG_TLE_NSPNAME)));
++		}
++
++		LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
++		worker_ready = clientauth_worker_is_live_locked(bgw_idx);
++		LWLockRelease(clientauth_ss->lock);
++
++		if (worker_ready)
++			break;
++
++		if (TimestampDifferenceExceeds(wait_start, GetCurrentTimestamp(), CLIENTAUTH_READY_TIMEOUT_MS))
++		{
++			ConditionVariableCancelSleep();
++			ereport(ERROR,
++					(errcode(ERRCODE_CONNECTION_EXCEPTION),
++					 errmsg("\"%s.clientauth\" background worker %d is not ready",
++							PG_TLE_NSPNAME, bgw_idx),
++					 errhint("Check the PostgreSQL server log for clientauth worker startup or database connection errors.")));
++		}
++
++		ConditionVariableTimedSleep(&clientauth_ss->workers[bgw_idx].ready_cv,
++									CLIENTAUTH_WAIT_SLICE_MS,
++									WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
++	}
++	ConditionVariableCancelSleep();
++
++	/*
++	 * If the queue entry is not available, wait (bounded) until another
++	 * client using it has signalled that they are done.
++	 */
++	wait_start = GetCurrentTimestamp();
+ 	ConditionVariablePrepareToSleep(clientauth_ss->requests[idx].available_entry_cv_ptr);
+ 	while (true)
+ 	{
++		CHECK_FOR_INTERRUPTS();
+ 		LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
+ 
+ 		/*
+@@ -668,28 +949,68 @@ clientauth_hook(Port *port, int status)
+ 		 * doesn't then it must have terminated uncleanly and we can set
+ 		 * available_entry to true.
+ 		 */
+-		if (!BackendPidGetProc(clientauth_ss->requests[idx].pid))
++		if (clientauth_ss->requests[idx].pid != 0 &&
++			!BackendPidGetProc(clientauth_ss->requests[idx].pid))
++		{
+ 			clientauth_ss->requests[idx].available_entry = true;
++			clientauth_ss->requests[idx].pid = 0;
++		}
++
++		/*
++		 * If a previous worker crashed hard while owning this entry, clear
++		 * stale in_progress/done_processing so the slot is not stranded.
++		 */
++		if (!clientauth_ss->requests[idx].done_processing &&
++			clientauth_ss->requests[idx].in_progress)
++		{
++			if (!clientauth_worker_is_live_locked(bgw_idx) ||
++				clientauth_ss->workers[bgw_idx].generation != clientauth_ss->requests[idx].worker_generation)
++			{
++				memset(&clientauth_ss->requests[idx].port_info, 0, sizeof(PortSubset));
++				clientauth_ss->requests[idx].status = 0;
++				memset(clientauth_ss->requests[idx].error_msg, 0,
++					   sizeof(char) * CLIENT_AUTH_USER_ERROR_MAX_STRLEN);
++				clientauth_ss->requests[idx].error = false;
++				clientauth_ss->requests[idx].in_progress = false;
++				clientauth_ss->requests[idx].worker_generation = 0;
++				clientauth_ss->requests[idx].done_processing = true;
++			}
++		}
+ 
+ 		/*
+ 		 * In case the previous client terminated uncleanly, make sure the
+ 		 * background worker is finished with the previous entry before we
+ 		 * continue.
+ 		 */
+-		if (clientauth_ss->requests[idx].available_entry && clientauth_ss->requests[idx].done_processing)
++		if (clientauth_ss->requests[idx].available_entry &&
++			clientauth_ss->requests[idx].done_processing)
+ 			break;
+ 
+ 		LWLockRelease(clientauth_ss->lock);
+-		ConditionVariableSleep(clientauth_ss->requests[idx].available_entry_cv_ptr, WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
++
++		if (TimestampDifferenceExceeds(wait_start, GetCurrentTimestamp(), CLIENTAUTH_SLOT_TIMEOUT_MS))
++		{
++			ConditionVariableCancelSleep();
++			ereport(ERROR,
++					(errcode(ERRCODE_CONNECTION_EXCEPTION),
++					 errmsg("\"%s.clientauth\" timed out waiting for an available authentication slot",
++							PG_TLE_NSPNAME)));
++		}
++
++		ConditionVariableTimedSleep(clientauth_ss->requests[idx].available_entry_cv_ptr,
++									CLIENTAUTH_WAIT_SLICE_MS,
++									WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
+ 	}
+ 	ConditionVariableCancelSleep();
+ 
+ 	/*
+-	 * Signal BGW and copy the client auth data to shared memory. Once the
+-	 * backend releases clientauth_ss->lock, the BGW proceeds to process the
+-	 * request.
++	 * Submit request data while holding clientauth_ss->lock, then release the
++	 * lock and signal the assigned worker. Guard the slot lifetime with
++	 * PG_ENSURE_ERROR_CLEANUP so ERROR or FATAL cannot strand the entry.
+ 	 */
+-	ConditionVariableSignal(clientauth_ss->requests[idx].bgw_process_cv_ptr);
++	cleanup_ctx.idx = idx;
++	cleanup_ctx.owns_slot = false;
++
+ 	clientauth_ss->requests[idx].pid = MyProc->pid;
+ 
+ 	snprintf(clientauth_ss->requests[idx].port_info.remote_host,
+@@ -716,82 +1037,553 @@ clientauth_hook(Port *port, int status)
+ 	clientauth_ss->requests[idx].port_info.remote_hostname_resolv = port->remote_hostname_resolv;
+ 	clientauth_ss->requests[idx].port_info.remote_hostname_errcode = port->remote_hostname_errcode;
+ 	clientauth_ss->requests[idx].status = status;
++	clientauth_ss->requests[idx].error = false;
++	clientauth_ss->requests[idx].error_msg[0] = '\0';
+ 
+ 	clientauth_ss->requests[idx].available_entry = false;
+ 	clientauth_ss->requests[idx].done_processing = false;
++	clientauth_ss->requests[idx].in_progress = false;
++	clientauth_ss->requests[idx].worker_generation = 0;
++	last_signaled_gen = clientauth_ss->workers[bgw_idx].generation;
++	cleanup_ctx.owns_slot = true;
+ 	LWLockRelease(clientauth_ss->lock);
+ 
+-	ConditionVariablePrepareToSleep(&clientauth_ss->requests[idx].client_cv);
+-	while (true)
++	PG_ENSURE_ERROR_CLEANUP(clientauth_request_cleanup, PointerGetDatum(&cleanup_ctx));
+ 	{
+-		LWLockAcquire(clientauth_ss->lock, LW_SHARED);
+-		if (clientauth_ss->requests[idx].done_processing)
+-			break;
++		ConditionVariableSignal(clientauth_ss->requests[idx].bgw_process_cv_ptr);
++
++		wait_start = GetCurrentTimestamp();
++		ConditionVariablePrepareToSleep(&clientauth_ss->requests[idx].client_cv);
++		while (true)
++		{
++			bool		worker_live;
++			bool		need_resignal = false;
++			bool		worker_died_in_flight = false;
++
++			CHECK_FOR_INTERRUPTS();
++			if (!PostmasterIsAlive())
++			{
++				ConditionVariableCancelSleep();
++				ereport(ERROR,
++						(errcode(ERRCODE_CONNECTION_EXCEPTION),
++						 errmsg("\"%s.clientauth\" aborted because postmaster is not alive",
++								PG_TLE_NSPNAME)));
++			}
++
++			LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
++			if (clientauth_ss->requests[idx].done_processing)
++				break;
++
++			worker_live = clientauth_worker_is_live_locked(bgw_idx);
++			if (clientauth_ss->requests[idx].in_progress)
++			{
++				/*
++				 * If the worker that claimed this request is gone or replaced
++				 * by a new generation without completing it, fail immediately.
++				 */
++				if (!worker_live ||
++					clientauth_ss->workers[bgw_idx].generation != clientauth_ss->requests[idx].worker_generation)
++				{
++					clientauth_ss->requests[idx].in_progress = false;
++					clientauth_ss->requests[idx].worker_generation = 0;
++					clientauth_ss->requests[idx].done_processing = true;
++					worker_died_in_flight = true;
++				}
++			}
++			else if (worker_live &&
++					 clientauth_ss->workers[bgw_idx].generation != last_signaled_gen)
++			{
++				/* A restarted worker became ready; re-signal it to pick up our queued request */
++				last_signaled_gen = clientauth_ss->workers[bgw_idx].generation;
++				need_resignal = true;
++			}
++
++			LWLockRelease(clientauth_ss->lock);
+ 
++			if (worker_died_in_flight)
++			{
++				ConditionVariableCancelSleep();
++				ereport(ERROR,
++						(errcode(ERRCODE_CONNECTION_EXCEPTION),
++						 errmsg("\"%s.clientauth\" background worker %d terminated before completing authentication check",
++								PG_TLE_NSPNAME, bgw_idx)));
++			}
++
++			if (need_resignal)
++				ConditionVariableSignal(clientauth_ss->requests[idx].bgw_process_cv_ptr);
++
++			if (TimestampDifferenceExceeds(wait_start, GetCurrentTimestamp(), CLIENTAUTH_REQUEST_TIMEOUT_MS))
++			{
++				ConditionVariableCancelSleep();
++				ereport(ERROR,
++						(errcode(ERRCODE_CONNECTION_EXCEPTION),
++						 errmsg("\"%s.clientauth\" timed out waiting for background worker %d",
++								PG_TLE_NSPNAME, bgw_idx)));
++			}
++
++			ConditionVariableTimedSleep(&clientauth_ss->requests[idx].client_cv,
++										CLIENTAUTH_WAIT_SLICE_MS,
++										WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
++		}
++		ConditionVariableCancelSleep();
++
++		/* Copy results of BGW processing from shared memory */
++		snprintf(error_msg, CLIENT_AUTH_USER_ERROR_MAX_STRLEN, "%s", clientauth_ss->requests[idx].error_msg);
++		error = clientauth_ss->requests[idx].error;
++
++		/* Erase data about this request from shared memory now that we're done */
++		memset(&clientauth_ss->requests[idx].port_info, 0, sizeof(PortSubset));
++		clientauth_ss->requests[idx].status = 0;
++		memset(clientauth_ss->requests[idx].error_msg, 0, sizeof(char) * CLIENT_AUTH_USER_ERROR_MAX_STRLEN);
++		clientauth_ss->requests[idx].error = false;
++		clientauth_ss->requests[idx].pid = 0;
++		clientauth_ss->requests[idx].in_progress = false;
++		clientauth_ss->requests[idx].worker_generation = 0;
++
++		clientauth_ss->requests[idx].available_entry = true;
++		cleanup_ctx.owns_slot = false;
+ 		LWLockRelease(clientauth_ss->lock);
+-		ConditionVariableSleep(&clientauth_ss->requests[idx].client_cv, WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
++		ConditionVariableSignal(clientauth_ss->requests[idx].available_entry_cv_ptr);
+ 	}
+-	ConditionVariableCancelSleep();
++	PG_END_ENSURE_ERROR_CLEANUP(clientauth_request_cleanup, PointerGetDatum(&cleanup_ctx));
+ 
+-	/* Copy results of BGW processing from shared memory */
+-	snprintf(error_msg, CLIENT_AUTH_USER_ERROR_MAX_STRLEN, "%s", clientauth_ss->requests[idx].error_msg);
+-	error = clientauth_ss->requests[idx].error;
++	if (error)
++		ereport(ERROR, errcode(ERRCODE_CONNECTION_EXCEPTION), errmsg("%s", error_msg));
++}
+ 
+-	/* Erase data about this request from shared memory now that we're done */
+-	memset(&clientauth_ss->requests[idx].port_info, 0, sizeof(PortSubset));
+-	clientauth_ss->requests[idx].status = 0;
+-	memset(clientauth_ss->requests[idx].error_msg, 0, sizeof(char) * CLIENT_AUTH_USER_ERROR_MAX_STRLEN);
+-	clientauth_ss->requests[idx].error = false;
++/*
++ * Check whether worker bgw_idx has published READY state and its process is
++ * still alive. Caller must hold clientauth_ss->lock in LW_EXCLUSIVE mode so
++ * stale READY state from a crashed worker can be transitioned to STOPPING.
++ */
++static bool
++clientauth_worker_is_live_locked(int bgw_idx)
++{
++	ClientAuthWorkerSlot *slot;
++
++	if (bgw_idx < 0 || bgw_idx >= clientauth_ss->num_workers)
++		return false;
++
++	slot = &clientauth_ss->workers[bgw_idx];
++	if (slot->state != CLIENTAUTH_WORKER_READY)
++		return false;
++
++	if (slot->pid == 0 || !BackendPidGetProc(slot->pid))
++	{
++		slot->state = CLIENTAUTH_WORKER_STOPPING;
++		slot->pid = 0;
++		slot->active_request_idx = -1;
++		return false;
++	}
++
++	return true;
++}
++
++/*
++ * Teardown callback registered via before_shmem_exit() in every clientauth
++ * background worker. Publishes STOPPING state, fails any request owned by this
++ * worker generation, and wakes waiting clients so none are stranded.
++ */
++static void
++clientauth_worker_on_exit(int code, Datum arg)
++{
++	int			bgw_idx = clientauth_worker_idx;
++	uint64		my_gen = clientauth_worker_generation;
++	int			num_workers;
++	int			owned_idx = -1;
++	bool		signal_client[CLIENT_AUTH_MAX_PENDING_ENTRIES];
++	bool		was_owner = false;
++
++	clientauth_worker_idx = -1;
++	clientauth_worker_generation = 0;
++
++	if (!clientauth_validate_shmem_state(clientauth_ss))
++		return;
++
++	num_workers = clientauth_ss->num_workers;
++	if (bgw_idx < 0 || bgw_idx >= num_workers)
++		return;
++
++	memset(signal_client, 0, sizeof(signal_client));
++
++	if (LWLockHeldByMe(clientauth_ss->lock))
++		LWLockRelease(clientauth_ss->lock);
++
++	LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
++
++	if (clientauth_ss->workers[bgw_idx].generation == my_gen &&
++		clientauth_ss->workers[bgw_idx].pid == MyProcPid)
++	{
++		was_owner = true;
++		clientauth_ss->workers[bgw_idx].state = CLIENTAUTH_WORKER_STOPPING;
++		clientauth_ss->workers[bgw_idx].pid = 0;
++		owned_idx = clientauth_ss->workers[bgw_idx].active_request_idx;
++		clientauth_ss->workers[bgw_idx].active_request_idx = -1;
++
++		if (owned_idx >= 0 && owned_idx < CLIENT_AUTH_MAX_PENDING_ENTRIES)
++		{
++			ClientAuthStatusEntry *req = &clientauth_ss->requests[owned_idx];
++
++			if (req->in_progress && !req->done_processing &&
++				req->worker_generation == my_gen)
++			{
++				if (req->available_entry)
++				{
++					memset(&req->port_info, 0, sizeof(PortSubset));
++					req->status = 0;
++					memset(req->error_msg, 0, sizeof(char) * CLIENT_AUTH_USER_ERROR_MAX_STRLEN);
++					req->error = false;
++					req->pid = 0;
++				}
++				else
++				{
++					req->error = true;
++					snprintf(req->error_msg, CLIENT_AUTH_USER_ERROR_MAX_STRLEN,
++							 "\"%s.clientauth\" background worker %d terminated before completing authentication check",
++							 PG_TLE_NSPNAME, bgw_idx);
++					signal_client[owned_idx] = true;
++				}
++				req->in_progress = false;
++				req->worker_generation = 0;
++				req->done_processing = true;
++			}
++		}
++
++		/* Wake any queued clients assigned to this worker so they re-check liveness */
++		for (int i = bgw_idx; i < CLIENT_AUTH_MAX_PENDING_ENTRIES; i += num_workers)
++		{
++			if (!clientauth_ss->requests[i].done_processing)
++				signal_client[i] = true;
++		}
++	}
+ 
+-	clientauth_ss->requests[idx].available_entry = true;
+ 	LWLockRelease(clientauth_ss->lock);
+-	ConditionVariableSignal(clientauth_ss->requests[idx].available_entry_cv_ptr);
+ 
+-	if (error)
+-		ereport(ERROR, errcode(ERRCODE_CONNECTION_EXCEPTION), errmsg("%s", error_msg));
++	if (was_owner)
++	{
++		ConditionVariableBroadcast(&clientauth_ss->workers[bgw_idx].ready_cv);
++		for (int i = bgw_idx; i < CLIENT_AUTH_MAX_PENDING_ENTRIES; i += num_workers)
++		{
++			if (signal_client[i])
++				ConditionVariableSignal(&clientauth_ss->requests[i].client_cv);
++		}
++		if (owned_idx >= 0 && owned_idx < CLIENT_AUTH_MAX_PENDING_ENTRIES)
++			ConditionVariableSignal(&clientauth_ss->available_entry_cvs[bgw_idx]);
++	}
+ }
+ 
++/*
++ * Error/exit cleanup callback for a client backend holding a clientauth queue
++ * slot. Releases slot ownership cleanly without racing an active worker.
++ */
+ static void
+-clientauth_shmem_startup(void)
++clientauth_request_cleanup(int code, Datum arg)
+ {
+-	bool		found;
++	ClientAuthRequestCleanupCtx *ctx = (ClientAuthRequestCleanupCtx *) DatumGetPointer(arg);
++	int			idx;
++	ConditionVariable *avail_cv = NULL;
+ 
+-	if (prev_shmem_startup_hook)
+-		prev_shmem_startup_hook();
++	ConditionVariableCancelSleep();
+ 
+-	LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
+-	clientauth_ss = ShmemInitStruct(clientauth_shmem_name, clientauth_shared_memsize(), &found);
++	if (ctx == NULL || !ctx->owns_slot)
++		return;
++	ctx->owns_slot = false;
+ 
+-	if (!found)
++	if (!clientauth_validate_shmem_state(clientauth_ss))
++		return;
++
++	idx = ctx->idx;
++	if (idx < 0 || idx >= CLIENT_AUTH_MAX_PENDING_ENTRIES)
++		return;
++
++	if (LWLockHeldByMe(clientauth_ss->lock))
++		LWLockRelease(clientauth_ss->lock);
++
++	LWLockAcquire(clientauth_ss->lock, LW_EXCLUSIVE);
++
++	if (clientauth_ss->requests[idx].pid == MyProc->pid &&
++		!clientauth_ss->requests[idx].available_entry)
+ 	{
+-		/* Initialize clientauth_ss */
+-		clientauth_ss->lock = &(GetNamedLWLockTranche(clientauth_shmem_name))->lock;
++		avail_cv = clientauth_ss->requests[idx].available_entry_cv_ptr;
+ 
+-		/*
+-		 * Initialize the condition variables associated with each background
+-		 * worker
+-		 */
+-		for (int i = 0; i < clientauth_num_parallel_workers; i++)
++		if (clientauth_ss->requests[idx].done_processing ||
++			!clientauth_ss->requests[idx].in_progress)
+ 		{
+-			ConditionVariableInit(&clientauth_ss->bgw_process_cvs[i]);
+-			ConditionVariableInit(&clientauth_ss->available_entry_cvs[i]);
++			/* Worker finished or has not claimed it yet: cancel & clear safely */
++			memset(&clientauth_ss->requests[idx].port_info, 0, sizeof(PortSubset));
++			clientauth_ss->requests[idx].status = 0;
++			memset(clientauth_ss->requests[idx].error_msg, 0,
++				   sizeof(char) * CLIENT_AUTH_USER_ERROR_MAX_STRLEN);
++			clientauth_ss->requests[idx].error = false;
++			clientauth_ss->requests[idx].done_processing = true;
++			clientauth_ss->requests[idx].in_progress = false;
++			clientauth_ss->requests[idx].worker_generation = 0;
+ 		}
++		/*
++		 * If the worker is currently executing this request (in_progress &&
++		 * !done_processing), mark available_entry = true and pid = 0 so the
++		 * worker clears the entry on completion and no new client reuses it
++		 * until done_processing becomes true.
++		 */
++		clientauth_ss->requests[idx].pid = 0;
++		clientauth_ss->requests[idx].available_entry = true;
++	}
++
++	LWLockRelease(clientauth_ss->lock);
++
++	if (avail_cv != NULL)
++		ConditionVariableSignal(avail_cv);
++}
++
++static bool
++clientauth_validate_shmem_state(ClientAuthBgwShmemSharedState *ss)
++{
++	if (ss == NULL || !ShmemAddrIsValid(ss))
++		return false;
++
++	if (pg_atomic_read_u32(&ss->init_state) != CLIENTAUTH_SHMEM_READY)
++		return false;
++
++	pg_read_barrier();
++
++	if (ss->magic != CLIENTAUTH_SHMEM_MAGIC ||
++		ss->layout_version != CLIENTAUTH_SHMEM_LAYOUT_VERSION ||
++		ss->struct_size != sizeof(ClientAuthBgwShmemSharedState))
++		return false;
++
++	if (ss->lock == NULL || !ShmemAddrIsValid(ss->lock))
++		return false;
++
++	if (ss->num_workers < 0 || ss->num_workers > CLIENT_AUTH_MAX_PENDING_ENTRIES)
++		return false;
++
++	if (ss->configured_at_startup && ss->num_workers <= 0)
++		return false;
++
++	return true;
++}
++
++static void
++clientauth_init_shmem_state(void)
++{
++	Assert(!IsUnderPostmaster);
++	Assert(clientauth_ss != NULL);
++
++	memset(clientauth_ss, 0, sizeof(ClientAuthBgwShmemSharedState));
+ 
+-		/* Initialize each queue entry */
+-		for (int i = 0; i < CLIENT_AUTH_MAX_PENDING_ENTRIES; i++)
++	clientauth_ss->magic = CLIENTAUTH_SHMEM_MAGIC;
++	clientauth_ss->layout_version = CLIENTAUTH_SHMEM_LAYOUT_VERSION;
++	clientauth_ss->struct_size = sizeof(ClientAuthBgwShmemSharedState);
++	pg_atomic_init_u32(&clientauth_ss->init_state, CLIENTAUTH_SHMEM_UNINITIALIZED);
++
++	clientauth_ss->lock = &(GetNamedLWLockTranche(clientauth_shmem_name))->lock;
++	clientauth_ss->configured_at_startup = (enable_clientauth_feature != FEATURE_OFF);
++	clientauth_ss->num_workers = clientauth_ss->configured_at_startup ? clientauth_num_parallel_workers : 0;
++
++	/*
++	 * Initialize per-worker lifecycle slots and condition variables.
++	 */
++	for (int i = 0; i < CLIENT_AUTH_MAX_PENDING_ENTRIES; i++)
++		clientauth_ss->workers[i].active_request_idx = -1;
++
++	for (int i = 0; i < clientauth_ss->num_workers; i++)
++	{
++		clientauth_ss->workers[i].state = CLIENTAUTH_WORKER_NOT_STARTED;
++		clientauth_ss->workers[i].generation = 0;
++		clientauth_ss->workers[i].pid = 0;
++		clientauth_ss->workers[i].active_request_idx = -1;
++		ConditionVariableInit(&clientauth_ss->workers[i].ready_cv);
++		ConditionVariableInit(&clientauth_ss->bgw_process_cvs[i]);
++		ConditionVariableInit(&clientauth_ss->available_entry_cvs[i]);
++	}
++
++	/* Initialize each queue entry */
++	for (int i = 0; i < CLIENT_AUTH_MAX_PENDING_ENTRIES; i++)
++	{
++		ConditionVariableInit(&clientauth_ss->requests[i].client_cv);
++		if (clientauth_ss->num_workers > 0)
+ 		{
+-			int			bgw_idx = i % clientauth_num_parallel_workers;
++			int			bgw_idx = i % clientauth_ss->num_workers;
+ 
+-			ConditionVariableInit(&clientauth_ss->requests[i].client_cv);
+ 			clientauth_ss->requests[i].bgw_process_cv_ptr = &clientauth_ss->bgw_process_cvs[bgw_idx];
+ 			clientauth_ss->requests[i].available_entry_cv_ptr = &clientauth_ss->available_entry_cvs[bgw_idx];
+-
+-			clientauth_ss->requests[i].done_processing = true;
+-			clientauth_ss->requests[i].available_entry = true;
+ 		}
++		else
++		{
++			clientauth_ss->requests[i].bgw_process_cv_ptr = NULL;
++			clientauth_ss->requests[i].available_entry_cv_ptr = NULL;
++		}
++
++		clientauth_ss->requests[i].done_processing = true;
++		clientauth_ss->requests[i].available_entry = true;
++		clientauth_ss->requests[i].in_progress = false;
++		clientauth_ss->requests[i].worker_generation = 0;
++		clientauth_ss->requests[i].pid = 0;
+ 	}
+ 
+-	LWLockRelease(AddinShmemInitLock);
++	/* Publish initialized state only after all fields and sync objects are ready */
++	pg_write_barrier();
++	pg_atomic_write_u32(&clientauth_ss->init_state, CLIENTAUTH_SHMEM_READY);
++}
++
++#if (PG_VERSION_NUM >= 190000)
++
++static void
++clientauth_shmem_request_cb(void *arg)
++{
++	ShmemStructOpts opts;
++
++	memset(&opts, 0, sizeof(opts));
++	opts.name = clientauth_shmem_name;
++	opts.size = (ssize_t) clientauth_shared_memsize();
++	opts.ptr = (void **) &clientauth_ss;
++	ShmemRequestStructWithOpts(&opts);
++}
++
++static void
++clientauth_shmem_init_cb(void *arg)
++{
++	clientauth_init_shmem_state();
++}
++
++static void
++clientauth_shmem_attach_cb(void *arg)
++{
++	if (!clientauth_validate_shmem_state(clientauth_ss))
++	{
++		clientauth_ss = NULL;
++		ereport(ERROR,
++				(errcode(ERRCODE_CONNECTION_EXCEPTION),
++				 errmsg("\"%s.clientauth\" shared memory is not initialized or incompatible",
++						PG_TLE_NSPNAME),
++				 errhint("Ensure \"%s\" is loaded via shared_preload_libraries and restart the server cleanly.",
++						 PG_TLE_EXTNAME)));
++	}
++}
++
++#else
++
++/*
++ * Existing-region-only lookup in ShmemIndex for PG 15-18 EXEC_BACKEND children.
++ * Uses HASH_ATTACH + HASH_FIND under ShmemIndexLock (LW_SHARED) and never
++ * allocates or creates a missing ShmemIndex entry.
++ */
++static void *
++clientauth_find_existing_shmem(const char *name, Size expected_size)
++{
++	static HTAB *shmem_index_htab = NULL;
++	PGShmemHeader *seghdr;
++	ShmemIndexEnt *ent;
++	void	   *location = NULL;
++	Size		actual_size = 0;
++
++	if (UsedShmemSegAddr == NULL)
++		return NULL;
++
++	seghdr = (PGShmemHeader *) UsedShmemSegAddr;
++	if (seghdr->magic != PGShmemMagic ||
++		seghdr->index == NULL ||
++		!ShmemAddrIsValid(seghdr->index))
++		return NULL;
++
++	LWLockAcquire(ShmemIndexLock, LW_SHARED);
++
++	if (shmem_index_htab == NULL)
++	{
++		HASHCTL		info;
++		int			hash_flags;
++
++		memset(&info, 0, sizeof(info));
++		info.keysize = SHMEM_INDEX_KEYSIZE;
++		info.entrysize = sizeof(ShmemIndexEnt);
++		info.dsize = info.max_dsize = hash_select_dirsize(SHMEM_INDEX_SIZE);
++		info.alloc = ShmemAllocNoError;
++		info.hctl = (HASHHDR *) seghdr->index;
++
++		hash_flags = HASH_ELEM | HASH_STRINGS | HASH_SHARED_MEM |
++			HASH_ALLOC | HASH_DIRSIZE | HASH_ATTACH;
++
++		shmem_index_htab = hash_create("ShmemIndex",
++									   SHMEM_INDEX_SIZE,
++									   &info,
++									   hash_flags);
++	}
++
++	ent = (ShmemIndexEnt *) hash_search(shmem_index_htab, name, HASH_FIND, NULL);
++	if (ent != NULL)
++	{
++		location = ent->location;
++		actual_size = ent->size;
++	}
++
++	LWLockRelease(ShmemIndexLock);
++
++	if (location == NULL || actual_size != expected_size || !ShmemAddrIsValid(location))
++		return NULL;
++
++	return location;
++}
++
++static void
++clientauth_shmem_startup(void)
++{
++	bool		found;
++
++	if (prev_shmem_startup_hook)
++		prev_shmem_startup_hook();
++
++	if (!IsUnderPostmaster)
++	{
++		LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
++		clientauth_ss = ShmemInitStruct(clientauth_shmem_name,
++										clientauth_shared_memsize(),
++										&found);
++		if (!found)
++			clientauth_init_shmem_state();
++		LWLockRelease(AddinShmemInitLock);
++	}
++	else
++	{
++		ClientAuthBgwShmemSharedState *candidate;
++
++		candidate = (ClientAuthBgwShmemSharedState *)
++			clientauth_find_existing_shmem(clientauth_shmem_name,
++										   clientauth_shared_memsize());
++		if (clientauth_validate_shmem_state(candidate))
++			clientauth_ss = candidate;
++		else
++			clientauth_ss = NULL;
++	}
++}
++
++#endif
++
++static void
++clientauth_ensure_shmem_attached(void)
++{
++#if (PG_VERSION_NUM < 190000)
++	if (clientauth_ss == NULL && IsUnderPostmaster)
++	{
++		ClientAuthBgwShmemSharedState *candidate;
++
++		candidate = (ClientAuthBgwShmemSharedState *)
++			clientauth_find_existing_shmem(clientauth_shmem_name,
++										   clientauth_shared_memsize());
++		if (clientauth_validate_shmem_state(candidate))
++			clientauth_ss = candidate;
++	}
++#endif
++
++	if (!clientauth_validate_shmem_state(clientauth_ss))
++	{
++		clientauth_ss = NULL;
++		ereport(ERROR,
++				(errcode(ERRCODE_CONNECTION_EXCEPTION),
++				 errmsg("\"%s.clientauth\" shared memory is not initialized or incompatible",
++						PG_TLE_NSPNAME),
++				 errhint("Ensure \"%s\" is loaded via shared_preload_libraries and restart the server cleanly.",
++						 PG_TLE_EXTNAME)));
++	}
+ }
+ 
+ #if (PG_VERSION_NUM >= 150000)
+@@ -802,7 +1594,9 @@ clientauth_shmem_request(void)
+ 		prev_shmem_request_hook();
+ 
+ 	RequestNamedLWLockTranche(clientauth_shmem_name, 1);
++#if (PG_VERSION_NUM < 190000)
+ 	RequestAddinShmemSpace(clientauth_shared_memsize());
++#endif
+ }
+ #endif
+ 
+@@ -820,7 +1614,11 @@ clientauth_shared_memsize(void)
+ static void
+ clientauth_sighup(SIGNAL_ARGS)
+ {
+-	clientauth_reload_config = true;
++	int			save_errno = errno;
++
++	clientauth_reload_config = 1;
++	SetLatch(MyLatch);
++	errno = save_errno;
+ }
+ 
+ /*
+diff --git a/src/passcheck.c b/src/passcheck.c
+index 9364cce..ba7f532 100644
+--- a/src/passcheck.c
++++ b/src/passcheck.c
+@@ -38,6 +38,7 @@
+ 
+ /* These are necessary for background worker */
+ #include "miscadmin.h"
++#include "port/atomics.h"
+ #include "postmaster/bgworker.h"
+ #include "pgstat.h"
+ #if (PG_VERSION_NUM >= 130000)
+@@ -47,6 +48,8 @@
+ #include "storage/ipc.h"
+ #include "storage/latch.h"
+ #include "storage/lwlock.h"
++#include "storage/pg_shmem.h"
++#include "storage/pmsignal.h"
+ #include "storage/proc.h"
+ #include "storage/procarray.h"
+ #include "storage/shm_mq.h"
+@@ -56,14 +59,40 @@
+ #define PASSCHECK_DATA_MAX_STRLEN 256
+ #define PASSCHECK_ERROR_MSG_MAX_STRLEN 4096
+ 
++/* Shared memory layout validation and lifecycle constants */
++#define PASSCHECK_SHMEM_MAGIC			0x544C4550U /* "TLEP" */
++#define PASSCHECK_SHMEM_LAYOUT_VERSION	1U
++#define PASSCHECK_SHMEM_UNINITIALIZED	0U
++#define PASSCHECK_SHMEM_READY			1U
++
++/* Bounded wait limits (milliseconds) */
++#define PASSCHECK_WAIT_SLICE_MS			250L
++#define PASSCHECK_SLOT_TIMEOUT_MS		30000
++#define PASSCHECK_REQUEST_TIMEOUT_MS	60000
++
+ void		passcheck_init(void);
+ 
+ static check_password_hook_type next_check_password_hook = NULL;
+ static void passcheck_check_password_hook(const char *username, const char *shadow_pass, PasswordType password_type, Datum validuntil_time, bool validuntil_null);
+ PGDLLEXPORT void passcheck_worker_main(Datum arg);
+ 
++#if (PG_VERSION_NUM >= 190000)
++static void passcheck_shmem_request_cb(void *arg);
++static void passcheck_shmem_init_cb(void *arg);
++static void passcheck_shmem_attach_cb(void *arg);
++
++static const ShmemCallbacks passcheck_shmem_callbacks = {
++	.flags = 0,
++	.request_fn = passcheck_shmem_request_cb,
++	.init_fn = passcheck_shmem_init_cb,
++	.attach_fn = passcheck_shmem_attach_cb,
++	.opaque_arg = NULL
++};
++#else
+ static shmem_startup_hook_type prev_shmem_startup_hook = NULL;
+ static void passcheck_shmem_startup(void);
++static void *passcheck_find_existing_shmem(const char *name, Size expected_size);
++#endif
+ 
+ #if (PG_VERSION_NUM >= 150000)
+ static shmem_request_hook_type prev_shmem_request_hook = NULL;
+@@ -93,9 +122,28 @@ typedef struct PasswordCheckHookData
+ 	bool		validuntil_null;
+ }			PasswordCheckHookData;
+ 
++typedef enum PasscheckWorkerState
++{
++	PASSCHECK_WORKER_IDLE = 0,
++	PASSCHECK_WORKER_SPAWNED,
++	PASSCHECK_WORKER_READY,
++	PASSCHECK_WORKER_DONE,
++	PASSCHECK_WORKER_FAILED
++} PasscheckWorkerState;
++
+ /* Shared state used to communicate between client process and background worker. */
+ typedef struct PasscheckBgwShmemSharedState
+ {
++	/*
++	 * Layout validation and initialization publication header. Postmaster
++	 * populates the complete structure and synchronization objects before
++	 * publishing init_state = PASSCHECK_SHMEM_READY.
++	 */
++	uint32		magic;
++	uint32		layout_version;
++	Size		struct_size;
++	pg_atomic_uint32 init_state;
++
+ 	LWLock	   *lock;
+ 
+ 	ConditionVariable available_cv;
+@@ -103,6 +151,11 @@ typedef struct PasscheckBgwShmemSharedState
+ 	bool		available_entry;
+ 	bool		done_processing;
+ 
++	/* Synchronized dynamic worker generation and readiness tracking */
++	uint64		request_generation;
++	PasscheckWorkerState worker_state;
++	pid_t		worker_pid;
++
+ 	/* PID of backend that is currently running passcheck hook */
+ 	int			pid;
+ 
+@@ -112,33 +165,28 @@ typedef struct PasscheckBgwShmemSharedState
+ 	char		error_hint[PASSCHECK_ERROR_MSG_MAX_STRLEN];
+ }			PasscheckBgwShmemSharedState;
+ 
++typedef struct PasscheckRequestCleanupCtx
++{
++	uint64		generation;
++	BackgroundWorkerHandle *worker_handle;
++	bool		owns_slot;
++} PasscheckRequestCleanupCtx;
++
+ static PasscheckBgwShmemSharedState * passcheck_ss = NULL;
+ 
++/* Process-local request generation owned by passcheck_worker_main */
++static uint64 passcheck_worker_generation = 0;
++
++static void passcheck_init_shmem_state(void);
++static bool passcheck_validate_shmem_state(PasscheckBgwShmemSharedState *ss);
++static void passcheck_ensure_shmem_attached(void);
++static void passcheck_request_cleanup(int code, Datum arg);
++static void passcheck_worker_on_exit(int code, Datum arg);
+ static void passcheck_run_user_functions(PasswordCheckHookData * passcheck_data);
+ 
+ void
+ passcheck_init(void)
+ {
+-
+-	/* We always load password check hook to avoid restarts */
+-	next_check_password_hook = check_password_hook;
+-	check_password_hook = passcheck_check_password_hook;
+-
+-#if (PG_VERSION_NUM < 150000)
+-	RequestNamedLWLockTranche(passcheck_shmem_name, 1);
+-	RequestAddinShmemSpace(passcheck_shared_memsize());
+-#endif
+-
+-	/* PG15 requires shared memory space to be requested in shmem_request_hook */
+-#if (PG_VERSION_NUM >= 150000)
+-	prev_shmem_request_hook = shmem_request_hook;
+-	shmem_request_hook = passcheck_shmem_request;
+-#endif
+-
+-	/* Install our shmem hooks */
+-	prev_shmem_startup_hook = shmem_startup_hook;
+-	shmem_startup_hook = passcheck_shmem_startup;
+-
+ 	DefineCustomEnumVariable("pgtle.enable_password_check",
+ 							 "Sets the behavior for interacting with passcheck feature.",
+ 							 NULL,
+@@ -158,6 +206,36 @@ passcheck_init(void)
+ 							   PGC_SIGHUP,
+ 							   0,
+ 							   NULL, NULL, NULL);
++
++	if (!process_shared_preload_libraries_in_progress)
++		return;
++
++	/* We always load password check hook to avoid restarts */
++	next_check_password_hook = check_password_hook;
++	check_password_hook = passcheck_check_password_hook;
++
++	if (!IsUnderPostmaster)
++	{
++#if (PG_VERSION_NUM < 150000)
++		RequestNamedLWLockTranche(passcheck_shmem_name, 1);
++		RequestAddinShmemSpace(passcheck_shared_memsize());
++#endif
++
++		/* PG15+ requires LWLock/shmem requests in shmem_request_hook */
++#if (PG_VERSION_NUM >= 150000)
++		prev_shmem_request_hook = shmem_request_hook;
++		shmem_request_hook = passcheck_shmem_request;
++#endif
++	}
++
++#if (PG_VERSION_NUM >= 190000)
++	/* PG19+ uses ShmemCallbacks for postmaster init and EXEC_BACKEND attach */
++	RegisterShmemCallbacks(&passcheck_shmem_callbacks);
++#else
++	/* Install our shmem startup/attach hook */
++	prev_shmem_startup_hook = shmem_startup_hook;
++	shmem_startup_hook = passcheck_shmem_startup;
++#endif
+ }
+ 
+ static void
+@@ -165,12 +243,18 @@ passcheck_check_password_hook(const char *username, const char *shadow_pass, Pas
+ {
+ 	BackgroundWorker worker;
+ 	BackgroundWorkerHandle *worker_handle = NULL;
+-	bool		error;
++	bool		error = false;
+ 	char		error_msg[PASSCHECK_ERROR_MSG_MAX_STRLEN];
+ 	char		error_hint[PASSCHECK_ERROR_MSG_MAX_STRLEN];
++	TimestampTz wait_start;
++	uint64		my_gen;
++	PasscheckRequestCleanupCtx cleanup_ctx;
+ 
+ 	Oid			database_oid;
+ 
++	error_msg[0] = '\0';
++	error_hint[0] = '\0';
++
+ 	/* Call the next hook if it exists */
+ 	if (next_check_password_hook)
+ 		next_check_password_hook(username, shadow_pass, password_type, validuntil_time, validuntil_null);
+@@ -245,10 +329,25 @@ passcheck_check_password_hook(const char *username, const char *shadow_pass, Pas
+ 	 * once
+ 	 */
+ 
+-	/* 1. Sleep on available_cv until available_entry is true. */
++	/* Attach and validate existing, postmaster-initialized shared memory */
++	passcheck_ensure_shmem_attached();
++
++	/* Guarantee that the database exists before acquiring the shared slot */
++	database_oid = get_database_oid(passcheck_database_name, true);
++	if (database_oid == InvalidOid)
++	{
++		ereport(ERROR,
++				errcode(ERRCODE_DATA_EXCEPTION),
++				errmsg("The passcheck database \"%s\" does not exist", passcheck_database_name),
++				errhint("Check the value of pgtle.passcheck_db_name"));
++	}
++
++	/* 1. Sleep (bounded) on available_cv until available_entry is true. */
++	wait_start = GetCurrentTimestamp();
+ 	ConditionVariablePrepareToSleep(&passcheck_ss->available_cv);
+ 	while (true)
+ 	{
++		CHECK_FOR_INTERRUPTS();
+ 		LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
+ 
+ 		/*
+@@ -256,8 +355,28 @@ passcheck_check_password_hook(const char *username, const char *shadow_pass, Pas
+ 		 * doesn't then it must have terminated uncleanly and we can set
+ 		 * available_entry to true.
+ 		 */
+-		if (!BackendPidGetProc(passcheck_ss->pid))
++		if (passcheck_ss->pid != 0 && !BackendPidGetProc(passcheck_ss->pid))
++		{
+ 			passcheck_ss->available_entry = true;
++			passcheck_ss->pid = 0;
++		}
++
++		/*
++		 * If a previous dynamic worker died hard without marking
++		 * done_processing, recover the slot so new requests are not stranded.
++		 */
++		if (!passcheck_ss->done_processing &&
++			passcheck_ss->worker_pid != 0 &&
++			!BackendPidGetProc(passcheck_ss->worker_pid))
++		{
++			memset(&passcheck_ss->data, 0, sizeof(PasswordCheckHookData));
++			passcheck_ss->error = false;
++			memset(passcheck_ss->error_msg, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
++			memset(passcheck_ss->error_hint, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
++			passcheck_ss->worker_pid = 0;
++			passcheck_ss->worker_state = PASSCHECK_WORKER_IDLE;
++			passcheck_ss->done_processing = true;
++		}
+ 
+ 		/*
+ 		 * In case the previous client terminated uncleanly, make sure the
+@@ -268,90 +387,154 @@ passcheck_check_password_hook(const char *username, const char *shadow_pass, Pas
+ 			break;
+ 
+ 		LWLockRelease(passcheck_ss->lock);
+-		ConditionVariableSleep(&passcheck_ss->available_cv, WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
+-	}
+-	ConditionVariableCancelSleep();
+-
+-	/* Guarantee that the database exists before spinning up the worker */
+-	database_oid = get_database_oid(passcheck_database_name, true);
+-	if (database_oid == InvalidOid)
+-	{
+-		ereport(ERROR,
+-				errcode(ERRCODE_DATA_EXCEPTION),
+-				errmsg("The passcheck database \"%s\" does not exist", passcheck_database_name),
+-				errhint("Check the value of pgtle.passcheck_db_name"));
+-	}
+ 
+-	/*
+-	 * 2. Spin up background worker.
+-	 */
+-	worker.bgw_flags = BGWORKER_SHMEM_ACCESS | BGWORKER_BACKEND_DATABASE_CONNECTION;
+-	worker.bgw_start_time = BgWorkerStart_ConsistentState;
+-	worker.bgw_restart_time = 1;
+-	worker.bgw_notify_pid = MyProcPid;
+-	sprintf(worker.bgw_library_name, PG_TLE_EXTNAME);
+-	sprintf(worker.bgw_function_name, "passcheck_worker_main");
+-	snprintf(worker.bgw_type, BGW_MAXLEN, "pg_tle_passcheck worker");
+-	snprintf(worker.bgw_name, BGW_MAXLEN, "pg_tle_passcheck worker");
++		if (TimestampDifferenceExceeds(wait_start, GetCurrentTimestamp(), PASSCHECK_SLOT_TIMEOUT_MS))
++		{
++			ConditionVariableCancelSleep();
++			ereport(ERROR,
++					(errmsg("\"%s.%s\" timed out waiting for an available password check slot",
++							PG_TLE_NSPNAME, password_check_feature)));
++		}
+ 
+-	RegisterDynamicBackgroundWorker(&worker, &worker_handle);
++		ConditionVariableTimedSleep(&passcheck_ss->available_cv,
++									PASSCHECK_WAIT_SLICE_MS,
++									WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
++	}
++	ConditionVariableCancelSleep();
+ 
+ 	/*
+-	 * The most likely reason that a worker fails to be created is that
+-	 * max_worker_processes has been reached. In that case, we have no control
+-	 * over when a worker slot will become available, so we just fail.
+-	 *
+-	 * Note that passcheck only creates one worker at a time.
++	 * Claim slot ownership and populate request data under a fresh generation
++	 * before releasing the lock and spawning the dynamic background worker.
+ 	 */
+-	if (!worker_handle)
+-		ereport(ERROR,
+-				errmsg("%s %s feature failed to spawn background worker", extension_name, password_check_feature),
+-				errhint("Consider increasing max_worker_processes or reducing other background workers."));
+-
+-	/* 3. Write data from password_check_hook to shared memory. */
++	my_gen = ++passcheck_ss->request_generation;
+ 	passcheck_ss->pid = MyProc->pid;
++	passcheck_ss->worker_state = PASSCHECK_WORKER_SPAWNED;
++	passcheck_ss->worker_pid = 0;
+ 	snprintf(passcheck_ss->data.username, PASSCHECK_DATA_MAX_STRLEN, "%s", username);
+ 	snprintf(passcheck_ss->data.shadow_pass, PASSCHECK_DATA_MAX_STRLEN, "%s", shadow_pass);
+ 	passcheck_ss->data.password_type = password_type;
+ 	passcheck_ss->data.validuntil_time = DatumGetTimestampTz(validuntil_time);
+ 	passcheck_ss->data.validuntil_null = validuntil_null;
++	passcheck_ss->error = false;
++	passcheck_ss->error_msg[0] = '\0';
++	passcheck_ss->error_hint[0] = '\0';
+ 
+ 	passcheck_ss->available_entry = false;
+ 	passcheck_ss->done_processing = false;
+ 	LWLockRelease(passcheck_ss->lock);
+ 
+-	ConditionVariablePrepareToSleep(&passcheck_ss->client_cv);
+-	while (true)
++	cleanup_ctx.generation = my_gen;
++	cleanup_ctx.worker_handle = NULL;
++	cleanup_ctx.owns_slot = true;
++
++	PG_ENSURE_ERROR_CLEANUP(passcheck_request_cleanup, PointerGetDatum(&cleanup_ctx));
+ 	{
+-		LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
+-		if (passcheck_ss->done_processing)
+-			break;
++		BgwHandleStatus bgw_status;
++		pid_t		bgw_pid = 0;
+ 
+-		LWLockRelease(passcheck_ss->lock);
+-		ConditionVariableSleep(&passcheck_ss->client_cv, WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
+-	}
+-	ConditionVariableCancelSleep();
++		/*
++		 * 2. Spin up one-shot dynamic background worker bound to my_gen.
++		 */
++		memset(&worker, 0, sizeof(worker));
++		worker.bgw_flags = BGWORKER_SHMEM_ACCESS | BGWORKER_BACKEND_DATABASE_CONNECTION;
++		worker.bgw_start_time = BgWorkerStart_ConsistentState;
++		worker.bgw_restart_time = BGW_NEVER_RESTART;
++		worker.bgw_notify_pid = MyProcPid;
++		worker.bgw_main_arg = Int64GetDatum((int64) my_gen);
++		strlcpy(worker.bgw_library_name, PG_TLE_EXTNAME, BGW_MAXLEN);
++		strlcpy(worker.bgw_function_name, "passcheck_worker_main", BGW_MAXLEN);
++		snprintf(worker.bgw_type, BGW_MAXLEN, "pg_tle_passcheck worker");
++		snprintf(worker.bgw_name, BGW_MAXLEN, "pg_tle_passcheck worker");
++
++		if (!RegisterDynamicBackgroundWorker(&worker, &worker_handle) ||
++			worker_handle == NULL)
++			ereport(ERROR,
++					errmsg("%s %s feature failed to spawn background worker", extension_name, password_check_feature),
++					errhint("Consider increasing max_worker_processes or reducing other background workers."));
+ 
+-	/*
+-	 * Background worker has done steps 4 and 5. Make sure it is terminated
+-	 * and unregistered.
+-	 */
+-	TerminateBackgroundWorker(worker_handle);
++		cleanup_ctx.worker_handle = worker_handle;
+ 
+-	/* 6. Copy results from shared memory and finish processing. */
+-	error = passcheck_ss->error;
+-	snprintf(error_msg, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", passcheck_ss->error_msg);
+-	snprintf(error_hint, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", passcheck_ss->error_hint);
++		/* Wait for worker startup; if already stopped, verify completion below */
++		bgw_status = WaitForBackgroundWorkerStartup(worker_handle, &bgw_pid);
++		if (bgw_status == BGWH_POSTMASTER_DIED)
++			ereport(ERROR,
++					(errmsg("%s %s background worker failed because postmaster died",
++							extension_name, password_check_feature)));
+ 
+-	/* Erase data about this request from shared memory now that we're done */
+-	memset(&passcheck_ss->data, 0, sizeof(PasswordCheckHookData));
+-	passcheck_ss->error = false;
+-	memset(passcheck_ss->error_msg, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
+-	memset(passcheck_ss->error_hint, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
++		wait_start = GetCurrentTimestamp();
++		ConditionVariablePrepareToSleep(&passcheck_ss->client_cv);
++		while (true)
++		{
++			CHECK_FOR_INTERRUPTS();
++			if (!PostmasterIsAlive())
++			{
++				ConditionVariableCancelSleep();
++				ereport(ERROR,
++						(errmsg("%s %s aborted because postmaster is not alive",
++								extension_name, password_check_feature)));
++			}
++
++			LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
++			if (passcheck_ss->done_processing)
++				break;
++
++			bgw_status = GetBackgroundWorkerPid(worker_handle, &bgw_pid);
++			if (bgw_status == BGWH_STOPPED || bgw_status == BGWH_POSTMASTER_DIED)
++			{
++				/* Re-check done_processing in case worker completed right before exit */
++				if (passcheck_ss->done_processing)
++					break;
++
++				LWLockRelease(passcheck_ss->lock);
++				ConditionVariableCancelSleep();
++				ereport(ERROR,
++						(errmsg("%s %s background worker terminated before completing password check",
++								extension_name, password_check_feature)));
++			}
++			LWLockRelease(passcheck_ss->lock);
++
++			if (TimestampDifferenceExceeds(wait_start, GetCurrentTimestamp(), PASSCHECK_REQUEST_TIMEOUT_MS))
++			{
++				ConditionVariableCancelSleep();
++				ereport(ERROR,
++						(errmsg("%s %s timed out waiting for background worker",
++								extension_name, password_check_feature)));
++			}
++
++			ConditionVariableTimedSleep(&passcheck_ss->client_cv,
++										PASSCHECK_WAIT_SLICE_MS,
++										WAIT_EVENT_MESSAGE_QUEUE_RECEIVE);
++		}
++		ConditionVariableCancelSleep();
++
++		/* 6. Copy results from shared memory and release the shared slot. */
++		error = passcheck_ss->error;
++		snprintf(error_msg, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", passcheck_ss->error_msg);
++		snprintf(error_hint, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", passcheck_ss->error_hint);
++
++		/* Erase data about this request from shared memory now that we're done */
++		memset(&passcheck_ss->data, 0, sizeof(PasswordCheckHookData));
++		passcheck_ss->error = false;
++		memset(passcheck_ss->error_msg, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
++		memset(passcheck_ss->error_hint, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
++		passcheck_ss->pid = 0;
++		passcheck_ss->worker_pid = 0;
++		passcheck_ss->worker_state = PASSCHECK_WORKER_IDLE;
+ 
+-	passcheck_ss->available_entry = true;
+-	LWLockRelease(passcheck_ss->lock);
+-	ConditionVariableSignal(&passcheck_ss->available_cv);
++		passcheck_ss->available_entry = true;
++		cleanup_ctx.owns_slot = false;
++		LWLockRelease(passcheck_ss->lock);
++		ConditionVariableSignal(&passcheck_ss->available_cv);
++
++		/*
++		 * Background worker has done steps 4 and 5. Make sure it is terminated
++		 * and its slot is reclaimed before returning.
++		 */
++		TerminateBackgroundWorker(worker_handle);
++		(void) WaitForBackgroundWorkerShutdown(worker_handle);
++		cleanup_ctx.worker_handle = NULL;
++	}
++	PG_END_ENSURE_ERROR_CLEANUP(passcheck_request_cleanup, PointerGetDatum(&cleanup_ctx));
+ 
+ 	if (error)
+ 	{
+@@ -367,11 +550,13 @@ passcheck_worker_main(Datum arg)
+ {
+ 	MemoryContext old_context;
+ 	ResourceOwner old_owner;
++	uint64		expected_gen = (uint64) DatumGetInt64(arg);
+ 
+ 	PasswordCheckHookData passcheck_hook_data;
+ 	bool		error = false;
+ 	char		error_msg[PASSCHECK_ERROR_MSG_MAX_STRLEN];
+ 	char		error_hint[PASSCHECK_ERROR_MSG_MAX_STRLEN];
++	bool		matched = false;
+ 
+ 	error_msg[0] = '\0';
+ 	error_hint[0] = '\0';
+@@ -379,17 +564,44 @@ passcheck_worker_main(Datum arg)
+ 	pqsignal(SIGTERM, die);
+ 	BackgroundWorkerUnblockSignals();
+ 
+-	/* Copy data from shared memory */
+-	LWLockAcquire(passcheck_ss->lock, LW_SHARED);
+-	memcpy(&passcheck_hook_data, &passcheck_ss->data, sizeof(PasswordCheckHookData));
++	/* Attach and validate existing, postmaster-initialized shared memory */
++	passcheck_ensure_shmem_attached();
++
++	/* Claim request ownership matching expected_gen and register exit cleanup */
++	LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
++	if (passcheck_ss->request_generation == expected_gen &&
++		!passcheck_ss->done_processing)
++	{
++		passcheck_ss->worker_pid = MyProcPid;
++		memcpy(&passcheck_hook_data, &passcheck_ss->data, sizeof(PasswordCheckHookData));
++		passcheck_worker_generation = expected_gen;
++		matched = true;
++	}
+ 	LWLockRelease(passcheck_ss->lock);
+ 
++	if (!matched)
++		return;
++
++	before_shmem_exit(passcheck_worker_on_exit, (Datum) 0);
++
+ 	/*
+ 	 * Initialize connection to the database. passcheck_check_password_hook
+ 	 * has already confirmed that the database exists.
+ 	 */
+ 	BackgroundWorkerInitializeConnection(passcheck_database_name, NULL, 0);
+ 
++	/* Publish worker READY only after shmem attach and DB connection succeeded */
++	LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
++	if (passcheck_ss->request_generation != expected_gen ||
++		passcheck_ss->done_processing)
++	{
++		passcheck_worker_generation = 0;
++		LWLockRelease(passcheck_ss->lock);
++		return;
++	}
++	passcheck_ss->worker_state = PASSCHECK_WORKER_READY;
++	LWLockRelease(passcheck_ss->lock);
++
+ 	/* Start a transaction in which we can run queries */
+ 	SetCurrentStatementStartTimestamp();
+ 	StartTransactionCommand();
+@@ -449,12 +661,24 @@ passcheck_worker_main(Datum arg)
+ 	PopActiveSnapshot();
+ 	CommitTransactionCommand();
+ 
+-	/* 5. Write result to shared memory */
++	/* 5. Write result to shared memory if request generation is still current */
+ 	LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
+-	snprintf(passcheck_ss->error_msg, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", error_msg);
+-	snprintf(passcheck_ss->error_hint, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", error_hint);
+-	passcheck_ss->error = error;
+-	passcheck_ss->done_processing = true;
++	if (passcheck_ss->request_generation == expected_gen &&
++		!passcheck_ss->done_processing)
++	{
++		snprintf(passcheck_ss->error_msg, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", error_msg);
++		snprintf(passcheck_ss->error_hint, PASSCHECK_ERROR_MSG_MAX_STRLEN, "%s", error_hint);
++		passcheck_ss->error = error;
++		passcheck_ss->worker_state = PASSCHECK_WORKER_DONE;
++		passcheck_ss->done_processing = true;
++		passcheck_worker_generation = 0;
++		matched = true;
++	}
++	else
++	{
++		passcheck_worker_generation = 0;
++		matched = false;
++	}
+ 	LWLockRelease(passcheck_ss->lock);
+ 
+ 	/*
+@@ -462,8 +686,11 @@ passcheck_worker_main(Datum arg)
+ 	 * terminated uncleanly, also signal the next waiting client to check
+ 	 * whether the current client still exists.
+ 	 */
+-	ConditionVariableSignal(&passcheck_ss->available_cv);
+-	ConditionVariableSignal(&passcheck_ss->client_cv);
++	if (matched)
++	{
++		ConditionVariableSignal(&passcheck_ss->available_cv);
++		ConditionVariableSignal(&passcheck_ss->client_cv);
++	}
+ }
+ 
+ /*
+@@ -574,6 +801,251 @@ passcheck_run_user_functions(PasswordCheckHookData * passcheck_hook_data)
+ 	SPI_finish();
+ }
+ 
++/*
++ * Error/exit cleanup callback for a client backend holding the passcheck
++ * shared slot. Advances request_generation to invalidate any in-flight worker,
++ * scrubs password data from shared memory, and terminates the dynamic worker.
++ */
++static void
++passcheck_request_cleanup(int code, Datum arg)
++{
++	PasscheckRequestCleanupCtx *ctx = (PasscheckRequestCleanupCtx *) DatumGetPointer(arg);
++	BackgroundWorkerHandle *handle;
++	bool		released = false;
++
++	ConditionVariableCancelSleep();
++
++	if (ctx == NULL)
++		return;
++
++	handle = ctx->worker_handle;
++	ctx->worker_handle = NULL;
++	if (handle != NULL)
++		TerminateBackgroundWorker(handle);
++
++	if (!ctx->owns_slot)
++		return;
++	ctx->owns_slot = false;
++
++	if (!passcheck_validate_shmem_state(passcheck_ss))
++		return;
++
++	if (LWLockHeldByMe(passcheck_ss->lock))
++		LWLockRelease(passcheck_ss->lock);
++
++	LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
++	if (passcheck_ss->request_generation == ctx->generation &&
++		passcheck_ss->pid == MyProc->pid)
++	{
++		/* Invalidate this generation so a late worker cannot touch the slot */
++		passcheck_ss->request_generation++;
++		memset(&passcheck_ss->data, 0, sizeof(PasswordCheckHookData));
++		passcheck_ss->error = false;
++		memset(passcheck_ss->error_msg, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
++		memset(passcheck_ss->error_hint, 0, sizeof(char) * PASSCHECK_ERROR_MSG_MAX_STRLEN);
++		passcheck_ss->pid = 0;
++		passcheck_ss->worker_pid = 0;
++		passcheck_ss->worker_state = PASSCHECK_WORKER_IDLE;
++		passcheck_ss->done_processing = true;
++		passcheck_ss->available_entry = true;
++		released = true;
++	}
++	LWLockRelease(passcheck_ss->lock);
++
++	if (released)
++		ConditionVariableBroadcast(&passcheck_ss->available_cv);
++}
++
++/*
++ * Teardown callback registered via before_shmem_exit() in passcheck_worker_main.
++ * If the worker exits abnormally before writing a result for its generation,
++ * publishes an explicit failure and wakes the waiting client.
++ */
++static void
++passcheck_worker_on_exit(int code, Datum arg)
++{
++	uint64		my_gen = passcheck_worker_generation;
++	bool		signaled = false;
++
++	passcheck_worker_generation = 0;
++
++	if (my_gen == 0 || !passcheck_validate_shmem_state(passcheck_ss))
++		return;
++
++	if (LWLockHeldByMe(passcheck_ss->lock))
++		LWLockRelease(passcheck_ss->lock);
++
++	LWLockAcquire(passcheck_ss->lock, LW_EXCLUSIVE);
++	if (passcheck_ss->request_generation == my_gen &&
++		!passcheck_ss->done_processing)
++	{
++		snprintf(passcheck_ss->error_msg, PASSCHECK_ERROR_MSG_MAX_STRLEN,
++				 "%s %s background worker terminated before completing password check",
++				 extension_name, password_check_feature);
++		passcheck_ss->error_hint[0] = '\0';
++		passcheck_ss->error = true;
++		passcheck_ss->worker_state = PASSCHECK_WORKER_FAILED;
++		passcheck_ss->worker_pid = 0;
++		passcheck_ss->done_processing = true;
++		signaled = true;
++	}
++	LWLockRelease(passcheck_ss->lock);
++
++	if (signaled)
++	{
++		ConditionVariableSignal(&passcheck_ss->available_cv);
++		ConditionVariableSignal(&passcheck_ss->client_cv);
++	}
++}
++
++static bool
++passcheck_validate_shmem_state(PasscheckBgwShmemSharedState *ss)
++{
++	if (ss == NULL || !ShmemAddrIsValid(ss))
++		return false;
++
++	if (pg_atomic_read_u32(&ss->init_state) != PASSCHECK_SHMEM_READY)
++		return false;
++
++	pg_read_barrier();
++
++	if (ss->magic != PASSCHECK_SHMEM_MAGIC ||
++		ss->layout_version != PASSCHECK_SHMEM_LAYOUT_VERSION ||
++		ss->struct_size != sizeof(PasscheckBgwShmemSharedState))
++		return false;
++
++	if (ss->lock == NULL || !ShmemAddrIsValid(ss->lock))
++		return false;
++
++	return true;
++}
++
++static void
++passcheck_init_shmem_state(void)
++{
++	Assert(!IsUnderPostmaster);
++	Assert(passcheck_ss != NULL);
++
++	memset(passcheck_ss, 0, sizeof(PasscheckBgwShmemSharedState));
++
++	passcheck_ss->magic = PASSCHECK_SHMEM_MAGIC;
++	passcheck_ss->layout_version = PASSCHECK_SHMEM_LAYOUT_VERSION;
++	passcheck_ss->struct_size = sizeof(PasscheckBgwShmemSharedState);
++	pg_atomic_init_u32(&passcheck_ss->init_state, PASSCHECK_SHMEM_UNINITIALIZED);
++
++	passcheck_ss->lock = &(GetNamedLWLockTranche(passcheck_shmem_name))->lock;
++
++	ConditionVariableInit(&passcheck_ss->available_cv);
++	ConditionVariableInit(&passcheck_ss->client_cv);
++	passcheck_ss->available_entry = true;
++	passcheck_ss->done_processing = true;
++	passcheck_ss->request_generation = 0;
++	passcheck_ss->worker_state = PASSCHECK_WORKER_IDLE;
++	passcheck_ss->worker_pid = 0;
++	passcheck_ss->pid = 0;
++
++	/* Publish initialized state only after all fields and sync objects are ready */
++	pg_write_barrier();
++	pg_atomic_write_u32(&passcheck_ss->init_state, PASSCHECK_SHMEM_READY);
++}
++
++#if (PG_VERSION_NUM >= 190000)
++
++static void
++passcheck_shmem_request_cb(void *arg)
++{
++	ShmemStructOpts opts;
++
++	memset(&opts, 0, sizeof(opts));
++	opts.name = passcheck_shmem_name;
++	opts.size = (ssize_t) passcheck_shared_memsize();
++	opts.ptr = (void **) &passcheck_ss;
++	ShmemRequestStructWithOpts(&opts);
++}
++
++static void
++passcheck_shmem_init_cb(void *arg)
++{
++	passcheck_init_shmem_state();
++}
++
++static void
++passcheck_shmem_attach_cb(void *arg)
++{
++	if (!passcheck_validate_shmem_state(passcheck_ss))
++	{
++		passcheck_ss = NULL;
++		ereport(ERROR,
++				(errmsg("\"%s.passcheck\" shared memory is not initialized or incompatible",
++						PG_TLE_NSPNAME),
++				 errhint("Ensure \"%s\" is loaded via shared_preload_libraries and restart the server cleanly.",
++						 PG_TLE_EXTNAME)));
++	}
++}
++
++#else
++
++/*
++ * Existing-region-only lookup in ShmemIndex for PG 15-18 EXEC_BACKEND children.
++ * Uses HASH_ATTACH + HASH_FIND under ShmemIndexLock (LW_SHARED) and never
++ * allocates or creates a missing ShmemIndex entry.
++ */
++static void *
++passcheck_find_existing_shmem(const char *name, Size expected_size)
++{
++	static HTAB *shmem_index_htab = NULL;
++	PGShmemHeader *seghdr;
++	ShmemIndexEnt *ent;
++	void	   *location = NULL;
++	Size		actual_size = 0;
++
++	if (UsedShmemSegAddr == NULL)
++		return NULL;
++
++	seghdr = (PGShmemHeader *) UsedShmemSegAddr;
++	if (seghdr->magic != PGShmemMagic ||
++		seghdr->index == NULL ||
++		!ShmemAddrIsValid(seghdr->index))
++		return NULL;
++
++	LWLockAcquire(ShmemIndexLock, LW_SHARED);
++
++	if (shmem_index_htab == NULL)
++	{
++		HASHCTL		info;
++		int			hash_flags;
++
++		memset(&info, 0, sizeof(info));
++		info.keysize = SHMEM_INDEX_KEYSIZE;
++		info.entrysize = sizeof(ShmemIndexEnt);
++		info.dsize = info.max_dsize = hash_select_dirsize(SHMEM_INDEX_SIZE);
++		info.alloc = ShmemAllocNoError;
++		info.hctl = (HASHHDR *) seghdr->index;
++
++		hash_flags = HASH_ELEM | HASH_STRINGS | HASH_SHARED_MEM |
++			HASH_ALLOC | HASH_DIRSIZE | HASH_ATTACH;
++
++		shmem_index_htab = hash_create("ShmemIndex",
++									   SHMEM_INDEX_SIZE,
++									   &info,
++									   hash_flags);
++	}
++
++	ent = (ShmemIndexEnt *) hash_search(shmem_index_htab, name, HASH_FIND, NULL);
++	if (ent != NULL)
++	{
++		location = ent->location;
++		actual_size = ent->size;
++	}
++
++	LWLockRelease(ShmemIndexLock);
++
++	if (location == NULL || actual_size != expected_size || !ShmemAddrIsValid(location))
++		return NULL;
++
++	return location;
++}
++
+ static void
+ passcheck_shmem_startup(void)
+ {
+@@ -582,21 +1054,57 @@ passcheck_shmem_startup(void)
+ 	if (prev_shmem_startup_hook)
+ 		prev_shmem_startup_hook();
+ 
+-	LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
+-	passcheck_ss = ShmemInitStruct(passcheck_shmem_name, passcheck_shared_memsize(), &found);
++	if (!IsUnderPostmaster)
++	{
++		LWLockAcquire(AddinShmemInitLock, LW_EXCLUSIVE);
++		passcheck_ss = ShmemInitStruct(passcheck_shmem_name,
++									   passcheck_shared_memsize(),
++									   &found);
++		if (!found)
++			passcheck_init_shmem_state();
++		LWLockRelease(AddinShmemInitLock);
++	}
++	else
++	{
++		PasscheckBgwShmemSharedState *candidate;
++
++		candidate = (PasscheckBgwShmemSharedState *)
++			passcheck_find_existing_shmem(passcheck_shmem_name,
++										  passcheck_shared_memsize());
++		if (passcheck_validate_shmem_state(candidate))
++			passcheck_ss = candidate;
++		else
++			passcheck_ss = NULL;
++	}
++}
++
++#endif
+ 
+-	if (!found)
++static void
++passcheck_ensure_shmem_attached(void)
++{
++#if (PG_VERSION_NUM < 190000)
++	if (passcheck_ss == NULL && IsUnderPostmaster)
+ 	{
+-		passcheck_ss->lock = &(GetNamedLWLockTranche(passcheck_shmem_name))->lock;
++		PasscheckBgwShmemSharedState *candidate;
+ 
+-		ConditionVariableInit(&passcheck_ss->available_cv);
+-		ConditionVariableInit(&passcheck_ss->client_cv);
+-		passcheck_ss->available_entry = true;
+-		passcheck_ss->done_processing = true;
+-		passcheck_ss->pid = 0;
++		candidate = (PasscheckBgwShmemSharedState *)
++			passcheck_find_existing_shmem(passcheck_shmem_name,
++										  passcheck_shared_memsize());
++		if (passcheck_validate_shmem_state(candidate))
++			passcheck_ss = candidate;
+ 	}
++#endif
+ 
+-	LWLockRelease(AddinShmemInitLock);
++	if (!passcheck_validate_shmem_state(passcheck_ss))
++	{
++		passcheck_ss = NULL;
++		ereport(ERROR,
++				(errmsg("\"%s.passcheck\" shared memory is not initialized or incompatible",
++						PG_TLE_NSPNAME),
++				 errhint("Ensure \"%s\" is loaded via shared_preload_libraries and restart the server cleanly.",
++						 PG_TLE_EXTNAME)));
++	}
+ }
+ 
+ #if (PG_VERSION_NUM >= 150000)
+@@ -607,7 +1115,9 @@ passcheck_shmem_request(void)
+ 		prev_shmem_request_hook();
+ 
+ 	RequestNamedLWLockTranche(passcheck_shmem_name, 1);
++#if (PG_VERSION_NUM < 190000)
+ 	RequestAddinShmemSpace(passcheck_shared_memsize());
++#endif
+ }
+ #endif
+ 
 diff --git a/src/tleextension.c b/src/tleextension.c
 index f21cf32..6fd44b5 100644
 --- a/src/tleextension.c
