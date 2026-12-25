@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fixed #592 seq11-19 provider and seq20-23 record build input preparation.
+"""Fixed #592 seq11-28 planned private build input preparation.
 Preflight is a planned fixed Git descriptor, never a retained-source archive
 or actual checkout. Each fixed slot must have its own genuine approval.
 No dispatch, formal operation, provider download, or consumer execution.
@@ -19,6 +19,18 @@ PINS={
   "licenseFiles":{"licenses/LICENSE":[11308,"ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e"],"licenses/NOTICE":[168,"7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84"]}}
 }
 CRON="pg_cron|16"; RECORD="pgfr_record|16"
+ROARING_SLOTS=("roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19")
+ROARING_ADAPTER=[7526,"8e874c16efe1e2d1bf8c5d656958d797cd7cd051224145444e85a56a8ebb817e"]
+ROARING_PATCH=[2388,"3911cb0edc59ed7b7fa04f235198da8113699d8cec7ba148bf33c2bcbb453923"]
+ROARING_SOURCES=("roaring_buffer_reader.c","roaringbitmap.c","roaring_group_by_source.c","roaring64_buffer_reader.c","roaringbitmap64.c","roaring64_group_by_source.c")
+ROARING_TRACKED=ROARING_SOURCES+("roaring.c","roaring.h")
+# Exactly the selected #584 Windows recipe, not the entire proposal-only #528.
+for sequence,slot in enumerate(ROARING_SLOTS,24):
+    PINS[slot]={"sequence":sequence,"extension":"roaringbitmap","repository":"ChenHuajun/pg_roaringbitmap","ref":"v1.3.0","version":"1.3.0",
+      "source_commit":"9183dc7eb8a15c06541f10ec8a9039c94b282167","manifest":[4227,"ad9fbf65f2a70e50b4b4837eff72d44518f1384289057fa58298993dcd14df07"],
+      "licenseFiles":{"licenses/LICENSE":[11357,"b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"],
+        "licenses/CROARING-5.2.2-LICENSE":[12609,"f8e1f16a3f22e001b44ae9b12625420b9a0c4dbb7ec0e9f83b6a3d38a9525411"],
+        "licenses/CROARING-ISADETECTION-BSD-NOTICE":[2317,"204bbed08ddeeecb362b4da36d3479a0167b7356a9d6024a24f9833affbe228a"]}}
 RECORD_SLOTS=(RECORD,"pgfr_record|15","pgfr_record|17","pgfr_record|18")
 for sequence,slot in enumerate(RECORD_SLOTS[1:],21):
     PINS[slot]={**PINS[RECORD],"sequence":sequence}
@@ -79,6 +91,7 @@ def route(slot):
     p=PINS[slot];major=int(slot.split("|")[1]);url,sdksha=PROVIDER_SDK_PINS[major]
     mode=("SAME_RUN_PINNED_CRON"+str(major)+"_SOURCE" if slot in CRON_SLOTS else
           "SAME_RUN_PINNED_PARTMAN"+str(major)+"_SOURCE" if slot in PARTMAN_SLOTS else
+          "SAME_RUN_PINNED_ROARING"+str(major)+"_SOURCE" if slot in ROARING_SLOTS else
           "SAME_RUN_PINNED_PGFR_RECORD"+str(major)+"_SOURCE_AND_CRON_PROVIDER")
     return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":mode,
             "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
@@ -103,6 +116,10 @@ def planned_reference(root,slot):
         adapter=local(ext/"adapter.ps1")
         need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==PARTMAN_ADAPTER,"EXACT_SELECTED_PARTMAN_ADAPTER_BYTES")
         ref["candidateAdapter"]=fact(adapter)
+    elif slot in ROARING_SLOTS:
+        adapter=local(ext/"adapter.ps1");patch=local(ext/"patches/win32-msvc-compat.patch")
+        need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==ROARING_ADAPTER and pair(patch)==ROARING_PATCH,"EXACT_SELECTED_ROARING_ADAPTER_PATCH_BYTES")
+        ref["candidateAdapter"]=fact(adapter);ref["candidatePatch"]=fact(patch)
     return ref
 def source_reference(root,obj,slot):
     need(obj==planned_reference(root,slot),"PLANNED_BRIDGE_SOURCE_REFERENCE_MISMATCH")
@@ -144,12 +161,16 @@ def acquire_source(root,work,prior,slot,git):
     # prior binary ZIP or retained-package README substitutes for source.
     required=({"README.md","Makefile.win","pg_cron.control","LICENSE"} if slot in CRON_SLOTS else
               {"README.md","LICENSE.txt","pg_partman.control","src/pg_partman_bgw.c"} if slot in PARTMAN_SLOTS else
+              set(ROARING_TRACKED)|{"README.md","LICENSE","roaringbitmap.control"} if slot in ROARING_SLOTS else
               {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"})
     need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
-    return up,{"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
+    observed={"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
       "actualTree":tree,"matchedSourceFiles":len(roster),"sourceRosterSha256":sha(canon(roster)),
       "plannedSourceReferenceSha256":sha(canon(prior)+b"\n"),"retainedSourceArchiveSha256":None,
       "actualGitCheckoutVerified":True,"actualUpstreamReadme":roster["README.md"],"formalBindingCount":0}
+    if slot in ROARING_SLOTS:
+        observed["roaringTrackedPreimages"]={name:roster[name] for name in ROARING_TRACKED}
+    return up,observed
 def bridge_comparator(root):
     # Reuse the exact already-reviewed #590 compare_final and locked provider
     # baseline. No new finality decision or package mutation.
@@ -182,6 +203,40 @@ def compare_partman(root,slot,inner):
         need(provider["actualInstallRosterSha256"]==generated["candidate_install_roster_sha256"] and
              provider["sameProviderInstallBytesOnly"]==(generated["comparison"]=="SAME_INSTALL_MEMBER_BYTES_ONLY"),"SAME_SLOT_INSTALL_COMPARISON_PARITY")
     return generated,provider
+def compare_roaring(root,slot,inner):
+    need(slot in ROARING_SLOTS,"EXACT_ROARING_GENERATION_SLOT")
+    c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)
+    return c.compare(inner,row)
+def roaring_build_observation(root,slot,upstream,source,inner,git):
+    # Called only after the exact selected adapter's actual BUILD_COMPARE exit
+    # and private unsigned ZIP/readback validation. Record observed postimages
+    # and required export-name roster; the selected adapter's successful
+    # dumpbin checks are not an independent PE export-table read or runtime.
+    need(slot in ROARING_SLOTS and source["actualGitCheckoutVerified"] is True and
+         source["actualCommit"]==PINS[slot]["source_commit"],"ACTUAL_ROARING_SOURCE_IDENTITY")
+    ref=planned_reference(root,slot);major=int(slot.split("|")[1])
+    pre=source["roaringTrackedPreimages"];need(set(pre)==set(ROARING_TRACKED),"ACTUAL_ROARING_PREIMAGE_ROSTER")
+    post={name:fact(local(upstream/name)) for name in ROARING_TRACKED}
+    changed={name for name in ROARING_TRACKED if post[name]!={"bytes":pre[name]["bytes"],"sha256":pre[name]["sha256"]}}
+    tracked={n.decode("utf-8") for n in git(upstream,"diff","--name-only","-z","--").split(b"\0") if n}
+    expected={"roaringbitmap.c"} if major==15 else {"roaringbitmap.c","roaringbitmap64.c"}
+    need(changed==tracked==expected,"ACTUAL_SELECTED_ROARING_SOURCE_POSTIMAGES")
+    # Mirrors the already selected adapter's PG_FUNCTION_INFO_V1 declaration
+    # count and name roster; no extra export equality gate or source rewrite.
+    names=set()
+    for name in ROARING_SOURCES:
+        raw=local(upstream/name).decode("utf-8-sig")
+        names.update(re.findall(r"\bPG_FUNCTION_INFO_V1\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)",raw))
+    need(len(names)==135,"ACTUAL_ROARING_REQUIRED_EXPORT_SOURCE_COUNT")
+    required=sorted({"Pg_magic_func","_PG_init"}|names|{"pg_finfo_"+n for n in names})
+    c,_=generation_comparator(root);actual=c.inspect_bytes(inner)
+    dll="lib/roaringbitmap.dll";need(dll in actual["install_members"],"ACTUAL_ROARING_DLL_MEMBER")
+    return {"status":"ACTUAL_SELECTED_ROARING_BUILD_OBSERVATION_NOT_RUNTIME","candidateAdapter":ref["candidateAdapter"],
+      "candidatePatch":ref["candidatePatch"],"actualTrackedPreimages":pre,"actualTrackedPostimages":post,
+      "actualChangedTrackedPaths":sorted(changed),"requiredExportCount":len(required),"requiredExportNamesSha256":sha(canon(required)),
+      "selectedAdapterExportCheck":"SUCCESSFUL_PINNED_ADAPTER_DUMPBIN_REQUIRED_NAMES_CHECK",
+      "actualExportTableIndependentlyRead":False,"actualDll":{"path":dll,"bytes":actual["install_members"][dll][0],"sha256":actual["install_members"][dll][1]},
+      "samePackageLoadedModuleWitness":False,"runtimeExecuted":False,"formalBindingCount":0}
 def provider_reference(root,outer,locator,frame_raw,approval_raw,true_sha,record_slot=RECORD):
     """Create a fixed record slot's same-major actual producer-input descriptor from an actual private
     archive, independent locator, raw original frame, and true approval.
