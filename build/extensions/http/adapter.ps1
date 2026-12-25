@@ -117,7 +117,7 @@ try {
     }
 
     $adapterPhase='MSVC_ENVIRONMENT'
-    [void](Initialize-MsvcEnvironment -RequiredTools @('cl.exe', 'link.exe', 'dumpbin.exe'))
+    $vs=Initialize-MsvcEnvironment -RequiredTools @('cl.exe', 'link.exe', 'dumpbin.exe')
 
     $adapterPhase='CMAKE_DISCOVERY'
     $cmakeCmd = Get-Command cmake -ErrorAction SilentlyContinue
@@ -305,6 +305,64 @@ try {
     $dllPath = Join-Path $BuildOutputDir 'http.dll'
 
     $adapterPhase='NATIVE_COMMAND_PREPARATION'
+    # Use the exact same imported developer environment, not a later
+    # PowerShell command-discovery result. The installed x64 trio is the
+    # successful #719 final-ten route, here bound to HTTP's own invocations.
+    $vsRoot=[string]$vs.Root
+    $vcRoot=[string]$env:VCToolsInstallDir
+    $vcVersion=([string]$env:VCToolsVersion -replace '[\\/]+$','')
+    if (-not [IO.Path]::IsPathFullyQualified($vsRoot) -or
+        -not [IO.Path]::IsPathFullyQualified($vcRoot) -or
+        $vcVersion -cnotmatch '^[0-9]+(\.[0-9]+){1,3}$') { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
+    $vc=([IO.Path]::GetFullPath($vcRoot) -replace '[\\/]+$','')
+    $prefix=([IO.Path]::GetFullPath((Join-Path $vsRoot 'VC\Tools\MSVC')) -replace '[\\/]+$','')+[IO.Path]::DirectorySeparatorChar
+    if (!$vc.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or
+        $vc.Substring($prefix.Length) -cne $vcVersion) { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
+    foreach ($n in @('VSCMD_ARG_TGT_ARCH','VSCMD_ARG_HOST_ARCH')) {
+        $arch=[Environment]::GetEnvironmentVariable($n)
+        if (-not [string]::IsNullOrWhiteSpace($arch) -and $arch -notin @('x64','amd64')) { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
+    }
+    $bin=Join-Path $vc 'bin\Hostx64\x64'
+    $cl=[IO.Path]::GetFullPath((Join-Path $bin 'cl.exe'))
+    $link=[IO.Path]::GetFullPath((Join-Path $bin 'link.exe'))
+    $dump=[IO.Path]::GetFullPath((Join-Path $bin 'dumpbin.exe'))
+    if (!(Test-Path -LiteralPath $cl -PathType Leaf)) { throw 'MSVC_X64_CL_NOT_FOUND' }
+    if (!(Test-Path -LiteralPath $link -PathType Leaf)) { throw 'MSVC_X64_LINK_NOT_FOUND' }
+    if (!(Test-Path -LiteralPath $dump -PathType Leaf)) { throw 'MSVC_X64_DUMPBIN_NOT_FOUND' }
+    if (($cl -notmatch '(?i)[\\/]Hostx64[\\/]x64[\\/]cl\.exe$') -or
+        ((Split-Path -Parent $cl) -ine (Split-Path -Parent $link)) -or
+        ((Split-Path -Parent $cl) -ine (Split-Path -Parent $dump))) { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
+    $script:httpObservationMember='NONE'; $script:httpObservationPathKind='OTHER'
+    # Track only the fixed member label and a bounded shape of the supplied
+    # reference. Do not resolve a different executable or publish a path.
+    function Get-HttpBuildFileFact([string]$Path,[string]$Member) {
+        $script:httpObservationMember=$Member
+        $script:httpObservationPathKind='OTHER'
+        if ([string]::IsNullOrWhiteSpace($Path)) { $script:httpObservationPathKind='EMPTY' }
+        elseif ($Path -match '[\x00-\x1f\x7f]') { $script:httpObservationPathKind='CONTROL_CHAR' }
+        elseif ($Path.StartsWith('"') -or $Path.EndsWith('"') -or $Path.StartsWith("'") -or $Path.EndsWith("'")) { $script:httpObservationPathKind='QUOTED' }
+        elseif ($Path -cne $Path.Trim()) { $script:httpObservationPathKind='EDGE_WHITESPACE' }
+        elseif ([IO.Path]::IsPathFullyQualified($Path)) { $script:httpObservationPathKind='FULL_PATH' }
+        elseif ($Path -match '^[A-Za-z0-9_.-]+$') {
+            $script:httpObservationPathKind='BARE_OTHER'
+            switch -Regex ($Path.ToLowerInvariant()) {
+                '^cl(?:\.exe)?$' { $script:httpObservationPathKind='BARE_CL' }
+                '^ninja(?:\.exe)?$' { $script:httpObservationPathKind='BARE_NINJA' }
+                '^nmake(?:\.exe)?$' { $script:httpObservationPathKind='BARE_NMAKE' }
+                '^cmake(?:\.exe)?$' { $script:httpObservationPathKind='BARE_CMAKE' }
+                '^link(?:\.exe)?$' { $script:httpObservationPathKind='BARE_LINK' }
+                '^dumpbin(?:\.exe)?$' { $script:httpObservationPathKind='BARE_DUMPBIN' }
+            }
+        } else { $script:httpObservationPathKind='RELATIVE' }
+        $item=Get-Item -LiteralPath $Path -ErrorAction Stop
+        if ($item.PSIsContainer) { throw 'HTTP_BUILD_FILE_REQUIRED' }
+        return @{ name=$item.Name; bytes=$item.Length; sha256=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+    }
+    $msvcBefore=[ordered]@{
+        'cl.exe'=(Get-HttpBuildFileFact -Path $cl -Member 'MSVC_CL')
+        'link.exe'=(Get-HttpBuildFileFact -Path $link -Member 'MSVC_LINK')
+        'dumpbin.exe'=(Get-HttpBuildFileFact -Path $dump -Member 'MSVC_DUMPBIN')
+    }
     $commands = [System.Collections.Generic.List[string]]::new()
     $commands.Add('@echo off')
     if ($pgMajor -ge 19) {
@@ -312,7 +370,7 @@ try {
     }
     $commands.Add('cd /d "' + $UpstreamDir + '"')
     $commands.Add('echo PGEXTWIN_HTTP_NATIVE_STAGE_V1 MSVC_COMPILE')
-    $commands.Add(('cl /nologo /O2 /MD /TC /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /DCURL_STATICLIB /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /I"{0}" /I"{1}" /I"{2}" /I"{3}" /I"{4}" /I"{5}" /c "{6}" /Fo"{7}"' -f
+    $commands.Add(('"{8}" /nologo /O2 /MD /TC /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /DCURL_STATICLIB /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /I"{0}" /I"{1}" /I"{2}" /I"{3}" /I"{4}" /I"{5}" /c "{6}" /Fo"{7}"' -f
         (Join-Path $PgRoot 'include\server\port\win32_msvc'),
         (Join-Path $PgRoot 'include\server\port\win32'),
         (Join-Path $PgRoot 'include\server'),
@@ -320,21 +378,23 @@ try {
         $curlIncludeDir,
         $UpstreamDir,
         $srcFile,
-        $objPath))
+        $objPath,
+        $cl))
     $commands.Add('if errorlevel 1 exit /b %errorlevel%')
     $commands.Add('echo PGEXTWIN_HTTP_NATIVE_STAGE_V1 MSVC_LINK')
-    $commands.Add(('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}" "{4}" ws2_32.lib advapi32.lib crypt32.lib normaliz.lib bcrypt.lib secur32.lib iphlpapi.lib user32.lib' -f
+    $commands.Add(('"{5}" /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}" "{4}" ws2_32.lib advapi32.lib crypt32.lib normaliz.lib bcrypt.lib secur32.lib iphlpapi.lib user32.lib' -f
         $dllPath,
         $defPath,
         $objPath,
         (Join-Path $PgRoot 'lib\postgres.lib'),
-        $curlLibPath))
+        $curlLibPath,
+        $link))
     $commands.Add('if errorlevel 1 exit /b %errorlevel%')
     $commands.Add('echo PGEXTWIN_HTTP_NATIVE_STAGE_V1 DLL_EXPORTS')
-    $commands.Add('dumpbin /nologo /exports "' + $dllPath + '"')
+    $commands.Add('"' + $dump + '" /nologo /exports "' + $dllPath + '"')
     $commands.Add('if errorlevel 1 exit /b %errorlevel%')
     $commands.Add('echo PGEXTWIN_HTTP_NATIVE_STAGE_V1 DLL_IMPORTS')
-    $commands.Add('dumpbin /nologo /dependents "' + $dllPath + '"')
+    $commands.Add('"' + $dump + '" /nologo /dependents "' + $dllPath + '"')
     $commands.Add('if errorlevel 1 exit /b %errorlevel%')
 
     $cmd = Join-Path $curlWorkDir "http-pg$PostgreSqlMajor-msvc-build.cmd"
@@ -372,48 +432,30 @@ try {
     # No raw compiler/cache text or absolute host paths leave this workspace.
     $adapterPhase='BUILD_OBSERVATION'
     $script:httpObservationMember='NONE'; $script:httpObservationPathKind='OTHER'
-    # Track only the fixed member label and a bounded shape of the supplied
-    # reference. Do not resolve a different executable or publish a path.
-    function Get-HttpBuildFileFact([string]$Path,[string]$Member) {
-        $script:httpObservationMember=$Member
-        $script:httpObservationPathKind='OTHER'
-        if ([string]::IsNullOrWhiteSpace($Path)) { $script:httpObservationPathKind='EMPTY' }
-        elseif ($Path -match '[\x00-\x1f\x7f]') { $script:httpObservationPathKind='CONTROL_CHAR' }
-        elseif ($Path.StartsWith('"') -or $Path.EndsWith('"') -or $Path.StartsWith("'") -or $Path.EndsWith("'")) { $script:httpObservationPathKind='QUOTED' }
-        elseif ($Path -cne $Path.Trim()) { $script:httpObservationPathKind='EDGE_WHITESPACE' }
-        elseif ([IO.Path]::IsPathFullyQualified($Path)) { $script:httpObservationPathKind='FULL_PATH' }
-        elseif ($Path -match '^[A-Za-z0-9_.-]+$') {
-            $script:httpObservationPathKind='BARE_OTHER'
-            switch -Regex ($Path.ToLowerInvariant()) {
-                '^cl(?:\.exe)?$' { $script:httpObservationPathKind='BARE_CL' }
-                '^ninja(?:\.exe)?$' { $script:httpObservationPathKind='BARE_NINJA' }
-                '^nmake(?:\.exe)?$' { $script:httpObservationPathKind='BARE_NMAKE' }
-                '^cmake(?:\.exe)?$' { $script:httpObservationPathKind='BARE_CMAKE' }
-                '^link(?:\.exe)?$' { $script:httpObservationPathKind='BARE_LINK' }
-                '^dumpbin(?:\.exe)?$' { $script:httpObservationPathKind='BARE_DUMPBIN' }
-            }
-        } else { $script:httpObservationPathKind='RELATIVE' }
-        $item=Get-Item -LiteralPath $Path -ErrorAction Stop
-        if ($item.PSIsContainer) { throw 'HTTP_BUILD_FILE_REQUIRED' }
-        return @{ name=$item.Name; bytes=$item.Length; sha256=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
-    }
     $cacheFacts=@{}
     foreach ($key in @('CMAKE_C_COMPILER','CMAKE_MAKE_PROGRAM')) {
         $hit=[regex]::Match($curlCache,('(?m)^'+$key+':(?:FILEPATH|STRING)=(.+?)\r?$'))
         if (-not $hit.Success) { throw 'HTTP_CMAKE_TOOL_OBSERVATION_REQUIRED' }
         $cacheFacts[$key]=Get-HttpBuildFileFact -Path ($hit.Groups[1].Value) -Member $key
     }
-    $tools=@{}
-    foreach ($key in @('cl.exe','link.exe','dumpbin.exe')) {
-        $member=switch -CaseSensitive ($key) { 'cl.exe' { 'MSVC_CL' } 'link.exe' { 'MSVC_LINK' } 'dumpbin.exe' { 'MSVC_DUMPBIN' } }
-        $script:httpObservationMember=$member; $script:httpObservationPathKind='OTHER'
-        $tools[$key]=Get-HttpBuildFileFact -Path ((Get-Command -Name $key -CommandType Application -ErrorAction Stop).Source) -Member $member
+    # Rehash the exact paths embedded in the native command script. Never
+    # replace a disappeared file with another discovery result.
+    $tools=[ordered]@{
+        'cl.exe'=(Get-HttpBuildFileFact -Path $cl -Member 'MSVC_CL')
+        'link.exe'=(Get-HttpBuildFileFact -Path $link -Member 'MSVC_LINK')
+        'dumpbin.exe'=(Get-HttpBuildFileFact -Path $dump -Member 'MSVC_DUMPBIN')
+    }
+    foreach ($key in $msvcBefore.Keys) {
+        if ($msvcBefore[$key].bytes -ne $tools[$key].bytes -or $msvcBefore[$key].sha256 -cne $tools[$key].sha256) {
+            throw 'Compiler toolchain changed during build'
+        }
     }
     $report=[ordered]@{
         schema='pgextwin.http-private-build-observation/v1'; extension='http'; pgMajor=$pgMajor;
         upstreamCommit=$actual; curlVersion=$curlVersion; curlArchiveSha256=$actualHash;
         curlCopyingSha256=$actualLicenseHash; cmakeGenerator=$cmakeGenerator;
         cmake=(Get-HttpBuildFileFact -Path ($cmakeCmd.Source) -Member 'CMAKE_EXE'); cmakeTools=$cacheFacts; msvcTools=$tools;
+        msvcToolBinding='SAME_IMPORTED_DEVELOPER_ENV_ABSOLUTE_TRIO'; msvcToolBytesUnchanged=$true;
         curlStaticLibrary=(Get-HttpBuildFileFact -Path $curlLibPath -Member 'CURL_STATIC_LIB'); httpDll=(Get-HttpBuildFileFact -Path $dllPath -Member 'HTTP_DLL');
         requiredExports=@($exports); schannelBuildProfileVerified=$true;
         runtimeExecuted=$false; formalBindingCount=0
@@ -446,6 +488,11 @@ finally {
         'HTTP_BUILD_FILE_REQUIRED' { $reason='HTTP_BUILD_FILE_REQUIRED' }
         'HTTP_CMAKE_TOOL_OBSERVATION_REQUIRED' { $reason='HTTP_CMAKE_TOOL_OBSERVATION_REQUIRED' }
         'HTTP_OWNED_CURL_WORK_CLEANUP_FAILED' { $reason='HTTP_OWNED_CURL_WORK_CLEANUP_FAILED' }
+        'MSVC same-toolset x64 compiler/linker discovery mismatch' { $reason='MSVC_X64_TOOLS' }
+        'MSVC_X64_CL_NOT_FOUND' { $reason='MSVC_X64_CL_NOT_FOUND' }
+        'MSVC_X64_LINK_NOT_FOUND' { $reason='MSVC_X64_LINK_NOT_FOUND' }
+        'MSVC_X64_DUMPBIN_NOT_FOUND' { $reason='MSVC_X64_DUMPBIN_NOT_FOUND' }
+        'Compiler toolchain changed during build' { $reason='MSVC_TOOLCHAIN_CHANGED' }
     }
     # Only fixed labels or one of the already declared fixed CMake option names.
     if ($adapterPhase -ceq 'CMAKE_PROFILE' -and $msg -cmatch '^curl build dependency profile expected (BUILD_STATIC_LIBS|CURL_USE_SCHANNEL|USE_WIN32_IDN|BUILD_SHARED_LIBS|CURL_USE_OPENSSL|CURL_USE_MBEDTLS|CURL_USE_WOLFSSL|CURL_USE_GNUTLS|CURL_USE_RUSTLS|CURL_USE_GSASL|CURL_USE_GSSAPI|ENABLE_ARES|USE_QUICHE|USE_LIBIDN2|CURL_USE_LIBPSL|CURL_USE_LIBSSH2|CURL_USE_LIBSSH|USE_NGHTTP2)=(ON|OFF)$') {
@@ -468,7 +515,7 @@ finally {
         $reason='NATIVE_NONZERO_EXIT'
     }
     $kind=$caught.Exception.GetType().Name
-    if ($adapterPhase -ceq 'BUILD_OBSERVATION' -and $kind -ceq 'ItemNotFoundException' -and
+    if ($adapterPhase -cin @('NATIVE_COMMAND_PREPARATION','BUILD_OBSERVATION') -and $kind -ceq 'ItemNotFoundException' -and
         $script:httpObservationMember -cin @('CMAKE_C_COMPILER','CMAKE_MAKE_PROGRAM','MSVC_CL','MSVC_LINK','MSVC_DUMPBIN','CMAKE_EXE','CURL_STATIC_LIB','HTTP_DLL') -and
         $script:httpObservationPathKind -cin @('EMPTY','CONTROL_CHAR','QUOTED','EDGE_WHITESPACE','FULL_PATH','BARE_CL','BARE_NINJA','BARE_NMAKE','BARE_CMAKE','BARE_LINK','BARE_DUMPBIN','BARE_OTHER','RELATIVE','OTHER')) {
         $reason='HTTP_MEMBER_PATH_NOT_FOUND_'+$script:httpObservationMember+'_'+$script:httpObservationPathKind
