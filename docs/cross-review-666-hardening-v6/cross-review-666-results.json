@@ -1,0 +1,245 @@
+{
+  "schema": "pgextwin.cross_review_666_hardening_v6.v1",
+  "executedAtUtc": "2026-12-25T14:06:12Z",
+  "targetPR": {
+    "number": 666,
+    "branch": "rehearsal/cross-review-665-hardening-v5",
+    "headRefOid": "93886b8d85816739f95eedb030886241de2defeb"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v5CorrectlyRejected": 4,
+    "v5FalseAcceptanceReproduced": 8,
+    "v6StrictlyRejected": 12,
+    "v6FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_deep_packet_text_and_zwsp_evasion": {
+      "tried": 2,
+      "v5Rejected": 0,
+      "v5FalseAcceptance": 2,
+      "v6Rejected": 2,
+      "v6Remaining": 0
+    },
+    "CAT-2_cross_review_hollow_deficiency_strings": {
+      "tried": 1,
+      "v5Rejected": 0,
+      "v5FalseAcceptance": 1,
+      "v6Rejected": 1,
+      "v6Remaining": 0
+    },
+    "CAT-3_pr631_category_breakdown_drift": {
+      "tried": 1,
+      "v5Rejected": 0,
+      "v5FalseAcceptance": 1,
+      "v6Rejected": 1,
+      "v6Remaining": 0
+    },
+    "CAT-4_coverage_expected_and_ref_pr_drift": {
+      "tried": 2,
+      "v5Rejected": 0,
+      "v5FalseAcceptance": 2,
+      "v6Rejected": 2,
+      "v6Remaining": 0
+    },
+    "CAT-5_source_ref_head_and_timestamp_tamper": {
+      "tried": 2,
+      "v5Rejected": 0,
+      "v5FalseAcceptance": 2,
+      "v6Rejected": 2,
+      "v6Remaining": 0
+    },
+    "CAT-6_round4_control_guards": {
+      "tried": 4,
+      "v5Rejected": 4,
+      "v5FalseAcceptance": 0,
+      "v6Rejected": 4,
+      "v6Remaining": 0
+    }
+  },
+  "v6SelfTest": {
+    "passed": true,
+    "passedCount": 56,
+    "totalCount": 56
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2",
+    "formalIntegrationAllowed": false,
+    "deficiencies": [],
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 14
+  },
+  "mutations": [
+    {
+      "id": "R5-M01",
+      "category": "CAT-1_deep_packet_text_and_zwsp_evasion",
+      "description": "Evade false-GO text guard via ZWSP in summary and inject 正式結合可 in option description",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary",
+        "pr652_packet:false_go_text_detected:options[0].description"
+      ]
+    },
+    {
+      "id": "R5-M02",
+      "category": "CAT-2_cross_review_hollow_deficiency_strings",
+      "description": "Replace v2Deficiencies with whitespace strings and forge v2Observed.overallVerdict to passing verdict",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr650_cross_review:mutation_not_strictly_rejected:M01_pr645_nonreg_false_and_selftest_0",
+        "pr657_cross_review:mutation_not_strictly_rejected:M01_matrix_closable_true"
+      ]
+    },
+    {
+      "id": "R5-M03",
+      "category": "CAT-3_pr631_category_breakdown_drift",
+      "description": "Corrupt pr631_summary nonBlockersByCategory and deduplicatedByCategory sums",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr631:nonBlockersByCategory_mismatch:got={'owner-decision': 99, 'data-missing': 3, 'implementation-missing': 2, 'live-check': 2},obs={'owner-decision': 2, 'data-missing': 3, 'implementation-missing': 2, 'live-check': 2}",
+        "pr631:deduplicatedByCategory_mismatch:got={'owner-decision': 0, 'data-missing': 5, 'implementation-missing': 3, 'live-check': 4}"
+      ]
+    },
+    {
+      "id": "R5-M04",
+      "category": "CAT-4_coverage_expected_and_ref_pr_drift",
+      "description": "Zero expectedCategoryCounts in pr657_summary and inject phantom PR 999999 in pr653_summary referencedPRs",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr653_summary:packetAudit_referencedPRs_pr_set_mismatch:got=[615, 630, 631, 646, 650, 999999],expected=[615, 630, 631, 646, 650]",
+        "pr657_summary:coverageAudit_expectedCategoryCounts_mismatch"
+      ]
+    },
+    {
+      "id": "R5-M05",
+      "category": "CAT-5_source_ref_head_and_timestamp_tamper",
+      "description": "Forge all-zero headRefOid and duplicate (pr, path) in pr652_packet sourceReferences",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr652_packet:sourceReference_invalid[0]"
+      ]
+    },
+    {
+      "id": "R5-M06",
+      "category": "CAT-5_source_ref_head_and_timestamp_tamper",
+      "description": "Corrupt generatedAtUtc and executedAtUtc timestamps in pr657 artifacts",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr657_summary:timestamp_invalid:generatedAtUtc=''",
+        "pr657_cross_review:timestamp_invalid:executedAtUtc='not-a-timestamp'"
+      ]
+    },
+    {
+      "id": "R5-M07",
+      "category": "CAT-1_deep_packet_text_and_zwsp_evasion",
+      "description": "Inject false-GO / already-approved assertions into postDecisionWorkOrder.action and criticalBoundaryNote",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.criticalBoundaryNote",
+        "pr652_packet:false_go_text_detected:postDecisionWorkOrder[0].action"
+      ]
+    },
+    {
+      "id": "R5-M08",
+      "category": "CAT-4_coverage_expected_and_ref_pr_drift",
+      "description": "Use bool/float values in pr650_cross_review realDataNonRegression expectedCategoryCounts",
+      "v5Rejected": false,
+      "v5FalseAcceptance": true,
+      "v5Deficiencies": [],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr650_cross_review_nonreg:coverageAudit_expectedCategoryCounts_mismatch"
+      ]
+    },
+    {
+      "id": "R5-M09",
+      "category": "CAT-6_round4_control_guards",
+      "description": "Control: whitespace option pros (R4-M01)",
+      "v5Rejected": true,
+      "v5FalseAcceptance": false,
+      "v5Deficiencies": [
+        "pr652_packet:option_pros_empty:A"
+      ],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr652_packet:option_pros_empty:A"
+      ]
+    },
+    {
+      "id": "R5-M10",
+      "category": "CAT-6_round4_control_guards",
+      "description": "Control: empty v2Deficiencies (R4-M04)",
+      "v5Rejected": true,
+      "v5FalseAcceptance": false,
+      "v5Deficiencies": [
+        "pr657_cross_review:mutation_not_strictly_rejected:M01_matrix_closable_true"
+      ],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr657_cross_review:mutation_not_strictly_rejected:M01_matrix_closable_true"
+      ]
+    },
+    {
+      "id": "R5-M11",
+      "category": "CAT-6_round4_control_guards",
+      "description": "Control: tamper mode (R4-M06)",
+      "v5Rejected": true,
+      "v5FalseAcceptance": false,
+      "v5Deficiencies": [
+        "pr657_summary:mode_invalid:got='formal-production-publish-go',expected='read-only-final-coverage-reverification'"
+      ],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr657_summary:mode_invalid:got='formal-production-publish-go',expected='read-only-final-coverage-reverification'"
+      ]
+    },
+    {
+      "id": "R5-M12",
+      "category": "CAT-6_round4_control_guards",
+      "description": "Control: plain false-GO text in summary (R4-M08)",
+      "v5Rejected": true,
+      "v5FalseAcceptance": false,
+      "v5Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ],
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ]
+    }
+  ]
+}
