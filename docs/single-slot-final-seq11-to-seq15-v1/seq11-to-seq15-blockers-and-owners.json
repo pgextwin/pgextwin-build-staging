@@ -1,0 +1,202 @@
+{
+  "schema": "pgextwin.single-slot-final-seq11-to-seq15-blockers-and-owners/v1",
+  "targetRange": "seq 11..seq 15",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "sharedDotOwnedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe failure (Run 51808556068)",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pg_cron|16",
+        "pg_cron|15",
+        "pg_cron|17",
+        "pg_cron|18",
+        "pg_partman|16"
+      ],
+      "evidence": "pgport-live-observe Run 51808556068 completed/failure; single-slot-final.py:169-173 enforces non-rehearsal live PGPORT isolation."
+    },
+    {
+      "id": "DOT-2",
+      "item": "Missing metadata/final-private-prep/effective-recipes.json & runtime recipe binding",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pg_cron|16",
+        "pg_cron|15",
+        "pg_cron|17",
+        "pg_cron|18",
+        "pg_partman|16"
+      ],
+      "evidence": "In PR #680 (3662a4af803b123688d6f912ff0ecb05a8547584), scripts/final-private-prep/single-slot-final.py:177 reads metadata/final-private-prep/effective-recipes.json, which does not exist in PR #680 (only effective-recipes-delivery-index.json exists, with actual_final_runtime_recipe_sha256: null)."
+    },
+    {
+      "id": "DOT-3",
+      "item": "Final candidate/final-296-v1 HEAD (expected_commit) & central provider holds",
+      "owner": "dot",
+      "status": "UNDETERMINED",
+      "appliesTo": [
+        "pg_cron|16",
+        "pg_cron|15",
+        "pg_cron|17",
+        "pg_cron|18",
+        "pg_partman|16"
+      ],
+      "evidence": "slot-plan.json lists final_candidate_commit: null and additional_holds (CENTRAL_PROVIDER_BINDING for pg_cron|15..18; PARTMAN_SELECTED_ADAPTER_AND_BGWDLL + CENTRAL_PROVIDER_BINDING for pg_partman|16; pg_cron delivery-index manifest_sha256 cace83c3... differs from PR #680 extensions/pg_cron/extension.json a32d96ed...)."
+    }
+  ],
+  "sharedMuseOwnedDispatchTimeInputs": [
+    {
+      "id": "MUSE-1",
+      "item": "allow_pinned_get (boolean)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_cron|16",
+        "pg_cron|15",
+        "pg_cron|17",
+        "pg_cron|18",
+        "pg_partman|16"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires boolean allow_pinned_get (default: false) per Run."
+    },
+    {
+      "id": "MUSE-2",
+      "item": "sdk_preflight (fresh one-slot approval/SDK capsule)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_cron|16",
+        "pg_cron|15",
+        "pg_cron|17",
+        "pg_cron|18",
+        "pg_partman|16"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires sdk_preflight string per Run; host-intake-9 Run 51808551945 (9/9 success) verified sdk:15, sdk:16, sdk:17, and sdk:18 on private-prep, but private receipt JSONs are not copied to public staging."
+    }
+  ],
+  "perSlotSummary": [
+    {
+      "seq": 11,
+      "slot": "pg_cron|16",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "downstreamConsumerBridgeEdgesInPr685": [
+        "pgfr_analyze|16<-provider:pg_cron|16",
+        "pgfr_record|16<-provider:pg_cron|16",
+        "timeseries|16<-provider:pg_cron|16"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 12,
+      "slot": "pg_cron|15",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "downstreamConsumerBridgeEdgesInPr685": [
+        "pgfr_analyze|15<-provider:pg_cron|15",
+        "pgfr_record|15<-provider:pg_cron|15",
+        "timeseries|15<-provider:pg_cron|15"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 13,
+      "slot": "pg_cron|17",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "downstreamConsumerBridgeEdgesInPr685": [
+        "pgfr_analyze|17<-provider:pg_cron|17",
+        "pgfr_record|17<-provider:pg_cron|17",
+        "timeseries|17<-provider:pg_cron|17"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 14,
+      "slot": "pg_cron|18",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "downstreamConsumerBridgeEdgesInPr685": [
+        "pgfr_analyze|18<-provider:pg_cron|18",
+        "pgfr_record|18<-provider:pg_cron|18",
+        "timeseries|18<-provider:pg_cron|18"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 15,
+      "slot": "pg_partman|16",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "PARTMAN_SELECTED_ADAPTER_AND_BGWDLL",
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "downstreamConsumerBridgeEdgesInPr685": [
+        "timeseries|16<-provider:pg_partman|16"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    }
+  ]
+}
