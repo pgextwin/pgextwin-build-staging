@@ -371,7 +371,28 @@ try {
     # Bounded actual build evidence required by the fixed HTTP comparison row.
     # No raw compiler/cache text or absolute host paths leave this workspace.
     $adapterPhase='BUILD_OBSERVATION'
-    function Get-HttpBuildFileFact([string]$Path) {
+    $script:httpObservationMember='NONE'; $script:httpObservationPathKind='OTHER'
+    # Track only the fixed member label and a bounded shape of the supplied
+    # reference. Do not resolve a different executable or publish a path.
+    function Get-HttpBuildFileFact([string]$Path,[string]$Member) {
+        $script:httpObservationMember=$Member
+        $script:httpObservationPathKind='OTHER'
+        if ([string]::IsNullOrWhiteSpace($Path)) { $script:httpObservationPathKind='EMPTY' }
+        elseif ($Path -match '[\x00-\x1f\x7f]') { $script:httpObservationPathKind='CONTROL_CHAR' }
+        elseif ($Path.StartsWith('"') -or $Path.EndsWith('"') -or $Path.StartsWith("'") -or $Path.EndsWith("'")) { $script:httpObservationPathKind='QUOTED' }
+        elseif ($Path -cne $Path.Trim()) { $script:httpObservationPathKind='EDGE_WHITESPACE' }
+        elseif ([IO.Path]::IsPathFullyQualified($Path)) { $script:httpObservationPathKind='FULL_PATH' }
+        elseif ($Path -match '^[A-Za-z0-9_.-]+$') {
+            $script:httpObservationPathKind='BARE_OTHER'
+            switch -Regex ($Path.ToLowerInvariant()) {
+                '^cl(?:\.exe)?$' { $script:httpObservationPathKind='BARE_CL' }
+                '^ninja(?:\.exe)?$' { $script:httpObservationPathKind='BARE_NINJA' }
+                '^nmake(?:\.exe)?$' { $script:httpObservationPathKind='BARE_NMAKE' }
+                '^cmake(?:\.exe)?$' { $script:httpObservationPathKind='BARE_CMAKE' }
+                '^link(?:\.exe)?$' { $script:httpObservationPathKind='BARE_LINK' }
+                '^dumpbin(?:\.exe)?$' { $script:httpObservationPathKind='BARE_DUMPBIN' }
+            }
+        } else { $script:httpObservationPathKind='RELATIVE' }
         $item=Get-Item -LiteralPath $Path -ErrorAction Stop
         if ($item.PSIsContainer) { throw 'HTTP_BUILD_FILE_REQUIRED' }
         return @{ name=$item.Name; bytes=$item.Length; sha256=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -380,18 +401,20 @@ try {
     foreach ($key in @('CMAKE_C_COMPILER','CMAKE_MAKE_PROGRAM')) {
         $hit=[regex]::Match($curlCache,('(?m)^'+$key+':(?:FILEPATH|STRING)=(.+?)\r?$'))
         if (-not $hit.Success) { throw 'HTTP_CMAKE_TOOL_OBSERVATION_REQUIRED' }
-        $cacheFacts[$key]=Get-HttpBuildFileFact $hit.Groups[1].Value
+        $cacheFacts[$key]=Get-HttpBuildFileFact -Path ($hit.Groups[1].Value) -Member $key
     }
     $tools=@{}
     foreach ($key in @('cl.exe','link.exe','dumpbin.exe')) {
-        $tools[$key]=Get-HttpBuildFileFact (Get-Command -Name $key -CommandType Application -ErrorAction Stop).Source
+        $member=switch -CaseSensitive ($key) { 'cl.exe' { 'MSVC_CL' } 'link.exe' { 'MSVC_LINK' } 'dumpbin.exe' { 'MSVC_DUMPBIN' } }
+        $script:httpObservationMember=$member; $script:httpObservationPathKind='OTHER'
+        $tools[$key]=Get-HttpBuildFileFact -Path ((Get-Command -Name $key -CommandType Application -ErrorAction Stop).Source) -Member $member
     }
     $report=[ordered]@{
         schema='pgextwin.http-private-build-observation/v1'; extension='http'; pgMajor=$pgMajor;
         upstreamCommit=$actual; curlVersion=$curlVersion; curlArchiveSha256=$actualHash;
         curlCopyingSha256=$actualLicenseHash; cmakeGenerator=$cmakeGenerator;
-        cmake=(Get-HttpBuildFileFact $cmakeCmd.Source); cmakeTools=$cacheFacts; msvcTools=$tools;
-        curlStaticLibrary=(Get-HttpBuildFileFact $curlLibPath); httpDll=(Get-HttpBuildFileFact $dllPath);
+        cmake=(Get-HttpBuildFileFact -Path ($cmakeCmd.Source) -Member 'CMAKE_EXE'); cmakeTools=$cacheFacts; msvcTools=$tools;
+        curlStaticLibrary=(Get-HttpBuildFileFact -Path $curlLibPath -Member 'CURL_STATIC_LIB'); httpDll=(Get-HttpBuildFileFact -Path $dllPath -Member 'HTTP_DLL');
         requiredExports=@($exports); schannelBuildProfileVerified=$true;
         runtimeExecuted=$false; formalBindingCount=0
     }
@@ -445,6 +468,11 @@ finally {
         $reason='NATIVE_NONZERO_EXIT'
     }
     $kind=$caught.Exception.GetType().Name
+    if ($adapterPhase -ceq 'BUILD_OBSERVATION' -and $kind -ceq 'ItemNotFoundException' -and
+        $script:httpObservationMember -cin @('CMAKE_C_COMPILER','CMAKE_MAKE_PROGRAM','MSVC_CL','MSVC_LINK','MSVC_DUMPBIN','CMAKE_EXE','CURL_STATIC_LIB','HTTP_DLL') -and
+        $script:httpObservationPathKind -cin @('EMPTY','CONTROL_CHAR','QUOTED','EDGE_WHITESPACE','FULL_PATH','BARE_CL','BARE_NINJA','BARE_NMAKE','BARE_CMAKE','BARE_LINK','BARE_DUMPBIN','BARE_OTHER','RELATIVE','OTHER')) {
+        $reason='HTTP_MEMBER_PATH_NOT_FOUND_'+$script:httpObservationMember+'_'+$script:httpObservationPathKind
+    }
     if ($kind -cnotin @('RuntimeException','CmdletInvocationException','ActionPreferenceStopException','ParameterBindingException','CommandNotFoundException','ItemNotFoundException','IOException','UnauthorizedAccessException','InvalidOperationException','ArgumentException','FileNotFoundException','DirectoryNotFoundException','NativeCommandExitException','MethodInvocationException','PropertyNotFoundException','ParseException','OTHER')) { $kind='OTHER' }
     if ($kind -ceq 'NativeCommandExitException' -and $null -ne $nativeStage -and $null -eq $nativeExitCode -and $null -ne $caught.Exception.PSObject.Properties['ExitCode']) {
         $nativeExitCode=[long]$caught.Exception.ExitCode

@@ -46,5 +46,13 @@ def main():
     assert status=="PARSE_FAILED" and detail["adapterPhase"]=="PARSE_ADAPTER" and detail["scriptLine"]==24
     assert outer({"adapterExitCode":1,"httpAdapterDetailObserved":True,"httpAdapterDetail":detail,"httpAdapterParseObservation":status})["httpAdapterDetail"]==detail
     assert h.parse_after_failure(path,parser(1,b"HTTP_PARSE_FAILED private"))==("PARSE_UNAVAILABLE",None)
-    print("21/21 bounded HTTP inner/outer/parse-observation fixtures; no actual Windows, GET, approval or dispatch")
+    missing=dict(d,adapterPhase="BUILD_OBSERVATION",reason="HTTP_MEMBER_PATH_NOT_FOUND_CMAKE_MAKE_PROGRAM_BARE_NINJA",exceptionType="ItemNotFoundException",errorId="PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand")
+    assert h.captured(emit(missing))==missing
+    assert outer({"adapterExitCode":1,"httpAdapterDetailObserved":True,"httpAdapterDetail":missing,"httpAdapterParseObservation":"NOT_REQUIRED"})["httpAdapterDetail"]==missing
+    assert h.captured(emit(dict(missing,reason="HTTP_MEMBER_PATH_NOT_FOUND_CMAKE_MAKE_PROGRAM_C:\\Users\\private"))) is None
+    assert h.captured(emit(dict(missing,reason="HTTP_MEMBER_PATH_NOT_FOUND_UNDECLARED_FULL_PATH"))) is None
+    for member in h.OBSERVATION_MEMBERS:
+        for kind in h.PATH_KINDS:
+            assert h.captured(emit(dict(missing,reason="HTTP_MEMBER_PATH_NOT_FOUND_"+member+"_"+kind))) is not None
+    print(f"25/25 bounded HTTP inner/outer/parse-observation fixtures + {len(h.OBSERVATION_MEMBERS)*len(h.PATH_KINDS)} fixed reason combinations; no actual Windows, GET, approval or dispatch")
 if __name__=="__main__":main()
