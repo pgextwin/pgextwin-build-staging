@@ -1,0 +1,62 @@
+name: Private record16 scoped provider diagnostic executor only
+on:
+  workflow_call:
+    inputs:
+      expected_commit: {type: string, required: true}
+      allow_pinned_get: {type: boolean, required: true}
+      slot: {type: string, required: true}
+      mode: {type: string, required: true}
+      sdk_preflight: {type: string, required: true}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  provider-diagnostic:
+    if: inputs.slot == 'pgfr_record|16' && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
+    permissions:
+      contents: read
+      actions: read
+    runs-on: windows-2022
+    timeout-minutes: 45
+    concurrency:
+      group: final-296-private-diagnostic
+      cancel-in-progress: false
+    steps:
+      - name: Checkout dispatched commit without retained credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Guard exact private diagnostic context
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          python -I -B scripts/final-private-prep/private-context.py --expected-commit "$env:EXPECTED_COMMIT"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate actual supplied local frame and execute only dedicated unsigned diagnostic
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          ALLOW_PINNED_GET: ${{ inputs.allow_pinned_get }}
+          SLOT_KEY: ${{ inputs.slot }}
+          MODE: ${{ inputs.mode }}
+          SDK_PREFLIGHT: ${{ inputs.sdk_preflight }}
+          PGEXTWIN_PROVIDER_READ_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:MODE -ceq 'runtime_witness') {
+            python -I -B scripts/final-private-prep/record16-runtime.py run --expected-commit "$env:EXPECTED_COMMIT" --allow-pinned-get "$env:ALLOW_PINNED_GET" --slot "$env:SLOT_KEY" --mode "$env:MODE" --sdk-preflight "$env:SDK_PREFLIGHT"
+          } else {
+            python -I -B scripts/final-private-prep/single-slot-final.py --expected-commit "$env:EXPECTED_COMMIT" --allow-pinned-get "$env:ALLOW_PINNED_GET" --slot "$env:SLOT_KEY" --mode "$env:MODE" --sdk-preflight "$env:SDK_PREFLIGHT"
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Preserve bounded actual readback and unsigned diagnostic inner ZIP only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: single-slot-final-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/readback.json
+            ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/unsigned-inner.zip
+          if-no-files-found: error
+          retention-days: 3
