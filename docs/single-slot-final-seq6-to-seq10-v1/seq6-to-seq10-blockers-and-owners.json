@@ -1,0 +1,183 @@
+{
+  "schema": "pgextwin.single-slot-final-seq6-to-seq10-blockers-and-owners/v1",
+  "targetRange": "seq 6..seq 10",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "sharedDotOwnedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe failure (Run 51808556068)",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pg_tle|16",
+        "pg_tle|18",
+        "rum|15",
+        "rum|17",
+        "rum|18"
+      ],
+      "evidence": "pgport-live-observe Run 51808556068 completed/failure; single-slot-final.py:169-173 enforces non-rehearsal live PGPORT isolation."
+    },
+    {
+      "id": "DOT-2",
+      "item": "Missing metadata/final-private-prep/effective-recipes.json & runtime recipe binding",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pg_tle|16",
+        "pg_tle|18",
+        "rum|15",
+        "rum|17",
+        "rum|18"
+      ],
+      "evidence": "In PR #680 (3662a4af803b123688d6f912ff0ecb05a8547584), scripts/final-private-prep/single-slot-final.py:177 reads metadata/final-private-prep/effective-recipes.json, which does not exist in PR #680 (only effective-recipes-delivery-index.json exists, with actual_final_runtime_recipe_sha256: null)."
+    },
+    {
+      "id": "DOT-3",
+      "item": "Final candidate/final-296-v1 HEAD (expected_commit) & slot-specific adapter/patch holds",
+      "owner": "dot",
+      "status": "UNDETERMINED",
+      "appliesTo": [
+        "pg_tle|16",
+        "pg_tle|18",
+        "rum|15",
+        "rum|17",
+        "rum|18"
+      ],
+      "evidence": "slot-plan.json lists final_candidate_commit: null and additional_holds (WINFLEX_LOCAL_INTAKE_PG_TLE + FINAL_TEN_ADAPTER_PORT for pg_tle|16 and pg_tle|18; RUM_EXACT_PATCH_STACK + FINAL_TEN_ADAPTER_PORT for rum|15, rum|17, and rum|18; pg_tle delivery-index manifest_sha256 95583511... differs from PR #680 extensions/pg_tle/extension.json a1171805...)."
+    }
+  ],
+  "sharedMuseOwnedDispatchTimeInputs": [
+    {
+      "id": "MUSE-1",
+      "item": "allow_pinned_get (boolean)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_tle|16",
+        "pg_tle|18",
+        "rum|15",
+        "rum|17",
+        "rum|18"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires boolean allow_pinned_get (default: false) per Run."
+    },
+    {
+      "id": "MUSE-2",
+      "item": "sdk_preflight (fresh one-slot approval/SDK capsule)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_tle|16",
+        "pg_tle|18",
+        "rum|15",
+        "rum|17",
+        "rum|18"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires sdk_preflight string per Run; host-intake-9 Run 51808551945 (9/9 success) verified sdk:15, sdk:16, sdk:17, sdk:18, and winflex on private-prep, but private receipt JSONs are not copied to public staging."
+    }
+  ],
+  "perSlotSummary": [
+    {
+      "seq": 6,
+      "slot": "pg_tle|16",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "WINFLEX_LOCAL_INTAKE_PG_TLE",
+        "FINAL_TEN_ADAPTER_PORT"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 7,
+      "slot": "pg_tle|18",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "WINFLEX_LOCAL_INTAKE_PG_TLE",
+        "FINAL_TEN_ADAPTER_PORT"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": false
+    },
+    {
+      "seq": 8,
+      "slot": "rum|15",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "RUM_EXACT_PATCH_STACK",
+        "FINAL_TEN_ADAPTER_PORT"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 9,
+      "slot": "rum|17",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "RUM_EXACT_PATCH_STACK",
+        "FINAL_TEN_ADAPTER_PORT"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 10,
+      "slot": "rum|18",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "sharedDotBlockerIds": [
+        "DOT-1",
+        "DOT-2",
+        "DOT-3"
+      ],
+      "sharedMuseInputIds": [
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "RUM_EXACT_PATCH_STACK",
+        "FINAL_TEN_ADAPTER_PORT"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    }
+  ]
+}
