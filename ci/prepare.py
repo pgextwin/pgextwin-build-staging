@@ -77,18 +77,23 @@ def verify_original(b):
          re.search(rb"(?m)^module_pathname\s*=\s*'\$libdir/rum'\s*$",ctl) is not None,"CONTROL_VERSION")
     return inside
 
-def verify_core_binding():
-    # Current draft is deliberately non-dispatchable. A separately reviewed
-    # new metadata-only evidence pin must exist before original access.
+def verify_runtime_scope():
+    # The owner authorizes observation on the exact freshly rebuilt diagnostic DLL.
+    # Neither a runtime pass nor the prior static ABI proof is a verified vendor core/build-map.
     c=PIN["vendorCoreBinding"]
-    need(c["status"]=="VERIFIED" and isinstance(c["receiptSha256"],str) and re.fullmatch(r"[a-f0-9]{64}",c["receiptSha256"]) and c["metadataPinPath"]=="ci/vendor-core-binding.json","HOLD_VENDOR_CORE_BINDING")
-    raw=(BASE.parent/c["metadataPinPath"]).read_bytes()
-    need(sha(raw)==c["receiptSha256"]==os.environ.get("PV_VENDOR_CORE_SHA"),"VENDOR_CORE_RECEIPT_IDENTITY")
-    v=json.loads(raw)
-    need(v.get("status")=="VERIFIED" and v.get("sdkSha256")==c["requiredSdkSha256"] and v.get("sdkVersion")==c["requiredVersion"] and
-         v.get("targetPatchSha256")==c["requiredTargetPatchSha256"] and v.get("nativeDllSha256")==c["requiredNativeDllSha256"] and
-         v.get("vendorBuildMapVerified") is True and v.get("plannerExecutorHeapSortContractsVerified") is True,"VENDOR_CORE_RECEIPT_SCOPE")
-    return c["receiptSha256"]
+    need(c["status"]=="RUNTIME_OBSERVATION_ONLY" and c["receiptSha256"] is None and c["metadataPinPath"] is None
+         and c["vendorBuildMapVerified"] is False and c["plannerExecutorHeapSortContractsVerified"] is False
+         and c["formalContractStatus"]=="UNVERIFIED_HOLD" and c["runtimeCanaryIsVendorSourceProof"] is False
+         and c["requiredSdkSha256"]==PIN["sdk"]["sha256"] and c["requiredVersion"]=="16.16-4"
+         and c["requiredTargetPatchSha256"]==PIN["candidateProfile"]["selectedDesign"]["patchSha256"]
+         and c["requiredNativeDllSha256"]==PIN["innerMembers"]["lib/rum.dll"]["sha256"],
+         "DIAGNOSTIC_ONLY_SCOPE")
+    a=PIN["priorApprovalFileRehash"]
+    need(a["status"]=="MATCH" and a["fileName"]=="approval-pr553.json" and a["bytes"]==1165
+         and a["recordedEpoch"]==PIN["artifact"]["readbackApprovalEpoch"]==1798170889
+         and a["sha256"]==PIN["artifact"]["readbackApprovalSha256"]==os.environ.get("PV_PRIOR_APPROVAL"),
+         "DENIED_PRIOR_GENUINE_REHASH")
+    return a
 
 def verify_canary_contract(path):
     c=PIN["canaryContract"]
@@ -125,13 +130,12 @@ def identity():
          g.get("PV_EXPECTED_COMMIT")==g.get("GITHUB_SHA") and re.fullmatch(r"[0-9a-f]{40}",g.get("GITHUB_SHA","")),
          "DENIED_RUN_IDENTITY")
     need(g.get("PV_ALLOW_EDB")=="true" and g.get("PV_ALLOW_PRIOR")=="true" and g.get("PV_PRIOR_APPROVAL")==PIN["artifact"]["readbackApprovalSha256"],"DENIED_TWO_READS_AND_PRIOR_GENUINE_REHASH")
-    need(g.get("PV_ALLOW_VENDOR_CORE")=="true","DENIED_CORE_BINDING_APPROVAL")
-    verify_core_binding()
+    prior_rehash=verify_runtime_scope()
     s=g.get("PV_PREFLIGHT","").split(":")
     need(len(s)==6 and s[:3]==["v1",PIN["scope"],g["GITHUB_SHA"]] and
-         re.fullmatch(r"[1-9][0-9]{9}",s[3]) and re.fullmatch(r"[a-f0-9]{64}",s[4]) and s[4] not in (PIN["artifact"]["sha256"],PIN["sdk"]["sha256"],PIN["artifact"]["readbackApprovalSha256"],PIN["candidateProfile"]["selectedDesign"]["patchSha256"],PIN["innerMembers"]["lib/rum.dll"]["sha256"],PIN["outerMembers"]["readback.json"]["sha256"],PIN["vendorCoreBinding"]["receiptSha256"]) and
+         re.fullmatch(r"[1-9][0-9]{9}",s[3]) and re.fullmatch(r"[a-f0-9]{64}",s[4]) and s[4] not in (PIN["artifact"]["sha256"],PIN["sdk"]["sha256"],PIN["artifact"]["readbackApprovalSha256"],PIN["candidateProfile"]["selectedDesign"]["patchSha256"],PIN["innerMembers"]["lib/rum.dll"]["sha256"],PIN["outerMembers"]["readback.json"]["sha256"]) and
          s[5]==PIN["sdk"]["sha256"] and -60<=int(time.time())-int(s[3])<=900,"DENIED_APPROVAL_AND_FRESHNESS")
-    return {"issuedEpoch":int(s[3]),"approvalRecordSha256":s[4],"priorApprovalFileRehashProvided":g["PV_PRIOR_APPROVAL"],"vendorCoreBindingSha256":g["PV_VENDOR_CORE_SHA"]}
+    return {"issuedEpoch":int(s[3]),"approvalRecordSha256":s[4],"priorApprovalFileRehashProvided":g["PV_PRIOR_APPROVAL"],"priorApprovalFileRehash":prior_rehash,"vendorCoreContractStatus":"UNVERIFIED_HOLD"}
 
 def gh_api(route, out=None):
     a=["gh","api","--method","GET","-H","X-GitHub-Api-Version: 2022-11-28",route]

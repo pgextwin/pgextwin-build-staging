@@ -1,4 +1,4 @@
-name: RUM PG16.16 final-ten runtime canary (vendor-core HOLD)
+name: RUM PG16.16 final-ten runtime canary (diagnostic only)
 'on':
   workflow_dispatch:
     inputs:
@@ -25,16 +25,6 @@ name: RUM PG16.16 final-ten runtime canary (vendor-core HOLD)
         type: string
         required: true
         default: DENY
-      allow_vendor_core_verified:
-        description: Only after separate reviewed exact vendor-core binding
-        type: boolean
-        required: true
-        default: false
-      vendor_core_binding_sha256:
-        description: HOLD until exact reviewed metadata file hash is pinned in a new head
-        type: string
-        required: true
-        default: DENY
       sdk_preflight:
         description: Fresh exact-scoped preflight receipt; default denies both reads
         required: true
@@ -56,8 +46,6 @@ jobs:
       PV_ALLOW_EDB: ${{ inputs.allow_edb_get && 'true' || 'false' }}
       PV_ALLOW_PRIOR: ${{ inputs.allow_prior_artifact && 'true' || 'false' }}
       PV_PRIOR_APPROVAL: ${{ inputs.prior_approval_file_sha256 }}
-      PV_ALLOW_VENDOR_CORE: ${{ inputs.allow_vendor_core_verified && 'true' || 'false' }}
-      PV_VENDOR_CORE_SHA: ${{ inputs.vendor_core_binding_sha256 }}
       PV_PREFLIGHT: ${{ inputs.sdk_preflight }}
       PV_REPO_ID: ${{ github.repository_id }}
       PV_REPO_PRIVATE: ${{ github.event.repository.private }}
@@ -67,16 +55,14 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if($env:PV_SCOPE -cne 'verify-rum-pg16-16-final-ten-runtime-canary-v1' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/verify-rum-pg16-16-final-ten-runtime-canary-v1' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
-          # This exact draft is deliberately blocked before checkout or GET;
-          # replace only after actual vendor build association and reviewed
-          # metadata hash are supplied in a new immutable HEAD.
-          if('HOLD_PENDING_VERIFIED_VENDOR_CORE' -cne 'VERIFIED'){throw 'DENIED vendor core mapping is not pinned; do not dispatch this HEAD'}
-          if($env:PV_ALLOW_VENDOR_CORE -cne 'true' -or $env:PV_VENDOR_CORE_SHA -cnotmatch '^[0-9a-f]{64}$' -or $env:PV_PRIOR_APPROVAL -cne '6c8fa7c660330e22dc5412b69412d7581b534e81cc330d6ab97f1c69f92f5b07'){throw 'DENIED genuine prior approval or vendor binding'}
+          # Owner-approved isolated diagnostic only; vendor semantic association remains unverified/formal HOLD.
+          # Muse rehashed the physical 1165-byte approval-pr553.json; issued epoch 1798170889.
+          if($env:PV_PRIOR_APPROVAL -cne '6c8fa7c660330e22dc5412b69412d7581b534e81cc330d6ab97f1c69f92f5b07'){throw 'DENIED genuine prior approval rehash'}
           $x=@($env:PV_PREFLIGHT.Split(':'))
           if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $x.Count -ne 6){throw 'DENIED two approved reads required'}
           if($x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne '0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96'){throw 'DENIED receipt binding'}
           $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]$x[3]
-          $deny=@('f11f37b76e47af80a0ebde002b47d68db4068b7a8e7ab3dde01a26754c639d5a','6c8fa7c660330e22dc5412b69412d7581b534e81cc330d6ab97f1c69f92f5b07','132982126544f5a98b69d0e38122b69eca3ec0088d47c9bae957b5d393795d8b','0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96','33f7ed8c827aa5d6db035f7e508c5a9a5acca75bb61a7aa47fc9074bbf975ed0','9931ec09685abcf1752bb6a56758558de4c6b6a8ad8dba279fe1d228f5bc4cfb',$env:PV_VENDOR_CORE_SHA)
+          $deny=@('f11f37b76e47af80a0ebde002b47d68db4068b7a8e7ab3dde01a26754c639d5a','6c8fa7c660330e22dc5412b69412d7581b534e81cc330d6ab97f1c69f92f5b07','132982126544f5a98b69d0e38122b69eca3ec0088d47c9bae957b5d393795d8b','0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96','33f7ed8c827aa5d6db035f7e508c5a9a5acca75bb61a7aa47fc9074bbf975ed0','9931ec09685abcf1752bb6a56758558de4c6b6a8ad8dba279fe1d228f5bc4cfb')
           if($deny -ccontains $x[4]){throw 'DENIED input or earlier-approval digest substitution'}
           if($age -lt -60 -or $age -gt 900){throw 'DENIED stale receipt'}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

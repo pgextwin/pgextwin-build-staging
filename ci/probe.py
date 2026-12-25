@@ -98,7 +98,14 @@ def main():
     result["runnerToken"]=attest()
     phase="VERIFY_WINDOWS_TOOLS"
     staged=json.loads(STAGE.read_bytes())
-    need(staged['vendorCoreBinding']['status']=='VERIFIED' and staged['vendorCoreBinding']['receiptSha256']==PIN['vendorCoreBinding']['receiptSha256'] and staged['candidateProfile']['isActualSelectedFinalTen'] is True,'VENDOR_CORE_AND_TARGET_REQUIRED')
+    # Isolated actual runtime observations may proceed; formal vendor/core contract stays explicitly unverified.
+    need(staged['vendorCoreBinding']==PIN['vendorCoreBinding'] and staged['vendorCoreBinding']['status']=='RUNTIME_OBSERVATION_ONLY'
+         and staged['vendorCoreBinding']['formalContractStatus']=='UNVERIFIED_HOLD'
+         and staged['vendorCoreBinding']['vendorBuildMapVerified'] is False
+         and staged['vendorCoreBinding']['plannerExecutorHeapSortContractsVerified'] is False
+         and staged['vendorCoreBinding']['receiptSha256'] is None
+         and staged['preflight']['priorApprovalFileRehash']==PIN['priorApprovalFileRehash']
+         and staged['candidateProfile']['isActualSelectedFinalTen'] is True,'DIAGNOSTIC_ONLY_TARGET_REQUIRED')
     result['vendorCoreBinding']=staged['vendorCoreBinding'];result['actualRebuiltDll']=staged['nativeDll']
     diff=Path(PIN["gitDiff"]["path"])
     version_tools={"psql":BIN/"psql.exe","pg_regress":PG/PIN["regressPath"],"diff":diff}
