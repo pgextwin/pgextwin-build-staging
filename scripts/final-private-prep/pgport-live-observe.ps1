@@ -14,7 +14,7 @@ try{
     $out=Join-Path $env:RUNNER_TEMP ("pgextwin-pgport-observe-"+$env:GITHUB_RUN_ID)
     if(Test-Path -LiteralPath $out){throw 'FRESH_RECEIPT_DIR'}
     New-Item -ItemType Directory -Path $out|Out-Null;$outOwned=$true
-    $r=[ordered]@{schema='pgextwin.private-pgport-live/v1';repo=$env:GITHUB_REPOSITORY;run=$env:GITHUB_RUN_ID;attempt=1;commit=$ExpectedCommit;ref=$env:GITHUB_REF;status='HOLD_NOT_RUN';phase=$phase;failure=$null;port=$null;dynamic=$null;excluded=@();sdkSha256=$null;sdkOriginalDeleted=$false;netshObserved=$false;actualBindObserved=$false;actualPgStarted=$false;actualPgStopped=$false;ownedLoopbackObserved=$false;cleanupSafe=$false;formalBindingCount=0}
+    $r=[ordered]@{schema='pgextwin.private-pgport-live/v1';repo=$env:GITHUB_REPOSITORY;run=$env:GITHUB_RUN_ID;attempt=1;commit=$ExpectedCommit;ref=$env:GITHUB_REF;status='HOLD_NOT_RUN';phase=$phase;failure=$null;port=$null;dynamic=$null;excluded=@();sdkSha256=$null;sdkOriginalDeleted=$false;sdkStageFailure=$null;netshObserved=$false;actualBindObserved=$false;actualPgStarted=$false;actualPgStopped=$false;ownedLoopbackObserved=$false;cleanupSafe=$false;formalBindingCount=0}
     $phase='CANDIDATE_METADATA'
     $root=(Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
     $m=Get-Content -Raw -LiteralPath "$root/build/metadata/postgresql.json"|ConvertFrom-Json
@@ -66,8 +66,20 @@ try{
     if($LASTEXITCODE){throw 'OWNED_WORK_ACL'}
     $phase='EXACT_SAME_RUN_SDK_STAGE'
     $sdkResult=@(& $python -I -B "$PSScriptRoot/pgport-sdk-stage.py" --base $base --pg-major 16 --allow-pinned-get $AllowPinnedGet)
-    if($LASTEXITCODE -or $sdkResult.Count -ne 1){throw 'LOCAL_SDK_IDENTITY'}
+    $sdkExit=$LASTEXITCODE
+    if($sdkResult.Count -ne 1){throw 'LOCAL_SDK_IDENTITY'}
     $sdkReceipt=$sdkResult[0]|ConvertFrom-Json -AsHashtable
+    if($sdkExit){
+        # The stage tool returns a bounded error receipt, never raw archive or
+        # exception text. Keep its exact phase/code when the stage itself fails.
+        if($sdkReceipt.status -ceq 'HOLD_SAME_RUN_SDK_STAGE' -and
+           [string]$sdkReceipt.phase -cmatch '^[A-Z0-9_]{1,100}$' -and
+           [string]$sdkReceipt.reason -cmatch '^[A-Za-z0-9_]{1,100}$' -and
+           [string]$sdkReceipt.exceptionType -cmatch '^[A-Za-z0-9_]{1,100}$'){
+            $r.sdkStageFailure=[ordered]@{phase=$sdkReceipt.phase;reason=$sdkReceipt.reason;exceptionType=$sdkReceipt.exceptionType;exitCode=$sdkExit}
+        }
+        throw 'LOCAL_SDK_IDENTITY'
+    }
     if($sdkReceipt.status -cne 'EXACT_LOCAL_SDK_STAGED' -or $sdkReceipt.originalDeleted -ne $true){throw 'SDK_ORIGINAL_CLEANUP'}
     $r.sdkSha256=$sdkReceipt.sdkSha256;$r.sdkOriginalDeleted=$true
     $phase='PROGRAM_FIREWALL'
