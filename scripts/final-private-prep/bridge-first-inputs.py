@@ -71,6 +71,10 @@ for sequence,slot in enumerate(ROARING_SLOTS,24):
 RECORD_SLOTS=(RECORD,"pgfr_record|15","pgfr_record|17","pgfr_record|18")
 for sequence,slot in enumerate(RECORD_SLOTS[1:],21):
     PINS[slot]={**PINS[RECORD],"sequence":sequence}
+ANALYZE_SLOTS=("pgfr_analyze|16","pgfr_analyze|15","pgfr_analyze|17","pgfr_analyze|18")
+ANALYZE_ADAPTER=[4453,"d5129c77140c466eb9bcaa4ab2ef8b08906e0fe66dcc2289a93d9cb064712367"]
+for sequence,slot in enumerate(ANALYZE_SLOTS,38):
+    PINS[slot]={**PINS[RECORD],"extension":"pgfr_analyze","manifest":[3308,"1a347ff41a3d0879e0f97ee60a77937f527b5243b7fb74dd6e09af6b26854b29"],"sequence":sequence}
 PARTMAN="pg_partman|16"
 PARTMAN_SLOTS=(PARTMAN,"pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19")
 PARTMAN_ADAPTER=[6420,"0b9bbd0c3f87f5c9a6201e0a3632392cf9fa25a52a50b8f31dae6b022dd0bdea"]
@@ -132,6 +136,7 @@ def route(slot):
           "SAME_RUN_PINNED_HTTP"+str(major)+"_SOURCE_AND_CURL" if slot in HTTP_SLOTS else
           "SAME_RUN_PINNED_BIGM15_SOURCE" if slot in BIGM_SLOTS else
           "SAME_RUN_PINNED_HINT"+str(major)+"_SOURCE_AND_WINFLEX" if slot in HINT_SLOTS else
+          "SAME_RUN_PINNED_ANALYZE"+str(major)+"_SOURCE_AND_CRON_RECORD_ARTIFACTS_RUNTIME" if slot in ANALYZE_SLOTS else
           "SAME_RUN_PINNED_PGFR_RECORD"+str(major)+"_SOURCE_AND_CRON_PROVIDER")
     return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":mode,
             "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
@@ -164,7 +169,11 @@ def planned_reference(root,slot):
       "slot":slot,"sourceGitUrl":"https://github.com/"+p["repository"]+".git","sourceCommit":p["source_commit"],
       "candidateManifest":fact(raw),"noticeInputRoster":obs,"actualGitCheckoutVerified":False,
       "sourceArchive":None,"sourceRoster":None,"formalBindingCount":0}
-    if slot in PARTMAN_SLOTS:
+    if slot in ANALYZE_SLOTS:
+        adapter=local(ext/"adapter.ps1")
+        need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==ANALYZE_ADAPTER and m["build"]["distribution"]=="sql-only","EXACT_SELECTED_ANALYZE_SQL_ADAPTER")
+        ref["candidateAdapter"]=fact(adapter)
+    elif slot in PARTMAN_SLOTS:
         adapter=local(ext/"adapter.ps1")
         need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==PARTMAN_ADAPTER,"EXACT_SELECTED_PARTMAN_ADAPTER_BYTES")
         ref["candidateAdapter"]=fact(adapter)
@@ -231,6 +240,7 @@ def acquire_source(root,work,prior,slot,git):
               {"README.md","LICENSE.md","http.c","http.control"} if slot in HTTP_SLOTS else
               {"README.md","LICENSE","bigm_op.c","bigm_gin.c","pg_bigm.control","pg_bigm--1.0--1.1.sql","pg_bigm--1.1--1.2.sql","pg_bigm--1.2.sql"} if slot in BIGM_SLOTS else
               {"README.md","COPYRIGHT","COPYRIGHT.postgresql","pg_hint_plan.c","pg_hint_plan.control","query_scan.l"} if slot in HINT_SLOTS else
+              {"README.md","LICENSE","NOTICE","pgfr_analyze/extension.control","pgfr_analyze/install.sql"} if slot in ANALYZE_SLOTS else
               {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"})
     need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
     observed={"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
@@ -515,9 +525,17 @@ def actual_record_build_observation(root,pg,inner,provider_before,sdk_before,rec
     need(current_install_map(pg,record)==record and current_install_map(pg,provider_before)==provider_before and selected_sdk_map(root,pg,record_slot)==sdk_before,"ACTUAL_RECORD_PROVIDER_SDK_BEFORE_AFTER")
     return comp,{"status":"ACTUAL_RECORD_BUILD_AND_DEPENDENCY_MEMBER_BYTES_NOT_RUNTIME","providerInstalledBefore":provider_before,"providerInstalledAfter":provider_before,
       "sdkSelectedBefore":sdk_before,"sdkSelectedAfter":sdk_before,"recordInstalled":record,"actualRuntimeCertified":False,"formalBindingCount":0}
+def approval_record_slot(a):
+    """Select original record build provenance; the new analyze approval remains analyze-scoped."""
+    slot=a["slot_key"];mode=a.get("mode")
+    if slot in RECORD_SLOTS and mode in (None,"BUILD_COMPARE","BOUNDED_RUNTIME_WITNESS"):return slot
+    if slot in ANALYZE_SLOTS and mode=="BRIDGE_WITNESS":
+        major=int(slot.split("|")[1]);version={15:"15-20",16:"16-16",17:"17-12",18:"18-7"}[major]
+        if a.get("scope")=="witness-final-pgfr-analyze-pg"+version+"-dependency-bridge-v1":return "pgfr_record|"+str(major)
+    return None
 def approved_provider_get(a,descriptor):
     """Explicit per-consumer grant for one actual new private artifact only."""
-    record_slot=a["slot_key"]
+    record_slot=approval_record_slot(a)
     if record_slot not in RECORD_SLOTS:return False
     _,cron_slot,_,_=record_contract(record_slot)
     return (descriptor["consumer_slot_key"]==record_slot and descriptor["provider_slot_key"]==cron_slot and a["allow_pinned_provider_artifact_get"] is True and
@@ -544,8 +562,8 @@ def fetch_provider_after_consumer_admission(root,work,descriptor,consumer_approv
     Used only by exact seq20-23 build-compare or separately approved exact record15–18
     runtime witness route. No other consumer is admitted. It is not a CLI command.
     """
-    record_slot=consumer_approval["slot_key"];_,cron_slot,_,_=record_contract(record_slot)
-    need(consumer_approval["mode"]=="BUILD_COMPARE" or (record_slot in RECORD_SLOTS and consumer_approval["mode"]=="BOUNDED_RUNTIME_WITNESS"),"EXACT_RECORD_BUILD_OR_PRIOR_RUNTIME_SCOPE")
+    record_slot=approval_record_slot(consumer_approval);_,cron_slot,_,_=record_contract(record_slot)
+    need(consumer_approval["mode"] in ("BUILD_COMPARE","BOUNDED_RUNTIME_WITNESS") or (consumer_approval["slot_key"] in ANALYZE_SLOTS and consumer_approval["mode"]=="BRIDGE_WITNESS"),"EXACT_RECORD_BUILD_OR_PRIOR_RUNTIME_SCOPE")
     verify_provider_descriptor_inputs(descriptor,producer_frame_raw,producer_approval_raw,record_slot)
     need(os.environ.get("GITHUB_REPOSITORY")=="pgextwin/private-prep" and os.environ.get("GITHUB_REF")=="refs/heads/candidate/final-296-v1"
          and os.environ.get("GITHUB_RUN_ATTEMPT")=="1" and approved_provider_get(consumer_approval,descriptor),"EXACT_CONSUMER_PROVIDER_GET_APPROVAL")
@@ -625,6 +643,11 @@ def record_output_reference(root,outer,locator,frame_raw,approval_raw,true_sha,p
       "producer_effective_recipe_sha256":f["effective_recipe_sha256"],"prior_source_checkout_receipt":src,"prior_source_checkout_receipt_sha256":sha(canon(src)+b"\n"),
       "notice_input_roster_sha256":f["actual_notice_input_roster_sha256"],"provider_input_sha256":sha(canon(provider)+b"\n"),
       "privately_preserved":True,"producer_normal_cleanup":True,"actualRuntimeCertified":False,"formalBindingCount":0}
+def analyze_record_provider_projection(record,slot):
+    need(slot in ANALYZE_SLOTS and record["slot_key"]=="pgfr_record|"+slot.split("|")[1],"EXACT_ANALYZE_RECORD_PROVIDER_SLOT")
+    return {"provider_slot_key":record["slot_key"],"consumer_slot_key":slot,"actual_final_inner_sha256":record["actual_inner_sha256"],
+      "actual_final_install_roster_sha256":record["actual_install_roster_sha256"],"producer_readback_sha256":record["actual_producer_readback_sha256"],
+      "true_producer_approval_rehash":record["true_producer_approval_rehash"],"privately_preserved":record["privately_preserved"],"producer_normal_cleanup":record["producer_normal_cleanup"]}
 def verify_record_descriptor_inputs(descriptor,producer_frame_raw,producer_approval_raw,provider,record_slot=RECORD):
     _,cron_slot,_,_=record_contract(record_slot)
     need(provider["provider_slot_key"]==cron_slot and provider["consumer_slot_key"]==record_slot,"EXACT_RUNTIME_RECORD_PROVIDER_SLOT")
@@ -640,13 +663,13 @@ def verify_record_descriptor_inputs(descriptor,producer_frame_raw,producer_appro
       and f["provider_inputs"]==[provider] and f["actual_notice_input_roster_sha256"]==descriptor["notice_input_roster_sha256"],"ACTUAL_RECORD_PRODUCER_ORIGINAL_RECEIPTS")
     return descriptor
 def approved_record_get(a,d):
-    return (a["slot_key"] in RECORD_SLOTS and d["slot_key"]==a["slot_key"] and a["mode"]=="BOUNDED_RUNTIME_WITNESS" and a.get("allow_pinned_record_artifact_get") is True
+    return (approval_record_slot(a) in RECORD_SLOTS and d["slot_key"]==approval_record_slot(a) and a["mode"] in ("BOUNDED_RUNTIME_WITNESS","BRIDGE_WITNESS") and a.get("allow_pinned_record_artifact_get") is True
       and a["record_repository"]==d["producer_repository"]=="pgextwin/private-prep" and a["record_run"]==d["producer_run"]
       and a["record_artifact_id"]==d["producer_artifact_id"] and a["record_head"]==d["producer_head"]
       and a["record_outer_bytes"]==d["producer_outer_bytes"] and a["record_outer_sha256"]==d["producer_outer_sha256"]
       and a["record_output_descriptor_sha256"]==sha(canon(d)+b"\n") and a["private_diagnostic_output_only"] is True and a["no_formal_actions"] is True)
 def fetch_record_after_runtime_admission(root,work,d,approval,fr,ar,provider,token):
-    record_slot=approval["slot_key"];record_contract(record_slot)
+    record_slot=approval_record_slot(approval);record_contract(record_slot)
     verify_record_descriptor_inputs(d,fr,ar,provider,record_slot)
     need(os.environ.get("GITHUB_REPOSITORY")=="pgextwin/private-prep" and os.environ.get("GITHUB_REF")=="refs/heads/candidate/final-296-v1"
       and os.environ.get("GITHUB_RUN_ATTEMPT")=="1" and approved_record_get(approval,d) and approved_provider_get(approval,provider)

@@ -25,7 +25,7 @@ on:
         type: string
         required: true
       private_input_envelope:
-        description: First ten, seq11-14 cron16/15/17/18, seq15-19 partman16/15/17/18/19, seq20-23 record16/15/17/18, seq24-28 roaring16/15/17/18/19, seq29-33 HTTP16/15/17/18/19 (fixed curl with explicit slot approval), seq34-36 hint17/18/19 (separate fixed WinFlex route), seq37 bigm15 (fixed source, existing selected CMake/.def) or Q3C build slots plus record15-18 bounded runtime; bounded private receipt/frame/approval JSON with base64 file bytes (no raw originals or secrets)
+        description: First ten, seq11-14 cron16/15/17/18, seq15-19 partman16/15/17/18/19, seq20-23 record16/15/17/18, seq24-28 roaring16/15/17/18/19, seq29-33 HTTP16/15/17/18/19 (fixed curl with explicit slot approval), seq34-36 hint17/18/19 (separate fixed WinFlex route), seq37 bigm15 (fixed source, existing selected CMake/.def) or Q3C build slots plus record15-18 bounded runtime and analyze15-18 dependency bridge; bounded private receipt/frame/approval JSON with base64 file bytes (no raw originals or secrets)
         type: string
         required: false
         default: ''
@@ -33,7 +33,7 @@ permissions:
   contents: read
 jobs:
   diagnostic:
-    if: ${{ !((inputs.mode == 'runtime_witness' || inputs.mode == 'build_compare') && (inputs.slot == 'pgfr_record|16' || inputs.slot == 'pgfr_record|15' || inputs.slot == 'pgfr_record|17' || inputs.slot == 'pgfr_record|18')) }}
+    if: ${{ !(((inputs.mode == 'runtime_witness' || inputs.mode == 'build_compare') && (inputs.slot == 'pgfr_record|16' || inputs.slot == 'pgfr_record|15' || inputs.slot == 'pgfr_record|17' || inputs.slot == 'pgfr_record|18')) || (inputs.mode == 'runtime_witness' && (inputs.slot == 'pgfr_analyze|16' || inputs.slot == 'pgfr_analyze|15' || inputs.slot == 'pgfr_analyze|17' || inputs.slot == 'pgfr_analyze|18'))) }}
     uses: ./.github/workflows/build-extension.yml
     with:
       expected_commit: ${{ inputs.expected_commit }}
@@ -42,7 +42,7 @@ jobs:
       mode: ${{ inputs.mode }}
       sdk_preflight: ${{ inputs.sdk_preflight }}
   provider-diagnostic:
-    if: ((inputs.mode == 'runtime_witness' || inputs.mode == 'build_compare') && (inputs.slot == 'pgfr_record|16' || inputs.slot == 'pgfr_record|15' || inputs.slot == 'pgfr_record|17' || inputs.slot == 'pgfr_record|18'))
+    if: (((inputs.mode == 'runtime_witness' || inputs.mode == 'build_compare') && (inputs.slot == 'pgfr_record|16' || inputs.slot == 'pgfr_record|15' || inputs.slot == 'pgfr_record|17' || inputs.slot == 'pgfr_record|18')) || (inputs.mode == 'runtime_witness' && (inputs.slot == 'pgfr_analyze|16' || inputs.slot == 'pgfr_analyze|15' || inputs.slot == 'pgfr_analyze|17' || inputs.slot == 'pgfr_analyze|18')))
     permissions:
       contents: read
       actions: read

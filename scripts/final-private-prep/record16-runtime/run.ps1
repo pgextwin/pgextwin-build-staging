@@ -1,10 +1,11 @@
-param([Parameter(Mandatory)][string]$OwnedSdkRoot,[Parameter(Mandatory)][string]$PinPath,[Parameter(Mandatory)][string]$StagePath,[Parameter(Mandatory)][string]$ResultPath,[Parameter(Mandatory)][int]$Port,[ValidateSet(15,16,17,18)][int]$PgMajor=16)
+param([Parameter(Mandatory)][string]$OwnedSdkRoot,[Parameter(Mandatory)][string]$PinPath,[Parameter(Mandatory)][string]$StagePath,[Parameter(Mandatory)][string]$ResultPath,[Parameter(Mandatory)][int]$Port,[ValidateSet(15,16,17,18)][int]$PgMajor=16,[ValidateSet("record","analyze")][string]$WitnessKind="record")
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3
 if($env:GITHUB_REPOSITORY -cne 'pgextwin/private-prep' -or $env:GITHUB_REF -cne 'refs/heads/candidate/final-296-v1' -or $env:GITHUB_RUN_ATTEMPT -cne '1'){throw 'exact private runtime required'}
 if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{6,15}$'){throw 'own job id required'}
 $versions=@{15="15.20";16="16.16";17="17.12";18="18.7"}; $numbers=@{15="150020";16="160016";17="170012";18="180007"}
-$scope="witness-final-pgfr-record-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"
-$name="pgextwin-pgfr_record$PgMajor-$env:GITHUB_RUN_ID"
+$scope=if($WitnessKind -ceq "analyze"){"witness-final-pgfr-analyze-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}else{"witness-final-pgfr-record-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}
+$passStatus=if($WitnessKind -ceq "analyze"){"PASS_REPRESENTATIVE_PGFR_ANALYZE_REPORTS_AND_LOCKED_DEPENDENCIES"}else{"PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL"}
+$name="pgextwin-pgfr_$WitnessKind$PgMajor-$env:GITHUB_RUN_ID"
 $base=Join-Path $env:ProgramData $name
 $work=Join-Path $base 'work'
 $out=Split-Path -Parent $ResultPath
@@ -45,7 +46,9 @@ try{
  $pin=Get-Content -Raw -LiteralPath "$base/pin.json"|ConvertFrom-Json -AsHashtable
  if($pin.pgPort -ne $Port){throw 'runtime port pin'}
  if($pin.pgVersion -cne $versions[$PgMajor] -or $pin.serverVersionNum -cne $numbers[$PgMajor]){throw 'runtime version pin'}
- foreach($f in @('token.cs','attest.ps1','probe.py','functional.sql','functional-before-cleanup.sql','functional-cleanup.sql')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
+ foreach($f in @('token.cs','attest.ps1')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
+ $fixtureRoot=if($WitnessKind -ceq 'analyze'){Join-Path $PSScriptRoot '../analyze-runtime'}else{$PSScriptRoot}
+ foreach($f in @('probe.py','functional.sql','functional-before-cleanup.sql','functional-cleanup.sql')){Copy-Item -LiteralPath "$fixtureRoot/$f" -Destination $base}
  Copy-Item -LiteralPath "$PSScriptRoot/../reviewed/verify-egress.py" -Destination "$base/verify-egress.py"
  $launcherStep='NETSH_AND_BIND'
  $r=[ordered]@{netshObserved=$false;actualBindObserved=$false;port=$Port}
@@ -257,4 +260,4 @@ if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$r
 $all=[ordered]@{scope=$scope;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;launcherObservation=[ordered]@{step=$launcherStep;failure=$launcherFailure;taskState=$taskState;taskLastResult=$taskLastResult;enteredObserved=$enteredObserved;workerReceiptObserved=$workerReceiptObserved};workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
 [IO.File]::WriteAllText($ResultPath,($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
 Write-Host "pgfr_record retained diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"
-if($result.status -cne 'PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL' -or !$removed){exit 1}
+if($result.status -cne $passStatus -or !$removed){exit 1}
