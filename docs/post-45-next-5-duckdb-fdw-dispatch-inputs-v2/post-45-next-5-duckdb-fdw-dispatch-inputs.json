@@ -1,0 +1,583 @@
+{
+  "schema": "pgextwin.post-45-next-5-duckdb-fdw-dispatch-inputs/v2",
+  "generatedAtUtc": "2026-12-25T23:21:09Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[10..14]: duckdb_fdw|15..19)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr733": "PR #732 covered otherSlots[0..4] (46..50: anon|15..19) and PR #733 covered otherSlots[5..9] (51..55: credcheck|15..19). This pack covers the immediate next 5 slots in primary record metadata/final-private-prep/slot-plan.json: otherSlots[10..14] (ordinals 56..60/296).",
+    "nextOrderSource": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[10..14] (ordinals 56..60 of 296 total slots).",
+    "selectedSlots": [
+      "duckdb_fdw|15",
+      "duckdb_fdw|16",
+      "duckdb_fdw|17",
+      "duckdb_fdw|18",
+      "duckdb_fdw|19"
+    ],
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "noticeOrdinary61_713": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "post45Anon5_732": 0,
+      "post45Credcheck5_733": 0,
+      "q3cStandard5_697": 0,
+      "totalDuplicates": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251,
+    "supersedesPackPr": 734,
+    "supersedesPackBranch": "rehearsal/post-45-next-5-duckdb-fdw-dispatch-inputs-v1",
+    "supersedesPackHead": "88965cc7ca9c1db704f49d01148620cc43ab53a9",
+    "priorReferenceCandidateHeadAtPr734": "a7a9b2f94b92dbc5682e54308cb51ff25897b4c6",
+    "liveActionsRunsSnapshot": {
+      "workflow": "single-slot-final.yml",
+      "totalCount": 70,
+      "successCount": 50
+    }
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 11,
+      "ordinalIn296": 56,
+      "slot": "duckdb_fdw|15",
+      "extension": "duckdb_fdw",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[10]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "alitrack/duckdb_fdw",
+        "upstreamRef": "v2.0.2",
+        "upstreamCommit": "4c444d19f80eace50bc09fa3ec766e8ca2cf667d",
+        "manifestPath": "extensions/duckdb_fdw/extension.json",
+        "manifestSha256": "b641895f36e39eb4234ba21068f6b86317529d2057312353d77ead7d8f7e04a7",
+        "extensionTreeSha256": "a0ddf35ea61d703cadb35145e49818d91cdfb01b7901d1fb85698bf2f3b939f5",
+        "effectiveRecipeSha256": "cb7033f7cfbc4defdf778512716860ec7f132e520e54794c9099e469bb3e1a8f",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "duckdb_fdw|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[10].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for duckdb_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-DUCKDB-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-DUCKDB-FDW-5",
+        "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 12,
+      "ordinalIn296": 57,
+      "slot": "duckdb_fdw|16",
+      "extension": "duckdb_fdw",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[11]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "alitrack/duckdb_fdw",
+        "upstreamRef": "v2.0.2",
+        "upstreamCommit": "4c444d19f80eace50bc09fa3ec766e8ca2cf667d",
+        "manifestPath": "extensions/duckdb_fdw/extension.json",
+        "manifestSha256": "b641895f36e39eb4234ba21068f6b86317529d2057312353d77ead7d8f7e04a7",
+        "extensionTreeSha256": "a0ddf35ea61d703cadb35145e49818d91cdfb01b7901d1fb85698bf2f3b939f5",
+        "effectiveRecipeSha256": "3318e1c0cc718fc9fec3ec7616548f603ed19bc27054c4032628d2c091fcde1a",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "duckdb_fdw|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[11].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for duckdb_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-DUCKDB-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-DUCKDB-FDW-5",
+        "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 13,
+      "ordinalIn296": 58,
+      "slot": "duckdb_fdw|17",
+      "extension": "duckdb_fdw",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[12]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "alitrack/duckdb_fdw",
+        "upstreamRef": "v2.0.2",
+        "upstreamCommit": "4c444d19f80eace50bc09fa3ec766e8ca2cf667d",
+        "manifestPath": "extensions/duckdb_fdw/extension.json",
+        "manifestSha256": "b641895f36e39eb4234ba21068f6b86317529d2057312353d77ead7d8f7e04a7",
+        "extensionTreeSha256": "a0ddf35ea61d703cadb35145e49818d91cdfb01b7901d1fb85698bf2f3b939f5",
+        "effectiveRecipeSha256": "a05fd312d0c01e01ae4cb811b0d70d0247f043ff3e2b8ffc714660602f7076bc",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "duckdb_fdw|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[12].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for duckdb_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-DUCKDB-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-DUCKDB-FDW-5",
+        "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 14,
+      "ordinalIn296": 59,
+      "slot": "duckdb_fdw|18",
+      "extension": "duckdb_fdw",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[13]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "alitrack/duckdb_fdw",
+        "upstreamRef": "v2.0.2",
+        "upstreamCommit": "4c444d19f80eace50bc09fa3ec766e8ca2cf667d",
+        "manifestPath": "extensions/duckdb_fdw/extension.json",
+        "manifestSha256": "b641895f36e39eb4234ba21068f6b86317529d2057312353d77ead7d8f7e04a7",
+        "extensionTreeSha256": "a0ddf35ea61d703cadb35145e49818d91cdfb01b7901d1fb85698bf2f3b939f5",
+        "effectiveRecipeSha256": "1fdded5edd611b5d1275a368fcdf53bf84f91cd37cfcc6c889016ae10178dc68",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "duckdb_fdw|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[13].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for duckdb_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-DUCKDB-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-DUCKDB-FDW-5",
+        "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 15,
+      "ordinalIn296": 60,
+      "slot": "duckdb_fdw|19",
+      "extension": "duckdb_fdw",
+      "pgMajor": 19,
+      "pgVersion": "19.0",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[14]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "alitrack/duckdb_fdw",
+        "upstreamRef": "v2.0.2",
+        "upstreamCommit": "4c444d19f80eace50bc09fa3ec766e8ca2cf667d",
+        "manifestPath": "extensions/duckdb_fdw/extension.json",
+        "manifestSha256": "b641895f36e39eb4234ba21068f6b86317529d2057312353d77ead7d8f7e04a7",
+        "extensionTreeSha256": "a0ddf35ea61d703cadb35145e49818d91cdfb01b7901d1fb85698bf2f3b939f5",
+        "effectiveRecipeSha256": "949fdad43b10324274587edab411e60384cc0fe0f5c3454b338c06ac1bfc63b3",
+        "expectedSdkBytes": 68540492,
+        "expectedSdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "duckdb_fdw|19",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[14].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for duckdb_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-DUCKDB-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-DUCKDB-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-DUCKDB-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-DUCKDB-FDW-5",
+        "UPSTREAM-1-DUCKDB-FDW-SOURCE-LIBDUCKDB-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ],
+  "duplicateCheck": {
+    "checkedAgainstOpenAndClosedPrs": true,
+    "sameLaneV2Duplicates": 0,
+    "existingV1PackPr": 734,
+    "dotSeq37To45Overlap": 0,
+    "excludedSiblingPrsOverlap": 0,
+    "excludedSiblingPrs": [
+      800,
+      801,
+      802,
+      803,
+      804
+    ],
+    "targetSlots": [
+      "duckdb_fdw|15",
+      "duckdb_fdw|16",
+      "duckdb_fdw|17",
+      "duckdb_fdw|18",
+      "duckdb_fdw|19"
+    ]
+  }
+}
