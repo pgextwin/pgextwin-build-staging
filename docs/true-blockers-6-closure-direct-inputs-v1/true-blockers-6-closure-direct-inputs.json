@@ -1,0 +1,395 @@
+{
+  "schema": "pgextwin.true-blockers-6-closure-direct-inputs/v1",
+  "generatedAtUtc": "2026-12-25T18:08:00Z",
+  "step": "Step 4: True Blockers 6 Closure Direct Inputs Pack",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "liveBaseline": {
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "priorityActionActualVerdicts": "10/45",
+    "latestPriorityRunId": "51825578052",
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "751667b3af54c39c1b8a8a5ba7e0cb0c4e99f1ff",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "bridgeRealClosure": "0/28",
+    "noticeFinalClosure": "0/83",
+    "notIncludedPageDisplay": "23/29 (remaining 6 HOLD in PR #728)",
+    "diagnosticSubRunsObserved": {
+      "hostIntake9RunId": "51808551945",
+      "pgportLiveObserveRunId": "51810712634"
+    },
+    "existingSiblingPacksNoOverlap": [
+      "#714",
+      "#718",
+      "#720",
+      "#721",
+      "#723",
+      "#725",
+      "#726",
+      "#728"
+    ],
+    "canonicalDefinitionPrs": [
+      "#631",
+      "#659"
+    ]
+  },
+  "readinessSummary": {
+    "totalTrueBlockers": 6,
+    "closedCount": 0,
+    "readyToCloseNowCount": 0,
+    "openHoldCount": 6,
+    "diagnosticEvidencePartiallyObservedIds": [
+      "HOLD-DATA-01",
+      "HOLD-LIVE-02"
+    ],
+    "totalFixedInputFields": 27,
+    "totalNullInputFields": 19
+  },
+  "trueBlockers": [
+    {
+      "canonicalHoldId": "HOLD-DATA-01",
+      "category": "data-missing",
+      "title": "Trusted Windows host originals & SDK/local source intake unsupplied",
+      "currentStatus": "HOLD_OPEN",
+      "readyToClose": false,
+      "liveDiagnosticProgressNote": "host-intake-9.yml Run 51808551945 (sha 3a3d03a23d) completed/success (9/9 diagnostic host original receipts observed per PR #687); formal per-slot SDK/envelope intake remains open.",
+      "fixedInputs": {
+        "candidateBranch": "candidate/final-296-v1",
+        "candidateLiveHead": "751667b3af54c39c1b8a8a5ba7e0cb0c4e99f1ff",
+        "hostIntakeWorkflow": "pgextwin/private-prep:.github/workflows/host-intake-9.yml",
+        "observedDiagnosticHostIntakeRunId": "51808551945",
+        "observedDiagnosticHostIntakeCount": "9/9"
+      },
+      "nullInputs": {
+        "formalHostIntakeBindingReceipt": {
+          "value": null,
+          "reason": "Run 51808551945 is diagnostic-only (sha 3a3d03a23d); formal-workflow binding receipt is not yet emitted.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-1-REMAINING-SLOT-HOST-SDK-AND-ENVELOPE-INPUTS"
+          ]
+        },
+        "remainingSlotsSdkPreflight": {
+          "value": null,
+          "reason": "Per-slot sdk_preflight inputs for remaining 35/45 priority rows (and full 296 slots) are not yet supplied.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-1-REMAINING-SLOT-HOST-SDK-AND-ENVELOPE-INPUTS"
+          ]
+        },
+        "remainingSlotsPrivateInputEnvelope": {
+          "value": null,
+          "reason": "Per-slot private_input_envelope values are runtime/dispatch-time secrets and must not be fabricated.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-1-REMAINING-SLOT-HOST-SDK-AND-ENVELOPE-INPUTS"
+          ]
+        },
+        "upstreamPinnedGetAvailabilityReceipt": {
+          "value": null,
+          "reason": "Live upstream reachability and hash verification can only be observed during authorized dispatch execution.",
+          "owner": "upstream_external",
+          "blockerIds": [
+            "UPSTREAM-1-PINNED-GET-AND-EXTERNAL-ARTIFACT-AVAILABILITY"
+          ]
+        }
+      },
+      "closureCriteria": [
+        "All 9 trusted Windows host originals bound to formal-workflow receipt with verified SHA-256.",
+        "sdk_preflight and private_input_envelope supplied and verified for all required formal-build slots.",
+        "Zero unverified/fabricated host or SDK inputs."
+      ],
+      "blockerIds": [
+        "MUSE-1-REMAINING-SLOT-HOST-SDK-AND-ENVELOPE-INPUTS",
+        "UPSTREAM-1-PINNED-GET-AND-EXTERNAL-ARTIFACT-AVAILABILITY"
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-DATA-02",
+      "category": "data-missing",
+      "title": "Actual final private candidate outputs, recipe SHA-256 bindings & 83-slot final NOTICE ZIPs unsupplied",
+      "currentStatus": "HOLD_OPEN",
+      "readyToClose": false,
+      "liveDiagnosticProgressNote": "single-slot-final.yml reached 10/45 diagnostic actual verdicts (latest seq10 rum|18 Run 51825578052 success); formal production outputs remain 0/296 and NOTICE final closure remains 0/83.",
+      "fixedInputs": {
+        "candidateLiveHead": "751667b3af54c39c1b8a8a5ba7e0cb0c4e99f1ff",
+        "singleSlotWorkflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+        "diagnosticActualVerdictsCount": "10/45",
+        "latestDiagnosticRunId": "51825578052",
+        "referenceInputPacks": [
+          "#713",
+          "#716",
+          "#720",
+          "#721",
+          "#723",
+          "#725",
+          "#726"
+        ]
+      },
+      "nullInputs": {
+        "actualFinalProductionZips296": {
+          "value": null,
+          "reason": "0/296 formal production ZIPs have been built and privately preserved under formal workflow.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-2-EXECUTE-REMAINING-PRIORITY-AND-296-FINAL-BUILDS",
+            "DOT-1-REMAINING-SAME-RUN-AND-BRIDGE-ADAPTERS"
+          ]
+        },
+        "effectiveRecipeSha256FinalBindings296": {
+          "value": null,
+          "reason": "Final build-bound effective_recipe_sha256 receipts exist only after each formal slot run succeeds.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-2-EXECUTE-REMAINING-PRIORITY-AND-296-FINAL-BUILDS"
+          ]
+        },
+        "noticeFinalProductionZips83": {
+          "value": null,
+          "reason": "NOTICE final closure is 0/83 slots; awaiting final production ZIPs and dot consumer closure wiring (#713/#720).",
+          "owner": "dot",
+          "blockerIds": [
+            "DOT-2-BRIDGE-AND-NOTICE-CONSUMER-CLOSURE-WIRING",
+            "MUSE-2-EXECUTE-REMAINING-PRIORITY-AND-296-FINAL-BUILDS"
+          ]
+        },
+        "formalProductionSigningAuthorization": {
+          "value": null,
+          "reason": "Production signing/publication authorization is prohibited until owner GO.",
+          "owner": "owner",
+          "blockerIds": [
+            "OWNER-3-SIGNING-AND-PUBLICATION-GO-AUTHORIZATION"
+          ]
+        }
+      },
+      "closureCriteria": [
+        "45/45 priority actions and 296/296 target slots produce actual final ZIPs with 4-hash receipts and privately_preserved=true.",
+        "83/83 NOTICE slots pass byte-bound final production ZIP verification (0/83 -> 83/83).",
+        "Zero recipe SHA-256 drift between formal candidate commit and produced artifacts."
+      ],
+      "blockerIds": [
+        "DOT-1-REMAINING-SAME-RUN-AND-BRIDGE-ADAPTERS",
+        "DOT-2-BRIDGE-AND-NOTICE-CONSUMER-CLOSURE-WIRING",
+        "MUSE-2-EXECUTE-REMAINING-PRIORITY-AND-296-FINAL-BUILDS",
+        "OWNER-3-SIGNING-AND-PUBLICATION-GO-AUTHORIZATION",
+        "UPSTREAM-1-PINNED-GET-AND-EXTERNAL-ARTIFACT-AVAILABILITY"
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-IMPL-03",
+      "category": "implementation-missing",
+      "title": "Candidate/rehearsal verifier & manifest fixes remain unmerged draft PRs not applied to private formal workflow",
+      "currentStatus": "HOLD_OPEN",
+      "readyToClose": false,
+      "liveDiagnosticProgressNote": "Draft PRs (#616/#617/#628/#629 and recent dot diagnostic PRs #714/#724/#727) remain OPEN drafts (mergedPRs=0); runtime_witness drivers remain fail-closed.",
+      "fixedInputs": {
+        "candidateLiveHead": "751667b3af54c39c1b8a8a5ba7e0cb0c4e99f1ff",
+        "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+        "trackedUnmergedDraftPrs": [
+          "#616",
+          "#617",
+          "#628",
+          "#629",
+          "#714",
+          "#724",
+          "#727"
+        ],
+        "mergedFormalWorkflowPrsCount": 0
+      },
+      "nullInputs": {
+        "consolidatedFormalWorkflowMergeCommitSha": {
+          "value": null,
+          "reason": "No draft PR has been merged or promoted into the authorized private formal workflow.",
+          "owner": "owner",
+          "blockerIds": [
+            "OWNER-1-AUTHORIZE-FORMAL-WORKFLOW-MERGE-AND-PROMOTION",
+            "DOT-3-FORMAL-WORKFLOW-INTEGRATION-CANDIDATE-CODE"
+          ]
+        },
+        "runtimeWitnessDriverImplementationCommitSha": {
+          "value": null,
+          "reason": "invoke-final-private-diagnostic.ps1 still fails closed for BOUNDED_RUNTIME_WITNESS (PR #723/#725/#726).",
+          "owner": "dot",
+          "blockerIds": [
+            "DOT-1-REMAINING-SAME-RUN-AND-BRIDGE-ADAPTERS"
+          ]
+        },
+        "formalWorkflowPromotionApprovalId": {
+          "value": null,
+          "reason": "Owner promotion approval is pending.",
+          "owner": "owner",
+          "blockerIds": [
+            "OWNER-1-AUTHORIZE-FORMAL-WORKFLOW-MERGE-AND-PROMOTION"
+          ]
+        }
+      },
+      "closureCriteria": [
+        "All required verifier, manifest, adapter, and runtime-witness driver fixes are integrated without conflict and merged into the authorized formal workflow.",
+        "Owner explicitly authorizes promotion from draft rehearsal to formal workflow.",
+        "Post-merge formal workflow commit SHA is pinned and verified."
+      ],
+      "blockerIds": [
+        "DOT-1-REMAINING-SAME-RUN-AND-BRIDGE-ADAPTERS",
+        "DOT-3-FORMAL-WORKFLOW-INTEGRATION-CANDIDATE-CODE",
+        "OWNER-1-AUTHORIZE-FORMAL-WORKFLOW-MERGE-AND-PROMOTION"
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-LIVE-01",
+      "category": "live-check",
+      "title": "Actual final runtime & 28-edge dependency-bridge witness execution unobserved",
+      "currentStatus": "HOLD_OPEN",
+      "readyToClose": false,
+      "liveDiagnosticProgressNote": "bridge real closure remains 0/28 edges; plpgsql_check final 5 (#723), roaringbitmap DLL witness 5 (#725), and HTTP alternative witness 4 (#726) are all ready 0/N (NO_GO_HOLD).",
+      "fixedInputs": {
+        "candidateLiveHead": "751667b3af54c39c1b8a8a5ba7e0cb0c4e99f1ff",
+        "bridgeEdgesTotal": 28,
+        "bridgeEdgesClosed": 0,
+        "runtimeWitnessInputPacks": [
+          "#714",
+          "#718",
+          "#723",
+          "#725",
+          "#726"
+        ]
+      },
+      "nullInputs": {
+        "bridge28EdgeActualWitnessRunIds": {
+          "value": null,
+          "reason": "0/28 dependency-bridge edges have completed live final witness execution.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "DOT-2-BRIDGE-AND-NOTICE-CONSUMER-CLOSURE-WIRING",
+            "MUSE-3-EXECUTE-BRIDGE-28-AND-RUNTIME-WITNESS-RUNS"
+          ]
+        },
+        "boundedRuntimeWitnessRunIds14Slots": {
+          "value": null,
+          "reason": "plpgsql_check (5), roaringbitmap (5), and http (4) bounded runtime witness runs are blocked by driver HOLD and prerequisite build_compare.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "DOT-1-REMAINING-SAME-RUN-AND-BRIDGE-ADAPTERS",
+            "MUSE-3-EXECUTE-BRIDGE-28-AND-RUNTIME-WITNESS-RUNS"
+          ]
+        },
+        "actualLoadedDllAndSqlSmokeReceipts": {
+          "value": null,
+          "reason": "Loaded-DLL, CREATE EXTENSION, and SQL smoke receipts exist only after live runtime witness execution.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-3-EXECUTE-BRIDGE-28-AND-RUNTIME-WITNESS-RUNS"
+          ]
+        }
+      },
+      "closureCriteria": [
+        "28/28 dependency-bridge edges produce actual final positive execution & reviewable witness receipts.",
+        "All bounded runtime witness cohorts (plpgsql_check 5/5, roaringbitmap 5/5, http 4/4) pass isolated runtime & loaded-DLL checks against actual final ZIPs.",
+        "Zero unobserved runtime/bridge edges remain."
+      ],
+      "blockerIds": [
+        "DOT-1-REMAINING-SAME-RUN-AND-BRIDGE-ADAPTERS",
+        "DOT-2-BRIDGE-AND-NOTICE-CONSUMER-CLOSURE-WIRING",
+        "MUSE-3-EXECUTE-BRIDGE-28-AND-RUNTIME-WITNESS-RUNS",
+        "UPSTREAM-1-PINNED-GET-AND-EXTERNAL-ARTIFACT-AVAILABILITY"
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-LIVE-02",
+      "category": "live-check",
+      "title": "Live Windows host TCP dynamic/excluded port range (netsh), bind & PostgreSQL start unobserved",
+      "currentStatus": "HOLD_OPEN",
+      "readyToClose": false,
+      "liveDiagnosticProgressNote": "pgport-live-observe.yml Run 51810712634 (sha 7c0775e398, 2026-12-25T15:57:18Z) completed/success on diagnostic workflow; formal-workflow binding/acceptance remains open.",
+      "fixedInputs": {
+        "pgportWorkflow": "pgextwin/private-prep:.github/workflows/pgport-live-observe.yml",
+        "observedDiagnosticPgportRunId": "51810712634",
+        "observedDiagnosticPgportCommit": "7c0775e398",
+        "observedDiagnosticPgportConclusion": "completed/success"
+      },
+      "nullInputs": {
+        "formalWorkflowPgportObservationReceiptId": {
+          "value": null,
+          "reason": "Run 51810712634 executed on diagnostic commit 7c0775e398; formal-workflow receipt binding or re-run on merged formal commit is pending.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-4-CONFIRM-OR-RERUN-PGPORT-OBSERVATION-IN-FORMAL-FLOW"
+          ]
+        },
+        "ownerAcceptanceOfPgportEvidence": {
+          "value": null,
+          "reason": "Owner signoff confirming netsh dynamic/excluded port range, TCP bind, and PG start receipt satisfies formal gate is pending.",
+          "owner": "owner",
+          "blockerIds": [
+            "OWNER-1-AUTHORIZE-FORMAL-WORKFLOW-MERGE-AND-PROMOTION"
+          ]
+        }
+      },
+      "closureCriteria": [
+        "Live Windows host netsh dynamic/excluded port range, actual TCP bind, and PostgreSQL normal start/stop receipt is bound to the authorized formal workflow commit.",
+        "Owner/formal gate verifies receipt integrity and marks HOLD-LIVE-02 closed."
+      ],
+      "blockerIds": [
+        "MUSE-4-CONFIRM-OR-RERUN-PGPORT-OBSERVATION-IN-FORMAL-FLOW",
+        "OWNER-1-AUTHORIZE-FORMAL-WORKFLOW-MERGE-AND-PROMOTION"
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-OWN-01",
+      "category": "owner-decision",
+      "title": "Per-frame genuine owner approval & final formal binding authorization (0/296)",
+      "currentStatus": "HOLD_OPEN",
+      "readyToClose": false,
+      "liveDiagnosticProgressNote": "PR #652/#653 owner-decision packet exists (packetComplete=true), but PR #659 confirms ownerDecisionMade=false, decisionStatus=UNDECIDED_PENDING_OWNER, formalBinding=0/296.",
+      "fixedInputs": {
+        "diagnosedSlots": "296/296",
+        "repairPendingSlots": 0,
+        "formalBindingSlots": "0/296",
+        "ownerDecisionPacketPrs": [
+          "#652",
+          "#653",
+          "#659"
+        ],
+        "notIncludedDisplayProgress": "23/29 (remaining 6 HOLD in PR #728)"
+      },
+      "nullInputs": {
+        "finalReadbackEvidenceBundleSha256": {
+          "value": null,
+          "reason": "Complete readback bundle across 296/296 final builds, 28/28 bridge edges, and 83/83 NOTICE slots does not yet exist.",
+          "owner": "manual_dispatch_muse",
+          "blockerIds": [
+            "MUSE-5-ASSEMBLE-FINAL-READBACK-PACKAGE-FOR-OWNER-APPROVAL"
+          ]
+        },
+        "perFrameGenuineOwnerApprovalRecord296": {
+          "value": null,
+          "reason": "Genuine per-frame owner approval (296/296) has not been issued.",
+          "owner": "owner",
+          "blockerIds": [
+            "OWNER-2-GENUINE-PER-FRAME-APPROVAL-AND-FORMAL-BINDING-296"
+          ]
+        },
+        "finalFormalBindingAndReleaseGoDecision": {
+          "value": null,
+          "reason": "Final formal binding, signing, and publication GO decision is strictly reserved for the owner.",
+          "owner": "owner",
+          "blockerIds": [
+            "OWNER-2-GENUINE-PER-FRAME-APPROVAL-AND-FORMAL-BINDING-296",
+            "OWNER-3-SIGNING-AND-PUBLICATION-GO-AUTHORIZATION"
+          ]
+        }
+      },
+      "closureCriteria": [
+        "All 5 technical/live/data/implementation true blockers (HOLD-DATA-01, HOLD-DATA-02, HOLD-IMPL-03, HOLD-LIVE-01, HOLD-LIVE-02) are closed.",
+        "Complete actual-build and readback evidence bundle is reviewed by the owner.",
+        "Owner explicitly records genuine per-frame approval (296/296) and formal binding authorization (decisionStatus != UNDECIDED_PENDING_OWNER)."
+      ],
+      "blockerIds": [
+        "MUSE-5-ASSEMBLE-FINAL-READBACK-PACKAGE-FOR-OWNER-APPROVAL",
+        "OWNER-2-GENUINE-PER-FRAME-APPROVAL-AND-FORMAL-BINDING-296",
+        "OWNER-3-SIGNING-AND-PUBLICATION-GO-AUTHORIZATION"
+      ]
+    }
+  ]
+}
