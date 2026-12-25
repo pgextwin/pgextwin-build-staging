@@ -130,7 +130,7 @@ try{
    if(!$ranges.Count){$m+=@('RANGE_COUNT','RANGE_VALUES')}
    else{
     $rangeJson=ConvertTo-Json -InputObject @($ranges) -Compress
-    $setResult=@($rangeJson|& $python -I -B "$PSScriptRoot/verify-egress.py" --family $family)
+    $setResult=@($rangeJson|& $python -I -B "$PSScriptRoot/../reviewed/verify-egress.py" --family $family)
     $setExit=$LASTEXITCODE
     if($setExit -ne 0 -or $setResult.Count -ne 1 -or $setResult[0] -cne 'ADDRESS_SET_MATCH'){$m+='RANGE_VALUES'}
    }
