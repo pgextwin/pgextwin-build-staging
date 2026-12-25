@@ -31,7 +31,8 @@ NEXT_SLOTS=("pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18")
 FIXED_SLOTS=FIRST_SLOTS+NEXT_SLOTS
 CRON_SLOT="pg_cron|16"
 RECORD_SLOT="pgfr_record|16"
-BRIDGE_SOURCE_SLOTS=(CRON_SLOT,RECORD_SLOT)
+CRON_SLOTS=(CRON_SLOT,"pg_cron|15","pg_cron|17","pg_cron|18")
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+(RECORD_SLOT,)
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
