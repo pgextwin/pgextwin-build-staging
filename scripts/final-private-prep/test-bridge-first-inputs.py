@@ -29,8 +29,8 @@ def main():
     reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,a2,d),"no source grant");count+=1
     a2=copy.deepcopy(a);a2["allow_pinned_winflex_get"]=True
     reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,a2,d),"cron no WinFlex");count+=1
-    reject(lambda:q.route(b.RECORD),"consumer remains on existing dependency HOLD");count+=1
-    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS[-1]==b.CRON,"no original slot replacement");count+=1
+    need(q.route(b.RECORD)["sequence"]==20 and q.route(b.RECORD)["needsWinflex"] is False,"record16 precise build-compare candidate");count+=1
+    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS[-2:]==(b.CRON,b.RECORD),"no original slot replacement");count+=1
     plan=w.fixed_plan()
     for slot,total in ((b.CRON,4),(b.RECORD,2)):
         ref=b.planned_reference(ROOT,slot);row=next(r for r in plan["actions"] if r["slot_key"]==slot)
@@ -83,5 +83,21 @@ def main():
         need(not b.approved_provider_get(dict(ca,provider_artifact_id=124),obs),"different artifact not approved");count+=1
         need(not b.approved_provider_get(dict(ca,allow_pinned_provider_artifact_get=False),obs),"no artifact grant");count+=1
         reject(lambda:b.provider_api_paths(dict(obs,provider_repository="other/repo")),"different repo");count+=1
+        b.verify_provider_descriptor_inputs(obs,fr,ar);count+=1
+        reject(lambda:b.verify_provider_descriptor_inputs(obs,fr,b"{}"),"wrong raw producer approval");count+=1
+        pr,rr,ff,aa,dg,rt=t.fixture(b.RECORD)
+        rr["selected_SDK_edge"]=True;rr["sdk_expected"].update(selectedPgfrMemberCount=14,selectedPgfrMemberRosterSha256=b.SELECTED_SDK["rosterSha256"]);rr["depends_on_provider_slots"]=[b.CRON]
+        ff["actual_source_archive_or_checkout_receipt_sha256"]=None;ff["planned_source_descriptor_sha256"]=dg
+        ff["sdk"].update(selected_member_count=14,selected_member_roster_sha256=b.SELECTED_SDK["rosterSha256"])
+        ff["provider_inputs"]=[obs];ff["actual_provider_descriptor_sha256"]=b.sha(b.canon(obs)+b"\n");aa.update(ca)
+        values=w.validate_single_slot_frame(pr,rr,"BUILD_COMPARE",ff,dg,aa,dg)["input_values"]
+        need(values["allow_prior_artifact"] and values["allow_source_get"] and not values["allow_runtime_witness"] and not values["allow_winflex_get"],"exact record build-only permission");count+=1
+        reject(lambda:w.validate_single_slot_frame(pr,rr,"BUILD_COMPARE",ff,dg,dict(aa,allow_pinned_provider_artifact_get=False),dg),"missing record provider grant");count+=1
+        reject(lambda:w.validate_single_slot_frame(pr,rr,"BUILD_COMPARE",ff,dg,dict(aa,provider_artifact_id=124),dg),"wrong provider id");count+=1
+        with tempfile.TemporaryDirectory() as sd:
+            pg=pathlib.Path(sd);(pg/"lib").mkdir();(pg/"share/extension").mkdir(parents=True)
+            observed=b.install_cron_owned(ROOT,pg,inner,obs)
+            need(len(observed)==10 and b.current_install_map(pg,observed)==observed,"actual historical bytes staged in isolated synthetic SDK directories");count+=1
+            reject(lambda:b.install_cron_owned(ROOT,pg,inner,obs),"no overwriting existing SDK paths");count+=1
     print(f"{count}/{count} bridge-first planned-input / exact candidate data / local Git fixture checks; no actual GET, approval, build or dispatch")
 if __name__=="__main__":main()

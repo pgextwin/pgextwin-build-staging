@@ -38,6 +38,13 @@ def make_frame(a):
          and pre["candidate_not_merged_to_main"] is True and pre["attempt"]==1 and pre["guard_expected"] is True
          and type(pre["observed_epoch"]) is int and -60<=int(time.time())-pre["observed_epoch"]<=900,"MUSE_CURRENT_SCOPE_PREFLIGHT_REQUIRED")
     receipts={"source":read(a.source_reference),"sdk":read(a.sdk_receipt),"isolation":read(a.isolation_receipt)}
+    provider=None
+    if a.slot==q.RECORD_SLOT:
+        need(all(x is not None for x in (a.provider_reference,a.producer_frame,a.producer_approval)),"ACTUAL_CRON_PRODUCER_INPUTS_REQUIRED")
+        receipts.update(provider=read(a.provider_reference),**{"producer-frame":read(a.producer_frame),"producer-approval":read(a.producer_approval)})
+        provider=q.bridge_helper().verify_provider_descriptor_inputs(q.parse(receipts["provider"]),receipts["producer-frame"],receipts["producer-approval"])
+        need(receipts["provider"]==q.canonical(provider)+b"\n","EXACT_PROVIDER_DESCRIPTOR_RAW_ENCODING")
+    else:need(all(x is None for x in (a.provider_reference,a.producer_frame,a.producer_approval)),"PROVIDER_NOT_DECLARED_FOR_SLOT")
     if route["needsWinflex"]:
         need(a.winflex_receipt is not None,"REQUIRED_WINFLEX_RECEIPT_FOR_PG_TLE")
         receipts["winflex"]=read(a.winflex_receipt);q.prior_host_receipt(q.parse(receipts["winflex"]),"winflex")
@@ -68,11 +75,17 @@ def make_frame(a):
                        "one_slot_no_matrix":True,"guards_independently_reviewed":live["guards_independently_reviewed"],
                        "private_output_only":True,"no_formal_finalize_sign_release":True},
            "provider_inputs":[],"live_preflight_record":pre}
-    if a.slot==q.CRON_SLOT:
+    if a.slot in q.BRIDGE_SOURCE_SLOTS:
         # No retained source archive or prior actual checkout exists. Bind the
         # planned exact Git descriptor now, and measure real source in the Run.
         frame["planned_source_descriptor_sha256"]=q.sha(receipts["source"])
         frame["actual_source_archive_or_checkout_receipt_sha256"]=None
+    if a.slot==q.RECORD_SLOT:
+        actual_sdk=q.parse(receipts["sdk"])["actual"]
+        need(actual_sdk["selectedMemberCount"]==e["selectedPgfrMemberCount"] and actual_sdk["selectedMemberRosterSha256"]==e["selectedPgfrMemberRosterSha256"],"ACTUAL_PRIOR_SELECTED_SDK_RECEIPT")
+        frame["sdk"].update(selected_member_count=e["selectedPgfrMemberCount"],selected_member_roster_sha256=e["selectedPgfrMemberRosterSha256"])
+        frame["provider_inputs"]=[provider]
+        frame["actual_provider_descriptor_sha256"]=q.sha(receipts["provider"])
     if route["needsWinflex"]:
         frame["host"].update({"host_local_winflex_positive":True,"winflex_host_intake_receipt_sha256":q.sha(receipts["winflex"]),
           "winflex_archive_sha256":win["sha256"],"winflex_archive_bytes":win["bytes"],"winflex_exe_sha256":win["exeSha256"],"winflex_exe_bytes":win["exeBytes"],"pg_tle_local_intake_wired":True})
@@ -111,6 +124,7 @@ def main():
     s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.SAME_RUN_SLOTS,default="pg_tle|17")
     for n in ("live-preflight","source-reference","sdk-receipt","isolation-receipt","out"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.add_argument("--winflex-receipt",type=pathlib.Path)
+    for flag in ("provider-reference","producer-frame","producer-approval"):s.add_argument("--"+flag,type=pathlib.Path)
     s.set_defaults(fn=make_frame)
     s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.SAME_RUN_SLOTS,default="pg_tle|17")
     for n in ("inputs","approval","output"):s.add_argument("--"+n,type=pathlib.Path,required=True)

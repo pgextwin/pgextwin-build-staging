@@ -41,9 +41,9 @@ def local(p):
 def mod(p):
     spec=importlib.util.spec_from_file_location(p.stem,p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 def route(slot):
-    need(slot==CRON,"BRIDGE_FIRST_DISPATCH_IS_CRON_ONLY")
+    need(slot in PINS,"BRIDGE_FIRST_FIXED_SLOT")
     p=PINS[slot]
-    return {"slot":slot,"sequence":11,"extension":p["extension"],"major":16,"mode":"SAME_RUN_PINNED_CRON16_SOURCE",
+    return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":16,"mode":"SAME_RUN_PINNED_CRON16_SOURCE" if slot==CRON else "SAME_RUN_PINNED_PGFR_RECORD16_SOURCE_AND_CRON_PROVIDER",
             "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
             "sdk_url":SDK_URL,"sdk_sha256":SDK_SHA,"needsWinflex":False}
 def planned_reference(root,slot):
@@ -100,20 +100,23 @@ def acquire_source(root,work,prior,slot,git):
             n=v["upstreamPath"];need(n in roster and local(up/n)==local(ext/v["repositoryPath"]),"ACTUAL_BRIDGE_UPSTREAM_LICENSE_BYTES")
     # Existing adapter/packager inputs must come from observed checkout; no
     # prior binary ZIP or retained-package README substitutes for source.
-    need({"README.md","Makefile.win","pg_cron.control","LICENSE"}<=set(roster),"ACTUAL_CRON_SOURCE_INPUTS")
+    required={"README.md","Makefile.win","pg_cron.control","LICENSE"} if slot==CRON else {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"}
+    need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
     return up,{"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
       "actualTree":tree,"matchedSourceFiles":len(roster),"sourceRosterSha256":sha(canon(roster)),
       "plannedSourceReferenceSha256":sha(canon(prior)+b"\n"),"retainedSourceArchiveSha256":None,
       "actualGitCheckoutVerified":True,"actualUpstreamReadme":roster["README.md"],"formalBindingCount":0}
-def compare_cron(root,inner):
+def bridge_comparator(root):
     # Reuse the exact already-reviewed #590 compare_final and locked provider
     # baseline. No new finality decision or package mutation.
     helper=root/"scripts/final-private-prep/reviewed/compare-final-dependency-inputs.py"
     lock=root/"metadata/final-private-prep/provider-sdk-lock.json"
     need(pair(local(helper))==[8978,"c798781ba02a7eba62eb416cd48bfc0d4e7ea512a3b554ac7bdb14b655832453"] and pair(local(lock))==[130166,"4967273f64f43fc90bc87e3a76dfac2125b57de5ff7305318de03468d622f66b"],"REVIEWED_PROVIDER_COMPARATOR_AND_LOCK")
-    p=mod(helper);data=parse(local(lock));spec=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==CRON)
-    result=p.compare_final(inner,spec,data["actualRetainedProviderInstallMembers"][CRON])
-    return result
+    return mod(helper),parse(local(lock))
+def compare_provider(root,slot,inner):
+    p,data=bridge_comparator(root);spec=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==slot)
+    return p.compare_final(inner,spec,data["actualRetainedProviderInstallMembers"][slot])
+def compare_cron(root,inner):return compare_provider(root,CRON,inner)
 def provider_reference(root,outer,locator,frame_raw,approval_raw,true_sha):
     """Create seq20's actual producer-input descriptor from an actual private
     archive, independent locator, raw original frame, and true approval.
@@ -168,6 +171,67 @@ def provider_reference(root,outer,locator,frame_raw,approval_raw,true_sha):
       "producer_frame_sha256":sha(frame_raw),"true_producer_approval_rehash":true_sha,
       "privately_preserved":True,"producer_normal_cleanup":True,
       "provider_runtime_certified":False,"actualFinalBridgeBinding":False,"formalBindingCount":0}
+def verify_provider_descriptor_inputs(descriptor,producer_frame_raw,producer_approval_raw):
+    need(descriptor["schema"]=="pgextwin.bridge-first.private-provider-input/v1" and descriptor["status"]=="ACTUAL_BUILD_PROVIDER_INPUT_NOT_RUNTIME_CERTIFIED"
+      and descriptor["provider_slot_key"]==CRON and descriptor["consumer_slot_key"]==RECORD and descriptor["provider_repository"]=="pgextwin/private-prep"
+      and descriptor["producer_frame_sha256"]==sha(producer_frame_raw) and descriptor["true_producer_approval_rehash"]==sha(producer_approval_raw)
+      and descriptor["privately_preserved"] is True and descriptor["producer_normal_cleanup"] is True
+      and descriptor["provider_runtime_certified"] is False and descriptor["actualFinalBridgeBinding"] is False
+      and type(descriptor["formalBindingCount"]) is int and descriptor["formalBindingCount"]==0
+      and type(descriptor["provider_install_member_count"]) is int and descriptor["provider_install_member_count"]==10,"ACTUAL_CRON_PROVIDER_DESCRIPTOR_INPUT")
+    f=parse(producer_frame_raw);a=parse(producer_approval_raw)
+    need(f["slot_key"]==a["slot_key"]==CRON and f["mode"]==a["mode"]=="BUILD_COMPARE"
+      and f["candidate_source_head"]==a["workflow_head"]==descriptor["provider_head"]
+      and f["workflow"]["repository"]==descriptor["provider_repository"]
+      and f["workflow"]["head"]==descriptor["provider_head"] and a["candidate_input_manifest_sha256"]==sha(producer_frame_raw)
+      and a["approved"] is True and a["no_formal_actions"] is True,
+      "ACTUAL_CRON_PRODUCER_ORIGINAL_RECEIPTS")
+    provider_api_paths(descriptor)
+    for k in ("provider_outer_sha256","actual_final_inner_sha256","actual_final_install_roster_sha256","producer_readback_sha256","producer_frame_sha256","true_producer_approval_rehash"):
+        need(isinstance(descriptor[k],str) and re.fullmatch("[a-f0-9]{64}",descriptor[k]) is not None,"EXACT_PROVIDER_DIGEST_INPUT")
+    return descriptor
+def selected_sdk_map(root,pg):
+    p,data=bridge_comparator(root);spec=next(s for s in data["retainedBridgeLock"]["sdk"] if s["pg_major"]==16)
+    need(spec["archive_sha256"]==SDK_SHA and len(spec["member_specs"])==SELECTED_SDK["count"],"EXISTING_SELECTED_SDK_LOCK")
+    got={}
+    for path,expected in spec["member_specs"].items():
+        n=path.removeprefix("pgsql/");value=pair(local(pg/n))
+        need(value==expected,"ACTUAL_SELECTED_SDK_MEMBER_BYTES")
+        got[n]=value
+    need(p.canon(got)==spec["member_roster_sha256"]==SELECTED_SDK["rosterSha256"],"ACTUAL_SELECTED_SDK_ROSTER")
+    return got
+def install_cron_owned(root,pg,inner,descriptor):
+    p,data=bridge_comparator(root);comp=compare_cron(root,inner)
+    need(comp["actualInnerSha256"]==descriptor["actual_final_inner_sha256"] and comp["actualInnerBytes"]==descriptor["actual_final_inner_bytes"]
+      and comp["actualInstallRosterSha256"]==descriptor["actual_final_install_roster_sha256"] and comp["actualInstallMemberCount"]==10
+      and comp["added"]==comp["removed"]==comp["extraRuntimePaths"]==[],"ACTUAL_PROVIDER_PACKAGE_MEMBER_JOIN")
+    expected=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==CRON)["install_paths"]
+    allfacts=p.closed_roster(inner,allow_dirs=True);facts={n:allfacts[n] for n in expected}
+    need(p.canon(facts)==descriptor["actual_final_install_roster_sha256"],"ACTUAL_PROVIDER_INSTALL_ROSTER")
+    # Owned and fresh SDK: no replacement of SDK files, no other installed
+    # PostgreSQL, no native launch; exactly the observed ten provider paths.
+    with zipfile.ZipFile(io.BytesIO(inner)) as z:
+        for name in sorted(expected):
+            target=pg/name
+            need(not target.exists() and target.parent.resolve().is_relative_to(pg.resolve()),"OWNED_FRESH_CRON_INSTALL_PATH")
+            raw=z.read(name);need(pair(raw)==facts[name],"ACTUAL_PROVIDER_MEMBER_READ")
+            with target.open("xb") as out:out.write(raw)
+    need(current_install_map(pg,facts)==facts,"ACTUAL_CRON_INSTALL_READBACK")
+    return facts
+def current_install_map(pg,expected):
+    out={n:pair(local(pg/n)) for n in expected}
+    need(out==expected,"ACTUAL_INSTALLED_MEMBER_ROSTER_CHANGED")
+    return out
+def actual_record_build_observation(root,pg,inner,provider_before,sdk_before):
+    # Actual new record output plus unchanged provider and SDK staging. This
+    # remains BUILD_COMPARE, not a loaded-module or runtime witness.
+    p,data=bridge_comparator(root);comp=compare_provider(root,RECORD,inner)
+    need(comp["actualInstallMemberCount"]==2 and comp["added"]==comp["removed"]==comp["extraRuntimePaths"]==[],"ACTUAL_RECORD_PACKAGE_ROSTER")
+    names=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==RECORD)["install_paths"]
+    allfacts=p.closed_roster(inner,allow_dirs=True);record={n:allfacts[n] for n in names}
+    need(current_install_map(pg,record)==record and current_install_map(pg,provider_before)==provider_before and selected_sdk_map(root,pg)==sdk_before,"ACTUAL_RECORD_PROVIDER_SDK_BEFORE_AFTER")
+    return comp,{"status":"ACTUAL_RECORD_BUILD_AND_DEPENDENCY_MEMBER_BYTES_NOT_RUNTIME","providerInstalledBefore":provider_before,"providerInstalledAfter":provider_before,
+      "sdkSelectedBefore":sdk_before,"sdkSelectedAfter":sdk_before,"recordInstalled":record,"actualRuntimeCertified":False,"formalBindingCount":0}
 def approved_provider_get(a,descriptor):
     """Explicit per-consumer grant for one actual new private artifact only."""
     return (a["slot_key"]==RECORD and a["allow_pinned_provider_artifact_get"] is True and
@@ -190,9 +254,10 @@ def fetch_provider_after_consumer_admission(root,work,descriptor,consumer_approv
     """Future seq20 runtime input adapter: call only after genuine current-frame
     admission in the exact private workflow. No other artifact lookup, fallback,
     publication, or credential forwarding to the build/LocalService worker.
-    This entry is prepared, but seq20 remains HOLD until the real owned runtime
-    driver is connected; it is not exposed as a local CLI command.
+    Used only by the precise seq20 build-compare route, which still requires a
+    separate owned runtime witness before dependency closure. It is not a CLI command.
     """
+    verify_provider_descriptor_inputs(descriptor,producer_frame_raw,producer_approval_raw)
     need(os.environ.get("GITHUB_REPOSITORY")=="pgextwin/private-prep" and os.environ.get("GITHUB_REF")=="refs/heads/candidate/final-296-v1"
          and os.environ.get("GITHUB_RUN_ATTEMPT")=="1" and approved_provider_get(consumer_approval,descriptor),"EXACT_CONSUMER_PROVIDER_GET_APPROVAL")
     need(isinstance(token,str) and bool(token.strip()),"PROVIDER_ARTIFACT_READ_TOKEN_REQUIRED")
@@ -252,5 +317,5 @@ def main():
         print(json.dumps({"slot":RECORD,"sequence":20,"status":"HOLD_ACTUAL_PROVIDER_AND_RUNTIME_ROUTE",
           "providerSlot":CRON,"providerInputs":["actual unsigned inner ZIP","independent successful Run/artifact identity","original readback.json","original producer frame","original producer approval JSON and true independent rehash","actual ten-member install roster","actual runtime evidence as required"],
           "sdkSha256":SDK_SHA,"selectedSdk":SELECTED_SDK,"sourceCommit":PINS[RECORD]["source_commit"],
-          "providerRawTransport":"OWNER_APPROVED_PINNED_SAME_PRIVATE_REPO_ARTIFACT_GET_NOT_YET_WIRED_TO_CONSUMER_RUNTIME","formalBindingCount":0},sort_keys=True))
+          "providerRawTransport":"OWNER_APPROVED_PINNED_SAME_PRIVATE_REPO_ARTIFACT_GET_BUILD_ONLY_RUNTIME_STILL_HOLD","formalBindingCount":0},sort_keys=True))
 if __name__=="__main__":main()

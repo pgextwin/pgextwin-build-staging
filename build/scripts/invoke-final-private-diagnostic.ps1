@@ -32,8 +32,22 @@ Need ($i.sdkArchiveSha256 -ceq $f.sdk.sha256 -and $i.sdkOriginalDeleted -eq $tru
 Need ($Mode -ceq 'BUILD_COMPARE') 'HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE'
 Need ($SlotKey -cmatch '^[a-z][a-z0-9_]*\|(15|16|17|18|19)$') 'SLOT_KEY'
 $ext,$majorText=$SlotKey.Split('|'); $major=[int]$majorText
-# The existing dependency bridge must not be weakened to obtain a package receipt.
-Need ($ext -cnotin @('pgfr_record','pgfr_analyze','timeseries')) 'DEPENDENCY_RUNTIME_HOLD'
+# Other dependency slots and all runtime modes remain HOLD. The owner-approved
+# record16 BUILD_COMPARE exception requires a real newly produced cron ZIP,
+# staged exact provider and SDK maps from the same owned Run, not an old ZIP
+# or a runtime-certification claim.
+if ($ext -cin @('pgfr_record','pgfr_analyze','timeseries')) {
+    $bridge=$i.actualRecordBridgeBuildInputs
+    Need ($SlotKey -ceq 'pgfr_record|16' -and $Mode -ceq 'BUILD_COMPARE' -and $null -ne $bridge -and
+          $f.provider_inputs.Count -eq 1 -and $f.provider_inputs[0].provider_slot_key -ceq 'pg_cron|16' -and
+          $a.allow_pinned_provider_artifact_get -eq $true -and $a.provider_input_sha256 -ceq $f.actual_provider_descriptor_sha256 -and
+          $bridge.providerDescriptorSha256 -ceq $f.actual_provider_descriptor_sha256 -and
+          $bridge.provider.status -ceq 'ACTUAL_PINNED_PROVIDER_INPUT_BYTES' -and
+          $bridge.provider.actualProviderOuterSha256 -ceq $f.provider_inputs[0].provider_outer_sha256 -and
+          $bridge.provider.actualProviderInnerSha256 -ceq $f.provider_inputs[0].actual_final_inner_sha256 -and
+          $bridge.provider.innerOwnedOriginalDeleted -eq $true -and $bridge.provider.providerRuntimeCertified -eq $false -and
+          $bridge.providerInstalledMembers.Count -eq 10 -and $bridge.selectedSdkMembers.Count -eq 14) 'DEPENDENCY_RUNTIME_HOLD'
+}
 $driverPhase='OWNED_INPUTS'
 $owned=(Resolve-Path -LiteralPath $i.ownedWorkRoot).Path
 $pgRoot=(Resolve-Path -LiteralPath $i.sdkRoot).Path
