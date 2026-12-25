@@ -1,0 +1,195 @@
+{
+  "schema": "pgextwin.single-slot-final-seq16-to-seq20-blockers-and-owners/v1",
+  "targetRange": "seq 16..seq 20",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "resolvedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "Muse-confirmed PGPORT re-run Run 51810712634 completed/success (superseding failed Run 51808556068)."
+    }
+  ],
+  "remainingBlockers": [
+    {
+      "id": "DOT-2",
+      "item": "Missing metadata/final-private-prep/effective-recipes.json & runtime recipe binding",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pg_partman|15",
+        "pg_partman|17",
+        "pg_partman|18",
+        "pg_partman|19",
+        "pgfr_record|16"
+      ],
+      "evidence": "metadata/final-private-prep/effective-recipes.json does not exist in PR #680 (3662a4af) or PR #691 (91cc5441); only effective-recipes-delivery-index.json exists with actual_final_runtime_recipe_sha256: null."
+    },
+    {
+      "id": "DOT-3",
+      "item": "Full 40-char expected_commit SHA on private-prep candidate/final-296-v1 & slot additional_holds",
+      "owner": "dot",
+      "status": "UNDETERMINED",
+      "appliesTo": [
+        "pg_partman|15",
+        "pg_partman|17",
+        "pg_partman|18",
+        "pg_partman|19",
+        "pgfr_record|16"
+      ],
+      "evidence": "Observed private-prep short HEAD is 7c0775e3 (full 40-char lowercase SHA required for workflow_dispatch expected_commit after DOT-2/holds clear); PR #691 (91cc5441) targets seq 1."
+    },
+    {
+      "id": "DEP-1",
+      "item": "Upstream central provider slot pg_cron|16 (seq 11) not yet executed",
+      "owner": "Muse/execution_order",
+      "status": "BLOCKED_BY_UPSTREAM_SEQ",
+      "appliesTo": [
+        "pgfr_record|16"
+      ],
+      "evidence": "seq 20 (pgfr_record|16) has depends_on_provider_slots: [pg_cron|16] and runtimeCondition: FINAL_DEPENDENCY_STAGE_WITNESS_REQUIRED; pg_cron|16 must complete first."
+    },
+    {
+      "id": "MUSE-1",
+      "item": "allow_pinned_get (boolean)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_partman|15",
+        "pg_partman|17",
+        "pg_partman|18",
+        "pg_partman|19",
+        "pgfr_record|16"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires boolean allow_pinned_get (default: false) per Run."
+    },
+    {
+      "id": "MUSE-2",
+      "item": "sdk_preflight (fresh one-slot approval/SDK capsule)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pg_partman|15",
+        "pg_partman|17",
+        "pg_partman|18",
+        "pg_partman|19",
+        "pgfr_record|16"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires sdk_preflight string per Run; host-intake-9 Run 51808551945 (9/9 success) verified sdk:15..19 on private-prep, but private receipt JSONs are not copied to public staging."
+    }
+  ],
+  "perSlotSummary": [
+    {
+      "seq": 16,
+      "slot": "pg_partman|15",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "dependsOnProviderSlots": [],
+      "slotSpecificAdditionalHolds": [
+        "PARTMAN_SELECTED_ADAPTER_AND_BGWDLL",
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 17,
+      "slot": "pg_partman|17",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "dependsOnProviderSlots": [],
+      "slotSpecificAdditionalHolds": [
+        "PARTMAN_SELECTED_ADAPTER_AND_BGWDLL",
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 18,
+      "slot": "pg_partman|18",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "dependsOnProviderSlots": [],
+      "slotSpecificAdditionalHolds": [
+        "PARTMAN_SELECTED_ADAPTER_AND_BGWDLL",
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 19,
+      "slot": "pg_partman|19",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "dependsOnProviderSlots": [],
+      "slotSpecificAdditionalHolds": [
+        "PARTMAN_SELECTED_ADAPTER_AND_BGWDLL",
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 20,
+      "slot": "pgfr_record|16",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "MUSE-1",
+        "MUSE-2",
+        "DEP-1"
+      ],
+      "dependsOnProviderSlots": [
+        "pg_cron|16"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CENTRAL_PROVIDER_BINDING",
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    }
+  ]
+}
