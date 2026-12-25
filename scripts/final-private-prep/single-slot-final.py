@@ -55,7 +55,7 @@ def driver_failure_observation(done):
         out.update(d);out["driverMarkerObserved"]=True
     a=marker(b"PGEXTWIN_ADAPTER_FAILURE_V1 ")
     if isinstance(a,dict):
-        keys=set(a)
+        keys=set(a)-{"pgTleAdapterDetailObserved","pgTleAdapterDetail"}
         if keys=={"exceptionType"} and type(a["exceptionType"]) is str and a["exceptionType"] in {"ValueError","RuntimeError","FileNotFoundError","PermissionError","TimeoutExpired","OSError","UnicodeError","UnicodeDecodeError","OTHER"}:
             out["adapterFailure"]={"exceptionType":a["exceptionType"]}
         elif keys in ({"adapterExitCode"},{"adapterExitCode","nativeStage","nativeExitCode"}) and exitnum(a["adapterExitCode"]):
@@ -63,6 +63,13 @@ def driver_failure_observation(done):
                 out["adapterFailure"]={"adapterExitCode":a["adapterExitCode"]}
             elif type(a["nativeStage"]) is str and a["nativeStage"] in {"PG_VERSION","PATCH_EXACT","PATCH_SOURCE_VERIFY","WINFLEX_GENERATE","MSVC_COMPILE","MSVC_LINK","DLL_EXPORTS","DLL_HEADERS","DLL_IMPORTS","POSTGRES_EXPORTS"} and exitnum(a["nativeExitCode"]):
                 out["adapterFailure"]={"adapterExitCode":a["adapterExitCode"],"nativeStage":a["nativeStage"],"nativeExitCode":a["nativeExitCode"]}
+        if "adapterFailure" in out and "adapterExitCode" in out["adapterFailure"] and "pgTleAdapterDetailObserved" in a:
+            out["adapterFailure"]["pgTleAdapterDetailObserved"]=False
+            if a["pgTleAdapterDetailObserved"] is True:
+                try:inner=module(ROOT/"build/scripts/pg-tle-failure-observation.py").detail(a.get("pgTleAdapterDetail"))
+                except (ImportError,OSError,ValueError,TypeError):inner=None
+                if inner is not None:
+                    out["adapterFailure"].update(pgTleAdapterDetailObserved=True,pgTleAdapterDetail=inner)
     return out
 
 def fixed_plan():
