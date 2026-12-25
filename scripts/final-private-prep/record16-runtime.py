@@ -125,8 +125,51 @@ def tool_readback(pg):
 def runtime_pin(port,provider,record,sdk):
     return {"pgVersion":"16.16","serverVersionNum":"160016","pgPort":port,"sdk":{"tools":member_dict(TOOLS)},"sdkLocalDependency":{"required":["bin/libpq.dll","lib/pg_stat_statements.dll","share/extension/pg_stat_statements.control"]},
       "install":sorted(record),"innerMembers":member_dict(record),"dependency":{"install":sorted(provider),"innerMembers":member_dict(provider)},"smoke":SMOKE}
+# An actual runtime failure was reduced to ACTUAL_RUNTIME_SCOPE_AND_CLEANUP
+# although the bounded worker receipt was available. Keep only fixed diagnostic
+# codes, type-safe observations and equality booleans; never return raw worker
+# stdout/stderr, SQL, credential paths, module paths or arbitrary messages.
+WORKER_PHASES={"RUNNER_TOKEN","VERIFY_WINDOWS_TOOLS","LOCAL_CLUSTER_PREFLIGHT","LOOPBACK_DB","STAGED_PACKAGE_AND_PGFR_RECORD","REPRESENTATIVE_PGFR_RECORD_API","PGFR_RECORD_FIXED_SNAPSHOT_HEALTH_CRON_SQL","PGFR_RECORD_ORIGINAL_DROP","STAGE_ORIGINALS","NETSH_EXCLUDED","DECLARED_PORT_OCCUPANCY","OWNED_LOOPBACK_BIND","ISOLATED_EGRESS","LOCALSERVICE_DIAGNOSTIC"}
+WORKER_REASONS={"TOKEN_OR_PID","OWNED_SERVER_PID","INSTALLED_MEMBER_BYTES","SDK_LOCAL_DEP_REQUIRED","SDK_DEPENDENCY_LIVE_PIN","LOADED_CRON_PGSS_BINDING","FIXED_ORIGINAL_SQL","API_SESSION_ENDED","OWNED_BACKEND","PGFR_RECORD_ACTUAL_SNAPSHOT_CRON","MODULE_IDENTITY_CHANGED","PGFR_RECORD_ORIGINAL_CLEANUP","API_SESSION_EXIT","WINDOWS_OWNED_ROOT","LIVE_TOOL_PIN","LIVE_TOOL_VERSION","EGRESS_READBACK_REQUIRED","EGRESS_NOT_BOUND","DECLARED_LOOPBACK_PORT","DECLARED_LOOPBACK_BIND","POSTMASTER_EXIT","POSTMASTER_NOT_READY","SERVER_VERSION_SETTINGS","SMOKE_DB_NOT_EMPTY","INSTALLED_MEMBER_CHANGED","SDK_DEPENDENCY_CHANGED",
+"TOOL_EXIT_POWERSHELL","TOOL_EXIT_PWSH","TOOL_EXIT_PSQL","TOOL_EXIT_PG_CTL","TOOL_EXIT_INITDB","TOOL_EXIT_PG_ISREADY","TOOL_EXIT_POSTGRES","TOOL_EXIT_PG_CONFIG","TimeoutExpired","ValueError","RuntimeError","FileNotFoundError","PermissionError","OSError","JSONDecodeError","KeyError","TypeError","Empty","ConnectionRefusedError","BrokenPipeError","UnicodeDecodeError","AttributeError"}
+LAUNCHER_CODES={"STAGE_ACL","WORK_ACL","OWNED_CURRENT_RUN_SDK_REQUIRED","OWNED_COPIED_SDK_ACL_RESET","RUNTIME_PORT_PIN","NETSH_DYNAMIC","NETSH_DYNAMIC_FORMAT","DYNAMIC_RANGE_SHAPE","NETSH_EXCLUDED_FORMAT","EXCLUDED_RANGE_SHAPE","EXCLUDED_RANGE_UNPARSED_ROW","OBSERVED_PORT_EXCLUDED","DECLARED_PORT_OCCUPIED","ACTUAL_BIND_NOT_OBSERVED","FIREWALL_PROFILE_SET_EMPTY","FIREWALL_PROFILE_DISABLED","EFFECTIVE_RULE_NOT_UNIQUE","EFFECTIVE_APPLICATION_FILTER_NOT_UNIQUE","EFFECTIVE_ADDRESS_FILTER_NOT_UNIQUE","EFFECTIVE_RULE_MISMATCH","INCOMPLETE_FIREWALL_COVERAGE","LOCALSERVICE_ENTRY_MISSING","ISOLATED_WORKER_RECEIPT_MISSING","UNCLASSIFIED_LAUNCHER_EXCEPTION"}
+LAUNCHER_STEPS={"OWNED_BASE_CREATE","OWNED_BASE_ACL","OWNED_WORK_CREATE","OWNED_WORK_ACL","PYTHON_DISCOVERY","SDK_PATH_CHECK","SDK_COPY","SDK_ACL_RESET","RUNTIME_INPUT_COPY","NETSH_AND_BIND","PWSH_DISCOVERY","FIREWALL","TASK_ACTION","TASK_REGISTER","TASK_START","TASK_WAIT","WORKER_RECEIPT"}
+def bounded_worker_observation(worker,expected,exitcode):
+    def obj(x):return x if type(x) is dict else {}
+    def enum(x,allowed):return x if type(x) is str and x in allowed else None
+    def boolean(x):return x if type(x) is bool else None
+    def integer(x,lo=-2147483648,hi=4294967295):return x if type(x) is int and lo<=x<=hi else None
+    def equiv(value,key):return value==expected[key] if type(value) is dict and key in expected else None
+    d=obj(worker);r=obj(d.get("result"));stage=obj(d.get("stage"));port=obj(stage.get("runtimePortObservation"));eg=obj(d.get("egressProbe"))
+    statuses={"PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL","HOLD_NOT_RUN","SMOKE_INCOMPLETE","SMOKE_TIMEOUT","RUN_EVIDENCE_INCOMPLETE"}
+    obs={"workerExitCode":integer(exitcode),"workerStatus":enum(r.get("status"),statuses),"workerPhase":enum(r.get("phase"),WORKER_PHASES),
+         "workerReasonCode":enum(r.get("reasonCode"),WORKER_REASONS),"workerStageObserved":bool(stage),
+         "checks":{"exitZero":exitcode==0 if type(exitcode) is int else None,
+            "statusPass":r.get("status")=="PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL" if type(r.get("status")) is str else None,
+            "normalServerStopOrNotStarted":boolean(r.get("normalServerStopOrNotStarted")),"cleanupSafe":boolean(r.get("cleanupSafe")),
+            "workspaceRemoved":boolean(d.get("workspaceRemoved")),"taskRemoved":boolean(d.get("taskRemoved")),"egressRulesRemoved":boolean(d.get("egressRulesRemoved")),
+            "formalBindingCount":integer(d.get("formalBindingCount"),0,296),
+            "actualRepresentativeSmokeRan":boolean(r.get("actualRepresentativeSmokeRan")),"smokeStarted":boolean(r.get("smokeStarted")),
+            "launchCount":integer(r.get("launchCount"),0,10),"smokeExit":integer(r.get("smokeExit")),
+            "installedBeforeExact":equiv(r.get("installedBefore"),"installedMembers"),"installedAfterExact":equiv(r.get("installedAfter"),"installedMembers"),
+            "sdkBeforeExact":equiv(r.get("sdkDependencyBefore"),"localSdkDependency"),"sdkAfterExact":equiv(r.get("sdkDependencyAfter"),"localSdkDependency"),
+            "netshObserved":boolean(port.get("netshObserved")),"actualBindObserved":boolean(port.get("actualBindObserved"))},
+         "egress":{"step":enum(eg.get("step"),{"NOT_ENTERED","PROFILE_QUERY","PROFILE_CHECK","PREPARE_PROGRAM_LIST","RULE_CREATE","RULE_QUERY","APPLICATION_FILTER_QUERY","ADDRESS_FILTER_QUERY","RULE_COMPARE","ATTESTATION_WRITE","VERIFIED"}),
+            "checkedRules":integer(eg.get("checkedRules"),0,8),"programIndex":integer(eg.get("programIndex"),0,3),"family":enum(eg.get("family"),{"IPv4","IPv6"}),
+            "actualRangeCount":integer(eg.get("actualRangeCount"),0,256),"mismatches":[v for v in eg.get("mismatches",[]) if type(v) is str and v in {"PROGRAM","ACTION","DIRECTION","ENABLED","PROFILE","RANGE_COUNT","RANGE_VALUES"}][:7] if type(eg.get("mismatches")) is list else [],
+            "cimStatusCode":integer(eg.get("cimStatusCode")),"cimNativeErrorCode":integer(eg.get("cimNativeErrorCode")),"sourceLine":integer(eg.get("sourceLine"),0,100000)}}
+    sql=r.get("firstSqlState");obs["firstSqlState"]=sql if type(sql) is str and re.fullmatch("[0-9A-Z]{5}",sql) is not None else None
+    failed=r.get("loopbackDbFailedChecks")
+    obs["loopbackDbFailedChecks"]=[x for x in failed if type(x) is str and x in {"serverVersionNum","serverVersion","ownedDataDirectory","collateC","ctypeC","encodingUTF8","listenLoopbackOnly","connectedLoopbackOnly","preload","cronDb","cronWorkers"}][:11] if type(failed) is list else []
+    launch=obj(d.get("launcherObservation"));failure=obj(launch.get("failure"))
+    obs["launcher"]={"step":enum(launch.get("step"),LAUNCHER_STEPS),"taskState":enum(launch.get("taskState"),{"Disabled","Queued","Ready","Running","Unknown"}),
+        "taskLastResult":integer(launch.get("taskLastResult")),"enteredObserved":boolean(launch.get("enteredObserved")),"workerReceiptObserved":boolean(launch.get("workerReceiptObserved")),
+        "failureCode":enum(failure.get("reasonCode"),LAUNCHER_CODES),"failurePhase":enum(failure.get("phase"),WORKER_PHASES),
+        "failureLine":integer(failure.get("scriptLine"),0,100000),
+        "exceptionType":enum(failure.get("exceptionType"),{"RuntimeException","CmdletInvocationException","ActionPreferenceStopException","ParameterBindingException","CommandNotFoundException","ItemNotFoundException","IOException","UnauthorizedAccessException","InvalidOperationException","ArgumentException","FileNotFoundException","DirectoryNotFoundException","CimException","Win32Exception","NativeCommandExitException","OTHER"})}
+    return obs
 def run(a):
-    out=None;work=None;c=None;started=False;cleanup=False;phase="PRIVATE_CONTEXT";worker=None
+    out=None;work=None;c=None;started=False;cleanup=False;phase="PRIVATE_CONTEXT";worker=None;workerObservation=None
     try:
         c=module("private-context").context(a.expected_commit);need(a.slot==b.RECORD and a.mode=="runtime_witness" and a.allow_pinned_get=="true","EXACT_RECORD_RUNTIME_MODE")
         token=os.environ.pop("PGEXTWIN_PROVIDER_READ_TOKEN",None)
@@ -161,6 +204,7 @@ def run(a):
         need(rp.is_file(),"BOUNDED_RUNTIME_WORKER_RECEIPT_REQUIRED");worker=q.parse(w.local_read(rp))
         need(worker["repo"]==c["repo"] and worker["ref"]==c["ref"] and worker["commit"]==c["head"] and worker["run"]==c["run"] and worker["attempt"]==1 and worker["scope"]==SCOPE,"ACTUAL_RUNTIME_WORKER_IDENTITY")
         result=worker["result"];actual=worker["stage"]
+        workerObservation=bounded_worker_observation(worker,sj,done.returncode)
         need(done.returncode==0 and result["status"]=="PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL" and result["normalServerStopOrNotStarted"] is True and result["cleanupSafe"] is True
           and worker["workspaceRemoved"] is True and worker["taskRemoved"] is True and worker["egressRulesRemoved"] is True and worker["formalBindingCount"]==0
           and result["actualRepresentativeSmokeRan"] is True and result["launchCount"]==1 and result["smokeExit"]==0
@@ -183,6 +227,7 @@ def run(a):
             reason=str(exc) if isinstance(exc,ValueError) and re.fullmatch("[A-Z0-9_]{1,100}",str(exc)) else type(exc).__name__
             failure={"status":"HOLD_NOT_RUN_OR_RESULT_UNVERIFIED","phase":phase,"reason":reason,"repo":c["repo"],"commit":c["head"],"ref":c["ref"],"run":c["run"],"attempt":1,"workspaceRemoved":cleanup,"actualRuntimeCertified":False,"formalBindingCount":0}
             if worker is not None:failure["workerCleanup"]={k:worker.get(k) for k in ("workspaceRemoved","taskRemoved","egressRulesRemoved")}
+            if workerObservation is not None:failure["workerObservation"]=workerObservation
             if not (out/"readback.json").exists():put(out/"readback.json",packet(failure))
         print("HOLD_NOT_RUN_OR_RESULT_UNVERIFIED");return 2
 def main():
