@@ -1,0 +1,547 @@
+{
+  "schema": "pgextwin.post-45-next-5-tdigest-timescaledb-vector-dispatch-inputs/v1",
+  "generatedAtUtc": "2026-12-25T22:14:18Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[230..234]: tdigest|19, timescaledb|16..18, vector|15)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr793": "PR #732..#791 and #793 (system_stats|19, tdigest|15..18) are followed directly by otherSlots[230..234] (seq 276..280/296: tdigest|19, timescaledb|16..18, vector|15).",
+    "nextOrderSource": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[230..234] (ordinals 276..280 of 296 total slots).",
+    "selectedSlots": [
+      "tdigest|19",
+      "timescaledb|16",
+      "timescaledb|17",
+      "timescaledb|18",
+      "vector|15"
+    ],
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "post45SingleSlotPacks_732_to_793": 0,
+      "q3cStandard5_697": 0,
+      "sameLaneDuplicates": 0,
+      "noticeOrdinary61_713_crossLaneOverlap": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 231,
+      "ordinalIn296": 276,
+      "slot": "tdigest|19",
+      "extension": "tdigest",
+      "pgMajor": 19,
+      "pgVersion": "19.0",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[230]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "tvondra/tdigest",
+        "upstreamRef": "v1.4.7",
+        "upstreamCommit": "c0af713163e78fe7d7717559fd4862adcb8162d7",
+        "manifestPath": "extensions/tdigest/extension.json",
+        "manifestSha256": "04253f3207f5e5727f60956b40000fee87e38263825539735593fd55914f0dab",
+        "extensionTreeSha256": "e16c9076ce4725a6a66a87f442b052549dfcc7e173777238acabf14b7590825b",
+        "effectiveRecipeSha256": "47a8eb10737a4e8ee6b4cf8aa132c96e2ccd89dda2fdce31c2b5545d93dff1c9",
+        "expectedSdkBytes": 68540492,
+        "expectedSdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "tdigest|19",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[230].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for tdigest|19, timescaledb|16..18, vector|15 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-TDIGEST-TIMESCALEDB-VECTOR-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 232,
+      "ordinalIn296": 277,
+      "slot": "timescaledb|16",
+      "extension": "timescaledb",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[231]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "timescale/timescaledb",
+        "upstreamRef": "2.32.2",
+        "upstreamCommit": "7cd6caa4ba4916c2d22cade9c55fbef3035ee770",
+        "manifestPath": "extensions/timescaledb/extension.json",
+        "manifestSha256": "3d2f4c12ea4d53349ebc51be644cc3e2eeaf6492d668befa0c7175587c5c019e",
+        "extensionTreeSha256": "05deb29979eb7965102262b9105563be926ebb28f121fb9e1bf102a4b9470027",
+        "effectiveRecipeSha256": "e74e340bb991d76442320db4043992c93fc55e63b8ffce068b4ec098dd8aa6da",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "timescaledb|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[231].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for tdigest|19, timescaledb|16..18, vector|15 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-TDIGEST-TIMESCALEDB-VECTOR-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 233,
+      "ordinalIn296": 278,
+      "slot": "timescaledb|17",
+      "extension": "timescaledb",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[232]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "timescale/timescaledb",
+        "upstreamRef": "2.32.2",
+        "upstreamCommit": "7cd6caa4ba4916c2d22cade9c55fbef3035ee770",
+        "manifestPath": "extensions/timescaledb/extension.json",
+        "manifestSha256": "3d2f4c12ea4d53349ebc51be644cc3e2eeaf6492d668befa0c7175587c5c019e",
+        "extensionTreeSha256": "05deb29979eb7965102262b9105563be926ebb28f121fb9e1bf102a4b9470027",
+        "effectiveRecipeSha256": "2aaea7e1c3bb4919d0275a3f1e0e081b314955f7b221f63f98349e304da5e12e",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "timescaledb|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[232].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for tdigest|19, timescaledb|16..18, vector|15 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-TDIGEST-TIMESCALEDB-VECTOR-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 234,
+      "ordinalIn296": 279,
+      "slot": "timescaledb|18",
+      "extension": "timescaledb",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[233]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "timescale/timescaledb",
+        "upstreamRef": "2.32.2",
+        "upstreamCommit": "7cd6caa4ba4916c2d22cade9c55fbef3035ee770",
+        "manifestPath": "extensions/timescaledb/extension.json",
+        "manifestSha256": "3d2f4c12ea4d53349ebc51be644cc3e2eeaf6492d668befa0c7175587c5c019e",
+        "extensionTreeSha256": "05deb29979eb7965102262b9105563be926ebb28f121fb9e1bf102a4b9470027",
+        "effectiveRecipeSha256": "936a1332969e1fc593a62627c088988996477374ab3a049c6ec6eae510e6c15d",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "timescaledb|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[233].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for tdigest|19, timescaledb|16..18, vector|15 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-TDIGEST-TIMESCALEDB-VECTOR-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 235,
+      "ordinalIn296": 280,
+      "slot": "vector|15",
+      "extension": "vector",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[234]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "pgvector/pgvector",
+        "upstreamRef": "v1.0.0",
+        "upstreamCommit": "5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc",
+        "manifestPath": "extensions/vector/extension.json",
+        "manifestSha256": "0445c43ec62dd3b62149872e3e251eaccf94f0ca7406e77f7a55d4dc4de326f9",
+        "extensionTreeSha256": "598eddd5980ec94a775000afdec8546ba95f41f1566c7b52439749de914ceb1d",
+        "effectiveRecipeSha256": "8a5b5eb089ed628ecad7404f0bce971c0a750c32dd1ca64cc1a23ce0acc4df21",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "vector|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[234].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for tdigest|19, timescaledb|16..18, vector|15 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-TDIGEST-TIMESCALEDB-VECTOR",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-TDIGEST-TIMESCALEDB-VECTOR-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-TDIGEST-TIMESCALEDB-VECTOR-5",
+        "UPSTREAM-1-TDIGEST-TIMESCALEDB-VECTOR-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ]
+}
