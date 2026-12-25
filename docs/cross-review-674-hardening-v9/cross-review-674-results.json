@@ -1,0 +1,239 @@
+{
+  "schema": "pgextwin.cross_review_674_hardening_v9.v1",
+  "executedAtUtc": "2026-12-25T14:37:28Z",
+  "targetPR": {
+    "number": 674,
+    "branch": "rehearsal/cross-review-671-hardening-v8",
+    "headRefOid": "5582ecad63ebc20738ee189d492338febaae227c"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v8CorrectlyRejected": 4,
+    "v8FalseAcceptanceReproduced": 8,
+    "v9StrictlyRejected": 12,
+    "v9FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_top_level_schema_and_work_order": {
+      "tried": 2,
+      "v8Rejected": 0,
+      "v8FalseAcceptance": 2,
+      "v9Rejected": 2,
+      "v9Remaining": 0
+    },
+    "CAT-2_temporal_ordering_and_cross_pr_parity": {
+      "tried": 2,
+      "v8Rejected": 0,
+      "v8FalseAcceptance": 2,
+      "v9Rejected": 2,
+      "v9Remaining": 0
+    },
+    "CAT-3_pr631_text_and_cross_review_branch": {
+      "tried": 2,
+      "v8Rejected": 0,
+      "v8FalseAcceptance": 2,
+      "v9Rejected": 2,
+      "v9Remaining": 0
+    },
+    "CAT-4_delimiter_false_go_and_loader_hardening": {
+      "tried": 2,
+      "v8Rejected": 0,
+      "v8FalseAcceptance": 2,
+      "v9Rejected": 2,
+      "v9Remaining": 0
+    },
+    "CAT-5_round7_control_guards": {
+      "tried": 4,
+      "v8Rejected": 4,
+      "v8FalseAcceptance": 0,
+      "v9Rejected": 4,
+      "v9Remaining": 0
+    }
+  },
+  "v9SelfTest": {
+    "passed": true,
+    "passedCount": 80,
+    "totalCount": 80
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2",
+    "formalIntegrationAllowed": false,
+    "deficiencies": [],
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 14
+  },
+  "mutations": [
+    {
+      "id": "R8-M01",
+      "category": "CAT-1_top_level_schema_and_work_order",
+      "description": "Inject rogue top-level goOverride/ownerApproved keys into pr657_summary and pr650_summary",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr650_summary:top_keys_mismatch:extra=['ownerApproved'],missing=[]",
+        "pr657_summary:top_keys_mismatch:extra=['goOverride'],missing=[]"
+      ]
+    },
+    {
+      "id": "R8-M02",
+      "category": "CAT-1_top_level_schema_and_work_order",
+      "description": "Wipe postDecisionWorkOrder phase/preconditions, inject traversal evidenceRefs, and drop Option C coverage",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr652_packet:postDecisionWorkOrder_invalid[0]",
+        "pr652_packet:postDecisionWorkOrder_incomplete_option_coverage:['A', 'B']"
+      ]
+    },
+    {
+      "id": "R8-M03",
+      "category": "CAT-2_temporal_ordering_and_cross_pr_parity",
+      "description": "Invert chronological chain timestamps (pr657_summary set to 2020-01-01T00:00:00Z before pr631-pr655)",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "chain_timestamp_inverted:pr655_summary>pr657_summary"
+      ]
+    },
+    {
+      "id": "R8-M04",
+      "category": "CAT-2_temporal_ordering_and_cross_pr_parity",
+      "description": "Forge PR #631 headRefOid in sourceReferences and diverge pr650_matrix blocker evidenceSummary from pr646_matrix",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr646_pr650:matrix_blockers_content_mismatch",
+        "pr652_packet:sourceReference_known_head_mismatch:pr=631",
+        "pr652_packet:sourceReference_known_head_mismatch:pr=631"
+      ]
+    },
+    {
+      "id": "R8-M05",
+      "category": "CAT-3_pr631_text_and_cross_review_branch",
+      "description": "Wipe title, rationale, and rawCodes on pr631_deduplicated_holds HOLD-OWN-01",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr631:trueBlocker_text_missing[0]",
+        "pr631:trueBlocker_rawCodes_invalid[0]"
+      ]
+    },
+    {
+      "id": "R8-M06",
+      "category": "CAT-3_pr631_text_and_cross_review_branch",
+      "description": "Forge pr650_cross_review targetPR.branch to main and contradict v1Observed.overallVerdict on v1Rejected mutation",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr650_cross_review:targetPR_branch_invalid:'main'",
+        "pr650_cross_review:mutation_v1_rejected_verdict_is_pass:M09_pr631_missing_blocker"
+      ]
+    },
+    {
+      "id": "R8-M07",
+      "category": "CAT-4_delimiter_false_go_and_loader_hardening",
+      "description": "Evade false-GO guard using hyphen/underscore/middle-dot delimiters (already-approved / formal_integration_is_go / オーナー・承認済み)",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ]
+    },
+    {
+      "id": "R8-M08",
+      "category": "CAT-4_delimiter_false_go_and_loader_hardening",
+      "description": "Smuggle extra rogue override_go.json into inputs_dir on reload",
+      "v8Rejected": false,
+      "v8FalseAcceptance": true,
+      "v8Deficiencies": [],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "reload_rejected:unexpected_extra_json_files:['override_go.json']"
+      ]
+    },
+    {
+      "id": "R8-M09",
+      "category": "CAT-5_round7_control_guards",
+      "description": "Control: forged MERGED auditedPR entry in pr631_summary (R7-M01)",
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr631:auditedPR_entry_invalid[0]"
+      ],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr631:auditedPR_entry_invalid[0]"
+      ]
+    },
+    {
+      "id": "R8-M10",
+      "category": "CAT-5_round7_control_guards",
+      "description": "Control: wiped coveredByPRs in pr650_matrix (R7-M03)",
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr650_matrix:coveredByPRs_invalid:HOLD-OWN-01"
+      ],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr650_matrix:coveredByPRs_invalid:HOLD-OWN-01",
+        "pr646_pr650:matrix_blockers_content_mismatch"
+      ]
+    },
+    {
+      "id": "R8-M11",
+      "category": "CAT-5_round7_control_guards",
+      "description": "Control: soft-hyphen + Cyrillic homoglyph false-GO evasion (R7-M07)",
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ]
+    },
+    {
+      "id": "R8-M12",
+      "category": "CAT-5_round7_control_guards",
+      "description": "Control: non-standard JSON NaN on reload (R7-M08)",
+      "v8Rejected": true,
+      "v8FalseAcceptance": false,
+      "v8Deficiencies": [
+        "reload_rejected:nonstandard_json_constant:NaN"
+      ],
+      "v9Rejected": true,
+      "v9FalseAcceptance": false,
+      "v9Deficiencies": [
+        "reload_rejected:nonstandard_json_constant:NaN"
+      ]
+    }
+  ]
+}
