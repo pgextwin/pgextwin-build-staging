@@ -4,7 +4,7 @@ Preflight is a planned fixed Git descriptor, never a retained-source archive
 or actual checkout. Each fixed slot must have its own genuine approval.
 No dispatch, formal operation, provider download, or consumer execution.
 """
-import argparse,hashlib,importlib.util,json,pathlib,re,subprocess,sys,io,zipfile,os
+import argparse,hashlib,importlib.util,json,pathlib,re,subprocess,sys,io,zipfile,os,struct
 BASE=pathlib.Path(__file__).resolve().parent
 ROOT=BASE.parents[1]
 PINS={
@@ -19,6 +19,13 @@ PINS={
   "licenseFiles":{"licenses/LICENSE":[11308,"ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e"],"licenses/NOTICE":[168,"7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84"]}}
 }
 CRON="pg_cron|16"; RECORD="pgfr_record|16"
+BIGM_SLOTS=("pg_bigm|15",)
+BIGM_ADAPTER=[3686,"55f764eba60702e473911a579202abed595d9be1d2d0081864b020d02f38c36f"]
+BIGM_CMAKE=[1640,"dbe487aca46343e7164aed496c43df0147e79450bf3cebfc775eb17924261afa"]
+BIGM_DEF=[284,"90207987f9078741827628d39243b81b62a3987c25a313ef866d7e438e2f788b"]
+PINS[BIGM_SLOTS[0]]={"sequence":37,"extension":"pg_bigm","repository":"pgbigm/pg_bigm","ref":"v1.2-20261118","version":"1.2",
+    "source_commit":"a372ba66e192bc2cdc9dfe6e482d167fecc9a1c2","manifest":[2950,"102488cab2f7daea16d0c928cfc6bc877cb2c9a9cd9327c9603c8fe8230e9888"],
+    "licenseFiles":{"licenses/LICENSE":[1221,"024c2eeae559dd6976d3d2c07353d38ccaccefdca10c7453c151bba353bafbd1"]}}
 HINT_SLOTS=("pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19")
 HINT_ADAPTER=[12709,"91384d67744e29be49d96a2dce24c5697818c07c5734f6e112d9dcc12a89d42c"]
 HINT_UPSTREAM={
@@ -123,6 +130,7 @@ def route(slot):
           "SAME_RUN_PINNED_PARTMAN"+str(major)+"_SOURCE" if slot in PARTMAN_SLOTS else
           "SAME_RUN_PINNED_ROARING"+str(major)+"_SOURCE" if slot in ROARING_SLOTS else
           "SAME_RUN_PINNED_HTTP"+str(major)+"_SOURCE_AND_CURL" if slot in HTTP_SLOTS else
+          "SAME_RUN_PINNED_BIGM15_SOURCE" if slot in BIGM_SLOTS else
           "SAME_RUN_PINNED_HINT"+str(major)+"_SOURCE_AND_WINFLEX" if slot in HINT_SLOTS else
           "SAME_RUN_PINNED_PGFR_RECORD"+str(major)+"_SOURCE_AND_CRON_PROVIDER")
     return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":mode,
@@ -174,6 +182,10 @@ def planned_reference(root,slot):
         need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==HINT_ADAPTER and
              m["build"]["toolchain"]=={"kind":"pg-hint-plan-local-original","winFlexVersion":"2.5.24","coreSourceMode":"pinned-exact-pg-config"},"EXACT_HINT_LOCAL_ADAPTER")
         ref["candidateAdapter"]=fact(adapter)
+    elif slot in BIGM_SLOTS:
+        adapter=local(ext/"adapter.ps1");cmake=local(ext/"packaging/CMakeLists.txt");definition=local(ext/"packaging/pg_bigm.def")
+        need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==BIGM_ADAPTER and pair(cmake)==BIGM_CMAKE and pair(definition)==BIGM_DEF,"EXACT_SELECTED_BIGM_RECIPE")
+        ref["candidateAdapter"]=fact(adapter);ref["candidateCMake"]=fact(cmake);ref["candidateExportDefinition"]=fact(definition)
     return ref
 def source_reference(root,obj,slot):
     need(obj==planned_reference(root,slot),"PLANNED_BRIDGE_SOURCE_REFERENCE_MISMATCH")
@@ -217,6 +229,7 @@ def acquire_source(root,work,prior,slot,git):
               {"README.md","LICENSE.txt","pg_partman.control","src/pg_partman_bgw.c"} if slot in PARTMAN_SLOTS else
               set(ROARING_TRACKED)|{"README.md","LICENSE","roaringbitmap.control"} if slot in ROARING_SLOTS else
               {"README.md","LICENSE.md","http.c","http.control"} if slot in HTTP_SLOTS else
+              {"README.md","LICENSE","bigm_op.c","bigm_gin.c","pg_bigm.control","pg_bigm--1.0--1.1.sql","pg_bigm--1.1--1.2.sql","pg_bigm--1.2.sql"} if slot in BIGM_SLOTS else
               {"README.md","COPYRIGHT","COPYRIGHT.postgresql","pg_hint_plan.c","pg_hint_plan.control","query_scan.l"} if slot in HINT_SLOTS else
               {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"})
     need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
@@ -264,6 +277,55 @@ def compare_roaring(root,slot,inner):
     need(slot in ROARING_SLOTS,"EXACT_ROARING_GENERATION_SLOT")
     c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)
     return c.compare(inner,row)
+def bigm_named_exports(raw):
+    # Read the actual packaged x64 DLL's PE export name/ordinal table. No
+    # Windows process, tool rediscovery, old DLL, or inferred .def witness.
+    need(len(raw)>=64 and raw[:2]==b"MZ","BIGM_DLL_PE_HEADER")
+    def u16(o):return struct.unpack_from("<H",raw,o)[0]
+    def u32(o):return struct.unpack_from("<I",raw,o)[0]
+    pe=u32(60);need(pe+24<=len(raw) and raw[pe:pe+4]==b"PE\0\0" and u16(pe+4)==0x8664,"BIGM_DLL_PE_X64")
+    opt=pe+24;size=u16(pe+20);sections=u16(pe+6)
+    need(size>=120 and opt+size+40*sections<=len(raw) and u16(opt)==0x20b and u32(opt+108)>0,"BIGM_DLL_PE_OPTIONAL")
+    def offset(rva,n):
+        found=[]
+        for i in range(sections):
+            o=opt+size+40*i;va=u32(o+12);length=u32(o+16);pos=u32(o+20)
+            if va<=rva and rva-va+n<=length and pos+rva-va+n<=len(raw):
+                found.append(pos+rva-va)
+        need(len(found)==1,"BIGM_DLL_EXPORT_RVA")
+        return found[0]
+    directory=u32(opt+112);extent=u32(opt+116)
+    need(directory>0 and extent>=40,"BIGM_DLL_EXPORT_DIRECTORY")
+    e=offset(directory,40);functions=u32(e+20);count=u32(e+24)
+    need(0<count<=functions<=len(raw)//4 and count<=len(raw)//4,"BIGM_DLL_EXPORT_COUNT")
+    addr=offset(u32(e+28),functions*4);names=offset(u32(e+32),count*4);ordinals=offset(u32(e+36),count*2)
+    found={}
+    for i in range(count):
+        rva=u32(names+4*i);n=offset(rva,1)
+        end=raw.find(b"\0",n,min(n+1024,len(raw)))
+        need(end>n and offset(rva,end-n+1)==n,"BIGM_DLL_EXPORT_NAME")
+        name=raw[n:end].decode("ascii");ordinal=u16(ordinals+2*i)
+        need(ordinal<functions and name not in found,"BIGM_DLL_EXPORT_ORDINAL")
+        target=u32(addr+4*ordinal)
+        found[name]=target>0 and not directory<=target<directory+extent
+    return found
+def compare_bigm(root,slot,inner,source):
+    need(slot in BIGM_SLOTS,"EXACT_BIGM_GENERATION_SLOT")
+    ref=planned_reference(root,slot);r=route(slot)
+    need(source["actualGitCheckoutVerified"] is True and source["actualCommit"]==r["source_commit"],"ACTUAL_BIGM_SOURCE_IDENTITY")
+    c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot);generated=c.compare(inner,row)
+    actual=c.inspect_bytes(inner)
+    with zipfile.ZipFile(io.BytesIO(inner)) as z:raw=z.read("lib/pg_bigm.dll")
+    need(pair(raw)==actual["install_members"]["lib/pg_bigm.dll"],"ACTUAL_BIGM_PACKAGED_DLL_JOIN")
+    definition=local(root/"build/extensions/pg_bigm/packaging/pg_bigm.def").decode("ascii")
+    required={"Pg_magic_func"}|set(definition.split("EXPORTS",1)[1].split())
+    exports=bigm_named_exports(raw)
+    need("_PG_init" in required and all(exports.get(name) is True for name in required),"ACTUAL_BIGM_REQUIRED_NATIVE_EXPORTS")
+    obs={"schema":"pgextwin.bigm-private-build-observation/v1","extension":"pg_bigm","pgMajor":r["major"],"actualSourceCommit":source["actualCommit"],
+         "candidateAdapter":ref["candidateAdapter"],"candidateCMake":ref["candidateCMake"],"candidateExportDefinition":ref["candidateExportDefinition"],
+         "actualDll":fact(raw),"requiredExports":sorted(required),"actualNamedExportCount":len(exports),"actualExportTableIndependentlyRead":True,
+         "samePackageLoadedModuleWitness":False,"runtimeExecuted":False,"formalBindingCount":0}
+    return generated,obs
 def compare_hint(root,slot,inner,source,report):
     need(slot in HINT_SLOTS,"EXACT_HINT_GENERATION_SLOT")
     c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)
