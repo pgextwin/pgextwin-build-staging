@@ -198,7 +198,7 @@ $shape=@{schema='pgextwin.final-private-build-readback/v1';repo=$env:GITHUB_REPO
  result=@{status='BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY';runtimeExecuted=$false;buildExit=0;cleanupSafe=$true;normalServerStopOrNotStarted=$true};
  driverWorkspaceRemoved=$false;workspaceRemoved=$false;taskRemoved=$true;egressRulesRemoved=$true;runtimeTaskCreated=$false;runtimeEgressRulesCreated=$false}
 $driverPhase='ADAPTER_REPORT'
-if ($Mode -ceq 'BUILD_COMPARE' -and $SlotKey -cin @('pg_tle|17','rum|16','pg_tle|19','rum|19','pg_tle|15')) {
+if ($Mode -ceq 'BUILD_COMPARE' -and $SlotKey -cin @('pg_tle|17','rum|16','pg_tle|19','rum|19','pg_tle|15','pg_tle|16','pg_tle|18','rum|15','rum|17','rum|18')) {
     # This is the bounded actual adapter report, not a raw compiler log.
     $report=Join-Path $compiled 'final-ten-recipe-readback.json'
     Need ((Test-Path -LiteralPath $report -PathType Leaf) -and (Get-Item -LiteralPath $report).Length -le 1048576) 'ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED'

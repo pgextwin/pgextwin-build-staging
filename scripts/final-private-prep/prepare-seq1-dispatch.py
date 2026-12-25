@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Muse local first-five fixed slot frame/dispatch input preparation; no network, approval creation or dispatch."""
+"""Muse local first-ten fixed slot frame/dispatch input preparation; no network, approval creation or dispatch."""
 import argparse, base64, importlib.util, json, pathlib, re, subprocess, types, time, os
 BASE=pathlib.Path(__file__).resolve().parent;ROOT=BASE.parents[1]
 def module(n):
@@ -20,7 +20,7 @@ def current_head(expected):
 def row_plan(slot):
     plan=w.fixed_plan();route=q.route(slot)
     row=next(r for r in plan["actions"] if r["slot_key"]==slot)
-    need(row["sequence"]==route["sequence"] and row["kind"]=="BUILD_COMPARE","FIXED_FIRST_FIVE_SLOT")
+    need(row["sequence"]==route["sequence"] and row["kind"]=="BUILD_COMPARE","FIXED_FIRST_TEN_SLOT")
     need(row["candidate_source"]["upstreamCommit"]==route["source_commit"] and row["sdk_expected"]["sha256"]==route["sdk_sha256"],"ACTUAL_FIXED_SLOT_PLAN_PINS")
     return plan,row
 def make_frame(a):
@@ -103,11 +103,11 @@ def pack(a):
                       "slot":a.slot,"mode":"build_compare","sdk_preflight":capsule,"dispatchPerformed":False}))
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest="op",required=True)
-    s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIRST_SLOTS,default="pg_tle|17")
+    s=sub.add_parser("frame");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIXED_SLOTS,default="pg_tle|17")
     for n in ("live-preflight","source-reference","sdk-receipt","isolation-receipt","out"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.add_argument("--winflex-receipt",type=pathlib.Path)
     s.set_defaults(fn=make_frame)
-    s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIRST_SLOTS,default="pg_tle|17")
+    s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.FIXED_SLOTS,default="pg_tle|17")
     for n in ("inputs","approval","output"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.set_defaults(fn=pack)
     a=p.parse_args();a.fn(a)

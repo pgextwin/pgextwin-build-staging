@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Owner-authorized fixed first-five same-Run acquisition, private dispatch receipt transport only.
+"""Owner-authorized fixed first-ten same-Run acquisition, private dispatch receipt transport only.
 Never emits raw inputs, gets a different source/tool, creates an approval, or dispatches.
 """
 import base64, hashlib, importlib.util, json, os, pathlib, re, subprocess
@@ -14,7 +14,7 @@ MODE="SAME_RUN_PINNED_PG_TLE17_SOURCE_AND_WINFLEX"
 FIELDS={"private-frame.json","approval.json","receipts/source.json","receipts/notice.json",
         "receipts/isolation.json","receipts/winflex.json","receipts/sdk.json"}
 ENVELOPE_LIMIT=48000
-# Exact #592 sequence 1..5 only. Different slot requires its own genuine
+# Exact #592 sequence 1..10 only. Different slot requires its own genuine
 # approval; the seq1 approval never grants any later acquisition.
 RUM_SOURCE="https://github.com/postgrespro/rum.git"
 RUM_COMMIT="d66640112d88572d21dc93ff873cafe3b11c9521"
@@ -23,14 +23,17 @@ SDK_PINS={
     15:("https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip","7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"),
     16:("https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip","0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"),
     17:(SDK_URL,SDK_SHA),
+    18:("https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip","c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"),
     19:("https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip","f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"),
 }
 FIRST_SLOTS=("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15")
+NEXT_SLOTS=("pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18")
+FIXED_SLOTS=FIRST_SLOTS+NEXT_SLOTS
 def route(slot="pg_tle|17"):
-    need(slot in FIRST_SLOTS,"FIXED_FIRST_FIVE_SLOT")
+    need(slot in FIXED_SLOTS,"FIXED_FIRST_TEN_SLOT")
     name,major=slot.split("|");major=int(major);win=name=="pg_tle"
     url,sdksha=SDK_PINS[major]
-    return {"slot":slot,"sequence":FIRST_SLOTS.index(slot)+1,"extension":name,"major":major,
+    return {"slot":slot,"sequence":FIXED_SLOTS.index(slot)+1,"extension":name,"major":major,
             "mode":("SAME_RUN_PINNED_PG_TLE"+str(major)+"_SOURCE_AND_WINFLEX") if win else ("SAME_RUN_PINNED_RUM"+str(major)+"_SOURCE"),
             "source_url":SOURCE if win else RUM_SOURCE,"source_commit":COMMIT if win else RUM_COMMIT,
             "source_tar_sha256":SOURCE_SHA if win else RUM_TAR_SHA,"sdk_url":url,"sdk_sha256":sdksha,"needsWinflex":win}
