@@ -37,11 +37,6 @@ run-name: "Final-ten canary diag / pg_tle PG17.12"
         required: true
         type: string
         default: DENY
-      vendor_core_evidence_sha:
-        description: Exact reviewed EDB PG17.12-4 core contract evidence SHA-256 (currently HOLD)
-        type: string
-        required: true
-        default: DENY
       sdk_preflight:
         description: Fresh exact-scoped preflight receipt v1:<scope>:<sha>:<epoch>:<approval_sha>:<sdk_sha>; default DENY
         required: true
@@ -66,7 +61,6 @@ jobs:
       PV_ALLOW_PRIOR: ${{ inputs.allow_prior_artifact && 'true' || 'false' }}
       PV_ALLOW_BUILD_READBACK: ${{ inputs.allow_build_readback_artifact && 'true' || 'false' }}
       PV_SUPPLY_APPROVAL_REHASH: ${{ inputs.supply_approval_rehash }}
-      PV_VENDOR_CORE_SHA: ${{ inputs.vendor_core_evidence_sha }}
       PV_PREFLIGHT: ${{ inputs.sdk_preflight }}
       PV_REPO_ID: ${{ github.repository_id }}
       PV_REPO_PRIVATE: ${{ github.event.repository.private }}
@@ -83,9 +77,8 @@ jobs:
             supplyApproval='0fab4ec46d3e1355da1a49ebe4d2a17ee264b3a33632f878972d9f869b9a0b93'
           }
           if($env:PV_SLOT -cne 'pg17-12'){throw 'DENIED unsupported canary slot'}
-          # #554 has not supplied a reviewed matching vendor private core contract.
-          # This literal HOLD cannot be enabled by an input. A new exact reviewed revision is required.
-          throw 'DENIED_VENDOR_CORE_CONTRACT_UNVERIFIED'
+          # Owner decision: measure bounded runtime behavior on exact EDB PG17.12-4.
+          # Formal vendor core contract remains unverified; all actual safety/admission gates remain.
           if($env:PV_SCOPE -cne $s.scope -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:PV_REPO_ID -cne '1504524330' -or $env:PV_REPO_PRIVATE -ine 'false' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/canary-pg-tle-pg17-12-final-ten-v1' -or $env:PV_EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PV_EXPECTED_COMMIT -cne $env:GITHUB_SHA){throw 'DENIED wrong diagnostic identity'}
           $x=@($env:PV_PREFLIGHT.Split(':'))
           if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $env:PV_ALLOW_BUILD_READBACK -cne 'true' -or $env:PV_SUPPLY_APPROVAL_REHASH -cne $s.supplyApproval -or $x.Count -ne 6){throw 'DENIED three approved reads plus actual supply approval rehash required'}

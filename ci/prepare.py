@@ -294,12 +294,15 @@ def verify_fixtures(src, pin):
 def identity(pin, slot):
     g = os.environ
     core = pin["vendorCoreEvidence"]
-    need(core["status"] == "APPROVED_EXACT_VENDOR_CONTRACT" and core["runtimeAuthorized"] is True and
-         isinstance(core["reviewedEvidenceSha256"], str) and re.fullmatch(r"[0-9a-f]{64}", core["reviewedEvidenceSha256"]) and
-         g.get("PV_VENDOR_CORE_SHA") == core["reviewedEvidenceSha256"] and
+    # This is a bounded runtime observation, not an asserted vendor-core contract.
+    # No separate vendor-core proof or user input is required for diagnostic admission.
+    need(core["status"] == "UNVERIFIED_RUNTIME_CANARY_MEASUREMENT_ONLY" and
+         core["preDispatchEvidenceRequired"] is False and
+         core["formalVendorContractStatus"] == "HOLD_UNVERIFIED" and
+         core["reviewedEvidenceSha256"] is None and core["actualVendorCoreSourceSha256"] is None and
          core["matchingSdkSha256"] == pin["sdk"]["sha256"] and
          core["matchingPostgresExeSha256"] == pin["sdk"]["tools"]["bin/postgres.exe"]["sha256"],
-         "DENIED_VENDOR_CORE_CONTRACT_UNVERIFIED")
+         "DIAGNOSTIC_CORE_SCOPE_PIN")
     need(g.get("PV_SLOT") == slot and g.get("PV_SCOPE") == pin["scope"] and
          g.get("GITHUB_REPOSITORY") == pin["repo"] and
          g.get("PV_REPO_ID") == str(pin["repoId"]) and g.get("PV_REPO_PRIVATE") == "false" and
