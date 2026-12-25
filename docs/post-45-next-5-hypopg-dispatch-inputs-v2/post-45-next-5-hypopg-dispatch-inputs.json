@@ -1,0 +1,582 @@
+{
+  "schema": "pgextwin.post-45-next-5-hypopg-dispatch-inputs/v2",
+  "generatedAtUtc": "2026-12-25T23:37:49Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[20..24]: hypopg|15..19)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr736": "PR #732 (anon|15..19), PR #733 (credcheck|15..19), PR #734 (duckdb_fdw|15..19), and PR #736 (h3|15..19) are followed directly by otherSlots[20..24] (ordinals 66..70/296: hypopg|15..19).",
+    "nextOrderSource": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[20..24] (ordinals 66..70 of 296 total slots).",
+    "selectedSlots": [
+      "hypopg|15",
+      "hypopg|16",
+      "hypopg|17",
+      "hypopg|18",
+      "hypopg|19"
+    ],
+    "crossLaneNote": "hypopg|15..19 also appear in PR #713 (NOTICE closure 61 ordinary slots pack) for NOTICE-83 closure; this pack is strictly the separate post-45 single-slot-final.yml dispatch input pack for otherSlots[20..24] (untouched PR #713 / NOTICE lane).",
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "post45SingleSlotPacks_732_733_734_736": 0,
+      "unbundledSix29_716": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "q3cStandard5_697": 0,
+      "sameLaneDuplicates": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251,
+    "supersedesPackPr": 737,
+    "supersedesPackBranch": "rehearsal/post-45-next-5-hypopg-dispatch-inputs-v1",
+    "supersedesPackHead": "30806a7db758a46f0c7771cf5895172cf6822ad5",
+    "priorReferenceCandidateHeadAtPr737": "a43b5aba5cfc5cf51f7bcb443365f74625c3172d",
+    "liveActionsRunsSnapshot": {
+      "workflow": "single-slot-final.yml",
+      "totalCount": 71,
+      "successCount": 50
+    }
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 21,
+      "ordinalIn296": 66,
+      "slot": "hypopg|15",
+      "extension": "hypopg",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[20]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "HypoPG/hypopg",
+        "upstreamRef": "1.4.6",
+        "upstreamCommit": "32e0f751ef2bda3fa94ad1385604bf50b968d6f0",
+        "manifestPath": "extensions/hypopg/extension.json",
+        "manifestSha256": "8e56333ae93a0a4b706e9e25238321e1d5faa445be5ba684e45845d4afb1d5db",
+        "extensionTreeSha256": "c9fc04fa86e8bd63268f2849e0d85c3933d6a91df2aba65e7c5bcaed1f35985a",
+        "effectiveRecipeSha256": "cd7a84711483161949dd1151212c4fda6735cac17e61c3028341fa748f4a3b7f",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "hypopg|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[20].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for hypopg|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-HYPOPG-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-HYPOPG-5",
+        "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 22,
+      "ordinalIn296": 67,
+      "slot": "hypopg|16",
+      "extension": "hypopg",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[21]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "HypoPG/hypopg",
+        "upstreamRef": "1.4.6",
+        "upstreamCommit": "32e0f751ef2bda3fa94ad1385604bf50b968d6f0",
+        "manifestPath": "extensions/hypopg/extension.json",
+        "manifestSha256": "8e56333ae93a0a4b706e9e25238321e1d5faa445be5ba684e45845d4afb1d5db",
+        "extensionTreeSha256": "c9fc04fa86e8bd63268f2849e0d85c3933d6a91df2aba65e7c5bcaed1f35985a",
+        "effectiveRecipeSha256": "f19a1aed922440ba8e8475e1510891216ec5e7059e3ea2f720cda8c2d77ab63b",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "hypopg|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[21].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for hypopg|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-HYPOPG-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-HYPOPG-5",
+        "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 23,
+      "ordinalIn296": 68,
+      "slot": "hypopg|17",
+      "extension": "hypopg",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[22]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "HypoPG/hypopg",
+        "upstreamRef": "1.4.6",
+        "upstreamCommit": "32e0f751ef2bda3fa94ad1385604bf50b968d6f0",
+        "manifestPath": "extensions/hypopg/extension.json",
+        "manifestSha256": "8e56333ae93a0a4b706e9e25238321e1d5faa445be5ba684e45845d4afb1d5db",
+        "extensionTreeSha256": "c9fc04fa86e8bd63268f2849e0d85c3933d6a91df2aba65e7c5bcaed1f35985a",
+        "effectiveRecipeSha256": "44010f6279aa7ba245b2d6bfcaea95b50e4997cc2ce8c893883b9c635bb9e2e0",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "hypopg|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[22].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for hypopg|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-HYPOPG-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-HYPOPG-5",
+        "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 24,
+      "ordinalIn296": 69,
+      "slot": "hypopg|18",
+      "extension": "hypopg",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[23]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "HypoPG/hypopg",
+        "upstreamRef": "1.4.6",
+        "upstreamCommit": "32e0f751ef2bda3fa94ad1385604bf50b968d6f0",
+        "manifestPath": "extensions/hypopg/extension.json",
+        "manifestSha256": "8e56333ae93a0a4b706e9e25238321e1d5faa445be5ba684e45845d4afb1d5db",
+        "extensionTreeSha256": "c9fc04fa86e8bd63268f2849e0d85c3933d6a91df2aba65e7c5bcaed1f35985a",
+        "effectiveRecipeSha256": "30d09b9609b2026c802bf2220f8d11b851f06c54f7c1f39d5eacdbbacf6307b4",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "hypopg|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[23].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for hypopg|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-HYPOPG-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-HYPOPG-5",
+        "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 25,
+      "ordinalIn296": 70,
+      "slot": "hypopg|19",
+      "extension": "hypopg",
+      "pgMajor": 19,
+      "pgVersion": "19.0",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@0d0466ff893e698530e941187f01b8a71a47b7c1 metadata/final-private-prep/slot-plan.json otherSlots[24]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "HypoPG/hypopg",
+        "upstreamRef": "1.4.6",
+        "upstreamCommit": "32e0f751ef2bda3fa94ad1385604bf50b968d6f0",
+        "manifestPath": "extensions/hypopg/extension.json",
+        "manifestSha256": "8e56333ae93a0a4b706e9e25238321e1d5faa445be5ba684e45845d4afb1d5db",
+        "extensionTreeSha256": "c9fc04fa86e8bd63268f2849e0d85c3933d6a91df2aba65e7c5bcaed1f35985a",
+        "effectiveRecipeSha256": "7404f46570074154271e8784ee4f9a94f93be2ce7a8eda0219eb8f39fdfa5dd4",
+        "expectedSdkBytes": 68540492,
+        "expectedSdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80",
+        "commonCandidateFilesSha256": "755d6469bcf9fda0e6b49fe2ccc13e42e0e10a5a47d59b9d776d6a1f622479d7"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "0d0466ff893e698530e941187f01b8a71a47b7c1",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "hypopg|19",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[24].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for hypopg|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-HYPOPG",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-HYPOPG-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-HYPOPG-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-HYPOPG-5",
+        "UPSTREAM-1-HYPOPG-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ],
+  "duplicateCheck": {
+    "checkedAgainstOpenAndClosedPrs": true,
+    "sameLaneV2Duplicates": 0,
+    "existingV1PackPr": 737,
+    "dotSeq37To45Overlap": 0,
+    "excludedSiblingPrsOverlap": 0,
+    "excludedSiblingPrs": [
+      800,
+      801,
+      802,
+      803,
+      804,
+      805,
+      806
+    ],
+    "targetSlots": [
+      "hypopg|15",
+      "hypopg|16",
+      "hypopg|17",
+      "hypopg|18",
+      "hypopg|19"
+    ]
+  }
+}
