@@ -14,7 +14,7 @@ def reject(fn,n):
 def provider_grant(provider):
     return {"allow_pinned_provider_artifact_get":True,"provider_repository":provider["provider_repository"],"provider_run":provider["provider_run"],"provider_artifact_id":provider["provider_artifact_id"],"provider_head":provider["provider_head"],"provider_outer_bytes":provider["provider_outer_bytes"],"provider_outer_sha256":provider["provider_outer_sha256"],"provider_input_sha256":b.sha(b.canon(provider)+b"\n")}
 def fixture(slot,inner,run,artifact,provider=None):
-    p,row,f,a,x,_=t.fixture(slot)
+    p,row,f,a,x,rt=t.fixture(slot)
     f["actual_source_archive_or_checkout_receipt_sha256"]=None;f["planned_source_descriptor_sha256"]=x
     if provider:
         f["provider_inputs"]=[provider];f["actual_provider_descriptor_sha256"]=provider_grant(provider)["provider_input_sha256"];a.update(provider_grant(provider))
@@ -22,10 +22,10 @@ def fixture(slot,inner,run,artifact,provider=None):
     src={"actualGitCheckoutVerified":True,"actualCommit":b.PINS[slot]["source_commit"],"plannedSourceReferenceSha256":x}
     d={"repo":"pgextwin/private-prep","ref":f["workflow"]["ref"],"commit":f["workflow"]["head"],"run":str(run),"attempt":1,"slot":slot,"mode":"BUILD_COMPARE","scope":f["scope"],"schema":"pgextwin.final-private-build-readback/v1","formalBindingCount":0,"workspaceRemoved":True,"driverWorkspaceRemoved":True,"taskRemoved":True,"egressRulesRemoved":True,
        "result":{"status":"BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY","runtimeExecuted":False,"buildExit":0,"cleanupSafe":True,"normalServerStopOrNotStarted":True},
-       "stage":{"candidateInputManifestSha256":b.sha(fr),"effectiveRecipeSha256":f["effective_recipe_sha256"],"sdkSha256":b.SDK_SHA,"packageSha256":b.sha(inner),"packageBytes":len(inner),"installedMemberRosterSha256":comp["actualInstallRosterSha256"],"preflight":{"approvalRecordSha256":b.sha(ar),"issuedEpoch":a["recorded_epoch"]}},
+       "stage":{"candidateInputManifestSha256":b.sha(fr),"effectiveRecipeSha256":f["effective_recipe_sha256"],"sdkSha256":rt["sdk_sha256"],"packageSha256":b.sha(inner),"packageBytes":len(inner),"installedMemberRosterSha256":comp["actualInstallRosterSha256"],"preflight":{"approvalRecordSha256":b.sha(ar),"issuedEpoch":a["recorded_epoch"]}},
        "providerBuildComparison":comp,"sameRunInputs":{"actualSourceCheckoutReceipt":src}}
     if provider:
-        pc,lock=b.bridge_comparator(ROOT);pm=lock["actualRetainedProviderInstallMembers"][b.CRON];rm=lock["actualRetainedProviderInstallMembers"][b.RECORD];sd={k.removeprefix("pgsql/"):v for k,v in next(s for s in lock["retainedBridgeLock"]["sdk"] if s["pg_major"]==16)["member_specs"].items()}
+        major,cron,_,_=b.record_contract(slot);pc,lock=b.bridge_comparator(ROOT);pm=lock["actualRetainedProviderInstallMembers"][cron];rm=lock["actualRetainedProviderInstallMembers"][slot];sd={k.removeprefix("pgsql/"):v for k,v in next(s for s in lock["retainedBridgeLock"]["sdk"] if s["pg_major"]==major)["member_specs"].items()}
         d["actualBridgeBuildInputs"]={"status":"ACTUAL_RECORD_BUILD_AND_DEPENDENCY_MEMBER_BYTES_NOT_RUNTIME","actualRuntimeCertified":False,"providerInstalledBefore":pm,"providerInstalledAfter":pm,"sdkSelectedBefore":sd,"sdkSelectedAfter":sd,"recordInstalled":rm,"actualProviderReceipt":{"actualProviderOuterSha256":provider["provider_outer_sha256"],"actualProviderInnerSha256":provider["actual_final_inner_sha256"]}}
     rb=b.canon(d);buf=io.BytesIO()
     with zipfile.ZipFile(buf,"w",compression=zipfile.ZIP_DEFLATED) as z:z.writestr("unsigned-inner.zip",inner);z.writestr("readback.json",rb)
