@@ -36,6 +36,35 @@ def local_read(p,limit=16*1024*1024):
     return raw
 def module(path):
     s=importlib.util.spec_from_file_location(path.stem,path);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+# Observational only: preserve the actual child's exit and the fixed marker
+# from the private driver. Never copy arbitrary captured stdout or stderr.
+def driver_failure_observation(done):
+    out={"driverExitCode":done.returncode,"driverMarkerObserved":False}
+    def marker(prefix):
+        hits=[l[len(prefix):] for l in done.stdout.splitlines() if l.startswith(prefix)]
+        if len(hits)!=1 or len(hits[0])>1024:return None
+        try:return parse(hits[0])
+        except (ValueError,TypeError,UnicodeError):return None
+    def exitnum(x):return type(x) is int and -2147483648<=x<=4294967295 and x!=0
+    d=marker(b"PGEXTWIN_DRIVER_FAILURE_V1 ")
+    if (isinstance(d,dict) and set(d)=={"driverPhase","reason","exceptionType","errorId","scriptLine"} and
+        type(d["driverPhase"]) is str and d["driverPhase"] in {"PRIVATE_CONTEXT","FRAME_AND_APPROVAL","OWNED_INPUTS","EXACT_SDK_VERSION","MATRIX_RESOLUTION","LICENSE_BYTES","LOCAL_TOOLCHAIN","Q3C_CONTROL","ADAPTER_PREPARATION","ADAPTER_EXECUTION","TOOL_STAGE_CLEANUP","PACKAGE_PLAN","PACKAGE_STAGE","UNSIGNED_ZIP","Q3C_SOURCE_JOIN","ADAPTER_REPORT","DRIVER_WORKSPACE_CLEANUP","DRIVER_READBACK"} and
+        type(d["reason"]) is str and d["reason"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION"} and
+        type(d["exceptionType"]) is str and d["exceptionType"] in {"RuntimeException","CmdletInvocationException","ActionPreferenceStopException","ParameterBindingException","CommandNotFoundException","ItemNotFoundException","IOException","UnauthorizedAccessException","InvalidOperationException","ArgumentException","FileNotFoundException","DirectoryNotFoundException","NativeCommandExitException","ParserError","ParseException","OTHER"} and
+        type(d["errorId"]) is str and d["errorId"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION","PropertyNotFoundStrict","MethodNotFound","PropertyAssignmentException","ParameterBindingFailed","ParameterBindingValidationException","ParameterBindingException","CommandNotFoundException","NativeCommandExitException","RuntimeException","InvalidOperation","ItemNotFoundException","PathNotFound","PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand","PathNotFound,Microsoft.PowerShell.Commands.ResolvePathCommand","PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand","PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand","OTHER"} and type(d["scriptLine"]) is int and 0<=d["scriptLine"]<=100000):
+        out.update(d);out["driverMarkerObserved"]=True
+    a=marker(b"PGEXTWIN_ADAPTER_FAILURE_V1 ")
+    if isinstance(a,dict):
+        keys=set(a)
+        if keys=={"exceptionType"} and type(a["exceptionType"]) is str and a["exceptionType"] in {"ValueError","RuntimeError","FileNotFoundError","PermissionError","TimeoutExpired","OSError","UnicodeError","UnicodeDecodeError","OTHER"}:
+            out["adapterFailure"]={"exceptionType":a["exceptionType"]}
+        elif keys in ({"adapterExitCode"},{"adapterExitCode","nativeStage","nativeExitCode"}) and exitnum(a["adapterExitCode"]):
+            if keys=={"adapterExitCode"}:
+                out["adapterFailure"]={"adapterExitCode":a["adapterExitCode"]}
+            elif type(a["nativeStage"]) is str and a["nativeStage"] in {"PG_VERSION","PATCH_EXACT","PATCH_SOURCE_VERIFY","WINFLEX_GENERATE","MSVC_COMPILE","MSVC_LINK","DLL_EXPORTS","DLL_HEADERS","DLL_IMPORTS","POSTGRES_EXPORTS"} and exitnum(a["nativeExitCode"]):
+                out["adapterFailure"]={"adapterExitCode":a["adapterExitCode"],"nativeStage":a["nativeStage"],"nativeExitCode":a["nativeExitCode"]}
+    return out
+
 def fixed_plan():
     raw=(META/"slot-plan.json").read_bytes()
     need(len(raw)==308663 and sha(raw)=="bf0adbee37d54c3b7003dc15a52a83e924c83f40174eb878b2c67042cda332fa"
@@ -265,7 +294,7 @@ def main():
     a=argparse.ArgumentParser()
     for n in ("expected-commit","slot","mode","sdk-preflight","allow-pinned-get"):a.add_argument("--"+n,required=True)
     args=a.parse_args()
-    out=None;work=None;context=None;driver_started=False;phase="PRIVATE_CONTEXT";seq1=False;q3c_same_run=False;win=None
+    out=None;work=None;context=None;driver_started=False;driver_failure=None;outer_cleanup={};phase="PRIVATE_CONTEXT";seq1=False;q3c_same_run=False;win=None
     try:
         context=module(BASE/"private-context.py").context(args.expected_commit)
         c=context;out=c["temp"]/("pgextwin-single-slot-final-"+c["run"]);out.mkdir(exist_ok=False)
@@ -364,6 +393,7 @@ def main():
           "-PreparedInputsPath",str(prepared),"-OutputDir",str(diag)],cwd=ROOT,
           env={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ("TOKEN","SECRET","PASSWORD","SIGNING","PUBLISH"))},
           capture_output=True,timeout=1800)
+        if done.returncode!=0:driver_failure=driver_failure_observation(done)
         need(done.returncode==0,"DEDICATED_DIAGNOSTIC_NOT_COMPLETE")
         rb,raw=verify_driver_output(c,row,mode,m,fh,ah,diag)
         result=parse(rb)
@@ -384,8 +414,9 @@ def main():
               "actualSdkReceipt":stage["actualStaticReceipt"],
               "actualSdkOriginalDeleted":stage["originalDeleted"]}
         phase="OWNED_OUTER_CLEANUP"
-        shutil.rmtree(work);need(not work.exists(),"OUTER_WORKSPACE_CLEANUP_FAILED");work=None
+        module(BASE/"owned-workspace-cleanup.py").remove_owned_workspace(work,c["temp"],c["run"],outer_cleanup);work=None
         actual=result;actual["workspaceRemoved"]=True
+        if outer_cleanup.get("readOnlyFileRetries",0):actual["outerCleanup"]=outer_cleanup
         (out/"readback.json").write_text(json.dumps(actual,sort_keys=True),encoding="utf-8");(out/"unsigned-inner.zip").write_bytes(raw)
         print("ACTUAL_DIAGNOSTIC_OUTPUT_ONLY; not formal")
         return 0
@@ -402,6 +433,8 @@ def main():
                "phase":phase,"workspaceRemoved":cleanup,
                "repo":context["repo"],"run":context["run"],"attempt":1,"commit":context["head"],"ref":context["ref"],"formalBindingCount":0,
                "actualRuntimeCertified":False,"unsignedOutputReturned":False}
+            if driver_failure is not None:r["driverFailureObservation"]=driver_failure
+            if outer_cleanup:r["outerCleanup"]=outer_cleanup
             (out/"readback.json").write_text(json.dumps(r,sort_keys=True),encoding="utf-8")
         print("HOLD_NOT_RUN_OR_RESULT_UNVERIFIED");return 2
 if __name__=="__main__":sys.exit(main())
