@@ -1,0 +1,277 @@
+diff --git a/README.md b/README.md
+index 52b5aa0..6a6a4ce 100644
+--- a/README.md
++++ b/README.md
+@@ -65,6 +65,30 @@ Extensions that have upstream official Windows binaries, but pgextwin does not a
+ | pg_qualstats | [pg_qualstats GitHub Releases](https://github.com/powa-team/pg_qualstats/releases) | Official Windows binaries stop at 2.1.1 (PG 10–16); pgextwin provides newer self-built binaries (PG 15–19) to avoid downgrading. |
+ | pg_permissions | [CYBERTEC Windows Repository](https://repository.cybertec.at/windows/public/) | CYBERTEC official Windows binaries are older (1.4.1, PG 15–18) than pgextwin's self-built release (PG 15–19); kept on self-built binaries until official builds catch up. |
+ | pg_squeeze | [CYBERTEC Windows Repository](https://repository.cybertec.at/windows/public/) | CYBERTEC official Windows binaries are older (1.9.1, PG 15–18) than pgextwin's self-built release (PG 15–19); kept on self-built binaries until official builds catch up. |
++
++### Not self-built by pgextwin (existing official Windows distributions)
++
++Extensions that already have official upstream or OSGeo/CYBERTEC Windows distributions and are not planned for separate pgextwin self-builds (several are available via the signed pgextwin CLI external feed).
++
++| Extension / Package | Official URL | Reason |
++| --- | --- | --- |
++| oracle_fdw | [oracle_fdw GitHub Releases (v2.9.0)](https://github.com/laurenz/oracle_fdw/releases/tag/ORACLE_FDW_2_9_0) | Upstream officially publishes Windows ZIP assets for PG14–18; no need to duplicate native Oracle SDK dependency handling. |
++| pg_crash | [CYBERTEC Windows Repository](https://repository.cybertec.at/windows/public/) | Cybertec publishes official public Windows x64 ZIPs for PostgreSQL 15–18 (v0.3-1), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned. |
++| pgSphere | [PostGIS / OSGeo Windows Releases](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | PostGIS Windows bundles now ship pgSphere binaries; niche demand does not justify a duplicate standalone pipeline. |
++| pg_trickle | [pg_trickle GitHub Releases (v0.110.0)](https://github.com/trickle-labs/pg-trickle/releases/tag/v0.110.0) | Upstream publishes official Windows x64 ZIP assets for PostgreSQL 18 (v0.110.0), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned. |
++| pgRouting | [PostGIS / OSGeo Windows Releases](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | Published PostGIS Windows bundles include pgRouting; building overlapping native GIS toolchains adds little value. |
++| PostGIS | [PostGIS / OSGeo Windows Releases](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | Official OSGeo PostGIS Windows bundles (3.6.2 for PG15 and 3.7.0 for PG16–19, including pgRouting and pg_sphere) are available directly via the signed pgextwin CLI external feed (--source external); duplicating the GIS toolchain for a pgextwin-built native package is not planned. |
++
++### Research-only candidates (not yet distributed for Windows)
++
++Extensions tracked as research-only candidates in the public catalog whose Windows x64 MSVC build, packaging, or regression verification has not yet been completed.
++
++| Extension / Package | Official URL | Reason |
++| --- | --- | --- |
++| hll | [hll GitHub Releases (v2.21)](https://github.com/citusdata/postgresql-hll/releases/tag/v2.21) | Upstream release notes document PG18 and PG19 changes, not a full pass on PG15–19 for v2.21. The bundled C++ hash code and generated SQL need MSVC x64 parity tests, and the source notices need packaging review. |
++| ip4r | [ip4r GitHub Releases (v2.4.3)](https://github.com/RhodiumToad/ip4r/releases/tag/2.4.3) | Upstream Linux CI passed PG15–18 and a PG19 development snapshot at the 2.4.3 commit; the released PG19 server and Windows x64 remain not yet verified. An MSVC pilot must cover input/output, range operations and GiST behavior. |
++| pg_uuidv7 | [pg_uuidv7 GitHub Releases (v1.8.0)](https://github.com/fboulnois/pg_uuidv7/releases/tag/v1.8.0) | The tagged Linux release CI passed PG15–19. The main reason to evaluate it is PG15–17 or timestamp-to-UUID range bounds; PostgreSQL 18 and later can already generate UUIDv7. Windows x64 is not yet verified. |
++| semver | [semver GitHub Releases (v0.43.0)](https://github.com/theory/pg-semver/releases/tag/v0.43.0) | Linux upstream CI for v0.43.0 passed PG15–19. Windows packaging and regression tests remain open. Upstream v0.43.0 breaks compatibility with some previously accepted prerelease and build metadata; check and repair affected values before upgrading. |
+ <!-- END:not-included-section -->
+ 
+ ## What you can check
+diff --git a/README_ja.md b/README_ja.md
+index cdaf0fe..f0658b7 100644
+--- a/README_ja.md
++++ b/README_ja.md
+@@ -65,6 +65,30 @@ Windows CLI v0.8.2（Native AOT 単一バイナリ）では、統一署名付き
+ | pg_qualstats | [pg_qualstats 公式 GitHub Releases](https://github.com/powa-team/pg_qualstats/releases) | 上流公式 Windows バイナリは 2.1.1（PG 10–16）で止まっているため、ダウングレードを避けて pgextwin 自前ビルド（PG 15–19）を提供しています。 |
+ | pg_permissions | [CYBERTEC 公式 Windows リポジトリ](https://repository.cybertec.at/windows/public/) | CYBERTEC 公式 Windows バイナリ（1.4.1、PG 15–18）が pgextwin 自前ビルド（PG 15–19）より旧版のため、公式版が追いつくまで自前ビルドを提供しています。 |
+ | pg_squeeze | [CYBERTEC 公式 Windows リポジトリ](https://repository.cybertec.at/windows/public/) | CYBERTEC 公式 Windows バイナリ（1.9.1、PG 15–18）が pgextwin 自前ビルド（PG 15–19）より旧版のため、公式版が追いつくまで自前ビルドを提供しています。 |
++
++### pgextwin 独自ビルド対象外（既存の公式 Windows 配布物あり）
++
++上流公式や OSGeo・CYBERTEC から Windows 向け配布物が既に提供されており、pgextwin 独自ビルドは予定していない拡張機能です（一部は署名済み pgextwin CLI 外部フィードから取得できます）。
++
++| 対象 | 公式 URL | 判断理由 |
++| --- | --- | --- |
++| oracle_fdw | [oracle_fdw 公式 GitHub Releases (v2.9.0)](https://github.com/laurenz/oracle_fdw/releases/tag/ORACLE_FDW_2_9_0) | 上流公式ReleaseがPG14〜18用のWindows ZIPを提供しています。Oracle Instant Clientなどの導入前提を確認してください。 |
++| pg_crash | [CYBERTEC 公式 Windows リポジトリ](https://repository.cybertec.at/windows/public/) | Cybertec が PostgreSQL 15〜18 向けの公式公開 Windows x64 ZIP（v0.3-1）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。 |
++| pgSphere | [PostGIS / OSGeo 公式 Windows リリース一覧](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | PostGIS Windowsバンドルから既存の配布物を取得できるため、現時点では独立配布の優先度が低いため。 |
++| pg_trickle | [pg_trickle 公式 GitHub Releases (v0.110.0)](https://github.com/trickle-labs/pg-trickle/releases/tag/v0.110.0) | 上流公式 Release が PostgreSQL 18 向けの Windows x64 ZIP（v0.110.0）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。 |
++| pgRouting | [PostGIS / OSGeo 公式 Windows リリース一覧](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | PostGISのWindowsバンドルにpgRoutingが同梱されており、独自の複雑なGISビルドを重複させる必要性が低いため。 |
++| PostGIS | [PostGIS / OSGeo 公式 Windows リリース一覧](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | OSGeo 公式の PostGIS Windows バンドル（PG15 向け 3.6.2、PG16〜19 向け 3.7.0。pgRouting・pg_sphere を同梱）が pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。GIS ツールチェーンの独自再ビルドは予定していません。 |
++
++### 調査中候補（Windows 配布未収録）
++
++公開カタログ上で調査対象（research-only / candidate）として記録されており、Windows x64（MSVC）向けビルド・梱包・回帰検証が未完了のため未収録となっている拡張機能です。
++
++| 対象 | 公式 URL | 判断理由 |
++| --- | --- | --- |
++| hll | [hll 公式 GitHub Releases (v2.21)](https://github.com/citusdata/postgresql-hll/releases/tag/v2.21) | 上流の変更履歴はPG18・19対応を記録していますが、v2.21のPG15〜19全件合格を確認したものではありません。同梱C++ハッシュ・生成SQLのMSVC x64での互換性と、通知文書の梱包方法を検証します。 |
++| ip4r | [ip4r 公式 GitHub Releases (v2.4.3)](https://github.com/RhodiumToad/ip4r/releases/tag/2.4.3) | 2.4.3のコミットで上流Linux CIはPG15〜18とPG19開発スナップショットに合格しました。正式版PG19とWindows x64は未検証で、入出力・範囲演算・GiSTの実動作確認が必要です。 |
++| pg_uuidv7 | [pg_uuidv7 公式 GitHub Releases (v1.8.0)](https://github.com/fboulnois/pg_uuidv7/releases/tag/v1.8.0) | 上流の対象タグはLinuxでPG15〜19のCIに合格しました。主な検討理由はPG15〜17での利用と時刻からUUIDの範囲境界を作る機能です。PG18以降にはUUIDv7生成が標準であり、Windows x64は未検証です。 |
++| semver | [semver 公式 GitHub Releases (v0.43.0)](https://github.com/theory/pg-semver/releases/tag/v0.43.0) | 上流v0.43.0のLinux CIはPG15〜19で合格しています。Windowsの梱包・回帰は未検証です。v0.43.0では従来許容されていた一部のプレリリース・ビルドメタデータが非互換になるため、更新前に該当値の点検と修正が必要です。 |
+ <!-- END:not-included-section -->
+ 
+ ## 確認できる情報
+diff --git a/site/data/not-included.json b/site/data/not-included.json
+index bc21825..ac8aab9 100644
+--- a/site/data/not-included.json
++++ b/site/data/not-included.json
+@@ -242,6 +242,202 @@
+           }
+         }
+       ]
++    },
++    {
++      "id": "not-planned-existing-windows-distribution",
++      "heading": {
++        "en": "Not self-built by pgextwin (existing official Windows distributions)",
++        "ja": "pgextwin 独自ビルド対象外（既存の公式 Windows 配布物あり）"
++      },
++      "intro": {
++        "en": "Extensions that already have official upstream or OSGeo/CYBERTEC Windows distributions and are not planned for separate pgextwin self-builds (several are available via the signed pgextwin CLI external feed).",
++        "ja": "上流公式や OSGeo・CYBERTEC から Windows 向け配布物が既に提供されており、pgextwin 独自ビルドは予定していない拡張機能です（一部は署名済み pgextwin CLI 外部フィードから取得できます）。"
++      },
++      "items": [
++        {
++          "id": "oracle_fdw",
++          "displayName": {
++            "en": "oracle_fdw",
++            "ja": "oracle_fdw"
++          },
++          "officialUrl": "https://github.com/laurenz/oracle_fdw/releases/tag/ORACLE_FDW_2_9_0",
++          "officialLabel": {
++            "en": "oracle_fdw GitHub Releases (v2.9.0)",
++            "ja": "oracle_fdw 公式 GitHub Releases (v2.9.0)"
++          },
++          "lastReviewed": "2026-10-08",
++          "reason": {
++            "en": "Upstream officially publishes Windows ZIP assets for PG14–18; no need to duplicate native Oracle SDK dependency handling.",
++            "ja": "上流公式ReleaseがPG14〜18用のWindows ZIPを提供しています。Oracle Instant Clientなどの導入前提を確認してください。"
++          }
++        },
++        {
++          "id": "pg_crash",
++          "displayName": {
++            "en": "pg_crash",
++            "ja": "pg_crash"
++          },
++          "officialUrl": "https://repository.cybertec.at/windows/public/",
++          "officialLabel": {
++            "en": "CYBERTEC Windows Repository",
++            "ja": "CYBERTEC 公式 Windows リポジトリ"
++          },
++          "lastReviewed": "2026-12-17",
++          "reason": {
++            "en": "Cybertec publishes official public Windows x64 ZIPs for PostgreSQL 15–18 (v0.3-1), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned.",
++            "ja": "Cybertec が PostgreSQL 15〜18 向けの公式公開 Windows x64 ZIP（v0.3-1）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。"
++          }
++        },
++        {
++          "id": "pg_sphere",
++          "displayName": {
++            "en": "pgSphere",
++            "ja": "pgSphere"
++          },
++          "officialUrl": "https://postgis.net/documentation/getting_started/install_windows/released_versions/",
++          "officialLabel": {
++            "en": "PostGIS / OSGeo Windows Releases",
++            "ja": "PostGIS / OSGeo 公式 Windows リリース一覧"
++          },
++          "lastReviewed": "2026-12-13",
++          "reason": {
++            "en": "PostGIS Windows bundles now ship pgSphere binaries; niche demand does not justify a duplicate standalone pipeline.",
++            "ja": "PostGIS Windowsバンドルから既存の配布物を取得できるため、現時点では独立配布の優先度が低いため。"
++          }
++        },
++        {
++          "id": "pg_trickle",
++          "displayName": {
++            "en": "pg_trickle",
++            "ja": "pg_trickle"
++          },
++          "officialUrl": "https://github.com/trickle-labs/pg-trickle/releases/tag/v0.110.0",
++          "officialLabel": {
++            "en": "pg_trickle GitHub Releases (v0.110.0)",
++            "ja": "pg_trickle 公式 GitHub Releases (v0.110.0)"
++          },
++          "lastReviewed": "2026-12-25",
++          "reason": {
++            "en": "Upstream publishes official Windows x64 ZIP assets for PostgreSQL 18 (v0.110.0), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned.",
++            "ja": "上流公式 Release が PostgreSQL 18 向けの Windows x64 ZIP（v0.110.0）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。"
++          }
++        },
++        {
++          "id": "pgrouting",
++          "displayName": {
++            "en": "pgRouting",
++            "ja": "pgRouting"
++          },
++          "officialUrl": "https://postgis.net/documentation/getting_started/install_windows/released_versions/",
++          "officialLabel": {
++            "en": "PostGIS / OSGeo Windows Releases",
++            "ja": "PostGIS / OSGeo 公式 Windows リリース一覧"
++          },
++          "lastReviewed": "2026-11-13",
++          "reason": {
++            "en": "Published PostGIS Windows bundles include pgRouting; building overlapping native GIS toolchains adds little value.",
++            "ja": "PostGISのWindowsバンドルにpgRoutingが同梱されており、独自の複雑なGISビルドを重複させる必要性が低いため。"
++          }
++        },
++        {
++          "id": "postgis",
++          "displayName": {
++            "en": "PostGIS",
++            "ja": "PostGIS"
++          },
++          "officialUrl": "https://postgis.net/documentation/getting_started/install_windows/released_versions/",
++          "officialLabel": {
++            "en": "PostGIS / OSGeo Windows Releases",
++            "ja": "PostGIS / OSGeo 公式 Windows リリース一覧"
++          },
++          "lastReviewed": "2026-12-17",
++          "reason": {
++            "en": "Official OSGeo PostGIS Windows bundles (3.6.2 for PG15 and 3.7.0 for PG16–19, including pgRouting and pg_sphere) are available directly via the signed pgextwin CLI external feed (--source external); duplicating the GIS toolchain for a pgextwin-built native package is not planned.",
++            "ja": "OSGeo 公式の PostGIS Windows バンドル（PG15 向け 3.6.2、PG16〜19 向け 3.7.0。pgRouting・pg_sphere を同梱）が pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。GIS ツールチェーンの独自再ビルドは予定していません。"
++          }
++        }
++      ]
++    },
++    {
++      "id": "research-only-candidates-not-yet-distributed",
++      "heading": {
++        "en": "Research-only candidates (not yet distributed for Windows)",
++        "ja": "調査中候補（Windows 配布未収録）"
++      },
++      "intro": {
++        "en": "Extensions tracked as research-only candidates in the public catalog whose Windows x64 MSVC build, packaging, or regression verification has not yet been completed.",
++        "ja": "公開カタログ上で調査対象（research-only / candidate）として記録されており、Windows x64（MSVC）向けビルド・梱包・回帰検証が未完了のため未収録となっている拡張機能です。"
++      },
++      "items": [
++        {
++          "id": "hll",
++          "displayName": {
++            "en": "hll",
++            "ja": "hll"
++          },
++          "officialUrl": "https://github.com/citusdata/postgresql-hll/releases/tag/v2.21",
++          "officialLabel": {
++            "en": "hll GitHub Releases (v2.21)",
++            "ja": "hll 公式 GitHub Releases (v2.21)"
++          },
++          "lastReviewed": "2026-12-18",
++          "reason": {
++            "en": "Upstream release notes document PG18 and PG19 changes, not a full pass on PG15–19 for v2.21. The bundled C++ hash code and generated SQL need MSVC x64 parity tests, and the source notices need packaging review.",
++            "ja": "上流の変更履歴はPG18・19対応を記録していますが、v2.21のPG15〜19全件合格を確認したものではありません。同梱C++ハッシュ・生成SQLのMSVC x64での互換性と、通知文書の梱包方法を検証します。"
++          }
++        },
++        {
++          "id": "ip4r",
++          "displayName": {
++            "en": "ip4r",
++            "ja": "ip4r"
++          },
++          "officialUrl": "https://github.com/RhodiumToad/ip4r/releases/tag/2.4.3",
++          "officialLabel": {
++            "en": "ip4r GitHub Releases (v2.4.3)",
++            "ja": "ip4r 公式 GitHub Releases (v2.4.3)"
++          },
++          "lastReviewed": "2026-12-18",
++          "reason": {
++            "en": "Upstream Linux CI passed PG15–18 and a PG19 development snapshot at the 2.4.3 commit; the released PG19 server and Windows x64 remain not yet verified. An MSVC pilot must cover input/output, range operations and GiST behavior.",
++            "ja": "2.4.3のコミットで上流Linux CIはPG15〜18とPG19開発スナップショットに合格しました。正式版PG19とWindows x64は未検証で、入出力・範囲演算・GiSTの実動作確認が必要です。"
++          }
++        },
++        {
++          "id": "pg_uuidv7",
++          "displayName": {
++            "en": "pg_uuidv7",
++            "ja": "pg_uuidv7"
++          },
++          "officialUrl": "https://github.com/fboulnois/pg_uuidv7/releases/tag/v1.8.0",
++          "officialLabel": {
++            "en": "pg_uuidv7 GitHub Releases (v1.8.0)",
++            "ja": "pg_uuidv7 公式 GitHub Releases (v1.8.0)"
++          },
++          "lastReviewed": "2026-12-18",
++          "reason": {
++            "en": "The tagged Linux release CI passed PG15–19. The main reason to evaluate it is PG15–17 or timestamp-to-UUID range bounds; PostgreSQL 18 and later can already generate UUIDv7. Windows x64 is not yet verified.",
++            "ja": "上流の対象タグはLinuxでPG15〜19のCIに合格しました。主な検討理由はPG15〜17での利用と時刻からUUIDの範囲境界を作る機能です。PG18以降にはUUIDv7生成が標準であり、Windows x64は未検証です。"
++          }
++        },
++        {
++          "id": "semver",
++          "displayName": {
++            "en": "semver",
++            "ja": "semver"
++          },
++          "officialUrl": "https://github.com/theory/pg-semver/releases/tag/v0.43.0",
++          "officialLabel": {
++            "en": "semver GitHub Releases (v0.43.0)",
++            "ja": "semver 公式 GitHub Releases (v0.43.0)"
++          },
++          "lastReviewed": "2026-12-18",
++          "reason": {
++            "en": "Linux upstream CI for v0.43.0 passed PG15–19. Windows packaging and regression tests remain open. Upstream v0.43.0 breaks compatibility with some previously accepted prerelease and build metadata; check and repair affected values before upgrading.",
++            "ja": "上流v0.43.0のLinux CIはPG15〜19で合格しています。Windowsの梱包・回帰は未検証です。v0.43.0では従来許容されていた一部のプレリリース・ビルドメタデータが非互換になるため、更新前に該当値の点検と修正が必要です。"
++          }
++        }
++      ]
+     }
+   ]
+ }
