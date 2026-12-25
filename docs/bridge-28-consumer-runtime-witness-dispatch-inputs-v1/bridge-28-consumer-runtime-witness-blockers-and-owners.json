@@ -1,0 +1,838 @@
+{
+  "schema": "pgextwin.bridge-28-consumer-runtime-witness-blockers-and-owners/v1",
+  "targetDescription": "28 dependency bridge edges (20 central provider + 8 selected SDK) across 12 consumer slots",
+  "verdict": "NO_GO_HOLD",
+  "readyEdgesCount": 0,
+  "targetEdgeCount": 28,
+  "resolvedPrerequisites": [
+    {
+      "id": "CANDIDATE-LIVE-HEAD-MEASURED",
+      "item": "Live private-prep candidate/final-296-v1 HEAD re-measured verbatim",
+      "owner": "Gemini",
+      "status": "MEASURED",
+      "evidence": "gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> 2800cdec26a0412414040d49ba179c9f0c99085b."
+    },
+    {
+      "id": "WORKFLOW-SLOT-AND-MODE-ACCEPTED",
+      "item": "All 12 consumer slots (28 edges) are in PR #592 priority 45 and mode=runtime_witness is accepted by single-slot-final.yml",
+      "owner": "verified_read_only",
+      "status": "VERIFIED",
+      "evidence": "Verified against live single-slot-final.yml & single-slot-final.py:310-314 on 2800cdec26a0412414040d49ba179c9f0c99085b; effective-recipes.json is present."
+    },
+    {
+      "id": "HOST-INTAKE-9-AND-PGPORT",
+      "item": "host-intake-9 (sdk:15..18) & PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "host-intake-9 Run 51808551945 (9/9 success, artifact 17857825772) covers sdk:15..18; PGPORT Run 51810712634 (artifact 17858506165) completed/success."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "dot": [
+      {
+        "id": "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "item": "Extend single-slot-final.py / private_input_envelope (or trusted local-original wiring) to support runtime_witness for pgfr_record / pgfr_analyze / timeseries",
+        "status": "BLOCKED",
+        "appliesTo": "all 28 edges (12 consumer slots)",
+        "evidence": "On live private-prep HEAD 2800cdec26a0412414040d49ba179c9f0c99085b, single-slot-final.py:84-107 restricts same_run to seq1 (pg_tle|17 BUILD_COMPARE) and q3c (BUILD_COMPARE). runtime_witness currently requires AUTHORIZED_PRIVATE_LOCAL_ORIGINAL, actual_toolchain_receipt_sha256, and private_transport_receipt_sha256."
+      }
+    ],
+    "Muse": [
+      {
+        "id": "MUSE-UPSTREAM-PROVIDERS",
+        "item": "Upstream final provider outputs & normal cleanup required before consumer runtime_witness (pg_cron|15..18, pg_partman|15..18, pgfr_record|15..18 build_compare)",
+        "status": "BLOCKED",
+        "appliesTo": "all 28 edges (12 consumer slots)",
+        "evidence": "single-slot-final.py:137-143 requires actual final provider_inputs matching row['depends_on_provider_slots'] with producer_normal_cleanup=True. Currently 0/28 edges have completed upstream final provider outputs."
+      },
+      {
+        "id": "MUSE-SEQ-ORDER",
+        "item": "Fixed PR #592 sequential gate (seq 20-23 pgfr_record, seq 38-41 pgfr_analyze, seq 42-45 timeseries)",
+        "status": "BLOCKED_UNTIL_PRIOR_SLOTS_COMPLETE",
+        "appliesTo": "all 28 edges (12 consumer slots)",
+        "evidence": "PR #592 requires completing prior priority slots (including provider build_compare runs) in fixed order before dispatching consumer runtime_witness slots."
+      },
+      {
+        "id": "MUSE-1",
+        "item": "allow_pinned_get (boolean) per-Run authorization decision",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 28 edges (12 consumer slots)",
+        "evidence": "Muse turn item; never fabricated before dispatch."
+      },
+      {
+        "id": "MUSE-2",
+        "item": "sdk_preflight capsule & genuine per-slot approval issuance",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 28 edges (12 consumer slots)",
+        "evidence": "Muse turn item; requires fresh v1:<fixedScope>:<actualHEAD>:<genuineEpoch>:<genuineRawApprovalSHA>:<matchingSdkSHA> and independent per-slot approval."
+      },
+      {
+        "id": "MUSE-3",
+        "item": "private_input_envelope & provider_inputs frame/approval assembly at dispatch time",
+        "status": "NULL_PENDING_MUSE",
+        "appliesTo": "all 28 edges (12 consumer slots)",
+        "evidence": "Muse turn item (contingent on DOT-RUNTIME-WITNESS-SAME-RUN and completed upstream provider outputs)."
+      }
+    ],
+    "Gemini": [],
+    "Owner": []
+  },
+  "perEdgeSummary": [
+    {
+      "edgeIndex": 1,
+      "edgeKey": "pgfr_record|16<-provider:pg_cron|16",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|16",
+      "consumerSeq": 20,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 2,
+      "edgeKey": "pgfr_record|16<-sdk:16",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|16",
+      "consumerSeq": 20,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 3,
+      "edgeKey": "pgfr_record|15<-provider:pg_cron|15",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|15",
+      "consumerSeq": 21,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 4,
+      "edgeKey": "pgfr_record|15<-sdk:15",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|15",
+      "consumerSeq": 21,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 5,
+      "edgeKey": "pgfr_record|17<-provider:pg_cron|17",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|17",
+      "consumerSeq": 22,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 6,
+      "edgeKey": "pgfr_record|17<-sdk:17",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|17",
+      "consumerSeq": 22,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 7,
+      "edgeKey": "pgfr_record|18<-provider:pg_cron|18",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|18",
+      "consumerSeq": 23,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 8,
+      "edgeKey": "pgfr_record|18<-sdk:18",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_record|18",
+      "consumerSeq": 23,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 9,
+      "edgeKey": "pgfr_analyze|16<-provider:pg_cron|16",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|16",
+      "consumerSeq": 38,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 10,
+      "edgeKey": "pgfr_analyze|16<-provider:pgfr_record|16",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|16",
+      "consumerSeq": 38,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 11,
+      "edgeKey": "pgfr_analyze|16<-sdk:16",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|16",
+      "consumerSeq": 38,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 12,
+      "edgeKey": "pgfr_analyze|15<-provider:pg_cron|15",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|15",
+      "consumerSeq": 39,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 13,
+      "edgeKey": "pgfr_analyze|15<-provider:pgfr_record|15",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|15",
+      "consumerSeq": 39,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 14,
+      "edgeKey": "pgfr_analyze|15<-sdk:15",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|15",
+      "consumerSeq": 39,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 15,
+      "edgeKey": "pgfr_analyze|17<-provider:pg_cron|17",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|17",
+      "consumerSeq": 40,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 16,
+      "edgeKey": "pgfr_analyze|17<-provider:pgfr_record|17",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|17",
+      "consumerSeq": 40,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 17,
+      "edgeKey": "pgfr_analyze|17<-sdk:17",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|17",
+      "consumerSeq": 40,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 18,
+      "edgeKey": "pgfr_analyze|18<-provider:pg_cron|18",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|18",
+      "consumerSeq": 41,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 19,
+      "edgeKey": "pgfr_analyze|18<-provider:pgfr_record|18",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|18",
+      "consumerSeq": 41,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 20,
+      "edgeKey": "pgfr_analyze|18<-sdk:18",
+      "unit": "SELECTED_SDK_MEMBER_DEPENDENCY_EDGE",
+      "consumerSlot": "pgfr_analyze|18",
+      "consumerSeq": 41,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 21,
+      "edgeKey": "timeseries|16<-provider:pg_cron|16",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|16",
+      "consumerSeq": 42,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 22,
+      "edgeKey": "timeseries|16<-provider:pg_partman|16",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|16",
+      "consumerSeq": 42,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 23,
+      "edgeKey": "timeseries|15<-provider:pg_cron|15",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|15",
+      "consumerSeq": 43,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 24,
+      "edgeKey": "timeseries|15<-provider:pg_partman|15",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|15",
+      "consumerSeq": 43,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 25,
+      "edgeKey": "timeseries|17<-provider:pg_cron|17",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|17",
+      "consumerSeq": 44,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 26,
+      "edgeKey": "timeseries|17<-provider:pg_partman|17",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|17",
+      "consumerSeq": 44,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 27,
+      "edgeKey": "timeseries|18<-provider:pg_cron|18",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|18",
+      "consumerSeq": 45,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "edgeIndex": 28,
+      "edgeKey": "timeseries|18<-provider:pg_partman|18",
+      "unit": "CENTRAL_PROVIDER_DEPENDENCY_EDGE",
+      "consumerSlot": "timeseries|18",
+      "consumerSeq": 45,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Muse",
+        "sdk_preflight": "Muse",
+        "private_input_envelope": "Muse"
+      },
+      "remainingBlockerIds": [
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "MUSE-UPSTREAM-PROVIDERS",
+        "MUSE-SEQ-ORDER",
+        "MUSE-1",
+        "MUSE-2",
+        "MUSE-3"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    }
+  ]
+}
