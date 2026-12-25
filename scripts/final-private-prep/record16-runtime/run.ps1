@@ -13,21 +13,30 @@ $registered=$false;$removed=$false;$baseOwned=$false;$fwOwned=$false;$hardCleanu
 # Diagnostic metadata only. Never copy exception messages, arguments, tokens or raw log lines.
 $eg=[ordered]@{step='NOT_ENTERED';programIndex=$null;family=$null;checkedRules=0;profiles=@();mismatches=@();actualRangeCount=$null;errorType=$null;errorCategory=$null;sourceLine=$null;cimStatusCode=$null;cimNativeErrorCode=$null}
 $stage=$null;$result=$null;$phase='STAGE_ORIGINALS';$preFailure=$false
+$launcherStep='OWNED_BASE_CREATE';$launcherFailure=$null;$taskState=$null;$taskLastResult=$null;$enteredObserved=$null;$workerReceiptObserved=$null
 try{
  New-Item -ItemType Directory -Path $base|Out-Null;$baseOwned=$true
+ $launcherStep='OWNED_BASE_ACL'
  icacls.exe $base /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-19:(OI)(CI)RX'|Out-Null
  if($LASTEXITCODE){throw 'stage ACL'}
+ $launcherStep='OWNED_WORK_CREATE'
  New-Item -ItemType Directory -Path $work|Out-Null
+ $launcherStep='OWNED_WORK_ACL'
  icacls.exe $work /grant:r '*S-1-5-19:(OI)(CI)M'|Out-Null
  if($LASTEXITCODE){throw 'work ACL'}
+ $launcherStep='PYTHON_DISCOVERY'
  $python=(Get-Command python.exe -CommandType Application|Select-Object -First 1).Source
  # The wrapper has verified actual new package tuples and whole same-Run SDK.
+ $launcherStep='SDK_PATH_CHECK'
  $sdk=(Resolve-Path -LiteralPath $OwnedSdkRoot).Path
  $expectedSdk=Join-Path $env:RUNNER_TEMP ("pgextwin-single-slot-work-"+$env:GITHUB_RUN_ID+"\pgsql")
  if($sdk -ine $expectedSdk){throw 'owned current Run SDK required'}
+ $launcherStep='SDK_COPY'
  Copy-Item -LiteralPath $sdk -Destination (Join-Path $base 'pgsql') -Recurse
+ $launcherStep='SDK_ACL_RESET'
  icacls.exe "$base/pgsql" /reset /T /C|Out-Null
  if($LASTEXITCODE){throw 'owned copied SDK ACL reset'}
+ $launcherStep='RUNTIME_INPUT_COPY'
  Copy-Item -LiteralPath $PinPath -Destination "$base/pin.json"
  Copy-Item -LiteralPath $StagePath -Destination "$base/staged.json"
  $stage=Get-Content -Raw -LiteralPath "$base/staged.json"|ConvertFrom-Json -AsHashtable
@@ -35,6 +44,7 @@ try{
  if($pin.pgPort -ne $Port){throw 'runtime port pin'}
  foreach($f in @('token.cs','attest.ps1','probe.py','functional.sql','functional-before-cleanup.sql','functional-cleanup.sql')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
  Copy-Item -LiteralPath "$PSScriptRoot/../reviewed/verify-egress.py" -Destination "$base/verify-egress.py"
+ $launcherStep='NETSH_AND_BIND'
  $r=[ordered]@{netshObserved=$false;actualBindObserved=$false;port=$Port}
     $netsh=Join-Path $env:SystemRoot 'System32/netsh.exe'
     $dynamic=(& $netsh interface ipv4 show dynamicport tcp 2>&1|Out-String)
@@ -66,8 +76,10 @@ try{
     try{$listener.Server.ExclusiveAddressUse=$true;$listener.Start();$r.actualBindObserved=($listener.LocalEndpoint.Port -eq $port)}finally{$listener.Stop()}
     if(!$r.actualBindObserved){throw 'ACTUAL_BIND_NOT_OBSERVED'}
  $stage.runtimePortObservation=$r
+ $launcherStep='PWSH_DISCOVERY'
  $pwsh=(Get-Command pwsh.exe -CommandType Application|Select-Object -First 1).Source
  [IO.File]::WriteAllText("$base/pwsh.txt",$pwsh)
+ $launcherStep='FIREWALL'
  $phase='ISOLATED_EGRESS'
  $eg.step='PROFILE_QUERY'
  $profiles=@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
@@ -134,11 +146,15 @@ try{
  [IO.File]::WriteAllText("$base/egress.json",([ordered]@{activeProfilesAllEnabled=$true;checkedFamilyRules=$eg.checkedRules;programs=$observed;scope='program-specific non-loopback IPv4 and all IPv6'}|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
  $eg.step='VERIFIED'
  $phase='LOCALSERVICE_DIAGNOSTIC'
+ $launcherStep='TASK_ACTION'
  $action=New-ScheduledTaskAction -Execute $python -Argument ('-I -B "'+$base+'\probe.py"') -WorkingDirectory $base
  $low=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
+ $launcherStep='TASK_REGISTER'
  Register-ScheduledTask -TaskName $name -Action $action -Principal $low -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -MultipleInstances IgnoreNew)|Out-Null
  $registered=$true
+ $launcherStep='TASK_START'
  Start-ScheduledTask -TaskName $name
+ $launcherStep='TASK_WAIT'
  $t=[Diagnostics.Stopwatch]::StartNew()
  do{
   Start-Sleep -Seconds 2
@@ -147,10 +163,41 @@ try{
   if((Test-Path -LiteralPath "$work/entered") -and $state -notin @('Running','Queued')){break}
  }while($t.Elapsed.TotalSeconds -lt 565)
  if($state -in @('Running','Queued') -or !(Test-Path -LiteralPath "$work/work-facts.json")){throw 'no complete isolated worker receipt'}
+ $launcherStep='WORKER_RECEIPT'
  $result=Get-Content -Raw -LiteralPath "$work/work-facts.json"|ConvertFrom-Json -AsHashtable
 }
 catch{
  $preFailure=$true
+ $launcherReason=switch -CaseSensitive ([string]$_.Exception.Message) {
+  'stage ACL' {'STAGE_ACL'}
+  'work ACL' {'WORK_ACL'}
+  'owned current Run SDK required' {'OWNED_CURRENT_RUN_SDK_REQUIRED'}
+  'owned copied SDK ACL reset' {'OWNED_COPIED_SDK_ACL_RESET'}
+  'runtime port pin' {'RUNTIME_PORT_PIN'}
+  'NETSH_DYNAMIC' {'NETSH_DYNAMIC'}
+  'NETSH_DYNAMIC_FORMAT' {'NETSH_DYNAMIC_FORMAT'}
+  'DYNAMIC_RANGE_SHAPE' {'DYNAMIC_RANGE_SHAPE'}
+  'NETSH_EXCLUDED_FORMAT' {'NETSH_EXCLUDED_FORMAT'}
+  'EXCLUDED_RANGE_SHAPE' {'EXCLUDED_RANGE_SHAPE'}
+  'EXCLUDED_RANGE_UNPARSED_ROW' {'EXCLUDED_RANGE_UNPARSED_ROW'}
+  'OBSERVED_PORT_EXCLUDED' {'OBSERVED_PORT_EXCLUDED'}
+  'DECLARED_PORT_OCCUPIED' {'DECLARED_PORT_OCCUPIED'}
+  'ACTUAL_BIND_NOT_OBSERVED' {'ACTUAL_BIND_NOT_OBSERVED'}
+  'effective firewall profile set empty' {'FIREWALL_PROFILE_SET_EMPTY'}
+  'firewall disabled, cannot prove isolated egress' {'FIREWALL_PROFILE_DISABLED'}
+  'effective firewall rule not unique' {'EFFECTIVE_RULE_NOT_UNIQUE'}
+  'effective application filter not unique' {'EFFECTIVE_APPLICATION_FILTER_NOT_UNIQUE'}
+  'effective address filter not unique' {'EFFECTIVE_ADDRESS_FILTER_NOT_UNIQUE'}
+  'effective firewall rule mismatch' {'EFFECTIVE_RULE_MISMATCH'}
+  'incomplete effective firewall coverage' {'INCOMPLETE_FIREWALL_COVERAGE'}
+  'LocalService entry missing' {'LOCALSERVICE_ENTRY_MISSING'}
+  'no complete isolated worker receipt' {'ISOLATED_WORKER_RECEIPT_MISSING'}
+  default {'UNCLASSIFIED_LAUNCHER_EXCEPTION'}
+ }
+ $launcherKind=$_.Exception.GetType().Name
+ if($launcherKind -cnotin @('RuntimeException','CmdletInvocationException','ActionPreferenceStopException','ParameterBindingException','CommandNotFoundException','ItemNotFoundException','IOException','UnauthorizedAccessException','InvalidOperationException','ArgumentException','FileNotFoundException','DirectoryNotFoundException','CimException','Win32Exception','NativeCommandExitException','OTHER')){$launcherKind='OTHER'}
+ $launcherLine=0;if($null -ne $_.InvocationInfo){$launcherLine=[int]$_.InvocationInfo.ScriptLineNumber}
+ $launcherFailure=[ordered]@{phase=$phase;reasonCode=$launcherReason;exceptionType=$launcherKind;scriptLine=$launcherLine}
  if($phase -ceq 'ISOLATED_EGRESS'){
   $eg.errorType=$_.Exception.GetType().FullName
   $eg.errorCategory=[string]$_.CategoryInfo.Category
@@ -169,6 +216,13 @@ catch{
 }
 finally{
  Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+ # Only bounded state from this Run's own task. Observation does not affect
+ # cleanup control flow or treat a missing task/receipt as successful.
+ try{$enteredObserved=Test-Path -LiteralPath "$work/entered";$workerReceiptObserved=Test-Path -LiteralPath "$work/work-facts.json"}catch{}
+ if($registered){
+  try{$s=[string](Get-ScheduledTask -TaskName $name -ErrorAction Stop).State;if($s -cin @('Disabled','Queued','Ready','Running','Unknown')){$taskState=$s}}catch{}
+  try{$taskLastResult=[long](Get-ScheduledTaskInfo -TaskName $name -ErrorAction Stop).LastTaskResult}catch{}
+ }
  try{
   if($registered){
    if((Get-ScheduledTask -TaskName $name).State -in @('Running','Queued')){Stop-ScheduledTask -TaskName $name;Start-Sleep -Seconds 2}
@@ -197,7 +251,7 @@ if(!$result){
 if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$removed)){
  $result.status='SMOKE_INCOMPLETE'
 }
-$all=[ordered]@{scope='witness-final-pgfr-record-pg16-16-bounded-v1';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
+$all=[ordered]@{scope='witness-final-pgfr-record-pg16-16-bounded-v1';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;launcherObservation=[ordered]@{step=$launcherStep;failure=$launcherFailure;taskState=$taskState;taskLastResult=$taskLastResult;enteredObserved=$enteredObserved;workerReceiptObserved=$workerReceiptObserved};workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
 [IO.File]::WriteAllText($ResultPath,($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
 Write-Host "pgfr_record retained diagnostic: $($result.status); receipt only, workspaceRemoved=$removed"
 if($result.status -cne 'PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL' -or !$removed){exit 1}
