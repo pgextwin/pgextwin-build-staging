@@ -1,0 +1,550 @@
+{
+  "schema": "pgextwin.post-45-next-5-pg-failover-slots-pg-hint-plan-dispatch-inputs/v1",
+  "generatedAtUtc": "2026-12-25T19:08:11Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[60..64]: pg_failover_slots|15..18, pg_hint_plan|15)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr745": "PR #732 (anon), #733 (credcheck), #734 (duckdb_fdw), #736 (h3), #737 (hypopg), #738 (index_advisor), #740 (ip4r), #741 (odbc_fdw), #742 (orafce), #743 (pg_background), #744 (pg_bigm|16..19, pg_cron|19), and #745 (pg_dbms_metadata) are followed directly by otherSlots[60..64] (ordinals 106..110/296: pg_failover_slots|15..18, pg_hint_plan|15; pg_hint_plan|17..19 are in priority 45 actions).",
+    "nextOrderSource": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[60..64] (ordinals 106..110 of 296 total slots).",
+    "selectedSlots": [
+      "pg_failover_slots|15",
+      "pg_failover_slots|16",
+      "pg_failover_slots|17",
+      "pg_failover_slots|18",
+      "pg_hint_plan|15"
+    ],
+    "knownAdditionalHoldNote": "pg_hint_plan|15 carries knownAdditionalHOLD=POSTGRESQL_CORE_SOURCE_LOCAL_INTAKE_REQUIRED in slot-plan.json (pg_failover_slots|15..18 have knownAdditionalHOLD=null).",
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "noticeOrdinary61_713": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "post45SingleSlotPacks_732_733_734_736_737_738_740_741_742_743_744_745": 0,
+      "q3cStandard5_697": 0,
+      "totalDuplicates": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 61,
+      "ordinalIn296": 106,
+      "slot": "pg_failover_slots|15",
+      "extension": "pg_failover_slots",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[60]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "EnterpriseDB/pg_failover_slots",
+        "upstreamRef": "v1.2.1",
+        "upstreamCommit": "27b1ef236ddd8488be6707196517fb4f9aa90140",
+        "manifestPath": "extensions/pg_failover_slots/extension.json",
+        "manifestSha256": "0b83fa369d20fbd3ea545d92924bc5fa5bffad50ee4c7ae4065df9779d3ed28d",
+        "extensionTreeSha256": "2f389ddbdab772ac7b5348173d28f48c34786595eff6116e45b9dc94a3b78bb5",
+        "effectiveRecipeSha256": "4525dea41ae10d1942c1b4dd598e92166ab89d908e5370783394293bac7efc74",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_failover_slots|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[60].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_failover_slots|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 62,
+      "ordinalIn296": 107,
+      "slot": "pg_failover_slots|16",
+      "extension": "pg_failover_slots",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[61]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "EnterpriseDB/pg_failover_slots",
+        "upstreamRef": "v1.2.1",
+        "upstreamCommit": "27b1ef236ddd8488be6707196517fb4f9aa90140",
+        "manifestPath": "extensions/pg_failover_slots/extension.json",
+        "manifestSha256": "0b83fa369d20fbd3ea545d92924bc5fa5bffad50ee4c7ae4065df9779d3ed28d",
+        "extensionTreeSha256": "2f389ddbdab772ac7b5348173d28f48c34786595eff6116e45b9dc94a3b78bb5",
+        "effectiveRecipeSha256": "2c5b6220bc23d0657ffa8b57f042870ac2bc8402937e1ba25140154ab310c384",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_failover_slots|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[61].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_failover_slots|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 63,
+      "ordinalIn296": 108,
+      "slot": "pg_failover_slots|17",
+      "extension": "pg_failover_slots",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[62]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "EnterpriseDB/pg_failover_slots",
+        "upstreamRef": "v1.2.1",
+        "upstreamCommit": "27b1ef236ddd8488be6707196517fb4f9aa90140",
+        "manifestPath": "extensions/pg_failover_slots/extension.json",
+        "manifestSha256": "0b83fa369d20fbd3ea545d92924bc5fa5bffad50ee4c7ae4065df9779d3ed28d",
+        "extensionTreeSha256": "2f389ddbdab772ac7b5348173d28f48c34786595eff6116e45b9dc94a3b78bb5",
+        "effectiveRecipeSha256": "99330e79b95d9305409c68ba939ffb9c0d8b01aa4b416bc1dfd27f4e94ba8885",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_failover_slots|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[62].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_failover_slots|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 64,
+      "ordinalIn296": 109,
+      "slot": "pg_failover_slots|18",
+      "extension": "pg_failover_slots",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[63]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "EnterpriseDB/pg_failover_slots",
+        "upstreamRef": "v1.2.1",
+        "upstreamCommit": "27b1ef236ddd8488be6707196517fb4f9aa90140",
+        "manifestPath": "extensions/pg_failover_slots/extension.json",
+        "manifestSha256": "0b83fa369d20fbd3ea545d92924bc5fa5bffad50ee4c7ae4065df9779d3ed28d",
+        "extensionTreeSha256": "2f389ddbdab772ac7b5348173d28f48c34786595eff6116e45b9dc94a3b78bb5",
+        "effectiveRecipeSha256": "78427e8820e829531bc7b194a3e32dcca604e05c6360e8eef5d1f60c6959bad0",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_failover_slots|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[63].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_failover_slots|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 65,
+      "ordinalIn296": 110,
+      "slot": "pg_hint_plan|15",
+      "extension": "pg_hint_plan",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[64]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": "POSTGRESQL_CORE_SOURCE_LOCAL_INTAKE_REQUIRED",
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "ossc-db/pg_hint_plan",
+        "upstreamRef": "REL15_1_5_4",
+        "upstreamCommit": "f31082502dee329228f227fd20fc492d259ff41e",
+        "manifestPath": "extensions/pg_hint_plan/extension.json",
+        "manifestSha256": "befec09f7f16715a5464b97d5823c6e01137d5d5a8faf36afd00439e77096a89",
+        "extensionTreeSha256": "2492eda71e1b2867f2bdef53b44de44638abbacc0ba78e84a475d4a041c35cf8",
+        "effectiveRecipeSha256": "458c5ec3d221bfeb78fc751289e1c2b474c1a0a6cd4da0a3f78da790efbe271b",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_hint_plan|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[64].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route plus Muse private dispatch envelope AND PostgreSQL 15.20 core source local intake (knownAdditionalHOLD: POSTGRESQL_CORE_SOURCE_LOCAL_INTAKE_REQUIRED).",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+            "MUSE-5-PG-HINT-PLAN-PG15-CORE-SOURCE-LOCAL-INTAKE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-FAILOVER-SLOTS-PG-HINT-PLAN",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-FAILOVER-SLOTS-PG-HINT-PLAN-5",
+        "UPSTREAM-1-PG-FAILOVER-SLOTS-PG-HINT-PLAN-SOURCE-AND-SDK-AVAILABILITY",
+        "MUSE-5-PG-HINT-PLAN-PG15-CORE-SOURCE-LOCAL-INTAKE"
+      ]
+    }
+  ]
+}
