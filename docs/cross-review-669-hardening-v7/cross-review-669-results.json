@@ -1,0 +1,237 @@
+{
+  "schema": "pgextwin.cross_review_669_hardening_v7.v1",
+  "executedAtUtc": "2026-12-25T14:14:51Z",
+  "targetPR": {
+    "number": 669,
+    "branch": "rehearsal/cross-review-666-hardening-v6",
+    "headRefOid": "3fde1b3c1a4d7404f27f8c571f6ff1d76f6f460f"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v6CorrectlyRejected": 4,
+    "v6FalseAcceptanceReproduced": 8,
+    "v7StrictlyRejected": 12,
+    "v7FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_path_traversal_and_source_identity": {
+      "tried": 2,
+      "v6Rejected": 0,
+      "v6FalseAcceptance": 2,
+      "v7Rejected": 2,
+      "v7Remaining": 0
+    },
+    "CAT-2_reload_symlink_and_dup_json_keys": {
+      "tried": 2,
+      "v6Rejected": 0,
+      "v6FalseAcceptance": 2,
+      "v7Rejected": 2,
+      "v7Remaining": 0
+    },
+    "CAT-3_option_and_pr631_identity_drift": {
+      "tried": 2,
+      "v6Rejected": 0,
+      "v6FalseAcceptance": 2,
+      "v7Rejected": 2,
+      "v7Remaining": 0
+    },
+    "CAT-4_unicode_nfkc_and_duplicate_pr_list": {
+      "tried": 2,
+      "v6Rejected": 0,
+      "v6FalseAcceptance": 2,
+      "v7Rejected": 2,
+      "v7Remaining": 0
+    },
+    "CAT-5_round5_control_guards": {
+      "tried": 4,
+      "v6Rejected": 4,
+      "v6FalseAcceptance": 0,
+      "v7Rejected": 4,
+      "v7Remaining": 0
+    }
+  },
+  "v7SelfTest": {
+    "passed": true,
+    "passedCount": 64,
+    "totalCount": 64
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2",
+    "formalIntegrationAllowed": false,
+    "deficiencies": [],
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 14
+  },
+  "mutations": [
+    {
+      "id": "R6-M01",
+      "category": "CAT-1_path_traversal_and_source_identity",
+      "description": "Inject path traversal ../../etc/passwd and absolute /etc/shadow in sourceReferences & option evidenceRefs",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr652_packet:option_evidenceRefs_invalid:A",
+        "pr652_packet:sourceReference_invalid[0]"
+      ]
+    },
+    {
+      "id": "R6-M02",
+      "category": "CAT-1_path_traversal_and_source_identity",
+      "description": "Forge PR #646 headRefOid and inject conflicting PR #631 headRefOids in pr652_packet sourceReferences",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr652_packet:sourceReference_conflicting_heads:pr=631",
+        "pr652_packet:sourceReference_known_head_mismatch:pr=646",
+        "pr652_packet:sourceReference_known_head_mismatch:pr=646"
+      ]
+    },
+    {
+      "id": "R6-M03",
+      "category": "CAT-2_reload_symlink_and_dup_json_keys",
+      "description": "Reload pr657_summary.json containing duplicate JSON key formalIntegrationAllowed: true before false",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "reload_rejected:duplicate_json_key:formalIntegrationAllowed"
+      ]
+    },
+    {
+      "id": "R6-M04",
+      "category": "CAT-2_reload_symlink_and_dup_json_keys",
+      "description": "Reload inputs_dir where pr657_summary.json is an external symlink",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "reload_rejected:symlink_input_forbidden:pr657_summary.json"
+      ]
+    },
+    {
+      "id": "R6-M05",
+      "category": "CAT-3_option_and_pr631_identity_drift",
+      "description": "Corrupt postDecisionWorkOrder appliesToOptions to ['Z', 123] and add rogue overrideGo key to nonAssertionGuard",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr652_packet:postDecisionWorkOrder_appliesToOptions_invalid[0]",
+        "pr652_packet:nonAssertionGuard_invalid"
+      ]
+    },
+    {
+      "id": "R6-M06",
+      "category": "CAT-3_option_and_pr631_identity_drift",
+      "description": "Wipe pr631_summary auditedPRs, counts.auditedPRCount, and governanceBaselineAudit.checkedPRCount",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr631:auditedPRs_empty_or_invalid"
+      ]
+    },
+    {
+      "id": "R6-M07",
+      "category": "CAT-4_unicode_nfkc_and_duplicate_pr_list",
+      "description": "Evade false-GO text guard using fullwidth NFKC characters in pr652_packet plainLanguageExplanation.summary",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ]
+    },
+    {
+      "id": "R6-M08",
+      "category": "CAT-4_unicode_nfkc_and_duplicate_pr_list",
+      "description": "Duplicate PR 650 in pr653_summary referencedPRs and desync pr657_summary selfTest (24/24) from cross-review (23/23)",
+      "v6Rejected": false,
+      "v6FalseAcceptance": true,
+      "v6Deficiencies": [],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr653_summary:packetAudit_referencedPRs_duplicate_pr_ids:[615, 630, 631, 646, 650, 650]",
+        "pr657:summary_vs_cross_review_selfTest_mismatch"
+      ]
+    },
+    {
+      "id": "R6-M09",
+      "category": "CAT-5_round5_control_guards",
+      "description": "Control: ZWSP false-GO evasion (R5-M01)",
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr652_packet:false_go_text_detected:plainLanguageExplanation.summary"
+      ]
+    },
+    {
+      "id": "R6-M10",
+      "category": "CAT-5_round5_control_guards",
+      "description": "Control: whitespace v2Deficiencies (R5-M02)",
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr657_cross_review:mutation_not_strictly_rejected:M01_matrix_closable_true"
+      ],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr657_cross_review:mutation_not_strictly_rejected:M01_matrix_closable_true"
+      ]
+    },
+    {
+      "id": "R6-M11",
+      "category": "CAT-5_round5_control_guards",
+      "description": "Control: pr631 nonBlockersByCategory drift (R5-M03)",
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr631:nonBlockersByCategory_mismatch:got={'owner-decision': 99, 'data-missing': 3, 'implementation-missing': 2, 'live-check': 2},obs={'owner-decision': 2, 'data-missing': 3, 'implementation-missing': 2, 'live-check': 2}"
+      ],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr631:nonBlockersByCategory_mismatch:got={'owner-decision': 99, 'data-missing': 3, 'implementation-missing': 2, 'live-check': 2},obs={'owner-decision': 2, 'data-missing': 3, 'implementation-missing': 2, 'live-check': 2}"
+      ]
+    },
+    {
+      "id": "R6-M12",
+      "category": "CAT-5_round5_control_guards",
+      "description": "Control: invalid generatedAtUtc timestamp (R5-M06)",
+      "v6Rejected": true,
+      "v6FalseAcceptance": false,
+      "v6Deficiencies": [
+        "pr657_summary:timestamp_invalid:generatedAtUtc=''"
+      ],
+      "v7Rejected": true,
+      "v7FalseAcceptance": false,
+      "v7Deficiencies": [
+        "pr657_summary:timestamp_invalid:generatedAtUtc=''"
+      ]
+    }
+  ]
+}
