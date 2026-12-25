@@ -1,8 +1,107 @@
+diff --git a/src/rum.h b/src/rum.h
+index 4858914..350d76e 100644
+--- a/src/rum.h
++++ b/src/rum.h
+@@ -652,6 +652,8 @@ typedef struct RumScanKeyData
+ 	bool		recheckCurItem;
+ 	bool		isFinished;
+ 	bool		orderBy;
++	bool		recheckOnly;
++	bool		recheckOrderBy;
+ 	bool		willSort; /* just a copy of RumScanOpaqueData.willSort */
+ 	ScanDirection	scanDirection;
+ 
+@@ -756,6 +758,8 @@ typedef struct RumScanOpaqueData
+ 
+ 	bool		isVoidRes;		/* true if query is unsatisfiable */
+ 	bool		willSort;		/* is there any columns in ordering */
++	bool		recheckOrderBy;	/* true if any ORDER BY key requires executor recheck */
++	Datum	   *orderByLowerBound;	/* type-exact lower bounds for xs_orderbyvals */
+ 	RumScanType	scanType;
+ 
+ 	ScanDirection	naturalOrder;
+diff --git a/src/rumget.c b/src/rumget.c
+index ca631e6..4b63394 100644
+--- a/src/rumget.c
++++ b/src/rumget.c
+@@ -154,7 +154,7 @@ callConsistentFn(RumState * rumstate, RumScanKey key)
+ 	 */
+ 	if (key->searchMode == GIN_SEARCH_MODE_EVERYTHING)
+ 	{
+-		key->recheckCurItem = false;
++		key->recheckCurItem = key->recheckOnly;
+ 		res = true;
+ 	}
+ 	else
+@@ -836,7 +836,7 @@ startScan(IndexScanDesc scan)
+ 		{
+ 			RumScanEntry entry = so->entries[i];
+ 
+-			if (entry->isPartialMatch)
++			if (entry->isPartialMatch || entry->matchSortstate != NULL)
+ 			{
+ 				scanType = RumRegularScan;
+ 				break;
+@@ -1591,7 +1591,6 @@ scanGetItemRegular(IndexScanDesc scan, RumItem *advancePast,
+ 		else if (key->recheckCurItem)
+ 		{
+ 			*recheck = true;
+-			break;
+ 		}
+ 	}
+ 
+@@ -2191,6 +2190,9 @@ keyGetOrdering(RumState * rumstate, MemoryContext tempCtx, RumScanKey key,
+ 	RumScanEntry entry;
+ 	uint32		i;
+ 
++	if (key->recheckOrderBy)
++		return -get_float8_infinity();
++
+ 	if (key->useAddToColumn)
+ 	{
+ 		Assert(key->nentries == 0);
+@@ -2447,16 +2449,29 @@ rumgettuple(IndexScanDesc scan, ScanDirection direction)
+ 
+ 		SET_SCAN_TID(scan, item->iptr);
+ 		scan->xs_recheck = item->recheck;
+-		scan->xs_recheckorderby = false;
+ 
+-		for (i = 0; i < so->nkeys; i++)
++		if (so->recheckOrderBy)
+ 		{
+-			if (!so->keys[i]->orderBy)
+-				continue;
+-			scan->xs_orderbyvals[j] = Float8GetDatum(item->data[j]);
+-			scan->xs_orderbynulls[j] = false;
++			scan->xs_recheckorderby = true;
++			for (j = 0; j < (uint32) scan->numberOfOrderBys; j++)
++			{
++				scan->xs_orderbyvals[j] = so->orderByLowerBound[j];
++				scan->xs_orderbynulls[j] = false;
++			}
++		}
++		else
++		{
++			scan->xs_recheckorderby = false;
+ 
+-			j++;
++			for (i = 0; i < so->nkeys; i++)
++			{
++				if (!so->keys[i]->orderBy)
++					continue;
++				scan->xs_orderbyvals[j] = Float8GetDatum(item->data[j]);
++				scan->xs_orderbynulls[j] = false;
++
++				j++;
++			}
+ 		}
+ 
+ 		if (should_free)
 diff --git a/src/rumscan.c b/src/rumscan.c
-index 6114a55..b4ae17a 100644
+index 6114a55..3344e7e 100644
 --- a/src/rumscan.c
 +++ b/src/rumscan.c
-@@ -13,8 +13,13 @@
+@@ -13,8 +13,18 @@
  
  #include "postgres.h"
  
@@ -10,48 +109,365 @@ index 6114a55..b4ae17a 100644
  #include "access/relscan.h"
 +#include "catalog/pg_proc.h"
 +#include "catalog/pg_type.h"
++#include "parser/parse_coerce.h"
  #include "pgstat.h"
++#include "utils/builtins.h"
++#if PG_VERSION_NUM >= 120000
++#include "utils/float.h"
++#endif
 +#include "utils/lsyscache.h"
 +#include "utils/syscache.h"
  
  #include "rum.h"
  
-@@ -389,6 +394,38 @@ initScanKey(RumScanOpaque so, ScanKey skey, bool *hasPartialMatch)
+@@ -31,6 +41,8 @@ rumbeginscan(Relation rel, int nkeys, int norderbys)
+ 	so->sortstate = NULL;
+ 	so->keys = NULL;
+ 	so->nkeys = 0;
++	so->recheckOrderBy = false;
++	so->orderByLowerBound = NULL;
+ 	so->firstCall = true;
+ 	so->totalentries = 0;
+ 	so->sortedEntries = NULL;
+@@ -353,6 +365,8 @@ freeScanKeys(RumScanOpaque so)
+ 	MemoryContextReset(so->keyCtx);
+ 	so->keys = NULL;
+ 	so->nkeys = 0;
++	so->recheckOrderBy = false;
++	so->orderByLowerBound = NULL;
+ 
+ 	if (so->sortedEntries)
+ 		pfree(so->sortedEntries);
+@@ -367,6 +381,217 @@ freeScanKeys(RumScanOpaque so)
+ 	}
+ }
+ 
++/*
++ * Check whether an operator right-hand operand of type `actualType` is
++ * ABI-compatible with a RUM support function parameter declared as
++ * `expectedType`.
++ */
++static bool
++rumArgTypeCompatible(Oid actualType, Oid expectedType)
++{
++	Oid			actualBase;
++	Oid			expectedBase;
++
++	if (!OidIsValid(actualType) || !OidIsValid(expectedType))
++		return false;
++
++	if (actualType == expectedType)
++		return true;
++
++	/*
++	 * PostgreSQL's IsBinaryCoercible handles domain unwrapping, polymorphic
++	 * targets (such as anyarray/anyelement), and implicit binary-coercible
++	 * casts (such as varchar -> text and cidr -> inet).
++	 */
++	if (IsBinaryCoercible(actualType, expectedType))
++		return true;
++
++	/*
++	 * Built-in RUM opclasses intentionally share identical C binary layouts
++	 * across two pairs that do not have an implicit binary cast in pg_cast:
++	 *  - rum_timestamptz_ops uses rum_timestamp_* (int64 Timestamp/TimestampTz)
++	 *  - rum_cidr_ops registers (inet, inet) operators with
++	 *    rum_cidr_extract_query (both use PostgreSQL's varlena inet struct)
++	 */
++	actualBase = getBaseType(actualType);
++	expectedBase = getBaseType(expectedType);
++
++	if (actualBase == expectedBase)
++		return true;
++	if (actualBase == TIMESTAMPTZOID && expectedBase == TIMESTAMPOID)
++		return true;
++	if (actualBase == INETOID && expectedBase == CIDROID)
++		return true;
++
++	return false;
++}
++
++/*
++ * Check whether parameter `argIdx` of support function `fnOid` is
++ * ABI-compatible with `actualType`.
++ */
++static bool
++rumProcArgCompatible(Oid fnOid, int argIdx, Oid actualType)
++{
++	HeapTuple	proctup;
++	Form_pg_proc procform;
++	Oid			expectedType = InvalidOid;
++
++	if (!OidIsValid(fnOid) || !OidIsValid(actualType))
++		return false;
++
++	proctup = SearchSysCache1(PROCOID, ObjectIdGetDatum(fnOid));
++	if (!HeapTupleIsValid(proctup))
++		return false;
++
++	procform = (Form_pg_proc) GETSTRUCT(proctup);
++	if (argIdx >= 0 && argIdx < procform->pronargs)
++		expectedType = procform->proargtypes.values[argIdx];
++	ReleaseSysCache(proctup);
++
++	return rumArgTypeCompatible(actualType, expectedType);
++}
++
++/*
++ * Check whether `skey->sk_argument` (of type `skey->sk_subtype`) can be passed
++ * safely to the opclass support functions that consume the query Datum.
++ */
++static bool
++rumScanKeyCompatible(RumState *rumstate, ScanKey skey)
++{
++	AttrNumber	attno = skey->sk_attno;
++
++	if (attno < 1 || attno > rumstate->origTupdesc->natts)
++		return false;
++
++	if (!rumProcArgCompatible(rumstate->extractQueryFn[attno - 1].fn_oid,
++							  0, skey->sk_subtype))
++		return false;
++
++	/*
++	 * For ORDER BY keys using 3-argument outerOrderingFn or orderingFn, also
++	 * check the second parameter (query Datum) type.  (9-argument orderingFn
++	 * such as rum_tsquery_distance declares arg 2 as tsvector for legacy GIN
++	 * compatibility while consuming the same query type as extractQueryFn.)
++	 */
++	if ((skey->sk_flags & SK_ORDER_BY) != 0)
++	{
++		if (attno == rumstate->attrnAttachColumn)
++		{
++			if (rumstate->canOuterOrdering[attno - 1] &&
++				!rumProcArgCompatible(rumstate->outerOrderingFn[attno - 1].fn_oid,
++									  1, skey->sk_subtype))
++				return false;
++		}
++		else if (rumstate->canOrdering[attno - 1] &&
++				 rumstate->orderingFn[attno - 1].fn_nargs == 3)
++		{
++			if (!rumProcArgCompatible(rumstate->orderingFn[attno - 1].fn_oid,
++									  1, skey->sk_subtype))
++				return false;
++		}
++	}
++
++	return true;
++}
++
++/*
++ * Construct a guaranteed lower-bound Datum in the exact return type of an
++ * ORDER BY operator so PostgreSQL's IndexNextWithReorder can safely re-evaluate
++ * and sort all matching tuples when xs_recheckorderby is true.
++ */
++static bool
++rumOrderByLowerBound(ScanKey skey, Datum *lowerBound, Oid *rettypeOut)
++{
++	Oid			rettype = InvalidOid;
++
++	if (OidIsValid(skey->sk_func.fn_oid))
++		rettype = get_func_rettype(skey->sk_func.fn_oid);
++	if (OidIsValid(rettype))
++		rettype = getBaseType(rettype);
++	if (rettypeOut)
++		*rettypeOut = rettype;
++
++	switch (rettype)
++	{
++		case FLOAT4OID:
++			*lowerBound = Float4GetDatum(-get_float4_infinity());
++			return true;
++		case FLOAT8OID:
++			*lowerBound = Float8GetDatum(-get_float8_infinity());
++			return true;
++		case INT2OID:
++			*lowerBound = Int16GetDatum(PG_INT16_MIN);
++			return true;
++		case INT4OID:
++			*lowerBound = Int32GetDatum(PG_INT32_MIN);
++			return true;
++		case INT8OID:
++			*lowerBound = Int64GetDatum(PG_INT64_MIN);
++			return true;
++		case OIDOID:
++			*lowerBound = ObjectIdGetDatum(0);
++			return true;
++		default:
++			return false;
++	}
++}
++
++/*
++ * Add a placeholder ORDER BY RumScanKey that preserves ORDER BY key count and
++ * positional order while delegating exact distance evaluation and sorting to
++ * the PostgreSQL executor via xs_recheckorderby = true.
++ */
++static void
++rumFillRecheckOrderByKey(RumScanOpaque so, ScanKey skey)
++{
++	RumScanKey	key = palloc0(sizeof(*key));
++
++	so->keys[so->nkeys++] = key;
++	key->orderBy = true;
++	key->recheckOrderBy = true;
++	key->query = skey->sk_argument;
++	key->strategy = skey->sk_strategy;
++	key->searchMode = GIN_SEARCH_MODE_DEFAULT;
++	key->attnum = key->attnumOrig = skey->sk_attno;
++	key->useAddToColumn = false;
++	key->outerAddInfoIsNull = true;
++	key->useCurKey = false;
++	key->scanDirection = ForwardScanDirection;
++
++	RumItemSetMin(&key->curItem);
++	key->curItemMatches = false;
++	key->recheckCurItem = false;
++	key->isFinished = false;
++
++	key->nentries = 0;
++	key->nuserentries = 0;
++	key->scanEntry = NULL;
++	key->entryRes = NULL;
++	key->addInfo = NULL;
++	key->addInfoIsNull = NULL;
++	key->addInfoKeys = NULL;
++	key->addInfoNKeys = 0;
++
++	so->recheckOrderBy = true;
++}
++
++/*
++ * Add a lossy full-index scan key for a regular qualifier whose query Datum is
++ * not ABI-compatible with extractQueryFn, delegating exact evaluation to the
++ * executor via xs_recheck = true.
++ */
++static void
++rumFillRecheckScanKey(RumScanOpaque so, ScanKey skey)
++{
++	rumFillScanKey(so, skey->sk_attno,
++				   InvalidStrategy,
++				   GIN_SEARCH_MODE_EVERYTHING,
++				   (Datum) 0, 0,
++				   NULL, NULL, NULL, NULL, false);
++	so->keys[so->nkeys - 1]->recheckOnly = true;
++}
++
+ static void
+ initScanKey(RumScanOpaque so, ScanKey skey, bool *hasPartialMatch)
+ {
+@@ -379,16 +604,31 @@ initScanKey(RumScanOpaque so, ScanKey skey, bool *hasPartialMatch)
+ 
+ 	/*
+ 	 * We assume that RUM-indexable operators are strict, so a null query
+-	 * argument means an unsatisfiable query.
++	 * argument means an unsatisfiable query.  For ORDER BY keys, keep a
++	 * recheck placeholder so key count and positional alignment are preserved.
+ 	 */
+ 	if (skey->sk_flags & SK_ISNULL)
+ 	{
+-		/* Do not set isVoidRes for order keys */
+-		if ((skey->sk_flags & SK_ORDER_BY) == 0)
++		if ((skey->sk_flags & SK_ORDER_BY) != 0)
++			rumFillRecheckOrderByKey(so, skey);
++		else
+ 			so->isVoidRes = true;
  		return;
  	}
  
 +	/*
-+	 * Guard against mismatched operator right-hand argument types (such as a
-+	 * composite ORDER BY argument passed to an extractQueryFn expecting a
-+	 * concrete non-composite type like tsquery). Calling extractQueryFn with
-+	 * an incompatible Datum layout is undefined behavior.
++	 * Guard against invoking extractQueryFn (or a 3-arg ordering support
++	 * function) with an ABI-incompatible skey->sk_argument Datum layout.
 +	 */
-+	if (OidIsValid(skey->sk_subtype))
++	if (!rumScanKeyCompatible(&so->rumstate, skey))
 +	{
-+		FmgrInfo   *flinfo = &so->rumstate.extractQueryFn[skey->sk_attno - 1];
-+		HeapTuple	proctup = SearchSysCache1(PROCOID,
-+											  ObjectIdGetDatum(flinfo->fn_oid));
-+
-+		if (HeapTupleIsValid(proctup))
-+		{
-+			Form_pg_proc procform = (Form_pg_proc) GETSTRUCT(proctup);
-+			Oid			expectedType = (procform->pronargs > 0) ?
-+				procform->proargtypes.values[0] : InvalidOid;
-+
-+			ReleaseSysCache(proctup);
-+
-+			if (OidIsValid(expectedType) &&
-+				expectedType != skey->sk_subtype &&
-+				!IsPolymorphicType(expectedType) &&
-+				get_typtype(skey->sk_subtype) != get_typtype(expectedType))
-+			{
-+				if ((skey->sk_flags & SK_ORDER_BY) == 0)
-+					so->isVoidRes = true;
-+				return;
-+			}
-+		}
++		if ((skey->sk_flags & SK_ORDER_BY) != 0)
++			rumFillRecheckOrderByKey(so, skey);
++		else
++			rumFillRecheckScanKey(so, skey);
++		return;
 +	}
 +
  	/* OK to call the extractQueryFn */
  	queryValues = (Datum *)
  		DatumGetPointer(FunctionCall7Coll(&so->rumstate.extractQueryFn[skey->sk_attno - 1],
+@@ -411,14 +651,16 @@ initScanKey(RumScanOpaque so, ScanKey skey, bool *hasPartialMatch)
+ 		searchMode = GIN_SEARCH_MODE_ALL;
+ 
+ 	/*
+-	 * In default mode, no keys means an unsatisfiable query.
++	 * In default mode, no keys means an unsatisfiable query.  For ORDER BY
++	 * keys, keep a recheck placeholder so key count and order are preserved.
+ 	 */
+ 	if (queryValues == NULL || nQueryValues <= 0)
+ 	{
+ 		if (searchMode == GIN_SEARCH_MODE_DEFAULT)
+ 		{
+-			/* Do not set isVoidRes for order keys */
+-			if ((skey->sk_flags & SK_ORDER_BY) == 0)
++			if ((skey->sk_flags & SK_ORDER_BY) != 0)
++				rumFillRecheckOrderByKey(so, skey);
++			else
+ 				so->isVoidRes = true;
+ 			return;
+ 		}
+@@ -578,6 +820,8 @@ rumNewScanKey(IndexScanDesc scan)
+ 	so->entriesIncrIndex = -1;
+ 	so->norderbys = scan->numberOfOrderBys;
+ 	so->willSort = false;
++	so->recheckOrderBy = false;
++	so->orderByLowerBound = NULL;
+ 
+ 	/*
+ 	 * Allocate all the scan key information in the key context. (If
+@@ -618,6 +862,24 @@ rumNewScanKey(IndexScanDesc scan)
+ 	for (i = 0; i < scan->numberOfOrderBys; i++)
+ 		initScanKey(so, &scan->orderByData[i], NULL);
+ 
++	if (so->recheckOrderBy && !so->isVoidRes && scan->numberOfOrderBys > 0)
++	{
++		so->orderByLowerBound = (Datum *)
++			palloc0(sizeof(Datum) * scan->numberOfOrderBys);
++		for (i = 0; i < scan->numberOfOrderBys; i++)
++		{
++			Oid			rettype = InvalidOid;
++
++			if (!rumOrderByLowerBound(&scan->orderByData[i],
++									  &so->orderByLowerBound[i],
++									  &rettype))
++				ereport(ERROR,
++						(errcode(ERRCODE_FEATURE_NOT_SUPPORTED),
++						 errmsg("rum cannot recheck ORDER BY operator returning type %s",
++								OidIsValid(rettype) ? format_type_be(rettype) : "unknown")));
++		}
++	}
++
+ 	/*
+ 	 * Fill markAddInfo if possible
+ 	 */
+@@ -626,6 +888,7 @@ rumNewScanKey(IndexScanDesc scan)
+ 		RumScanKey  key = so->keys[i];
+ 
+ 		if (so->rumstate.useAlternativeOrder &&
++			!so->recheckOrderBy &&
+ 			key->orderBy && key->useAddToColumn &&
+ 			key->attnum == so->rumstate.attrnAddToColumn)
+ 			fillMarkAddInfo(so, key);
+@@ -634,7 +897,8 @@ rumNewScanKey(IndexScanDesc scan)
+ 		{
+ 			if (key->attnumOrig == so->rumstate.attrnAddToColumn)
+ 				hasAddOnFilter |= haofHasAddToRestriction;
+-			if (key->attnumOrig == so->rumstate.attrnAttachColumn)
++			if (!key->recheckOnly &&
++				key->attnumOrig == so->rumstate.attrnAttachColumn)
+ 				 hasAddOnFilter |= haofHasAddOnRestriction;
+ 		}
+ 
+@@ -654,6 +918,7 @@ rumNewScanKey(IndexScanDesc scan)
+ 			RumScanKey  key = so->keys[i];
+ 
+ 			if (key->orderBy == false &&
++				!key->recheckOnly &&
+ 				key->attnumOrig == so->rumstate.attrnAttachColumn)
+ 			{
+ 				for(j=0; addToKey == NULL && j<so->nkeys; j++)
