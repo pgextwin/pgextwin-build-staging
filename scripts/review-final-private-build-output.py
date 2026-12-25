@@ -173,7 +173,7 @@ def sdk_binding(raw,frame,row,host):
     need(sha(raw)==frame["sdk"]["actual_intake_receipt_sha256"] and
          d["schema"]=="pgextwin.static-local-original-receipt/v1" and
          d["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and d["key"]==spec["key"] and
-         d["platformObserved"]=="Windows" and d["formalBindingCount"]==0,
+         d["platformObserved"]=="Windows" and exact_int(d["formalBindingCount"],0),
          "ACTUAL_SDK_INTAKE_RECEIPT")
     a=d["actual"]
     need(a["archive"]=={"bytes":expected["bytes"],"sha256":expected["sha256"]} and
@@ -185,6 +185,31 @@ def sdk_binding(raw,frame,row,host):
              exact_int(a["selectedMemberCount"],expected["selectedPgfrMemberCount"]),
              "EXACT_SELECTED_SDK_MEMBERS")
     return sha(raw)
+def reject_static_pgport_isolation(raw):
+    """Do not treat a known standalone port *planning* report as the existing
+    approved actual isolation receipt. This is not a PGPORT live prerequisite
+    for build-only, nor a new schema requirement on actual isolation evidence.
+    An independently reviewed real isolation receipt may cite static screening.
+    """
+    try:
+        d=parse(raw)
+    except (ValueError,TypeError):
+        return  # Opaque existing receipt formats stay subject to independent review.
+    if not isinstance(d,dict):
+        return
+    known_schema=d.get("schema") in (
+        "pgextwin.pgport-smoke-guard-validator-summary/v1",
+        "pgextwin.pgport-smoke-guard-validator-details/v1",
+    )
+    known_candidate=d.get("verdict") in (
+        "PASS_STATIC_CANDIDATE","REJECT_DYNAMIC_EXCLUSION_RANGE","INVALID_PORT_RANGE",
+    ) and "port" in d
+    known_plan=d.get("status") in (
+        "CANDIDATE_ONLY_NOT_RESERVED","HOLD_PGPORT_NO_ELIGIBLE_DECLARED_CANDIDATE",
+        "HOLD_PGPORT_OBSERVATION_OR_CANDIDATE_INVALID",
+    )
+    need(not (known_schema or known_candidate or known_plan),
+         "STATIC_PGPORT_REPORT_IS_NOT_ACTUAL_ISOLATION_RECEIPT")
 def compare_output(raw,row,gen,bridge,gcmp,pcmp):
     slot=row["slot_key"]
     if row["generation_difference"]:
@@ -267,6 +292,7 @@ def review(contract,row,frame_raw,approval_raw,genuine_approval_sha,record,outer
         refs["curl"]=frame["curl_source"]["receipt_sha256"]
     need(set(receipt_raws)==set(refs) and all(sha(receipt_raws[k])==v for k,v in refs.items()),
          "ACTUAL_EXISTING_INPUT_RECEIPT_BYTES")
+    reject_static_pgport_isolation(receipt_raws["isolation"])
     actual_workflow=receipt_raws["reviewed_workflow"]
     need(hashlib.sha1(b"blob "+str(len(actual_workflow)).encode()+b"\0"+actual_workflow).hexdigest()==wf["reviewed_workflow_git_blob"] and
          s["reviewedWorkflowRawSha256"]==refs["reviewed_workflow"],"ACTUAL_REVIEWED_PRIVATE_ROUTE_BYTES")
