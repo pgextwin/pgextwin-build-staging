@@ -41,7 +41,7 @@ def source_reference(root,slot,planned):
     need(planned==planned_reference(root,slot),"EXACT_TIMESERIES_PLANNED_SOURCE_REFERENCE");return planned
 def observe_source(root,slot,upstream,planned,git):
     c=contract(root,slot);l=inputs_lock(root);source_reference(root,slot,planned)
-    tree,roster=b.verify_git_tree(upstream,c["source_commit"],git)
+    tree,roster=b.verify_git_tree(upstream,c["source_commit"],git,timeseries_readme_pointer=True)
     need(all(roster.get(n)==v for n,v in l["suite"].items()),"EXACT_PRIOR_POLICY_A_SOURCE_FIXTURES")
     need(local(upstream/"LICENSE")==local(root/"build/extensions/timeseries/licenses/LICENSE"),"EXACT_UPSTREAM_TIMESERIES_LICENSE")
     required={"timeseries.control":"timeseries.control","timeseries--0.2.1.sql":"sql/timeseries.sql"}
@@ -110,6 +110,7 @@ def acquire_source(root,slot,work,planned,approval,providers):
     need(approved(root,slot,approval,providers),"EXACT_TIMESERIES_SOURCE_PROVIDER_SCOPE");c=contract(root,slot);source_reference(root,slot,planned)
     up=work/"upstream";up.mkdir(exist_ok=False)
     q.git(up,"init","--quiet");q.git(up,"fetch","--quiet","--depth=1","--no-tags","--no-recurse-submodules",c["source_url"],c["source_commit"],timeout=180)
+    q.git(up,"config","core.symlinks","false")
     q.git(up,"checkout","--quiet","--detach",c["source_commit"])
     return up,observe_source(root,slot,up,planned,q.git)
 def acquire_provider(root,slot,work,d,fr,ar,approval,providers,token):

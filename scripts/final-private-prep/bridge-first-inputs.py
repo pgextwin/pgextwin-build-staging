@@ -203,22 +203,34 @@ def notice_reference(root,source,notice,slot):
     obs=source_reference(root,source,slot)["noticeInputRoster"]
     need(notice["members"]==obs and notice["slot"]==slot and notice["sourceCommit"]==PINS[slot]["source_commit"] and notice["actualFinalZipClosure"] is False,"EXACT_BRIDGE_NOTICE_INPUT_ROSTER")
     return obs
-def verify_git_tree(up,commit,git):
+def verify_git_tree(up,commit,git,*,timeseries_readme_pointer=False):
+    # Only v0.2.1 timeseries has this observed Git README symlink. The
+    # checkout is deliberately configured to materialize its target text,
+    # not a filesystem link; the packaging input remains doc/timeseries.md.
+    need(not timeseries_readme_pointer or commit=="b2ea4cf7289b39df1874cc13a671eb7e0c7e4f1b","EXACT_TIMESERIES_README_POINTER_COMMIT")
     need(git(up,"rev-parse","HEAD").strip().decode()==commit and git(up,"cat-file","-t",commit).strip()==b"commit" and git(up,"status","--porcelain","--untracked-files=all")==b"","ACTUAL_BRIDGE_FIXED_GIT_HEAD")
     tree=git(up,"rev-parse",commit+"^{tree}").strip().decode()
     need(re.fullmatch("[a-f0-9]{40}",tree) is not None,"ACTUAL_BRIDGE_GIT_TREE")
-    roster={};fold=set()
+    roster={};fold=set();pointer_seen=False;target_seen=False
     for row in git(up,"ls-tree","-r","-z","--full-tree",commit).split(b"\0"):
         if not row:continue
         header,name=row.split(b"\t",1);mode,kind,blob=header.split()
         n=name.decode("utf-8");parts=n.split("/")
-        need(mode in (b"100644",b"100755") and kind==b"blob" and re.fullmatch(b"[a-f0-9]{40}",blob) is not None and all(v and v not in (".","..") for v in parts) and not any(c in n for c in '\\:*?"<>|\0') and n.casefold() not in fold,"BRIDGE_GIT_REGULAR_MEMBER_REQUIRED")
+        pointer=(timeseries_readme_pointer and n=="README.md" and mode==b"120000" and blob==b"94745576ed6f58603e6d25092e66d6faf915fa4d")
+        need((mode in (b"100644",b"100755") or pointer) and kind==b"blob" and re.fullmatch(b"[a-f0-9]{40}",blob) is not None and all(v and v not in (".","..") for v in parts) and not any(c in n for c in '\\:*?"<>|\0') and n.casefold() not in fold,"BRIDGE_GIT_REGULAR_MEMBER_REQUIRED")
         fold.add(n.casefold());f=up/n
         need(f.resolve().is_relative_to(up.resolve()),"BRIDGE_GIT_MEMBER_PATH")
         raw=local(f)
         expected=hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest().encode()
         need(blob==expected and git(up,"cat-file","blob",blob.decode())==raw,"ACTUAL_BRIDGE_GIT_BLOB_BYTES")
         roster[n]={"gitBlob":blob.decode(),**fact(raw)}
+        if pointer:
+            need(raw==b"doc/timeseries.md","EXACT_TIMESERIES_README_POINTER_BYTES")
+            roster[n].update(gitMode="120000",checkoutRepresentation="PLAIN_GIT_LINK_TARGET_TEXT")
+            pointer_seen=True
+        if timeseries_readme_pointer and n=="doc/timeseries.md":
+            target_seen=mode==b"100644" and blob==b"bea920fe514c7cbaa907af39b807064b44d8224f"
+    need(not timeseries_readme_pointer or (pointer_seen and target_seen),"EXACT_TIMESERIES_REGULAR_README_TARGET")
     need(roster,"BRIDGE_NONEMPTY_GIT_TREE")
     return tree,roster
 def acquire_source(root,work,prior,slot,git):
