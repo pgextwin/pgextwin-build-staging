@@ -1,0 +1,174 @@
+diff --git a/README.md b/README.md
+index 52b5aa0..f6750bf 100644
+--- a/README.md
++++ b/README.md
+@@ -65,6 +65,19 @@ Extensions that have upstream official Windows binaries, but pgextwin does not a
+ | pg_qualstats | [pg_qualstats GitHub Releases](https://github.com/powa-team/pg_qualstats/releases) | Official Windows binaries stop at 2.1.1 (PG 10–16); pgextwin provides newer self-built binaries (PG 15–19) to avoid downgrading. |
+ | pg_permissions | [CYBERTEC Windows Repository](https://repository.cybertec.at/windows/public/) | CYBERTEC official Windows binaries are older (1.4.1, PG 15–18) than pgextwin's self-built release (PG 15–19); kept on self-built binaries until official builds catch up. |
+ | pg_squeeze | [CYBERTEC Windows Repository](https://repository.cybertec.at/windows/public/) | CYBERTEC official Windows binaries are older (1.9.1, PG 15–18) than pgextwin's self-built release (PG 15–19); kept on self-built binaries until official builds catch up. |
++
++### Not self-built by pgextwin (existing official Windows distributions)
++
++Extensions that already have official upstream or OSGeo/CYBERTEC Windows distributions and are not planned for separate pgextwin self-builds (several are available via the signed pgextwin CLI external feed).
++
++| Extension / Package | Official URL | Reason |
++| --- | --- | --- |
++| oracle_fdw | [oracle_fdw GitHub Releases (v2.9.0)](https://github.com/laurenz/oracle_fdw/releases/tag/ORACLE_FDW_2_9_0) | Upstream officially publishes Windows ZIP assets for PG14–18; no need to duplicate native Oracle SDK dependency handling. |
++| pg_crash | [CYBERTEC Windows Repository](https://repository.cybertec.at/windows/public/) | Cybertec publishes official public Windows x64 ZIPs for PostgreSQL 15–18 (v0.3-1), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned. |
++| pgSphere | [PostGIS / OSGeo Windows Releases](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | PostGIS Windows bundles now ship pgSphere binaries; niche demand does not justify a duplicate standalone pipeline. |
++| pg_trickle | [pg_trickle GitHub Releases (v0.110.0)](https://github.com/trickle-labs/pg-trickle/releases/tag/v0.110.0) | Upstream publishes official Windows x64 ZIP assets for PostgreSQL 18 (v0.110.0), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned. |
++| pgRouting | [PostGIS / OSGeo Windows Releases](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | Published PostGIS Windows bundles include pgRouting; building overlapping native GIS toolchains adds little value. |
++| PostGIS | [PostGIS / OSGeo Windows Releases](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | Official OSGeo PostGIS Windows bundles (3.6.2 for PG15 and 3.7.0 for PG16–19, including pgRouting and pg_sphere) are available directly via the signed pgextwin CLI external feed (--source external); duplicating the GIS toolchain for a pgextwin-built native package is not planned. |
+ <!-- END:not-included-section -->
+ 
+ ## What you can check
+diff --git a/README_ja.md b/README_ja.md
+index cdaf0fe..55742cf 100644
+--- a/README_ja.md
++++ b/README_ja.md
+@@ -65,6 +65,19 @@ Windows CLI v0.8.2（Native AOT 単一バイナリ）では、統一署名付き
+ | pg_qualstats | [pg_qualstats 公式 GitHub Releases](https://github.com/powa-team/pg_qualstats/releases) | 上流公式 Windows バイナリは 2.1.1（PG 10–16）で止まっているため、ダウングレードを避けて pgextwin 自前ビルド（PG 15–19）を提供しています。 |
+ | pg_permissions | [CYBERTEC 公式 Windows リポジトリ](https://repository.cybertec.at/windows/public/) | CYBERTEC 公式 Windows バイナリ（1.4.1、PG 15–18）が pgextwin 自前ビルド（PG 15–19）より旧版のため、公式版が追いつくまで自前ビルドを提供しています。 |
+ | pg_squeeze | [CYBERTEC 公式 Windows リポジトリ](https://repository.cybertec.at/windows/public/) | CYBERTEC 公式 Windows バイナリ（1.9.1、PG 15–18）が pgextwin 自前ビルド（PG 15–19）より旧版のため、公式版が追いつくまで自前ビルドを提供しています。 |
++
++### pgextwin 独自ビルド対象外（既存の公式 Windows 配布物あり）
++
++上流公式や OSGeo・CYBERTEC から Windows 向け配布物が既に提供されており、pgextwin 独自ビルドは予定していない拡張機能です（一部は署名済み pgextwin CLI 外部フィードから取得できます）。
++
++| 対象 | 公式 URL | 判断理由 |
++| --- | --- | --- |
++| oracle_fdw | [oracle_fdw 公式 GitHub Releases (v2.9.0)](https://github.com/laurenz/oracle_fdw/releases/tag/ORACLE_FDW_2_9_0) | 上流公式ReleaseがPG14〜18用のWindows ZIPを提供しています。Oracle Instant Clientなどの導入前提を確認してください。 |
++| pg_crash | [CYBERTEC 公式 Windows リポジトリ](https://repository.cybertec.at/windows/public/) | Cybertec が PostgreSQL 15〜18 向けの公式公開 Windows x64 ZIP（v0.3-1）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。 |
++| pgSphere | [PostGIS / OSGeo 公式 Windows リリース一覧](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | PostGIS Windowsバンドルから既存の配布物を取得できるため、現時点では独立配布の優先度が低いため。 |
++| pg_trickle | [pg_trickle 公式 GitHub Releases (v0.110.0)](https://github.com/trickle-labs/pg-trickle/releases/tag/v0.110.0) | 上流公式 Release が PostgreSQL 18 向けの Windows x64 ZIP（v0.110.0）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。 |
++| pgRouting | [PostGIS / OSGeo 公式 Windows リリース一覧](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | PostGISのWindowsバンドルにpgRoutingが同梱されており、独自の複雑なGISビルドを重複させる必要性が低いため。 |
++| PostGIS | [PostGIS / OSGeo 公式 Windows リリース一覧](https://postgis.net/documentation/getting_started/install_windows/released_versions/) | OSGeo 公式の PostGIS Windows バンドル（PG15 向け 3.6.2、PG16〜19 向け 3.7.0。pgRouting・pg_sphere を同梱）が pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。GIS ツールチェーンの独自再ビルドは予定していません。 |
+ <!-- END:not-included-section -->
+ 
+ ## 確認できる情報
+diff --git a/site/data/not-included.json b/site/data/not-included.json
+index bc21825..ae5a988 100644
+--- a/site/data/not-included.json
++++ b/site/data/not-included.json
+@@ -242,6 +242,121 @@
+           }
+         }
+       ]
++    },
++    {
++      "id": "not-planned-existing-windows-distribution",
++      "heading": {
++        "en": "Not self-built by pgextwin (existing official Windows distributions)",
++        "ja": "pgextwin 独自ビルド対象外（既存の公式 Windows 配布物あり）"
++      },
++      "intro": {
++        "en": "Extensions that already have official upstream or OSGeo/CYBERTEC Windows distributions and are not planned for separate pgextwin self-builds (several are available via the signed pgextwin CLI external feed).",
++        "ja": "上流公式や OSGeo・CYBERTEC から Windows 向け配布物が既に提供されており、pgextwin 独自ビルドは予定していない拡張機能です（一部は署名済み pgextwin CLI 外部フィードから取得できます）。"
++      },
++      "items": [
++        {
++          "id": "oracle_fdw",
++          "displayName": {
++            "en": "oracle_fdw",
++            "ja": "oracle_fdw"
++          },
++          "officialUrl": "https://github.com/laurenz/oracle_fdw/releases/tag/ORACLE_FDW_2_9_0",
++          "officialLabel": {
++            "en": "oracle_fdw GitHub Releases (v2.9.0)",
++            "ja": "oracle_fdw 公式 GitHub Releases (v2.9.0)"
++          },
++          "lastReviewed": "2026-10-08",
++          "reason": {
++            "en": "Upstream officially publishes Windows ZIP assets for PG14–18; no need to duplicate native Oracle SDK dependency handling.",
++            "ja": "上流公式ReleaseがPG14〜18用のWindows ZIPを提供しています。Oracle Instant Clientなどの導入前提を確認してください。"
++          }
++        },
++        {
++          "id": "pg_crash",
++          "displayName": {
++            "en": "pg_crash",
++            "ja": "pg_crash"
++          },
++          "officialUrl": "https://repository.cybertec.at/windows/public/",
++          "officialLabel": {
++            "en": "CYBERTEC Windows Repository",
++            "ja": "CYBERTEC 公式 Windows リポジトリ"
++          },
++          "lastReviewed": "2026-12-17",
++          "reason": {
++            "en": "Cybertec publishes official public Windows x64 ZIPs for PostgreSQL 15–18 (v0.3-1), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned.",
++            "ja": "Cybertec が PostgreSQL 15〜18 向けの公式公開 Windows x64 ZIP（v0.3-1）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。"
++          }
++        },
++        {
++          "id": "pg_sphere",
++          "displayName": {
++            "en": "pgSphere",
++            "ja": "pgSphere"
++          },
++          "officialUrl": "https://postgis.net/documentation/getting_started/install_windows/released_versions/",
++          "officialLabel": {
++            "en": "PostGIS / OSGeo Windows Releases",
++            "ja": "PostGIS / OSGeo 公式 Windows リリース一覧"
++          },
++          "lastReviewed": "2026-12-13",
++          "reason": {
++            "en": "PostGIS Windows bundles now ship pgSphere binaries; niche demand does not justify a duplicate standalone pipeline.",
++            "ja": "PostGIS Windowsバンドルから既存の配布物を取得できるため、現時点では独立配布の優先度が低いため。"
++          }
++        },
++        {
++          "id": "pg_trickle",
++          "displayName": {
++            "en": "pg_trickle",
++            "ja": "pg_trickle"
++          },
++          "officialUrl": "https://github.com/trickle-labs/pg-trickle/releases/tag/v0.110.0",
++          "officialLabel": {
++            "en": "pg_trickle GitHub Releases (v0.110.0)",
++            "ja": "pg_trickle 公式 GitHub Releases (v0.110.0)"
++          },
++          "lastReviewed": "2026-12-25",
++          "reason": {
++            "en": "Upstream publishes official Windows x64 ZIP assets for PostgreSQL 18 (v0.110.0), available via the signed pgextwin CLI external feed (--source external); no separate pgextwin native build is planned.",
++            "ja": "上流公式 Release が PostgreSQL 18 向けの Windows x64 ZIP（v0.110.0）を提供しており、pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。pgextwin 独自ビルドは予定していません。"
++          }
++        },
++        {
++          "id": "pgrouting",
++          "displayName": {
++            "en": "pgRouting",
++            "ja": "pgRouting"
++          },
++          "officialUrl": "https://postgis.net/documentation/getting_started/install_windows/released_versions/",
++          "officialLabel": {
++            "en": "PostGIS / OSGeo Windows Releases",
++            "ja": "PostGIS / OSGeo 公式 Windows リリース一覧"
++          },
++          "lastReviewed": "2026-11-13",
++          "reason": {
++            "en": "Published PostGIS Windows bundles include pgRouting; building overlapping native GIS toolchains adds little value.",
++            "ja": "PostGISのWindowsバンドルにpgRoutingが同梱されており、独自の複雑なGISビルドを重複させる必要性が低いため。"
++          }
++        },
++        {
++          "id": "postgis",
++          "displayName": {
++            "en": "PostGIS",
++            "ja": "PostGIS"
++          },
++          "officialUrl": "https://postgis.net/documentation/getting_started/install_windows/released_versions/",
++          "officialLabel": {
++            "en": "PostGIS / OSGeo Windows Releases",
++            "ja": "PostGIS / OSGeo 公式 Windows リリース一覧"
++          },
++          "lastReviewed": "2026-12-17",
++          "reason": {
++            "en": "Official OSGeo PostGIS Windows bundles (3.6.2 for PG15 and 3.7.0 for PG16–19, including pgRouting and pg_sphere) are available directly via the signed pgextwin CLI external feed (--source external); duplicating the GIS toolchain for a pgextwin-built native package is not planned.",
++            "ja": "OSGeo 公式の PostGIS Windows バンドル（PG15 向け 3.6.2、PG16〜19 向け 3.7.0。pgRouting・pg_sphere を同梱）が pgextwin CLI の署名済み外部フィード（--source external）から取得可能です。GIS ツールチェーンの独自再ビルドは予定していません。"
++          }
++        }
++      ]
+     }
+   ]
+ }
