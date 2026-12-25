@@ -1,0 +1,92 @@
+--- a/ci/run.ps1
++++ b/ci/run.ps1
+@@ -13,8 +13,10 @@
+ $out=Join-Path $env:GITHUB_WORKSPACE 'ci-receipt'
+ $ruleGroup="$name-egress"
+ if($base -cnotmatch '^[A-Za-z]:\\[A-Za-z0-9_\\-]+$' -or (Test-Path -LiteralPath $base) -or (Test-Path -LiteralPath $out) -or (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) -or (Get-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue)){throw 'fresh, owned Windows scratch required'}
+ $registered=$false;$removed=$false;$baseOwned=$false;$fwOwned=$false;$hardCleanupFailed=$false
++# Outer cleanup observation only: never record paths, exception messages or raw output.
++$cleanupEvidence=[ordered]@{step='NOT_ENTERED';status='NOT_ENTERED';errorType=$null;errorCategory=$null;sourceLine=$null;ownedPostgresProcessCount=$null;liveOwnedResourcesObserved=$null;workExistedAtPidCheck=$null;pidFileCount=$null;firewallRemovalStarted=$false;firewallRemovalCommandCompleted=$false;legacyFirewallGroupQueryReturned=$false;workspaceRemovalStarted=$false;workspacePathAbsent=$null;taskRegistrationFlagAfter=$null;firewallOwnershipFlagAfter=$null;legacyCombinedCleanupSatisfied=$null;preFailure=$null;hardCleanupFailed=$null}
+ # Diagnostic metadata only. Never copy exception messages, arguments, tokens or raw log lines.
+ $eg=[ordered]@{step='NOT_ENTERED';programIndex=$null;family=$null;checkedRules=0;profiles=@();mismatches=@();actualRangeCount=$null;errorType=$null;errorCategory=$null;sourceLine=$null;cimStatusCode=$null;cimNativeErrorCode=$null}
+ $stage=$null;$result=$null;$phase='STAGE_ORIGINALS';$preFailure=$false
+ try{
+@@ -131,26 +133,61 @@
+ }
+ finally{
+  Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue
+  try{
++  $cleanupEvidence.step='TASK_RETIREMENT'
+   if($registered){
+    if((Get-ScheduledTask -TaskName $name).State -in @('Running','Queued')){Stop-ScheduledTask -TaskName $name;Start-Sleep -Seconds 2}
+    if((Get-ScheduledTask -TaskName $name).State -notin @('Running','Queued')){Unregister-ScheduledTask -TaskName $name -Confirm:$false;$registered=$false}
+   }
++  $cleanupEvidence.step='OWNED_PROCESS_QUERY'
+   $remnant=@(Get-CimInstance Win32_Process -Filter "Name='postgres.exe'"|Where-Object {$_.ExecutablePath -ieq "$base\pgsql\bin\postgres.exe"})
+   $live=$registered -or $remnant.Count -gt 0
+-  $pidfiles=if(Test-Path -LiteralPath $work){@(Get-ChildItem -LiteralPath $work -Filter 'postmaster.pid' -Recurse -ErrorAction SilentlyContinue)}else{@()}
++  $cleanupEvidence.ownedPostgresProcessCount=$remnant.Count
++  $cleanupEvidence.liveOwnedResourcesObserved=$live
++  $cleanupEvidence.step='PID_FILE_QUERY'
++  # Keep the array assignment outside a statement-output capture: empty results are zero,
++  # not an absent scalar whose Count may fail under StrictMode.
++  $pidfiles=@()
++  $cleanupEvidence.workExistedAtPidCheck=Test-Path -LiteralPath $work -ErrorAction Stop
++  if($cleanupEvidence.workExistedAtPidCheck){
++   $pidfiles=@(Get-ChildItem -LiteralPath $work -Filter 'postmaster.pid' -Recurse -ErrorAction Stop)
++  }
++  $cleanupEvidence.pidFileCount=$pidfiles.Count
+   $pidfile=$pidfiles.Count -gt 0
+   if(!$live){
+    if($fwOwned){
++    $cleanupEvidence.step='OWNED_FIREWALL_REMOVE'
++    $cleanupEvidence.firewallRemovalStarted=$true
+     Get-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue|Remove-NetFirewallRule -ErrorAction Stop
++    $cleanupEvidence.firewallRemovalCommandCompleted=$true
++    $cleanupEvidence.step='OWNED_FIREWALL_VERIFY_LEGACY'
+     $fwOwned=@(Get-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue).Count -gt 0
++    $cleanupEvidence.legacyFirewallGroupQueryReturned=$true
+    }
+-   if($baseOwned -and !$pidfile){Remove-Item -LiteralPath $base -Recurse -Force}
+-  }
+-  $removed=!$registered -and !$fwOwned -and !$live -and !$pidfile -and !(Test-Path -LiteralPath $base)
+- }
+- catch{$hardCleanupFailed=$true;$removed=$false}
++   if($baseOwned -and !$pidfile){
++    $cleanupEvidence.step='OWNED_WORKSPACE_REMOVE'
++    $cleanupEvidence.workspaceRemovalStarted=$true
++    Remove-Item -LiteralPath $base -Recurse -Force
++   }
++  }
++  $cleanupEvidence.step='FINAL_PATH_QUERY'
++  $cleanupEvidence.workspacePathAbsent=!(Test-Path -LiteralPath $base -ErrorAction Stop)
++  $removed=!$registered -and !$fwOwned -and !$live -and !$pidfile -and $cleanupEvidence.workspacePathAbsent
++  $cleanupEvidence.status=if($removed){'LEGACY_COMBINED_GATE_COMPLETE'}else{'LEGACY_COMBINED_GATE_INCOMPLETE'}
++ }
++ catch{
++  $hardCleanupFailed=$true;$removed=$false
++  $cleanupEvidence.status='CLEANUP_EXCEPTION'
++  $cleanupEvidence.errorType=$_.Exception.GetType().FullName
++  $cleanupEvidence.errorCategory=[string]$_.CategoryInfo.Category
++  $cleanupEvidence.sourceLine=$_.InvocationInfo.ScriptLineNumber
++ }
++ $cleanupEvidence.taskRegistrationFlagAfter=$registered
++ $cleanupEvidence.firewallOwnershipFlagAfter=$fwOwned
++ $cleanupEvidence.legacyCombinedCleanupSatisfied=$removed
++ $cleanupEvidence.preFailure=$preFailure
++ $cleanupEvidence.hardCleanupFailed=$hardCleanupFailed
+ }
+ if(!$result){
+  $status=if($phase -eq 'LOCALSERVICE_CANARY_DIAGNOSTIC'){'RUN_EVIDENCE_INCOMPLETE'}else{'HOLD_NOT_RUN'}
+  $launch=if($status -eq 'HOLD_NOT_RUN'){$false}else{$null}
+@@ -158,9 +195,9 @@
+ }
+ if($result.status -like 'PASS*' -and ($preFailure -or $hardCleanupFailed -or !$removed)){
+  $result.status='SUITE_INCOMPLETE'
+ }
+-$all=[ordered]@{scope=$scopeLabel;slot=$PgSlot;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
++$all=[ordered]@{scope=$scopeLabel;slot=$PgSlot;repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$env:GITHUB_SHA;run=$env:GITHUB_RUN_ID;attempt=1;result=$result;stage=$stage;egressProbe=$eg;outerCleanupEvidence=$cleanupEvidence;workspaceRemoved=$removed;taskRemoved=!$registered;egressRulesRemoved=!$fwOwned;productAcceptance=$false;formalBindingCount=0}
+ New-Item -ItemType Directory -Path $out|Out-Null
+ [IO.File]::WriteAllText("$out/readback.json",($all|ConvertTo-Json -Depth 18),[Text.UTF8Encoding]::new($false))
+ Write-Host "pg_tle canary diagnostic ($PgSlot): $($result.status); receipt only, workspaceRemoved=$removed"
+ if($result.status -cnotin @('PASS_CANARY_FULL','PASS_HARNESS_BASELINE_V1_NOT_TARGET_PATCH') -or !$removed){exit 1}
