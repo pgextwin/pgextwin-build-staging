@@ -10,7 +10,9 @@ param(
     [string]$BuildOutputDir,
 
     [Parameter(Mandatory = $true)]
-    [int]$PostgreSqlMajor
+    [int]$PostgreSqlMajor,
+
+    [string]$PinnedWinFlexArchive = $env:PGEXTWIN_PINNED_WINFLEX_ARCHIVE
 )
 
 Set-StrictMode -Version Latest
@@ -75,164 +77,44 @@ if ($renderedControl -cnotmatch "(?m)^default_version\s*=\s*'$controlVersion'\s*
     throw "Rendered control default_version disagrees with packaging.sqlVersion ($expectedSqlVersion)"
 }
 
-foreach ($patchName in @('win32-msvc-compat.patch')) {
-    $patchPath = Join-Path $PSScriptRoot ("patches\$patchName")
-    if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) {
-        throw "Patch missing: $patchPath"
-    }
-    & git -C $UpstreamDir apply --ignore-space-change $patchPath
-    if ($LASTEXITCODE -ne 0) {
-        throw "Could not apply patch: $patchName"
-    }
+# Rehearsal transplant of #550/#554/#558/#561-563.
+# No PATH/Chocolatey fallback and no network from the isolated adapter; the
+# trusted provisioning step must pass the exact admitted local original.
+. (Join-Path $PSScriptRoot '..\..\scripts\final-ten-msvc.ps1')
+$recipe = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'final-ten-input-lock.json') -Raw | ConvertFrom-Json -AsHashtable
+Assert-FinalTenInput $recipe $PgRoot $pgMajor $expected
+if ([string]::IsNullOrWhiteSpace($PinnedWinFlexArchive) -or -not [IO.Path]::IsPathFullyQualified($PinnedWinFlexArchive)) { throw 'HOLD_WIN_FLEX_ORIGINAL_PROVISIONING' }
+Assert-FinalTenFact $PinnedWinFlexArchive $recipe.flex.archive
+$patchResult = Invoke-FinalTenPatch $PSScriptRoot $UpstreamDir $pgMajor
+$scanDir = [IO.Directory]::CreateTempSubdirectory('pg-tle-final-ten-flex-').FullName
+try {
+    # Exact raw original already verified; recheck on the actual extracted member.
+    Expand-Archive -LiteralPath $PinnedWinFlexArchive -DestinationPath $scanDir
+    $candidates = @(Get-ChildItem -LiteralPath $scanDir -Recurse -File -Filter 'win_flex.exe')
+    $flex = Join-Path $scanDir 'win_flex.exe'
+    if ($candidates.Count -ne 1 -or -not (Test-Path -LiteralPath $flex -PathType Leaf)) { throw 'Pinned WinFlex member roster' }
+    Assert-FinalTenFact $flex $recipe.flex.exe
+    $inp = Join-Path $UpstreamDir 'src\guc-file.l'
+    $out = Join-Path $UpstreamDir 'src\guc-file.c'
+    Assert-FinalTenFact $inp $recipe.flex.scannerInput
+    if (Test-Path -LiteralPath $out) { throw 'Unexpected pre-generated scanner' }
+    Push-Location -LiteralPath $UpstreamDir
+    try {
+        [void](Invoke-FinalTenNative $flex @('--wincompat',("--outfile="+$out),$inp) 'WINFLEX_GENERATE')
+    } finally { Pop-Location }
+    $scanner = Get-FinalTenFact $out
+    if ($scanner.bytes -le 0 -or $scanner.bytes -gt (4MB)) { throw 'Invalid generated scanner size' }
+    Assert-FinalTenFact $flex $recipe.flex.exe
+    Assert-FinalTenFact $PinnedWinFlexArchive $recipe.flex.archive
+} finally {
+    Remove-Item -LiteralPath $scanDir -Recurse -Force -ErrorAction Stop
 }
-
-# Locate or fetch checksum-verified win_flex.exe to generate src/guc-file.c from src/guc-file.l
-$temp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-$winFlex = Get-Command win_flex.exe -ErrorAction SilentlyContinue
-if ($null -eq $winFlex) {
-    $chocoBin = Join-Path $env:ProgramData "chocolatey\bin"
-    $chocoWinFlex = Join-Path $chocoBin "win_flex.exe"
-    if (Test-Path -LiteralPath $chocoWinFlex -PathType Leaf) {
-        $winFlex = Get-Command $chocoWinFlex -ErrorAction SilentlyContinue
-    }
-}
-if ($null -eq $winFlex) {
-    $winFlexVersion = "2.5.24"
-    $winFlexWorkDir = Join-Path $temp "pg_tle-winflex-$winFlexVersion"
-    [void][IO.Directory]::CreateDirectory($winFlexWorkDir)
-    $winFlexArchive = Join-Path $winFlexWorkDir "win_flex_bison-$winFlexVersion.zip"
-    $winFlexRoot = Join-Path $winFlexWorkDir "extracted"
-    $winFlexUrl = "https://github.com/lexxmark/winflexbison/releases/download/v$winFlexVersion/win_flex_bison-$winFlexVersion.zip"
-    $winFlexSha256 = "39C6086CE211D5415500ACC5ED2D8939861CA1696AEE48909C7F6DAF5122B505"
-    if (-not (Test-Path -LiteralPath $winFlexArchive -PathType Leaf)) {
-        Invoke-WebRequest -Uri $winFlexUrl -OutFile $winFlexArchive -ErrorAction Stop
-    }
-    $actualWinFlexSha = (Get-FileHash -LiteralPath $winFlexArchive -Algorithm SHA256).Hash
-    if ($actualWinFlexSha -ine $winFlexSha256) {
-        throw "WinFlexBison upstream ZIP SHA-256 mismatch: $actualWinFlexSha"
-    }
-    if (-not (Test-Path -LiteralPath $winFlexRoot -PathType Container)) {
-        Expand-Archive -Path $winFlexArchive -DestinationPath $winFlexRoot -Force
-    }
-    $winFlexFile = Get-ChildItem -LiteralPath $winFlexRoot -Recurse -Filter win_flex.exe -File | Select-Object -First 1
-    if ($null -eq $winFlexFile) {
-        throw "win_flex.exe was not found after verified extraction."
-    }
-    $winFlex = Get-Command $winFlexFile.FullName -ErrorAction Stop
-    Write-Host "Using checksum-verified WinFlexBison $winFlexVersion from its original release archive."
-}
-
-$gucFlexInput = Join-Path $UpstreamDir 'src\guc-file.l'
-$gucFlexOutput = Join-Path $UpstreamDir 'src\guc-file.c'
-if (-not (Test-Path -LiteralPath $gucFlexInput -PathType Leaf)) {
-    throw "Flex scanner source missing: $gucFlexInput"
-}
-& $winFlex.Source "--wincompat" "--outfile=$gucFlexOutput" $gucFlexInput
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $gucFlexOutput -PathType Leaf)) {
-    throw "win_flex.exe failed to generate src/guc-file.c with exit code $LASTEXITCODE."
-}
-
-$src = @(
-    'src/tleextension.c',
-    'src/guc-file.c',
-    'src/feature.c',
-    'src/passcheck.c',
-    'src/uni_api.c',
-    'src/datatype.c',
-    'src/clientauth.c'
-)
-
-$functions = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-foreach ($file in $src) {
-    $path = Join-Path $UpstreamDir $file
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw "Source missing: $file"
-    }
-    $code = Get-Content -LiteralPath $path -Raw
-    foreach ($match in [regex]::Matches($code, '\bPG_FUNCTION_INFO_V1\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)')) {
-        [void]$functions.Add($match.Groups[1].Value)
-    }
-}
-
-if ($functions.Count -ne 16) {
-    throw "Unexpected pg_tle SQL function export count: expected 16, found $($functions.Count)"
-}
-
-$module = Get-Content -LiteralPath (Join-Path $UpstreamDir 'src/uni_api.c') -Raw
-if (($module -notmatch '\bPG_MODULE_MAGIC\b' -and $module -notmatch '\bPG_MODULE_MAGIC_EXT\b') -or
-    $module -notmatch '\b_PG_init\s*\(') {
-    throw 'Missing magic or _PG_init in src/uni_api.c'
-}
-
-$exports = @('Pg_magic_func', '_PG_init', '_PG_fini', 'clientauth_launcher_main', 'passcheck_worker_main')
-foreach ($f in $functions) {
-    $exports += $f
-    $exports += "pg_finfo_$f"
-}
-$exports = @($exports | Sort-Object -Unique)
-
-[void][IO.Directory]::CreateDirectory($BuildOutputDir)
-
+$verified = Invoke-FinalTenPatchedVerification $PSScriptRoot $UpstreamDir $pgMajor
+$flags = @('/nologo','/O2','/MD','/TC','/std:c11','/DWIN32','/DWIN32_NO_STATUS','/D__WINDOWS__','/D_CRT_SECURE_NO_WARNINGS','/D_CRT_NONSTDC_NO_WARNINGS')
+$includes = @((Join-Path $PgRoot 'include\server\port\win32_msvc'),(Join-Path $PgRoot 'include\server\port\win32'),(Join-Path $PgRoot 'include\server'),(Join-Path $PgRoot 'include'),(Join-Path $UpstreamDir 'include'),$UpstreamDir)
+if ($recipe.translationUnits.Count -ne 7 -or $recipe.exports.Count -ne 37) { throw 'Locked pg_tle recipe roster mismatch' }
+$result = Invoke-FinalTenCompile -Extension pg_tle -PgRoot $PgRoot -UpstreamDir $UpstreamDir -BuildOutputDir $BuildOutputDir -Recipe $recipe -Flags $flags -Includes $includes
 $controlOutPath = Join-Path $BuildOutputDir 'pg_tle.control'
-[IO.File]::WriteAllText($controlOutPath, $renderedControl.Replace("`r`n", "`n"), [Text.UTF8Encoding]::new($false))
-
-$defPath = Join-Path $BuildOutputDir 'pgextwin-exports.def'
-[IO.File]::WriteAllLines(
-    $defPath,
-    [string[]](@('LIBRARY pg_tle', 'EXPORTS') + @($exports | ForEach-Object { "    $_" })),
-    [Text.Encoding]::ASCII
-)
-
-[void](Initialize-MsvcEnvironment -RequiredTools @("cl.exe", "link.exe", "dumpbin.exe"))
-
-$cStd = if ($pgMajor -ge 19) { '/std:c17' } else { '/std:c11' }
-
-$commands = [System.Collections.Generic.List[string]]::new()
-$commands.Add('@echo off')
-$commands.Add('cd /d "' + $UpstreamDir + '"')
-
-$objects = [System.Collections.Generic.List[string]]::new()
-foreach ($file in $src) {
-    $source = Join-Path $UpstreamDir $file
-    $obj = Join-Path $BuildOutputDir (($file -replace '[/\\]', '_') -replace '\.c$', '.obj')
-    $objects.Add('"' + $obj + '"')
-    $commands.Add(('cl /nologo /O2 /MD /TC {0} /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /I"{1}" /I"{2}" /I"{3}" /I"{4}" /I"{5}" /I"{6}" /c "{7}" /Fo"{8}"' -f
-        $cStd,
-        (Join-Path $PgRoot 'include\server\port\win32_msvc'),
-        (Join-Path $PgRoot 'include\server\port\win32'),
-        (Join-Path $PgRoot 'include\server'),
-        (Join-Path $PgRoot 'include'),
-        (Join-Path $UpstreamDir 'include'),
-        $UpstreamDir,
-        $source,
-        $obj))
-    $commands.Add('if errorlevel 1 exit /b %errorlevel%')
-}
-
-$dllPath = Join-Path $BuildOutputDir 'pg_tle.dll'
-$commands.Add(('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" {2} "{3}"' -f
-    $dllPath,
-    $defPath,
-    ($objects -join ' '),
-    (Join-Path $PgRoot 'lib\postgres.lib')))
-$commands.Add('if errorlevel 1 exit /b %errorlevel%')
-$commands.Add('dumpbin /nologo /exports "' + $dllPath + '"')
-$commands.Add('if errorlevel 1 exit /b %errorlevel%')
-
-$cmd = Join-Path $temp "pg_tle-pg$PostgreSqlMajor-msvc-build.cmd"
-[IO.File]::WriteAllLines($cmd, [string[]]$commands.ToArray(), [Text.Encoding]::ASCII)
-
-$output = @(& cmd.exe /d /c $cmd)
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $dllPath)) {
-    $output | ForEach-Object { Write-Host $_ }
-    throw "pg_tle MSVC compile/link/dumpbin failed for PostgreSQL $PostgreSqlMajor with exit code $LASTEXITCODE."
-}
-
-$dump = $output -join [Environment]::NewLine
-foreach ($symbol in $exports) {
-    if ($dump -notmatch ('(?m)\s' + [regex]::Escape($symbol) + '\s*$')) {
-        throw "Required DLL export missing: $symbol"
-    }
-}
-
-Write-Host "Built pinned pg_tle $expectedVersion (SQL $expectedSqlVersion) for PostgreSQL $PostgreSqlMajor; verified $($exports.Count) DLL exports."
+if (Test-Path -LiteralPath $controlOutPath) { throw 'Nonfresh control output' }
+[IO.File]::WriteAllText($controlOutPath, $renderedControl.Replace("`r`n","`n"), [Text.UTF8Encoding]::new($false))
+Write-FinalTenBuildReport $BuildOutputDir ([ordered]@{extension='pg_tle';pgMajor=$pgMajor;patch=$patchResult;sourceVerification=$verified;scanner=$scanner;scannerPrior=$recipe.flex.retainedScannerPrior[[string]$pgMajor];scannerNote='Raw generated-byte comparison required; no path normalization';compile=$result;runtimeExecuted=$false;formalBindingCount=0})
