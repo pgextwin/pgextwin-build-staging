@@ -1,0 +1,547 @@
+{
+  "schema": "pgextwin.post-45-next-5-odbc-fdw-dispatch-inputs/v1",
+  "generatedAtUtc": "2026-12-25T18:51:28Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[35..39]: odbc_fdw|15..19)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr740": "PR #732 (anon), #733 (credcheck), #734 (duckdb_fdw), #736 (h3), #737 (hypopg), #738 (index_advisor), and #740 (ip4r) are followed directly by otherSlots[35..39] (ordinals 81..85/296: odbc_fdw|15..19).",
+    "nextOrderSource": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[35..39] (ordinals 81..85 of 296 total slots).",
+    "selectedSlots": [
+      "odbc_fdw|15",
+      "odbc_fdw|16",
+      "odbc_fdw|17",
+      "odbc_fdw|18",
+      "odbc_fdw|19"
+    ],
+    "crossLaneNote": "odbc_fdw|15..19 also appear in PR #713 (NOTICE closure 61 ordinary slots pack) for NOTICE-83 closure; this pack is strictly the separate post-45 single-slot-final.yml dispatch input pack for otherSlots[35..39] (untouched PR #713 / NOTICE lane).",
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "post45SingleSlotPacks_732_733_734_736_737_738_740": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "q3cStandard5_697": 0,
+      "sameLaneDuplicates": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 36,
+      "ordinalIn296": 81,
+      "slot": "odbc_fdw|15",
+      "extension": "odbc_fdw",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[35]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "CartoDB/odbc_fdw",
+        "upstreamRef": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "upstreamCommit": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "manifestPath": "extensions/odbc_fdw/extension.json",
+        "manifestSha256": "5632a6c7b1ee70706fda6a2c4536d282079653aae0bdd097144e1ac00e22d7a9",
+        "extensionTreeSha256": "b2f149110fc64e7ba2767c804af603af8777e5a33441d6b10427b6b12693f9b8",
+        "effectiveRecipeSha256": "2ecf7aed7bd601a7f2866592a82e1b68dcfb9caf58f4df527ad702bbca109dc8",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "odbc_fdw|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[35].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for odbc_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-ODBC-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-ODBC-FDW-5",
+        "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 37,
+      "ordinalIn296": 82,
+      "slot": "odbc_fdw|16",
+      "extension": "odbc_fdw",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[36]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "CartoDB/odbc_fdw",
+        "upstreamRef": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "upstreamCommit": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "manifestPath": "extensions/odbc_fdw/extension.json",
+        "manifestSha256": "5632a6c7b1ee70706fda6a2c4536d282079653aae0bdd097144e1ac00e22d7a9",
+        "extensionTreeSha256": "b2f149110fc64e7ba2767c804af603af8777e5a33441d6b10427b6b12693f9b8",
+        "effectiveRecipeSha256": "6273d9ded31ebf72cc49c82bff1be4553ee63c65a6a8aa69e58c75fd50404d32",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "odbc_fdw|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[36].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for odbc_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-ODBC-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-ODBC-FDW-5",
+        "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 38,
+      "ordinalIn296": 83,
+      "slot": "odbc_fdw|17",
+      "extension": "odbc_fdw",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[37]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "CartoDB/odbc_fdw",
+        "upstreamRef": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "upstreamCommit": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "manifestPath": "extensions/odbc_fdw/extension.json",
+        "manifestSha256": "5632a6c7b1ee70706fda6a2c4536d282079653aae0bdd097144e1ac00e22d7a9",
+        "extensionTreeSha256": "b2f149110fc64e7ba2767c804af603af8777e5a33441d6b10427b6b12693f9b8",
+        "effectiveRecipeSha256": "4fdc9d645c75c4114eb970ca6c61b6dba78fd8d5591210ee3c2d48cba3b0e7d4",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "odbc_fdw|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[37].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for odbc_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-ODBC-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-ODBC-FDW-5",
+        "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 39,
+      "ordinalIn296": 84,
+      "slot": "odbc_fdw|18",
+      "extension": "odbc_fdw",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[38]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "CartoDB/odbc_fdw",
+        "upstreamRef": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "upstreamCommit": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "manifestPath": "extensions/odbc_fdw/extension.json",
+        "manifestSha256": "5632a6c7b1ee70706fda6a2c4536d282079653aae0bdd097144e1ac00e22d7a9",
+        "extensionTreeSha256": "b2f149110fc64e7ba2767c804af603af8777e5a33441d6b10427b6b12693f9b8",
+        "effectiveRecipeSha256": "1a76d5dd49e8ec2312dc1b50a7ae5fb096113e49b1d475ac5ade33a3d7dafd7f",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "odbc_fdw|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[38].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for odbc_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-ODBC-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-ODBC-FDW-5",
+        "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 40,
+      "ordinalIn296": 85,
+      "slot": "odbc_fdw|19",
+      "extension": "odbc_fdw",
+      "pgMajor": 19,
+      "pgVersion": "19.0",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[39]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "CartoDB/odbc_fdw",
+        "upstreamRef": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "upstreamCommit": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "manifestPath": "extensions/odbc_fdw/extension.json",
+        "manifestSha256": "5632a6c7b1ee70706fda6a2c4536d282079653aae0bdd097144e1ac00e22d7a9",
+        "extensionTreeSha256": "b2f149110fc64e7ba2767c804af603af8777e5a33441d6b10427b6b12693f9b8",
+        "effectiveRecipeSha256": "669c6a2b0ddcebec007aba057e64086c1fac8e920637707e27bfce7d7852e41a",
+        "expectedSdkBytes": 68540492,
+        "expectedSdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "odbc_fdw|19",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[39].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for odbc_fdw|15..19 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ODBC-FDW",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ODBC-FDW-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-ODBC-FDW-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-ODBC-FDW-5",
+        "UPSTREAM-1-ODBC-FDW-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ]
+}
