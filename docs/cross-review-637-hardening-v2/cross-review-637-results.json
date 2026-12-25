@@ -1,0 +1,238 @@
+{
+  "schema": "pgextwin.cross_review_637_results.v1",
+  "executedAtUtc": "2026-12-25T12:31:49Z",
+  "targetPR": {
+    "number": 637,
+    "head": "dd04f8a3ac136ad6a77c0fa23b15fa9ffcc1e6f4"
+  },
+  "companionPRsReadOnlyUntouched": [
+    628,
+    629,
+    632,
+    636
+  ],
+  "counterExampleCount": 6,
+  "allFalseAcceptancesReproducedOnV1": true,
+  "allCounterExamplesRejectedOnV2": true,
+  "v2SelfTest": {
+    "passed": true,
+    "passedCount": 14,
+    "totalCount": 14
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+    "countsOverall": {
+      "total": 165,
+      "staticReferenceComplete": 162,
+      "staticReferencePartial": 3,
+      "staticReferenceMissing": 0,
+      "actualClosureSupplementable": 0,
+      "actualClosureUnsupplementableHold": 165
+    },
+    "countsByBlocker": {
+      "HOLD-DATA-01": {
+        "total": 9,
+        "staticReferenceComplete": 6,
+        "staticReferencePartial": 3,
+        "staticReferenceMissing": 0,
+        "actualClosureSupplementable": 0,
+        "actualClosureUnsupplementableHold": 9
+      },
+      "HOLD-DATA-02": {
+        "total": 156,
+        "staticReferenceComplete": 156,
+        "staticReferencePartial": 0,
+        "staticReferenceMissing": 0,
+        "actualClosureSupplementable": 0,
+        "actualClosureUnsupplementableHold": 156
+      }
+    },
+    "countsByScope": {
+      "HOST9": {
+        "total": 9,
+        "staticReferenceComplete": 6,
+        "staticReferencePartial": 3,
+        "staticReferenceMissing": 0,
+        "actualClosureSupplementable": 0,
+        "actualClosureUnsupplementableHold": 9
+      },
+      "PRIORITY45": {
+        "total": 45,
+        "staticReferenceComplete": 45,
+        "staticReferencePartial": 0,
+        "staticReferenceMissing": 0,
+        "actualClosureSupplementable": 0,
+        "actualClosureUnsupplementableHold": 45
+      },
+      "BRIDGE28": {
+        "total": 28,
+        "staticReferenceComplete": 28,
+        "staticReferencePartial": 0,
+        "staticReferenceMissing": 0,
+        "actualClosureSupplementable": 0,
+        "actualClosureUnsupplementableHold": 28
+      },
+      "NOTICE83": {
+        "total": 83,
+        "staticReferenceComplete": 83,
+        "staticReferencePartial": 0,
+        "staticReferenceMissing": 0,
+        "actualClosureSupplementable": 0,
+        "actualClosureUnsupplementableHold": 83
+      }
+    },
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 10
+  },
+  "counterExamples": [
+    {
+      "id": "CE-1_non_str_actualRawHostReceipt",
+      "description": "Empty dict / {'status':'HOLD'} / 0 passed for actualRawHostReceipt in HOST9",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+        "deficiencies": [],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 3,
+        "hostTotal": 9
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_VALIDATION_DEFICIENCY",
+        "deficiencies": [
+          "hold_data_01_invalid_actual_receipt:sdk:15",
+          "hold_data_01_invalid_actual_receipt:sdk:16",
+          "hold_data_01_invalid_actual_receipt:sdk:17"
+        ],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 9
+      }
+    },
+    {
+      "id": "CE-2_receipt_contradicts_hostStatus_and_pr618",
+      "description": "Valid 64-hex actualRawHostReceipt contradicting actualHostStatus=HOLD and pr618.actualHostAdmissions=0",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+        "deficiencies": [],
+        "closableBlockers": 1,
+        "actualClosureSupplementable": 9,
+        "hostTotal": 9
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_VALIDATION_DEFICIENCY",
+        "deficiencies": [
+          "hold_data_01_status_receipt_contradiction:sdk:15",
+          "hold_data_01_status_receipt_contradiction:sdk:16",
+          "hold_data_01_status_receipt_contradiction:sdk:17",
+          "hold_data_01_status_receipt_contradiction:sdk:18",
+          "hold_data_01_status_receipt_contradiction:sdk:19",
+          "hold_data_01_status_receipt_contradiction:winflex",
+          "hold_data_01_status_receipt_contradiction:pg-core:15.20",
+          "hold_data_01_status_receipt_contradiction:pg-core:16.16",
+          "hold_data_01_status_receipt_contradiction:curl"
+        ],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 9
+      }
+    },
+    {
+      "id": "CE-3_pr617_perExt_vs_counts_mismatch",
+      "description": "pr617 perExtension.finalProductionZipClosedSlots=5 while counts.finalProductionZipClosedSlots=0",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+        "deficiencies": [],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 5,
+        "hostTotal": 9
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_VALIDATION_DEFICIENCY",
+        "deficiencies": [
+          "pr617_final_closed_sum_mismatch:perExtSum=5,counts=0"
+        ],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 9
+      }
+    },
+    {
+      "id": "CE-4_priority45_non_hex_heads_and_state_contradiction",
+      "description": "PRIORITY45 forged non-40-hex heads ('ok') & weak review token while state=HOLD and pr618.actualFinalOutputs=0",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+        "deficiencies": [],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 1,
+        "hostTotal": 9
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_VALIDATION_DEFICIENCY",
+        "deficiencies": [
+          "priority45_invalid_git_sha40_actual:pg_tle|17:privateCandidateHead",
+          "priority45_invalid_git_sha40_actual:pg_tle|17:workflowHead",
+          "priority45_invalid_actualReviewResult:pg_tle|17"
+        ],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 9
+      }
+    },
+    {
+      "id": "CE-5_hostOriginals_truncation_and_case_ws_dup",
+      "description": "HOST9 truncated to 2 items with case/whitespace duplicate key ('SDK:15 ')",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+        "deficiencies": [],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 2
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_VALIDATION_DEFICIENCY",
+        "deficiencies": [
+          "hostOriginals_count_mismatch:expected=9,got=2",
+          "hostOriginals_duplicate_keys:['sdk:15']"
+        ],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 2
+      }
+    },
+    {
+      "id": "CE-6_pr635_dag_false_and_pr615_governance_tamper",
+      "description": "pr635 dagAcyclic=False, inputImmutabilityVerified=False & pr615 formalOperations=True, dispatch=2",
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_DATA_MISSING_2_OF_2_UNSUPPLEMENTABLE_ACTUAL_HOLD",
+        "deficiencies": [],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 9
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_VALIDATION_DEFICIENCY",
+        "deficiencies": [
+          "pr635_dag_not_acyclic:False",
+          "pr635_immutability_not_verified:False",
+          "pr615_non_int_or_bool_governance:formalOperations",
+          "pr615_nonzero_governance:dispatch=2"
+        ],
+        "closableBlockers": 0,
+        "actualClosureSupplementable": 0,
+        "hostTotal": 9
+      }
+    }
+  ]
+}
