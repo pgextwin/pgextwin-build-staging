@@ -1,0 +1,249 @@
+{
+  "schema": "pgextwin.single-slot-final-seq11-to-seq15-fixed-blockers-and-owners/v1",
+  "targetRange": "seq 11..seq 15",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "resolvedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "PGPORT re-run Run 51810712634 (artifact 17858506165) completed/success."
+    },
+    {
+      "id": "CANDIDATE-FULL-SHA-OBSERVED",
+      "item": "Full 40-char candidate/final-296-v1 HEAD observed",
+      "owner": "dot",
+      "status": "FIXED_AT_09ccfe92",
+      "evidence": "Primary source candidate/final-296-v1 HEAD confirmed verbatim as 09ccfe92e7f6f8f4ff773a91182fb5d1b0da4294 (must be re-pinned if dot advances candidate HEAD for seq 11-15)."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "dot": [
+      {
+        "id": "DOT-EXTEND-SEQ11-15",
+        "item": "Extend PR #700 same-Run route & local-input wiring to seq 11-15 (pg_cron / pg_partman)",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "pg_cron|16",
+          "pg_cron|15",
+          "pg_cron|17",
+          "pg_cron|18",
+          "pg_partman|16"
+        ],
+        "evidence": "PR #700 (HEAD 1ac1e10149043a1f25eb31367bb2e95b9740e9ca) limits prepare-seq1-dispatch.py / single-slot-final.py / private_input_envelope to first-five slots (seq 1-5) only; seq 11-15 require dot-lane route extension and CENTRAL_PROVIDER_BINDING / PARTMAN_SELECTED_ADAPTER_AND_BGWDLL readiness."
+      },
+      {
+        "id": "DOT-EFFECTIVE-RECIPES",
+        "item": "Materialize/recompute private metadata/final-private-prep/effective-recipes.json & pg_cron manifest alignment",
+        "status": "BLOCKED",
+        "appliesTo": [
+          "pg_cron|16",
+          "pg_cron|15",
+          "pg_cron|17",
+          "pg_cron|18",
+          "pg_partman|16"
+        ],
+        "evidence": "effective-recipes.json is absent in PR #680/#691/#700 (only effective-recipes-delivery-index.json exists, actual_final_runtime_recipe_sha256: null); pg_cron delivery-index manifest_sha256 (cace83c3...) differs from extensions/pg_cron/extension.json (a32d96ed...), while pg_partman matches (e4a3f001...)."
+      }
+    ],
+    "Claude": [
+      {
+        "id": "CLAUDE-1",
+        "item": "allow_pinned_get (boolean) per-Run authorization judgment",
+        "status": "NULL_PENDING_CLAUDE",
+        "appliesTo": [
+          "pg_cron|16",
+          "pg_cron|15",
+          "pg_cron|17",
+          "pg_cron|18",
+          "pg_partman|16"
+        ],
+        "evidence": "Claude judgment item; workflow default is false and must not be fabricated here."
+      },
+      {
+        "id": "CLAUDE-2",
+        "item": "sdk_preflight capsule & genuine per-slot approval issuance",
+        "status": "NULL_PENDING_CLAUDE",
+        "appliesTo": [
+          "pg_cron|16",
+          "pg_cron|15",
+          "pg_cron|17",
+          "pg_cron|18",
+          "pg_partman|16"
+        ],
+        "evidence": "Claude judgment item; requires fresh v1:<fixedScope>:<actualHEAD>:<genuineEpoch>:<genuineRawApprovalSHA>:<matchingSdkSHA> and independent per-slot approval."
+      }
+    ],
+    "Muse": [
+      {
+        "id": "MUSE-SEQ-ORDER",
+        "item": "Fixed #592 sequential gate (post seq 1-10) & fresh private_input_envelope assembly",
+        "status": "BLOCKED_UNTIL_PRIOR_SLOTS_AND_DISPATCH",
+        "appliesTo": [
+          "pg_cron|16",
+          "pg_cron|15",
+          "pg_cron|17",
+          "pg_cron|18",
+          "pg_partman|16"
+        ],
+        "evidence": "PR #592 / #700 require completing seq 1-10 review before dispatching seq 11-15 one slot at a time, and assembling fresh private_input_envelope from private artifacts 17857825772 / 17858506165 at dispatch time."
+      }
+    ]
+  },
+  "perSlotSummary": [
+    {
+      "seq": 11,
+      "slot": "pg_cron|16",
+      "mode": "build_compare",
+      "centralProvider": true,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Claude",
+        "sdk_preflight": "Claude",
+        "private_input_envelope": "Muse/dot"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ11-15",
+        "DOT-EFFECTIVE-RECIPES",
+        "CLAUDE-1",
+        "CLAUDE-2",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 12,
+      "slot": "pg_cron|15",
+      "mode": "build_compare",
+      "centralProvider": true,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Claude",
+        "sdk_preflight": "Claude",
+        "private_input_envelope": "Muse/dot"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ11-15",
+        "DOT-EFFECTIVE-RECIPES",
+        "CLAUDE-1",
+        "CLAUDE-2",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 13,
+      "slot": "pg_cron|17",
+      "mode": "build_compare",
+      "centralProvider": true,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Claude",
+        "sdk_preflight": "Claude",
+        "private_input_envelope": "Muse/dot"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ11-15",
+        "DOT-EFFECTIVE-RECIPES",
+        "CLAUDE-1",
+        "CLAUDE-2",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 14,
+      "slot": "pg_cron|18",
+      "mode": "build_compare",
+      "centralProvider": true,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Claude",
+        "sdk_preflight": "Claude",
+        "private_input_envelope": "Muse/dot"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": false,
+      "additionalHolds": [
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ11-15",
+        "DOT-EFFECTIVE-RECIPES",
+        "CLAUDE-1",
+        "CLAUDE-2",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    },
+    {
+      "seq": 15,
+      "slot": "pg_partman|16",
+      "mode": "build_compare",
+      "centralProvider": true,
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": {
+        "allow_pinned_get": "Claude",
+        "sdk_preflight": "Claude",
+        "private_input_envelope": "Muse/dot"
+      },
+      "winFlexRequired": false,
+      "manifestSha256MatchesPr680ExtensionJson": true,
+      "additionalHolds": [
+        "PARTMAN_SELECTED_ADAPTER_AND_BGWDLL",
+        "CENTRAL_PROVIDER_BINDING"
+      ],
+      "remainingBlockerIds": [
+        "DOT-EXTEND-SEQ11-15",
+        "DOT-EFFECTIVE-RECIPES",
+        "CLAUDE-1",
+        "CLAUDE-2",
+        "MUSE-SEQ-ORDER"
+      ],
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false
+    }
+  ]
+}
