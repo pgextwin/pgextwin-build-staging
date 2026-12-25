@@ -37,3 +37,27 @@ No actual final output, runtime, build, new source acquisition, or CI run. No co
 3. Per-PG freshly generated Syft SPDX, package metadata/checksum validators and existing actual admission/owner authorization before final publication. Shared #615 host/private standard pipeline and authorization still pending. This narrow work requires no additional upstream permission or historical artifact retrieval, and dispatch is not needed for this PR.
 
 All formal, publication, signing, merge, and CI operations prohibited here.
+
+
+## Component boundary correction (stacked on #616)
+
+The existing fixed #599 receipt, corrected MIT manifest, upstream source and expected member facts stay byte-identical. This is not a new final-admission gate and does not replace the ordinary K4, metadata, ZIP, SBOM or retest decisions. The earlier component reader accepted malformed identity types under Python numeric equality, ZIP members with unsafe/aliased/special paths, and conflicting case/indentation variants of the display license label. It also misclassified potential unmodeled Windows runtime members outside its lower-case prefix subset as `SAME_MEMBER_PATHS_AND_BYTES`. These are observed component-level defects, **not** previous formal admissions.
+
+Using the actual already held exact historical ZIPs for PG15–19 and the exact #599 receipt, all five outer and inner ZIP sizes/SHA/CRC were reverified, all 35 inner member byte facts matched the locked old evidence, and originals remained unchanged. Repacked label-corrected scratch ZIPs, all metadata variants and ZIP negative examples were in-memory fixtures only.
+
+- **25/25** distinct old component-match counterexamples now rejected: four embedded PG/Run/attempt numeric type cases, seven direct-API identity type/empty/value cases, two nonfinite JSON cases, three conflicting display label variants and nine unsafe/special ZIP member boundary cases (including NUL-truncated name, file-directory collision and symlink-mode NOTICE). Enforce the existing typed PG/Run/attempt/current ZIP identity and exact one license label; canonical regular ZIP member checks use the same boundary already applied by the ordinary NOTICE/package comparators. No additional required member declarations.
+- **3/3** old same-install misclassifications now route to the existing `CHANGED_REVIEW_EXISTING_RETEST_RULE`: an undeclared file in `LIB/`, `share/Extension/` or `bin/`. They are not silently ignored; output records the additional runtime member path. A component match with changed install bytes still requires its existing separate retest/ordinary package outcome. Valid explicit directory member remains allowed.
+- Actual CLI reached through its entrypoint with fixture I/O: four overlapping type defects rejected exit1/no output (not four extra defects), one overlapping extra path changed-route, positive fixture exit0, missing review or package inputs both denied with no output. Existing normal label-corrected cases **5/5**, earlier negative fixtures **30/30**, changed/missing required install routes **5+5**, original synthetic unit suite **16/16**, all PASS. No raw/ZIP/path/approval content committed.
+
+Reproduction using exact old/review/test inputs and the actual local private originals:
+```sh
+python -B scripts/test-verify-plpgsql-check-component-boundaries.py \
+  --old-script <exact-616-reader.py> \
+  --fixed-script scripts/verify-plpgsql-check-final-metadata.py \
+  --parent-unit <exact-616-test.py> \
+  --review-receipt <exact-599-receipt.json> \
+  --historical-map <private-local-map.json>
+```
+The map contains exactly five string PG major keys ("15" through "19") pointing to the corresponding already retained outer ZIP local absolute paths. No fetching, extraction, filesystem writes, actual build or formal action. See component-boundary-results.json.
+
+The actual production metadata bindings are **0/5**; none of these historical or synthetic observations supplies a current ordinary package identity, actual final recipe/SDK producer claim, fresh SBOM or final output. All five actual new outputs remain pending. Keep diagnosis296/296, repair0, formal0/296 unchanged. No new workflow or dispatch.
