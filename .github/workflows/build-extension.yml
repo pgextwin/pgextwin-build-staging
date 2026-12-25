@@ -1,0 +1,20 @@
+name: Private standard diagnostic slot route only
+on:
+  workflow_call:
+    inputs:
+      expected_commit: {type: string, required: true}
+      allow_pinned_get: {type: boolean, required: true}
+      slot: {type: string, required: true}
+      mode: {type: string, required: true}
+      sdk_preflight: {type: string, required: true}
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    uses: ./.github/workflows/central-extension-attested.yml
+    with:
+      expected_commit: ${{ inputs.expected_commit }}
+      allow_pinned_get: ${{ inputs.allow_pinned_get }}
+      slot: ${{ inputs.slot }}
+      mode: ${{ inputs.mode }}
+      sdk_preflight: ${{ inputs.sdk_preflight }}
