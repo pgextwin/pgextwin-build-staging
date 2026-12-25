@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Owner-authorized same-Run seq1 acquisition, private dispatch receipt transport only.
+"""Owner-authorized fixed first-five same-Run acquisition, private dispatch receipt transport only.
 Never emits raw inputs, gets a different source/tool, creates an approval, or dispatches.
 """
-import base64, hashlib, json, os, pathlib, re, subprocess
+import base64, hashlib, importlib.util, json, os, pathlib, re, subprocess
 SOURCE="https://github.com/aws/pg_tle.git"
 COMMIT="6340fd2ef19a806dc0f2588d6aec10a0a12f7e8b"
 SOURCE_SHA="186bbc0c513450b15477bcafc0eee747c89b8c6dc50e11ce1abb06890938ee8a"
@@ -14,6 +14,31 @@ MODE="SAME_RUN_PINNED_PG_TLE17_SOURCE_AND_WINFLEX"
 FIELDS={"private-frame.json","approval.json","receipts/source.json","receipts/notice.json",
         "receipts/isolation.json","receipts/winflex.json","receipts/sdk.json"}
 ENVELOPE_LIMIT=48000
+# Exact #592 sequence 1..5 only. Different slot requires its own genuine
+# approval; the seq1 approval never grants any later acquisition.
+RUM_SOURCE="https://github.com/postgrespro/rum.git"
+RUM_COMMIT="d66640112d88572d21dc93ff873cafe3b11c9521"
+RUM_TAR_SHA="2f8d691ae675c8caaaefe20b67c14a0c3976b45b7b3b32f1e1f450050094041b"
+SDK_PINS={
+    15:("https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip","7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"),
+    16:("https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip","0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"),
+    17:(SDK_URL,SDK_SHA),
+    19:("https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip","f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"),
+}
+FIRST_SLOTS=("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15")
+def route(slot="pg_tle|17"):
+    need(slot in FIRST_SLOTS,"FIXED_FIRST_FIVE_SLOT")
+    name,major=slot.split("|");major=int(major);win=name=="pg_tle"
+    url,sdksha=SDK_PINS[major]
+    return {"slot":slot,"sequence":FIRST_SLOTS.index(slot)+1,"extension":name,"major":major,
+            "mode":("SAME_RUN_PINNED_PG_TLE"+str(major)+"_SOURCE_AND_WINFLEX") if win else ("SAME_RUN_PINNED_RUM"+str(major)+"_SOURCE"),
+            "source_url":SOURCE if win else RUM_SOURCE,"source_commit":COMMIT if win else RUM_COMMIT,
+            "source_tar_sha256":SOURCE_SHA if win else RUM_TAR_SHA,"sdk_url":url,"sdk_sha256":sdksha,"needsWinflex":win}
+def fields_for(slot="pg_tle|17"):
+    return FIELDS if route(slot)["needsWinflex"] else FIELDS-{"receipts/winflex.json"}
+def rum_helper():
+    p=pathlib.Path(__file__).resolve().parent/"seq4-5-inputs.py"
+    s=importlib.util.spec_from_file_location("rum_fixed_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def need(ok,code):
     if not ok:raise ValueError(code)
 def sha(raw):return hashlib.sha256(raw).hexdigest()
@@ -27,10 +52,10 @@ def parse(raw):
             need(k not in out,"DUPLICATE_INPUT_FIELD");out[k]=v
         return out
     return json.loads(raw,object_pairs_hook=pairs)
-def read_files(envelope):
+def read_files(envelope,slot="pg_tle|17"):
     need(isinstance(envelope,str) and envelope.isascii() and 0<len(envelope)<=ENVELOPE_LIMIT,"PRIVATE_EVENT_ENVELOPE_SIZE")
     obj=parse(envelope)
-    need(type(obj) is dict and set(obj)==FIELDS,"EXACT_PRIVATE_EVENT_RECEIPT_NAMES")
+    need(type(obj) is dict and set(obj)==fields_for(slot),"EXACT_PRIVATE_EVENT_RECEIPT_NAMES")
     result={}
     for n,s in obj.items():
         need(isinstance(s,str) and s.isascii(),"PRIVATE_EVENT_ENCODING")
@@ -38,39 +63,42 @@ def read_files(envelope):
         need(type(parse(raw)) is dict,"PRIVATE_EVENT_JSON_OBJECT")
         result[n]=raw
     return result
-def extract_event(event_path,root):
+def extract_event(event_path,root,slot="pg_tle|17"):
     # Do not copy the dispatch payload through environment or command arguments.
     with pathlib.Path(event_path).open("rb") as f:event=parse(f.read(2*1024*1024+1))
     envelope=event["inputs"]["private_input_envelope"]
-    files=read_files(envelope)
+    files=read_files(envelope,slot)
     root.mkdir(exist_ok=False)
     for n,raw in sorted(files.items()):
         p=root/n;p.parent.mkdir(exist_ok=True,parents=True)
         with p.open("xb") as f:f.write(raw)
     return {"mode":"PRIVATE_WORKFLOW_DISPATCH_EVENT","actual_envelope_sha256":sha(envelope.encode("ascii")),
             "actual_receipt_bytes_by_file":{n:fact(b) for n,b in sorted(files.items())},"rawOriginalsInEnvelope":False}
-def approved(a):
-    # Explicit new scope only, in addition to existing capsule/auth checks.
-    return (a.get("source_intake_mode")==MODE and a.get("allow_pinned_source_get") is True
-        and a.get("source_git_url")==SOURCE and a.get("source_commit")==COMMIT
-        and a.get("allow_pinned_winflex_get") is True and a.get("winflex_url")==WIN_URL and a.get("winflex_sha256")==WIN_SHA
-        and a.get("allow_pinned_get") is True and a.get("sdk_url")==SDK_URL and a.get("sdk_sha256")==SDK_SHA
+def approved(a,slot="pg_tle|17"):
+    # Explicit scope only, in addition to existing exact slot/capsule/auth checks.
+    r=route(slot)
+    win=(a.get("allow_pinned_winflex_get") is True and a.get("winflex_url")==WIN_URL and a.get("winflex_sha256")==WIN_SHA) if r["needsWinflex"] else (a.get("allow_pinned_winflex_get") is False and a.get("winflex_url") is None and a.get("winflex_sha256") is None)
+    return (a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+        and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
+        and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
 def source_lock(root):
     d=root/"build/extensions/pg_tle/final-ten-input-lock.json"
     lock=parse(d.read_bytes());need(lock["sourceCommit"]==COMMIT and len(lock["sourceFiles"])==104,"PG_TLE_FIXED_SOURCE_LOCK")
     return lock
-def source_reference(root,obj):
+def source_reference(root,obj,slot="pg_tle|17"):
+    if not route(slot)["needsWinflex"]:return rum_helper().source_reference(root,obj)
     lock=source_lock(root)
     need(obj["schema"]=="pgextwin.seq1.retained-source-reference/v1" and obj["sourceCommit"]==COMMIT
          and obj["sourceArchive"]=={"bytes":161369,"sha256":SOURCE_SHA}
          and obj["sourceRoster"]==lock["sourceFiles"] and obj["actualGitCheckoutVerified"] is False,
          "EXACT_RETAINED_SOURCE_REFERENCE")
     return lock
-def notice_reference(root,source,notice):
+def notice_reference(root,source,notice,slot="pg_tle|17"):
+    if not route(slot)["needsWinflex"]:return rum_helper().notice_reference(root,source,notice)
     # Six actual input identities from the retained source and actual candidate
     # bytes; no claim about a not-yet-built final package.
-    lock=source_reference(root,source)
+    lock=source_reference(root,source,slot)
     ext=root/"build/extensions/pg_tle";d=parse((ext/"extension.json").read_bytes());obs={}
     for v in d["license"]["files"]:
         p=v["repositoryPath"];b=(ext/p).read_bytes()
@@ -98,28 +126,29 @@ def git(where,*args,timeout=60):
          "-c","core.autocrlf=false","-c","core.eol=lf","-C",str(where),*args],env=git_env(),capture_output=True,timeout=timeout)
     need(p.returncode==0,"PINNED_GIT_OPERATION_FAILED")
     return p.stdout
-def acquire_source(root,work,prior):
-    lock=source_reference(root,prior)
+def acquire_source(root,work,prior,slot="pg_tle|17"):
+    r=route(slot);lock=source_reference(root,prior,slot)
     up=work/"upstream";up.mkdir(exist_ok=False)
     git(up,"init","--quiet")
     # The only authorized Git URL and hash. Never use a tag, branch, alternate
     # endpoint, credential, submodule or fallback source.
-    git(up,"fetch","--quiet","--depth=1","--no-tags","--no-recurse-submodules",SOURCE,COMMIT,timeout=180)
-    need(git(up,"cat-file","-t",COMMIT).strip()==b"commit","ACTUAL_UPSTREAM_COMMIT_OBJECT")
-    git(up,"checkout","--quiet","--detach",COMMIT)
-    need(git(up,"rev-parse","HEAD").strip().decode()==COMMIT,"ACTUAL_PINNED_GIT_HEAD")
+    git(up,"fetch","--quiet","--depth=1","--no-tags","--no-recurse-submodules",r["source_url"],r["source_commit"],timeout=180)
+    need(git(up,"cat-file","-t",r["source_commit"]).strip()==b"commit","ACTUAL_UPSTREAM_COMMIT_OBJECT")
+    git(up,"checkout","--quiet","--detach",r["source_commit"])
+    need(git(up,"rev-parse","HEAD").strip().decode()==r["source_commit"],"ACTUAL_PINNED_GIT_HEAD")
     need(git(up,"status","--porcelain","--untracked-files=all")==b"","ACTUAL_CLEAN_SOURCE_CHECKOUT")
     verified={}
     for n,expected in sorted(lock["sourceFiles"].items()):
         p=up/n
         need(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(up.resolve()),"ACTUAL_SOURCE_REGULAR_MEMBER")
         raw=p.read_bytes()
-        need(fact(raw)==expected and git(up,"cat-file","blob",COMMIT+":"+n)==raw,"ACTUAL_GIT_SOURCE_BYTES")
+        need(fact(raw)==expected and git(up,"cat-file","blob",r["source_commit"]+":"+n)==raw,"ACTUAL_GIT_SOURCE_BYTES")
         verified[n]=fact(raw)
-    return up,{"status":"ACTUAL_PINNED_GIT_CHECKOUT_MATCH","gitOrigin":SOURCE,"actualCommit":COMMIT,
+    return up,{"status":"ACTUAL_PINNED_GIT_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
                "matchedSourceFiles":len(verified),"sourceRosterSha256":sha(canonical(verified)),
-               "retainedSourceArchiveSha256":SOURCE_SHA,"actualGitCheckoutVerified":True,"formalBindingCount":0}
-def acquire_winflex(host,work,prior):
+               "retainedSourceArchiveSha256":r["source_tar_sha256"],"actualGitCheckoutVerified":True,"formalBindingCount":0}
+def acquire_winflex(host,work,prior,slot="pg_tle|17"):
+    need(route(slot)["needsWinflex"],"WINFLEX_NOT_DECLARED_FOR_SLOT")
     prior_host_receipt(prior,"winflex")
     composer,bridge,mods,specs=host.contract();spec=specs["winflex"]
     need(spec["officialOrigin"]==WIN_URL and spec["sha256"]==WIN_SHA,"FIXED_WINFLEX_ORIGIN")
