@@ -1,0 +1,329 @@
+{
+  "schema": "pgextwin.cross_review_646_results.v1",
+  "executedAtUtc": "2026-12-25T12:51:53Z",
+  "targetPR": {
+    "number": 646,
+    "branch": "rehearsal/true-blockers-6-final-coverage-validator-v1",
+    "head": "1605471fa8013f773d722373e796a64446ea9945"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v1CorrectlyRejected": 4,
+    "v1FalseAcceptanceReproduced": 8,
+    "v2StrictlyRejected": 12,
+    "v2FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_cross_review_forgery": {
+      "tried": 2,
+      "v1Rejected": 0,
+      "v1FalseAccepted": 2,
+      "v2Rejected": 2,
+      "v2FalseAccepted": 0
+    },
+    "CAT-2_pending_count_zeroing": {
+      "tried": 2,
+      "v1Rejected": 0,
+      "v1FalseAccepted": 2,
+      "v2Rejected": 2,
+      "v2FalseAccepted": 0
+    },
+    "CAT-3_owner_and_ready_tamper": {
+      "tried": 2,
+      "v1Rejected": 0,
+      "v1FalseAccepted": 2,
+      "v2Rejected": 2,
+      "v2FalseAccepted": 0
+    },
+    "CAT-4_pr642_baseline_tamper": {
+      "tried": 1,
+      "v1Rejected": 0,
+      "v1FalseAccepted": 1,
+      "v2Rejected": 1,
+      "v2FalseAccepted": 0
+    },
+    "CAT-5_pr635_graph_tamper": {
+      "tried": 1,
+      "v1Rejected": 0,
+      "v1FalseAccepted": 1,
+      "v2Rejected": 1,
+      "v2FalseAccepted": 0
+    },
+    "CAT-6_control_guards": {
+      "tried": 4,
+      "v1Rejected": 4,
+      "v1FalseAccepted": 0,
+      "v2Rejected": 4,
+      "v2FalseAccepted": 0
+    }
+  },
+  "v2SelfTest": {
+    "passed": true,
+    "passedCount": 20,
+    "totalCount": 20
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+    "formalIntegrationAllowed": false,
+    "coverageAudit": {
+      "expectedTrueBlockersTotal": 6,
+      "observedTrueBlockersTotal": 6,
+      "coveredInUnifiedMatrix": 6,
+      "duplicateIdsCount": 0,
+      "missingIdsCount": 0,
+      "unknownIdsCount": 0,
+      "categoryDriftCount": 0,
+      "openBlockersCount": 6,
+      "closedBlockersCount": 0,
+      "categoryCounts": {
+        "data-missing": 2,
+        "implementation-missing": 1,
+        "live-check": 2,
+        "owner-decision": 1
+      },
+      "expectedCategoryCounts": {
+        "owner-decision": 1,
+        "data-missing": 2,
+        "implementation-missing": 1,
+        "live-check": 2
+      }
+    },
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 11
+  },
+  "mutations": [
+    {
+      "category": "CAT-1_cross_review_forgery",
+      "id": "M01_pr645_nonreg_false_and_selftest_0",
+      "description": "pr645 realDataNonRegression=false, v2StrictlyRejected=0, v2SelfTest.passedCount=0",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr645_cross_review_totals_invalid:tried=12,v2Rej=0,rem=0",
+          "pr645_cross_review_non_regression_failed",
+          "pr645_selftest_count_mismatch:passed=0,total=18"
+        ]
+      }
+    },
+    {
+      "category": "CAT-1_cross_review_forgery",
+      "id": "M02_pr635_nonreg_false_and_selftest_1",
+      "description": "pr635 realDataNonRegression=false, v2SelfTest.passedCount=1",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr635_cross_review_non_regression_failed",
+          "pr635_selftest_count_mismatch:passed=1,total=9"
+        ]
+      }
+    },
+    {
+      "category": "CAT-2_pending_count_zeroing",
+      "id": "M03_pr639_unsupplementableHold_zeroed",
+      "description": "pr639 actualClosureUnsupplementableHold=0 while verdict stays NO_GO",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr639_unsupplementable_hold_mismatch:unsupp=0,total=165"
+        ]
+      }
+    },
+    {
+      "category": "CAT-2_pending_count_zeroing",
+      "id": "M04_pr645_livePending_zeroed",
+      "description": "pr645 liveOrPrivateEnvRequiredPending=0 while verdict stays NO_GO",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr645_counts_partition_mismatch:offline=38,livePending=0,total=83"
+        ]
+      }
+    },
+    {
+      "category": "CAT-3_owner_and_ready_tamper",
+      "id": "M05_pr630_actualReadyRows_45",
+      "description": "pr630 actualReadyRows=45 & overallHoldRows=0",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr630_overallHoldRows_mismatch:0",
+          "pr630_actualReadyRows_nonzero:45"
+        ]
+      }
+    },
+    {
+      "category": "CAT-3_owner_and_ready_tamper",
+      "id": "M06_pr615_diagnostic_formal_10",
+      "description": "pr615 diagnostic.formal=10",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr615_diagnostic_formal_mismatch:10"
+        ]
+      }
+    },
+    {
+      "category": "CAT-4_pr642_baseline_tamper",
+      "id": "M07_pr642_immut_false_and_fb_5",
+      "description": "pr642 inputImmutabilityVerified=false & formalBinding=5",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr642_immutability_not_verified",
+          "pr642_governance_formalBinding_mismatch:5"
+        ]
+      }
+    },
+    {
+      "category": "CAT-5_pr635_graph_tamper",
+      "id": "M08_pr635_cycleNodes_and_crosscheck_0",
+      "description": "pr635 graphClosure.cycleNodes non-empty & linkedCrosscheckPassed=0",
+      "v1Rejected": false,
+      "v1FalseAcceptanceReproduced": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_COVERED",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr635_nonzero_cycleNodes:['pg_cron|15']",
+          "pr635_linkedCrosscheck_mismatch:passed=0,total=64"
+        ]
+      }
+    },
+    {
+      "category": "CAT-6_control_guards",
+      "id": "M09_pr631_missing_blocker",
+      "description": "Drop 1 blocker from #631",
+      "v1Rejected": true,
+      "v1FalseAcceptanceReproduced": false,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr631_missing_true_blockers:['HOLD-OWN-01']",
+          "pr631_category_counts_mismatch:got={'data-missing': 2, 'implementation-missing': 1, 'live-check': 2}"
+        ]
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr631_missing_true_blockers:['HOLD-OWN-01']",
+          "pr631_category_counts_mismatch:got={'data-missing': 2, 'implementation-missing': 1, 'live-check': 2}"
+        ]
+      }
+    },
+    {
+      "category": "CAT-6_control_guards",
+      "id": "M10_pr615_actualApproved_true",
+      "description": "Set #615 actualApproved=True",
+      "v1Rejected": true,
+      "v1FalseAcceptanceReproduced": false,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr615_owner_actualApproved_unexpected:True"
+        ]
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr615_owner_actualApproved_unexpected:True"
+        ]
+      }
+    },
+    {
+      "category": "CAT-6_control_guards",
+      "id": "M11_pr639_closable_2",
+      "description": "Set #639 closableFromPublicCatalogAndStagingAlone=2",
+      "v1Rejected": true,
+      "v1FalseAcceptanceReproduced": false,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr639_unexpected_closable:2"
+        ]
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr639_unexpected_closable:2"
+        ]
+      }
+    },
+    {
+      "category": "CAT-6_control_guards",
+      "id": "M12_pr645_closableOffline_3",
+      "description": "Set #645 closableOfflineAlone=3",
+      "v1Rejected": true,
+      "v1FalseAcceptanceReproduced": false,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr645_unexpected_closableOfflineAlone:3"
+        ]
+      },
+      "v2Observed": {
+        "overallVerdict": "FAIL_INTEGRATION_AUDIT_DEFICIENCY",
+        "deficiencies": [
+          "pr645_unexpected_closableOfflineAlone:3"
+        ]
+      }
+    }
+  ]
+}
