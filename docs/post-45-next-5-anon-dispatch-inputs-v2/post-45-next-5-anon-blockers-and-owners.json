@@ -1,0 +1,221 @@
+{
+  "schema": "pgextwin.post-45-next-5-anon-blockers-and-owners/v2",
+  "generatedAtUtc": "2026-12-25T23:05:10Z",
+  "verdict": "NO_GO_HOLD",
+  "readyCount": 0,
+  "targetSlotCount": 5,
+  "totalBlockers": 8,
+  "summaryByOwner": {
+    "claude_or_gemini_resolvable": {
+      "label": "Claude/Gemini単独解消可能",
+      "count": 0,
+      "blockerIds": []
+    },
+    "dot": {
+      "label": "dot",
+      "count": 2,
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ANON",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ANON-5"
+      ]
+    },
+    "agy": {
+      "label": "agy",
+      "count": 0,
+      "blockerIds": []
+    },
+    "manual_dispatch_muse": {
+      "label": "Muse手動dispatch",
+      "count": 4,
+      "blockerIds": [
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-ANON-5-SLOTS-DISPATCH"
+      ]
+    },
+    "owner": {
+      "label": "オーナー",
+      "count": 1,
+      "blockerIds": [
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-ANON-5"
+      ]
+    },
+    "upstream_external": {
+      "label": "上流外部",
+      "count": 1,
+      "blockerIds": [
+        "UPSTREAM-1-GITLAB-DALIBO-ANON-3-4-0-AND-SDK-AVAILABILITY"
+      ]
+    }
+  },
+  "blockers": [
+    {
+      "blockerId": "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-ANON",
+      "owner": "dot",
+      "ownerLabel": "dot",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "mode"
+      ],
+      "summary": "Extend scripts/final-private-prep/single-slot-final.py (currently line 326 filters plan['actions'] 45 priority slots only) to accept plan['otherSlots'] and define accepted diagnostic mode for anon|15..19.",
+      "evidence": "pgextwin/private-prep@e279daef4006d241b5699b9bafdac55cad26cd0f scripts/final-private-prep/single-slot-final.py:326 -> rows=[r for r in plan['actions'] if r['slot_key']==args.slot]; rejects all 251 otherSlots including anon|15..19."
+    },
+    {
+      "blockerId": "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-ANON-5",
+      "owner": "dot",
+      "ownerLabel": "dot",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "private_input_envelope"
+      ],
+      "summary": "Connect same-Run or authorized local private intake route for anon|15..19 (gitlab.com/dalibo/postgresql_anonymizer 3.4.0, commit af44448668924dbe4c9b952ef7cc4ccf8b7091b3) in single-slot-final.py.",
+      "evidence": "single-slot-final.py:92-94,340-341 restricts same_run to fixed_10 + pg_cron|16 + pgfr_record|16 + q3c BUILD_COMPARE only."
+    },
+    {
+      "blockerId": "MUSE-1-ALLOW-PINNED-GET",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "allow_pinned_get"
+      ],
+      "summary": "Determine and supply allow_pinned_get ('true'/'false') at manual workflow_dispatch time for each of anon|15..19.",
+      "evidence": "Runtime operator policy input; cannot be fabricated offline."
+    },
+    {
+      "blockerId": "MUSE-2-SDK-PREFLIGHT",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "sdk_preflight"
+      ],
+      "summary": "Determine and supply sdk_preflight ('true'/'false') at manual workflow_dispatch time for PG15/16/17/18/19 SDK checks.",
+      "evidence": "Runtime operator policy input; cannot be fabricated offline."
+    },
+    {
+      "blockerId": "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "private_input_envelope"
+      ],
+      "summary": "Supply private_input_envelope containing authorized host/SDK/source receipts at manual dispatch time once dot intake route is enabled.",
+      "evidence": "Contains private runtime transport/receipt material; must remain null in public staging pack."
+    },
+    {
+      "blockerId": "MUSE-4-EXECUTE-ANON-5-SLOTS-DISPATCH",
+      "owner": "manual_dispatch_muse",
+      "ownerLabel": "Muse手動dispatch",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "dynamicReceipts"
+      ],
+      "summary": "Execute manual single-slot workflow_dispatch sequentially for anon|15..19 after dot intake wiring is ready, and capture 4-hash actual final package and receipt readbacks.",
+      "evidence": "workflow_dispatch execution is prohibited in this pack; actual receipts remain null until executed."
+    },
+    {
+      "blockerId": "OWNER-1-FINAL-ADMISSION-SIGNOFF-ANON-5",
+      "owner": "owner",
+      "ownerLabel": "オーナー",
+      "severity": "BLOCKER",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "actual_approval_sha256"
+      ],
+      "summary": "Issue genuine per-frame owner approval and formal binding signoff for anon|15..19 after actual final build and readback verification.",
+      "evidence": "formalBindingCount=0 across all 5 slots; formal admission requires explicit owner GO."
+    },
+    {
+      "blockerId": "UPSTREAM-1-GITLAB-DALIBO-ANON-3-4-0-AND-SDK-AVAILABILITY",
+      "owner": "upstream_external",
+      "ownerLabel": "上流外部",
+      "severity": "DEPENDENCY",
+      "affectedSlots": [
+        "anon|15",
+        "anon|16",
+        "anon|17",
+        "anon|18",
+        "anon|19"
+      ],
+      "affectedFields": [
+        "allow_pinned_get",
+        "actual_sdk_bound_sha256"
+      ],
+      "summary": "Upstream gitlab.com/dalibo/postgresql_anonymizer 3.4.0 (commit af44448668924dbe4c9b952ef7cc4ccf8b7091b3) and EDB PostgreSQL 15.20/16.16/17.12/18.7/19.0 Windows x64 SDK archives must remain reachable and hash-consistent if pinned GET is used.",
+      "evidence": "External upstream dependency outside repository control."
+    }
+  ],
+  "headTracking": {
+    "supersedesPackPr": 732,
+    "priorReferenceCandidateHeadAtPr732": "751667b3af54c39c1b8a8a5ba7e0cb0c4e99f1ff",
+    "measuredLivePrivatePrepCandidateHead": "e279daef4006d241b5699b9bafdac55cad26cd0f",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab"
+  },
+  "duplicateCheck": {
+    "checkedAgainstOpenAndClosedPrs": true,
+    "sameLaneV2Duplicates": 0,
+    "existingV1PackPr": 732,
+    "dotSeq37To45Overlap": 0,
+    "pr800RoaringbitmapV2Overlap": 0,
+    "pr801HttpAltWitnessV2Overlap": 0,
+    "pr802PlpgsqlCheckV2Overlap": 0,
+    "targetSlots": [
+      "anon|15",
+      "anon|16",
+      "anon|17",
+      "anon|18",
+      "anon|19"
+    ]
+  }
+}
