@@ -1,0 +1,42 @@
+{
+  "schema": "pgextwin.notice-bridge-closure-updated-blockers/v1",
+  "clearedBlocker": {
+    "id": "MUSE_TRUSTED_HOST_ORIGINALS_STATIC_INTAKE",
+    "status": "CLEARED_IN_PRIVATE_RUN_51808551945",
+    "runId": 51808551945,
+    "count": "9/9 EXACT_STATIC_LOCAL_BYTES_ONLY",
+    "caveat": "Receipt files remain private in pgextwin/private-prep; not copied into public staging."
+  },
+  "unacquiredPrivateReceiptsAndOriginals": [
+    {
+      "item": "host-intake-9 Run 51808551945 static receipt JSONs (9 objects, incl. sdk:15..18 actual_sdk_receipt_sha256)",
+      "status": "UNACQUIRED_IN_PUBLIC_STAGING",
+      "reason": "Private receipts in pgextwin/private-prep are never copied into public staging (policy/staging-boundary.json) and were not fabricated."
+    },
+    {
+      "item": "EDB Windows binary SDK originals (sdk:15..18) for bundled third-party library notice extraction",
+      "status": "ORIGINALS_DELETED_AFTER_STATIC_INTAKE",
+      "reason": "Run 51808551945 deleted originals after static verification (receipt-only); SDKs are HOST_ONLY_NOT_REDISTRIBUTED."
+    }
+  ],
+  "remainingActiveBlockers": [
+    {
+      "id": "DOT_WORKFLOW_PGPORT_GUARD_AND_CANDIDATE_LANE",
+      "owner": "dot",
+      "status": "ACTIVE_BLOCKER",
+      "evidence": "pgport-live-observe Run 51808556068 completed/failure; candidate_final_head, effective_recipe_sha256, and future_workflow_head belong to dot-owned candidate/final-296-v1 & .github/workflows/ (untouched by this PR)."
+    },
+    {
+      "id": "SINGLE_SLOT_FINAL_PROVIDER_AND_CONSUMER_RUNS",
+      "owner": "Muse (manual single-slot dispatch) + Astra (review)",
+      "status": "ACTIVE_BLOCKER",
+      "evidence": "0/12 actual provider tuples, 0/12 actual consumer runtime witness tuples, 0/28 bridge edges closed, 0/83 NOTICE-83 final built ZIPs + .sha256 + .spdx.json sidecars."
+    },
+    {
+      "id": "OWNER_K4_RIGHTS_SIGNOFF_AND_COMPOUND_SPDX",
+      "owner": "Owner",
+      "status": "ACTIVE_BLOCKER",
+      "evidence": "Owner K4 source/rights sign-off for NOTICE-83 (0/83) and pg_hint_plan compound license (20/21 single SPDX)."
+    }
+  ]
+}
