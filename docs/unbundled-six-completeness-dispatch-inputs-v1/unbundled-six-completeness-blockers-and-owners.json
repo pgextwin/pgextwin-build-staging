@@ -1,0 +1,283 @@
+{
+  "schema": "pgextwin.unbundled-six-completeness-blockers-and-owners/v1",
+  "targetDescription": "Execution Step 4: 6 unbundled-component completeness items (29 slots: 5 priority-45 + 24 ordinary otherSlots)",
+  "verdict": "NO_GO_HOLD",
+  "readyItemsCount": 0,
+  "targetItemsCount": 6,
+  "readySlotsCount": 0,
+  "targetSlotsCount": 29,
+  "resolvedPrerequisites": [
+    {
+      "id": "CANDIDATE-LIVE-HEAD-MEASURED",
+      "item": "Live private-prep candidate/final-296-v1 HEAD re-measured verbatim",
+      "owner": "Gemini",
+      "status": "MEASURED",
+      "evidence": "gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> 2800cdec26a0412414040d49ba179c9f0c99085b."
+    },
+    {
+      "id": "SIX-ITEMS-AND-29-SLOTS-VERIFIED",
+      "item": "All 6 items (upstreamScopeClass D / current-six-scope.json) and 29 slots verified against slot-plan.json, effective-recipes.json, and PR #592/#617/#713/#714",
+      "owner": "Gemini",
+      "status": "VERIFIED",
+      "evidence": "pg_partman (5 priority-45 actions: seq 15-19) + pg_statviz (5), pg_variables (4), pgtap (5), pg_background (5), vector (5) = 24 otherSlots; 0 overlap with PR #617/#713 NOTICE slots."
+    },
+    {
+      "id": "HOST-INTAKE-9-STATIC-RECEIPTS",
+      "item": "Trusted-host static intake receipts 9/9 observed in PR #687 (Run 51808551945)",
+      "owner": "Muse",
+      "status": "RECORDED_IN_PRIVATE_PREP",
+      "evidence": "PR #687 records host-intake-9 9/9 EXACT_STATIC_LOCAL_BYTES_ONLY (originals deleted, receipt-only in private-prep)."
+    }
+  ],
+  "remainingBlockersByOwner": {
+    "Owner": [
+      {
+        "id": "OWNER-SCOPE-SIX-DECISION",
+        "summary": "Confirm 1.0 release scope vs. physical bundling for each of the 6 items",
+        "affectedItems": [
+          "pg_partman",
+          "pg_statviz",
+          "pg_variables",
+          "pgtap",
+          "pg_background",
+          "vector"
+        ],
+        "affectedSlotCount": 29,
+        "detail": "catalog/registry/private/current-six-scope.json currently documents all 6 excluded components as out-of-scope for current runtime ZIPs. Owner must confirm per-item whether to keep 1.0 scope exclusion or require recipe-level bundling before any completeness rebuild."
+      }
+    ],
+    "dot": [
+      {
+        "id": "DOT-WF-SLOT-45-ONLY",
+        "summary": "single-slot-final.py rejects all 24 otherSlots (5 items)",
+        "affectedItems": [
+          "pg_statviz",
+          "pg_variables",
+          "pgtap",
+          "pg_background",
+          "vector"
+        ],
+        "affectedSlotCount": 24,
+        "detail": "On 2800cdec26a0412414040d49ba179c9f0c99085b, single-slot-final.py:301-309 accepts only plan['actions'] (priority 45) and q3c|15..19; all 24 slots across pg_statviz, pg_variables, pgtap, pg_background, vector fail closed with EXACT_ONE_REVIEWED_PRIORITY_SLOT."
+      },
+      {
+        "id": "DOT-WF-MODE-UNSUPPORTED",
+        "summary": "No ordinary / unsigned build-only completeness mode in single-slot-final.yml",
+        "affectedItems": [
+          "pg_statviz",
+          "pg_variables",
+          "pgtap",
+          "pg_background",
+          "vector"
+        ],
+        "affectedSlotCount": 24,
+        "detail": "single-slot-final.yml restricts mode to [build_compare, runtime_witness] and otherSlots have no priority action kind; mode remains null (unfabricated) until dot adds an ordinary/completeness route."
+      },
+      {
+        "id": "DOT-SAME-RUN-PARTMAN-NOT-WIRED",
+        "summary": "same_run route excludes pg_partman|15..19 on current HEAD",
+        "affectedItems": [
+          "pg_partman"
+        ],
+        "affectedSlotCount": 5,
+        "detail": "single-slot-final.py:84-86,315-328 restricts same_run to pg_tle|17 and q3c BUILD_COMPARE only. pg_partman requires either same_run extension by dot or AUTHORIZED_PRIVATE_LOCAL_ORIGINAL + toolchain/transport/WinFlex host receipts."
+      },
+      {
+        "id": "DOT-RECIPE-SUPPLEMENT-IF-BUNDLED",
+        "summary": "Recipe updates and effective-recipes.json recomputation if Owner elects bundling",
+        "affectedItems": [
+          "pg_partman",
+          "pg_statviz",
+          "pg_variables",
+          "pgtap",
+          "pg_background",
+          "vector"
+        ],
+        "affectedSlotCount": 29,
+        "detail": "If Owner elects physical bundling into ZIPs, each extension.json (and effective-recipes.json + candidate HEAD) must be updated by dot (re-pinning expected_commit)."
+      },
+      {
+        "id": "DOT-WINDOWS-PACKAGE-HEADER-PATH-IF-BUNDLED",
+        "summary": "windows-package.ps1:367-368 rejects nested include/server/extension/vector/*.h for install target",
+        "affectedItems": [
+          "vector"
+        ],
+        "affectedSlotCount": 5,
+        "detail": "If vector C headers are bundled with install target, windows-package.ps1:368 (^include/[^/]+\\.h$) requires scoped expansion."
+      },
+      {
+        "id": "DOT-PG-STATVIZ-V13-REQUIRED-MATCHES",
+        "summary": "pg_statviz/extension.json requiredMatches still references 1.2 while sqlVersion is 1.3",
+        "affectedItems": [
+          "pg_statviz"
+        ],
+        "affectedSlotCount": 5,
+        "detail": "Observed on 2800cdec: build/extensions/pg_statviz/extension.json has upstream ref v1.3 / sqlVersion 1.3, but packaging.files[1].requiredMatches still lists pg_statviz--1.2.sql and pg_statviz--1.1--1.2.sql."
+      }
+    ],
+    "Muse": [
+      {
+        "id": "MUSE-SEQ-ORDER-15-TO-19",
+        "summary": "PR #592 fixed sequential gate for pg_partman (seq 15-19)",
+        "affectedItems": [
+          "pg_partman"
+        ],
+        "affectedSlotCount": 5,
+        "detail": "pg_partman|16,15,17,18,19 sit at seq 15-19 in PR #592 priority order (after seq 1-14)."
+      },
+      {
+        "id": "MUSE-1-ALLOW-PINNED-GET",
+        "summary": "allow_pinned_get authorization (boolean) must be set at manual dispatch time",
+        "affectedItems": [
+          "pg_partman",
+          "pg_statviz",
+          "pg_variables",
+          "pgtap",
+          "pg_background",
+          "vector"
+        ],
+        "affectedSlotCount": 29,
+        "detail": "Left null (never fabricated)."
+      },
+      {
+        "id": "MUSE-2-SDK-PREFLIGHT",
+        "summary": "Fresh one-slot approval / SDK preflight capsule (15-min window) required per dispatch",
+        "affectedItems": [
+          "pg_partman",
+          "pg_statviz",
+          "pg_variables",
+          "pgtap",
+          "pg_background",
+          "vector"
+        ],
+        "affectedSlotCount": 29,
+        "detail": "Left null (never fabricated)."
+      },
+      {
+        "id": "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "summary": "Bounded private receipt/frame/approval envelope JSON required per dispatch",
+        "affectedItems": [
+          "pg_partman",
+          "pg_statviz",
+          "pg_variables",
+          "pgtap",
+          "pg_background",
+          "vector"
+        ],
+        "affectedSlotCount": 29,
+        "detail": "Left null (never fabricated); contingent on dot route extension."
+      }
+    ],
+    "Gemini": []
+  },
+  "perItemSummary": [
+    {
+      "itemIndex": 1,
+      "extension": "pg_partman",
+      "slotCount": 5,
+      "pr592Bucket": "actions",
+      "fixedInputs": [
+        "expected_commit",
+        "slot",
+        "mode"
+      ],
+      "nullInputs": [
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readySlotsCount": 0,
+      "verdict": "NO_GO_HOLD"
+    },
+    {
+      "itemIndex": 2,
+      "extension": "pg_statviz",
+      "slotCount": 5,
+      "pr592Bucket": "otherSlots",
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": [
+        "mode",
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readySlotsCount": 0,
+      "verdict": "NO_GO_HOLD"
+    },
+    {
+      "itemIndex": 3,
+      "extension": "pg_variables",
+      "slotCount": 4,
+      "pr592Bucket": "otherSlots",
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": [
+        "mode",
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readySlotsCount": 0,
+      "verdict": "NO_GO_HOLD"
+    },
+    {
+      "itemIndex": 4,
+      "extension": "pgtap",
+      "slotCount": 5,
+      "pr592Bucket": "otherSlots",
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": [
+        "mode",
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readySlotsCount": 0,
+      "verdict": "NO_GO_HOLD"
+    },
+    {
+      "itemIndex": 5,
+      "extension": "pg_background",
+      "slotCount": 5,
+      "pr592Bucket": "otherSlots",
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": [
+        "mode",
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readySlotsCount": 0,
+      "verdict": "NO_GO_HOLD"
+    },
+    {
+      "itemIndex": 6,
+      "extension": "vector",
+      "slotCount": 5,
+      "pr592Bucket": "otherSlots",
+      "fixedInputs": [
+        "expected_commit",
+        "slot"
+      ],
+      "nullInputs": [
+        "mode",
+        "allow_pinned_get",
+        "sdk_preflight",
+        "private_input_envelope"
+      ],
+      "readySlotsCount": 0,
+      "verdict": "NO_GO_HOLD"
+    }
+  ]
+}
