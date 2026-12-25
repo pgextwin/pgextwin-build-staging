@@ -1,0 +1,547 @@
+{
+  "schema": "pgextwin.post-45-next-5-pg-ivm-pg-jobmon-dispatch-inputs/v1",
+  "generatedAtUtc": "2026-12-25T19:17:41Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[75..79]: pg_ivm|19, pg_jobmon|15..18)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr749": "PR #732 (anon), #733 (credcheck), #734 (duckdb_fdw), #736 (h3), #737 (hypopg), #738 (index_advisor), #740 (ip4r), #741 (odbc_fdw), #742 (orafce), #743 (pg_background), #744 (pg_bigm|16..19, pg_cron|19), #745 (pg_dbms_metadata), #746 (pg_failover_slots|15..18, pg_hint_plan|15), #748 (pg_hint_plan|16, pg_incremental|15..18), and #749 (pg_incremental|19, pg_ivm|15..18) are followed directly by otherSlots[75..79] (ordinals 121..125/296: pg_ivm|19, pg_jobmon|15..18).",
+    "nextOrderSource": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[75..79] (ordinals 121..125 of 296 total slots).",
+    "selectedSlots": [
+      "pg_ivm|19",
+      "pg_jobmon|15",
+      "pg_jobmon|16",
+      "pg_jobmon|17",
+      "pg_jobmon|18"
+    ],
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "noticeOrdinary61_713": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "post45SingleSlotPacks_732_733_734_736_737_738_740_741_742_743_744_745_746_748_749": 0,
+      "q3cStandard5_697": 0,
+      "totalDuplicates": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 76,
+      "ordinalIn296": 121,
+      "slot": "pg_ivm|19",
+      "extension": "pg_ivm",
+      "pgMajor": 19,
+      "pgVersion": "19.0",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[75]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "sraoss/pg_ivm",
+        "upstreamRef": "v1.17",
+        "upstreamCommit": "678c37861080aa221b859cefaca98725646dbf7c",
+        "manifestPath": "extensions/pg_ivm/extension.json",
+        "manifestSha256": "cc596e24d78eb086c771fd22e7b98cd2e4be4f52ed9ed19500410d670a8f394f",
+        "extensionTreeSha256": "53fd047a9b4a2f71dcefdbdf6a68e7b5adeeaf569d56c8f1be24f4e369de88ca",
+        "effectiveRecipeSha256": "06fd5d16120aeec298f208e81f296dc9648db036021668f1223bb54f84c0f2b8",
+        "expectedSdkBytes": 68540492,
+        "expectedSdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_ivm|19",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[75].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_ivm|19 and pg_jobmon|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-IVM-PG-JOBMON-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-IVM-PG-JOBMON-5",
+        "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 77,
+      "ordinalIn296": 122,
+      "slot": "pg_jobmon|15",
+      "extension": "pg_jobmon",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[76]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "omniti-labs/pg_jobmon",
+        "upstreamRef": "v1.4.1",
+        "upstreamCommit": "1fcf19de54fa7a0293b83c02044f7766fae80416",
+        "manifestPath": "extensions/pg_jobmon/extension.json",
+        "manifestSha256": "f3077be7f0cdb82d31c892ea8790136292c14d832f6e105f621816629e45563b",
+        "extensionTreeSha256": "05e5f610edde648b8d39bb9401ebca3ef4314848979bda61c4941171de17833b",
+        "effectiveRecipeSha256": "2b6c464d265092ddb596048693791c8f623d7311292917de00819d9139cc6ba8",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_jobmon|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[76].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_ivm|19 and pg_jobmon|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-IVM-PG-JOBMON-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-IVM-PG-JOBMON-5",
+        "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 78,
+      "ordinalIn296": 123,
+      "slot": "pg_jobmon|16",
+      "extension": "pg_jobmon",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[77]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "omniti-labs/pg_jobmon",
+        "upstreamRef": "v1.4.1",
+        "upstreamCommit": "1fcf19de54fa7a0293b83c02044f7766fae80416",
+        "manifestPath": "extensions/pg_jobmon/extension.json",
+        "manifestSha256": "f3077be7f0cdb82d31c892ea8790136292c14d832f6e105f621816629e45563b",
+        "extensionTreeSha256": "05e5f610edde648b8d39bb9401ebca3ef4314848979bda61c4941171de17833b",
+        "effectiveRecipeSha256": "3ea9a3d54164fa790a3a66c7c1815f52c34d712dae8b2bf8cc167c525d732b1f",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_jobmon|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[77].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_ivm|19 and pg_jobmon|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-IVM-PG-JOBMON-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-IVM-PG-JOBMON-5",
+        "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 79,
+      "ordinalIn296": 124,
+      "slot": "pg_jobmon|17",
+      "extension": "pg_jobmon",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[78]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "omniti-labs/pg_jobmon",
+        "upstreamRef": "v1.4.1",
+        "upstreamCommit": "1fcf19de54fa7a0293b83c02044f7766fae80416",
+        "manifestPath": "extensions/pg_jobmon/extension.json",
+        "manifestSha256": "f3077be7f0cdb82d31c892ea8790136292c14d832f6e105f621816629e45563b",
+        "extensionTreeSha256": "05e5f610edde648b8d39bb9401ebca3ef4314848979bda61c4941171de17833b",
+        "effectiveRecipeSha256": "4147b6d3f35fb8c02d32f5c8553c2b6a359fa2e9b8987c6f31774c83cf4c7d28",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_jobmon|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[78].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_ivm|19 and pg_jobmon|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-IVM-PG-JOBMON-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-IVM-PG-JOBMON-5",
+        "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 80,
+      "ordinalIn296": 125,
+      "slot": "pg_jobmon|18",
+      "extension": "pg_jobmon",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@8b529f2d92dd2a166b5bb9468aff2584f4d83e3b metadata/final-private-prep/slot-plan.json otherSlots[79]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "omniti-labs/pg_jobmon",
+        "upstreamRef": "v1.4.1",
+        "upstreamCommit": "1fcf19de54fa7a0293b83c02044f7766fae80416",
+        "manifestPath": "extensions/pg_jobmon/extension.json",
+        "manifestSha256": "f3077be7f0cdb82d31c892ea8790136292c14d832f6e105f621816629e45563b",
+        "extensionTreeSha256": "05e5f610edde648b8d39bb9401ebca3ef4314848979bda61c4941171de17833b",
+        "effectiveRecipeSha256": "b6edce9e83991bbeb534490e64125313ea187033bee320af47ac7508df856f32",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "8b529f2d92dd2a166b5bb9468aff2584f4d83e3b",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_jobmon|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[79].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_ivm|19 and pg_jobmon|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-IVM-PG-JOBMON",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-IVM-PG-JOBMON-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-IVM-PG-JOBMON-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-IVM-PG-JOBMON-5",
+        "UPSTREAM-1-PG-IVM-PG-JOBMON-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ]
+}
