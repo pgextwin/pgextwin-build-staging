@@ -6,7 +6,7 @@ joins one shared actual provider per slot to all its consumers, and returns
 edge-level results. Historical observations are never final candidate bindings.
 No build, extraction, network, install, dispatch, signing, or release.
 """
-import argparse, hashlib, json, pathlib, platform, re, stat, types, zipfile, os
+import argparse, hashlib, io, json, pathlib, platform, re, stat, types, zipfile, os
 PIN = {
   "provider-sdk-lock.json": [
     130166,
@@ -29,6 +29,8 @@ PIN = {
     "5f21a4d9e5ed9ed1c5ff4212aef96fac2ebae23e5cd0e74755e675aada10d1b0"
   ]
 }
+CORRECTED_PRODUCER_NAME = "review-final-private-build-output.py"
+CORRECTED_PRODUCER_PIN = [21466, "f18d5ced499c3f2b3d1976c0077fa89191e8c2780526c280d646c6e1a7b2b89f"]
 MAX_JSON = 4 * 1024 * 1024
 MAX_PACKAGE = 256 * 1024 * 1024
 PG = ("15", "16", "17", "18")
@@ -287,22 +289,110 @@ def historical_review(c,inputs):
             "actualSdkWholeArchivesVerified":sum(v["status"]=="MATCH_ACTUAL_WHOLE_SDK_ARCHIVE" for v in sstatus.values()),
             "ordinaryTimeseriesSdkRuntimeObserved":sum(ordinary.values()),
             "actualFinalReviewableEdges":0,"formalBindingCount":0,"dispatches":0}
-def reviewed_provider(c,key,values):
-    """Use an independently reviewed #618 build result; join its original bytes once per provider.
-    Does not recertify #618's source/toolchain/host/approval work.
-    """
+def reviewed_provider_material(c,key,raw,pr,ar,rr,genuine_sha,package_path):
+    """Check the actual original material/result tuple; used by the connected reviewer."""
     pcmp,comp,bridge,host,providers,consumers,sdk,hist,g=c
-    need(set(values)=={"package","producerReadback","producerApproval","producerReview","genuineApprovalSha256"},
-         "FINAL_PROVIDER_INPUT_FIELDS")
-    raw=read(values["package"],MAX_PACKAGE)
-    pr=read(values["producerReadback"],MAX_JSON); ar=read(values["producerApproval"],MAX_JSON)
-    rr=parse(read(values["producerReview"],MAX_JSON))
     p=providers[key]
     result=pcmp.compare_final(raw,p,bridge["actualRetainedProviderInstallMembers"][key])
     strict_producer_record(rr,parse(pr),parse(ar),key,sha(raw),len(raw),result["actualInstallRosterSha256"],
-                           sha(pr),sha(ar),values["genuineApprovalSha256"])
-    return {"slot":key,"packagePath":values["package"],"inner":sha(raw),"roster":result["actualInstallRosterSha256"],
+                           sha(pr),sha(ar),genuine_sha)
+    return {"slot":key,"packagePath":package_path,"inner":sha(raw),"roster":result["actualInstallRosterSha256"],
             "producerReadback":sha(pr),"producerApproval":sha(ar),"comparison":result}
+
+def reviewed_provider(c,key,values):
+    """Legacy summary reader for prior component regression tests.
+    It does not prove the current corrected producer review executed, and the
+    final batch no longer accepts this function as its producer admission.
+    """
+    need(set(values)=={"package","producerReadback","producerApproval","producerReview","genuineApprovalSha256"},
+         "FINAL_PROVIDER_INPUT_FIELDS")
+    return reviewed_provider_material(c,key,read(values["package"],MAX_PACKAGE),
+                 read(values["producerReadback"],MAX_JSON),read(values["producerApproval"],MAX_JSON),
+                 parse(read(values["producerReview"],MAX_JSON)),values["genuineApprovalSha256"],values["package"])
+
+def corrected_producer_module(raw):
+    need(desc(raw)==CORRECTED_PRODUCER_PIN,"EXACT_CORRECTED_622_REVIEWER_REQUIRED")
+    return module(CORRECTED_PRODUCER_NAME,raw)
+
+def connected_inventory(bridge_contract,build_module,build_contract):
+    # The corrected single-slot verifier owns the source/recipe/host/approval
+    # semantics. Run its ordinary inventory and use the exact already-reviewed
+    # action plan, not an invented order or a list inferred from ZIP filenames.
+    build_inventory=build_module.inventory(build_contract[0],build_contract[3],
+                       build_contract[4],build_contract[5],build_contract[6])
+    bridge_providers=bridge_contract[4]
+    plan_rows=[row for row in build_contract[3]["actions"] if row["central_provider"]]
+    rows={row["slot_key"]:row for row in plan_rows}
+    need(len(rows)==len(plan_rows)==12 and set(rows)==set(bridge_providers),"EXACT_SHARED_PRODUCER_GRAPH")
+    need(build_contract[5]==bridge_contract[2] and build_contract[6]==bridge_contract[3],"SHARED_EXACT_PROVIDER_HOST_LOCKS")
+    for key,row in rows.items():
+        need(row["kind"]=="BUILD_COMPARE" and all(p in rows and rows[p]["sequence"]<row["sequence"] and
+             p.rsplit("|",1)[1]==key.rsplit("|",1)[1] for p in row["depends_on_provider_slots"]),
+             "EXISTING_PRODUCER_ORDER")
+    need(sum(len(row["depends_on_provider_slots"]) for row in rows.values())==4,"EXACT_EXISTING_PRODUCER_DEPENDENCIES")
+    return rows,build_inventory
+
+def connected_reviewer(bridge_contract,build_module,build_contract,inputs):
+    rows,_=connected_inventory(bridge_contract,build_module,build_contract)
+    cache={}
+    active=set()
+    provider_values=inputs["providers"]
+    # A shared producer is actually reviewed once. Keep only its exact small
+    # raw readback/approval in memory; re-read and SHA-check package bytes for
+    # a dependent build rather than retaining every large archive.
+    def review(c,key,values):
+        need(key in provider_values and values==provider_values[key] and key in rows,"CONNECTED_PROVIDER_KEY")
+        if key in cache:return cache[key]["result"]
+        need(key not in active,"CONNECTED_PROVIDER_DEPENDENCY_CYCLE")
+        need(set(values)=={"package","producerFrame","producerApproval","producerRunRecord",
+             "producerReadbackZip","genuineApprovalSha256","receiptFiles"},"CONNECTED_ACTUAL_PRODUCER_INPUT_FIELDS")
+        active.add(key)
+        try:
+            row=rows[key]
+            dependencies={}
+            for p in row["depends_on_provider_slots"]:
+                need(p in provider_values,"MISSING_CONNECTED_PRODUCER_DEPENDENCY")
+                prior=review(c,p,provider_values[p]);raw=read(prior["packagePath"],MAX_PACKAGE)
+                need(sha(raw)==prior["inner"],"CONNECTED_PROVIDER_CHANGED")
+                dependencies[p]=(raw,cache[p]["readback"],cache[p]["approval"])
+            fr=read(values["producerFrame"],MAX_JSON)
+            ar=read(values["producerApproval"],MAX_JSON)
+            record=parse(read(values["producerRunRecord"],MAX_JSON))
+            outer=read(values["producerReadbackZip"],MAX_JSON)
+            package=read(values["package"],MAX_PACKAGE)
+            major=key.rsplit("|",1)[1]
+            need(major in inputs["sdkReceipts"],"MISSING_CONNECTED_PRODUCER_SDK_RECEIPT")
+            sdk_raw=read(inputs["sdkReceipts"][major],MAX_JSON)
+            for p in row["depends_on_provider_slots"]:
+                need(cache[p]["result"]["sdkReceiptSha256"]==sha(sdk_raw),"CONNECTED_SHARED_SDK_RECEIPT_CHANGED")
+            receipt_paths=values["receiptFiles"]
+            need(type(receipt_paths) is dict,"CONNECTED_BOUND_RECEIPTS_MAP")
+            receipt_raws={name:read(path,MAX_JSON) for name,path in receipt_paths.items()}
+            # This is the actual pinned #622 implementation, not a caller's
+            # summary or a replay of the earlier #618 permissive reviewer.
+            rr=build_module.review(build_contract,row,fr,ar,values["genuineApprovalSha256"],record,
+                                   outer,package,sdk_raw,dependencies,receipt_raws)
+            # The verifier already validated the same actual outer ZIP and sole
+            # bounded readback. Extract the raw member *only in memory* so the
+            # private runtime frame can reference the exact original SHA.
+            with zipfile.ZipFile(io.BytesIO(outer)) as z:
+                need(z.namelist()==["readback.json"],"CONNECTED_SOLE_REVIEWED_READBACK")
+                pr=z.read("readback.json")
+            need(sha(pr)==rr["readbackSha256"],"CONNECTED_PRODUCER_READBACK_SHA")
+            result=reviewed_provider_material(c,key,package,pr,ar,rr,values["genuineApprovalSha256"],values["package"])
+            result["sdkReceiptSha256"]=sha(sdk_raw)
+            cache[key]={"result":result,"readback":pr,"approval":ar}
+            return result
+        finally:
+            active.remove(key)
+    return review
+
+def load_connected_reviewer(c,directory,inputs):
+    raw=read(pathlib.Path(directory)/CORRECTED_PRODUCER_NAME,MAX_JSON)
+    builder=corrected_producer_module(raw)
+    build_contract=builder.load_contract(pathlib.Path(directory))
+    return connected_reviewer(c,builder,build_contract,inputs)
+
 def sdk_receipt(c,key,path):
     # Shared actual host static-intake receipt, not the expected SDK lock.
     _,_,_,host,_,_,sdk,_,_=c
@@ -310,7 +400,7 @@ def sdk_receipt(c,key,path):
     raw=read(path,MAX_JSON);d=parse(raw)
     strict_sdk_receipt(d,spec,sdk[key])
     return {"status":"EXACT_EXISTING_SDK_INTAKE_RECEIPT","receiptSha256":sha(raw)}
-def final_review(c,inputs):
+def final_review(c,inputs,producer_reviewer=None):
     pcmp,comp,bridge,host,providers,consumers,sdk,hist,g=c
     need(set(inputs)=={"providers","consumers","sdkReceipts"},"FINAL_INPUT_FIELDS")
     only_known(inputs["providers"],providers);only_known(inputs["consumers"],consumers);only_known(inputs["sdkReceipts"],sdk)
@@ -318,15 +408,25 @@ def final_review(c,inputs):
     for k in providers:
         if k not in inputs["providers"]:ps[k]={"status":"MISSING_ACTUAL_PROVIDER_PACKAGE_AND_PRODUCER_REVIEW"};continue
         try:
-            v=reviewed_provider(c,k,inputs["providers"][k]);pmap[k]=v
+            need(producer_reviewer is not None,"CORRECTED_622_PRODUCER_REVIEW_NOT_CONNECTED")
+            v=producer_reviewer(c,k,inputs["providers"][k]);pmap[k]=v
             ps[k]={"status":"ACTUAL_PROVIDER_INPUT_REVIEWABLE","innerSha256":v["inner"],"installRosterSha256":v["roster"],
                    "producerReadbackSha256":v["producerReadback"],"producerApprovalSha256":v["producerApproval"],
+                   "sharedSdkReceiptSha256":v["sdkReceiptSha256"],
                    "sameProviderInstallBytesOnly":v["comparison"]["sameProviderInstallBytesOnly"]}
         except ERRORS as e:ps[k]={"status":"HOLD_ACTUAL_PROVIDER","reason":err(e)}
     for k in sdk:
         if k not in inputs["sdkReceipts"]:ss[k]={"status":"MISSING_ACTUAL_SDK_INTAKE_RECEIPT"};continue
         try:ss[k]=sdk_receipt(c,k,inputs["sdkReceipts"][k])
         except ERRORS as e:ss[k]={"status":"HOLD_SDK_RECEIPT","reason":err(e)}
+    # An actual producer must refer to the same exact shared intake receipt
+    # subsequently used by the runtime stage. Do not conflate equal SDK archive
+    # bytes with two different receipt byte identities.
+    for k,v in list(pmap.items()):
+        major=k.rsplit("|",1)[1]
+        if ss[major]["status"]!="EXACT_EXISTING_SDK_INTAKE_RECEIPT" or v["sdkReceiptSha256"]!=ss[major]["receiptSha256"]:
+            del pmap[k]
+            ps[k]={"status":"HOLD_ACTUAL_PROVIDER","reason":"CONNECTED_SHARED_SDK_RECEIPT_CHANGED_OR_INVALID"}
     for k,cs in consumers.items():
         major=str(cs["sdk_major"]);req=cs["central_provider_keys"]
         missing=[p for p in req if p not in pmap]
@@ -385,7 +485,7 @@ def final_review(c,inputs):
         row.update(status=("ACTUAL_EDGE_REVIEWABLE_NOT_FORMAL" if matched and r["status"]=="EDGE_EVIDENCE_REVIEWABLE_NOT_FORMAL"
                            else "HOLD_EXISTING_RUNTIME_SCOPE_REVIEW"),
                    actualMemberMapExact=matched,consumerStatus=r["status"])
-    return {"mode":"ACTUAL_FINAL_READ_ONLY","edges":edges,"providerInputs":ps,"consumerReceipts":rs,"sdkReceipts":ss,
+    return {"mode":"ACTUAL_FINAL_READ_ONLY","connectedCorrectedProducerReview":producer_reviewer is not None,"edges":edges,"providerInputs":ps,"consumerReceipts":rs,"sdkReceipts":ss,
             "actualFinalReviewableEdges":sum(r["status"]=="ACTUAL_EDGE_REVIEWABLE_NOT_FORMAL" for r in edges),
             "acceptedFormalEdgesByThisTool":0,"formalBindingCount":0,"dispatches":0}
 def main():
@@ -397,7 +497,13 @@ def main():
     try:
         c=contract(q.reviewed_inputs)
         inputs=parse(read(q.files,MAX_JSON))
-        out=historical_review(c,inputs) if q.mode=="historical" else final_review(c,inputs)
+        if q.mode=="historical":
+            out=historical_review(c,inputs)
+        else:
+            # Empty/partial input remains HOLD. Only the connected exact corrected
+            # verifier may emit actual-producer reviewable edge observations.
+            callback=load_connected_reviewer(c,q.reviewed_inputs,inputs) if inputs.get("providers") else None
+            out=final_review(c,inputs,callback)
         print(json.dumps(out,sort_keys=True,indent=2))
         if q.mode=="historical":
             complete=(out["providerOriginalsVerified"]==out["consumerReceiptsReviewed"]==12 and
