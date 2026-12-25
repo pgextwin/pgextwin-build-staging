@@ -1,0 +1,555 @@
+{
+  "schema": "pgextwin.post-45-next-5-pldebugger-powa-dispatch-inputs/v1",
+  "generatedAtUtc": "2026-12-25T21:53:34Z",
+  "step": "Step 3: Post-Priority-45 Next 5 Single-Slot Dispatch Direct Inputs Pack (otherSlots[200, 206..209]: pldebugger|19, powa|15..18; skipping otherSlots[201..205] plpgsql_check|15..19 covered in PR #723)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr786": "PR #732..#784 and #786 (plan_filter|18, pldebugger|15..18) are followed by otherSlots[200] (seq 246/296: pldebugger|19) and, after skipping otherSlots[201..205] (seq 247..251/296: plpgsql_check|15..19 already covered in Draft PR #723 HEAD a43b9254a14d2b733b4056f7ac856ce2b81a4336), otherSlots[206..209] (seq 252..255/296: powa|15..18).",
+    "nextOrderSource": "pgextwin/private-prep@1e463549701e7383b897917df7cb06de1bf41673 metadata/final-private-prep/slot-plan.json otherSlots[200, 206..209] (ordinals 246, 252..255 of 296 total slots).",
+    "selectedSlots": [
+      "pldebugger|19",
+      "powa|15",
+      "powa|16",
+      "powa|17",
+      "powa|18"
+    ],
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "post45SingleSlotPacks_732_to_786": 0,
+      "q3cStandard5_697": 0,
+      "sameLaneDuplicates": 0,
+      "skippedAlreadyCoveredByPr723": [
+        "plpgsql_check|15",
+        "plpgsql_check|16",
+        "plpgsql_check|17",
+        "plpgsql_check|18",
+        "plpgsql_check|19"
+      ],
+      "noticeOrdinary61_713_crossLaneOverlap": 1,
+      "crossLaneNote": "pldebugger|19 also appear in separate lane PR #713 (NOTICE-83 closure 61 ordinary slots pack); same-lane post-45 single-slot duplicates = 0. PR #713 / NOTICE lane is untouched."
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "1e463549701e7383b897917df7cb06de1bf41673",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251
+  },
+  "readinessSummary": {
+    "targetSlotCount": 5,
+    "readyCount": 0,
+    "holdCount": 5,
+    "workflowDispatchInputsTotal": 30,
+    "workflowDispatchInputsFixed": 10,
+    "workflowDispatchInputsNull": 20,
+    "dynamicReceiptFieldsNull": 40
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 201,
+      "ordinalIn296": 246,
+      "slot": "pldebugger|19",
+      "extension": "pldebugger",
+      "pgMajor": 19,
+      "pgVersion": "19.0",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@1e463549701e7383b897917df7cb06de1bf41673 metadata/final-private-prep/slot-plan.json otherSlots[200]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "EnterpriseDB/pldebugger",
+        "upstreamRef": "v1.11",
+        "upstreamCommit": "03e01d79e2e96972f543a3209f75ee5aca66957e",
+        "manifestPath": "extensions/pldebugger/extension.json",
+        "manifestSha256": "f16e1dcff8eba84a03e557e178112eabb072623b6cb242ab842013134398d5e0",
+        "extensionTreeSha256": "e6e42a09fa3ada6ecc92d83c6b6c14129e1df8a73f1289b6107fc2b79a39f4f5",
+        "effectiveRecipeSha256": "0e3025418c6e3524652b6043ab3f1806570df623d563ada6d8504c27fd4143d6",
+        "expectedSdkBytes": 68540492,
+        "expectedSdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "1e463549701e7383b897917df7cb06de1bf41673",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pldebugger|19",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[200].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pldebugger|19, powa|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PLDEBUGGER-POWA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PLDEBUGGER-POWA-5",
+        "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 207,
+      "ordinalIn296": 252,
+      "slot": "powa|15",
+      "extension": "powa",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@1e463549701e7383b897917df7cb06de1bf41673 metadata/final-private-prep/slot-plan.json otherSlots[206]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "powa-team/powa-archivist",
+        "upstreamRef": "REL_5_3_0",
+        "upstreamCommit": "1b30dc3a839eec10336f87f4251add7d80836f9b",
+        "manifestPath": "extensions/powa/extension.json",
+        "manifestSha256": "123f0ac7f5e571658eb0c553e04762b89ca5695cdeea888c4ced5e2eaec73e0c",
+        "extensionTreeSha256": "7fcebea7abbaabf829bae508b6fb7ec2cb99026d7e5dca4d740108be8f5211df",
+        "effectiveRecipeSha256": "6539ca8269e0a70981a41ba28e030efbecc4cedcf5e6a182a309e43693edd824",
+        "expectedSdkBytes": 376090444,
+        "expectedSdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "1e463549701e7383b897917df7cb06de1bf41673",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "powa|15",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[206].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pldebugger|19, powa|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PLDEBUGGER-POWA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PLDEBUGGER-POWA-5",
+        "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 208,
+      "ordinalIn296": 253,
+      "slot": "powa|16",
+      "extension": "powa",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@1e463549701e7383b897917df7cb06de1bf41673 metadata/final-private-prep/slot-plan.json otherSlots[207]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "powa-team/powa-archivist",
+        "upstreamRef": "REL_5_3_0",
+        "upstreamCommit": "1b30dc3a839eec10336f87f4251add7d80836f9b",
+        "manifestPath": "extensions/powa/extension.json",
+        "manifestSha256": "123f0ac7f5e571658eb0c553e04762b89ca5695cdeea888c4ced5e2eaec73e0c",
+        "extensionTreeSha256": "7fcebea7abbaabf829bae508b6fb7ec2cb99026d7e5dca4d740108be8f5211df",
+        "effectiveRecipeSha256": "9329b07eff57a26212dae73d5f85afec4978a22922aa6ca6362431b0473a74cb",
+        "expectedSdkBytes": 378074150,
+        "expectedSdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "1e463549701e7383b897917df7cb06de1bf41673",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "powa|16",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[207].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pldebugger|19, powa|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PLDEBUGGER-POWA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PLDEBUGGER-POWA-5",
+        "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 209,
+      "ordinalIn296": 254,
+      "slot": "powa|17",
+      "extension": "powa",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@1e463549701e7383b897917df7cb06de1bf41673 metadata/final-private-prep/slot-plan.json otherSlots[208]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "powa-team/powa-archivist",
+        "upstreamRef": "REL_5_3_0",
+        "upstreamCommit": "1b30dc3a839eec10336f87f4251add7d80836f9b",
+        "manifestPath": "extensions/powa/extension.json",
+        "manifestSha256": "123f0ac7f5e571658eb0c553e04762b89ca5695cdeea888c4ced5e2eaec73e0c",
+        "extensionTreeSha256": "7fcebea7abbaabf829bae508b6fb7ec2cb99026d7e5dca4d740108be8f5211df",
+        "effectiveRecipeSha256": "c967b09ca860d80607114a0b9ef204ab9578d787dcb4df291a855dae4234c7ff",
+        "expectedSdkBytes": 386261230,
+        "expectedSdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "1e463549701e7383b897917df7cb06de1bf41673",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "powa|17",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[208].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pldebugger|19, powa|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PLDEBUGGER-POWA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PLDEBUGGER-POWA-5",
+        "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    },
+    {
+      "otherSlotIndex": 210,
+      "ordinalIn296": 255,
+      "slot": "powa|18",
+      "extension": "powa",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@1e463549701e7383b897917df7cb06de1bf41673 metadata/final-private-prep/slot-plan.json otherSlots[209]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "powa-team/powa-archivist",
+        "upstreamRef": "REL_5_3_0",
+        "upstreamCommit": "1b30dc3a839eec10336f87f4251add7d80836f9b",
+        "manifestPath": "extensions/powa/extension.json",
+        "manifestSha256": "123f0ac7f5e571658eb0c553e04762b89ca5695cdeea888c4ced5e2eaec73e0c",
+        "extensionTreeSha256": "7fcebea7abbaabf829bae508b6fb7ec2cb99026d7e5dca4d740108be8f5211df",
+        "effectiveRecipeSha256": "871cbb286d1b2ea03f765f625c50faaa6e88dda77972e0563619390cfd292bdf",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "1e463549701e7383b897917df7cb06de1bf41673",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "powa|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[209].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pldebugger|19, powa|15..18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PLDEBUGGER-POWA",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PLDEBUGGER-POWA-5",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PLDEBUGGER-POWA-5-SLOTS-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PLDEBUGGER-POWA-5",
+        "UPSTREAM-1-PLDEBUGGER-POWA-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ]
+}
