@@ -8,7 +8,7 @@
 ## 前提の live 実測再確認
 - **live `pgextwin/private-prep` `candidate/final-296-v1` HEAD**: **`f84d8728a100ebd0836a56b957f2184d2e438bc6`**（PR `#722` 反映、`2026-12-25T17:44:23Z`；全296枠 `effective_recipe_sha256` 再計算済み）
 - **live Actions 実測（進捗前進を確認）**:
-  - `single-slot-final.yml` の `completed/success` Run は **計7件（優先アクション実判定 `7/45`）** に前進：Run 12–16（`51821159116`, `51821829707`, `51822115375`, `51822554584`, `51822819668`）に加え、`ddd12e63` 上で Run 17（`51824406802`, `2026-12-25T17:48:31Z`）と Run 18（`51824663732`, `2026-12-25T17:50:39Z`）も `completed/success` を実測確認。
+  - `single-slot-final.yml` の `completed/success` Run は **計7件（優先アクション実判定 `7/45`）** に前進：Run 12–16（`51821159116`, `51821829707`, `51822115375`, `51822554584`, `51822819668`）に加え、`f84d8728` 上で Run 17（`51824406802`, `2026-12-25T17:48:31Z`）と Run 18（`51824663732`, `2026-12-25T17:50:39Z`）も `completed/success` を実測確認。
   - 診断済み `296/296` 枠・失敗修正待ち `0` 枠・正式結合 `0/296` 枠・HTTP alternative witness `0/4` 枠。
 - **対象4版の特定根拠（一次資料完全一致）**:
   - PR `#589` `docs/final-witness-recovery-v1/http-original-and-replacement-lock.json` `historicalReceipts`（exact 4 slots: `http|15` [PR `#41`, art `17735064388`], `http|17` [PR `#40`, art `17735951275`], `http|18` [PR `#39`, art `17734113157`], `http|19` [PR `#42`, art `17737465801`] — すべて API 404）。
@@ -37,7 +37,7 @@
 
 ## 2. HTTP alternative witness 4版 — 直接dispatch入力一覧（PR `#592` 順）
 
-| # | seq | slot | PG | target runtime scope | 履歴 API 404 art (PR) | 履歴 approval 状態 | live `effective_recipe_sha256` (`ddd12e63`) | WF Fixed/null | 動的null | Ready |
+| # | seq | slot | PG | target runtime scope | 履歴 API 404 art (PR) | 履歴 approval 状態 | live `effective_recipe_sha256` (`f84d8728`) | WF Fixed/null | 動的null | Ready |
 | :-: | :-: | :--- | :--- | :--- | :--- | :--- | :--- | :-: | :-: | :-: |
 | 1 | 30 | `http|15` | PG 15.20 | `witness-final-http-pg15-20-bounded-v1` | `17735064388` (`#41`) | `pointer-only` (rehash待ち) | `4b810db7f54ad834…07974ed14` | `3/6` / `3/6` | `11` | **NO** |
 | 2 | 31 | `http|17` | PG 17.12 | `witness-final-http-pg17-12-bounded-v1` | `17735951275` (`#40`) | `pointer-only` (rehash待ち) | `615afc8c4a7c7b65…df1b41ca` | `3/6` / `3/6` | `11` | **NO** |
