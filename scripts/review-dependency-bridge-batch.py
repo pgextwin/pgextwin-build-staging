@@ -6,7 +6,7 @@ joins one shared actual provider per slot to all its consumers, and returns
 edge-level results. Historical observations are never final candidate bindings.
 No build, extraction, network, install, dispatch, signing, or release.
 """
-import argparse, hashlib, io, json, pathlib, platform, re, stat, types, zipfile, os
+import argparse, hashlib, io, json, pathlib, platform, re, stat, types, zipfile, os, time
 PIN = {
   "provider-sdk-lock.json": [
     130166,
@@ -332,6 +332,132 @@ def connected_inventory(bridge_contract,build_module,build_contract):
     need(sum(len(row["depends_on_provider_slots"]) for row in rows.values())==4,"EXACT_EXISTING_PRODUCER_DEPENDENCIES")
     return rows,build_inventory
 
+def strict_runtime_frame_numbers(fr,row,plan):
+    sd=fr["sdk"];wanted=row["sdk_expected"];host=fr["host"];win=plan["sourceExtras"]["winflex"]
+    need(int_eq(sd["bytes"],wanted["bytes"]) and int_eq(sd["entry_count"],wanted["entryCount"]) and
+         int_eq(host["winflex_archive_bytes"],win["bytes"]) and int_eq(host["winflex_exe_bytes"],win["exeBytes"]),
+         "STRICT_EXISTING_RUNTIME_FRAME_SDK_TOOLCHAIN_FIELDS")
+    if row["selected_SDK_edge"]:
+        need(int_eq(sd["selected_member_count"],wanted["selectedPgfrMemberCount"]),
+             "STRICT_EXISTING_RUNTIME_FRAME_SELECTED_SDK_COUNT")
+    pre=fr["live_preflight_record"]
+    need(all(int_eq(pre[k],0) for k in ("active_or_queued_runs","branch_prior_runs","secrets","variables","environments")) and
+         int_eq(pre["attempt"],1),"STRICT_EXISTING_RUNTIME_PREFLIGHT_COUNTS")
+    names=fr["workflow"]["verified_dispatch_input_names"]
+    need(type(names) is list and all(type(v) is str for v in names) and len(names)==len(set(names)),
+         "STRICT_EXISTING_WORKFLOW_INPUT_NAME_SET")
+
+def runtime_locator(record):
+    """Use the existing independent actual private Run observation (#622 shape)
+    to construct the #598 bounded ZIP locator without copying a second identity.
+    """
+    need(record["schema"]=="pgextwin.private-single-slot-run-observation/v1" and
+         record["status"]=="completed" and record["conclusion"]=="success" and
+         positive_int(record["artifactBytes"]) and is_sha(record["artifactSha256"]),
+         "ACTUAL_RUNTIME_SUCCESS_RUN_ARTIFACT_REQUIRED")
+    run_id(record["artifactId"])
+    result={"run":record["run"],"head":record["head"],"attempt":record["attempt"],
+            "outerBytes":record["artifactBytes"],"outerSha256":record["artifactSha256"]}
+    for k in ("outerBytes","outerSha256"):
+        if k in record:
+            need(type(record[k]) is type(result[k]) and record[k]==result[k],"CONTRADICTORY_RUNTIME_ARTIFACT_IDENTITY")
+    if record.get("expectedReadbackSha256") is not None:
+        need(is_sha(record["expectedReadbackSha256"]),"STRICT_EXPECTED_RUNTIME_READBACK_SHA")
+        result["expectedReadbackSha256"]=record["expectedReadbackSha256"]
+    strict_identity(result)
+    return result
+
+def runtime_frame_review(build_module,build_contract,slot,v,frame_raw,approval_raw,d,pmap,own_sha,record):
+    """Replay the existing #592 *runtime* preparation against the observed
+    guard clock, and compare the same actual bound input receipts used by
+    #622. No new runtime suite, host proof or approval is invented here.
+    """
+    prep,_,_,plan,_,_,_=build_contract
+    row=next(r for r in plan["actions"] if r["slot_key"]==slot)
+    mode="BOUNDED_RUNTIME_WITNESS" if row["kind"]=="BUILD_COMPARE" else "BRIDGE_WITNESS"
+    fr=parse(frame_raw);ap=parse(approval_raw);fsha=sha(frame_raw);ash=sha(approval_raw)
+    need(type(fr.get("host")) is dict and type(fr.get("sdk")) is dict and
+         type(fr.get("live_preflight_record")) is dict,"EXISTING_RUNTIME_HOST_SDK_PREFLIGHT_FRAME_REQUIRED")
+    strict_runtime_frame_numbers(fr,row,plan)
+    wf=fr["workflow"]
+    need(record["repository"]==wf["repository"] and int_eq(record["repositoryId"],wf["repository_id"]) and
+         record["repositoryVisibility"]=="private" and record["workflowPath"]==wf["path"] and
+         record["head"]==wf["head"] and record["ref"]==wf["ref"] and record["event"]=="workflow_dispatch" and
+         run_id(record["run"])==d["run"] and int_eq(record["attempt"],1),
+         "INDEPENDENT_ACTUAL_RUNTIME_RUN_REF_HEAD_REPO_ATTEMPT")
+    p=d["stage"]["preflight"]
+    # Existing live guest guard observation; don't replace it with approval
+    # time, current wall clock, or a synthesized fresh capsule.
+    guard=p.get("guardObservedEpoch")
+    start=record["runStartedEpoch"]
+    now=int(time.time())
+    need(positive_int(start) and start<=now+60 and positive_int(guard) and start-60<=guard<=now+60,
+         "OBSERVED_RUNTIME_GUARD_CLOCK_REQUIRED")
+    prior=prep.time
+    try:
+        prep.time=types.SimpleNamespace(time=lambda:guard)
+        proposal=prep.validate_future(plan,row,mode,fr,fsha,ap,ash)
+    except (ValueError,KeyError,TypeError,AttributeError):
+        raise Hold("EXISTING_592_RUNTIME_FRAME_OR_APPROVAL_INVALID") from None
+    finally:
+        prep.time=prior
+    need(p.get("sdkPreflight")==proposal["input_values"]["sdk_preflight"],"ACTUAL_RUNTIME_APPROVAL_CAPSULE")
+    # Additional actual stage echoes, if emitted, must not contradict the
+    # approval-bound frame. They are not a newly mandatory receipt schema.
+    stage=d["stage"]
+    expected={
+        "candidateInputManifestSha256":fsha,"candidateSourceHead":fr["candidate_source_head"],
+        "effectiveRecipeSha256":fr["effective_recipe_sha256"],"extensionUpstreamCommit":fr["extension_upstream_commit"],
+        "sourceReceiptSha256":fr["actual_source_archive_or_checkout_receipt_sha256"],
+        "toolchainReceiptSha256":fr["actual_toolchain_receipt_sha256"],
+        "noticeInputRosterSha256":fr["actual_notice_input_roster_sha256"],
+        "sdkIntakeReceiptSha256":fr["sdk"]["actual_intake_receipt_sha256"],
+        "reviewedWorkflowRawSha256":fr["workflow"]["reviewed_workflow_raw_sha256"],
+        "transportReceiptSha256":fr["host"]["private_transport_receipt_sha256"],
+        "isolationPreflightSha256":fr["host"]["approved_isolation_preflight_sha256"],
+        "winflexHostIntakeReceiptSha256":fr["host"]["winflex_host_intake_receipt_sha256"],
+    }
+    need(all(stage[k]==want for k,want in expected.items() if k in stage),"RUNTIME_STAGE_FRAME_POINTER_MISMATCH")
+    wf=fr["workflow"];host=fr["host"]
+    refs={"reviewed_workflow":wf["reviewed_workflow_raw_sha256"],
+          "source":fr["actual_source_archive_or_checkout_receipt_sha256"],
+          "toolchain":fr["actual_toolchain_receipt_sha256"],
+          "transport":host["private_transport_receipt_sha256"],
+          "isolation":host["approved_isolation_preflight_sha256"],
+          "winflex":host["winflex_host_intake_receipt_sha256"]}
+    paths=v["receiptFiles"]
+    need(type(paths) is dict and set(paths)==set(refs),"EXISTING_RUNTIME_BOUND_RECEIPTS_REQUIRED")
+    raws={k:read(path,MAX_JSON) for k,path in paths.items()}
+    need(all(sha(raws[k])==want for k,want in refs.items()),"ACTUAL_RUNTIME_BOUND_RECEIPT_BYTES")
+    raw_workflow=raws["reviewed_workflow"]
+    need(hashlib.sha1(b"blob "+str(len(raw_workflow)).encode()+b"\0"+raw_workflow).hexdigest()==wf["reviewed_workflow_git_blob"],
+         "ACTUAL_RUNTIME_REVIEWED_WORKFLOW_BYTES")
+    # Exactly the corrected #622 static-port boundary; this is not an actual
+    # PGPORT bind requirement or an independently added runtime gate.
+    try:build_module.reject_static_pgport_isolation(raws["isolation"])
+    except build_module.Hold as exc:
+        if str(exc)=="STATIC_PGPORT_REPORT_IS_NOT_ACTUAL_ISOLATION_RECEIPT":
+            raise Hold("STATIC_PGPORT_REPORT_IS_NOT_ACTUAL_ISOLATION_RECEIPT") from None
+        raise
+
+    own=fr["actual_final_package"]
+    need(own["actual_inner_sha256"]==own_sha,"RUNTIME_OWN_PRODUCER_PACKAGE_IDENTITY")
+    if slot.startswith("pgfr_record|"):
+        reviewed=pmap[slot]
+        need((own["actual_inner_sha256"],own["actual_install_roster_sha256"],
+              own["actual_producer_readback_sha256"],own["true_producer_approval_rehash"])==
+             (reviewed["inner"],reviewed["roster"],reviewed["producerReadback"],reviewed["producerApproval"]),
+             "RUNTIME_RECORD_OWN_PRODUCER_TUPLE_MISMATCH")
+    else:
+        # Ordinary producer output for the eight witness rows is independently
+        # reviewed by the standard existing route, not a #622 BUILD_COMPARE
+        # row. Join the actual preserved raw identities, not a fake #622 result.
+        pr=read(v["ownProducerReadback"],MAX_JSON);ar=read(v["ownProducerApproval"],MAX_JSON)
+        need(sha(pr)==own["actual_producer_readback_sha256"] and
+             sha(ar)==own["true_producer_approval_rehash"]==v["ownGenuineProducerApprovalSha256"],
+             "RUNTIME_OWN_PRODUCER_ORIGINAL_APPROVAL_OR_READBACK_MISMATCH")
+    return {"frameSha256":fsha,"approvalSha256":ash}
+
 def connected_reviewer(bridge_contract,build_module,build_contract,inputs):
     rows,_=connected_inventory(bridge_contract,build_module,build_contract)
     cache={}
@@ -385,6 +511,8 @@ def connected_reviewer(bridge_contract,build_module,build_contract,inputs):
             return result
         finally:
             active.remove(key)
+    review.runtime=lambda slot,v,frame_raw,approval_raw,d,pmap,own_sha,record: runtime_frame_review(
+        build_module,build_contract,slot,v,frame_raw,approval_raw,d,pmap,own_sha,record)
     return review
 
 def load_connected_reviewer(c,directory,inputs):
@@ -437,7 +565,10 @@ def final_review(c,inputs,producer_reviewer=None):
                    "sdkReceiptStatus":ss[major]["status"]};continue
         try:
             v=inputs["consumers"][k]
-            need(set(v)=={"readback","identity","frame","approval","package","genuineApprovalSha256"},"FINAL_CONSUMER_INPUT_FIELDS")
+            actual_fields={"readback","identity","frame","approval","package","genuineApprovalSha256","receiptFiles"}
+            if not k.startswith("pgfr_record|"):
+                actual_fields|={"ownProducerReadback","ownProducerApproval","ownGenuineProducerApprovalSha256"}
+            need(set(v)==actual_fields,"FINAL_CONSUMER_INPUT_FIELDS")
             frame_raw=read(v["frame"],MAX_JSON);fr=parse(frame_raw)
             need(fr["slot_key"]==k,"WRONG_CONSUMER_FRAME")
             apr=read(v["approval"],MAX_JSON)
@@ -454,10 +585,12 @@ def final_review(c,inputs,producer_reviewer=None):
             need(own_sha==fr["actual_final_package"]["actual_inner_sha256"],"OWN_PACKAGE_FRAME_MISMATCH")
             if k.startswith("pgfr_record|"):
                 need(own_sha==pmap[k]["inner"],"RECORD_OWN_AND_SHARED_PROVIDER_PACKAGE_DIFFER")
-            identity_raw=read(v["identity"],MAX_JSON);identity=parse(identity_raw);strict_identity(identity)
+            identity_raw=read(v["identity"],MAX_JSON);record=parse(identity_raw);identity=runtime_locator(record)
             raw_readback,readback_sha=comp.read_receipt(pathlib.Path(v["readback"]),identity)
             strict_runtime_receipt(raw_readback,identity,k)
             strict_runtime_approval(parse(apr),fr,raw_readback)
+            need(callable(getattr(producer_reviewer,"runtime",None)),"CORRECTED_RUNTIME_REVIEW_NOT_CONNECTED")
+            runtime_binding=producer_reviewer.runtime(k,v,frame_raw,apr,raw_readback,pmap,own_sha,record)
             # #598 owns actual runtime before/after, same-PG payload, source frame,
             # original runtime approval, SDK, owned-module and cleanup comparison.
             result=comp.review_final(bridge,pcmp,pathlib.Path(v["package"]),
@@ -472,6 +605,8 @@ def final_review(c,inputs,producer_reviewer=None):
                  "RUNTIME_INPUT_CHANGED_DURING_REVIEW")
             observed={x["provider_slot_key"]:x["actualInnerSha256"] for x in result["providerComparison"]}
             need(observed=={x:pmap[x]["inner"] for x in req},"SHARED_PROVIDER_CHANGED_DURING_REVIEW")
+            need(runtime_binding=={"frameSha256":sha(frame_raw),"approvalSha256":result["runtimeApprovalFileRehash"]},
+                 "CONNECTED_RUNTIME_FRAME_CHANGED")
             rs[k]=result
         except ERRORS as e:rs[k]={"status":"HOLD_FINAL_CONSUMER","reason":err(e)}
     edges=inventory_rows(g)
