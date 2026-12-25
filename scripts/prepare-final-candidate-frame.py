@@ -3,16 +3,34 @@
 A future private candidate, genuine owner record and live-readback worksheet are
 required before emitting proposed workflow inputs. Never generates approvals.
 """
-import argparse, hashlib, json, pathlib, re, sys, time
+import argparse, hashlib, json, math, pathlib, re, sys, time
 
 SHA=re.compile(r"[0-9a-f]{64}\Z"); COMMIT=re.compile(r"[0-9a-f]{40}\Z")
 def need(ok, reason):
     if not ok: raise ValueError(reason)
 def hex64(x):return isinstance(x,str) and SHA.fullmatch(x) is not None
 def hex40(x):return isinstance(x,str) and COMMIT.fullmatch(x) is not None
+def exact_int(actual, expected):
+    return type(actual) is int and type(expected) is int and actual==expected
+def strict_private_json(raw):
+    def pairs(values):
+        obj={}
+        for key,value in values:
+            need(key not in obj,"duplicate private JSON key")
+            obj[key]=value
+        return obj
+    def reject_constant(_):
+        raise ValueError("nonfinite private JSON number")
+    def finite_float(value):
+        x=float(value)
+        need(math.isfinite(x),"nonfinite private JSON number")
+        return x
+    result=json.loads(raw,object_pairs_hook=pairs,parse_constant=reject_constant,parse_float=finite_float)
+    need(type(result) is dict,"private JSON object required")
+    return result
 def read_private_json(p):
     need(p.is_file() and not p.is_symlink() and p.stat().st_size<=16*1024*1024,"private JSON unavailable")
-    b=p.read_bytes();return json.loads(b),hashlib.sha256(b).hexdigest()
+    b=p.read_bytes();return strict_private_json(b),hashlib.sha256(b).hexdigest()
 def validate_plan(p):
     need(p["schema"]=="pgextwin.final-candidate-dispatch-preparation/v1","plan schema")
     rows=p["actions"]; slots=[x["slot_key"] for x in rows]
@@ -51,12 +69,13 @@ def validate_future(p,row,mode,m,msha,approval,approval_sha):
          m["extension_upstream_commit"]==row["candidate_source"]["upstreamCommit"],"actual final private source/recipe")
     sdk=m["sdk"]
     e=row["sdk_expected"]
-    need(sdk["sha256"]==e["sha256"] and sdk["bytes"]==e["bytes"] and sdk["entry_count"]==e["entryCount"]
+    need(sdk["sha256"]==e["sha256"] and exact_int(sdk["bytes"],e["bytes"]) and
+         exact_int(sdk["entry_count"],e["entryCount"])
          and hex64(sdk["actual_intake_receipt_sha256"]) and sdk["source"]=="AUTHORIZED_PRIVATE_LOCAL_ORIGINAL",
          "actual same-major whole SDK verification")
     if row["selected_SDK_edge"]:
         need(sdk["selected_member_roster_sha256"]==e["selectedPgfrMemberRosterSha256"] and
-             sdk["selected_member_count"]==e["selectedPgfrMemberCount"],"selected SDK actual member roster")
+             exact_int(sdk["selected_member_count"],e["selectedPgfrMemberCount"]),"selected SDK actual member roster")
     need(hex64(m["actual_source_archive_or_checkout_receipt_sha256"]) and
          hex64(m["actual_toolchain_receipt_sha256"]) and hex64(m["actual_notice_input_roster_sha256"]),
          "actual source/toolchain/notice inputs")
@@ -65,8 +84,8 @@ def validate_future(p,row,mode,m,msha,approval,approval_sha):
          hex64(host["approved_isolation_preflight_sha256"]) and host["host_local_winflex_positive"] is True and
          hex64(host["winflex_host_intake_receipt_sha256"]),"WinFlex/Windows trust/transport still HOLD")
     win=p["sourceExtras"]["winflex"]
-    need(host["winflex_archive_sha256"]==win["sha256"] and host["winflex_archive_bytes"]==win["bytes"] and
-         host["winflex_exe_sha256"]==win["exeSha256"] and host["winflex_exe_bytes"]==win["exeBytes"],"actual host WinFlex identity")
+    need(host["winflex_archive_sha256"]==win["sha256"] and exact_int(host["winflex_archive_bytes"],win["bytes"]) and
+         host["winflex_exe_sha256"]==win["exeSha256"] and exact_int(host["winflex_exe_bytes"],win["exeBytes"]),"actual host WinFlex identity")
     if row["extension"]=="pg_tle":
         need(host["pg_tle_local_intake_wired"] is True,"pg_tle local intake not wired")
     if row["extension"]=="pg_hint_plan":
@@ -82,9 +101,13 @@ def validate_future(p,row,mode,m,msha,approval,approval_sha):
          wf["repository_id"]>0 and wf["repository_id"]!=1504524330 and
          isinstance(wf["repository"],str) and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",wf["repository"]) is not None,
          "approved private diagnostic execution repository required")
+    names=wf["verified_dispatch_input_names"]
+    need(type(names) is list and all(type(name) is str for name in names) and
+         len(names)==len(set(names)) and set(names)==set(p["workflowContract"]["requiredInputs"]),
+         "exact unique reviewed workflow input names")
     need(wf["path"]==p["workflowContract"]["workflowPath"] and wf["ref"]=="refs/heads/rehearsal/"+scope and
          hex40(wf["head"]) and hex40(wf["reviewed_workflow_git_blob"]) and
-         hex64(wf["reviewed_workflow_raw_sha256"]) and set(wf["verified_dispatch_input_names"])==set(p["workflowContract"]["requiredInputs"]) and
+         hex64(wf["reviewed_workflow_raw_sha256"]) and
          wf["one_slot_no_matrix"] is True and wf["guards_independently_reviewed"] is True and
          wf["private_output_only"] is True and wf["no_formal_finalize_sign_release"] is True,
          "future workflow unavailable or wrong ref/head/contract")
@@ -102,17 +125,17 @@ def validate_future(p,row,mode,m,msha,approval,approval_sha):
              out["privately_preserved"] is True,"final package producer/approval before runtime")
     pre=m["live_preflight_record"]
     need(pre["branch_head"]==wf["head"] and pre["branch_ref"]==wf["ref"] and
-         pre["active_or_queued_runs"]==0 and pre["branch_prior_runs"]==0 and
-         pre["secrets"]==pre["variables"]==pre["environments"]==0 and pre["draft_not_merged"] is True and
-         pre["attempt"]==1 and pre["guard_expected"] is True,"live preflight not confirmed")
+         all(exact_int(pre[k],0) for k in ("active_or_queued_runs","branch_prior_runs","secrets","variables","environments"))
+         and pre["draft_not_merged"] is True and exact_int(pre["attempt"],1) and
+         pre["guard_expected"] is True,"live preflight not confirmed")
     now=int(time.time());epoch=approval["recorded_epoch"]
     need(type(epoch) is int and -60<=now-epoch<=900 and
          type(pre["observed_epoch"]) is int and -60<=now-pre["observed_epoch"]<=900,"stale preflight/approval")
     need(approval["schema"]=="pgextwin.final-candidate-private-approval/v1" and
          approval["scope"]==scope and approval["slot_key"]==row["slot_key"] and approval["mode"]==mode and
          approval["workflow_head"]==wf["head"] and approval["workflow_ref"]==wf["ref"] and
-         approval["repository_id"]==wf["repository_id"] and approval["candidate_input_manifest_sha256"]==msha and
-         approval["approved"] is True and approval["attempt"]==1 and
+         exact_int(approval["repository_id"],wf["repository_id"]) and approval["candidate_input_manifest_sha256"]==msha and
+         approval["approved"] is True and exact_int(approval["attempt"],1) and
          approval["local_private_inputs_only"] is True and approval["private_diagnostic_output_only"] is True and
          approval["no_external_get_or_public_output"] is True and approval["no_formal_actions"] is True,
          "genuine fresh private owner approval absent/mismatched")
