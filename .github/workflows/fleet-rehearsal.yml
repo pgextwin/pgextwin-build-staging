@@ -53,7 +53,7 @@ jobs:
           if($env:PV_ALLOW_EDB -cne 'true' -or $env:PV_ALLOW_PRIOR -cne 'true' -or $x.Count -ne 6){throw 'DENIED two approved reads required'}
           if($x[0] -cne 'v1' -or $x[1] -cne $env:PV_SCOPE -or $x[2] -cne $env:GITHUB_SHA -or $x[3] -cnotmatch '^[1-9][0-9]{9}$' -or $x[4] -cnotmatch '^[0-9a-f]{64}$' -or $x[5] -cne 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'){throw 'DENIED receipt binding'}
           $age=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-[long]$x[3]
-          if($x[4] -ceq "2bf7d25efd18c59e15a565e7dfa3d8ebb59ae494d40e532f1e71dd1983f4986d" -or $x[4] -ceq "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"){throw "DENIED approval record is not the prior artifact or SDK digest"}
+          if($x[4] -ceq "3707a67be4213638b94e2fc44381b36ef8fcb7ee4a0fdb61fe9ca710234dd14e" -or $x[4] -ceq "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"){throw "DENIED approval record is not the prior artifact or SDK digest"}
           if($age -lt -60 -or $age -gt 900){throw 'DENIED stale receipt'}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
