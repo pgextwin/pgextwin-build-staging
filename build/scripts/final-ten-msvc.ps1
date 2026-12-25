@@ -84,16 +84,38 @@ function Invoke-FinalTenCompile {
         [string[]]$Flags,[string[]]$Includes,
         [switch]$UseExplicitImportLibrary
     )
-    [void](Initialize-MsvcEnvironment -RequiredTools @('cl.exe','link.exe','dumpbin.exe'))
+    $vs=Initialize-MsvcEnvironment -RequiredTools @('cl.exe','link.exe','dumpbin.exe')
     # Explicit compile flags; ambient CL/LINK additions are not equivalent to
     # the accepted test recipe and must be resolved deliberately.
     foreach ($n in @('CL','_CL_','LINK','_LINK_')) {
         if (-not [string]::IsNullOrEmpty([Environment]::GetEnvironmentVariable($n))) { throw 'Unexpected ambient compiler/linker flags' }
     }
-    $cl = (Get-Command cl.exe -CommandType Application -ErrorAction Stop).Source
-    $link = (Get-Command link.exe -CommandType Application -ErrorAction Stop).Source
-    $dump = (Get-Command dumpbin.exe -CommandType Application -ErrorAction Stop).Source
-    if (($cl -notmatch '(?i)[\\/]Hostx64[\\/]x64[\\/]cl\.exe$') -or
+    # Resolve all roles from the same imported developer environment, not
+    # independently from PATH. This is the installed-tool route used by the
+    # successful #551/#567 preflight/rebuild; do not select another toolset
+    # while retaining this developer environment's INCLUDE/LIB.
+    $vsRoot=[string]$vs.Root
+    $vcRoot=[string]$env:VCToolsInstallDir
+    $vcVersion=([string]$env:VCToolsVersion -replace '[\\/]+$','')
+    if (-not [IO.Path]::IsPathFullyQualified($vsRoot) -or
+        -not [IO.Path]::IsPathFullyQualified($vcRoot) -or
+        $vcVersion -cnotmatch '^[0-9]+(\.[0-9]+){1,3}$') { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
+    $vc=([IO.Path]::GetFullPath($vcRoot) -replace '[\\/]+$','')
+    $prefix=([IO.Path]::GetFullPath((Join-Path $vsRoot 'VC\Tools\MSVC')) -replace '[\\/]+$','')+[IO.Path]::DirectorySeparatorChar
+    if (!$vc.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or
+        $vc.Substring($prefix.Length) -cne $vcVersion) { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
+    foreach ($n in @('VSCMD_ARG_TGT_ARCH','VSCMD_ARG_HOST_ARCH')) {
+        $arch=[Environment]::GetEnvironmentVariable($n)
+        if (-not [string]::IsNullOrWhiteSpace($arch) -and $arch -notin @('x64','amd64')) { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
+    }
+    $bin=Join-Path $vc 'bin\Hostx64\x64'
+    $cl=[IO.Path]::GetFullPath((Join-Path $bin 'cl.exe'))
+    $link=[IO.Path]::GetFullPath((Join-Path $bin 'link.exe'))
+    $dump=[IO.Path]::GetFullPath((Join-Path $bin 'dumpbin.exe'))
+    if (!(Test-Path -LiteralPath $cl -PathType Leaf) -or
+        !(Test-Path -LiteralPath $link -PathType Leaf) -or
+        !(Test-Path -LiteralPath $dump -PathType Leaf) -or
+        ($cl -notmatch '(?i)[\\/]Hostx64[\\/]x64[\\/]cl\.exe$') -or
         ((Split-Path -Parent $cl) -ine (Split-Path -Parent $link)) -or
         ((Split-Path -Parent $cl) -ine (Split-Path -Parent $dump))) { throw 'MSVC same-toolset x64 compiler/linker discovery mismatch' }
     $before=[ordered]@{cl=(Get-FinalTenFact $cl);link=(Get-FinalTenFact $link);dumpbin=(Get-FinalTenFact $dump)}
