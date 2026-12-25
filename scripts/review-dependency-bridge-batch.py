@@ -113,6 +113,101 @@ def err(e):
     # Never return raw receipt contents, local absolute paths or exception messages.
     return str(e) if isinstance(e,Hold) else type(e).__name__
 ERRORS=(ValueError,TypeError,KeyError,AttributeError,StopIteration,OSError,RuntimeError,zipfile.BadZipFile)
+def int_eq(value, expected):
+    return type(value) is int and type(expected) is int and value==expected
+def positive_int(value):
+    return type(value) is int and value>0
+def nonnegative_int(value):
+    return type(value) is int and value>=0
+def is_sha(value):
+    return type(value) is str and SHA.fullmatch(value) is not None
+def is_head(value):
+    return type(value) is str and re.fullmatch(r"[a-f0-9]{40}",value) is not None
+def run_id(value):
+    # The independent GitHub locator uses an integer; the bounded JSON readback
+    # records the canonical decimal string. Accept only these two exact forms.
+    if positive_int(value):return str(value)
+    if type(value) is str and re.fullmatch(r"[1-9][0-9]*",value):return value
+    raise Hold("RUN_ID_REPRESENTATION")
+def strict_identity(identity):
+    need(type(identity) is dict and positive_int(identity["outerBytes"]) and is_sha(identity["outerSha256"]) and
+         is_head(identity["head"]) and int_eq(identity["attempt"],1),"STRICT_RUN_OUTER_IDENTITY")
+    run_id(identity["run"])
+def strict_member(member):
+    need(type(member) is dict and nonnegative_int(member["bytes"]) and is_sha(member["sha256"]),
+         "STRICT_RUNTIME_MEMBER_DESCRIPTOR")
+def strict_map(value):
+    need(type(value) is dict,"STRICT_RUNTIME_MEMBER_MAP")
+    for item in value.values():strict_member(item)
+def strict_runtime_receipt(d,identity,slot):
+    # #598's comparison functions use Python value equality. Enforce the
+    # existing wire types before their arithmetic/equality so True/1.0/"1"
+    # cannot become genuine count/attempt/bytes or worker observations.
+    strict_identity(identity)
+    need(type(d["run"]) is str and run_id(d["run"])==run_id(identity["run"]) and
+         int_eq(d["attempt"],1) and d["commit"]==identity["head"] and int_eq(d["formalBindingCount"],0),
+         "STRICT_RUNTIME_RUN_ATTEMPT_FORMAL")
+    s=d["stage"];r=d["result"];p=s["preflight"]
+    need(positive_int(s["sdkEntryCount"]) and is_sha(s["sdkSha256"]) and positive_int(p["issuedEpoch"]) and
+         is_sha(p["approvalRecordSha256"]),"STRICT_RUNTIME_SDK_AND_APPROVAL_EPOCH")
+    for value in (s["installedMembers"],r["installedBefore"],r["installedAfter"]):strict_map(value)
+    if slot.startswith("pgfr_"):
+        for value in (s["localSdkDependency"],r["sdkDependencyBefore"],r["sdkDependencyAfter"]):strict_map(value)
+    else:
+        strict_member(s["derivedLibpqZipMember"])
+        z=r["runnerResult"]
+        need(int_eq(z["executed"],1) and int_eq(z["passed"],1) and int_eq(z["exitStatus"],0),
+             "STRICT_TIMESERIES_REGRESS_COUNTS")
+    for name in ("moduleBefore","moduleAfter"):
+        v=r.get(name)
+        if slot.startswith("pgfr_") or v is not None:
+            need(type(v) is dict and positive_int(v["pid"]) and positive_int(v["processCreatedUtcTicks"]) and
+                 positive_int(r["backendPid"]),"STRICT_OWNED_MODULE_PID_AND_CREATION")
+def strict_runtime_approval(a,fr,d):
+    p=d["stage"]["preflight"]
+    need(int_eq(a["attempt"],1) and positive_int(a["recorded_epoch"]) and
+         int_eq(a["recorded_epoch"],p["issuedEpoch"]) and positive_int(a["repository_id"]) and
+         int_eq(a["repository_id"],fr["workflow"]["repository_id"]),"STRICT_RUNTIME_APPROVAL_NUMERIC_FIELDS")
+def strict_sdk_receipt(d,spec,sdk):
+    a=d["actual"]
+    # Same exact existing #598 static-intake output fields, not a new gate.
+    need(d["schema"]=="pgextwin.static-local-original-receipt/v1" and d["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and
+         d["platformObserved"]=="Windows" and d["key"]==spec["key"] and int_eq(d["formalBindingCount"],0) and
+         d["executedOriginal"] is False and d["actualRuntimeBound"] is False and
+         type(a["archive"]) is dict and set(a["archive"])=={"bytes","sha256"} and
+         int_eq(a["archive"]["bytes"],spec["bytes"]) and a["archive"]["sha256"]==spec["sha256"] and
+         int_eq(a["entryCount"],spec["entryCount"]) and int_eq(a["selectedMemberCount"],spec["selectedMemberCount"]) and
+         a["selectedMemberRosterSha256"]==sdk["member_roster_sha256"],"EXISTING_ACTUAL_598_SDK_RECEIPT_REQUIRED")
+    actual=a["coreMembers"];expected={x["path"]:[x["bytes"],x["sha256"]] for x in (spec["postgresMember"],spec["importMember"])}
+    need(type(actual) is dict and set(actual)==set(expected),"STRICT_SDK_CORE_MEMBER_SET")
+    for k,want in expected.items():
+        got=actual[k]
+        need(type(got) is list and len(got)==2 and int_eq(got[0],want[0]) and got[1]==want[1],"STRICT_SDK_CORE_MEMBER_DESCRIPTOR")
+def strict_producer_record(rr,d,approval,key,raw_sha,raw_size,roster,pr_sha,ar_sha,genuine_sha):
+    # #618 already reviewed the original build-only evidence. Its reported summary
+    # must agree with the original's actual build-only/cleanup/approval fields.
+    need(rr["status"]=="BUILD_RECEIPT_AND_COMPARISON_REVIEWABLE_NOT_FORMAL" and rr["scopeOnly"]=="BUILD_COMPARE" and
+         rr["slot_key"]==key and int_eq(rr["formalBindingCount"],0) and rr["runtimeCertified"] is False and
+         int_eq(rr["candidateArchiveBytes"],raw_size),"EXISTING_618_PROVIDER_REVIEW_REQUIRED")
+    r=d["result"];s=d["stage"];p=s["preflight"]
+    need(d["schema"]=="pgextwin.final-private-build-readback/v1" and d["slot"]==key and d["mode"]=="BUILD_COMPARE" and
+         type(d["run"]) is str and type(rr["run"]) is str and run_id(d["run"])==run_id(rr["run"]) and
+         is_head(rr["head"]) and d["commit"]==rr["head"] and
+         int_eq(d["attempt"],1) and int_eq(d["formalBindingCount"],0) and
+         r["status"]=="BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY" and int_eq(r["buildExit"],0) and r["runtimeExecuted"] is False and
+         r["normalServerStopOrNotStarted"] is True and r["cleanupSafe"] is True and
+         all(d[k] is True for k in ("workspaceRemoved","taskRemoved","egressRulesRemoved")),
+         "STRICT_ORIGINAL_BUILD_ONLY_SCOPE_CLEANUP")
+    need(s["packageSha256"]==rr["candidateArchiveSha256"]==raw_sha and int_eq(s["packageBytes"],raw_size) and
+         s["installedMemberRosterSha256"]==rr["comparison"]["candidateInstallRosterSha256"]==roster and
+         rr["readbackSha256"]==pr_sha,"ACTUAL_PROVIDER_OUTPUT_AND_ORIGINAL_APPROVAL_JOIN")
+    need(approval["schema"]=="pgextwin.final-candidate-private-approval/v1" and approval["slot_key"]==key and
+         approval["mode"]=="BUILD_COMPARE" and approval["scope"]==d["scope"] and approval["workflow_head"]==d["commit"] and
+         approval["workflow_ref"]==d["ref"] and int_eq(approval["attempt"],1) and positive_int(approval["recorded_epoch"]) and
+         int_eq(approval["recorded_epoch"],p["issuedEpoch"]) and approval["approved"] is True and approval["no_formal_actions"] is True and
+         p["approvalRecordSha256"]==rr["approvalFileSha256"]==ar_sha==genuine_sha,
+         "STRICT_ACTUAL_PRODUCER_APPROVAL")
+
 def inventory_rows(g):
     return [{"edge":k,"consumer":v[0],"provider":v[1] if v[2]=="central" else "sdk:"+v[1],
              "kind":v[2],"status":"HOLD_ACTUAL_FINAL_INPUTS_NOT_SUPPLIED","formalBindingCount":0}
@@ -149,7 +244,9 @@ def historical_review(c,inputs):
         if key not in inputs["consumers"]:
             rstatus[key]={"status":"MISSING_HISTORICAL_CONSUMER_RECEIPT"};continue
         try:
+            strict_identity(hist[key])
             d,digest=comp.read_receipt(pathlib.Path(inputs["consumers"][key]),hist[key])
+            strict_runtime_receipt(d,hist[key],key)
             # Verify with the actual measured provider maps wherever present; a locked
             # historical map may describe the remaining receipt, never close that edge.
             maps={p:pmap.get(p,bridge["actualRetainedProviderInstallMembers"][p]) for p in cs["central_provider_keys"]}
@@ -200,31 +297,18 @@ def reviewed_provider(c,key,values):
     raw=read(values["package"],MAX_PACKAGE)
     pr=read(values["producerReadback"],MAX_JSON); ar=read(values["producerApproval"],MAX_JSON)
     rr=parse(read(values["producerReview"],MAX_JSON))
-    need(rr["status"]=="BUILD_RECEIPT_AND_COMPARISON_REVIEWABLE_NOT_FORMAL" and rr["scopeOnly"]=="BUILD_COMPARE" and
-         rr["slot_key"]==key and rr["formalBindingCount"]==0 and rr["runtimeCertified"] is False,
-         "EXISTING_618_PROVIDER_REVIEW_REQUIRED")
     p=providers[key]
     result=pcmp.compare_final(raw,p,bridge["actualRetainedProviderInstallMembers"][key])
-    d=parse(pr)
-    need(d["slot"]==key and str(d["run"])==str(rr["run"]) and d["commit"]==rr["head"] and
-         d["stage"]["packageSha256"]==rr["candidateArchiveSha256"]==sha(raw) and
-         rr["candidateArchiveBytes"]==len(raw) and rr["comparison"]["candidateInstallRosterSha256"]==result["actualInstallRosterSha256"] and
-         d["stage"]["preflight"]["approvalRecordSha256"]==rr["approvalFileSha256"]==sha(ar)==values["genuineApprovalSha256"] and
-         rr["readbackSha256"]==sha(pr),"ACTUAL_PROVIDER_OUTPUT_AND_ORIGINAL_APPROVAL_JOIN")
+    strict_producer_record(rr,parse(pr),parse(ar),key,sha(raw),len(raw),result["actualInstallRosterSha256"],
+                           sha(pr),sha(ar),values["genuineApprovalSha256"])
     return {"slot":key,"packagePath":values["package"],"inner":sha(raw),"roster":result["actualInstallRosterSha256"],
             "producerReadback":sha(pr),"producerApproval":sha(ar),"comparison":result}
 def sdk_receipt(c,key,path):
     # Shared actual host static-intake receipt, not the expected SDK lock.
     _,_,_,host,_,_,sdk,_,_=c
     spec=next(x for x in host["hostOriginalSpecs"] if x["key"]=="sdk:"+key)
-    raw=read(path,MAX_JSON);d=parse(raw);a=d["actual"]
-    need(d["schema"]=="pgextwin.static-local-original-receipt/v1" and d["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and
-         d["platformObserved"]=="Windows" and d["key"]==spec["key"] and d["formalBindingCount"]==0 and
-         a["archive"]=={"bytes":spec["bytes"],"sha256":spec["sha256"]} and a["entryCount"]==spec["entryCount"] and
-         a["coreMembers"]=={x["path"]:[x["bytes"],x["sha256"]] for x in (spec["postgresMember"],spec["importMember"])} and
-         a["selectedMemberCount"]==spec["selectedMemberCount"] and
-         a["selectedMemberRosterSha256"]==sdk[key]["member_roster_sha256"],
-         "EXISTING_ACTUAL_598_SDK_RECEIPT_REQUIRED")
+    raw=read(path,MAX_JSON);d=parse(raw)
+    strict_sdk_receipt(d,spec,sdk[key])
     return {"status":"EXACT_EXISTING_SDK_INTAKE_RECEIPT","receiptSha256":sha(raw)}
 def final_review(c,inputs):
     pcmp,comp,bridge,host,providers,consumers,sdk,hist,g=c
@@ -254,7 +338,7 @@ def final_review(c,inputs):
         try:
             v=inputs["consumers"][k]
             need(set(v)=={"readback","identity","frame","approval","package","genuineApprovalSha256"},"FINAL_CONSUMER_INPUT_FIELDS")
-            fr=parse(read(v["frame"],MAX_JSON))
+            frame_raw=read(v["frame"],MAX_JSON);fr=parse(frame_raw)
             need(fr["slot_key"]==k,"WRONG_CONSUMER_FRAME")
             apr=read(v["approval"],MAX_JSON)
             need(sha(apr)==v["genuineApprovalSha256"],"MUSE_RUNTIME_APPROVAL_REHASH_MISMATCH")
@@ -266,9 +350,14 @@ def final_review(c,inputs):
                       f["producer_readback_sha256"],f["true_producer_approval_rehash"])==
                      (p["inner"],p["roster"],p["producerReadback"],p["producerApproval"]),"SHARED_PROVIDER_FRAME_TUPLE_MISMATCH")
             need(fr["sdk"]["actual_intake_receipt_sha256"]==ss[major]["receiptSha256"],"SHARED_SDK_RECEIPT_MISMATCH")
+            own_sha=sha(read(v["package"],MAX_PACKAGE))
+            need(own_sha==fr["actual_final_package"]["actual_inner_sha256"],"OWN_PACKAGE_FRAME_MISMATCH")
             if k.startswith("pgfr_record|"):
-                need(sha(read(v["package"],MAX_PACKAGE))==pmap[k]["inner"],"RECORD_OWN_AND_SHARED_PROVIDER_PACKAGE_DIFFER")
-            identity=parse(read(v["identity"],MAX_JSON))
+                need(own_sha==pmap[k]["inner"],"RECORD_OWN_AND_SHARED_PROVIDER_PACKAGE_DIFFER")
+            identity_raw=read(v["identity"],MAX_JSON);identity=parse(identity_raw);strict_identity(identity)
+            raw_readback,readback_sha=comp.read_receipt(pathlib.Path(v["readback"]),identity)
+            strict_runtime_receipt(raw_readback,identity,k)
+            strict_runtime_approval(parse(apr),fr,raw_readback)
             # #598 owns actual runtime before/after, same-PG payload, source frame,
             # original runtime approval, SDK, owned-module and cleanup comparison.
             result=comp.review_final(bridge,pcmp,pathlib.Path(v["package"]),
@@ -277,7 +366,9 @@ def final_review(c,inputs):
                        pathlib.Path(v["approval"]),identity,pathlib.Path(v["readback"]))
             # Preserve the same raw inputs across the second read by the reviewed helper.
             need(sha(read(v["approval"],MAX_JSON))==sha(apr)==result["runtimeApprovalFileRehash"] and
-                 sha(read(inputs["sdkReceipts"][major],MAX_JSON))==ss[major]["receiptSha256"]==result["sdkStaticIntakeReceiptSha256"],
+                 sha(read(inputs["sdkReceipts"][major],MAX_JSON))==ss[major]["receiptSha256"]==result["sdkStaticIntakeReceiptSha256"] and
+                 sha(read(v["frame"],MAX_JSON))==sha(frame_raw) and sha(read(v["identity"],MAX_JSON))==sha(identity_raw) and
+                 sha(read(v["package"],MAX_PACKAGE))==own_sha and result["actualReadbackSha256"]==readback_sha,
                  "RUNTIME_INPUT_CHANGED_DURING_REVIEW")
             observed={x["provider_slot_key"]:x["actualInnerSha256"] for x in result["providerComparison"]}
             need(observed=={x:pmap[x]["inner"] for x in req},"SHARED_PROVIDER_CHANGED_DURING_REVIEW")
