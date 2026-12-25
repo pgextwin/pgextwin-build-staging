@@ -68,7 +68,13 @@ param(
     [string]$VersionOutputFile = "",
 
     [Parameter(Mandatory = $false)]
-    [string]$PinnedWinFlexArchivePath = ""
+    [string]$PinnedWinFlexArchivePath = "",
+
+    [Parameter(Mandatory = $false)]
+    [string]$PinnedPgCoreSourceArchivePath = "",
+
+    [Parameter(Mandatory = $false)]
+    [string]$PinnedCurlSourceArchivePath = ""
 )
 
 Set-StrictMode -Version Latest
@@ -97,18 +103,44 @@ $configFile = if ([IO.Path]::IsPathRooted($ExtensionConfigPath)) {
     Join-Path $SourceDir $ExtensionConfigPath
 }
 $declaration = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json -AsHashtable
-$usesLocalWinFlex = $false
+$localOriginalMode = ""
+$declaredToolchain = ""
 if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
-    $usesLocalWinFlex = ($declaration["build"]["toolchain"]["kind"] -ceq "winflexbison-local")
+    $declaredToolchain = [string]$declaration["build"]["toolchain"]["kind"]
 }
-if ($usesLocalWinFlex) {
-    if ($ExtensionName -cne "pg_tle" -or $declaration["name"] -cne "pg_tle" -or
-        $declaration["build"]["toolchain"]["version"] -cne "2.5.24") {
-        throw "Local WinFlexBison intake requires the exact pg_tle toolchain declaration."
+switch -CaseSensitive ($declaredToolchain) {
+    "winflexbison-local" {
+        if ($ExtensionName -cne "pg_tle" -or $declaration["name"] -cne "pg_tle" -or
+            $declaration["build"]["toolchain"]["version"] -cne "2.5.24") {
+            throw "Local WinFlexBison intake requires the exact pg_tle toolchain declaration."
+        }
+        $localOriginalMode = "winflex"
     }
-    if ([string]::IsNullOrWhiteSpace($PinnedWinFlexArchivePath)) { throw "HOLD_WIN_FLEX_ORIGINAL_PROVISIONING" }
-} elseif (-not [string]::IsNullOrWhiteSpace($PinnedWinFlexArchivePath)) {
-    throw "WinFlexBison input is not declared for this slot."
+    "pg-hint-plan-local-original" {
+        if ($ExtensionName -cne "pg_hint_plan" -or $declaration["name"] -cne "pg_hint_plan" -or
+            $declaration["build"]["toolchain"]["winFlexVersion"] -cne "2.5.24" -or
+            $declaration["build"]["toolchain"]["coreSourceMode"] -cne "pinned-exact-pg-config" -or
+            [int]$row.major -notin @(15,16,17,18,19)) { throw "Invalid hint local-source declaration" }
+        $localOriginalMode = if ([int]$row.major -ge 17) { "winflex" } else { "pg-core" }
+    }
+    "http-curl-local-original" {
+        if ($ExtensionName -cne 'http' -or $declaration["name"] -cne 'http' -or
+            $declaration["build"]["toolchain"]["version"] -cne '8.24.0' -or
+            [int]$row.major -notin @(15,16,17,18,19)) { throw "Invalid HTTP local-source declaration" }
+        $localOriginalMode = "curl"
+    }
+}
+$provided = [ordered]@{winflex=$PinnedWinFlexArchivePath;'pg-core'=$PinnedPgCoreSourceArchivePath;curl=$PinnedCurlSourceArchivePath}
+foreach ($mode in $provided.Keys) {
+    $hasPath = -not [string]::IsNullOrWhiteSpace($provided[$mode])
+    if ($mode -ceq $localOriginalMode) {
+        if (-not $hasPath) {
+            if ($declaredToolchain -ceq "winflexbison-local") { throw "HOLD_WIN_FLEX_ORIGINAL_PROVISIONING" }
+            throw "HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING: $mode"
+        }
+    } elseif ($hasPath) {
+        throw "An undeclared local original was supplied for this slot: $mode"
+    }
 }
 $tokens = Get-PackageTokens $ExtensionName $UpstreamRepository $row $UpstreamDir
 $work = [IO.Directory]::CreateTempSubdirectory('pgextwin-central-package-').FullName
@@ -126,6 +158,7 @@ foreach ($entry in $licenses.verified.licenses) {
 # adapter boundary) and collect explicit non-secret extra_values for adapter.ps1.
 $adapterExtraEnvFile = ""
 $winFlexStage = $null
+$tarStage = $null
 try {
 if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
     $toolchain = $declaration["build"]["toolchain"]
@@ -135,11 +168,21 @@ if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
         $toolchainEnv = Initialize-PgrxToolchain -PgrxVersion ([string]$toolchain["pgrxVersion"]) -RustToolchain $rustToolchain
         $adapterExtraEnvFile = Join-Path $work "adapter-extra-env.json"
         $toolchainEnv | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $adapterExtraEnvFile -Encoding utf8NoBOM
-    } elseif ($toolchain["kind"] -ceq "winflexbison-local") {
+    } elseif ($localOriginalMode -ceq "winflex") {
         . (Join-Path $infraScripts "winflex-local-original.ps1")
+        if ($declaredToolchain -ceq "pg-hint-plan-local-original") {
+            . (Join-Path $infraScripts "final-local-tar-original.ps1")
+            Assert-LocalFixedOriginalPath $PinnedWinFlexArchivePath
+        }
         $winFlexStage = Initialize-WinFlexLocalOriginal -OriginalArchive $PinnedWinFlexArchivePath -OwnedWorkRoot $work
         $adapterExtraEnvFile = Join-Path $work "adapter-extra-env.json"
         $winFlexStage.extra | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $adapterExtraEnvFile -Encoding utf8NoBOM
+    } elseif ($localOriginalMode -cin @("pg-core","curl")) {
+        . (Join-Path $infraScripts "final-local-tar-original.ps1")
+        $pgSourceVersion = if ($localOriginalMode -ceq "pg-core") { [string]$row.minor } else { "" }
+        $tarStage = Initialize-FinalLocalTarOriginal -OriginalArchive $provided[$localOriginalMode] -OwnedWorkRoot $work -Kind $localOriginalMode -PgVersion $pgSourceVersion
+        $adapterExtraEnvFile = Join-Path $work "adapter-extra-env.json"
+        $tarStage.extra | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $adapterExtraEnvFile -Encoding utf8NoBOM
     } else {
         throw "Unsupported declared build.toolchain.kind: '$($toolchain["kind"])'"
     }
@@ -184,6 +227,18 @@ if ($declaration["adapter"]) {
             [void](Get-WinFlexOriginalStaticReceipt $winFlexStage.archive)
         } finally {
             try { Remove-WinFlexLocalStage $winFlexStage }
+            finally {
+                if ($adapterExtraEnvFile -and (Test-Path -LiteralPath $adapterExtraEnvFile)) {
+                    Remove-Item -LiteralPath $adapterExtraEnvFile -Force -ErrorAction Stop
+                }
+            }
+        }
+    }
+    if ($null -ne $tarStage) {
+        try {
+            [void](Get-FinalLocalTarReceipt -Archive $tarStage.archive -Kind $tarStage.kind -PgVersion $tarStage.pgVersion)
+        } finally {
+            try { Remove-FinalLocalTarStage $tarStage }
             finally {
                 if ($adapterExtraEnvFile -and (Test-Path -LiteralPath $adapterExtraEnvFile)) {
                     Remove-Item -LiteralPath $adapterExtraEnvFile -Force -ErrorAction Stop

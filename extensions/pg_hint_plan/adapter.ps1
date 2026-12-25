@@ -11,7 +11,10 @@ param(
     [string]$BuildOutputDir,
 
     [Parameter(Mandatory = $true)]
-    [int]$PostgreSqlMajor
+    [int]$PostgreSqlMajor,
+
+    [string]$PinnedWinFlexArchive = $env:PGEXTWIN_PINNED_WINFLEX_ARCHIVE,
+    [string]$PinnedPgCoreSourceArchive = $env:PGEXTWIN_PINNED_PG_CORE_SOURCE_ARCHIVE
 )
 
 Set-StrictMode -Version Latest
@@ -39,6 +42,14 @@ if ($pgMajor -ne $PostgreSqlMajor) {
 }
 
 $pgVersion = "$($Matches[1]).$($Matches[2])"
+if ($pgMajor -ge 17) {
+    if ([string]::IsNullOrWhiteSpace($PinnedWinFlexArchive) -or
+        -not [string]::IsNullOrWhiteSpace($PinnedPgCoreSourceArchive)) { throw 'HOLD_HINT_WINFLEX_LOCAL_ORIGINAL' }
+} else {
+    if ([string]::IsNullOrWhiteSpace($PinnedPgCoreSourceArchive) -or
+        -not [string]::IsNullOrWhiteSpace($PinnedWinFlexArchive)) { throw 'HOLD_HINT_CORE_LOCAL_ORIGINAL' }
+}
+. (Join-Path $PSScriptRoot '..\..\scripts\final-local-tar-original.ps1')
 # PostgreSQL 19 server headers require C11.
 $clCStandard = if ($pgMajor -eq 19) { ' /std:c11' } else { '' }
 
@@ -55,37 +66,31 @@ try {
             throw "Expected query_scan.l for PostgreSQL $pgMajor was not found: $queryScanL"
         }
 
-        $winFlex = Get-Command win_flex.exe -ErrorAction SilentlyContinue
-        if ($null -eq $winFlex) {
-            $chocoBin = Join-Path $env:ProgramData "chocolatey\bin"
-            $chocoWinFlex = Join-Path $chocoBin "win_flex.exe"
-            if (Test-Path -LiteralPath $chocoWinFlex) {
-                $winFlex = Get-Command $chocoWinFlex -ErrorAction SilentlyContinue
-            }
+        # Use only the immutable official release already audited for packaging.
+        $winFlexArchive = Join-Path $workDir 'win_flex_bison-2.5.24.zip'
+        $winFlexRoot = Join-Path $workDir 'winflexbison-2.5.24'
+        . (Join-Path $PSScriptRoot '..\..\scripts\winflex-local-original.ps1')
+        Assert-LocalFixedOriginalPath $PinnedWinFlexArchive
+        [void](Get-WinFlexOriginalStaticReceipt $PinnedWinFlexArchive)
+        [IO.File]::Copy($PinnedWinFlexArchive,$winFlexArchive,$false)
+        [void](Get-WinFlexOriginalStaticReceipt $winFlexArchive)
+        $hash = (Get-FileHash -LiteralPath $winFlexArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($hash -cne '39c6086ce211d5415500acc5ed2d8939861ca1696aee48909c7f6daf5122b505') {
+            throw 'Official WinFlexBison release SHA-256 mismatch'
         }
-
-        if ($null -eq $winFlex) {
-            Write-Host "win_flex.exe not found; installing winflexbison3 for PostgreSQL $pgMajor build."
-            if ([string]::IsNullOrWhiteSpace($env:ChocolateyInstall)) {
-                $env:ChocolateyInstall = Join-Path $env:ProgramData "chocolatey"
-            }
-            & choco install winflexbison3 --yes --no-progress
-            if ($LASTEXITCODE -notin @(0, 1641, 3010)) {
-                throw "Chocolatey failed to install winflexbison3 with exit code $LASTEXITCODE."
-            }
-
-            $chocoBin = Join-Path $env:ChocolateyInstall "bin"
-            if ((Test-Path -LiteralPath $chocoBin) -and ($env:PATH -notlike "*$chocoBin*")) {
-                $env:PATH = "$chocoBin;$env:PATH"
-            }
-            $winFlex = Get-Command win_flex.exe -ErrorAction SilentlyContinue
+        Expand-Archive -LiteralPath $winFlexArchive -DestinationPath $winFlexRoot
+        $winFlex = @(Get-ChildItem -LiteralPath $winFlexRoot -Filter win_flex.exe -File -Recurse)
+        if ($winFlex.Count -ne 1 -or
+            $winFlex[0].FullName -cne (Join-Path $winFlexRoot 'win_flex.exe') -or
+            $winFlex[0].Length -ne 569344 -or
+            (Get-FileHash -LiteralPath $winFlex[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne
+                'd370f1880fd7606325aefdf1bc10a0023187d63eb70455630550b609ff06cc46') {
+            throw 'Expected one exact checksum-verified root win_flex.exe'
         }
+        $version = (& $winFlex[0].FullName --version).Trim()
+        if ($LASTEXITCODE -ne 0 -or $version -cnotmatch '(^|\s)2\.6\.4$') { throw 'Unexpected WinFlex scanner version' }
 
-        if ($null -eq $winFlex) {
-            throw "win_flex.exe was not found after installing winflexbison3."
-        }
-
-        & $winFlex.Source "--outfile=$queryScanC" $queryScanL
+        & $winFlex[0].FullName "--outfile=$queryScanC" $queryScanL
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $queryScanC)) {
             throw "Failed to generate query_scan.c from query_scan.l."
         }
@@ -140,12 +145,12 @@ try {
         $archivePath = Join-Path $workDir $archiveName
         $sourceParent = Join-Path $workDir "pgextwin-postgresql-source-$pgVersion"
         $sourceRoot = Join-Path $sourceParent "postgresql-$pgVersion"
-        $sourceUrl = "https://ftp.postgresql.org/pub/source/v$pgVersion/$archiveName"
 
         [void][IO.Directory]::CreateDirectory($sourceParent)
 
-        Write-Host "Downloading official PostgreSQL source: $sourceUrl"
-        Invoke-WebRequest -Uri $sourceUrl -OutFile $archivePath
+        [void](Get-FinalLocalTarReceipt -Archive $PinnedPgCoreSourceArchive -Kind 'pg-core' -PgVersion $pgVersion)
+        [IO.File]::Copy($PinnedPgCoreSourceArchive,$archivePath,$false)
+        [void](Get-FinalLocalTarReceipt -Archive $archivePath -Kind 'pg-core' -PgVersion $pgVersion)
 
         $actualSourceHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
         $expectedSourceHash = $sourceSha256[$pgVersion].ToLowerInvariant()

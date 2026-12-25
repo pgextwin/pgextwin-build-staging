@@ -10,7 +10,9 @@ param(
     [string]$BuildOutputDir,
 
     [Parameter(Mandatory = $true)]
-    [int]$PostgreSqlMajor
+    [int]$PostgreSqlMajor,
+
+    [string]$PinnedCurlSourceArchive = $env:PGEXTWIN_PINNED_CURL_SOURCE_ARCHIVE
 )
 
 Set-StrictMode -Version Latest
@@ -59,7 +61,6 @@ if ($control -cnotmatch "(?m)^default_version\s*=\s*'$controlVersion'\s*$") {
 $curlVersion = '8.24.0'
 $curlTag = 'curl-8_24_0'
 $curlAssetName = "curl-$curlVersion.tar.gz"
-$curlAssetUrl = "https://github.com/curl/curl/releases/download/$curlTag/$curlAssetName"
 $curlAssetSha256 = '879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4'
 $curlLicenseSha256 = '82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681'
 
@@ -74,9 +75,11 @@ $curlInstallDir = Join-Path $curlWorkDir 'install'
 [void][IO.Directory]::CreateDirectory($curlInstallDir)
 
 try {
-    Write-Host "Downloading pinned curl $curlVersion source tarball from $curlAssetUrl"
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    Invoke-WebRequest -Uri $curlAssetUrl -OutFile $curlArchivePath -UseBasicParsing
+    if ([string]::IsNullOrWhiteSpace($PinnedCurlSourceArchive)) { throw 'HOLD_HTTP_CURL_LOCAL_ORIGINAL' }
+    . (Join-Path $PSScriptRoot '..\..\scripts\final-local-tar-original.ps1')
+    [void](Get-FinalLocalTarReceipt -Archive $PinnedCurlSourceArchive -Kind 'curl')
+    [IO.File]::Copy($PinnedCurlSourceArchive,$curlArchivePath,$false)
+    [void](Get-FinalLocalTarReceipt -Archive $curlArchivePath -Kind 'curl')
 
     $actualHash = (Get-FileHash -LiteralPath $curlArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualHash -cne $curlAssetSha256) {
@@ -125,6 +128,16 @@ try {
         '-DENABLE_CURL_MANUAL=OFF',
         '-DCURL_STATIC_CRT=OFF',
         '-DCURL_USE_SCHANNEL=ON',
+        '-DCURL_USE_OPENSSL=OFF',
+        '-DCURL_USE_MBEDTLS=OFF',
+        '-DCURL_USE_WOLFSSL=OFF',
+        '-DCURL_USE_GNUTLS=OFF',
+        '-DCURL_USE_RUSTLS=OFF',
+        '-DCURL_USE_GSASL=OFF',
+        '-DCURL_USE_GSSAPI=OFF',
+        '-DENABLE_ARES=OFF',
+        '-DUSE_QUICHE=OFF',
+        '-DCURL_DISABLE_HTTPSIG=ON',
         '-DUSE_WIN32_IDN=ON',
         '-DUSE_LIBIDN2=OFF',
         '-DCURL_USE_LIBPSL=OFF',
@@ -155,6 +168,22 @@ try {
     & cmake @cmakeArgs
     if ($LASTEXITCODE -ne 0) {
         throw "CMake configure for static libcurl $curlVersion failed (exit code $LASTEXITCODE)"
+    }
+
+    $curlCache = Get-Content -LiteralPath (Join-Path $curlBuildDir 'CMakeCache.txt') -Raw
+    $curlOn = @('BUILD_STATIC_LIBS', 'CURL_USE_SCHANNEL', 'USE_WIN32_IDN')
+    $curlOff = @('BUILD_SHARED_LIBS', 'CURL_USE_OPENSSL', 'CURL_USE_MBEDTLS', 'CURL_USE_WOLFSSL',
+        'CURL_USE_GNUTLS', 'CURL_USE_RUSTLS', 'CURL_USE_GSASL', 'CURL_USE_GSSAPI', 'ENABLE_ARES',
+        'USE_QUICHE', 'USE_LIBIDN2', 'CURL_USE_LIBPSL', 'CURL_USE_LIBSSH2', 'CURL_USE_LIBSSH', 'USE_NGHTTP2')
+    foreach ($on in $curlOn) {
+        if ($curlCache -cnotmatch ('(?m)^' + [regex]::Escape($on) + ':BOOL=ON\r?$')) {
+            throw "curl build dependency profile expected $on=ON"
+        }
+    }
+    foreach ($off in $curlOff) {
+        if ($curlCache -cnotmatch ('(?m)^' + [regex]::Escape($off) + ':(?:BOOL|INTERNAL)=OFF\r?$')) {
+            throw "curl build dependency profile expected $off=OFF"
+        }
     }
 
     & cmake --build $curlBuildDir --parallel
