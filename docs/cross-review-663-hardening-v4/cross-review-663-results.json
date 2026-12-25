@@ -1,0 +1,269 @@
+{
+  "schema": "pgextwin.cross_review_663_hardening_v4.v1",
+  "executedAtUtc": "2026-12-25T13:54:12Z",
+  "targetPR": {
+    "number": 663,
+    "branch": "rehearsal/cross-review-661-hardening-v3",
+    "headRefOid": "9e0a68d5599fdf7783f6547b6101bd6f1f0f3733"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v3CorrectlyRejected": 4,
+    "v3FalseAcceptanceReproduced": 8,
+    "v4StrictlyRejected": 12,
+    "v4FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_packet_body_shell_and_whitespace_bypass": {
+      "tried": 2,
+      "v3Rejected": 0,
+      "v3FalseAcceptance": 2,
+      "v4Rejected": 2,
+      "v4Remaining": 0
+    },
+    "CAT-2_packet_audit_count_drift": {
+      "tried": 1,
+      "v3Rejected": 0,
+      "v3FalseAcceptance": 1,
+      "v4Rejected": 1,
+      "v4Remaining": 0
+    },
+    "CAT-3_cross_review_mutation_and_nonreg_drift": {
+      "tried": 2,
+      "v3Rejected": 0,
+      "v3FalseAcceptance": 2,
+      "v4Rejected": 2,
+      "v4Remaining": 0
+    },
+    "CAT-4_non_cross_sha_and_schema_tamper": {
+      "tried": 2,
+      "v3Rejected": 0,
+      "v3FalseAcceptance": 2,
+      "v4Rejected": 2,
+      "v4Remaining": 0
+    },
+    "CAT-5_blocker_nonblocker_overlap": {
+      "tried": 1,
+      "v3Rejected": 0,
+      "v3FalseAcceptance": 1,
+      "v4Rejected": 1,
+      "v4Remaining": 0
+    },
+    "CAT-6_round2_control_guards": {
+      "tried": 4,
+      "v3Rejected": 4,
+      "v3FalseAcceptance": 0,
+      "v4Rejected": 4,
+      "v4Remaining": 0
+    }
+  },
+  "v4SelfTest": {
+    "passed": true,
+    "passedCount": 40,
+    "totalCount": 40
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2",
+    "formalIntegrationAllowed": false,
+    "deficiencies": [],
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 14
+  },
+  "mutations": [
+    {
+      "id": "R3-M01",
+      "category": "CAT-1_packet_body_shell_and_whitespace_bypass",
+      "description": "Strip all pr652_packet options to bare optionId-only shells",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr652_packet:option_text_missing:A",
+        "pr652_packet:option_pros_empty:A",
+        "pr652_packet:option_cons_empty:A",
+        "pr652_packet:option_prerequisites_empty:A",
+        "pr652_packet:option_evidenceRefs_empty:A",
+        "pr652_packet:option_text_missing:B",
+        "pr652_packet:option_pros_empty:B",
+        "pr652_packet:option_cons_empty:B",
+        "pr652_packet:option_prerequisites_empty:B",
+        "pr652_packet:option_evidenceRefs_empty:B",
+        "pr652_packet:option_text_missing:C",
+        "pr652_packet:option_pros_empty:C",
+        "pr652_packet:option_cons_empty:C",
+        "pr652_packet:option_prerequisites_empty:C",
+        "pr652_packet:option_evidenceRefs_empty:C"
+      ]
+    },
+    {
+      "id": "R3-M02",
+      "category": "CAT-1_packet_body_shell_and_whitespace_bypass",
+      "description": "Replace packet refs/workOrder with empty dicts and explanation with whitespace",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr652_packet:sourceReferences_empty",
+        "pr652_packet:postDecisionWorkOrder_invalid[0]",
+        "pr652_packet:plainLanguageExplanation_invalid",
+        "pr652_packet:deferralConsequences_invalid",
+        "pr652_summary:packetAudit_postDecisionStepsCount_invalid:6",
+        "pr653_summary:packetAudit_postDecisionStepsCount_invalid:6",
+        "pr653_cross_review_nonreg:packetAudit_postDecisionStepsCount_invalid:6"
+      ]
+    },
+    {
+      "id": "R3-M03",
+      "category": "CAT-2_packet_audit_count_drift",
+      "description": "Zero out postDecisionStepsCount, sourceReferencesCount, and referencedPRs in #652/#653 summaries",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr652_summary:packetAudit_postDecisionStepsCount_invalid:0",
+        "pr652_summary:packetAudit_sourceReferencesCount_invalid:0",
+        "pr652_summary:packetAudit_referencedPRs_incomplete",
+        "pr653_summary:packetAudit_postDecisionStepsCount_invalid:0",
+        "pr653_summary:packetAudit_sourceReferencesCount_invalid:0",
+        "pr653_summary:packetAudit_referencedPRs_incomplete"
+      ]
+    },
+    {
+      "id": "R3-M04",
+      "category": "CAT-3_cross_review_mutation_and_nonreg_drift",
+      "description": "Set bogus category and contradictory v1Rejected=True & v1FalseAcceptance=True on pr657_cross_review mutations",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr657_cross_review:mutation_category_unknown:'BOGUS_CATEGORY'"
+      ]
+    },
+    {
+      "id": "R3-M05",
+      "category": "CAT-3_cross_review_mutation_and_nonreg_drift",
+      "description": "Tamper nested coverageAudit (0 open/6 closed) in #657 and packetAudit (APPROVED) in #653 realDataNonRegression",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr653_cross_review_nonreg:packetAudit_owner_state_invalid",
+        "pr657_cross_review_nonreg:coverageAudit_openBlockersCount_invalid:got=0,expected=6",
+        "pr657_cross_review_nonreg:coverageAudit_closedBlockersCount_invalid:got=6,expected=0"
+      ]
+    },
+    {
+      "id": "R3-M06",
+      "category": "CAT-4_non_cross_sha_and_schema_tamper",
+      "description": "Forge non-cross-mapped SHA-256 (pr635_summary) to all-zero and zero trackedInputFilesCount in pr646_summary",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr646:trackedInputFilesCount_mismatch:tracked=0,len=11",
+        "pr646:invalid_recorded_sha256:pr635_summary"
+      ]
+    },
+    {
+      "id": "R3-M07",
+      "category": "CAT-5_blocker_nonblocker_overlap",
+      "description": "Duplicate true blocker HOLD-OWN-01 into pr631 nonBlockerPostPubOrFeatureHolds",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr631:true_blocker_overlaps_nonBlockers:HOLD-OWN-01",
+        "pr631:dedup_count_mismatch:nb=9,ded=15,obs_nb=10"
+      ]
+    },
+    {
+      "id": "R3-M08",
+      "category": "CAT-4_non_cross_sha_and_schema_tamper",
+      "description": "Tamper schema identifiers in pr657_summary and pr657_cross_review",
+      "v3Rejected": false,
+      "v3FalseAcceptance": true,
+      "v3Deficiencies": [],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr657_summary:schema_invalid:got='tampered.go.schema.v0',expected='pgextwin.true_blockers_6_reverify_652_653_summary.v2'",
+        "pr657_cross_review:schema_invalid:got='',expected='pgextwin.cross_review_655_hardening_v2.v1'"
+      ]
+    },
+    {
+      "id": "R3-M09",
+      "category": "CAT-6_round2_control_guards",
+      "description": "Control: zero pr631_summary trueFormalIntegrationBlockerCount (R2-M01)",
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr631:trueFormalIntegrationBlockerCount_invalid:0"
+      ],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr631:trueFormalIntegrationBlockerCount_invalid:0"
+      ]
+    },
+    {
+      "id": "R3-M10",
+      "category": "CAT-6_round2_control_guards",
+      "description": "Control: bool/float categoryCounts equality bypass (R2-M07)",
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr657_summary:coverageAudit_categoryCounts_mismatch"
+      ],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr657_summary:coverageAudit_categoryCounts_mismatch"
+      ]
+    },
+    {
+      "id": "R3-M11",
+      "category": "CAT-6_round2_control_guards",
+      "description": "Control: rogue extra key in integratedValidatorChain (R2-M08)",
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr650:integratedValidatorChain_mismatch"
+      ],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr650:integratedValidatorChain_mismatch"
+      ]
+    },
+    {
+      "id": "R3-M12",
+      "category": "CAT-6_round2_control_guards",
+      "description": "Control: forge realDataNonRegression overallVerdict to GO (R2-M05)",
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr657_cross_review:non_regression_verdict_invalid:'GO_APPROVED'"
+      ],
+      "v4Rejected": true,
+      "v4FalseAcceptance": false,
+      "v4Deficiencies": [
+        "pr657_cross_review:non_regression_verdict_invalid:'GO_APPROVED'"
+      ]
+    }
+  ]
+}
