@@ -458,6 +458,39 @@ def runtime_frame_review(build_module,build_contract,slot,v,frame_raw,approval_r
              "RUNTIME_OWN_PRODUCER_ORIGINAL_APPROVAL_OR_READBACK_MISMATCH")
     return {"frameSha256":fsha,"approvalSha256":ash}
 
+def observation_key_facts(record):
+    # Existing independent single-slot Run/artifact locators. Reusing an
+    # already reviewed provider is allowed; different operations cannot
+    # claim the same immutable Run attempt or artifact in one repository.
+    return {"repositoryId":record["repositoryId"],"run":run_id(record["run"]),
+            "attempt":record["attempt"],"artifactId":run_id(record["artifactId"]),
+            "artifactSha256":record["artifactSha256"],"artifactBytes":record["artifactBytes"],
+            "head":record["head"],"ref":record["ref"]}
+
+def conflicting_observations(observations):
+    owners={}
+    for owner,ob in observations.items():
+        for key in (("run",ob["repositoryId"],ob["run"],ob["attempt"]),
+                    ("artifact",ob["repositoryId"],ob["artifactId"])):
+            owners.setdefault(key,set()).add(owner)
+    return set().union(*(members for members in owners.values() if len(members)>1))
+
+def require_exact_runtime_installed_paths(c,k,d,pmap,provider_keys):
+    # #598 already verifies every owned/provider member's actual bytes, but
+    # its select_match is subset-based. These before/after maps represent
+    # the extension and central provider install roster; the SDK witnesses
+    # have separate fields. Do not let an unmodeled installed member hide in
+    # an otherwise matching subset.
+    pcmp=c[0]
+    expected=set(d["stage"]["installedMembers"])
+    for pk in provider_keys:
+        p=pmap[pk];raw=read(p["packagePath"],MAX_PACKAGE)
+        need(sha(raw)==p["inner"],"SHARED_PROVIDER_CHANGED_DURING_PATH_SET_REVIEW")
+        facts=pcmp.closed_roster(raw,allow_dirs=True)
+        expected.update(n for n in facts if pcmp.INSTALL.fullmatch(n))
+    before=set(d["result"]["installedBefore"]);after=set(d["result"]["installedAfter"])
+    need(before==after==expected,"RUNTIME_INSTALLED_MEMBER_PATH_SET_MISMATCH")
+
 def connected_reviewer(bridge_contract,build_module,build_contract,inputs):
     rows,_=connected_inventory(bridge_contract,build_module,build_contract)
     cache={}
@@ -507,6 +540,7 @@ def connected_reviewer(bridge_contract,build_module,build_contract,inputs):
             need(sha(pr)==rr["readbackSha256"],"CONNECTED_PRODUCER_READBACK_SHA")
             result=reviewed_provider_material(c,key,package,pr,ar,rr,values["genuineApprovalSha256"],values["package"])
             result["sdkReceiptSha256"]=sha(sdk_raw)
+            result["producerRunObservation"]=observation_key_facts(record)
             cache[key]={"result":result,"readback":pr,"approval":ar}
             return result
         finally:
@@ -532,12 +566,17 @@ def final_review(c,inputs,producer_reviewer=None):
     pcmp,comp,bridge,host,providers,consumers,sdk,hist,g=c
     need(set(inputs)=={"providers","consumers","sdkReceipts"},"FINAL_INPUT_FIELDS")
     only_known(inputs["providers"],providers);only_known(inputs["consumers"],consumers);only_known(inputs["sdkReceipts"],sdk)
-    pmap={};ps={};rs={};ss={}
+    pmap={};ps={};rs={};ss={};observations={}
     for k in providers:
         if k not in inputs["providers"]:ps[k]={"status":"MISSING_ACTUAL_PROVIDER_PACKAGE_AND_PRODUCER_REVIEW"};continue
         try:
             need(producer_reviewer is not None,"CORRECTED_622_PRODUCER_REVIEW_NOT_CONNECTED")
             v=producer_reviewer(c,k,inputs["providers"][k]);pmap[k]=v
+            # The connected production callback always returns the exact
+            # reviewed observation. Legacy direct component-test callbacks
+            # supply no actual observation and cannot be used by the CLI.
+            if "producerRunObservation" in v:
+                observations[("provider",k)]=v["producerRunObservation"]
             ps[k]={"status":"ACTUAL_PROVIDER_INPUT_REVIEWABLE","innerSha256":v["inner"],"installRosterSha256":v["roster"],
                    "producerReadbackSha256":v["producerReadback"],"producerApprovalSha256":v["producerApproval"],
                    "sharedSdkReceiptSha256":v["sdkReceiptSha256"],
@@ -607,8 +646,32 @@ def final_review(c,inputs,producer_reviewer=None):
             need(observed=={x:pmap[x]["inner"] for x in req},"SHARED_PROVIDER_CHANGED_DURING_REVIEW")
             need(runtime_binding=={"frameSha256":sha(frame_raw),"approvalSha256":result["runtimeApprovalFileRehash"]},
                  "CONNECTED_RUNTIME_FRAME_CHANGED")
+            observations[("runtime",k)]=observation_key_facts(record)
+            if result["status"] in ("EDGE_EVIDENCE_REVIEWABLE_NOT_FORMAL","EDGE_MEMBER_MAPS_REVIEWABLE_RUNTIME_SCOPE_SEPARATE"):
+                require_exact_runtime_installed_paths(c,k,raw_readback,pmap,req)
             rs[k]=result
         except ERRORS as e:rs[k]={"status":"HOLD_FINAL_CONSUMER","reason":err(e)}
+    # Validate the batch-wide identity, not just each independently supplied
+    # observation in isolation. HOLD both sides, independent of processing
+    # order, including any provider/runtime that depends on an ambiguous
+    # producer. Shared provider cache use is still a single operation.
+    conflicts=conflicting_observations(observations)
+    bad_providers={k for role,k in conflicts if role=="provider"}
+    direct_bad=set(bad_providers)
+    while True:
+        new={k for k in providers if k in consumers and
+             set(consumers[k]["central_provider_keys"]) & bad_providers}
+        if new<=bad_providers:break
+        bad_providers.update(new)
+    for k in bad_providers:
+        pmap.pop(k,None)
+        ps[k]={"status":"HOLD_ACTUAL_PROVIDER","reason":("CONFLICTING_SINGLE_SLOT_RUN_OR_ARTIFACT_IDENTITY"
+                if k in direct_bad else "DEPENDENT_PROVIDER_IDENTITY_AMBIGUOUS")}
+    for k in consumers:
+        if ("runtime",k) in conflicts:
+            rs[k]={"status":"HOLD_FINAL_CONSUMER","reason":"CONFLICTING_SINGLE_SLOT_RUN_OR_ARTIFACT_IDENTITY"}
+        elif k in bad_providers or set(consumers[k]["central_provider_keys"]) & bad_providers:
+            rs[k]={"status":"HOLD_FINAL_CONSUMER","reason":"DEPENDENT_PROVIDER_IDENTITY_AMBIGUOUS"}
     edges=inventory_rows(g)
     for row in edges:
         slot,p,kind=g[row["edge"]];r=rs[slot]
