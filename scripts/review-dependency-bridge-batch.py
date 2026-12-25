@@ -488,6 +488,12 @@ def require_exact_runtime_installed_paths(c,k,d,pmap,provider_keys):
         need(sha(raw)==p["inner"],"SHARED_PROVIDER_CHANGED_DURING_PATH_SET_REVIEW")
         facts=pcmp.closed_roster(raw,allow_dirs=True)
         expected.update(n for n in facts if pcmp.INSTALL.fullmatch(n))
+    # Each package separately has a Windows case-insensitive namespace.
+    # Apply that same existing identity rule to the combined install map:
+    # distinct spellings cannot represent two distinct Windows member paths.
+    # An identical exact spelling still uses the existing shared-byte checks.
+    need(len({n.casefold() for n in expected})==len(expected),
+         "RUNTIME_INSTALLED_WINDOWS_PATH_ALIAS")
     before=set(d["result"]["installedBefore"]);after=set(d["result"]["installedAfter"])
     need(before==after==expected,"RUNTIME_INSTALLED_MEMBER_PATH_SET_MISMATCH")
 
