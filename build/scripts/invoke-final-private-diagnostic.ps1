@@ -32,7 +32,8 @@ Need ($i.sdkArchiveSha256 -ceq $f.sdk.sha256 -and $i.sdkOriginalDeleted -eq $tru
 Need ($SlotKey -cmatch '^[a-z][a-z0-9_]*\|(15|16|17|18|19)$') 'SLOT_KEY'
 $ext,$majorText=$SlotKey.Split('|'); $major=[int]$majorText
 $analyzeMaterialization=($SlotKey -cin @('pgfr_analyze|15','pgfr_analyze|16','pgfr_analyze|17','pgfr_analyze|18') -and $Mode -ceq 'BRIDGE_WITNESS')
-Need ($Mode -ceq 'BUILD_COMPARE' -or $analyzeMaterialization) 'HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE'
+$timeseriesMaterialization=($SlotKey -cin @('timeseries|15','timeseries|16','timeseries|17','timeseries|18') -and $Mode -ceq 'BRIDGE_WITNESS')
+Need ($Mode -ceq 'BUILD_COMPARE' -or $analyzeMaterialization -or $timeseriesMaterialization) 'HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE'
 # Runtime execution itself remains outside this driver. Exact analyze BRIDGE_WITNESS
 # calls only materialize their own SQL package here; other than those, the owner-approved
 # fixed record15/16/17/18 BUILD_COMPARE exceptions require a real same-major newly produced cron ZIP,
@@ -47,6 +48,17 @@ if ($analyzeMaterialization) {
       $b.provider.status -ceq 'ACTUAL_PINNED_PROVIDER_INPUT_BYTES' -and $b.provider.actualProviderOuterSha256 -ceq $f.provider_inputs[0].provider_outer_sha256 -and $b.provider.actualProviderInnerSha256 -ceq $f.provider_inputs[0].actual_final_inner_sha256 -and $b.provider.innerOwnedOriginalDeleted -eq $true -and
       $b.record.status -ceq 'ACTUAL_PINNED_RECORD_INPUT_BYTES' -and $b.record.actualOuterSha256 -ceq $f.actual_record_output.producer_outer_sha256 -and $b.record.actualInnerSha256 -ceq $f.actual_record_output.actual_inner_sha256 -and $b.record.outerInMemoryOnly -eq $true -and
       $b.providerInstalledMembers.Count -eq 10 -and $b.recordInstalledMembers.Count -eq 2 -and $b.selectedSdkMembers.Count -eq $selectedCount -and $f.sdk.selected_member_count -eq $selectedCount -and $f.actual_final_package -eq $null) 'DEPENDENCY_RUNTIME_HOLD'
+} elseif ($timeseriesMaterialization) {
+    $b=$i.actualTimeseriesBridgeBuildInputs
+    Need ($null -ne $b -and $f.actual_final_package -eq $null -and $f.provider_inputs.Count -eq 2 -and $f.provider_inputs[0].provider_slot_key -ceq ("pg_cron|"+$majorText) -and $f.provider_inputs[1].provider_slot_key -ceq ("pg_partman|"+$majorText) -and
+      $a.allow_pinned_timeseries_provider_artifact_get -eq $true -and $a.timeseries_provider_grants.Count -eq 2 -and $f.timeseries_provider_descriptor_sha256.Count -eq 2 -and
+      $b.providers.Count -eq 2 -and $b.cronInstalledMembers.Count -eq 10 -and $b.partmanInstalledMembers.Count -eq 104) 'DEPENDENCY_RUNTIME_HOLD'
+    for ($idx=0;$idx -lt 2;$idx++) {
+        $p=$b.providers[$idx]
+        Need ($p.status -ceq 'ACTUAL_PINNED_TIMESERIES_PROVIDER_BYTES' -and $p.providerSlot -ceq $f.provider_inputs[$idx].provider_slot_key -and
+            $p.actualOuterSha256 -ceq $f.provider_inputs[$idx].provider_outer_sha256 -and $p.actualInnerSha256 -ceq $f.provider_inputs[$idx].actual_final_inner_sha256 -and $p.descriptorSha256 -ceq $f.timeseries_provider_descriptor_sha256[$idx] -and
+            $a.timeseries_provider_grants[$idx].provider_descriptor_sha256 -ceq $p.descriptorSha256 -and $p.outerInMemoryOnly -eq $true -and $p.providerRuntimeCertified -eq $false) 'DEPENDENCY_RUNTIME_HOLD'
+    }
 } elseif ($ext -cin @('pgfr_record','pgfr_analyze','timeseries')) {
     $bridge=$i.actualRecordBridgeBuildInputs
     $selectedCount=@{15=14;16=14;17=15;18=16}[$major]
@@ -69,7 +81,7 @@ $recipe=Join-Path $buildRoot "extensions/$ext/extension.json"
 $extension=Split-Path -Parent $recipe
 $manifest=Get-Content -LiteralPath $recipe -Raw | ConvertFrom-Json -AsHashtable
 Need ($manifest.name -ceq $ext -and $manifest.license.verifyAgainstUpstream -ne $false) 'EXACT_LICENSE_REQUIRED'
-if ($analyzeMaterialization) { Need ($manifest.build.distribution -ceq 'sql-only' -and -not $manifest.build.ContainsKey('toolchain')) 'DEPENDENCY_RUNTIME_HOLD' }
+if ($analyzeMaterialization -or $timeseriesMaterialization) { Need ($manifest.build.distribution -ceq 'sql-only' -and -not $manifest.build.ContainsKey('toolchain')) 'DEPENDENCY_RUNTIME_HOLD' }
 $upstream=(Resolve-Path -LiteralPath $i.upstreamDir).Path
 $upCommit=(& git -C $upstream rev-parse HEAD).Trim()
 Need ($LASTEXITCODE -eq 0 -and $upCommit -ceq $f.extension_upstream_commit) 'UPSTREAM_COMMIT'

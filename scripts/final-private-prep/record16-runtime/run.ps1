@@ -1,10 +1,10 @@
-param([Parameter(Mandatory)][string]$OwnedSdkRoot,[Parameter(Mandatory)][string]$PinPath,[Parameter(Mandatory)][string]$StagePath,[Parameter(Mandatory)][string]$ResultPath,[Parameter(Mandatory)][int]$Port,[ValidateSet(15,16,17,18)][int]$PgMajor=16,[ValidateSet("record","analyze")][string]$WitnessKind="record")
+param([Parameter(Mandatory)][string]$OwnedSdkRoot,[Parameter(Mandatory)][string]$PinPath,[Parameter(Mandatory)][string]$StagePath,[Parameter(Mandatory)][string]$ResultPath,[Parameter(Mandatory)][int]$Port,[ValidateSet(15,16,17,18)][int]$PgMajor=16,[ValidateSet("record","analyze","timeseries")][string]$WitnessKind="record",[string]$FixtureRoot="")
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3
 if($env:GITHUB_REPOSITORY -cne 'pgextwin/private-prep' -or $env:GITHUB_REF -cne 'refs/heads/candidate/final-296-v1' -or $env:GITHUB_RUN_ATTEMPT -cne '1'){throw 'exact private runtime required'}
 if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{6,15}$'){throw 'own job id required'}
 $versions=@{15="15.20";16="16.16";17="17.12";18="18.7"}; $numbers=@{15="150020";16="160016";17="170012";18="180007"}
-$scope=if($WitnessKind -ceq "analyze"){"witness-final-pgfr-analyze-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}else{"witness-final-pgfr-record-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}
-$passStatus=if($WitnessKind -ceq "analyze"){"PASS_REPRESENTATIVE_PGFR_ANALYZE_REPORTS_AND_LOCKED_DEPENDENCIES"}else{"PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL"}
+$scope=if($WitnessKind -ceq "timeseries"){"witness-final-timeseries-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}elseif($WitnessKind -ceq "analyze"){"witness-final-pgfr-analyze-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}else{"witness-final-pgfr-record-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}
+$passStatus=if($WitnessKind -ceq "timeseries"){"PASS_UPSTREAM_REGRESS_1_OF_3_POLICY_A"}elseif($WitnessKind -ceq "analyze"){"PASS_REPRESENTATIVE_PGFR_ANALYZE_REPORTS_AND_LOCKED_DEPENDENCIES"}else{"PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL"}
 $name="pgextwin-pgfr_$WitnessKind$PgMajor-$env:GITHUB_RUN_ID"
 $base=Join-Path $env:ProgramData $name
 $work=Join-Path $base 'work'
@@ -47,8 +47,21 @@ try{
  if($pin.pgPort -ne $Port){throw 'runtime port pin'}
  if($pin.pgVersion -cne $versions[$PgMajor] -or $pin.serverVersionNum -cne $numbers[$PgMajor]){throw 'runtime version pin'}
  foreach($f in @('token.cs','attest.ps1')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
- $fixtureRoot=if($WitnessKind -ceq 'analyze'){Join-Path $PSScriptRoot '../analyze-runtime'}else{$PSScriptRoot}
- foreach($f in @('probe.py','functional.sql','functional-before-cleanup.sql','functional-cleanup.sql')){Copy-Item -LiteralPath "$fixtureRoot/$f" -Destination $base}
+ if($WitnessKind -ceq 'timeseries'){
+  $tsRoot=Join-Path $PSScriptRoot '../timeseries-runtime'
+  $actualFixture=(Resolve-Path -LiteralPath $FixtureRoot).Path
+  $expectedFixture=Join-Path (Split-Path -Parent $expectedSdk) 'upstream'
+  if($actualFixture -ine $expectedFixture){throw 'owned current Run source required'}
+  foreach($f in @('probe.py','runner-v2.py')){Copy-Item -LiteralPath "$tsRoot/$f" -Destination $base}
+  foreach($f in @('LICENSE','Makefile','test/sql/basic_usage.sql','test/sql/compression.sql','test/sql/incremental_views.sql','test/expected/basic_usage.out','test/expected/compression.out','test/expected/incremental_views.out')){
+   $destination=Join-Path "$base/fixtures" $f
+   [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
+   Copy-Item -LiteralPath (Join-Path $actualFixture $f) -Destination $destination
+  }
+ }else{
+  $fixtureRoot=if($WitnessKind -ceq 'analyze'){Join-Path $PSScriptRoot '../analyze-runtime'}else{$PSScriptRoot}
+  foreach($f in @('probe.py','functional.sql','functional-before-cleanup.sql','functional-cleanup.sql')){Copy-Item -LiteralPath "$fixtureRoot/$f" -Destination $base}
+ }
  Copy-Item -LiteralPath "$PSScriptRoot/../reviewed/verify-egress.py" -Destination "$base/verify-egress.py"
  $launcherStep='NETSH_AND_BIND'
  $r=[ordered]@{netshObserved=$false;actualBindObserved=$false;port=$Port}
@@ -98,6 +111,12 @@ try{
  if($disabled.Count){throw 'firewall disabled, cannot prove isolated egress'}
  $eg.step='PREPARE_PROGRAM_LIST'
  $program=@((Join-Path $base 'pgsql\bin\postgres.exe'),(Join-Path $base 'pgsql\bin\psql.exe'),(Join-Path $base 'pgsql\bin\pg_ctl.exe'),(Join-Path $base 'pgsql\bin\initdb.exe'))
+ if($WitnessKind -ceq 'timeseries'){
+  $regressRelative=if($PgMajor -in @(15,16)){'bin/pg_regress.exe'}else{'lib/pgxs/src/test/regress/pg_regress.exe'}
+  $diff='C:/Program Files/Git/usr/bin/diff.exe'
+  if($pin.regressPath -cne $regressRelative -or $pin.gitDiff.path -cne $diff){throw 'exact Policy A tools required'}
+  $program+=@((Join-Path "$base/pgsql" $regressRelative),(Get-Item -LiteralPath $diff).FullName)
+ }
  # Split input syntax by family while preserving the complete original address set.
  # Never proceed on a partially created or merely persistent rule.
  $remote=[ordered]@{
@@ -148,7 +167,8 @@ try{
   $observed+=([ordered]@{path=$program[$i];families=$families})
  }
  $eg.step='ATTESTATION_WRITE'
- if($eg.checkedRules -ne 8 -or $observed.Count -ne 4){throw 'incomplete effective firewall coverage'}
+ $requiredPrograms=if($WitnessKind -ceq 'timeseries'){6}else{4}
+ if($eg.checkedRules -ne (2*$requiredPrograms) -or $observed.Count -ne $requiredPrograms){throw 'incomplete effective firewall coverage'}
  [IO.File]::WriteAllText("$base/egress.json",([ordered]@{activeProfilesAllEnabled=$true;checkedFamilyRules=$eg.checkedRules;programs=$observed;scope='program-specific non-loopback IPv4 and all IPv6'}|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
  $eg.step='VERIFIED'
  $phase='LOCALSERVICE_DIAGNOSTIC'
