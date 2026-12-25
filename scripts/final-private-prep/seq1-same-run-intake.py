@@ -36,7 +36,8 @@ PARTMAN_SLOTS=("pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","
 RECORD_SLOTS=(RECORD_SLOT,"pgfr_record|15","pgfr_record|17","pgfr_record|18")
 ROARING_SLOTS=("roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19")
 HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS
+HINT_SLOTS=("pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19")
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
