@@ -1,0 +1,147 @@
+{
+  "schema": "pgextwin.post-45-final-1-pg-bulkload-dispatch-inputs/v1",
+  "generatedAtUtc": "2026-12-25T22:30:55Z",
+  "step": "Step 3: Post-Priority-45 Final 1 Single-Slot Dispatch Direct Inputs Pack (otherSlots[250]: pg_bulkload|18, ordinal 296/296)",
+  "verdict": "NO_GO_HOLD",
+  "fabricationPolicy": "ZERO_FABRICATION_AND_ZERO_FALSE_GO",
+  "selectionRationale": {
+    "continuationFromPr798": "PR #732..#796 and #798 (wal2json|16..19, pllua|16; after skipping otherSlots[244..248] q3c|15..19 already covered in Draft PR #697) leave only the final 1 unallocated slot in otherSlots: otherSlots[250] (seq 296/296: pg_bulkload|18).",
+    "nextOrderSource": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[250] (ordinal 296 of 296 total slots).",
+    "selectedSlots": [
+      "pg_bulkload|18"
+    ],
+    "overlapVerification": {
+      "priority45Packs_686_711": 0,
+      "bridgeConsumer12_714_718": 0,
+      "unbundledSix29_716": 0,
+      "noticeConsumer12_720": 0,
+      "generationDiff29_721": 0,
+      "plpgsqlCheck5_723": 0,
+      "roaringbitmap5_725": 0,
+      "httpAltWitness4_726": 0,
+      "post45SingleSlotPacks_732_to_798": 0,
+      "q3cStandard5_697": 0,
+      "sameLaneDuplicates": 0,
+      "noticeOrdinary61_713_crossLaneOverlap": 0
+    }
+  },
+  "liveBaseline": {
+    "privatePrepCandidateBranch": "candidate/final-296-v1",
+    "privatePrepCandidateLiveHead": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "otherSlotsTotal": 251
+  },
+  "readinessSummary": {
+    "targetSlotCount": 1,
+    "readyCount": 0,
+    "holdCount": 1,
+    "workflowDispatchInputsTotal": 6,
+    "workflowDispatchInputsFixed": 2,
+    "workflowDispatchInputsNull": 4,
+    "dynamicReceiptFieldsNull": 8
+  },
+  "slots": [
+    {
+      "otherSlotIndex": 251,
+      "ordinalIn296": 296,
+      "slot": "pg_bulkload|18",
+      "extension": "pg_bulkload",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "ready": false,
+      "verdict": "NO_GO_HOLD",
+      "workflow": "pgextwin/private-prep:.github/workflows/single-slot-final.yml",
+      "selectionBasis": {
+        "source": "pgextwin/private-prep@5e99f553bb42f4d796d2ef8715756ea7c004b821 metadata/final-private-prep/slot-plan.json otherSlots[250]",
+        "state": "ROUTINE_FINAL_INPUT_OUTPUT_BINDING_NOT_PRIORITY_DISPATCH",
+        "knownAdditionalHOLD": null,
+        "formalBindingCount": 0
+      },
+      "sourceAndRecipeEvidence": {
+        "upstreamHost": "github.com",
+        "upstreamRepository": "ossc-db/pg_bulkload",
+        "upstreamRef": "VERSION3_1_23",
+        "upstreamCommit": "7e12cbee7afabf3a0fbdf12d62d6989e294d160e",
+        "manifestPath": "extensions/pg_bulkload/extension.json",
+        "manifestSha256": "06977c41b91c6520e5b17d6158f7fa13681c811a1e192ed2c42140293add4614",
+        "extensionTreeSha256": "e8988c9bc08c519649d0e192e1e9a51c2b88a86d476a7c2c8259047a2089e7e2",
+        "effectiveRecipeSha256": "fd65977e3c7d7969cedf41c40d8f7addd0a6a4e224755a48198e824466cec832",
+        "expectedSdkBytes": 389514203,
+        "expectedSdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+      },
+      "workflowDispatchInputs": {
+        "expected_commit": {
+          "value": "5e99f553bb42f4d796d2ef8715756ea7c004b821",
+          "status": "fixed",
+          "evidence": "Live pgextwin/private-prep refs/heads/candidate/final-296-v1 HEAD"
+        },
+        "slot": {
+          "value": "pg_bulkload|18",
+          "status": "fixed",
+          "evidence": "slot-plan.json otherSlots[250].slot_key & effective-recipes.json exact match"
+        },
+        "mode": {
+          "value": null,
+          "status": "null",
+          "owner": "dot",
+          "reason": "single-slot-final.py currently filters plan['actions'] (priority 45) only and rejects plan['otherSlots']; mode acceptance for otherSlots is not yet implemented.",
+          "blockerIds": [
+            "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-BULKLOAD"
+          ]
+        },
+        "allow_pinned_get": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-1-ALLOW-PINNED-GET",
+            "UPSTREAM-1-PG-BULKLOAD-SOURCE-AND-SDK-AVAILABILITY"
+          ]
+        },
+        "sdk_preflight": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Manual operator dispatch choice; not fabricated.",
+          "blockerIds": [
+            "MUSE-2-SDK-PREFLIGHT"
+          ]
+        },
+        "private_input_envelope": {
+          "value": null,
+          "status": "null",
+          "owner": "manual_dispatch_muse",
+          "reason": "Requires dot intake route for pg_bulkload|18 plus Muse private dispatch envelope.",
+          "blockerIds": [
+            "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-BULKLOAD-1",
+            "MUSE-3-PRIVATE-INPUT-ENVELOPE"
+          ]
+        }
+      },
+      "dynamicReceiptFields": {
+        "actual_final_package_zip_sha256": null,
+        "actual_final_package_outer_sha256": null,
+        "actual_final_package_inner_sha256": null,
+        "actual_install_roster_sha256": null,
+        "actual_candidate_recipe_sha256": null,
+        "actual_sdk_bound_sha256": null,
+        "actual_workflow_run_id": null,
+        "actual_approval_sha256": null
+      },
+      "blockerIds": [
+        "DOT-1-SINGLE-SLOT-FINAL-ACCEPT-OTHER-SLOTS-PG-BULKLOAD",
+        "DOT-2-SAME-RUN-OR-LOCAL-INTAKE-ROUTE-PG-BULKLOAD-1",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-4-EXECUTE-PG-BULKLOAD-1-SLOT-DISPATCH",
+        "OWNER-1-FINAL-ADMISSION-SIGNOFF-PG-BULKLOAD-1",
+        "UPSTREAM-1-PG-BULKLOAD-SOURCE-AND-SDK-AVAILABILITY"
+      ]
+    }
+  ]
+}
