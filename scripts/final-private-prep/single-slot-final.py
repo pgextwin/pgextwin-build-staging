@@ -89,7 +89,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # preflight is by Muse, not inferred from local JSON. Nothing is dispatched.
     scope=row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]
     runtime=(mode!="BUILD_COMPARE")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pgfr_record|16") and not runtime)
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pgfr_record|16") and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
     record_runtime=(row["slot_key"]=="pgfr_record|16" and mode=="BOUNDED_RUNTIME_WITNESS")
     same_run=(fixed_same_run or q3c_same_run or record_runtime)
@@ -213,7 +213,7 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     h=module(BASE/"host-intake-9.py");_,_,_,specs=h.contract();sdk_spec=specs["sdk:"+str(row["pg_major"])]
     need(args.allow_pinned_get=="true" and a["allow_pinned_get"] is True and a["sdk_url"]==h.SDK_ORIGINS[row["pg_major"]] and
          a["sdk_sha256"]==sdk_spec["sha256"] and a["no_other_external_get_or_public_output"] is True,"EXACT_OWNER_APPROVED_SDK_GET_ONLY")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pgfr_record|16") and mode=="BUILD_COMPARE")
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pgfr_record|16") and mode=="BUILD_COMPARE")
     q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
     same_run=(fixed_same_run or q3c_same_run)
     q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run else None
@@ -342,7 +342,7 @@ def main():
             need(row["kind"]=="BUILD_COMPARE","BRIDGE_SLOT_REQUIRES_EXISTING_WITNESS")
             mode="BUILD_COMPARE"
         else:mode="BRIDGE_WITNESS" if row["kind"]=="BRIDGE_WITNESS" else "BOUNDED_RUNTIME_WITNESS"
-        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pgfr_record|16") and mode=="BUILD_COMPARE")
+        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pgfr_record|16") and mode=="BUILD_COMPARE")
         q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
         work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
         actual_transport=None;actual_source=None;actual_winflex=None;actual_provider=None;provider_before=None;sdk_before=None
@@ -456,7 +456,7 @@ def main():
                     comp,bridge_obs=q1.bridge_helper().actual_record_build_observation(ROOT,work/"pgsql",raw,provider_before,sdk_before)
                     result["actualBridgeBuildInputs"]=bridge_obs
                     result["actualBridgeBuildInputs"]["actualProviderReceipt"]=actual_provider
-                else:comp=q1.bridge_helper().compare_cron(ROOT,raw)
+                else:comp=q1.bridge_helper().compare_cron(ROOT,raw,row["slot_key"])
                 result["providerBuildComparison"]=comp
                 result["stage"]["installedMemberRosterSha256"]=comp["actualInstallRosterSha256"]
                 result["stage"]["preflight"]["issuedEpoch"]=parse(local_read(ar))["recorded_epoch"]

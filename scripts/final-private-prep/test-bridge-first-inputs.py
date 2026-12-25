@@ -14,7 +14,9 @@ def reject(fn,n):
     except (ValueError,KeyError,TypeError):return
     raise AssertionError(n)
 def main():
-    cli=argparse.ArgumentParser();cli.add_argument('--retained-cron-outer',type=pathlib.Path);args=cli.parse_args()
+    cli=argparse.ArgumentParser();cli.add_argument('--retained-cron-outer',type=pathlib.Path)
+    for major in (15,17,18):cli.add_argument('--retained-cron'+str(major)+'-outer',type=pathlib.Path)
+    args=cli.parse_args()
     count=0
     p,r,f,a,d,rt=t.fixture(b.CRON)
     f["actual_source_archive_or_checkout_receipt_sha256"]=None
@@ -30,7 +32,7 @@ def main():
     a2=copy.deepcopy(a);a2["allow_pinned_winflex_get"]=True
     reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,a2,d),"cron no WinFlex");count+=1
     need(q.route(b.RECORD)["sequence"]==20 and q.route(b.RECORD)["needsWinflex"] is False,"record16 precise build-compare candidate");count+=1
-    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS[-2:]==(b.CRON,b.RECORD),"no original slot replacement");count+=1
+    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS==q.FIXED_SLOTS+b.CRON_SLOTS+(b.RECORD,),"no original slot replacement");count+=1
     plan=w.fixed_plan()
     for slot,total in ((b.CRON,4),(b.RECORD,2)):
         ref=b.planned_reference(ROOT,slot);row=next(r for r in plan["actions"] if r["slot_key"]==slot)
@@ -100,4 +102,29 @@ def main():
             need(len(observed)==10 and b.current_install_map(pg,observed)==observed,"actual historical bytes staged in isolated synthetic SDK directories");count+=1
             reject(lambda:b.install_cron_owned(ROOT,pg,inner,obs),"no overwriting existing SDK paths");count+=1
     print(f"{count}/{count} bridge-first planned-input / exact candidate data / local Git fixture checks; no actual GET, approval, build or dispatch")
+    n=0
+    for sequence,slot in enumerate(b.CRON_SLOTS[1:],12):
+        p,r,f,a,d,rt=t.fixture(slot);row=next(x for x in plan["actions"] if x["slot_key"]==slot)
+        f["actual_source_archive_or_checkout_receipt_sha256"]=None;f["planned_source_descriptor_sha256"]=d
+        need(rt["sequence"]==row["sequence"]==sequence and rt["sdk_sha256"]==row["sdk_expected"]["sha256"] and rt["source_commit"]==row["candidate_source"]["upstreamCommit"],"next cron exact #592 slot/pin");n+=1
+        ref=b.planned_reference(ROOT,slot)
+        need(ref["slot"]==slot and ref["candidateManifest"]["sha256"]==row["candidate_source"]["virtualSelectedManifestSha256"] and len(ref["noticeInputRoster"])==4 and ref["sourceArchive"] is None and ref["actualGitCheckoutVerified"] is False,"next cron actual candidate planned notice inputs");n+=1
+        reject(lambda:b.source_reference(ROOT,b.planned_reference(ROOT,b.CRON),slot),"cross major planned descriptor");n+=1
+        v=w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,a,d)["input_values"]
+        need(v["allow_source_get"] is True and v["allow_winflex_get"] is False and v["allow_prior_artifact"] is False and v["allow_runtime_witness"] is False and q.fields_for(slot)==q.fields_for(b.CRON),"next cron exact build-only permissions");n+=1
+        reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,dict(a,source_intake_mode=b.route(b.CRON)["mode"]),d),"cron16 approval cannot cover next slot");n+=1
+        reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,dict(a,sdk_sha256=b.SDK_SHA),d),"wrong-major SDK grant");n+=1
+        reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,dict(a,allow_pinned_source_get=False),d),"actual per-slot source grant required");n+=1
+        old=getattr(args,"retained_cron"+str(rt["major"])+"_outer")
+        if old:
+            comparator,data=b.bridge_comparator(ROOT)
+            spec=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==slot)
+            verified,inner=comparator.provider_old(old.read_bytes(),spec)
+            comp=b.compare_cron(ROOT,inner,slot)
+            need(verified["provider_slot_key"]==comp["provider_slot_key"]==slot and comp["sameProviderInstallBytesOnly"] is True and comp["actualInstallMemberCount"]==10,"actual same-major retained comparator ten members");n+=1
+            other=b.compare_cron(ROOT,inner,b.CRON)
+            need(other["provider_slot_key"]==b.CRON and other["sameProviderInstallBytesOnly"] is False,"no cross-major same-package claim");n+=1
+    reject(lambda:q.route("pg_cron|19"),"not a priority cron build route");n+=1
+    reject(lambda:b.compare_cron(ROOT,b"",b.RECORD),"not another provider comparator");n+=1
+    print(f"{n}/{n} next-three cron exact #592 same-run / retained provider comparison checks; no actual GET, approval, build or dispatch")
 if __name__=="__main__":main()

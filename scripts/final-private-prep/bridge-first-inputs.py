@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fixed #592 seq11/20 source and PG16 provider input preparation.
+"""Fixed #592 seq11-14 cron and seq20 PG16 provider input preparation.
 Preflight is a planned fixed Git descriptor, never a retained-source archive
-or actual checkout. Only the explicitly approved seq11 route can acquire.
+or actual checkout. Each fixed slot must have its own genuine approval.
 No dispatch, formal operation, provider download, or consumer execution.
 """
 import argparse,hashlib,importlib.util,json,pathlib,re,subprocess,sys,io,zipfile,os
@@ -19,8 +19,19 @@ PINS={
   "licenseFiles":{"licenses/LICENSE":[11308,"ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e"],"licenses/NOTICE":[168,"7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84"]}}
 }
 CRON="pg_cron|16"; RECORD="pgfr_record|16"
+# Same fixed upstream release and exact candidate notice input bytes in all
+# four #592 build-compare provider slots. Record16 artifact authority remains
+# bound to CRON above; these additions do not authorize any artifact read.
+CRON_SLOTS=(CRON,"pg_cron|15","pg_cron|17","pg_cron|18")
+for sequence,slot in enumerate(CRON_SLOTS[1:],12):
+    PINS[slot]={**PINS[CRON],"sequence":sequence}
 SDK_SHA="0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
 SDK_URL="https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip"
+CRON_SDK_PINS={
+  15:("https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip","7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"),
+  16:(SDK_URL,SDK_SHA),
+  17:("https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip","a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"),
+  18:("https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip","c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347")}
 SELECTED_SDK={"count":14,"rosterSha256":"cb4811181c46eb2f100397784761e8ce4786b8f33d552bf2fdb36687a1e02de6"}
 def need(ok,code):
     if not ok:raise ValueError(code)
@@ -42,10 +53,10 @@ def mod(p):
     spec=importlib.util.spec_from_file_location(p.stem,p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 def route(slot):
     need(slot in PINS,"BRIDGE_FIRST_FIXED_SLOT")
-    p=PINS[slot]
-    return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":16,"mode":"SAME_RUN_PINNED_CRON16_SOURCE" if slot==CRON else "SAME_RUN_PINNED_PGFR_RECORD16_SOURCE_AND_CRON_PROVIDER",
+    p=PINS[slot];major=int(slot.split("|")[1]);url,sdksha=CRON_SDK_PINS[major]
+    return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":"SAME_RUN_PINNED_CRON"+str(major)+"_SOURCE" if slot in CRON_SLOTS else "SAME_RUN_PINNED_PGFR_RECORD16_SOURCE_AND_CRON_PROVIDER",
             "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
-            "sdk_url":SDK_URL,"sdk_sha256":SDK_SHA,"needsWinflex":False}
+            "sdk_url":url,"sdk_sha256":sdksha,"needsWinflex":False}
 def planned_reference(root,slot):
     need(slot in PINS,"EXACT_BRIDGE_FIRST_SOURCE_SLOT")
     p=PINS[slot];ext=root/"build/extensions"/p["extension"]
@@ -100,7 +111,7 @@ def acquire_source(root,work,prior,slot,git):
             n=v["upstreamPath"];need(n in roster and local(up/n)==local(ext/v["repositoryPath"]),"ACTUAL_BRIDGE_UPSTREAM_LICENSE_BYTES")
     # Existing adapter/packager inputs must come from observed checkout; no
     # prior binary ZIP or retained-package README substitutes for source.
-    required={"README.md","Makefile.win","pg_cron.control","LICENSE"} if slot==CRON else {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"}
+    required={"README.md","Makefile.win","pg_cron.control","LICENSE"} if slot in CRON_SLOTS else {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"}
     need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
     return up,{"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
       "actualTree":tree,"matchedSourceFiles":len(roster),"sourceRosterSha256":sha(canon(roster)),
@@ -116,7 +127,9 @@ def bridge_comparator(root):
 def compare_provider(root,slot,inner):
     p,data=bridge_comparator(root);spec=next(x for x in data["retainedBridgeLock"]["providers"] if x["provider_slot_key"]==slot)
     return p.compare_final(inner,spec,data["actualRetainedProviderInstallMembers"][slot])
-def compare_cron(root,inner):return compare_provider(root,CRON,inner)
+def compare_cron(root,inner,slot=CRON):
+    need(slot in CRON_SLOTS,"EXACT_CRON_PROVIDER_COMPARISON_SLOT")
+    return compare_provider(root,slot,inner)
 def provider_reference(root,outer,locator,frame_raw,approval_raw,true_sha):
     """Create seq20's actual producer-input descriptor from an actual private
     archive, independent locator, raw original frame, and true approval.
@@ -390,7 +403,7 @@ def install_record_owned(root,pg,inner,d):
 def main():
     a=argparse.ArgumentParser(description=__doc__);s=a.add_subparsers(dest="op",required=True)
     n=s.add_parser("source-reference");n.add_argument("--slot",choices=list(PINS),required=True);n.add_argument("--out",type=pathlib.Path,required=True)
-    n=s.add_parser("compare-cron");n.add_argument("--inner",type=pathlib.Path,required=True)
+    n=s.add_parser("compare-cron");n.add_argument("--inner",type=pathlib.Path,required=True);n.add_argument("--slot",choices=CRON_SLOTS,default=CRON)
     n=s.add_parser("provider-reference")
     for flag in ("outer","locator","frame","approval","out"):n.add_argument("--"+flag,type=pathlib.Path,required=True)
     n.add_argument("--true-approval-rehash",required=True)
@@ -420,7 +433,7 @@ def main():
         except OSError:pass
         print(json.dumps({"status":obj["status"],"bytes":len(raw),"sha256":sha(raw),"formalBindingCount":0}))
     elif p.op=="compare-cron":
-        print(json.dumps(compare_cron(ROOT,local(p.inner)),sort_keys=True))
+        print(json.dumps(compare_cron(ROOT,local(p.inner),p.slot),sort_keys=True))
     else:
         print(json.dumps({"slot":RECORD,"sequence":20,"status":"HOLD_ACTUAL_PROVIDER_AND_RUNTIME_ROUTE",
           "providerSlot":CRON,"providerInputs":["actual unsigned inner ZIP","independent successful Run/artifact identity","original readback.json","original producer frame","original producer approval JSON and true independent rehash","actual ten-member install roster","actual runtime evidence as required"],
