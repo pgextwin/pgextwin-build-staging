@@ -1,0 +1,155 @@
+{
+  "schema": "pgextwin.cross_review_627_630_proof.v1",
+  "executedAtUtc": "2026-12-25T12:09:25Z",
+  "targets": [
+    "#627 (scripts/resolve-not-included-16-gap.py)",
+    "#630 (scripts/validate-priority-actions-45.py)"
+  ],
+  "dotPRsUntouched": [
+    "#628",
+    "#629"
+  ],
+  "counterExampleCount": 6,
+  "allFalseAcceptancesReproducedOnV1": true,
+  "allCounterExamplesRejectedOnV2": true,
+  "selfTests": {
+    "v2_627": {
+      "passed": true,
+      "passedCount": 11,
+      "totalCount": 11
+    },
+    "v2_630": {
+      "passed": true,
+      "passedCount": 7,
+      "totalCount": 7
+    }
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "v2_627Counts": {
+      "targetNonIncludedTotal": 29,
+      "existingNotIncludedJson": 13,
+      "existingByTier": {
+        "cli-unsupported": 8,
+        "official-not-adopted-self-built": 5
+      },
+      "shortfallToResolve": 16,
+      "fullySupplementableNotPlanned": 6,
+      "dataCompleteScopeHoldCandidate": 4,
+      "incompletePublicCandidateHold": 0,
+      "totalValidUniqueSupplementCandidates": 10,
+      "unidentifiedRemainderHoldMin": 6,
+      "unidentifiedRemainderHoldIfCandidatesExcluded": 10,
+      "excludedCliSupportedExternalCount": 4,
+      "stagingHintsUnmaterializedCount": 1
+    },
+    "v2_627Immutability": true,
+    "v2_630Counts": {
+      "evaluatedRows": 45,
+      "staticEvidenceValidActualHold": 45,
+      "staticEvidenceDeficient": 0,
+      "actualReadyNoHold": 0
+    },
+    "v2_630Immutability": true
+  },
+  "counterExamples": [
+    {
+      "id": "627-D1_placeholder_ja_and_future_date",
+      "targetPR": 627,
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "fullySupplementableNotPlanned": 7,
+        "incompletePublicCandidateHold": 0
+      },
+      "v2Observed": {
+        "fullySupplementableNotPlanned": 5,
+        "incompletePublicCandidateHold": 2
+      }
+    },
+    {
+      "id": "627-D2_empty_host_https_url",
+      "targetPR": 627,
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "incompletePublicCandidateHold": 0
+      },
+      "v2Observed": {
+        "incompletePublicCandidateHold": 2
+      }
+    },
+    {
+      "id": "627-D3_duplicate_identity_count_inflation",
+      "targetPR": 627,
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "fullySupplementableNotPlanned": 7,
+        "unidentifiedRemainderHoldMin": 5
+      },
+      "v2Observed": {
+        "fullySupplementableNotPlanned": 5,
+        "unidentifiedRemainderHoldMin": 7
+      }
+    },
+    {
+      "id": "630-D1_garbage_and_FAIL_actual_fields",
+      "targetPR": 630,
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "verdict": "ACTUAL_READY_NO_HOLD",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "verdict": "STATIC_EVIDENCE_DEFICIENT",
+        "deficiencies": [
+          "invalid_actual_field:finalEffectiveRecipeSha256_not_hex64",
+          "invalid_actual_field:sdkActualHostIntake_empty",
+          "invalid_actual_field:privateCandidateHead_not_hex40",
+          "invalid_actual_field:workflowHead_not_hex40",
+          "invalid_actual_field:genuineApprovalSha256_not_hex64",
+          "invalid_actual_field:actualFinalPackageSha256_not_hex64",
+          "invalid_actual_field:actualReviewResult_not_PASS",
+          "invalid_actual_field:formalBindingCount_invalid:-1",
+          "ACTUAL_STATE_CONTRADICTION:state=ACTUAL_COMPLETE_with_missing_actual_fields"
+        ]
+      }
+    },
+    {
+      "id": "630-D2_hold_state_bypassed_into_actual_ready",
+      "targetPR": 630,
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "verdict": "ACTUAL_READY_NO_HOLD",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "verdict": "STATIC_EVIDENCE_DEFICIENT",
+        "deficiencies": [
+          "ACTUAL_HOLD_STATE_CONTRADICTION:HOLD_state_with_no_hold_reasons"
+        ]
+      }
+    },
+    {
+      "id": "630-D3_cross_pg_provider_slot_and_sdk_mismatch",
+      "targetPR": 630,
+      "v1ReproducedFalseAcceptance": true,
+      "v2StrictlyRejected": true,
+      "v1Observed": {
+        "verdict": "STATIC_EVIDENCE_VALID_ACTUAL_HOLD",
+        "deficiencies": []
+      },
+      "v2Observed": {
+        "verdict": "STATIC_EVIDENCE_DEFICIENT",
+        "deficiencies": [
+          "sdkExpected_pg_major_mismatch:sdk:19!=sdk:16",
+          "provider_slot_pg_major_mismatch:pg_cron|15!=16",
+          "unknown_provider_slot:nonexistent_ext|16"
+        ]
+      }
+    }
+  ]
+}
