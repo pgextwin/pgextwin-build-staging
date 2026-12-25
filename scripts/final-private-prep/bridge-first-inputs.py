@@ -19,6 +19,22 @@ PINS={
   "licenseFiles":{"licenses/LICENSE":[11308,"ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e"],"licenses/NOTICE":[168,"7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84"]}}
 }
 CRON="pg_cron|16"; RECORD="pgfr_record|16"
+HINT_SLOTS=("pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19")
+HINT_ADAPTER=[12709,"91384d67744e29be49d96a2dce24c5697818c07c5734f6e112d9dcc12a89d42c"]
+HINT_UPSTREAM={
+    17:("REL17_1_7_2","1.7.2","05d080bf80d7b97bf5401a865d9fefd15b7b4c16"),
+    18:("REL18_1_8_1","1.8.1","9a3f851e1993d6728a9707956dabfcf22cc35b38"),
+    19:("REL19_1_9_0","1.9.0","4d3e9164dc2dc1b10dfe0c5e7a3cfe7983a8688d")}
+HINT_WINFLEX_ARCHIVE=[1042625,"39c6086ce211d5415500acc5ed2d8939861ca1696aee48909c7f6daf5122b505"]
+HINT_WINFLEX_EXE=[569344,"d370f1880fd7606325aefdf1bc10a0023187d63eb70455630550b609ff06cc46"]
+for sequence,slot in enumerate(HINT_SLOTS,34):
+    major=int(slot.split("|")[1]);ref,version,commit=HINT_UPSTREAM[major]
+    license_path="licenses/pg19/COPYRIGHT.postgresql" if major==19 else "licenses/pg17_18/COPYRIGHT.postgresql"
+    license_fact=[1103,"2f143afce841d45d35f68b97c3dae0acb1c3bedd2d47c2cb8797f35eb0236f95"] if major==19 else [1299,"6c536676501743ccbeaa5a1a592f02e207fd4c66941b21998603ca7b2c9f3322"]
+    PINS[slot]={"sequence":sequence,"extension":"pg_hint_plan","repository":"ossc-db/pg_hint_plan","ref":ref,"version":version,
+      "source_commit":commit,"manifest":[11316,"befec09f7f16715a5464b97d5823c6e01137d5d5a8faf36afd00439e77096a89"],
+      "licenseFiles":{"licenses/COPYRIGHT":[1593,"38a7a9f16b904754336aa9d9b10d1cd317f9392c84b185b4b393ef7afcc2ebc9"],
+        license_path:license_fact,"licenses/FLEX-COPYING":[1855,"97fd685958d93be7f8dab939bb8161dbd6afb0718c63bfc337c24321aea44273"]}}
 HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
 HTTP_ADAPTER=[30785,"19d69601fe5e21cc818624cdc54da814432a96de01db24192dce38c0b92bc691"]
 HTTP_PATCH=[5934,"045896246a23c7786c30b42fd6034ebee57f5554867390d1182d268cb4940bd4"]
@@ -107,21 +123,34 @@ def route(slot):
           "SAME_RUN_PINNED_PARTMAN"+str(major)+"_SOURCE" if slot in PARTMAN_SLOTS else
           "SAME_RUN_PINNED_ROARING"+str(major)+"_SOURCE" if slot in ROARING_SLOTS else
           "SAME_RUN_PINNED_HTTP"+str(major)+"_SOURCE_AND_CURL" if slot in HTTP_SLOTS else
+          "SAME_RUN_PINNED_HINT"+str(major)+"_SOURCE_AND_WINFLEX" if slot in HINT_SLOTS else
           "SAME_RUN_PINNED_PGFR_RECORD"+str(major)+"_SOURCE_AND_CRON_PROVIDER")
     return {"slot":slot,"sequence":p["sequence"],"extension":p["extension"],"major":major,"mode":mode,
             "source_url":"https://github.com/"+p["repository"]+".git","source_commit":p["source_commit"],"source_tar_sha256":None,
-            "sdk_url":url,"sdk_sha256":sdksha,"needsWinflex":False}
+            "sdk_url":url,"sdk_sha256":sdksha,"needsWinflex":slot in HINT_SLOTS}
 def planned_reference(root,slot):
     need(slot in PINS,"EXACT_BRIDGE_FIRST_SOURCE_SLOT")
     p=PINS[slot];ext=root/"build/extensions"/p["extension"]
     raw=local(ext/"extension.json");need(pair(raw)==p["manifest"],"EXACT_BRIDGE_CANDIDATE_MANIFEST")
     m=parse(raw)
-    need(m["name"]==p["extension"] and m["upstream"]=={"repository":p["repository"],"ref":p["ref"],"version":p["version"],"commit":p["source_commit"]} and m["license"]["verifyAgainstUpstream"] is True,"EXACT_BRIDGE_SOURCE_MANIFEST")
+    expected_upstream={"ref":p["ref"],"version":p["version"],"commit":p["source_commit"]}
+    if slot in HINT_SLOTS:
+        major=slot.split("|")[1]
+        need(m["upstream"]["repository"]==p["repository"] and m["upstream"]["perPostgresql"][major]==expected_upstream,"EXACT_HINT_PER_MAJOR_SOURCE_MANIFEST")
+        license_rows=m["license"]["perPostgresql"][major]
+    else:
+        need(m["upstream"]=={"repository":p["repository"],**expected_upstream},"EXACT_BRIDGE_SOURCE_MANIFEST")
+        license_rows=m["license"]["files"]
+    need(m["name"]==p["extension"] and m["license"]["verifyAgainstUpstream"] is True,"EXACT_BRIDGE_SOURCE_MANIFEST")
     obs={}
-    for v in m["license"]["files"]:
+    for v in license_rows:
         name=v["repositoryPath"];b=local(ext/name)
         need(name in p["licenseFiles"] and pair(b)==p["licenseFiles"][name],"EXACT_BRIDGE_NOTICE_INPUT_BYTES")
         obs[name]={"origin":v.get("origin","upstream"),**fact(b)}
+    if slot in HINT_SLOTS:
+        name="licenses/FLEX-COPYING";raw_license=local(ext/name)
+        need(pair(raw_license)==p["licenseFiles"][name] and any(x["source"]=="packaging" and x["path"]==name and x["destination"]=="LICENSES/FLEX-COPYING" for x in m["packaging"]["perPostgresql"][slot.split("|")[1]]["files"]),"EXACT_HINT_FLEX_NOTICE")
+        obs[name]={"origin":"packaging",**fact(raw_license)}
     need(set(obs)==set(p["licenseFiles"]),"EXACT_BRIDGE_NOTICE_INPUT_SET")
     ref={"schema":"pgextwin.bridge-first.planned-fixed-git-reference/v1","status":"PLANNED_FIXED_COMMIT_NOT_ACQUIRED",
       "slot":slot,"sourceGitUrl":"https://github.com/"+p["repository"]+".git","sourceCommit":p["source_commit"],
@@ -140,6 +169,11 @@ def planned_reference(root,slot):
         need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==HTTP_ADAPTER and pair(patch)==HTTP_PATCH and
              m["build"]["toolchain"]=={"kind":"http-curl-local-original","version":"8.24.0"},"EXACT_HTTP_LOCAL_ADAPTER_PATCH")
         ref["candidateAdapter"]=fact(adapter);ref["candidatePatch"]=fact(patch)
+    elif slot in HINT_SLOTS:
+        adapter=local(ext/"adapter.ps1")
+        need(m["adapter"]["path"]=="adapter.ps1" and pair(adapter)==HINT_ADAPTER and
+             m["build"]["toolchain"]=={"kind":"pg-hint-plan-local-original","winFlexVersion":"2.5.24","coreSourceMode":"pinned-exact-pg-config"},"EXACT_HINT_LOCAL_ADAPTER")
+        ref["candidateAdapter"]=fact(adapter)
     return ref
 def source_reference(root,obj,slot):
     need(obj==planned_reference(root,slot),"PLANNED_BRIDGE_SOURCE_REFERENCE_MISMATCH")
@@ -174,7 +208,7 @@ def acquire_source(root,work,prior,slot,git):
     git(up,"checkout","--quiet","--detach",r["source_commit"])
     tree,roster=verify_git_tree(up,r["source_commit"],git)
     ext=root/"build/extensions"/r["extension"];m=parse(local(ext/"extension.json"))
-    for v in m["license"]["files"]:
+    for v in (m["license"]["perPostgresql"][slot.split("|")[1]] if slot in HINT_SLOTS else m["license"]["files"]):
         if "upstreamPath" in v:
             n=v["upstreamPath"];need(n in roster and local(up/n)==local(ext/v["repositoryPath"]),"ACTUAL_BRIDGE_UPSTREAM_LICENSE_BYTES")
     # Existing adapter/packager inputs must come from observed checkout; no
@@ -183,6 +217,7 @@ def acquire_source(root,work,prior,slot,git):
               {"README.md","LICENSE.txt","pg_partman.control","src/pg_partman_bgw.c"} if slot in PARTMAN_SLOTS else
               set(ROARING_TRACKED)|{"README.md","LICENSE","roaringbitmap.control"} if slot in ROARING_SLOTS else
               {"README.md","LICENSE.md","http.c","http.control"} if slot in HTTP_SLOTS else
+              {"README.md","COPYRIGHT","COPYRIGHT.postgresql","pg_hint_plan.c","pg_hint_plan.control","query_scan.l"} if slot in HINT_SLOTS else
               {"README.md","LICENSE","NOTICE","pgfr_record/extension.control","pgfr_record/install.sql"})
     need(required<=set(roster),"ACTUAL_BRIDGE_SOURCE_INPUTS")
     observed={"status":"ACTUAL_PINNED_GIT_TREE_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
@@ -191,6 +226,7 @@ def acquire_source(root,work,prior,slot,git):
       "actualGitCheckoutVerified":True,"actualUpstreamReadme":roster["README.md"],"formalBindingCount":0}
     if slot in ROARING_SLOTS:
         observed["roaringTrackedPreimages"]={name:roster[name] for name in ROARING_TRACKED}
+    if slot in HINT_SLOTS:observed["hintQueryScanInput"]=fact(local(up/"query_scan.l"))
     return up,observed
 def bridge_comparator(root):
     # Reuse the exact already-reviewed #590 compare_final and locked provider
@@ -228,6 +264,22 @@ def compare_roaring(root,slot,inner):
     need(slot in ROARING_SLOTS,"EXACT_ROARING_GENERATION_SLOT")
     c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)
     return c.compare(inner,row)
+def compare_hint(root,slot,inner,source,report):
+    need(slot in HINT_SLOTS,"EXACT_HINT_GENERATION_SLOT")
+    c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)
+    generated=c.compare(inner,row);r=route(slot)
+    need(source["actualGitCheckoutVerified"] is True and source["actualCommit"]==r["source_commit"] and
+         report["schema"]=="pgextwin.hint-private-build-observation/v1" and report["extension"]=="pg_hint_plan" and
+         report["pgMajor"]==r["major"] and report["winFlexVersion"]=="2.6.4" and
+         [report["winFlexArchive"]["bytes"],report["winFlexArchive"]["sha256"]]==HINT_WINFLEX_ARCHIVE and
+         [report["winFlexExe"]["bytes"],report["winFlexExe"]["sha256"]]==HINT_WINFLEX_EXE and
+         report["queryScanInput"]==source["hintQueryScanInput"] and
+         report["c11"] is (r["major"]==19) and report["runtimeExecuted"] is False and report["formalBindingCount"]==0,"ACTUAL_HINT_SCANNER_BUILD_SCOPE")
+    scan=report["generatedQueryScan"];need(type(scan["bytes"]) is int and scan["bytes"]>0 and re.fullmatch("[a-f0-9]{64}",scan["sha256"]) is not None,"ACTUAL_HINT_GENERATED_SCANNER_FACT")
+    actual=c.inspect_bytes(inner);need([report["dll"]["bytes"],report["dll"]["sha256"]]==actual["install_members"]["lib/pg_hint_plan.dll"],"ACTUAL_HINT_BUILD_DLL_JOIN")
+    exports=report["requiredExports"]
+    need(set(exports) in ({"Pg_magic_func","_PG_init"},{"Pg_magic_func","_PG_init","_PG_fini"}) and len(exports)==len(set(exports)),"ACTUAL_HINT_REQUIRED_EXPORT_OBSERVATION")
+    return generated
 def compare_http(root,slot,inner,report):
     need(slot in HTTP_SLOTS,"EXACT_HTTP_GENERATION_SLOT")
     c,data=generation_comparator(root);row=next(x for x in data["slots"] if x["slot_key"]==slot)

@@ -46,9 +46,9 @@ def make_frame(a):
         need(receipts["provider"]==q.canonical(provider)+b"\n","EXACT_PROVIDER_DESCRIPTOR_RAW_ENCODING")
     else:need(all(x is None for x in (a.provider_reference,a.producer_frame,a.producer_approval)),"PROVIDER_NOT_DECLARED_FOR_SLOT")
     if route["needsWinflex"]:
-        need(a.winflex_receipt is not None,"REQUIRED_WINFLEX_RECEIPT_FOR_PG_TLE")
+        need(a.winflex_receipt is not None,"REQUIRED_FIXED_SLOT_WINFLEX_RECEIPT")
         receipts["winflex"]=read(a.winflex_receipt);q.prior_host_receipt(q.parse(receipts["winflex"]),"winflex")
-    else:need(a.winflex_receipt is None,"WINFLEX_RECEIPT_NOT_NEEDED_FOR_RUM")
+    else:need(a.winflex_receipt is None,"WINFLEX_RECEIPT_NOT_DECLARED_FOR_SLOT")
     if a.slot in q.HTTP_SLOTS:
         need(a.curl_receipt is not None,"HTTP_CURL_HOST_RECEIPT_REQUIRED")
         receipts["curl"]=read(a.curl_receipt);q.curl_receipt(q.parse(receipts["curl"]))
@@ -96,7 +96,10 @@ def make_frame(a):
         frame["actual_provider_descriptor_sha256"]=q.sha(receipts["provider"])
     if route["needsWinflex"]:
         frame["host"].update({"host_local_winflex_positive":True,"winflex_host_intake_receipt_sha256":q.sha(receipts["winflex"]),
-          "winflex_archive_sha256":win["sha256"],"winflex_archive_bytes":win["bytes"],"winflex_exe_sha256":win["exeSha256"],"winflex_exe_bytes":win["exeBytes"],"pg_tle_local_intake_wired":True})
+          "winflex_archive_sha256":win["sha256"],"winflex_archive_bytes":win["bytes"],"winflex_exe_sha256":win["exeSha256"],"winflex_exe_bytes":win["exeBytes"]})
+        if a.slot in q.HINT_SLOTS:
+            frame["host"].update(hint_separate_local_intake_wired=True,hint_flex_version_expected="2.6.4")
+        else:frame["host"]["pg_tle_local_intake_wired"]=True
     need(live["guards_independently_reviewed"] is True,"MUSE_REVIEWED_ACTUAL_WORKFLOW_GUARDS")
     w.recipe_row(row,frame)
     a.out.mkdir(exist_ok=False);(a.out/"receipts").mkdir()
