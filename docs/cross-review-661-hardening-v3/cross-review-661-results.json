@@ -1,0 +1,248 @@
+{
+  "schema": "pgextwin.cross_review_661_hardening_v3.v1",
+  "executedAtUtc": "2026-12-25T13:49:27Z",
+  "targetPR": {
+    "number": 661,
+    "branch": "rehearsal/cross-review-659-hardening-v2",
+    "headRefOid": "df290c31f41faf6ffca312a47451909a1f14e751"
+  },
+  "totals": {
+    "mutationsTried": 12,
+    "v2CorrectlyRejected": 4,
+    "v2FalseAcceptanceReproduced": 8,
+    "v3StrictlyRejected": 12,
+    "v3FalseAcceptanceRemaining": 0
+  },
+  "countsByCategory": {
+    "CAT-1_pr631_summary_and_baseline_bypass": {
+      "tried": 2,
+      "v2Rejected": 0,
+      "v2FalseAcceptance": 2,
+      "v3Rejected": 2,
+      "v3Remaining": 0
+    },
+    "CAT-2_packet_structure_and_content_stripping": {
+      "tried": 2,
+      "v2Rejected": 0,
+      "v2FalseAcceptance": 2,
+      "v3Rejected": 2,
+      "v3Remaining": 0
+    },
+    "CAT-3_cross_review_nonreg_and_v1_category_drift": {
+      "tried": 2,
+      "v2Rejected": 0,
+      "v2FalseAcceptance": 2,
+      "v3Rejected": 2,
+      "v3Remaining": 0
+    },
+    "CAT-4_python_bool_float_equality_bypass": {
+      "tried": 1,
+      "v2Rejected": 0,
+      "v2FalseAcceptance": 1,
+      "v3Rejected": 1,
+      "v3Remaining": 0
+    },
+    "CAT-5_rogue_chain_injection": {
+      "tried": 1,
+      "v2Rejected": 0,
+      "v2FalseAcceptance": 1,
+      "v3Rejected": 1,
+      "v3Remaining": 0
+    },
+    "CAT-6_round1_control_guards": {
+      "tried": 4,
+      "v2Rejected": 4,
+      "v2FalseAcceptance": 0,
+      "v3Rejected": 4,
+      "v3Remaining": 0
+    }
+  },
+  "v3SelfTest": {
+    "passed": true,
+    "passedCount": 32,
+    "totalCount": 32
+  },
+  "realDataNonRegression": {
+    "passed": true,
+    "overallVerdict": "NO_GO_FORMAL_INTEGRATION_BLOCKED_6_OF_6_FINAL_INTEGRATED_V2",
+    "formalIntegrationAllowed": false,
+    "deficiencies": [],
+    "inputImmutabilityVerified": true,
+    "trackedInputFilesCount": 14
+  },
+  "mutations": [
+    {
+      "id": "R2-M01",
+      "category": "CAT-1_pr631_summary_and_baseline_bypass",
+      "description": "Zero out pr631_summary counts.trueFormalIntegrationBlockerCount and trueBlockersByCategory",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr631:trueFormalIntegrationBlockerCount_invalid:0",
+        "pr631:trueBlockersByCategory_mismatch:{}"
+      ]
+    },
+    {
+      "id": "R2-M02",
+      "category": "CAT-1_pr631_summary_and_baseline_bypass",
+      "description": "Tamper pr631_summary governanceBaselineAudit to baselineUnchanged=false & 296/296 binding",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr631:governanceBaselineAudit_invalid"
+      ]
+    },
+    {
+      "id": "R2-M03",
+      "category": "CAT-2_packet_structure_and_content_stripping",
+      "description": "Inject non-dict junk into pr652_packet options and wipe sourceReferences & postDecisionWorkOrder",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr652_packet:options_not_ABC",
+        "pr652_packet:sourceReferences_empty",
+        "pr652_packet:postDecisionWorkOrder_empty"
+      ]
+    },
+    {
+      "id": "R2-M04",
+      "category": "CAT-2_packet_structure_and_content_stripping",
+      "description": "Drift category to live-check in pr652_summary packetAudit and pr657_summary ownerPacketBridge",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr652_summary:packetAudit_owner_state_invalid",
+        "pr657_summary:ownerPacketBridge_invalid"
+      ]
+    },
+    {
+      "id": "R2-M05",
+      "category": "CAT-3_cross_review_nonreg_and_v1_category_drift",
+      "description": "Forge pr657_cross_review realDataNonRegression overallVerdict to GO and inject deficiencies",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr657_cross_review:non_regression_verdict_invalid:'GO_FORMAL_INTEGRATION_APPROVED'",
+        "pr657_cross_review:non_regression_deficiencies_nonempty:['tampered_go_drift']"
+      ]
+    },
+    {
+      "id": "R2-M06",
+      "category": "CAT-3_cross_review_nonreg_and_v1_category_drift",
+      "description": "Corrupt countsByCategory v1Rejected/v1FalseAcceptance math and duplicate mutation IDs in pr657_cross_review",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr657_cross_review:countsByCategory_v1_math_invalid:CAT-1_matrix_closability_bypass={'tried': 1, 'v1Rejected': -5, 'v1FalseAcceptance': 999, 'v2Rejected': 1, 'v2Remaining': 0}",
+        "pr657_cross_review:countsByCategory_v1_sum_mismatch:sumV1Rej=4,sumV1FA=6",
+        "pr657_cross_review:mutation_id_duplicate:M01_matrix_closable_true"
+      ]
+    },
+    {
+      "id": "R2-M07",
+      "category": "CAT-4_python_bool_float_equality_bypass",
+      "description": "Replace coverageAudit categoryCounts ints with Python bool/float equivalents (True==1, 2.0==2)",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr657_summary:coverageAudit_categoryCounts_mismatch"
+      ]
+    },
+    {
+      "id": "R2-M08",
+      "category": "CAT-5_rogue_chain_injection",
+      "description": "Inject rogue extra key pr999=GO_FORMAL_INTEGRATION_APPROVED into pr650_summary integratedValidatorChain",
+      "v2Rejected": false,
+      "v2FalseAcceptance": true,
+      "v2Deficiencies": [],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr650:integratedValidatorChain_mismatch"
+      ]
+    },
+    {
+      "id": "R2-M09",
+      "category": "CAT-6_round1_control_guards",
+      "description": "Control: empty pr652_packet options & tamper schema (R1 M01)",
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "pr652_packet:schema_invalid:'tampered.v0'",
+        "pr652_packet:options_not_ABC"
+      ],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr652_packet:schema_invalid:'tampered.v0'",
+        "pr652_packet:options_not_ABC"
+      ]
+    },
+    {
+      "id": "R2-M10",
+      "category": "CAT-6_round1_control_guards",
+      "description": "Control: forge pr657_summary ownerPacketBridge hardenedValidatorPR=999 (R1 M03)",
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "pr657_summary:ownerPacketBridge_invalid"
+      ],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr657_summary:ownerPacketBridge_invalid"
+      ]
+    },
+    {
+      "id": "R2-M11",
+      "category": "CAT-6_round1_control_guards",
+      "description": "Control: all-zero targetPR headRefOid in pr657_cross_review (R1 M04)",
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "pr657_cross_review:targetPR_head_invalid:'0000000000000000000000000000000000000000'"
+      ],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr657_cross_review:targetPR_head_invalid:'0000000000000000000000000000000000000000'"
+      ]
+    },
+    {
+      "id": "R2-M12",
+      "category": "CAT-6_round1_control_guards",
+      "description": "Control: forge pr650_summary recorded #631 SHA-256 (R1 M06)",
+      "v2Rejected": true,
+      "v2FalseAcceptance": false,
+      "v2Deficiencies": [
+        "pr650:upstream_sha_mismatch:pr631_summary"
+      ],
+      "v3Rejected": true,
+      "v3FalseAcceptance": false,
+      "v3Deficiencies": [
+        "pr650:upstream_sha_mismatch:pr631_summary"
+      ]
+    }
+  ]
+}
