@@ -1,0 +1,363 @@
+{
+  "actualAuthorizations": 0,
+  "actualNetworkRequests": 0,
+  "actualSignatures": 0,
+  "additionalCasesPassed": 34,
+  "cases": [
+    {
+      "case": "timeout then HTTP 403 with timeout-like text",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": 403,
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "timeout then HTTP 404 with timeout-like text",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": 404,
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "timeout then HTTP 429 with timeout-like text",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": 429,
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "timeout then HTTP 503 with timeout-like text",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": 503,
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "timeout then TLS certificate error",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": "AUTH_INTENT_MISSING_OR_INVALID",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "timeout then incomplete response exception (no third request)",
+      "fixtureRequests": 2,
+      "result": {
+        "raised": "IncompleteRead"
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "text-only URL error is not a typed timeout",
+      "fixtureRequests": 1,
+      "result": {
+        "raised": "URLError"
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "connection reset is not a typed timeout",
+      "fixtureRequests": 1,
+      "result": {
+        "raised": "URLError"
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "two actual CLI timeouts suppress all binding outputs",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": "AUTH_UPSTREAM_ARCHIVE_TIMEOUT",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "timeout then short EOF SHA mismatch suppresses all binding outputs",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": "AUTH_SHA_CONFLICT_4SHA",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "discarded request URL mutation cannot change retry request",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": null,
+        "exit": 0,
+        "outputRecords": 1
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "GitLab timeout retries same full commit URI",
+      "fixtureRequests": 2,
+      "result": "PASS",
+      "retryDelays": 1
+    },
+    {
+      "case": "malformed upstream commit denied without request",
+      "fixtureRequests": 0,
+      "result": {
+        "raised": "AUTH_TARGET_NOT_ADMITTED"
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "unsupported upstream host denied without request",
+      "fixtureRequests": 0,
+      "result": {
+        "raised": "AUTH_TARGET_NOT_ADMITTED"
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "different actual extension source commit denied before request",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_SHA_CONFLICT_4SHA",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "different protected caller reusable pin denied before request",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_SHA_CONFLICT_4SHA",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "actual signer pin substituted",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_SHA_CONFLICT_4SHA",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "actual signer URI substituted",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_INTENT_MISSING_OR_INVALID",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "caller workflow URI substituted",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_INTENT_MISSING_OR_INVALID",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "current intent artifact name substituted",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_INTENT_MISSING_OR_INVALID",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "caller Run input substituted",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_RUN_ID_MISMATCH",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "caller attempt input substituted",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_RUN_ATTEMPT_MISMATCH",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "unapproved dispatch event",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_EVENT_NOT_ALLOWED",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "actual Run attempt2",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_RUN_ATTEMPT_MISMATCH",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "publishing intent altered at actual CLI",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_PUBLISHING_FORBIDDEN",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "actual upstream intent SHA input substituted",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_SHA_CONFLICT_4SHA",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "existing exact owner comment fixture retains bounded timeout retry",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": null,
+        "exit": 0,
+        "outputRecords": 1
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "wrong owner numeric identity denied",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_ACTOR_NOT_OWNER",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "wrong owner payload identity denied",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_ACTOR_NOT_OWNER",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "other issue denied before source request",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_ISSUE_NOT_CENTRAL_311",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "other extension command cannot borrow approved intent",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_TARGET_NOT_ADMITTED",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "other comment ID cannot borrow approved intent",
+      "fixtureRequests": 0,
+      "result": {
+        "errorCode": "AUTH_EVENT_PAYLOAD_MISMATCH",
+        "exit": 1,
+        "outputRecords": 0
+      },
+      "retryDelays": 0
+    },
+    {
+      "case": "emit-intents same commit three majors uses one retry total",
+      "fixtureRequests": 2,
+      "result": {
+        "allNonpublishing": true,
+        "fixtureIntentWrites": 3,
+        "variantInputs": 3
+      },
+      "retryDelays": 1
+    },
+    {
+      "case": "emit-intents timeout exhaustion writes no intent",
+      "fixtureRequests": 2,
+      "result": {
+        "errorCode": "AUTH_UPSTREAM_ARCHIVE_TIMEOUT",
+        "fixtureIntentWrites": 0
+      },
+      "retryDelays": 1
+    }
+  ],
+  "dispatches": 0,
+  "fixtureOnly": true,
+  "implementationDefectReproduced": false,
+  "parentCasesPassed": 19,
+  "parentPatchBlob": "b0bdf80f788918d87784181aa28daa43ad2b95aa",
+  "parentTestBlob": "30220dbd52fd160753f806a753c445461584776a",
+  "proposedPatchUnchanged": true,
+  "schema": "pgextwin.signing-timeout-cross-review/v1",
+  "execution": {
+    "python": "3.12.16",
+    "sourceFiles": "exact #638 frozen public six helper/declaration/workflow blobs from already held connector bytes",
+    "parentHead": "c043ce119ef6428c1b39aa5efd63c5d53c5d942c",
+    "patchBlob": "b0bdf80f788918d87784181aa28daa43ad2b95aa",
+    "parentTestBlob": "30220dbd52fd160753f806a753c445461584776a",
+    "fullProductionSuiteExecuted": false,
+    "actualLiveRedirectOrAvailabilityTest": false
+  },
+  "counts": {
+    "zeroFixtureRequests": 19,
+    "twoRequestCases": 13,
+    "actualCliEntryDenied": 24,
+    "actualCliEntryValidFixture": 2,
+    "existingAndAdditional": 53
+  },
+  "governance": {
+    "diagnostic": 296,
+    "repairPending": 0,
+    "formal": 0,
+    "productionWrites": 0
+  }
+}
