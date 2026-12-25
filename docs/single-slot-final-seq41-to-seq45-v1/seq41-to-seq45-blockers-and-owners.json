@@ -1,0 +1,246 @@
+{
+  "schema": "pgextwin.single-slot-final-seq41-to-seq45-blockers-and-owners/v1",
+  "targetRange": "seq 41..seq 45",
+  "verdict": "NO_GO_HOLD",
+  "readyForDispatchCount": 0,
+  "targetSlotCount": 5,
+  "resolvedBlockers": [
+    {
+      "id": "DOT-1",
+      "item": "PGPORT guard live-observe",
+      "owner": "dot",
+      "status": "RESOLVED",
+      "evidence": "Muse-confirmed PGPORT re-run Run 51810712634 completed/success."
+    }
+  ],
+  "remainingBlockers": [
+    {
+      "id": "DOT-2",
+      "item": "Missing metadata/final-private-prep/effective-recipes.json & runtime recipe binding",
+      "owner": "dot",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pgfr_analyze|18",
+        "timeseries|16",
+        "timeseries|15",
+        "timeseries|17",
+        "timeseries|18"
+      ],
+      "evidence": "scripts/final-private-prep/single-slot-final.py:196 (PR #691, applied to 09ccfe92) reads metadata/final-private-prep/effective-recipes.json, absent in PR #680/#691 (only effective-recipes-delivery-index.json exists, actual_final_runtime_recipe_sha256: null)."
+    },
+    {
+      "id": "DOT-3",
+      "item": "Full 40-char expected_commit SHA on private-prep candidate/final-296-v1 & slot additional_holds",
+      "owner": "dot",
+      "status": "UNDETERMINED",
+      "appliesTo": [
+        "pgfr_analyze|18",
+        "timeseries|16",
+        "timeseries|15",
+        "timeseries|17",
+        "timeseries|18"
+      ],
+      "evidence": "Observed private-prep short HEAD is 09ccfe92; full 40-char lowercase SHA required after DOT-2/holds clear (pgfr_analyze|18: CONSUMER_OWN_RUNTIME_BRIDGE + SDK_SELECTED_MEMBER_EDGE; timeseries|15..18: CONSUMER_OWN_RUNTIME_BRIDGE + TIMESERIES_POLICY_A; all 5 manifest_sha256 match PR #680 extension.json)."
+    },
+    {
+      "id": "DEP-1",
+      "item": "Upstream final provider packages & bridge closure prerequisites (pg_cron + pgfr_record / pg_partman)",
+      "owner": "Muse/upstream_execution_order",
+      "status": "BLOCKED",
+      "appliesTo": [
+        "pgfr_analyze|18",
+        "timeseries|16",
+        "timeseries|15",
+        "timeseries|17",
+        "timeseries|18"
+      ],
+      "evidence": "PR #592 / #685 require completed final same-PG provider outputs for pg_cron|18 & pgfr_record|18 + selected sdk:18 edge (seq 41) and pg_cron|15..18 & pg_partman|15..18 (seq 42..45) before BRIDGE_WITNESS dispatch (live bridge closure 0/28)."
+    },
+    {
+      "id": "MUSE-1",
+      "item": "allow_pinned_get (boolean)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pgfr_analyze|18",
+        "timeseries|16",
+        "timeseries|15",
+        "timeseries|17",
+        "timeseries|18"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires boolean allow_pinned_get (default: false) per Run."
+    },
+    {
+      "id": "MUSE-2",
+      "item": "sdk_preflight (fresh one-slot approval/SDK capsule)",
+      "owner": "Muse",
+      "status": "UNDETERMINED_UNTIL_DISPATCH",
+      "appliesTo": [
+        "pgfr_analyze|18",
+        "timeseries|16",
+        "timeseries|15",
+        "timeseries|17",
+        "timeseries|18"
+      ],
+      "evidence": ".github/workflows/single-slot-final.yml requires sdk_preflight string per Run; host-intake-9 Run 51808551945 (9/9 success) verified sdk:15, sdk:16, sdk:17, sdk:18 on private-prep, but private receipt JSONs are not copied to public staging."
+    }
+  ],
+  "perSlotSummary": [
+    {
+      "seq": 41,
+      "slot": "pgfr_analyze|18",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "DEP-1",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|18",
+        "pgfr_record|18"
+      ],
+      "bridgeEdgesInPr685": [
+        "pgfr_analyze|18<-provider:pg_cron|18",
+        "pgfr_analyze|18<-provider:pgfr_record|18",
+        "pgfr_analyze|18<-sdk:18"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "SDK_SELECTED_MEMBER_EDGE"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 42,
+      "slot": "timeseries|16",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "DEP-1",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|16",
+        "pg_partman|16"
+      ],
+      "bridgeEdgesInPr685": [
+        "timeseries|16<-provider:pg_cron|16",
+        "timeseries|16<-provider:pg_partman|16"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 43,
+      "slot": "timeseries|15",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "DEP-1",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|15",
+        "pg_partman|15"
+      ],
+      "bridgeEdgesInPr685": [
+        "timeseries|15<-provider:pg_cron|15",
+        "timeseries|15<-provider:pg_partman|15"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 44,
+      "slot": "timeseries|17",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "DEP-1",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|17",
+        "pg_partman|17"
+      ],
+      "bridgeEdgesInPr685": [
+        "timeseries|17<-provider:pg_cron|17",
+        "timeseries|17<-provider:pg_partman|17"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    },
+    {
+      "seq": 45,
+      "slot": "timeseries|18",
+      "kind": "BRIDGE_WITNESS",
+      "mode": "runtime_witness",
+      "verdict": "NO_GO_HOLD",
+      "readyForDispatch": false,
+      "resolvedBlockerIds": [
+        "DOT-1"
+      ],
+      "remainingBlockerIds": [
+        "DOT-2",
+        "DOT-3",
+        "DEP-1",
+        "MUSE-1",
+        "MUSE-2"
+      ],
+      "upstreamProviderDependencies": [
+        "pg_cron|18",
+        "pg_partman|18"
+      ],
+      "bridgeEdgesInPr685": [
+        "timeseries|18<-provider:pg_cron|18",
+        "timeseries|18<-provider:pg_partman|18"
+      ],
+      "slotSpecificAdditionalHolds": [
+        "CONSUMER_OWN_RUNTIME_BRIDGE",
+        "TIMESERIES_POLICY_A"
+      ],
+      "manifestSha256MatchesPr680ExtensionJson": true
+    }
+  ]
+}
