@@ -111,17 +111,26 @@ def host_intake(spec,path,bridge,comparator,source_verifier,winflex):
         x=comparator.verify_sdk(path,sdk)
         # Core member bindings already present in the final-ten SDK pin.
         core={}
-        with zipfile.ZipFile(path) as z:
-            entries=z.infolist()
-            for xspec in (spec["postgresMember"],spec["importMember"]):
-                n=xspec["path"]
-                matches=[v for v in entries if v.filename.casefold()==n.casefold()]
-                need(len(matches)==1 and matches[0].filename==n and not matches[0].is_dir()
-                     and matches[0].file_size==xspec["bytes"] and not matches[0].flag_bits&1,
-                     "SDK_CORE_MEMBER_IDENTITY")
-                core[n]=facts(z.read(matches[0]))
-                need(core[n]==[xspec["bytes"],xspec["sha256"]],"SDK_CORE_MEMBER_BYTES")
-        actual={"archive":{"bytes":x["actualArchiveBytes"],"sha256":x["actualArchiveSha256"]},
+        # Independently bind this core-member observation to the same exact
+        # whole-archive bytes verified by the pinned SDK comparator. The path
+        # may have changed between opens with matching size/mtime; the core
+        # files alone cannot identify all other members in the archive.
+        with path.open("rb") as core_stream:
+            with zipfile.ZipFile(core_stream) as z:
+                entries=z.infolist()
+                for xspec in (spec["postgresMember"],spec["importMember"]):
+                    n=xspec["path"]
+                    matches=[v for v in entries if v.filename.casefold()==n.casefold()]
+                    need(len(matches)==1 and matches[0].filename==n and not matches[0].is_dir()
+                         and matches[0].file_size==xspec["bytes"] and not matches[0].flag_bits&1,
+                         "SDK_CORE_MEMBER_IDENTITY")
+                    core[n]=facts(z.read(matches[0]))
+                    need(core[n]==[xspec["bytes"],xspec["sha256"]],"SDK_CORE_MEMBER_BYTES")
+            core_stream.seek(0)
+            core_archive=source_verifier.sha_stream(core_stream)
+        need(core_archive=={"bytes":x["actualArchiveBytes"],"sha256":x["actualArchiveSha256"]},
+             "SDK_CORE_ARCHIVE_IDENTITY")
+        actual={"archive":core_archive,
                 "entryCount":spec["entryCount"],"coreMembers":core,
                 "selectedMemberCount":x["actualSelectedMemberCount"],
                 "selectedMemberRosterSha256":x["actualSelectedRosterSha256"]}
