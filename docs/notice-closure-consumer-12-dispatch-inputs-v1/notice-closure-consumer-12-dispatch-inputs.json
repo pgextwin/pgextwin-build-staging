@@ -1,0 +1,3349 @@
+{
+  "schema": "pgextwin.notice-closure-consumer-12-dispatch-inputs/v1",
+  "status": "NO_GO_HOLD",
+  "targetDescription": "Step 4 NOTICE closure direct dispatch inputs pack for the 12 consumer slots (pgfr_record|15..18, pgfr_analyze|15..18, timeseries|15..18) predicated on PR #718 consumer runtime witness.",
+  "readyCriteria": [
+    "All 6 workflow_dispatch inputs (expected_commit, slot, mode, allow_pinned_get, sdk_preflight, private_input_envelope) are non-null and accepted by live single-slot-final.yml & single-slot-final.py.",
+    "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has completed with verified receipt (consumer_runtime_witness_run_receipt != null) and all upstream providers (pg_cron|15..18, pg_partman|15..18, pgfr_record|15..18) have completed final outputs with producer_normal_cleanup=True.",
+    "actual_notice_input_roster_sha256 is fixed from a verified private receipt (single-slot-final.py:111) and dot-owned extensions/<ext>/extension.json spdx + pg_cron NOTICE-83 delta files are merged on candidate HEAD.",
+    "No active blockers remain for the slot.",
+    "Owner K4 source/rights sign-off is recorded where required (including upstream provider pg_cron|15..18 NOTICE-83 closure)."
+  ],
+  "counts": {
+    "targetConsumerSlots": 12,
+    "readySlotsCount": 0,
+    "notReadySlotsCount": 12,
+    "coveredBridgeEdges": 28,
+    "centralProviderEdges": 20,
+    "selectedSdkEdges": 8,
+    "byExtension": {
+      "pgfr_record": 4,
+      "pgfr_analyze": 4,
+      "timeseries": 4
+    },
+    "byPgMajor": {
+      "15": 3,
+      "16": 3,
+      "17": 3,
+      "18": 3
+    },
+    "workflowInputsPerSlot": 6,
+    "workflowFixedInputsPerSlot": 2,
+    "workflowNullInputsPerSlot": 4,
+    "workflowFixedInputsTotal": 24,
+    "workflowNullInputsTotal": 48,
+    "noticeDynamicNullFieldsTotal": 80,
+    "formalBindingCount": 0
+  },
+  "duplicateCheck": {
+    "checkedExistingPrsAndBranches": [
+      {
+        "pr": 713,
+        "branch": "rehearsal/notice-closure-61-ordinary-dispatch-inputs-v1",
+        "head": "4818421d30a30cd2e5ebf128d16ea129d4c0e102",
+        "scope": "NOTICE-83 minus priority-45 overlap = 61 ordinary slots (0 overlap with consumer 12 slots)",
+        "duplicatesThisPack": false
+      },
+      {
+        "pr": 714,
+        "branch": "rehearsal/bridge-28-consumer-runtime-witness-dispatch-inputs-v1",
+        "head": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "scope": "Bridge 28 edges consumer runtime witness inputs (not NOTICE closure)",
+        "duplicatesThisPack": false
+      },
+      {
+        "pr": 716,
+        "branch": "rehearsal/unbundled-six-completeness-dispatch-inputs-v1",
+        "head": "41810646dcd915cf9fb9b1c5973f245445efd9f2",
+        "scope": "Unbundled 6 completeness items (not consumer 12 NOTICE closure)",
+        "duplicatesThisPack": false
+      },
+      {
+        "pr": 718,
+        "branch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "head": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "scope": "Consumer 12 slots runtime witness execution pack (mode=runtime_witness; prerequisite for this NOTICE closure pack)",
+        "duplicatesThisPack": false
+      },
+      {
+        "pr": 684,
+        "branch": "rehearsal/consumer-runtime-witness-notice-closure-v2",
+        "head": "cd56ef16d7fba4fd39fbf664ac939120bcbd9979",
+        "scope": "Static public NOTICE/SPDX component inventory (21 extensions + 4 host SDKs; not a per-slot direct dispatch pack)",
+        "duplicatesThisPack": false
+      },
+      {
+        "pr": 687,
+        "branch": "rehearsal/notice-bridge-closure-post-host-intake-51808551945-v1",
+        "head": "4c8ea5d32585991c442224ccaa29f82f231dbf3f",
+        "scope": "Post host-intake-9 closure delta report (not a per-slot direct dispatch pack)",
+        "duplicatesThisPack": false
+      }
+    ],
+    "duplicateFound": false
+  },
+  "governance": {
+    "formalBinding": false,
+    "publication": false,
+    "signing": false,
+    "merge": false,
+    "workflowDispatchExecuted": false,
+    "draftPrMarkedReady": false,
+    "privateReceiptsCopied": false,
+    "dotOrAgyOwnedPathsTouched": false,
+    "validatorHardeningOrCrossReviewPerformed": false,
+    "metaAggregationPerformed": false,
+    "unconfirmedValuesFabricated": false
+  },
+  "primarySources": {
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "livePrivatePrepCandidateFinal296V1Head": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+    "pr718Consumer12RuntimeWitnessHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+    "pr718RecordedExpectedCommit": "7e112b843c8ef1b687d2e09d35c2e07aef3ed049",
+    "pr714Bridge28InputsHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+    "pr713Notice61OrdinaryHead": "4818421d30a30cd2e5ebf128d16ea129d4c0e102",
+    "pr716UnbundledSixHead": "41810646dcd915cf9fb9b1c5973f245445efd9f2",
+    "pr687PostHostIntakeDeltaHead": "4c8ea5d32585991c442224ccaa29f82f231dbf3f",
+    "pr684NoticeClosureV2Head": "cd56ef16d7fba4fd39fbf664ac939120bcbd9979",
+    "pr617NoticeVerifierHead": "532adb003a24ca4459cb31e83f87b0048dfe173c"
+  },
+  "workflowDispatchTarget": {
+    "repository": "pgextwin/private-prep",
+    "privateRepositoryRequired": true,
+    "ref": "refs/heads/candidate/final-296-v1",
+    "workflowPath": ".github/workflows/single-slot-final.yml",
+    "runner": "windows-2022",
+    "runAttemptRequired": 1,
+    "oneSlotNoMatrix": true
+  },
+  "workflowPrimarySourceAudit": {
+    "repository": "pgextwin/private-prep",
+    "ref": "refs/heads/candidate/final-296-v1",
+    "measuredHead": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+    "workflowPath": ".github/workflows/single-slot-final.yml",
+    "scriptPath": "scripts/final-private-prep/single-slot-final.py",
+    "acceptedModesOnLiveHead": [
+      "build_compare",
+      "runtime_witness"
+    ],
+    "dedicatedNoticeClosureModePresent": false,
+    "buildExtensionYmlHasWorkflowDispatch": false,
+    "noticeInputRosterRequiredByScript": "single-slot-final.py:111 enforces hex64(m['actual_notice_input_roster_sha256']) inside private_input_envelope.",
+    "providerAndPackageRequiredByScript": "single-slot-final.py:144-155 requires actual final provider_inputs with producer_normal_cleanup=True and actual_final_package for runtime witness.",
+    "canDispatchAnyOf12SlotsForNoticeClosureToday": false
+  },
+  "slots": [
+    {
+      "index": 1,
+      "pr592Seq": 20,
+      "slot": "pgfr_record|16",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "pr592Kind": "BUILD_COMPARE",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-record-pg16-16-bounded-v1",
+        "prerequisiteOwnBuildCompareRequired": true,
+        "prerequisiteOwnBuildCompareScope": "build-final-pgfr-record-pg16-16-private-compare-v1",
+        "dependsOnProviderSlots": [
+          "pg_cron|16"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "pgfr_record|16<-provider:pg_cron|16",
+          "pgfr_record|16<-sdk:16"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_record/extension.json",
+          "originMainManifestSha256": "00a86bd40dcc2f0aef9335ac0a02e77d4f249d0d270dcf569c61b8df19d2cc43",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_record.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|16",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:16",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 16,
+              "versionTag": "16.16-4",
+              "filename": "postgresql-16.16-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip",
+              "bytes": 378074150,
+              "entryCount": 21980,
+              "sha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+            },
+            "selectedSdkMemberCount": 14,
+            "selectedSdkMemberRosterSha256": "cb4811181c46eb2f100397784761e8ce4786b8f33d552bf2fdb36687a1e02de6",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|16'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_record/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_record|16",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_record|16",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 20"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-record-pg16-16-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-record-pg16-16-bounded-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|16'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 2,
+      "pr592Seq": 21,
+      "slot": "pgfr_record|15",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "pr592Kind": "BUILD_COMPARE",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-record-pg15-20-bounded-v1",
+        "prerequisiteOwnBuildCompareRequired": true,
+        "prerequisiteOwnBuildCompareScope": "build-final-pgfr-record-pg15-20-private-compare-v1",
+        "dependsOnProviderSlots": [
+          "pg_cron|15"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "pgfr_record|15<-provider:pg_cron|15",
+          "pgfr_record|15<-sdk:15"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_record/extension.json",
+          "originMainManifestSha256": "00a86bd40dcc2f0aef9335ac0a02e77d4f249d0d270dcf569c61b8df19d2cc43",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_record.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|15",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:15",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 15,
+              "versionTag": "15.20-4",
+              "filename": "postgresql-15.20-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip",
+              "bytes": 376090444,
+              "entryCount": 21876,
+              "sha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+            },
+            "selectedSdkMemberCount": 14,
+            "selectedSdkMemberRosterSha256": "44a54eec2f68449a55d91c2075f6c13abd008bccb147b52253a808917ef419c1",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|15'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_record/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_record|15",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_record|15",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 21"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-record-pg15-20-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-record-pg15-20-bounded-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|15'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 3,
+      "pr592Seq": 22,
+      "slot": "pgfr_record|17",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "pr592Kind": "BUILD_COMPARE",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-record-pg17-12-bounded-v1",
+        "prerequisiteOwnBuildCompareRequired": true,
+        "prerequisiteOwnBuildCompareScope": "build-final-pgfr-record-pg17-12-private-compare-v1",
+        "dependsOnProviderSlots": [
+          "pg_cron|17"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "pgfr_record|17<-provider:pg_cron|17",
+          "pgfr_record|17<-sdk:17"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_record/extension.json",
+          "originMainManifestSha256": "00a86bd40dcc2f0aef9335ac0a02e77d4f249d0d270dcf569c61b8df19d2cc43",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_record.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|17",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:17",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 17,
+              "versionTag": "17.12-4",
+              "filename": "postgresql-17.12-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip",
+              "bytes": 386261230,
+              "entryCount": 22222,
+              "sha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+            },
+            "selectedSdkMemberCount": 15,
+            "selectedSdkMemberRosterSha256": "4f21991a0729ac24d43bfa8d24f6bedac8a96100d862621ac039d04afd4ce95e",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|17'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_record/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_record|17",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_record|17",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 22"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-record-pg17-12-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-record-pg17-12-bounded-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|17'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 4,
+      "pr592Seq": 23,
+      "slot": "pgfr_record|18",
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "pr592Kind": "BUILD_COMPARE",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BOUNDED_RUNTIME_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-record-pg18-7-bounded-v1",
+        "prerequisiteOwnBuildCompareRequired": true,
+        "prerequisiteOwnBuildCompareScope": "build-final-pgfr-record-pg18-7-private-compare-v1",
+        "dependsOnProviderSlots": [
+          "pg_cron|18"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "pgfr_record|18<-provider:pg_cron|18",
+          "pgfr_record|18<-sdk:18"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_record/extension.json",
+          "originMainManifestSha256": "00a86bd40dcc2f0aef9335ac0a02e77d4f249d0d270dcf569c61b8df19d2cc43",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_record.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|18",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:18",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 18,
+              "versionTag": "18.7-4",
+              "filename": "postgresql-18.7-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
+              "bytes": 389514203,
+              "entryCount": 22285,
+              "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+            },
+            "selectedSdkMemberCount": 16,
+            "selectedSdkMemberRosterSha256": "949b472dd42bd2eccc9995ee26d29b7c0abd2c88568c9438a39097a17f69492e",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|18'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_record/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_record|18",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_record|18",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 23"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-record-pg18-7-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-record-pg18-7-bounded-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|18'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 5,
+      "pr592Seq": 38,
+      "slot": "pgfr_analyze|16",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-analyze-pg16-16-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|16",
+          "pgfr_record|16"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 3,
+        "coveredEdgeKeys": [
+          "pgfr_analyze|16<-provider:pg_cron|16",
+          "pgfr_analyze|16<-provider:pgfr_record|16",
+          "pgfr_analyze|16<-sdk:16"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_analyze/extension.json",
+          "originMainManifestSha256": "1a347ff41a3d0879e0f97ee60a77937f527b5243b7fb74dd6e09af6b26854b29",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_analyze.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|16",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pgfr_record|16",
+              "providerExtension": "pgfr_record",
+              "providerVersion": "2.32.1",
+              "providerUpstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+              "verifiedPublicSpdxIdentifier": "Apache-2.0",
+              "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+                  "bytes": 11308,
+                  "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                },
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+                  "bytes": 168,
+                  "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:16",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 16,
+              "versionTag": "16.16-4",
+              "filename": "postgresql-16.16-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip",
+              "bytes": 378074150,
+              "entryCount": 21980,
+              "sha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+            },
+            "selectedSdkMemberCount": 14,
+            "selectedSdkMemberRosterSha256": "cb4811181c46eb2f100397784761e8ce4786b8f33d552bf2fdb36687a1e02de6",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|16', 'pgfr_record|16'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_analyze/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_analyze|16",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_analyze|16",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 38"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-analyze-pg16-16-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-analyze-pg16-16-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|16', 'pgfr_record|16'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 6,
+      "pr592Seq": 39,
+      "slot": "pgfr_analyze|15",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-analyze-pg15-20-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|15",
+          "pgfr_record|15"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 3,
+        "coveredEdgeKeys": [
+          "pgfr_analyze|15<-provider:pg_cron|15",
+          "pgfr_analyze|15<-provider:pgfr_record|15",
+          "pgfr_analyze|15<-sdk:15"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_analyze/extension.json",
+          "originMainManifestSha256": "1a347ff41a3d0879e0f97ee60a77937f527b5243b7fb74dd6e09af6b26854b29",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_analyze.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|15",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pgfr_record|15",
+              "providerExtension": "pgfr_record",
+              "providerVersion": "2.32.1",
+              "providerUpstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+              "verifiedPublicSpdxIdentifier": "Apache-2.0",
+              "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+                  "bytes": 11308,
+                  "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                },
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+                  "bytes": 168,
+                  "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:15",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 15,
+              "versionTag": "15.20-4",
+              "filename": "postgresql-15.20-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip",
+              "bytes": 376090444,
+              "entryCount": 21876,
+              "sha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+            },
+            "selectedSdkMemberCount": 14,
+            "selectedSdkMemberRosterSha256": "44a54eec2f68449a55d91c2075f6c13abd008bccb147b52253a808917ef419c1",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|15', 'pgfr_record|15'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_analyze/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_analyze|15",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_analyze|15",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 39"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-analyze-pg15-20-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-analyze-pg15-20-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|15', 'pgfr_record|15'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 7,
+      "pr592Seq": 40,
+      "slot": "pgfr_analyze|17",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-analyze-pg17-12-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|17",
+          "pgfr_record|17"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 3,
+        "coveredEdgeKeys": [
+          "pgfr_analyze|17<-provider:pg_cron|17",
+          "pgfr_analyze|17<-provider:pgfr_record|17",
+          "pgfr_analyze|17<-sdk:17"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_analyze/extension.json",
+          "originMainManifestSha256": "1a347ff41a3d0879e0f97ee60a77937f527b5243b7fb74dd6e09af6b26854b29",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_analyze.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|17",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pgfr_record|17",
+              "providerExtension": "pgfr_record",
+              "providerVersion": "2.32.1",
+              "providerUpstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+              "verifiedPublicSpdxIdentifier": "Apache-2.0",
+              "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+                  "bytes": 11308,
+                  "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                },
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+                  "bytes": 168,
+                  "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:17",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 17,
+              "versionTag": "17.12-4",
+              "filename": "postgresql-17.12-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip",
+              "bytes": 386261230,
+              "entryCount": 22222,
+              "sha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+            },
+            "selectedSdkMemberCount": 15,
+            "selectedSdkMemberRosterSha256": "4f21991a0729ac24d43bfa8d24f6bedac8a96100d862621ac039d04afd4ce95e",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|17', 'pgfr_record|17'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_analyze/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_analyze|17",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_analyze|17",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 40"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-analyze-pg17-12-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-analyze-pg17-12-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|17', 'pgfr_record|17'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 8,
+      "pr592Seq": 41,
+      "slot": "pgfr_analyze|18",
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-pgfr-analyze-pg18-7-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|18",
+          "pgfr_record|18"
+        ],
+        "selectedSdkEdge": true,
+        "coveredEdgeCount": 3,
+        "coveredEdgeKeys": [
+          "pgfr_analyze|18<-provider:pg_cron|18",
+          "pgfr_analyze|18<-provider:pgfr_record|18",
+          "pgfr_analyze|18<-sdk:18"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+          "upstreamRef": "v2.32.1",
+          "upstreamVersion": "2.32.1",
+          "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+          "manifestPath": "extensions/pgfr_analyze/extension.json",
+          "originMainManifestSha256": "1a347ff41a3d0879e0f97ee60a77937f527b5243b7fb74dd6e09af6b26854b29",
+          "catalogLicenseLabel": "Apache-2.0",
+          "verifiedPublicSpdxIdentifier": "Apache-2.0",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/pgfr_analyze.json",
+          "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/LICENSE",
+              "bytes": 11308,
+              "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            },
+            {
+              "repositoryPath": "extensions/pgfr_analyze/licenses/NOTICE",
+              "bytes": 168,
+              "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright 2026 David A. Ventimiglia"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|18",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pgfr_record|18",
+              "providerExtension": "pgfr_record",
+              "providerVersion": "2.32.1",
+              "providerUpstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+              "verifiedPublicSpdxIdentifier": "Apache-2.0",
+              "noticeRequirement": "REQUIRED_BASE_NOTICE_FILE",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/LICENSE",
+                  "bytes": 11308,
+                  "sha256": "ae699c0674b9fab11aee65fdd7a17884d582bf5540dc9dd3fa80914411b6d33e",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                },
+                {
+                  "repositoryPath": "extensions/pgfr_record/licenses/NOTICE",
+                  "bytes": 168,
+                  "sha256": "7226a2f540b8b2b2fee46f5c696567e3e718ba4aeb32248de9889395a6504b84",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:18",
+            "selectedSdkEdge": true,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 18,
+              "versionTag": "18.7-4",
+              "filename": "postgresql-18.7-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
+              "bytes": 389514203,
+              "entryCount": 22285,
+              "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+            },
+            "selectedSdkMemberCount": 16,
+            "selectedSdkMemberRosterSha256": "949b472dd42bd2eccc9995ee26d29b7c0abd2c88568c9438a39097a17f69492e",
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|18', 'pgfr_record|18'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/pgfr_analyze/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          },
+          "edb_bundled_third_party_lib_notices_host_only": {
+            "value": null,
+            "owner": "Owner / upstream_external (HOST_ONLY_NOT_REDISTRIBUTED)",
+            "reason": "EDB Windows SDK archive is HOST_ONLY_NOT_REDISTRIBUTED; host-intake-9 Run 51808551945 deleted originals after static receipt verification."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "pgfr_analyze|18",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "pgfr_analyze|18",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 41"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-pgfr-analyze-pg18-7-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-pgfr-analyze-pg18-7-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|18', 'pgfr_record|18'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 7 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff, edb_bundled_third_party_lib_notices_host_only)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 9,
+      "pr592Seq": 42,
+      "slot": "timeseries|16",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 16,
+      "pgVersion": "16.16",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-timeseries-pg16-16-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|16",
+          "pg_partman|16"
+        ],
+        "selectedSdkEdge": false,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "timeseries|16<-provider:pg_cron|16",
+          "timeseries|16<-provider:pg_partman|16"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "ChuckHend/pg_timeseries",
+          "upstreamRef": "v0.2.1",
+          "upstreamVersion": "0.2.1",
+          "upstreamCommit": "b2ea4cf7289b39df1874cc13a671eb7e0c7e4f1b",
+          "manifestPath": "extensions/timeseries/extension.json",
+          "originMainManifestSha256": "0f9af310978260691b167e16fbf30830f9318f2bbdc615a1ca6016c94541ae61",
+          "catalogLicenseLabel": "PostgreSQL",
+          "verifiedPublicSpdxIdentifier": "PostgreSQL",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/timeseries.json",
+          "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/timeseries/licenses/LICENSE",
+              "bytes": 913,
+              "sha256": "e2a079b74686bf1fb850390fc384b2f3dee90a9651473b36e326130002d6620b",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright (c) 2024, Tembo"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|16",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pg_partman|16",
+              "providerExtension": "pg_partman",
+              "providerVersion": "5.5.1",
+              "providerUpstreamCommit": "e0a6c384a6c77846d2560f9251089339c9637814",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_partman/licenses/LICENSE",
+                  "bytes": 1201,
+                  "sha256": "657cd7bde17fc758e47824280a7ccb9bc7d44067e3f3790c2ef4b07e8a04223a",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 3
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:16",
+            "selectedSdkEdge": false,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 16,
+              "versionTag": "16.16-4",
+              "filename": "postgresql-16.16-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip",
+              "bytes": 378074150,
+              "entryCount": 21980,
+              "sha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"
+            },
+            "selectedSdkMemberCount": null,
+            "selectedSdkMemberRosterSha256": null,
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|16', 'pg_partman|16'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/timeseries/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "timeseries|16",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "timeseries|16",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 42"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-timeseries-pg16-16-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-timeseries-pg16-16-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|16', 'pg_partman|16'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 6 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 10,
+      "pr592Seq": 43,
+      "slot": "timeseries|15",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 15,
+      "pgVersion": "15.20",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-timeseries-pg15-20-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|15",
+          "pg_partman|15"
+        ],
+        "selectedSdkEdge": false,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "timeseries|15<-provider:pg_cron|15",
+          "timeseries|15<-provider:pg_partman|15"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "ChuckHend/pg_timeseries",
+          "upstreamRef": "v0.2.1",
+          "upstreamVersion": "0.2.1",
+          "upstreamCommit": "b2ea4cf7289b39df1874cc13a671eb7e0c7e4f1b",
+          "manifestPath": "extensions/timeseries/extension.json",
+          "originMainManifestSha256": "0f9af310978260691b167e16fbf30830f9318f2bbdc615a1ca6016c94541ae61",
+          "catalogLicenseLabel": "PostgreSQL",
+          "verifiedPublicSpdxIdentifier": "PostgreSQL",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/timeseries.json",
+          "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/timeseries/licenses/LICENSE",
+              "bytes": 913,
+              "sha256": "e2a079b74686bf1fb850390fc384b2f3dee90a9651473b36e326130002d6620b",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright (c) 2024, Tembo"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|15",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pg_partman|15",
+              "providerExtension": "pg_partman",
+              "providerVersion": "5.5.1",
+              "providerUpstreamCommit": "e0a6c384a6c77846d2560f9251089339c9637814",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_partman/licenses/LICENSE",
+                  "bytes": 1201,
+                  "sha256": "657cd7bde17fc758e47824280a7ccb9bc7d44067e3f3790c2ef4b07e8a04223a",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 3
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:15",
+            "selectedSdkEdge": false,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 15,
+              "versionTag": "15.20-4",
+              "filename": "postgresql-15.20-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip",
+              "bytes": 376090444,
+              "entryCount": 21876,
+              "sha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"
+            },
+            "selectedSdkMemberCount": null,
+            "selectedSdkMemberRosterSha256": null,
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|15', 'pg_partman|15'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/timeseries/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "timeseries|15",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "timeseries|15",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 43"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-timeseries-pg15-20-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-timeseries-pg15-20-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|15', 'pg_partman|15'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 6 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 11,
+      "pr592Seq": 44,
+      "slot": "timeseries|17",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 17,
+      "pgVersion": "17.12",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-timeseries-pg17-12-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|17",
+          "pg_partman|17"
+        ],
+        "selectedSdkEdge": false,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "timeseries|17<-provider:pg_cron|17",
+          "timeseries|17<-provider:pg_partman|17"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "ChuckHend/pg_timeseries",
+          "upstreamRef": "v0.2.1",
+          "upstreamVersion": "0.2.1",
+          "upstreamCommit": "b2ea4cf7289b39df1874cc13a671eb7e0c7e4f1b",
+          "manifestPath": "extensions/timeseries/extension.json",
+          "originMainManifestSha256": "0f9af310978260691b167e16fbf30830f9318f2bbdc615a1ca6016c94541ae61",
+          "catalogLicenseLabel": "PostgreSQL",
+          "verifiedPublicSpdxIdentifier": "PostgreSQL",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/timeseries.json",
+          "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/timeseries/licenses/LICENSE",
+              "bytes": 913,
+              "sha256": "e2a079b74686bf1fb850390fc384b2f3dee90a9651473b36e326130002d6620b",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright (c) 2024, Tembo"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|17",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pg_partman|17",
+              "providerExtension": "pg_partman",
+              "providerVersion": "5.5.1",
+              "providerUpstreamCommit": "e0a6c384a6c77846d2560f9251089339c9637814",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_partman/licenses/LICENSE",
+                  "bytes": 1201,
+                  "sha256": "657cd7bde17fc758e47824280a7ccb9bc7d44067e3f3790c2ef4b07e8a04223a",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 3
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:17",
+            "selectedSdkEdge": false,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 17,
+              "versionTag": "17.12-4",
+              "filename": "postgresql-17.12-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip",
+              "bytes": 386261230,
+              "entryCount": 22222,
+              "sha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+            },
+            "selectedSdkMemberCount": null,
+            "selectedSdkMemberRosterSha256": null,
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|17', 'pg_partman|17'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/timeseries/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "timeseries|17",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "timeseries|17",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 44"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-timeseries-pg17-12-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-timeseries-pg17-12-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|17', 'pg_partman|17'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 6 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    },
+    {
+      "index": 12,
+      "pr592Seq": 45,
+      "slot": "timeseries|18",
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "pgMajor": 18,
+      "pgVersion": "18.7",
+      "pr592Kind": "BRIDGE_WITNESS",
+      "inNotice83DeltaScope": false,
+      "inPr713Ordinary61Scope": false,
+      "consumerRuntimeWitnessBasis": {
+        "sourcePackPr": 718,
+        "sourcePackBranch": "rehearsal/consumer-12-runtime-witness-direct-dispatch-pack-v1",
+        "sourcePackHead": "3bd161bf456f702c1e8bce36cf478fb656975df7",
+        "sourcePackFile": "docs/consumer-12-runtime-witness-direct-dispatch-pack-v1/consumer-12-runtime-witness-dispatch-pack.json",
+        "bridge28PackPr": 714,
+        "bridge28PackHead": "4d839019c6014e2c4821a7166c7632d8c58f2926",
+        "prerequisiteRuntimeWitnessMode": "runtime_witness",
+        "prerequisiteInternalScriptMode": "BRIDGE_WITNESS",
+        "prerequisiteRuntimeWitnessScope": "witness-final-timeseries-pg18-7-dependency-bridge-v1",
+        "prerequisiteOwnBuildCompareRequired": false,
+        "prerequisiteOwnBuildCompareScope": null,
+        "dependsOnProviderSlots": [
+          "pg_cron|18",
+          "pg_partman|18"
+        ],
+        "selectedSdkEdge": false,
+        "coveredEdgeCount": 2,
+        "coveredEdgeKeys": [
+          "timeseries|18<-provider:pg_cron|18",
+          "timeseries|18<-provider:pg_partman|18"
+        ],
+        "consumerRuntimeWitnessCurrentStatus": "NO_GO_HOLD (0/12 executed)"
+      },
+      "noticeGenerationInputs": {
+        "fixed": {
+          "upstreamRepository": "ChuckHend/pg_timeseries",
+          "upstreamRef": "v0.2.1",
+          "upstreamVersion": "0.2.1",
+          "upstreamCommit": "b2ea4cf7289b39df1874cc13a671eb7e0c7e4f1b",
+          "manifestPath": "extensions/timeseries/extension.json",
+          "originMainManifestSha256": "0f9af310978260691b167e16fbf30830f9318f2bbdc615a1ca6016c94541ae61",
+          "catalogLicenseLabel": "PostgreSQL",
+          "verifiedPublicSpdxIdentifier": "PostgreSQL",
+          "verifiedPublicSpdxSource": "pgextwin/catalog@69cebbe314d2f0ae44406d215c6184c30ded020b:packages/timeseries.json",
+          "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+          "baseLicenseFilesOnMain": [
+            {
+              "repositoryPath": "extensions/timeseries/licenses/LICENSE",
+              "bytes": 913,
+              "sha256": "e2a079b74686bf1fb850390fc384b2f3dee90a9651473b36e326130002d6620b",
+              "verifiedOnOriginMain": true,
+              "copyrightLinesCount": 1
+            }
+          ],
+          "baseCopyrightAttributionsVerbatim": [
+            "Copyright (c) 2024, Tembo"
+          ],
+          "consumerOwnNotice83DeltaFiles": [],
+          "providerNoticeDependencies": [
+            {
+              "providerSlot": "pg_cron|18",
+              "providerExtension": "pg_cron",
+              "providerVersion": "1.6.8",
+              "providerUpstreamCommit": "5cedfa472ccc83567aa23ec645925ed8489a7797",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "REQUIRED_NOTICE_83_DELTA_FILES",
+              "inNotice83Scope": true,
+              "notice83DeltaFileCount": 3,
+              "notice83DeltaDestinations": [
+                "LICENSES/VIXIE-CRON-NOTICE.txt",
+                "LICENSES/UC-BERKELEY-BITSTRING-NOTICE.txt",
+                "LICENSES/THIRD-PARTY-SOURCES.json"
+              ],
+              "notice83DeltaPinnedRef": "b7c02ec6a4229ca8c81264139fce437b9f0377df",
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_cron/licenses/LICENSE",
+                  "bytes": 918,
+                  "sha256": "fd950845858277c0bf4346d45e2e185238a0529fbd2a946c6dd847456e71a9c9",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 1
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            },
+            {
+              "providerSlot": "pg_partman|18",
+              "providerExtension": "pg_partman",
+              "providerVersion": "5.5.1",
+              "providerUpstreamCommit": "e0a6c384a6c77846d2560f9251089339c9637814",
+              "verifiedPublicSpdxIdentifier": "PostgreSQL",
+              "noticeRequirement": "BASE_LICENSE_COPYRIGHT_RETENTION_ONLY",
+              "inNotice83Scope": false,
+              "notice83DeltaFileCount": 0,
+              "notice83DeltaDestinations": [],
+              "notice83DeltaPinnedRef": null,
+              "baseLicenseFilesOnMain": [
+                {
+                  "repositoryPath": "extensions/pg_partman/licenses/LICENSE",
+                  "bytes": 1201,
+                  "sha256": "657cd7bde17fc758e47824280a7ccb9bc7d44067e3f3790c2ef4b07e8a04223a",
+                  "verifiedOnOriginMain": true,
+                  "copyrightLinesCount": 3
+                }
+              ],
+              "providerFinalZipAndNoticeClosureReceipt": null,
+              "providerFinalOutputNormalCleanupReceipt": null
+            }
+          ],
+          "hostSdkNoticeContext": {
+            "sdkId": "sdk:18",
+            "selectedSdkEdge": false,
+            "redistributionStatus": "HOST_ONLY_NOT_REDISTRIBUTED",
+            "postgresqlCoreSpdxIdentifier": "PostgreSQL",
+            "postgresqlCoreCopyrightVerbatim": [
+              "Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group",
+              "Portions Copyright (c) 1994, The Regents of the University of California"
+            ],
+            "sdkExactPin": {
+              "pgMajor": 18,
+              "versionTag": "18.7-4",
+              "filename": "postgresql-18.7-4-windows-x64-binaries.zip",
+              "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
+              "bytes": 389514203,
+              "entryCount": 22285,
+              "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"
+            },
+            "selectedSdkMemberCount": null,
+            "selectedSdkMemberRosterSha256": null,
+            "noticeRequirement": "HOST_ONLY_NOT_REDISTRIBUTED_CORE_PG_LICENSE_VERIFIED_EDB_BUNDLED_LIBS_PENDING_HOST_INTAKE"
+          }
+        },
+        "nullPendingVerificationOrExecution": {
+          "actual_notice_input_roster_sha256": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "single-slot-final.py:111 requires 64-hex actual_notice_input_roster_sha256 from verified private receipt at dispatch time; never fabricated."
+          },
+          "consumer_runtime_witness_run_receipt": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Prerequisite PR #718 consumer runtime witness (mode=runtime_witness) has not been executed (0/12)."
+          },
+          "provider_notice_closure_receipts": {
+            "value": null,
+            "owner": "dot / Muse (manual_dispatch)",
+            "reason": "Upstream provider(s) ['pg_cron|18', 'pg_partman|18'] have not completed final ZIP/NOTICE-83 delta closure or producer normal cleanup (0/12)."
+          },
+          "extension_json_spdx_field_on_main": {
+            "value": null,
+            "owner": "dot",
+            "reason": "origin/main:extensions/timeseries/extension.json currently has no spdx field; extensions/ is dot-owned and untouched by this PR."
+          },
+          "final_built_zip_and_spdx_sidecar": {
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "reason": "Final production-built unsigned ZIP, .sha256, and .spdx.json sidecar have not been generated."
+          },
+          "owner_k4_rights_signoff": {
+            "value": null,
+            "owner": "Owner (upstream_external)",
+            "reason": "Owner K4 source/rights sign-off is unrecorded (required for NOTICE-83 provider pg_cron closure and final NOTICE sign-off)."
+          }
+        }
+      },
+      "workflowDispatchDirectInputs": {
+        "summary": {
+          "totalWorkflowInputs": 6,
+          "fixedFromPrimarySources": 2,
+          "nullUnsupportedOrPendingOwner": 4
+        },
+        "directPayloadTemplate": {
+          "expected_commit": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+          "slot": "timeseries|18",
+          "mode": null,
+          "allow_pinned_get": null,
+          "sdk_preflight": null,
+          "private_input_envelope": null
+        },
+        "fields": [
+          {
+            "name": "expected_commit",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_LIVE_PRIVATE_PREP_HEAD",
+            "value": "c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e",
+            "owner": "fixed_repin_by_dot_if_candidate_advances",
+            "source": "Live gh api repos/pgextwin/private-prep/git/ref/heads/candidate/final-296-v1 -> c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e"
+          },
+          {
+            "name": "slot",
+            "type": "string",
+            "required": true,
+            "status": "FIXED_FROM_PR718_AND_PR592",
+            "value": "timeseries|18",
+            "owner": "fixed_by_pr718_and_pr592",
+            "source": "PR #718 (3bd161bf456f702c1e8bce36cf478fb656975df7) & PR #592 slot-plan.json seq 45"
+          },
+          {
+            "name": "mode",
+            "type": "choice",
+            "optionsOnLiveHead": [
+              "build_compare",
+              "runtime_witness"
+            ],
+            "required": true,
+            "status": "NULL_UNSUPPORTED_NOTICE_CLOSURE_MODE",
+            "value": null,
+            "owner": "dot",
+            "source": "Live .github/workflows/single-slot-final.yml & single-slot-final.py:317 on c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e only accept [build_compare, runtime_witness]; dedicated NOTICE closure/generation dispatch mode is undefined."
+          },
+          {
+            "name": "allow_pinned_get",
+            "type": "boolean",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "source": "Per-Run authorization decided by Muse at manual dispatch time; never fabricated."
+          },
+          {
+            "name": "sdk_preflight",
+            "type": "string",
+            "required": true,
+            "status": "NULL_PENDING_MUSE",
+            "value": null,
+            "owner": "Muse (manual_dispatch)",
+            "template": "v1:notice-closure-timeseries-pg18-7-v1:c7d9c8d8d37b1ee09dd2290cb460f5a7862c2f5e:<MUSE_CONFIRMED_EPOCH>:<MUSE_CONFIRMED_RAW_APPROVAL_SHA256>:c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+            "source": "Fresh per-slot approval/SDK capsule issued by Muse within 15-minute window; never fabricated."
+          },
+          {
+            "name": "private_input_envelope",
+            "type": "string",
+            "required": false,
+            "status": "NULL_PENDING_MUSE_AND_DOT",
+            "value": null,
+            "owner": "Muse (manual_dispatch) / dot",
+            "source": "Requires actual_notice_input_roster_sha256 (single-slot-final.py:111), completed PR #718 runtime_witness & upstream provider receipts, and dot-side same-run / NOTICE route support."
+          }
+        ]
+      },
+      "readyForManualDispatch": false,
+      "dispatchVerdict": "NO_GO_HOLD",
+      "notReadyReasons": [
+        "Workflow dispatch inputs incomplete: 4/6 null (mode [dot], allow_pinned_get [Muse], sdk_preflight [Muse], private_input_envelope [Muse/dot]).",
+        "Prerequisite consumer runtime witness (PR #718, scope=witness-final-timeseries-pg18-7-dependency-bridge-v1) not yet executed (0/12).",
+        "Upstream provider NOTICE/final-output closure incomplete for ['pg_cron|18', 'pg_partman|18'] (pg_cron NOTICE-83 delta not merged to main; 0/12 provider receipts).",
+        "NOTICE dynamic/receipt inputs incomplete: 6 null fields (actual_notice_input_roster_sha256, consumer_runtime_witness_run_receipt, provider_notice_closure_receipts, extension_json_spdx_field_on_main, final_built_zip_and_spdx_sidecar, owner_k4_rights_signoff)."
+      ],
+      "blockerIds": [
+        "DOT-NOTICE-DISPATCH-MODE",
+        "DOT-RUNTIME-WITNESS-SAME-RUN",
+        "DOT-EXTENSION-JSON-SPDX-AND-PG-CRON-DELTA",
+        "MUSE-1-ALLOW-PINNED-GET",
+        "MUSE-2-SDK-PREFLIGHT",
+        "MUSE-3-PRIVATE-INPUT-ENVELOPE",
+        "MUSE-CONSUMER-RUNTIME-WITNESS-PR718",
+        "MUSE-UPSTREAM-PROVIDERS-CLOSURE",
+        "MUSE-SEQ-ORDER",
+        "OWNER-K4-RIGHTS-SIGNOFF"
+      ]
+    }
+  ]
+}
