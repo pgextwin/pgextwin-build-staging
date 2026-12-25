@@ -1,0 +1,36 @@
+# plpgsql_check 2.12.1: five-slot private package metadata rehearsal
+
+**PASS_PRIVATE_IN_MEMORY_METADATA_REHEARSAL_FINAL_BINDING_HOLD**. Source evidence #593 and #596's single-field correction are now exercised against the five exact historical unsigned F13 ZIP inputs, not just statically described. No build, installation, Windows execution, CI, formal admission, release, merge or signing. Do not dispatch this PR. Central diagnosis remains 296/296, repair 0, formal 0/296.
+
+## What was actually exercised
+
+- Original 5/5 supply transport byte length, SHA-256, CRC, 15/15 outer members and 35/35 inner members re-read from privately held original ZIPs; 10/10 original SHA256SUMS entries. These are not the deadline success-readback cohort from #577. No new GET or transfer.
+- Exact old source pinned `okbob/plpgsql_check` v2.12.1 / `12c9e748218eac6c04a5dd57b4a6974826fbbf6d`, SQL version 2.12. LICENSE/UPSTREAM-README.md bytes10/10 preserved; root THIRD-PARTY-NOTICES attribution and verifyAgainstUpstream unchanged. #593 confirms fixed source LICENSE has MIT-like permission grant, upstream META.json says bsd, current public Catalog identity and package both MIT (actual catalog main `69cebbe314d2f0ae44406d215c6184c30ded020b` re-read). No substantive contrary grant found; retain attribution and separately record this metadata discrepancy. No new owner decision sought. Q3C approval is separate and already stated by Muse.
+- The actual private Build manifest is exact public blob `f745bc047e13eaf82949e3c4b2cd5ce150b9d5e0` (2460 B / 3fb586340f8766cc5dc8057f9be54158c4024cba8d3490e5d8063e83c58db3a8). The private old Build/Catalog candidate rows are joined across eight common fields 40/40. Replace only `/packaging/packageInfo/12` with `License:             MIT (see LICENSE)`. Corrected manifest 2452 B, SHA-256 `7fd30de7c192e622c4d68ee939c1a89c1f06a0ff0c69d07d6d8d8068e23da877`; five matching recipe hash rows recalculate **in memory**. Other 291 rows and scope/source identities stay unchanged. No repository mutation.
+- Reference token expansion of the actual fixed manifest and actual retained metadata reproduces old PACKAGE-INFO.txt **byte-for-byte (CRLF) 5/5**, then renders the corrected label; 5/5 actual-input in-memory deterministic ZIP roundtrips change exactly one member. This is a Python reference check, not execution of Windows PowerShell package/finalization. Install member bytes15/15, notice member bytes10/10, PACKAGE-INFO.json5/5 unchanged (including historical build provenance, no added license field). The real JSON Schema validates each old/roundtrip machine metadata; adding an uncontracted license field is rejected. Private registry actual validator executed (`check` only): 63/296, releaseEligible=false, formalBindings=0.
+- **95/95 positive checks and 45/45 negative denials** (19+9 per PG). Thirteen actual input files checked before/after unchanged. Duplicate or missing members, wrong retained bytes, changed license/install content, old-label output, uncontracted machine metadata, stale checksums/SBOM, and private registry promotion are denied. Old real SBOM software/file license fields remain NOASSERTION; document CC0-1.0 is not the software license. Old SPDX DLL checksum matches actual 5/5. The old source/root ZIP checksum and old SHA256SUMS are **deliberately rejected** for the corrected scratch ZIP (5/5 each). Do not attach the old SBOM to repackaged bytes; do not write MIT into unproven SPDX fields.
+
+|PG|Actual old artifact|Corrected PACKAGE-INFO.txt B|Rehearsal|Formal package|
+|---|---:|---:|---|---|
+|15|17425962586|412|PASS 19/19 + deny9/9|HOLD|
+|16|17424399363|412|PASS 19/19 + deny9/9|HOLD|
+|17|17426001895|412|PASS 19/19 + deny9/9|HOLD|
+|18|17425956316|411|PASS 19/19 + deny9/9|HOLD|
+|19|17426345642|411|PASS 19/19 + deny9/9|HOLD|
+
+The scratch archives existed only in memory. Their size/SHA in the receipt prove the reference exercise and distinguish them from historical inputs; they are **not assets**, are not accepted final ZIPs, and must not appear in feed, catalog, CLI or release. No actual ZIP, raw SBOM body, source payload, binary or private paths included in this PR.
+
+## Reproduction using already-authorized inputs only
+
+`python docs/plpgsql-check-final-metadata-rehearsal-v1/verify-offline.py --spec docs/plpgsql-check-final-metadata-rehearsal-v1/inputs.json --build <private-candidate-build-root> --catalog <private-candidate-catalog-root> --original 15=<exact-old-outer-zip> --original 16=<exact-old-outer-zip> --original 17=<exact-old-outer-zip> --original 18=<exact-old-outer-zip> --original 19=<exact-old-outer-zip>`
+
+Local Python + jsonschema, no network, no file output (metadata stdout only), no package extraction to install paths, actual pins/member rosters checked before interior access; exact old ZIP and current candidate manifest required. Actual checked fixture SHA and private baseline commit identifiers are supplied in inputs.json. This script is not registered in Actions.
+
+## Five formal metadata bindings still HOLD (5/5 preparation complete, 0/5 final)
+
+1. Apply only the manifest line change in the later **private** final candidate assembly, recompute actual final effective recipe entries for five PG versions, and retain source/recipe/member/provenance evidence. Do not relabel historical supply or old metadata as a new build. No format-specific workaround or expansion of LICENSE grant.
+2. Obtain actual final per-slot package generated by the authorized private packaging pipeline, with real SDK/toolchain/build and provenance. Verify exact LICENSE/UPSTREAM-README.md, actual normalized install member roster/DLL+SQL SHA against existing adopted regression (PG15–19; adopted bounded 26/26 cases per version with explicit Windows diagnostic alternate; not unqualified upstream output equality). If same install and relevant runtime dependencies, metadata-only delta is sufficient; changed actual install/SDK/dependency requires a scoped new test. No Windows build executed here.
+3. Generate fresh Syft SPDX 2.3 from each actual final ZIP (exact pinned generator and final ZIP source hash). Run actual package metadata validator, actual SBOM validator and regenerate checksums; preserve raw NOASSERTION where observed, separate reviewed source-license decision. Validate final ZIP/member checksum equality, metadata line, machine source/PG/source-recipe binding, notice.
+4. Only after existing full admission controls, actual final repository IDs, exact final package identity/review, signing and separate owner authorization, can the machine feed/CLI consume those final assets. Do not write scratch SHA into private registry; actual public existing MIT labels still valid. No new owner permission required for this narrow metadata-preparation work. Contradictory authoritative rights/new dependencies/original notice mismatch would trigger a targeted owner question instead.
+
+Progress: **5/5 private metadata rehearsal complete**, old notice and original metadata discrepancy closed as an operational correction candidate. Final actual metadata+ZIP/SPDX/source/SDK/binding remains **0/5**, pending trusted private pipeline and final approval (#595/#597/#598). These five share the broader private final generation dependency; do not count them as a second new supply backlog. No action on Q3C (different lane) or any workflow.
