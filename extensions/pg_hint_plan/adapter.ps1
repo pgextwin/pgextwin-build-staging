@@ -55,37 +55,21 @@ try {
             throw "Expected query_scan.l for PostgreSQL $pgMajor was not found: $queryScanL"
         }
 
-        $winFlex = Get-Command win_flex.exe -ErrorAction SilentlyContinue
-        if ($null -eq $winFlex) {
-            $chocoBin = Join-Path $env:ProgramData "chocolatey\bin"
-            $chocoWinFlex = Join-Path $chocoBin "win_flex.exe"
-            if (Test-Path -LiteralPath $chocoWinFlex) {
-                $winFlex = Get-Command $chocoWinFlex -ErrorAction SilentlyContinue
-            }
+        # Use only the immutable official release already audited for packaging.
+        $winFlexArchive = Join-Path $workDir 'win_flex_bison-2.5.24.zip'
+        $winFlexRoot = Join-Path $workDir 'winflexbison-2.5.24'
+        Invoke-WebRequest -Uri 'https://github.com/lexxmark/winflexbison/releases/download/v2.5.24/win_flex_bison-2.5.24.zip' -OutFile $winFlexArchive -ErrorAction Stop
+        $hash = (Get-FileHash -LiteralPath $winFlexArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($hash -cne '39c6086ce211d5415500acc5ed2d8939861ca1696aee48909c7f6daf5122b505') {
+            throw 'Official WinFlexBison release SHA-256 mismatch'
         }
+        Expand-Archive -LiteralPath $winFlexArchive -DestinationPath $winFlexRoot
+        $winFlex = @(Get-ChildItem -LiteralPath $winFlexRoot -Filter win_flex.exe -File -Recurse)
+        if ($winFlex.Count -ne 1) { throw 'Expected one checksum-verified win_flex.exe' }
+        $version = (& $winFlex[0].FullName --version).Trim()
+        if ($LASTEXITCODE -ne 0 -or $version -cnotmatch '(^|\s)2\.6\.4$') { throw 'Unexpected WinFlex scanner version' }
 
-        if ($null -eq $winFlex) {
-            Write-Host "win_flex.exe not found; installing winflexbison3 for PostgreSQL $pgMajor build."
-            if ([string]::IsNullOrWhiteSpace($env:ChocolateyInstall)) {
-                $env:ChocolateyInstall = Join-Path $env:ProgramData "chocolatey"
-            }
-            & choco install winflexbison3 --yes --no-progress
-            if ($LASTEXITCODE -notin @(0, 1641, 3010)) {
-                throw "Chocolatey failed to install winflexbison3 with exit code $LASTEXITCODE."
-            }
-
-            $chocoBin = Join-Path $env:ChocolateyInstall "bin"
-            if ((Test-Path -LiteralPath $chocoBin) -and ($env:PATH -notlike "*$chocoBin*")) {
-                $env:PATH = "$chocoBin;$env:PATH"
-            }
-            $winFlex = Get-Command win_flex.exe -ErrorAction SilentlyContinue
-        }
-
-        if ($null -eq $winFlex) {
-            throw "win_flex.exe was not found after installing winflexbison3."
-        }
-
-        & $winFlex.Source "--outfile=$queryScanC" $queryScanL
+        & $winFlex[0].FullName "--outfile=$queryScanC" $queryScanL
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $queryScanC)) {
             throw "Failed to generate query_scan.c from query_scan.l."
         }
