@@ -260,8 +260,11 @@ def main():
     track_settings_slots = set(mod("track-settings-build-inputs").SLOTS)
     assert len(track_settings_slots) == 5 and track_settings_slots.issubset(other_slots)
     assert not track_settings_slots.intersection(priority_slots | q3_slots | plpgsql_slots | notice_slots | statviz_slots | dbms_metadata_slots | permissions_slots)
-    unreviewed_slots = sorted(other_slots - notice_slots - q3_slots - plpgsql_slots - statviz_slots - dbms_metadata_slots - permissions_slots - track_settings_slots)
-    assert len(unreviewed_slots) == 160
+    faceting_slots = set(mod("faceting-build-inputs").SLOTS)
+    assert len(faceting_slots) == 5 and faceting_slots.issubset(other_slots)
+    assert not faceting_slots.intersection(priority_slots | q3_slots | plpgsql_slots | notice_slots | statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots)
+    unreviewed_slots = sorted(other_slots - notice_slots - q3_slots - plpgsql_slots - statviz_slots - dbms_metadata_slots - permissions_slots - track_settings_slots - faceting_slots)
+    assert len(unreviewed_slots) == 155
     assert manifest_obj["formalBindingCount"] == 0
     guard += 1
 
@@ -350,14 +353,14 @@ def main():
         assert obs["actualFinalNoticeClosure"] is False and obs["formalBindingCount"] == 0
         pos += 1
 
-    # 3. Negative: ALL 160/160 still-unreviewed slots MUST HOLD with EXACT_ONE_REVIEWED_PRIORITY_SLOT
+    # 3. Negative: ALL 155/155 still-unreviewed slots MUST HOLD with EXACT_ONE_REVIEWED_PRIORITY_SLOT
     for bad_slot in unreviewed_slots:
         rc, rb = check_main_eligibility_gate(bad_slot, "build_compare", head)
         assert rc == 2 and rb["reason"] == "EXACT_ONE_REVIEWED_PRIORITY_SLOT", (bad_slot, rb)
         neg += 1
 
-    # The twenty reviewed ordinary routes reach genuine-input checks, never success without inputs.
-    for admitted_slot in sorted(statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots):
+    # The twenty-five reviewed ordinary routes reach genuine-input checks, never success without inputs.
+    for admitted_slot in sorted(statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots):
         rc, rb = check_main_eligibility_gate(admitted_slot, "build_compare", head)
         assert rc == 2 and rb["phase"] == "PRIVATE_INPUT_RECEIPTS" and rb["reason"] != "EXACT_ONE_REVIEWED_PRIORITY_SLOT", (admitted_slot, rb)
         neg += 1
@@ -513,7 +516,7 @@ def main():
     total = pos + neg + guard
     print(
         f"NOTICE_61_ELIGIBILITY_TESTS_OK total={total} positive={pos}/61 negative={neg} guards={guard} "
-        f"unreviewed_hold=160/160 ordinary_missing_inputs_hold=20/20 runtime_rejected=61/61 max_envelope_chars={max_envelope} max_payload_bytes={max_payload} "
+        f"unreviewed_hold=155/155 ordinary_missing_inputs_hold=25/25 runtime_rejected=61/61 max_envelope_chars={max_envelope} max_payload_bytes={max_payload} "
         f"formalBindingCount=0; no GET/run/approval/dispatch"
     )
 
