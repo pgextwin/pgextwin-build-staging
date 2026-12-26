@@ -1,0 +1,45 @@
+# Five exact ordinary pguint private BUILD_COMPARE slots
+
+**DO NOT MERGE / NO DISPATCH / NO FORMAL / NO PUBLISH / NO SIGN.** Exact #916 base `ff2cac00175bf95f7dda3bd23e7c7e73e128c224`. Only pguint from #781 `60ae652a8c9f8386c953e1ea52598d05012c8248` (PG15–17), #784 `aaf37dc86aec733f99ae771b7fe4650459f9ed1e` (PG18–19), #592 ordinary ordinals233–237.
+
+Existing #909/#911/#915 separate route holdings remain unintegrated (extra acquisition scope unresolved); do not overlay divergent common files. #916 stack137 + pguint5 = **142/180 integrated-route preparation; 258/296 diagnostic implementation after adoption**, stack38 not yet wired. Cross-lane inventory includes fifteen separately prepared slots, **157/180 prepared, remaining23** at this batch start. Not actual integrated/new successful Run count. Formal0/296. Separate pgsentinel PG15 variant HOLD unchanged.
+
+## Fixed retained selected route
+
+- Fixed Git `petere/pguint` 1.20260630 commit `409259655a66ab51a4de76164ff27607b306361a`, SQL0 and install extension name uint, existing selected MSVC C17 seven units, one generated operators.c, fixed existing generator and mixed ordering patch. Actual manifest3191 B / `52fc7c1d2b410aeb3333fd085d98efd2be5c2b62aa8d0d21af5bb5f24f3ea46b`; adapter4156 B / `dfe30b1be7eb5a48d16bf7490e56020573ed12eb0ae6344ea090645ef5de2869`; exports.json31216 B / `f024f04e0710b880a0a12b647bbbdb2ee711984417582248d731ebcf27b96417`; original patch1655 B / `1932b26a414e3509ed13658c83ab98da801380603f7ff4e14c759b59a2ed1242`; existing generator helper3629 B / `e3dd115db3a995b85eb287b358b02f99e369cd6ca99a05a2bf6f144f2ff5db34`; existing COFF helper4325 B / `b0d76e98f245980733a502d9b92b675ab7bdfe5ac51533958a4a888b2c0f9b71`. Already installed Python (same one-Run wrapper) only, no new tool GET. Actual selected LICENSE1071 B / `a97bf5af9e83492d80e9c2996b3d8fb6b0bb0ab48cc67ec31bbd15a1e2b22b7c`, POSTGRESQL-COPYRIGHT1192 B / `24cfc70cf16b3a23242c49ffce39510683bdd48cbedb8a46fe03976ee5f5c21e`, WINDOWS-REHEARSAL-NOTICE1076 B / `3b2745dc3eefcc53bc31b5e3632df5d5257b82147ea671143eda22e29975fed3`.
+- Existing actual adapter invokes the exact hash-bound upstream generator in isolated output, then checks patched generate.py and generated operators.c/operators.sql/test SQL per fixed expected hashes and concatenated SQL/control. New route performs no alternate generation. It records verified actual original source members and their unchanged postimages, exact owned SDK postgres.lib, actual installed and new package SQL/control facts bound to existing fixed outputs: uint--0.sql209139 B SHA `4f7038a4ca14fad081df62cce38c13829a0d4591dceb8a6254b52656d502972d`, uint.control109 B SHA `a8cedfe0c483dde62e8ae5168aa8897a72cdfe0978a424bdb205d1c981c3f90a` (see code exact SHA). Original uint.control107 B SHA `785f90970f24230e889411d12be2583f0eceaaf09fc970115cb5f5055c00a9cb`. Existing COFF 787 function pairs + module magic =1575 required AMD64 exports, 3 install (DLL/generated control and SQL), 4 docs. Actual generator intermediate raw members are not independently retained/read back by existing driver, so `generatorIntermediateRawReadbackObserved:false`; expected intermediate hashes are not presented as actual, and actual new SQL/control facts only after real driver success.
+- Four retained old PG15/17/18/19 packages actual generated SQL/control fixed SHA match and all1575 observed exports; retained PG16 original not supplied. Synthetic PE variant uses old exact fixed generated SQL/control solely as test fixture bytes, and fixture original control reverses the existing documented one-line normalization and rehashes fixed preimage; artificial source input is not actual Git. PG16 fixture remains synthetic. No old output substitute, actual generation or runtime claim; originals not in PR.
+
+The user must specifically authorize these five slots' fixed Git `https://github.com/petere/pguint.git` commit `409259655a66ab51a4de76164ff27607b306361a` and exactly one matching existing pinned SDK per private Run. This PR itself is not acquisition permission. No additional tool, wheel, WinFlex, curl, provider artifact, other source, network/runtime test or formal output authorized. Original raw host SDK receipts (Run 51808551945/artifact 17857825772) and PGPORT readback (Run 51810712634/artifact 17858506165) may be used after exact local rehash; actual SDK independently verified in approved same Run. Run-specific fresh actual preflight and separate genuine approval mandatory.
+
+| Slot | Scope | Prior SDK receipt | SDK SHA-256 |
+|---|---|---|---|
+| pguint\|15 | build-final-pguint-pg15-20-private-compare-v1 | sdk-15.json | 7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911 |
+| pguint\|16 | build-final-pguint-pg16-16-private-compare-v1 | sdk-16.json | 0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96 |
+| pguint\|17 | build-final-pguint-pg17-12-private-compare-v1 | sdk-17.json | a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08 |
+| pguint\|18 | build-final-pguint-pg18-7-private-compare-v1 | sdk-18.json | c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347 |
+| pguint\|19 | build-final-pguint-pg19-0-private-compare-v1 | sdk-19.json | f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80 |
+
+### Adoption and dispatch preparation
+
+After active private batch/queue0, follow existing #904/#908/#910/#913/#914/#916 application order. Apply only this new narrow delta to the actual private candidate, preserve #829/#834 and NOTICE semantic changes and all #916 routes. Do not overlay #909/#911/#915 divergent wrappers. Run prior combined packs and new pguint fixture, update shared file roster/296 effective recipe hashes, check new real private HEAD. No live private candidate assumed or modified.
+
+Existing private workflow `.github/workflows/single-slot-final.yml`, ref `candidate/final-296-v1`, actual new HEAD. First canary `pguint|15`, attempt 1, existing same-HEAD/workflow/slot history zero and queue0, actual preflight/true approval within 900s. After adoption:
+```sh
+python scripts/final-private-prep/pguint-build-inputs.py source-reference --slot 'pguint|15' --out /private/source-reference.json
+python scripts/final-private-prep/prepare-seq1-dispatch.py frame \
+  --slot 'pguint|15' --expected-commit "$ACTUAL_PRIVATE_HEAD" \
+  --live-preflight /private/fresh-live.json --source-reference /private/source-reference.json \
+  --sdk-receipt /private/sdk-15.json --isolation-receipt /private/pgport-readback.json --out /private/new-frame
+# Muse independently issues the true fresh private approval against the actual frame SHA.
+python scripts/final-private-prep/prepare-seq1-dispatch.py pack \
+  --slot 'pguint|15' --expected-commit "$ACTUAL_PRIVATE_HEAD" \
+  --inputs /private/new-frame --approval /private/actual-genuine-approval.json --output /private/new-dispatch.json
+# Only Muse, after explicit slot acquisition authorization:
+gh workflow run single-slot-final.yml --repo pgextwin/private-prep --ref candidate/final-296-v1 --json < /private/new-dispatch.json
+```
+Six exact workflow inputs: actual `expected_commit`, `slot=pguint|15`, `mode=build_compare`, `allow_pinned_get=true`, actual fresh `sdk_preflight`, exact private `private_input_envelope` (both emitted by existing pack). Genuine ticket: existing fields, `source_intake_mode=SAME_RUN_PINNED_PGUINT15_SOURCE`, exact Git URL/commit and same-major SDK URL/hash, `allow_pinned_get=true`, `allow_pinned_source_get=true`, no other acquisition flags; `allow_pinned_winflex_get=false`, `private_dispatch_inputs_only=true`, `private_diagnostic_output_only=true`, `no_other_external_get_or_public_output=true`, `no_formal_actions=true`, exact repository/actual HEAD/ref/frame SHA, `approved=true`, recorded epoch, attempt1. The generated frame is not a genuine approval. Use actual approved data only. Other four majors substitute the matching slot and SDK. 
+
+Actual success: original private artifact `readback.json + unsigned-inner.zip`, actual Run/reviewed commit/SDK/approval/recipe, buildExit0, normal cleanup, formal0, `actualPguintBuildObservation` with exact 3 owned installed members, 4 docs, actual source/generator inputs and SDK import lib unchanged, generated install SQL/control actual fixed bytes, 1575 required AMD64 named exports; intermediate raw readback false. Preserve original artifact and locator privately. After success, cleanup and confirmed queue0 advance to next major. Failure or ambiguity leaves slot HOLD; retain bounded readback, correct actual issue only, new legitimate HEAD/fresh preflight/genuine approval, no duplicate dispatch. No runtime or formal claim.
+
+Offline: 126/126 synthetic PE + retained fixed generated-member fixture checks, 126/126 mixed variant using actual four retained historical PE packages and synthetic PG16, fixed generation byte pins and altered-actual-output rejection. `python -B scripts/final-private-prep/test-pguint-build-inputs.py --retained-dir .`; `--use-retained-pe` for four actual old package fixtures. No actual new source generator execution, Git/SDK GET, Windows, genuine approval, actual Run or dispatch; formal0/296.
