@@ -38,12 +38,17 @@ ROARING_SLOTS=("roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaring
 HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
 HINT_SLOTS=("pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19")
 BIGM_SLOTS=("pg_bigm|15",)
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS
+PLPGSQL_CHECK_SLOTS=tuple("plpgsql_check|"+str(n) for n in (15,16,17,18,19))
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
     s=importlib.util.spec_from_file_location("bridge_first_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def plpgsql_helper():
+    p=pathlib.Path(__file__).resolve().parent/"plpgsql-check-inputs.py"
+    s=importlib.util.spec_from_file_location("plpgsql_check_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def route(slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().route(slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().route(slot)
     need(slot in FIXED_SLOTS,"FIXED_FIRST_TEN_SLOT")
     name,major=slot.split("|");major=int(major);win=name=="pg_tle"
@@ -100,7 +105,8 @@ def approved(a,slot="pg_tle|17"):
     r=route(slot)
     win=(a.get("allow_pinned_winflex_get") is True and a.get("winflex_url")==WIN_URL and a.get("winflex_sha256")==WIN_SHA) if r["needsWinflex"] else (a.get("allow_pinned_winflex_get") is False and a.get("winflex_url") is None and a.get("winflex_sha256") is None)
     curl=(a.get("allow_pinned_curl_get") is True and a.get("curl_url")==bridge_helper().CURL_URL and a.get("curl_sha256")==bridge_helper().CURL_SHA) if slot in HTTP_SLOTS else (a.get("allow_pinned_curl_get") in (None,False) and a.get("curl_url") is None and a.get("curl_sha256") is None)
-    return (curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    wheel=(plpgsql_helper().wheel_approved(a,slot) if slot in PLPGSQL_CHECK_SLOTS else a.get("allow_pinned_plpgsql_tool_wheels_get") in (None,False) and a.get("plpgsql_tool_wheels") is None)
+    return (wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -109,6 +115,7 @@ def source_lock(root):
     lock=parse(d.read_bytes());need(lock["sourceCommit"]==COMMIT and len(lock["sourceFiles"])==104,"PG_TLE_FIXED_SOURCE_LOCK")
     return lock
 def source_reference(root,obj,slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().source_reference(root,obj,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().source_reference(root,obj,slot)
     if not route(slot)["needsWinflex"]:return rum_helper().source_reference(root,obj)
     lock=source_lock(root)
@@ -118,6 +125,7 @@ def source_reference(root,obj,slot="pg_tle|17"):
          "EXACT_RETAINED_SOURCE_REFERENCE")
     return lock
 def notice_reference(root,source,notice,slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().notice_reference(root,source,notice,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().notice_reference(root,source,notice,slot)
     if not route(slot)["needsWinflex"]:return rum_helper().notice_reference(root,source,notice)
     # Six actual input identities from the retained source and actual candidate
@@ -151,6 +159,7 @@ def git(where,*args,timeout=60):
     need(p.returncode==0,"PINNED_GIT_OPERATION_FAILED")
     return p.stdout
 def acquire_source(root,work,prior,slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().acquire_source(root,work,prior,slot,git)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().acquire_source(root,work,prior,slot,git)
     r=route(slot);lock=source_reference(root,prior,slot)
     up=work/"upstream";up.mkdir(exist_ok=False)
