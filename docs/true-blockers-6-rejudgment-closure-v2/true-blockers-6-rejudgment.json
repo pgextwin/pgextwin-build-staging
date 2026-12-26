@@ -1,0 +1,286 @@
+{
+  "schema": "pgextwin.true-blockers-6-rejudgment-and-closure/v2",
+  "generatedAtUtc": "2026-12-26T00:50:00Z",
+  "authoredBy": "Muse",
+  "supersedesSnapshotPrs": [
+    730
+  ],
+  "canonicalDefinitionPrs": [
+    631,
+    646,
+    655,
+    659
+  ],
+  "ownerPacketReferencePr": 816,
+  "overallVerdict": "NO_GO_HOLD_2_OF_6_CLOSED_TECHNICAL_5_OF_6_NOT_REACHED",
+  "formalIntegrationAllowed": false,
+  "formalBindingCount": 0,
+  "governanceGuardrails": {
+    "diagnosedSlots": "296/296",
+    "repairPendingSlots": 0,
+    "formalBindingSlots": "0/296",
+    "published": false,
+    "signed": false,
+    "merged": false,
+    "workflowDispatched": false,
+    "validatorHardeningAdded": false
+  },
+  "liveBaseline": {
+    "verifiedAtUtc": "2026-12-26T00:48:00Z",
+    "privatePrepRepo": "pgextwin/private-prep",
+    "privatePrepBranch": "candidate/final-296-v1",
+    "privatePrepHead": "cb9f17e95772ebef4ccd81fb7c0a41688e6893f0",
+    "privatePrepPreviousHeadPlpgsql": "07f7a08036f0f6c2cbf5147c8069577a228eadae",
+    "stagingMainHead": "33e169ccceb5b2b73b289deba6874a5f6eaa44ab",
+    "privatePrepSucceededRunsTotal": 61,
+    "privatePrepSucceededRunsBreakdown": {
+      "hostIntake9": 1,
+      "pgportLiveObserve": 1,
+      "singleSlotFinal": 59
+    },
+    "verifiedProgress": {
+      "priorityActions": "45/45 complete",
+      "generationDiffCompare": "29/29 complete (PR #809, DLL-only diff across all 29)",
+      "bridgeWitness": "28/28 diagnostic evidence (PR #811) + 20/20 consumer hashes (PR #814); formal 0/28",
+      "noticeDeltaCompare": "83/83 staging+private delta match (PR #815); private BUILD_COMPARE pairs 22/83 (PR #810); producer sidecars 0/83",
+      "notice61Eligibility": "PR #817 (379/379 offline tests), applied to candidate/final-296-v1 at cb9f17e9; canary Run 51872805840 failed BRIDGE_GIT_REGULAR_MEMBER_REQUIRED",
+      "plpgsqlCheckFinal": "5/5 BUILD_COMPARE complete & byte-verified on 07f7a080 (PR #818); retest/runtime certification still pending (SUP-PLPGSQL-1)",
+      "nonIncludedPageDisplay": "26/29 (PR #813; owner decided stop at 26/29, remaining 3 no supply; does not block technical 5/6)",
+      "formalBinding": "0/296",
+      "ownerFinal": "0/1 (packet v2 PR #816)",
+      "cleanRepos": "0/2",
+      "seo": "0/6",
+      "upstream": "0/79"
+    }
+  },
+  "numeratorSummary": {
+    "totalTrueBlockers": 6,
+    "priorClosedCount": 0,
+    "closedInThisPrCount": 2,
+    "closedTotalCount": 2,
+    "openTotalCount": 4,
+    "numeratorTransition": "0/6 -> 2/6 (+2: HOLD-DATA-01, HOLD-LIVE-02)",
+    "closedIds": [
+      "HOLD-DATA-01",
+      "HOLD-LIVE-02"
+    ],
+    "openIds": [
+      "HOLD-DATA-02",
+      "HOLD-IMPL-03",
+      "HOLD-LIVE-01",
+      "HOLD-OWN-01"
+    ],
+    "technicalBlockersTotal": 5,
+    "technicalBlockersClosed": 2,
+    "technicalBlockersRemaining": 3,
+    "technical5Of6Reached": false,
+    "technicalBlockersStillBlocking5Of6": [
+      "HOLD-DATA-02",
+      "HOLD-IMPL-03",
+      "HOLD-LIVE-01"
+    ],
+    "ownerOnlyBlockers": [
+      "HOLD-OWN-01"
+    ]
+  },
+  "blockers": [
+    {
+      "canonicalHoldId": "HOLD-DATA-01",
+      "category": "data-missing",
+      "title": "Trusted Windows host originals & SDK/local source intake unsupplied",
+      "priorStatus": "HOLD_OPEN",
+      "currentStatus": "CLOSED_TECHNICAL_WITH_REAL_EVIDENCE",
+      "closableNow": true,
+      "closedInThisPr": true,
+      "blocksTechnical5Of6": false,
+      "formalBindingCount": 0,
+      "closureEvidenceFile": "docs/true-blockers-6-rejudgment-closure-v2/hold-data-01-closure-evidence.json",
+      "evidenceSummary": "host-intake-9.yml Run 51808551945 (artifact 17857825772, commit 3a3d03a2) verified 9/9 HOST9 originals on windows-2022, closed all 3 PR #639 STATIC_REFERENCE_PARTIAL gaps (5 member SHA-256s), deleted originals (9/9), unchanged through live HEAD cb9f17e9, and bound byte-exact into single-slot-final.yml runs across PG15-19 (sdk:15..19, winflex, curl) and PR #814 SDK bridge checks.",
+      "remainingInputs": [],
+      "nonBlockingGovernanceNotes": [
+        "formalBindingCount=0/296 remains reserved for HOLD-OWN-01.",
+        "Retain private copies of artifact 17857825772 before 2026-12-28T15:40:14Z expiry (owner: Muse)."
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-LIVE-02",
+      "category": "live-check",
+      "title": "Live Windows host TCP dynamic/excluded port range (netsh), bind & PostgreSQL start unobserved",
+      "priorStatus": "HOLD_OPEN",
+      "currentStatus": "CLOSED_TECHNICAL_WITH_REAL_EVIDENCE",
+      "closableNow": true,
+      "closedInThisPr": true,
+      "blocksTechnical5Of6": false,
+      "formalBindingCount": 0,
+      "closureEvidenceFile": "docs/true-blockers-6-rejudgment-closure-v2/hold-live-02-closure-evidence.json",
+      "evidenceSummary": "pgport-live-observe.yml Run 51810712634 (artifact 17858506165, commit 7c0775e3, readback SHA-256 27dbf54670bb4181dccf2aadd1dfa5270e93aebb817f461c52adbabafd51db49) verified 3/3 live Windows checks (netshObserved=true dynamic 49152-65535 + 6 excluded ranges, actualBindObserved=true port 15432, actualPgStarted=true/actualPgStopped=true/cleanupSafe=true), all 6 PGPORT workflow/script files unchanged through live HEAD cb9f17e9, and actively bound byte-exact as receipts/isolation.json in single-slot-final.yml runs across PG15-19.",
+      "remainingInputs": [],
+      "nonBlockingGovernanceNotes": [
+        "formalBindingCount=0/296 remains reserved for HOLD-OWN-01.",
+        "Retain private copy of artifact 17858506165 before 2026-12-28T15:58:54Z expiry (owner: Muse).",
+        "Re-observe netsh excluded ranges once if a dedicated static Windows host replaces windows-2022."
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-DATA-02",
+      "category": "data-missing",
+      "title": "Actual final private candidate outputs, recipe SHA-256 bindings & 83-slot final NOTICE ZIPs unsupplied",
+      "priorStatus": "HOLD_OPEN",
+      "currentStatus": "HOLD_OPEN",
+      "closableNow": false,
+      "closedInThisPr": false,
+      "blocksTechnical5Of6": true,
+      "formalBindingCount": 0,
+      "evidenceSummary": "Major progress since PR #730: PRIORITY45 45/45 complete, generation-diff 29/29 complete (PR #809), BRIDGE28 diagnostic 28/28 (PR #811) + consumer hashes 20/20 (PR #814), Q3C 5/5, plpgsql_check 5/5 BUILD_COMPARE (PR #818), NOTICE staging+private delta 83/83 (PR #815). However, private candidate NOTICE BUILD_COMPARE pairs remain 22/83 (61 ordinary slots missing after cb9f17e9 canary Run 51872805840 failed BRIDGE_GIT_REGULAR_MEMBER_REQUIRED), and PR #664-accepted standard .spdx.json/.zip.sha256 sidecars remain 0/83 (0/22 in PR #815).",
+      "remainingInputs": [
+        {
+          "inputName": "notice-61-private-build-compare-wave1-clean-46-pairs",
+          "scope": "46 clean ordinary NOTICE slots (pgmq|15..19, pg_cron|19, hypopg|15..19, odbc_fdw|15..19, pg_show_plans|15..19, pg_squeeze|15..19, pgq|15..19, pldebugger|15..19, set_user|15..19, pglogical|15..19)",
+          "concreteArtifacts": "Per-slot private BUILD_COMPARE unsigned-inner.zip + same-Run readback.json on candidate/final-296-v1 (after fixing cb9f17e9 canary BRIDGE_GIT_REGULAR_MEMBER_REQUIRED)",
+          "owner": "Muse (dispatch) after dot/candidate maintainer fix",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "notice-61-private-build-compare-wave2-meson-ninja-10-pairs",
+          "scope": "10 Meson/Ninja-gated NOTICE slots (orafce|15..19, pg_stat_monitor|15..19)",
+          "concreteArtifacts": "Owner allow_pinned_meson_ninja_get=true + wheel pins OR offline wheel adapter port, then per-slot private BUILD_COMPARE unsigned-inner.zip + readback.json",
+          "owner": "owner (fetch approval) or dot (offline wheel port) -> Muse (dispatch) + upstream (pinned archives)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "notice-61-private-build-compare-wave3-h3-fetchcontent-5-pairs",
+          "scope": "5 H3 FetchContent-gated NOTICE slots (h3|15..19)",
+          "concreteArtifacts": "Owner allow_pinned_h3_core_fetch_get=true + uber/h3 v4.2.0 SHA-256 pin OR offline FETCHCONTENT_SOURCE_DIR port, then per-slot private BUILD_COMPARE unsigned-inner.zip + readback.json",
+          "owner": "owner (fetch approval) or dot (offline FetchContent port) -> Muse (dispatch) + upstream (uber/h3 archive)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "notice-83-standard-package-info-and-spdx-sidecars",
+          "scope": "All 83 NOTICE slots (22 already built + 61 pending)",
+          "concreteArtifacts": "Producer ZIPs with standard PACKAGE-INFO.json (package.name, upstream.version), byte-bound .zip.sha256 + PR #664-accepted .spdx.json sidecars, and full NOTICE reconciliation (78 non-delta differences documented in PR #815)",
+          "owner": "dot (producer metadata/sidecar wiring) + Muse (execution/verification)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "formal-296-production-zips-and-unified-recipe-bindings",
+          "scope": "296/296 target slots (post-Step-5 formal lane)",
+          "concreteArtifacts": "Formal signed/final production ZIPs bound to clean repo IDs and unified effective_recipe_sha256 receipts (0/296 -> 296/296)",
+          "owner": "owner (Step 5 GO) + Muse (post-GO execution)",
+          "blocksTechnical5Of6": false
+        }
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-IMPL-03",
+      "category": "implementation-missing",
+      "title": "Candidate/rehearsal verifier & manifest fixes remain unmerged draft PRs not applied to private formal workflow",
+      "priorStatus": "HOLD_OPEN",
+      "currentStatus": "HOLD_OPEN",
+      "closableNow": false,
+      "closedInThisPr": false,
+      "blocksTechnical5Of6": true,
+      "formalBindingCount": 0,
+      "evidenceSummary": "Substantial candidate-branch integration completed: IMPL-LIVE-PGPORT-PRIVATE-GUARD-APPLY is LIVE in candidate/final-296-v1 (build/metadata/postgresql.json PG15-19 testPort=15432, install-postgresql*.ps1 dynamic-range guards, 3 smoke scripts); Q3C control 6/6, priority 45 routes, plpgsql_check #812 (07f7a080), and NOTICE 61 #817 (cb9f17e9) are applied. However, technical implementation gaps remain in candidate/final-296-v1.",
+      "remainingInputs": [
+        {
+          "inputName": "notice-61-canary-source-checkout-fix",
+          "scope": "candidate/final-296-v1 cb9f17e9 (Run 51872805840 failed phase=EXACT_UPSTREAM_SOURCE reason=BRIDGE_GIT_REGULAR_MEMBER_REQUIRED)",
+          "concreteArtifacts": "Fix handling of non-regular git member(s) in notice-61 source checkout/verification so NOTICE 61 canary and waves can execute",
+          "owner": "dot / candidate maintainer (code fix) + Muse (apply & recompute effective-recipes.json)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "notice-83-standard-package-info-and-sidecar-producer-wiring",
+          "scope": "All 83 NOTICE slots (0/22 PR #664 SPDX acceptance in PR #815)",
+          "concreteArtifacts": "Emit standard PACKAGE-INFO.json fields (package.name, upstream.version) and generate byte-linked .zip.sha256 + .spdx.json sidecars in candidate build/pack path",
+          "owner": "dot (candidate code) + Muse (apply)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "bounded-runtime-witness-driver-for-dll-diff-cohorts",
+          "scope": "plpgsql_check|15..19 (5 slots), roaringbitmap|15..19 (5 slots), http|15..19 (4-5 slots), and 29 DLL-diff slots (PR #809)",
+          "concreteArtifacts": "Enable isolated BOUNDED_RUNTIME_WITNESS driver in build/scripts/invoke-final-private-diagnostic.ps1 (currently fails closed with HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE)",
+          "owner": "dot (driver implementation) + Muse (apply)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "timeseries-strict-receipt-wire-format-gap",
+          "scope": "timeseries|15..18 (4 raw receipts in PR #814)",
+          "concreteArtifacts": "Add stage.derivedLibpqZipMember to timeseries runtime witness receipts so PR #662 strict_runtime_receipt passes without synthesis (and reconcile 2-member producer archives vs PR #622 expectation)",
+          "owner": "dot (candidate workflow maintainer)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "wave2-meson-ninja-and-wave3-h3-offline-adapter-wiring",
+          "scope": "orafce|15..19, pg_stat_monitor|15..19 (10 slots) and h3|15..19 (5 slots)",
+          "concreteArtifacts": "Offline wheel/FetchContent adapter provisioning if owner declines allow_pinned_meson_ninja_get / allow_pinned_h3_core_fetch_get",
+          "owner": "dot (if offline port chosen) or owner (if pinned external fetch approved)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "formal-workflow-merge-and-clean-repo-promotion",
+          "scope": "All reviewed draft PRs (mergedPRs=0) -> clean pgextwin/build and pgextwin/catalog",
+          "concreteArtifacts": "Owner authorization and promotion of candidate tree into clean production repositories (Step 5)",
+          "owner": "owner (authorization) + Muse (cutover)",
+          "blocksTechnical5Of6": false
+        }
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-LIVE-01",
+      "category": "live-check",
+      "title": "Actual final runtime & 28-edge dependency-bridge witness execution unobserved",
+      "priorStatus": "HOLD_OPEN",
+      "currentStatus": "HOLD_OPEN",
+      "closableNow": false,
+      "closedInThisPr": false,
+      "blocksTechnical5Of6": true,
+      "formalBindingCount": 0,
+      "evidenceSummary": "Major progress: ALL 40/40 PR #645 bridge+priority live units are now live-observed on windows-2022 (28/28 bridge edges in PR #811/#814 with 20/20 consumer package hashes and 0 missing data/live checks under unchanged PR #635; 12/12 consumer runs for pgfr_record/pgfr_analyze/timeseries PG15-18), AND plpgsql_check|15..19 BUILD_COMPARE is 5/5 complete (PR #818). However, bounded runtime witnesses for DLL-changed cohorts remain unexecuted and bridge original approval/ZIP rehash correspondence remains open.",
+      "remainingInputs": [
+        {
+          "inputName": "plpgsql-check-5-retest-runtime-witness",
+          "scope": "plpgsql_check|15..19 (5/5 slots, PR #818 SUP-PLPGSQL-1)",
+          "concreteArtifacts": "Bounded runtime witness / retest certification for all 5 slots (PR #818 reports installComparisonToHistoricalReference=CHANGED_REVIEW_EXISTING_RETEST_RULE and actualRuntimeCertified=false on 5/5)",
+          "owner": "dot (runtime driver) -> Muse (dispatch 5 runs & record receipts)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "roaringbitmap-5-and-http-4-bounded-runtime-witness",
+          "scope": "roaringbitmap|15..19 (5 slots) and http|15..19 (4-5 slots, replacing expired historical HTTP artifacts; also covers PR #809 DOWNSTREAM-1-LOADED-MODULE-RUNTIME-WITNESS)",
+          "concreteArtifacts": "Live BOUNDED_RUNTIME_WITNESS readback.json proving loaded-DLL SHA match (roaringbitmap) and loopback 9-request / 11-API checks (http); currently only BUILD_COMPARE has executed (0/5 roaringbitmap, 0/4 http runtime witness)",
+          "owner": "dot (runtime driver) -> Muse (dispatch & record receipts)",
+          "blocksTechnical5Of6": true
+        },
+        {
+          "inputName": "bridge-28-original-approval-and-zip-rehash-correspondence",
+          "scope": "28/28 bridge edges (PR #811 SUP-BRIDGE-2 / PR #814 / PR #816)",
+          "concreteArtifacts": "Independent rehash of 24 original frame/approval files (trueActualProducerAndRuntimeApproval x20, trueActualRuntimeApproval x8); preserve own-package ZIPs for 8 pgfr_analyze/timeseries slots if raw ZIP replay is required; resolve 4 timeseries stage.derivedLibpqZipMember receipts",
+          "owner": "Muse (original frame/approval correspondence) + dot (timeseries wire format) + owner (Policy A signoff)",
+          "blocksTechnical5Of6": true
+        }
+      ]
+    },
+    {
+      "canonicalHoldId": "HOLD-OWN-01",
+      "category": "owner-decision",
+      "title": "Per-frame genuine owner approval & final formal binding authorization (0/296)",
+      "priorStatus": "HOLD_OPEN",
+      "currentStatus": "HOLD_OPEN",
+      "closableNow": false,
+      "closedInThisPr": false,
+      "blocksTechnical5Of6": false,
+      "formalBindingCount": 0,
+      "evidenceSummary": "Owner final-confirmation packet v2 is staged in PR #816 (status=undecided, actualChoice=null, actualApproved=false, formalBinding=0/296). Strictly reserved for owner batch decision at Step 5 after technical 5/6 is reached. Note: non-included page display stopped at 26/29 (PR #813) per owner decision (remaining 3 no supply) and does not block Step 5.",
+      "remainingInputs": [
+        {
+          "inputName": "owner-step5-adoption-choice-and-operation-authorizations",
+          "scope": "PR #816 owner-final-confirmation.json (all decision fields)",
+          "concreteArtifacts": "Owner choice A/B/C + per-operation explicit approvals: clean repos 0/2 (pgextwin/build ID 1405931353 -> build-dev, pgextwin/catalog ID 1405939279 -> catalog-dev, create private clean repos, rename/publish), formal binding 0/296, signing/publication/link switch, Policy A acceptance on timeseries|15..18, SEO 0/6, upstream outreach approval & order 0/79 (deletion remains none)",
+          "owner": "owner (after Muse presents completed technical 5/6 evidence bundle)",
+          "blocksTechnical5Of6": false
+        }
+      ]
+    }
+  ]
+}
