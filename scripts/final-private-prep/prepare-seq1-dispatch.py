@@ -19,6 +19,9 @@ def current_head(expected):
     return expected
 def row_plan(slot):
     plan=w.fixed_plan();route=q.route(slot)
+    if slot in q.STATVIZ_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.statviz_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
