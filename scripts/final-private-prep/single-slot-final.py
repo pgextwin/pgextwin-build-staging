@@ -107,12 +107,15 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     analyze_runtime=(row["slot_key"] in ("pgfr_analyze|16","pgfr_analyze|15","pgfr_analyze|17","pgfr_analyze|18") and mode=="BRIDGE_WITNESS")
     timeseries_runtime=(row["slot_key"] in ("timeseries|16","timeseries|15","timeseries|17","timeseries|18") and mode=="BRIDGE_WITNESS")
     roaring_runtime=(row["slot_key"] in ("roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19") and mode=="BOUNDED_RUNTIME_WITNESS")
+    plpgsql_http_runtime=(row["slot_key"] in ("plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19","http|15","http|17","http|18","http|19") and mode=="BOUNDED_RUNTIME_WITNESS")
+    ph_rt=module(BASE/"plpgsql-http-runtime-inputs.py") if plpgsql_http_runtime else None
     roaring=module(BASE/"roaring-runtime-inputs.py") if roaring_runtime else None
     ts=module(BASE/"timeseries-inputs.py") if timeseries_runtime else None
-    same_run=(fixed_same_run or q3c_same_run or record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime)
+    same_run=(fixed_same_run or q3c_same_run or record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime or plpgsql_http_runtime)
     q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run or record_runtime or analyze_runtime else None
     q3=module(BASE/"q3c-same-run-intake.py") if q3c_same_run else None
     if roaring_runtime:need(m.get("source_intake_mode")==roaring.contract(ROOT,row["slot_key"])["intake"] and roaring.approved(ROOT,row["slot_key"],approval,m["actual_final_package"]),"EXACT_ROARING_RUNTIME_ARTIFACT_SCOPE")
+    if plpgsql_http_runtime:need(m.get("source_intake_mode")==ph_rt.contract(ROOT,row["slot_key"])["intake"] and ph_rt.approved(ROOT,row["slot_key"],approval,m["actual_final_package"]),"EXACT_PLPGSQL_HTTP_RUNTIME_ARTIFACT_SCOPE")
     if timeseries_runtime:
         need(m.get("source_intake_mode")==ts.contract(ROOT,row["slot_key"])["intake"] and ts.approved(ROOT,row["slot_key"],approval,m["provider_inputs"]),"EXACT_TIMESERIES_SOURCE_AND_PROVIDER_SCOPE")
     if fixed_same_run:need(m.get("source_intake_mode")==q1.route(row["slot_key"])["mode"] and q1.approved(approval,row["slot_key"]),"EXPLICIT_FIXED_SLOT_SOURCE_TOOL_SCOPE")
@@ -139,14 +142,14 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     bridge_planned=analyze_runtime or timeseries_runtime or (fixed_same_run and row["slot_key"] in q1.BRIDGE_SOURCE_SLOTS)
     source_binding=(m["actual_source_archive_or_checkout_receipt_sha256"] is None and hex64(m.get("planned_source_descriptor_sha256"))) if bridge_planned else hex64(m["actual_source_archive_or_checkout_receipt_sha256"])
     need(source_binding and
-         (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")==("NO_COMPILER_RUNTIME_WITNESS" if record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime else "MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN") if same_run else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
+         (m["actual_toolchain_receipt_sha256"] is None and m.get("toolchain_observation")==("NO_COMPILER_RUNTIME_WITNESS" if record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime or plpgsql_http_runtime else "MEASURE_ACTUAL_SELECTED_MSVC_IN_RUN") if same_run else hex64(m["actual_toolchain_receipt_sha256"])) and hex64(m["actual_notice_input_roster_sha256"]),
          "actual source/toolchain/notice inputs")
     host=m["host"];wf=m["workflow"]
     need(host["windows_x64"] is True and (host["private_transport_receipt_sha256"] is None and host.get("input_transport_mode")=="PRIVATE_WORKFLOW_DISPATCH_EVENT" if same_run else hex64(host["private_transport_receipt_sha256"])) and
          hex64(host["approved_isolation_preflight_sha256"]),"Windows trust/transport still HOLD")
     if q3c_same_run:
         need(host.get("winflex_required") is False and host.get("q3c_corresponding_source_wired") is True,"q3c corresponding-source wiring required")
-    elif not record_runtime and not analyze_runtime and not timeseries_runtime and not roaring_runtime and (not fixed_same_run or q1.route(row["slot_key"])["needsWinflex"]):
+    elif not record_runtime and not analyze_runtime and not timeseries_runtime and not roaring_runtime and not plpgsql_http_runtime and (not fixed_same_run or q1.route(row["slot_key"])["needsWinflex"]):
         need(host["host_local_winflex_positive"] is True and hex64(host["winflex_host_intake_receipt_sha256"]),"actual host WinFlex receipt")
         win=p["sourceExtras"]["winflex"]
         need(host["winflex_archive_sha256"]==win["sha256"] and host["winflex_archive_bytes"]==win["bytes"] and
@@ -195,6 +198,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
              hex64(out["actual_producer_readback_sha256"]) and hex64(out["true_producer_approval_rehash"]) and
              out["privately_preserved"] is True,"final package producer/approval before runtime")
         if roaring_runtime:need(m.get("actual_roaring_output_descriptor_sha256")==roaring.sha(roaring.packet(out)) and roaring.approved(ROOT,row["slot_key"],approval,out),"EXPLICIT_ROARING_OWN_ARTIFACT_RUNTIME_SCOPE")
+        if plpgsql_http_runtime:need(m.get("actual_package_output_descriptor_sha256")==ph_rt.sha(ph_rt.packet(out)) and ph_rt.approved(ROOT,row["slot_key"],approval,out),"EXPLICIT_PLPGSQL_HTTP_OWN_ARTIFACT_RUNTIME_SCOPE")
         if record_runtime:
             need(hex64(m.get("actual_record_output_descriptor_sha256")) and m["actual_record_output_descriptor_sha256"]==q1.sha(q1.canonical(out)+b"\n") and q1.bridge_helper().approved_record_get(approval,out),"EXPLICIT_RECORD_OWN_ARTIFACT_RUNTIME_SCOPE")
     pre=m["live_preflight_record"]
@@ -212,13 +216,13 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
          approval["workflow_head"]==wf["head"] and approval["workflow_ref"]==wf["ref"] and
          approval["repository_id"]==wf["repository_id"] and approval["candidate_input_manifest_sha256"]==msha and
          approval["approved"] is True and approval["attempt"]==1 and
-         (q1.approved(approval,row["slot_key"]) if fixed_same_run else (q3.approved(approval,row["pg_major"],e["sha256"]) if q3c_same_run else (approval.get("private_dispatch_inputs_only") is True if record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime else approval["local_private_inputs_only"] is True))) and approval["private_diagnostic_output_only"] is True and
+         (q1.approved(approval,row["slot_key"]) if fixed_same_run else (q3.approved(approval,row["pg_major"],e["sha256"]) if q3c_same_run else (approval.get("private_dispatch_inputs_only") is True if record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime or plpgsql_http_runtime else approval["local_private_inputs_only"] is True))) and approval["private_diagnostic_output_only"] is True and
          approval["allow_pinned_get"] is True and approval["no_other_external_get_or_public_output"] is True and approval["no_formal_actions"] is True,
          "genuine fresh private owner approval absent/mismatched")
     x={"extension":scope,"pg_slot":"pg"+row["pg_version"].replace(".","-"),"expected_commit":wf["head"],
        "candidate_input_manifest_sha256":msha,"allow_local_private_inputs":True,"allow_exact_declared_recipe":True,
        "allow_build_only":not runtime,"allow_runtime_witness":runtime,"allow_private_diagnostic_output":True,
-       "allow_edb_get":True,"allow_source_get":same_run and not record_runtime and not roaring_runtime,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":record_build or record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime,
+       "allow_edb_get":True,"allow_source_get":same_run and not record_runtime and not roaring_runtime and not plpgsql_http_runtime,"allow_winflex_get":fixed_same_run and q1.route(row["slot_key"])["needsWinflex"],"allow_prior_artifact":record_build or record_runtime or analyze_runtime or timeseries_runtime or roaring_runtime or plpgsql_http_runtime,
        "allow_public_output":False,"sdk_preflight":f"v1:{scope}:{wf['head']}:{epoch}:{approval_sha}:{sdk['sha256']}"}
     need(set(x)==set(p["workflowContract"]["requiredInputs"]),"existing semantic input vocabulary")
     return {"status":"APPROVAL_BOUND_PRIVATE_SINGLE_SLOT_WORKSHEET_NOT_EXECUTED","slot_key":row["slot_key"],"workflow":wf["path"],
@@ -371,9 +375,9 @@ def main():
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=q3.slot_row(plan,host_specs,args.slot)
         elif args.slot in ("plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19"):
-            need(args.mode=="build_compare","EXACT_PLPGSQL_CHECK_BUILD_ONLY_MODE")
+            need(args.mode in ("build_compare","runtime_witness"),"EXACT_PLPGSQL_CHECK_DIAGNOSTIC_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
-            row=module(BASE/"plpgsql-check-inputs.py").slot_row(plan,host_specs,args.slot)
+            row=module(BASE/"plpgsql-http-runtime-inputs.py").slot_row(plan,host_specs,args.slot) if args.mode=="runtime_witness" else module(BASE/"plpgsql-check-inputs.py").slot_row(plan,host_specs,args.slot)
         else:
             raise Hold("EXACT_ONE_REVIEWED_PRIORITY_SLOT")
         need(args.mode in ("build_compare","runtime_witness"),"EXACT_DIAGNOSTIC_MODE")
