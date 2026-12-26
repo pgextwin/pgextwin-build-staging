@@ -101,14 +101,15 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # preflight is by Muse, not inferred from local JSON. Nothing is dispatched.
     scope=row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]
     runtime=(mode!="BUILD_COMPARE")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15","plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19") and not runtime)
+    q1_mod=module(BASE/"seq1-same-run-intake.py")
+    fixed_same_run=(row["slot_key"] in q1_mod.SAME_RUN_SLOTS and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
     record_runtime=(row["slot_key"] in ("pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and mode=="BOUNDED_RUNTIME_WITNESS")
     analyze_runtime=(row["slot_key"] in ("pgfr_analyze|16","pgfr_analyze|15","pgfr_analyze|17","pgfr_analyze|18") and mode=="BRIDGE_WITNESS")
     timeseries_runtime=(row["slot_key"] in ("timeseries|16","timeseries|15","timeseries|17","timeseries|18") and mode=="BRIDGE_WITNESS")
     ts=module(BASE/"timeseries-inputs.py") if timeseries_runtime else None
     same_run=(fixed_same_run or q3c_same_run or record_runtime or analyze_runtime or timeseries_runtime)
-    q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run or record_runtime or analyze_runtime else None
+    q1=q1_mod if fixed_same_run or record_runtime or analyze_runtime else None
     q3=module(BASE/"q3c-same-run-intake.py") if q3c_same_run else None
     if timeseries_runtime:
         need(m.get("source_intake_mode")==ts.contract(ROOT,row["slot_key"])["intake"] and ts.approved(ROOT,row["slot_key"],approval,m["provider_inputs"]),"EXACT_TIMESERIES_SOURCE_AND_PROVIDER_SCOPE")
@@ -239,10 +240,11 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     h=module(BASE/"host-intake-9.py");_,_,_,specs=h.contract();sdk_spec=specs["sdk:"+str(row["pg_major"])]
     need(args.allow_pinned_get=="true" and a["allow_pinned_get"] is True and a["sdk_url"]==h.SDK_ORIGINS[row["pg_major"]] and
          a["sdk_sha256"]==sdk_spec["sha256"] and a["no_other_external_get_or_public_output"] is True,"EXACT_OWNER_APPROVED_SDK_GET_ONLY")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15","plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19") and mode=="BUILD_COMPARE")
+    q1_mod=module(BASE/"seq1-same-run-intake.py")
+    fixed_same_run=(row["slot_key"] in q1_mod.SAME_RUN_SLOTS and mode=="BUILD_COMPARE")
     q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
     same_run=(fixed_same_run or q3c_same_run)
-    q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run else None
+    q1=q1_mod if fixed_same_run else None
     q3=module(BASE/"q3c-same-run-intake.py") if q3c_same_run else None
     if fixed_same_run:need(q1.approved(a,row["slot_key"]),"EXPLICIT_FIXED_SLOT_SOURCE_TOOL_SCOPE")
     if q3c_same_run:need(q3.approved(a,row["pg_major"],sdk_spec["sha256"]),"EXPLICIT_Q3C_SOURCE_CONTROL_SCOPE")
@@ -361,6 +363,7 @@ def main():
         c=context;out=c["temp"]/("pgextwin-single-slot-final-"+c["run"]);out.mkdir(exist_ok=False)
         plan=fixed_plan();rows=[r for r in plan["actions"] if r["slot_key"]==args.slot]
         q3=module(BASE/"q3c-same-run-intake.py")
+        n61=module(BASE/"notice-61-inputs.py")
         if len(rows)==1:
             row=rows[0]
         elif args.slot in q3.SLOTS:
@@ -370,6 +373,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PLPGSQL_CHECK_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"plpgsql-check-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in n61.SLOTS:
+            need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=n61.slot_row(plan,host_specs,args.slot)
         else:
             raise Hold("EXACT_ONE_REVIEWED_PRIORITY_SLOT")
         need(args.mode in ("build_compare","runtime_witness"),"EXACT_DIAGNOSTIC_MODE")
@@ -377,7 +384,8 @@ def main():
             need(row["kind"]=="BUILD_COMPARE","BRIDGE_SLOT_REQUIRES_EXISTING_WITNESS")
             mode="BUILD_COMPARE"
         else:mode="BRIDGE_WITNESS" if row["kind"]=="BRIDGE_WITNESS" else "BOUNDED_RUNTIME_WITNESS"
-        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15","plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19") and mode=="BUILD_COMPARE")
+        q1_mod=module(BASE/"seq1-same-run-intake.py")
+        fixed_same_run=(row["slot_key"] in q1_mod.SAME_RUN_SLOTS and mode=="BUILD_COMPARE")
         q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
         work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
         actual_transport=None;actual_source=None;actual_winflex=None;actual_provider=None;provider_before=None;sdk_before=None
@@ -519,6 +527,8 @@ def main():
                 elif row["slot_key"] in q1.PLPGSQL_CHECK_SLOTS:
                     result["actualPlpgsqlCheckDiagnosticMetadataComparison"]=q1.plpgsql_helper().compare_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     result["actualPlpgsqlCheckToolWheels"]=q1.plpgsql_helper().remove_wheels(wheel_inputs)
+                elif row["slot_key"] in q1.NOTICE_61_SLOTS:
+                    result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.PARTMAN_SLOTS:
                     generated,comp=q1.bridge_helper().compare_partman(ROOT,row["slot_key"],raw)
                     result["generationBuildComparison"]=generated
