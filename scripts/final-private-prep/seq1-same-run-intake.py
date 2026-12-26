@@ -70,7 +70,8 @@ PGBOUNCER_FDW_SLOTS=tuple("pgbouncer_fdw|"+str(n) for n in (15,16,17,18,19))
 PGTAP_SLOTS=tuple("pgtap|"+str(n) for n in (15,16,17,18,19))
 PGAUDIT_SLOTS=tuple("pgaudit|"+str(n) for n in (15,16,17,18,19))
 PG_QUALSTATS_SLOTS=tuple("pg_qualstats|"+str(n) for n in (15,16,17,18,19))
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS+DBMS_METADATA_SLOTS+PERMISSIONS_SLOTS+TRACK_SETTINGS_SLOTS+FACETING_SLOTS+INDEX_ADVISOR_SLOTS+JOBMON_SLOTS+PLAN_FILTER_SLOTS+FAILOVER_SLOTS+BIGM_ORDINARY_SLOTS+VARIABLES_SLOTS+TEXTSEARCH_SLOTS+PGBOUNCER_FDW_SLOTS+PGTAP_SLOTS+PGAUDIT_SLOTS+PG_QUALSTATS_SLOTS
+PG_PROFILE_SLOTS=tuple("pg_profile|"+str(n) for n in (15,16,17,18,19))
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS+DBMS_METADATA_SLOTS+PERMISSIONS_SLOTS+TRACK_SETTINGS_SLOTS+FACETING_SLOTS+INDEX_ADVISOR_SLOTS+JOBMON_SLOTS+PLAN_FILTER_SLOTS+FAILOVER_SLOTS+BIGM_ORDINARY_SLOTS+VARIABLES_SLOTS+TEXTSEARCH_SLOTS+PGBOUNCER_FDW_SLOTS+PGTAP_SLOTS+PGAUDIT_SLOTS+PG_QUALSTATS_SLOTS+PG_PROFILE_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
@@ -129,6 +130,9 @@ def pgaudit_helper():
 def pg_qualstats_helper():
     p=pathlib.Path(__file__).resolve().parent/"pg-qualstats-build-inputs.py"
     s=importlib.util.spec_from_file_location("pg_qualstats_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def pg_profile_helper():
+    p=pathlib.Path(__file__).resolve().parent/"pg-profile-build-inputs.py"
+    s=importlib.util.spec_from_file_location("pg_profile_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def route(slot="pg_tle|17"):
     if slot in STATVIZ_SLOTS:return statviz_helper().route(slot)
     if slot in DBMS_METADATA_SLOTS:return dbms_metadata_helper().route(slot)
@@ -146,6 +150,7 @@ def route(slot="pg_tle|17"):
     if slot in PGTAP_SLOTS:return pgtap_helper().route(slot)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().route(slot)
     if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().route(slot)
+    if slot in PG_PROFILE_SLOTS:return pg_profile_helper().route(slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().route(slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().route(slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().route(slot)
@@ -222,7 +227,8 @@ def approved(a,slot="pg_tle|17"):
     pgtap_extra=pgtap_helper().extra_approved(a) if slot in PGTAP_SLOTS else True
     pgaudit_extra=pgaudit_helper().extra_approved(a) if slot in PGAUDIT_SLOTS else True
     pg_qualstats_extra=pg_qualstats_helper().extra_approved(a) if slot in PG_QUALSTATS_SLOTS else True
-    return (pg_qualstats_extra and pgaudit_extra and pgtap_extra and pgbouncer_fdw_extra and textsearch_extra and variables_extra and bigm_ordinary_extra and failover_extra and plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    pg_profile_extra=pg_profile_helper().extra_approved(a) if slot in PG_PROFILE_SLOTS else True
+    return (pg_profile_extra and pg_qualstats_extra and pgaudit_extra and pgtap_extra and pgbouncer_fdw_extra and textsearch_extra and variables_extra and bigm_ordinary_extra and failover_extra and plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -247,6 +253,7 @@ def source_reference(root,obj,slot="pg_tle|17"):
     if slot in PGTAP_SLOTS:return pgtap_helper().source_reference(root,obj,slot)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().source_reference(root,obj,slot)
     if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().source_reference(root,obj,slot)
+    if slot in PG_PROFILE_SLOTS:return pg_profile_helper().source_reference(root,obj,slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().source_reference(root,obj,slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().source_reference(root,obj,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().source_reference(root,obj,slot)
@@ -274,6 +281,7 @@ def notice_reference(root,source,notice,slot="pg_tle|17"):
     if slot in PGTAP_SLOTS:return pgtap_helper().notice_reference(root,source,notice,slot)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().notice_reference(root,source,notice,slot)
     if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().notice_reference(root,source,notice,slot)
+    if slot in PG_PROFILE_SLOTS:return pg_profile_helper().notice_reference(root,source,notice,slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().notice_reference(root,source,notice,slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().notice_reference(root,source,notice,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().notice_reference(root,source,notice,slot)
@@ -325,6 +333,7 @@ def acquire_source(root,work,prior,slot="pg_tle|17"):
     if slot in PGTAP_SLOTS:return pgtap_helper().acquire_source(root,work,prior,slot,git)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().acquire_source(root,work,prior,slot,git)
     if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().acquire_source(root,work,prior,slot,git)
+    if slot in PG_PROFILE_SLOTS:return pg_profile_helper().acquire_source(root,work,prior,slot,git)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().acquire_source(root,work,prior,slot,git)
     if slot in NOTICE_61_SLOTS:return notice61_helper().acquire_source(root,work,prior,slot,git)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().acquire_source(root,work,prior,slot,git)

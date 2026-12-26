@@ -445,6 +445,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PG_QUALSTATS_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"pg-qualstats-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pg-profile-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PG_PROFILE_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pg-profile-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -653,6 +657,8 @@ def main():
                     result["actualPgauditBuildObservation"]=q1.pgaudit_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pgaudit_sdk_before)
                 elif row["slot_key"] in q1.PG_QUALSTATS_SLOTS:
                     result["actualPgQualstatsBuildObservation"]=q1.pg_qualstats_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_qualstats_sdk_before)
+                elif row["slot_key"] in q1.PG_PROFILE_SLOTS:
+                    result["actualPgProfileBuildObservation"]=q1.pg_profile_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:
