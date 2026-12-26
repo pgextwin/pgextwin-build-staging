@@ -405,6 +405,10 @@ def main():
             need(args.mode=="build_compare","EXACT_INDEX_ADVISOR_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"index-advisor-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"jobmon-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_JOBMON_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"jobmon-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -586,6 +590,8 @@ def main():
                     result["actualFacetingBuildObservation"]=q1.faceting_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.INDEX_ADVISOR_SLOTS:
                     result["actualIndexAdvisorBuildObservation"]=q1.index_advisor_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
+                elif row["slot_key"] in q1.JOBMON_SLOTS:
+                    result["actualJobmonBuildObservation"]=q1.jobmon_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:

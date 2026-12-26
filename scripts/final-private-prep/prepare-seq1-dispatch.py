@@ -37,6 +37,9 @@ def row_plan(slot):
     if slot in q.INDEX_ADVISOR_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.index_advisor_helper().slot_row(plan,specs,slot)
+    if slot in q.JOBMON_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.jobmon_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
