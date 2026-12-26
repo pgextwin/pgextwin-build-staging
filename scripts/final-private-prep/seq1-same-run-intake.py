@@ -54,7 +54,8 @@ NOTICE_61_SLOTS=(
     "pldebugger|15","pldebugger|16","pldebugger|17","pldebugger|18","pldebugger|19",
     "set_user|15","set_user|16","set_user|17","set_user|18","set_user|19",
 )
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS
+STATVIZ_SLOTS=tuple("pg_statviz|"+str(n) for n in (15,16,17,18,19))
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
@@ -65,7 +66,11 @@ def plpgsql_helper():
 def notice61_helper():
     p=pathlib.Path(__file__).resolve().parent/"notice-61-inputs.py"
     s=importlib.util.spec_from_file_location("notice_61_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def statviz_helper():
+    p=pathlib.Path(__file__).resolve().parent/"statviz-build-inputs.py"
+    s=importlib.util.spec_from_file_location("statviz_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def route(slot="pg_tle|17"):
+    if slot in STATVIZ_SLOTS:return statviz_helper().route(slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().route(slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().route(slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().route(slot)
@@ -126,7 +131,8 @@ def approved(a,slot="pg_tle|17"):
     curl=(a.get("allow_pinned_curl_get") is True and a.get("curl_url")==bridge_helper().CURL_URL and a.get("curl_sha256")==bridge_helper().CURL_SHA) if slot in HTTP_SLOTS else (a.get("allow_pinned_curl_get") in (None,False) and a.get("curl_url") is None and a.get("curl_sha256") is None)
     wheel=(plpgsql_helper().wheel_approved(a,slot) if slot in PLPGSQL_CHECK_SLOTS else a.get("allow_pinned_plpgsql_tool_wheels_get") in (None,False) and a.get("plpgsql_tool_wheels") is None)
     notice61_extra=(notice61_helper().extra_approved(a,slot) if slot in NOTICE_61_SLOTS else a.get("allow_pinned_meson_ninja_get") in (None,False) and a.get("meson_ninja_pins") is None and a.get("allow_pinned_h3_core_fetch_get") in (None,False) and a.get("h3_core_pin") is None)
-    return (notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    statviz_extra=statviz_helper().extra_approved(a) if slot in STATVIZ_SLOTS else True
+    return (statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -135,6 +141,7 @@ def source_lock(root):
     lock=parse(d.read_bytes());need(lock["sourceCommit"]==COMMIT and len(lock["sourceFiles"])==104,"PG_TLE_FIXED_SOURCE_LOCK")
     return lock
 def source_reference(root,obj,slot="pg_tle|17"):
+    if slot in STATVIZ_SLOTS:return statviz_helper().source_reference(root,obj,slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().source_reference(root,obj,slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().source_reference(root,obj,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().source_reference(root,obj,slot)
@@ -146,6 +153,7 @@ def source_reference(root,obj,slot="pg_tle|17"):
          "EXACT_RETAINED_SOURCE_REFERENCE")
     return lock
 def notice_reference(root,source,notice,slot="pg_tle|17"):
+    if slot in STATVIZ_SLOTS:return statviz_helper().notice_reference(root,source,notice,slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().notice_reference(root,source,notice,slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().notice_reference(root,source,notice,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().notice_reference(root,source,notice,slot)
@@ -181,6 +189,7 @@ def git(where,*args,timeout=60):
     need(p.returncode==0,"PINNED_GIT_OPERATION_FAILED")
     return p.stdout
 def acquire_source(root,work,prior,slot="pg_tle|17"):
+    if slot in STATVIZ_SLOTS:return statviz_helper().acquire_source(root,work,prior,slot,git)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().acquire_source(root,work,prior,slot,git)
     if slot in NOTICE_61_SLOTS:return notice61_helper().acquire_source(root,work,prior,slot,git)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().acquire_source(root,work,prior,slot,git)
