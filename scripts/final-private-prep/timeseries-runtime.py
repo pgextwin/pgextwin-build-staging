@@ -45,9 +45,8 @@ def frame(a):
       "host":{"windows_x64":True,"private_transport_receipt_sha256":None,"input_transport_mode":"PRIVATE_WORKFLOW_DISPATCH_EVENT","approved_isolation_preflight_sha256":q.sha(rr["isolation"])},
       "workflow":{"repository_visibility":"private","repository_id":live["repository_id"],"repository":live["repository"],"path":".github/workflows/single-slot-final.yml","ref":pre["branch_ref"],"head":head,"reviewed_workflow_git_blob":q.blob(wr),"reviewed_workflow_raw_sha256":q.sha(wr),"verified_dispatch_input_names":["expected_commit","slot","mode","sdk_preflight","allow_pinned_get","private_input_envelope"],"one_slot_no_matrix":True,"guards_independently_reviewed":True,"private_output_only":True,"no_formal_finalize_sign_release":True},
       "provider_inputs":providers,"timeseries_provider_descriptor_sha256":[q.sha(rr[n]) for n in ("cron","partman")],"actual_final_package":None,"live_preflight_record":pre}
-    w.recipe_row(row,m);a.out.mkdir(exist_ok=False);(a.out/"receipts").mkdir()
-    for n,x in rr.items():put(a.out/"receipts"/(n+".json"),x)
-    fr=packet(m);put(a.out/"private-frame.json",fr)
+    w.recipe_row(row,m)
+    fr=prep.write_runtime_frame(a,p,m,rr)
     print(json.dumps({"privateFrameSha256":q.sha(fr),"slot":slot,"scope":c["scope"],"head":head,"requiredProviderGrants":[t.grant(d) for d in providers],"genuineApprovalCreated":False}))
 def validate(c,fr,ar,rr,capsule,slot=None):
     m=q.parse(fr);approval=q.parse(ar);slot=m["slot_key"] if slot is None else slot;rc=contract(slot)
@@ -74,6 +73,7 @@ def decode(e):
 def pack(a):
     head=prep.current_head(a.expected_commit);fr=raw(a.inputs/"private-frame.json");ar=raw(a.approval);m=q.parse(fr);slot=m["slot_key"];rc=contract(slot)
     rr={n:raw(a.inputs/"receipts"/(n+".json")) for n in RECEIPTS}
+    prep.check_winflex_sidecar(a.inputs,m)
     c={"repo":m["workflow"]["repository"],"id":m["workflow"]["repository_id"],"ref":m["workflow"]["ref"],"head":head}
     _,approval,v,*_=validate(c,fr,ar,rr,None,slot)
     payload=packet({"expected_commit":head,"slot":slot,"mode":"runtime_witness","sdk_preflight":v["input_values"]["sdk_preflight"],"allow_pinned_get":True,
@@ -173,6 +173,7 @@ def main():
     a=argparse.ArgumentParser(description=__doc__);sub=a.add_subparsers(dest="op",required=True)
     f=sub.add_parser("frame");f.add_argument("--expected-commit",required=True);f.add_argument("--slot",choices=t.SLOTS,required=True)
     for n in ("live-preflight","out")+tuple(n for n in RECEIPTS if n not in ("source","notice")):f.add_argument("--"+n,type=pathlib.Path,required=True)
+    f.add_argument("--winflex-receipt",type=pathlib.Path,help="Original host receipt (or PGEXTWIN_BRIDGE_WINFLEX_RECEIPT)")
     f.set_defaults(fn=frame)
     p=sub.add_parser("pack");p.add_argument("--expected-commit",required=True)
     for n in ("inputs","approval","output"):p.add_argument("--"+n,type=pathlib.Path,required=True)

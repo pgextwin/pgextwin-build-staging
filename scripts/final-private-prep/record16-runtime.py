@@ -93,9 +93,8 @@ def frame(a):
         "ref":pre["branch_ref"],"head":head,"reviewed_workflow_git_blob":q.blob(wr),"reviewed_workflow_raw_sha256":q.sha(wr),"verified_dispatch_input_names":["expected_commit","slot","mode","sdk_preflight","allow_pinned_get","private_input_envelope"],
         "one_slot_no_matrix":True,"guards_independently_reviewed":True,"private_output_only":True,"no_formal_finalize_sign_release":True},
       "provider_inputs":[provider],"actual_provider_descriptor_sha256":q.sha(rr["provider"]),"actual_final_package":record,"actual_record_output_descriptor_sha256":q.sha(rr["record-output"]),"live_preflight_record":pre}
-    w.recipe_row(r,m);a.out.mkdir(exist_ok=False);(a.out/"receipts").mkdir()
-    for n,x in rr.items():put(a.out/"receipts"/(n+".json"),x)
-    fr=packet(m);put(a.out/"private-frame.json",fr)
+    w.recipe_row(r,m)
+    fr=prep.write_runtime_frame(a,p,m,rr)
     print(json.dumps({"privateFrameSha256":q.sha(fr),"slot":slot,"scope":c["scope"],"head":head,"genuineApprovalCreated":False}))
 def validate(c,fr,ar,rr,capsule,slot=None):
     m=q.parse(fr);approval=q.parse(ar);slot=m["slot_key"] if slot is None else slot;rc=runtime_contract(slot)
@@ -129,6 +128,7 @@ def decode(e):
 def pack(a):
     head=prep.current_head(a.expected_commit);fr=raw(a.inputs/"private-frame.json");ar=raw(a.approval)
     m=q.parse(fr);slot=m["slot_key"];rc=runtime_contract(slot);rr={n:raw(a.inputs/"receipts"/(n+".json")) for n in RECEIPTS}
+    prep.check_winflex_sidecar(a.inputs,m)
     c={"repo":m["workflow"]["repository"],"id":m["workflow"]["repository_id"],"ref":m["workflow"]["ref"],"head":head}
     m,approval,v,*_=validate(c,fr,ar,rr,None,slot)
     cap=v["input_values"]["sdk_preflight"]
@@ -258,6 +258,7 @@ def main():
     a=argparse.ArgumentParser(description=__doc__);sub=a.add_subparsers(dest="op",required=True)
     f=sub.add_parser("frame");f.add_argument("--expected-commit",required=True);f.add_argument("--slot",choices=b.RECORD_SLOTS,default=b.RECORD)
     for n in ("live-preflight","out")+tuple(n for n in RECEIPTS if n!="source"):f.add_argument("--"+n,type=pathlib.Path,required=True)
+    f.add_argument("--winflex-receipt",type=pathlib.Path,help="Original host receipt (or PGEXTWIN_BRIDGE_WINFLEX_RECEIPT)")
     f.set_defaults(fn=frame)
     p=sub.add_parser("pack");p.add_argument("--expected-commit",required=True)
     for n in ("inputs","approval","output"):p.add_argument("--"+n,type=pathlib.Path,required=True)
