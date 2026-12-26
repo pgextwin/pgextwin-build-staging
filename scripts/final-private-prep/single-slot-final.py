@@ -473,6 +473,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PG_INCREMENTAL_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"incremental-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"credcheck-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_CREDCHECK_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"credcheck-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in module(BASE/"pgbouncer-fdw-build-inputs.py").SLOTS:
             need(args.mode=="build_compare","EXACT_PGBOUNCER_FDW_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -624,6 +628,7 @@ def main():
         pg_qualstats_sdk_before=q1.pg_qualstats_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_QUALSTATS_SLOTS else None
         ip4r_sdk_before=q1.ip4r_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.IP4R_SLOTS else None
         pg_incremental_sdk_before=q1.pg_incremental_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_INCREMENTAL_SLOTS else None
+        credcheck_sdk_before=q1.credcheck_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.CREDCHECK_SLOTS else None
         pgaudit_sdk_before=q1.pgaudit_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGAUDIT_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
@@ -717,6 +722,8 @@ def main():
                     result["actualIp4rBuildObservation"]=q1.ip4r_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",ip4r_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.PG_INCREMENTAL_SLOTS:
                     result["actualPgIncrementalBuildObservation"]=q1.pg_incremental_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_incremental_sdk_before,work/"upstream")
+                elif row["slot_key"] in q1.CREDCHECK_SLOTS:
+                    result["actualCredcheckBuildObservation"]=q1.credcheck_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",credcheck_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.PGBOUNCER_FDW_SLOTS:
                     result["actualPgbouncerFdwBuildObservation"]=q1.pgbouncer_fdw_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.PGTAP_SLOTS:
