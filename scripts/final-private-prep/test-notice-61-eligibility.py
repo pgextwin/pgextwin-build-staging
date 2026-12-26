@@ -329,8 +329,11 @@ def main():
     credcheck_slots = set(mod("credcheck-build-inputs").SLOTS)
     assert len(credcheck_slots) == 5 and credcheck_slots.issubset(other_slots)
     assert not credcheck_slots.intersection(priority_slots | q3_slots | plpgsql_slots | notice_slots | statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots | store_plans_slots | safeupdate_slots | wal2json_slots | tdigest_slots | background_slots | pgtt_slots | wait_sampling_slots | pgbouncer_fdw_slots | pgtap_slots | pgaudit_slots | vector_slots | qualstats_slots | ip4r_slots | incremental_slots)
-    unreviewed_slots = sorted(other_slots - notice_slots - q3_slots - plpgsql_slots - statviz_slots - dbms_metadata_slots - permissions_slots - track_settings_slots - faceting_slots - index_advisor_slots - jobmon_slots - plan_filter_slots - failover_slots - bigm_ordinary_slots - variables_slots - textsearch_slots - store_plans_slots - safeupdate_slots - wal2json_slots - tdigest_slots - background_slots - pgtt_slots - wait_sampling_slots - pgbouncer_fdw_slots - pgtap_slots - pgaudit_slots - vector_slots - qualstats_slots - ip4r_slots - incremental_slots - credcheck_slots)
-    assert len(unreviewed_slots) == 52
+    system_stats_slots = set(mod("system-stats-build-inputs").SLOTS)
+    assert len(system_stats_slots) == 5 and system_stats_slots.issubset(other_slots)
+    assert not system_stats_slots.intersection(priority_slots | q3_slots | plpgsql_slots | notice_slots | statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots | store_plans_slots | safeupdate_slots | wal2json_slots | tdigest_slots | background_slots | pgtt_slots | wait_sampling_slots | pgbouncer_fdw_slots | pgtap_slots | pgaudit_slots | vector_slots | qualstats_slots | ip4r_slots | incremental_slots | credcheck_slots)
+    unreviewed_slots = sorted(other_slots - notice_slots - q3_slots - plpgsql_slots - statviz_slots - dbms_metadata_slots - permissions_slots - track_settings_slots - faceting_slots - index_advisor_slots - jobmon_slots - plan_filter_slots - failover_slots - bigm_ordinary_slots - variables_slots - textsearch_slots - store_plans_slots - safeupdate_slots - wal2json_slots - tdigest_slots - background_slots - pgtt_slots - wait_sampling_slots - pgbouncer_fdw_slots - pgtap_slots - pgaudit_slots - vector_slots - qualstats_slots - ip4r_slots - incremental_slots - credcheck_slots - system_stats_slots)
+    assert len(unreviewed_slots) == 47
     assert manifest_obj["formalBindingCount"] == 0
     guard += 1
 
@@ -419,14 +422,14 @@ def main():
         assert obs["actualFinalNoticeClosure"] is False and obs["formalBindingCount"] == 0
         pos += 1
 
-    # 3. Negative: ALL 52/52 still-unreviewed slots MUST HOLD with EXACT_ONE_REVIEWED_PRIORITY_SLOT
+    # 3. Negative: ALL 47/47 still-unreviewed slots MUST HOLD with EXACT_ONE_REVIEWED_PRIORITY_SLOT
     for bad_slot in unreviewed_slots:
         rc, rb = check_main_eligibility_gate(bad_slot, "build_compare", head)
         assert rc == 2 and rb["reason"] == "EXACT_ONE_REVIEWED_PRIORITY_SLOT", (bad_slot, rb)
         neg += 1
 
     # The fifty-four reviewed ordinary routes reach genuine-input checks, never success without inputs.
-    for admitted_slot in sorted(statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots | store_plans_slots | safeupdate_slots | wal2json_slots | tdigest_slots | background_slots | pgtt_slots | wait_sampling_slots | pgbouncer_fdw_slots | pgtap_slots | pgaudit_slots | vector_slots | qualstats_slots | ip4r_slots | incremental_slots | credcheck_slots):
+    for admitted_slot in sorted(statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots | store_plans_slots | safeupdate_slots | wal2json_slots | tdigest_slots | background_slots | pgtt_slots | wait_sampling_slots | pgbouncer_fdw_slots | pgtap_slots | pgaudit_slots | vector_slots | qualstats_slots | ip4r_slots | incremental_slots | credcheck_slots | system_stats_slots):
         rc, rb = check_main_eligibility_gate(admitted_slot, "build_compare", head)
         assert rc == 2 and rb["phase"] == "PRIVATE_INPUT_RECEIPTS" and rb["reason"] != "EXACT_ONE_REVIEWED_PRIORITY_SLOT", (admitted_slot, rb)
         neg += 1
@@ -582,7 +585,7 @@ def main():
     total = pos + neg + guard
     print(
         f"NOTICE_61_ELIGIBILITY_TESTS_OK total={total} positive={pos}/61 negative={neg} guards={guard} "
-        f"unreviewed_hold=52/52 ordinary_missing_inputs_hold=128/128 runtime_rejected=61/61 max_envelope_chars={max_envelope} max_payload_bytes={max_payload} "
+        f"unreviewed_hold=47/47 ordinary_missing_inputs_hold=133/133 runtime_rejected=61/61 max_envelope_chars={max_envelope} max_payload_bytes={max_payload} "
         f"formalBindingCount=0; no GET/run/approval/dispatch"
     )
 
