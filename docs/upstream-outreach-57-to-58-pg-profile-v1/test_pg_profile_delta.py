@@ -1,0 +1,123 @@
+import csv
+import json
+import pathlib
+import re
+import unittest
+
+BASE_DIR = pathlib.Path(__file__).resolve().parent
+JSON_PATH = BASE_DIR / "pg-profile-direct-input.json"
+CSV_PATH = BASE_DIR / "pg-profile-direct-input.csv"
+README_PATH = BASE_DIR / "README.md"
+
+PRIOR_COVERED_EXTENSIONS = {
+    "file_textarray_fdw",
+    "sslutils",
+    "pgroonga",
+    "semver",
+    "pldebugger",
+    "hypopg",
+    "pg_cron",
+    "pg_partman",
+    "pgaudit",
+    "orafce",
+    "pg_hint_plan",
+    "wal2json",
+    "pgmq",
+    "vector",
+    "pg_ivm",
+    "pg_bigm",
+    "pgtap",
+    "pg_wait_sampling",
+}
+
+FORBIDDEN_SUBSTRINGS = [
+    "OWNER_PRIVATE_EVIDENCE_STORE",
+    "bbcb6e440e",
+    "9cad39bc0e",
+    "candidate/final-296-v1",
+    "98b2e6a9a3823ce136765a99dd03ec967a0fff8e",
+    "1717da22",
+]
+
+EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+class TestPgProfileOutreachDelta(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        with CSV_PATH.open(encoding="utf-8", newline="") as f:
+            cls.csv_rows = list(csv.DictReader(f))
+        cls.readme = README_PATH.read_text(encoding="utf-8")
+
+    def test_01_progress_and_governance(self):
+        prog = self.data["progress"]
+        self.assertEqual(prog["denominator"], 79)
+        self.assertEqual(prog["previousNumerator"], 57)
+        self.assertEqual(prog["newNumerator"], 58)
+        self.assertEqual(prog["delta"], 1)
+        self.assertTrue(self.data["headIndependent"])
+
+        gov = self.data["governance"]
+        self.assertTrue(gov["publicPrimarySourcesOnly"])
+        self.assertTrue(gov["draftPrOnly"])
+        self.assertFalse(gov["actualUpstreamSendPerformed"])
+        self.assertFalse(gov["formalInclusionOrPublicationPerformed"])
+        self.assertFalse(gov["signingOrMergePerformed"])
+        self.assertFalse(gov["notice930Resumed"])
+        self.assertFalse(gov["bridgeTouched"])
+        self.assertFalse(gov["privateMasterTranscribed"])
+        self.assertFalse(gov["personalEmailPublished"])
+
+    def test_02_item_validity_and_disjoint_from_pr960_to_pr992(self):
+        items = self.data["items"]
+        self.assertEqual(len(items), 1)
+        item = items[0]
+        self.assertEqual(item["extensionName"], "pg_profile")
+        self.assertNotIn(item["extensionName"], PRIOR_COVERED_EXTENSIONS)
+        self.assertEqual(item["upstreamRepository"], "zubkov-andrei/pg_profile")
+        self.assertEqual(item["pinnedVersion"], "4.16")
+        self.assertEqual(item["pinnedRef"], "4.16")
+        self.assertEqual(
+            item["pinnedCommit"], "0e80bd0251cf1603b72504dc693f78382563495f"
+        )
+        self.assertEqual(
+            item["exactRowIdStatus"], "UNCONFIRMED_PRIVATE_MASTER_LOOKUP_REQUIRED"
+        )
+        self.assertEqual(item["draftOutreach"]["status"], "DRAFT_NOT_SENT")
+        self.assertFalse(self.data["overlapCheck"]["duplicateFound"])
+        self.assertGreaterEqual(len(item["primarySourceUrls"]), 5)
+        self.assertGreaterEqual(len(item["unconfirmedItems"]), 3)
+
+    def test_03_csv_json_parity(self):
+        self.assertEqual(len(self.csv_rows), 1)
+        row = self.csv_rows[0]
+        item = self.data["items"][0]
+        self.assertEqual(row["item_id"], item["itemId"])
+        self.assertEqual(row["extension_name"], item["extensionName"])
+        self.assertEqual(row["upstream_repository"], item["upstreamRepository"])
+        self.assertEqual(row["pinned_version"], item["pinnedVersion"])
+        self.assertEqual(row["pinned_commit"], item["pinnedCommit"])
+        self.assertEqual(row["exact_row_id_status"], item["exactRowIdStatus"])
+        self.assertEqual(
+            row["primary_contact_channel"], item["primaryContactChannel"]["url"]
+        )
+        self.assertEqual(
+            row["secondary_contact_channel"], item["secondaryContactChannel"]["url"]
+        )
+        self.assertEqual(int(row["previous_numerator"]), 57)
+        self.assertEqual(int(row["new_numerator"]), 58)
+        self.assertEqual(int(row["denominator"]), 79)
+
+    def test_04_no_private_master_leak_no_email_and_head_independent(self):
+        for path in (JSON_PATH, CSV_PATH, README_PATH):
+            text = path.read_text(encoding="utf-8")
+            for forbidden in FORBIDDEN_SUBSTRINGS:
+                self.assertNotIn(forbidden, text, f"Forbidden token in {path.name}")
+            self.assertIsNone(
+                EMAIL_PATTERN.search(text), f"Email address found in {path.name}"
+            )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
