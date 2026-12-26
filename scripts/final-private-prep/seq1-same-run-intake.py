@@ -87,7 +87,8 @@ PGUINT_SLOTS=tuple("pguint|"+str(n) for n in (15,16,17,18,19))
 PGSENTINEL_PG15_SLOTS=("pgsentinel|15",)
 BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS+DBMS_METADATA_SLOTS+PERMISSIONS_SLOTS+TRACK_SETTINGS_SLOTS+FACETING_SLOTS+INDEX_ADVISOR_SLOTS+JOBMON_SLOTS+PLAN_FILTER_SLOTS+FAILOVER_SLOTS+BIGM_ORDINARY_SLOTS+VARIABLES_SLOTS+TEXTSEARCH_SLOTS+STORE_PLANS_SLOTS+SAFEUPDATE_SLOTS+WAL2JSON_SLOTS+TDIGEST_SLOTS+PG_BACKGROUND_SLOTS+PGTT_SLOTS+PG_WAIT_SAMPLING_SLOTS+PGBOUNCER_FDW_SLOTS+PGTAP_SLOTS+PGAUDIT_SLOTS+VECTOR_SLOTS+PG_QUALSTATS_SLOTS+IP4R_SLOTS+PG_INCREMENTAL_SLOTS+CREDCHECK_SLOTS+SYSTEM_STATS_SLOTS+PGSENTINEL_SLOTS+PGUINT_SLOTS+PGSENTINEL_PG15_SLOTS
 HINT_EARLY_SLOTS=("pg_hint_plan|15","pg_hint_plan|16")
-BRIDGE_SOURCE_SLOTS+=HINT_EARLY_SLOTS
+PLLUA_SLOTS=("pllua|16",)
+BRIDGE_SOURCE_SLOTS+=HINT_EARLY_SLOTS+PLLUA_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
@@ -176,6 +177,9 @@ def system_stats_helper():
 def pgsentinel_helper():
     p=pathlib.Path(__file__).resolve().parent/"pgsentinel-build-inputs.py"
     s=importlib.util.spec_from_file_location("pgsentinel_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def pllua_helper():
+    p=pathlib.Path(__file__).resolve().parent/"pllua-build-inputs.py"
+    s=importlib.util.spec_from_file_location("pllua_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def hint_early_helper():
     p=pathlib.Path(__file__).resolve().parent/"hint-early-build-inputs.py"
     s=importlib.util.spec_from_file_location("hint_early_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
@@ -221,6 +225,7 @@ def route(slot="pg_tle|17"):
     if slot in CREDCHECK_SLOTS:return credcheck_helper().route(slot)
     if slot in SYSTEM_STATS_SLOTS:return system_stats_helper().route(slot)
     if slot in PGSENTINEL_SLOTS:return pgsentinel_helper().route(slot)
+    if slot in PLLUA_SLOTS:return pllua_helper().route(slot)
     if slot in HINT_EARLY_SLOTS:return hint_early_helper().route(slot)
     if slot in PGSENTINEL_PG15_SLOTS:return pgsentinel15_helper().route(slot)
     if slot in PGUINT_SLOTS:return pguint_helper().route(slot)
@@ -320,7 +325,8 @@ def approved(a,slot="pg_tle|17"):
     pgtap_extra=pgtap_helper().extra_approved(a) if slot in PGTAP_SLOTS else True
     pgaudit_extra=pgaudit_helper().extra_approved(a) if slot in PGAUDIT_SLOTS else True
     core=hint_early_helper().extra_approved(a,slot) if slot in HINT_EARLY_SLOTS else (a.get("allow_pinned_pg_core_get") in (None,False) and all(a.get(k) is None for k in ("pg_core_url","pg_core_sha256","pg_core_bytes")))
-    return (core and pgsentinel15_extra and pguint_extra and pgsentinel_extra and system_stats_extra and credcheck_extra and pg_incremental_extra and ip4r_extra and pg_qualstats_extra and vector_extra and pgbouncer_fdw_extra and pgtap_extra and pgaudit_extra and pg_wait_sampling_extra and pgtt_extra and pg_background_extra and tdigest_extra and wal2json_extra and safeupdate_extra and store_plans_extra and textsearch_extra and variables_extra and bigm_ordinary_extra and failover_extra and plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    lua=pllua_helper().extra_approved(a,slot) if slot in PLLUA_SLOTS else (a.get("allow_pinned_pllua_lua_get") in (None,False) and a.get("pllua_lua_pin") is None)
+    return (lua and core and pgsentinel15_extra and pguint_extra and pgsentinel_extra and system_stats_extra and credcheck_extra and pg_incremental_extra and ip4r_extra and pg_qualstats_extra and vector_extra and pgbouncer_fdw_extra and pgtap_extra and pgaudit_extra and pg_wait_sampling_extra and pgtt_extra and pg_background_extra and tdigest_extra and wal2json_extra and safeupdate_extra and store_plans_extra and textsearch_extra and variables_extra and bigm_ordinary_extra and failover_extra and plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -355,6 +361,7 @@ def source_reference(root,obj,slot="pg_tle|17"):
     if slot in CREDCHECK_SLOTS:return credcheck_helper().source_reference(root,obj,slot)
     if slot in SYSTEM_STATS_SLOTS:return system_stats_helper().source_reference(root,obj,slot)
     if slot in PGSENTINEL_SLOTS:return pgsentinel_helper().source_reference(root,obj,slot)
+    if slot in PLLUA_SLOTS:return pllua_helper().source_reference(root,obj,slot)
     if slot in HINT_EARLY_SLOTS:return hint_early_helper().source_reference(root,obj,slot)
     if slot in PGSENTINEL_PG15_SLOTS:return pgsentinel15_helper().source_reference(root,obj,slot)
     if slot in PGUINT_SLOTS:return pguint_helper().source_reference(root,obj,slot)
@@ -398,6 +405,7 @@ def notice_reference(root,source,notice,slot="pg_tle|17"):
     if slot in CREDCHECK_SLOTS:return credcheck_helper().notice_reference(root,source,notice,slot)
     if slot in SYSTEM_STATS_SLOTS:return system_stats_helper().notice_reference(root,source,notice,slot)
     if slot in PGSENTINEL_SLOTS:return pgsentinel_helper().notice_reference(root,source,notice,slot)
+    if slot in PLLUA_SLOTS:return pllua_helper().notice_reference(root,source,notice,slot)
     if slot in HINT_EARLY_SLOTS:return hint_early_helper().notice_reference(root,source,notice,slot)
     if slot in PGSENTINEL_PG15_SLOTS:return pgsentinel15_helper().notice_reference(root,source,notice,slot)
     if slot in PGUINT_SLOTS:return pguint_helper().notice_reference(root,source,notice,slot)
@@ -465,6 +473,7 @@ def acquire_source(root,work,prior,slot="pg_tle|17"):
     if slot in CREDCHECK_SLOTS:return credcheck_helper().acquire_source(root,work,prior,slot,git)
     if slot in SYSTEM_STATS_SLOTS:return system_stats_helper().acquire_source(root,work,prior,slot,git)
     if slot in PGSENTINEL_SLOTS:return pgsentinel_helper().acquire_source(root,work,prior,slot,git)
+    if slot in PLLUA_SLOTS:return pllua_helper().acquire_source(root,work,prior,slot,git)
     if slot in HINT_EARLY_SLOTS:return hint_early_helper().acquire_source(root,work,prior,slot,git)
     if slot in PGSENTINEL_PG15_SLOTS:return pgsentinel15_helper().acquire_source(root,work,prior,slot,git)
     if slot in PGUINT_SLOTS:return pguint_helper().acquire_source(root,work,prior,slot,git)

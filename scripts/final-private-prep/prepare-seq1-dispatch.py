@@ -97,6 +97,9 @@ def row_plan(slot):
     if slot in q.PGSENTINEL_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pgsentinel_helper().slot_row(plan,specs,slot)
+    if slot in q.PLLUA_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pllua_helper().slot_row(plan,specs,slot)
     if slot in q.HINT_EARLY_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.hint_early_helper().slot_row(plan,specs,slot)
@@ -190,6 +193,7 @@ def make_frame(a):
         # planned exact Git descriptor now, and measure real source in the Run.
         frame["planned_source_descriptor_sha256"]=q.sha(receipts["source"])
         frame["actual_source_archive_or_checkout_receipt_sha256"]=None
+    if a.slot in q.PLLUA_SLOTS:frame["planned_lua_archive"]=q.pllua_helper().LUA
     if a.slot in q.HINT_EARLY_SLOTS:
         frame["pg_core_source"]=dict(q.hint_early_helper().core_pin(a.slot),trusted_local_intake_wired=True,receipt_sha256=q.sha(receipts["pg-core"]))
     if a.slot in q.HTTP_SLOTS:
