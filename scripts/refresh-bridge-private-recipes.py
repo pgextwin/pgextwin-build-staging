@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render private effective recipes after the four bridge preparation edits.
+"""Render private effective recipes after the bridge preparation and runtime edits.
 
 Run outside the candidate. Read a clean private checkout, compute the overlay
 in memory and write only to a new private file. No Git changes or network.
@@ -63,7 +63,8 @@ def render(private):
              and row["common_candidate_files_sha256"] == before
              and row["effective_recipe_sha256"] == digest({k: row[k] for k in KEYS}),
              "PRIVATE_RECIPE_DRIFT")
-    for name in PREPARERS:
+    for name in (*PREPARERS, "scripts/final-private-prep/test-bridge-first-inputs.py",
+                 "scripts/final-private-prep/timeseries-runtime/probe.py"):
         shared[name] = facts((ROOT / name).read_bytes(), shared[name])
     after = digest(shared)
     for row in rows:

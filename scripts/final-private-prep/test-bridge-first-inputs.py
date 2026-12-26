@@ -32,7 +32,8 @@ def main():
     a2=copy.deepcopy(a);a2["allow_pinned_winflex_get"]=True
     reject(lambda:w.validate_single_slot_frame(p,r,"BUILD_COMPARE",f,d,a2,d),"cron no WinFlex");count+=1
     need(q.route(b.RECORD)["sequence"]==20 and q.route(b.RECORD)["needsWinflex"] is False,"record16 precise build-compare candidate");count+=1
-    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS==q.FIXED_SLOTS+b.CRON_SLOTS+b.PARTMAN_SLOTS+b.RECORD_SLOTS+b.ROARING_SLOTS+b.HTTP_SLOTS+b.HINT_SLOTS+b.BIGM_SLOTS,"no original slot replacement");count+=1
+    extension_slots=q.plpgsql_helper().SLOTS+q.notice61_helper().SLOTS
+    need(q.FIXED_SLOTS==q.FIRST_SLOTS+q.NEXT_SLOTS and len(q.FIXED_SLOTS)==10 and q.SAME_RUN_SLOTS==q.FIXED_SLOTS+b.CRON_SLOTS+b.PARTMAN_SLOTS+b.RECORD_SLOTS+b.ROARING_SLOTS+b.HTTP_SLOTS+b.HINT_SLOTS+b.BIGM_SLOTS+extension_slots and len(set(q.SAME_RUN_SLOTS))==103,"no original slot replacement");count+=1
     plan=w.fixed_plan()
     for slot,total in ((b.CRON,4),(b.RECORD,2)):
         ref=b.planned_reference(ROOT,slot);row=next(r for r in plan["actions"] if r["slot_key"]==slot)
@@ -124,7 +125,9 @@ def main():
             need(verified["provider_slot_key"]==comp["provider_slot_key"]==slot and comp["sameProviderInstallBytesOnly"] is True and comp["actualInstallMemberCount"]==10,"actual same-major retained comparator ten members");n+=1
             other=b.compare_cron(ROOT,inner,b.CRON)
             need(other["provider_slot_key"]==b.CRON and other["sameProviderInstallBytesOnly"] is False,"no cross-major same-package claim");n+=1
-    reject(lambda:q.route("pg_cron|19"),"not a priority cron build route");n+=1
+    reject(lambda:b.route("pg_cron|19"),"not a priority cron build route");n+=1
+    need(q.route("pg_cron|19")==q.notice61_helper().route("pg_cron|19"),"PG19 belongs to NOTICE only");n+=1
+    reject(lambda:q.route("pg_cron|20"),"undeclared major");n+=1
     reject(lambda:b.compare_cron(ROOT,b"",b.RECORD),"not another provider comparator");n+=1
     print(f"{n}/{n} next-three cron exact #592 same-run / retained provider comparison checks; no actual GET, approval, build or dispatch")
 if __name__=="__main__":main()

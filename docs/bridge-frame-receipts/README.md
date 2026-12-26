@@ -1,5 +1,7 @@
 # Bridge frame preparation for PG15–18
 
+**Revision note.** The four-file overlay and test failure below describe #956. For this branch use the [six-file overlay and scoped inputs](../bridge-scoped-inputs/README.md). The refresh script here includes the roster correction and the timeseries probe.
+
 **Hold.** Formal closure stays 0/28 and formal inclusion stays 0/296. This adds zero dispatch-ready edges. It covers the same 12 builds and 12 witnesses as the existing diagnostic graph. It grants no approval or workflow permission.
 
 ## Which bytes to use

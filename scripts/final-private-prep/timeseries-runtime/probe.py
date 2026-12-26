@@ -1,4 +1,5 @@
 """Exercise only the actual new timeseries SQL-only and provider bytes in the exact Policy A LocalService cluster."""
+import queue,threading
 import hashlib,json,os,re,runpy,secrets,socket,subprocess,sys,time
 from pathlib import Path
 B=Path(__file__).resolve().parent; W=B/"work"; PG=B/"pgsql"; BIN=PG/"bin"
@@ -52,6 +53,58 @@ def cron_module():
     need(Path(t["modulePath"]).resolve()==(PG/"lib/pg_cron.dll").resolve() and t["moduleSha256"]==expected["sha256"],"ACTUAL_LOADED_CRON_MODULE")
     # pg_partman is exercised through its SQL API; the bgw DLL is not claimed loaded.
     return {"pid":t["pid"],"processCreatedUtcTicks":t["processCreatedUtcTicks"],"moduleSha256":t["moduleSha256"],"localServiceNonElevated":True}
+
+def api_module(pid):
+    # Measure the backend serving the existing post-suite SQL API query.
+    # The pg_regress processes and the postmaster have separate identities.
+    need(type(pid) is int and pid > 0 and pid != p.pid, "OWNED_API_BACKEND")
+    token = attest(pid)
+    need(token["pid"] == pid and type(token["processCreatedUtcTicks"]) is int
+         and token["processCreatedUtcTicks"] > 0
+         and Path(token["modulePath"]).resolve() == (PG/"lib/pg_cron.dll").resolve()
+         and token["moduleSha256"] == PIN["innerMembers"]["lib/pg_cron.dll"]["sha256"],
+         "ACTUAL_API_CRON_MODULE")
+    return token
+
+
+def observed_api(db, sql):
+    with (W/"api.stderr").open("xb") as err, subprocess.Popen(
+            [str(BIN/"psql.exe"), *psql_args(db)], cwd=W, env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
+            text=True, encoding="utf-8") as cp:
+        lines = queue.Queue()
+
+        def receive():
+            for line in cp.stdout:
+                lines.put(line)
+            lines.put(None)
+
+        def query(statement):
+            cp.stdin.write(statement + "\n")
+            cp.stdin.flush()
+            line = lines.get(timeout=25)
+            need(line is not None, "API_BACKEND_CLOSED")
+            return line.strip()
+
+        threading.Thread(target=receive, daemon=True).start()
+        try:
+            pid_sql = "SELECT pg_backend_pid();"
+            pid = int(query(pid_sql))
+            before = api_module(pid)
+            api = json.loads(query(sql.rstrip(";") + ";"))
+            need(int(query(pid_sql)) == pid, "API_BACKEND_CHANGED")
+            after = api_module(pid)
+            need(before == after, "API_MODULE_CHANGED")
+            cp.stdin.close()
+            need(cp.wait(timeout=12) == 0, "API_SESSION_EXIT")
+            result.update(backendPid=pid, moduleBefore=before, moduleAfter=after,
+                          moduleWitnessScope="DEDICATED_POLICY_A_API_BACKEND")
+            return api
+        finally:
+            if cp.poll() is None:
+                cp.kill()
+                cp.wait(timeout=8)
+
 def verify_six_egress(e,expected):
     # Same address-set, application, family and profile rules as the existing
     # reviewed verifier, for four existing programs plus the two Policy A tools.
@@ -211,7 +264,7 @@ def main():
     result["declaredCases"]=3;result["matchedCases"]=0
     result["upstreamFullSuiteRan"]=False
     if x["status"]=="PASS_REVIEWED_SCOPE" and x["passed"]==1 and x["skipReasons"]==PIN["suite"]["skip"]:
-        api=json.loads(q(db,"SELECT json_build_object('installed',e.extversion,'schema',n.nspname,'hasCron',EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_cron'),'hasPartman',EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_partman'),'hasIvm',EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_ivm')) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='timeseries'"))
+        api=observed_api(db,"SELECT json_build_object('installed',e.extversion,'schema',n.nspname,'hasCron',EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_cron'),'hasPartman',EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_partman'),'hasIvm',EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_ivm')) FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='timeseries'")
         need(api["installed"]=="0.2.1" and api["hasCron"] is True and api["hasPartman"] is True and api["hasIvm"] is False,"POST_SUITE_SQL_API")
         result["installedApiAfter"]=api
         result["matchedCases"]=1
