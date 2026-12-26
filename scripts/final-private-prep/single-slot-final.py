@@ -437,6 +437,10 @@ def main():
             need(args.mode=="build_compare","EXACT_SAFEUPDATE_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"safeupdate-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"wal2json-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_WAL2JSON_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"wal2json-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -567,6 +571,7 @@ def main():
         textsearch_sdk_before=q1.textsearch_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.TEXTSEARCH_SLOTS else None
         store_plans_sdk_before=q1.store_plans_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.STORE_PLANS_SLOTS else None
         safeupdate_sdk_before=q1.safeupdate_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.SAFEUPDATE_SLOTS else None
+        wal2json_sdk_before=q1.wal2json_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.WAL2JSON_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
@@ -641,6 +646,8 @@ def main():
                     result["actualStorePlansBuildObservation"]=q1.store_plans_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",store_plans_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.SAFEUPDATE_SLOTS:
                     result["actualSafeupdateBuildObservation"]=q1.safeupdate_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",safeupdate_sdk_before,work/"upstream")
+                elif row["slot_key"] in q1.WAL2JSON_SLOTS:
+                    result["actualWal2jsonBuildObservation"]=q1.wal2json_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",wal2json_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:
