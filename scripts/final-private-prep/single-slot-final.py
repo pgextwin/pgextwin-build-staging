@@ -461,6 +461,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PG_IVM_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"pg-ivm-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"timescaledb-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_TIMESCALEDB_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"timescaledb-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -594,6 +598,7 @@ def main():
         powa_sdk_before=q1.powa_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.POWA_SLOTS else None
         anon_sdk_before=q1.anon_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.ANON_SLOTS else None
         pg_ivm_sdk_before=q1.pg_ivm_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_IVM_SLOTS else None
+        timescaledb_sdk_before=q1.timescaledb_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.TIMESCALEDB_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
@@ -680,6 +685,8 @@ def main():
                     result["actualAnonBuildObservation"]=q1.anon_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",anon_sdk_before)
                 elif row["slot_key"] in q1.PG_IVM_SLOTS:
                     result["actualPgIvmBuildObservation"]=q1.pg_ivm_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_ivm_sdk_before)
+                elif row["slot_key"] in q1.TIMESCALEDB_SLOTS:
+                    result["actualTimescaledbBuildObservation"]=q1.timescaledb_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",timescaledb_sdk_before)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:
