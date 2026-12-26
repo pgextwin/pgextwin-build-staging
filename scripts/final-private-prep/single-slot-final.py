@@ -465,7 +465,12 @@ def main():
             provider_before=b.install_cron_owned(ROOT,work/"pgsql",local_read(owned_inner),descriptor,row["slot_key"])
             owned_inner.unlink();need(not owned_inner.exists(),"OWNED_PROVIDER_RAW_DELETE")
             actual_provider["innerOwnedOriginalDeleted"]=True
-        wheel_inputs=None
+        wheel_inputs=None;notice_external_inputs=None
+        if fixed_same_run and row["slot_key"] in q1.NOTICE_61_SLOTS:
+            n61_external=module(BASE/"notice-61-external-inputs.py")
+            if row["slot_key"] in n61_external.SLOTS:
+                phase="ACTUAL_FIXED_NOTICE61_EXTERNAL_ORIGINALS"
+                notice_external_inputs=n61_external.acquire(ROOT,host,work,row["slot_key"],parse(local_read(ar)))
         if fixed_same_run and row["slot_key"] in q1.PLPGSQL_CHECK_SLOTS:
             phase="ACTUAL_FIXED_PLPGSQL_CHECK_WHEELS"
             wheel_inputs=q1.plpgsql_helper().acquire_wheels(host,work,row["slot_key"],parse(local_read(ar)))
@@ -481,6 +486,7 @@ def main():
           "q3cControlLockSha256":sha(q3c.read_bytes()) if q3c.is_file() else None,
           "winflexArchive":win,"pgCoreArchive":core,"curlArchive":curl,
           "actualPlpgsqlCheckToolWheels":wheel_inputs,
+          "actualNotice61ExternalInputs":notice_external_inputs,
           "actualRecordBridgeBuildInputs":None if not record_build else {"provider":actual_provider,"providerDescriptorSha256":m["actual_provider_descriptor_sha256"],"providerInstalledMembers":provider_before,"selectedSdkMembers":sdk_before},
           "actualFormalBindingCount":0},sort_keys=True),encoding="utf-8")
         driver=ROOT/"build/scripts/invoke-final-private-diagnostic.ps1"
@@ -529,6 +535,8 @@ def main():
                     result["actualPlpgsqlCheckToolWheels"]=q1.plpgsql_helper().remove_wheels(wheel_inputs)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
+                    if notice_external_inputs is not None:
+                        result["actualNotice61ExternalInputs"]=n61_external.finish(ROOT,row["slot_key"],notice_external_inputs)
                 elif row["slot_key"] in q1.PARTMAN_SLOTS:
                     generated,comp=q1.bridge_helper().compare_partman(ROOT,row["slot_key"],raw)
                     result["generationBuildComparison"]=generated
@@ -576,6 +584,26 @@ def main():
             # No compiler/server launched yet; only this Run owns this scratch.
             try:shutil.rmtree(work);cleanup=not work.exists()
             except OSError:cleanup=False
+        # Delete only these fixed newly acquired raw files on a failed slot;
+        # this does not certify the whole owned workspace or stop a process.
+        extra_originals_deleted=None
+        if work is not None and work.is_dir() and row["slot_key"].startswith(("orafce|","pg_stat_monitor|","h3|")):
+            slot_key=row["slot_key"]
+            names=(
+                ("notice61-tool-wheels","meson-1.8.3-py3-none-any.whl","ninja-1.11.1.4-py3-none-win_amd64.whl")
+                if slot_key.startswith(("orafce|","pg_stat_monitor|")) else
+                ("notice61-h3-core","h3-4.2.0.tar.gz") if slot_key.startswith("h3|") else None
+            )
+            if names is not None:
+                try:
+                    directory=work/names[0]
+                    need(not directory.is_symlink() and directory.resolve().is_relative_to(work.resolve()),"OWNED_NOTICE61_EXTERNAL_RAW_ROOT")
+                    for name in names[1:]:
+                        p=directory/name
+                        need(not p.is_symlink() and p.resolve().is_relative_to(work.resolve()),"OWNED_NOTICE61_EXTERNAL_RAW_PATH")
+                        p.unlink(missing_ok=True)
+                    extra_originals_deleted=all(not (directory/name).exists() for name in names[1:])
+                except (OSError,ValueError):extra_originals_deleted=False
         # After an unknown driver failure, never claim cleanup or publish partial artifacts.
         if out is not None and out.is_dir():
             if (out/"unsigned-inner.zip").exists():(out/"unsigned-inner.zip").unlink()
@@ -583,6 +611,7 @@ def main():
                "phase":phase,"workspaceRemoved":cleanup,
                "repo":context["repo"],"run":context["run"],"attempt":1,"commit":context["head"],"ref":context["ref"],"formalBindingCount":0,
                "actualRuntimeCertified":False,"unsignedOutputReturned":False}
+            if extra_originals_deleted is not None:r["ownedNotice61ExternalRawFilesDeleted"]=extra_originals_deleted
             if driver_failure is not None:r["driverFailureObservation"]=driver_failure
             if outer_cleanup:r["outerCleanup"]=outer_cleanup
             (out/"readback.json").write_text(json.dumps(r,sort_keys=True),encoding="utf-8")

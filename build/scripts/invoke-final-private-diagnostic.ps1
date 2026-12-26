@@ -153,6 +153,39 @@ try {
         }
         $extra['PGEXTWIN_PLPGSQL_CHECK_WHEEL_ROOT']=$wheelDir
     }
+    if ($ext -cin @('orafce','pg_stat_monitor')) {
+        # #817 slot grant + exact two local wheel receipts before adapter.
+        # No global PyPI tool install or network dependency resolution.
+        $x=$i.actualNotice61ExternalInputs
+        Need ($Mode -ceq 'BUILD_COMPARE' -and $a.ContainsKey('allow_pinned_meson_ninja_get') -and $a.allow_pinned_meson_ninja_get -eq $true -and $a.meson_ninja_pins.Count -eq 2 -and $null -ne $x -and $x.kind -ceq 'meson-ninja-pypi-wheels') 'EXACT_NOTICE61_LOCAL_WHEELS_REQUIRED'
+        $wheelDir=(Resolve-Path -LiteralPath $x.ownedRoot).Path
+        Need ($wheelDir -ceq (Join-Path $owned 'notice61-tool-wheels') -and $x.records.Count -eq 2) 'EXACT_NOTICE61_LOCAL_WHEELS_REQUIRED'
+        $wheelNames=@('meson-1.8.3-py3-none-any.whl','ninja-1.11.1.4-py3-none-win_amd64.whl')
+        $wheelSizes=@(1014616,296461)
+        $wheelShas=@('ef02b806ce0c5b6becd5bb5dc9fa67662320b29b337e7ace73e4354500590233','4617b3c12ff64b611a7d93fd9e378275512bb36eff8babff7c83f5116b4f8d66')
+        for ($j=0;$j -lt 2;$j++) {
+            $g=$a.meson_ninja_pins[$j];$download=$x.records[$j]
+            $wheelPath=Join-Path $wheelDir $wheelNames[$j]
+            Need ($g.filename -ceq $wheelNames[$j] -and $g.bytes -eq $wheelSizes[$j] -and $g.sha256 -ceq $wheelShas[$j] -and
+                $download.filename -ceq $g.filename -and $download.download.origin -ceq $g.url -and $download.download.sha256 -ceq $g.sha256 -and $download.download.bytes -eq $g.bytes -and
+                (Get-Item -LiteralPath $wheelPath).Length -eq $g.bytes -and (Sha $wheelPath) -ceq $g.sha256) 'EXACT_NOTICE61_LOCAL_WHEELS_REQUIRED'
+        }
+        $extra['PGEXTWIN_NOTICE61_WHEEL_ROOT']=$wheelDir
+    }
+    if ($ext -ceq 'h3') {
+        $x=$i.actualNotice61ExternalInputs;$pin=$a.h3_core_pin
+        Need ($Mode -ceq 'BUILD_COMPARE' -and $a.ContainsKey('allow_pinned_h3_core_fetch_get') -and $a.allow_pinned_h3_core_fetch_get -eq $true -and $null -ne $x -and $x.kind -ceq 'h3-core-cmake-fetchcontent' -and
+            $pin.repository -ceq 'uber/h3' -and $pin.version -ceq '4.2.0' -and $pin.sha256 -ceq '438db46fc2b388785d2a0d8e26aa5509739240a7b50b2510c416778d871a4e11' -and
+            $pin.url -ceq 'https://github.com/uber/h3/archive/refs/tags/v4.2.0.tar.gz' -and $pin.downloadUrl -ceq 'https://codeload.github.com/uber/h3/tar.gz/refs/tags/v4.2.0') 'EXACT_NOTICE61_LOCAL_H3_CORE_REQUIRED'
+        $coreDir=(Resolve-Path -LiteralPath $x.ownedRoot).Path
+        Need ($coreDir -ceq (Join-Path $owned 'notice61-h3-core')) 'EXACT_NOTICE61_LOCAL_H3_CORE_REQUIRED'
+        $coreArchive=Join-Path $coreDir 'h3-4.2.0.tar.gz';$coreSource=Join-Path $coreDir 'source'
+        Need ($x.download.origin -ceq $pin.downloadUrl -and $x.download.upstreamArchiveUrl -ceq $pin.url -and $x.download.sha256 -ceq $pin.sha256 -and
+            (Get-Item -LiteralPath $coreArchive).Length -eq $x.download.bytes -and (Sha $coreArchive) -ceq $pin.sha256 -and
+            (Sha (Join-Path $coreSource 'LICENSE')) -ceq 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4' -and
+            (Sha (Join-Path $coreSource 'CMakeLists.txt')) -ceq 'aefb0b15ef17c011324dc6da82ec6adefa00af9b3b0092ed139d66723391c1a3') 'EXACT_NOTICE61_LOCAL_H3_CORE_REQUIRED'
+        $extra['PGEXTWIN_NOTICE61_H3_CORE_ROOT']=$coreSource
+    }
     if ($ext -ceq 'q3c') {
         $driverPhase='Q3C_CONTROL'
         Need (-not [string]::IsNullOrWhiteSpace($i.q3cControlLock) -and $f.ContainsKey('q3c_control_lock_sha256') -and $i.q3cControlLockSha256 -ceq $f.q3c_control_lock_sha256 -and (Sha $i.q3cControlLock) -ceq $f.q3c_control_lock_sha256) 'Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED'
