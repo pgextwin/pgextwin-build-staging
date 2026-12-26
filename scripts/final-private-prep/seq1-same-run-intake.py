@@ -62,7 +62,8 @@ FACETING_SLOTS=tuple("pgfaceting|"+str(n) for n in (15,16,17,18,19))
 INDEX_ADVISOR_SLOTS=tuple("index_advisor|"+str(n) for n in (15,16,17,18,19))
 JOBMON_SLOTS=tuple("pg_jobmon|"+str(n) for n in (15,16,17,18,19))
 PLAN_FILTER_SLOTS=tuple("plan_filter|"+str(n) for n in (15,16,17,18))
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS+DBMS_METADATA_SLOTS+PERMISSIONS_SLOTS+TRACK_SETTINGS_SLOTS+FACETING_SLOTS+INDEX_ADVISOR_SLOTS+JOBMON_SLOTS+PLAN_FILTER_SLOTS
+FAILOVER_SLOTS=tuple("pg_failover_slots|"+str(n) for n in (15,16,17,18))
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS+DBMS_METADATA_SLOTS+PERMISSIONS_SLOTS+TRACK_SETTINGS_SLOTS+FACETING_SLOTS+INDEX_ADVISOR_SLOTS+JOBMON_SLOTS+PLAN_FILTER_SLOTS+FAILOVER_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
@@ -97,6 +98,9 @@ def jobmon_helper():
 def plan_filter_helper():
     p=pathlib.Path(__file__).resolve().parent/"plan-filter-build-inputs.py"
     s=importlib.util.spec_from_file_location("plan_filter_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def failover_slots_helper():
+    p=pathlib.Path(__file__).resolve().parent/"failover-slots-build-inputs.py"
+    s=importlib.util.spec_from_file_location("failover_slots_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def route(slot="pg_tle|17"):
     if slot in STATVIZ_SLOTS:return statviz_helper().route(slot)
     if slot in DBMS_METADATA_SLOTS:return dbms_metadata_helper().route(slot)
@@ -106,6 +110,7 @@ def route(slot="pg_tle|17"):
     if slot in INDEX_ADVISOR_SLOTS:return index_advisor_helper().route(slot)
     if slot in JOBMON_SLOTS:return jobmon_helper().route(slot)
     if slot in PLAN_FILTER_SLOTS:return plan_filter_helper().route(slot)
+    if slot in FAILOVER_SLOTS:return failover_slots_helper().route(slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().route(slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().route(slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().route(slot)
@@ -174,7 +179,8 @@ def approved(a,slot="pg_tle|17"):
     index_advisor_extra=index_advisor_helper().extra_approved(a) if slot in INDEX_ADVISOR_SLOTS else True
     jobmon_extra=jobmon_helper().extra_approved(a) if slot in JOBMON_SLOTS else True
     plan_filter_extra=plan_filter_helper().extra_approved(a) if slot in PLAN_FILTER_SLOTS else True
-    return (plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    failover_extra=failover_slots_helper().extra_approved(a) if slot in FAILOVER_SLOTS else True
+    return (failover_extra and plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -191,6 +197,7 @@ def source_reference(root,obj,slot="pg_tle|17"):
     if slot in INDEX_ADVISOR_SLOTS:return index_advisor_helper().source_reference(root,obj,slot)
     if slot in JOBMON_SLOTS:return jobmon_helper().source_reference(root,obj,slot)
     if slot in PLAN_FILTER_SLOTS:return plan_filter_helper().source_reference(root,obj,slot)
+    if slot in FAILOVER_SLOTS:return failover_slots_helper().source_reference(root,obj,slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().source_reference(root,obj,slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().source_reference(root,obj,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().source_reference(root,obj,slot)
@@ -210,6 +217,7 @@ def notice_reference(root,source,notice,slot="pg_tle|17"):
     if slot in INDEX_ADVISOR_SLOTS:return index_advisor_helper().notice_reference(root,source,notice,slot)
     if slot in JOBMON_SLOTS:return jobmon_helper().notice_reference(root,source,notice,slot)
     if slot in PLAN_FILTER_SLOTS:return plan_filter_helper().notice_reference(root,source,notice,slot)
+    if slot in FAILOVER_SLOTS:return failover_slots_helper().notice_reference(root,source,notice,slot)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().notice_reference(root,source,notice,slot)
     if slot in NOTICE_61_SLOTS:return notice61_helper().notice_reference(root,source,notice,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().notice_reference(root,source,notice,slot)
@@ -253,6 +261,7 @@ def acquire_source(root,work,prior,slot="pg_tle|17"):
     if slot in INDEX_ADVISOR_SLOTS:return index_advisor_helper().acquire_source(root,work,prior,slot,git)
     if slot in JOBMON_SLOTS:return jobmon_helper().acquire_source(root,work,prior,slot,git)
     if slot in PLAN_FILTER_SLOTS:return plan_filter_helper().acquire_source(root,work,prior,slot,git)
+    if slot in FAILOVER_SLOTS:return failover_slots_helper().acquire_source(root,work,prior,slot,git)
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().acquire_source(root,work,prior,slot,git)
     if slot in NOTICE_61_SLOTS:return notice61_helper().acquire_source(root,work,prior,slot,git)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().acquire_source(root,work,prior,slot,git)

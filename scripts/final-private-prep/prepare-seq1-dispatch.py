@@ -43,6 +43,9 @@ def row_plan(slot):
     if slot in q.PLAN_FILTER_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plan_filter_helper().slot_row(plan,specs,slot)
+    if slot in q.FAILOVER_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.failover_slots_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
