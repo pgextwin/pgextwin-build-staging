@@ -287,8 +287,11 @@ def main():
     pgbouncer_fdw_slots = set(mod("pgbouncer-fdw-build-inputs").SLOTS)
     assert len(pgbouncer_fdw_slots) == 5 and pgbouncer_fdw_slots.issubset(other_slots)
     assert not pgbouncer_fdw_slots.intersection(priority_slots | q3_slots | plpgsql_slots | notice_slots | statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots)
-    unreviewed_slots = sorted(other_slots - notice_slots - q3_slots - plpgsql_slots - statviz_slots - dbms_metadata_slots - permissions_slots - track_settings_slots - faceting_slots - index_advisor_slots - jobmon_slots - plan_filter_slots - failover_slots - bigm_ordinary_slots - variables_slots - textsearch_slots - pgbouncer_fdw_slots)
-    assert len(unreviewed_slots) == 121
+    pgtap_slots = set(mod("pgtap-build-inputs").SLOTS)
+    assert len(pgtap_slots) == 5 and pgtap_slots.issubset(other_slots)
+    assert not pgtap_slots.intersection(priority_slots | q3_slots | plpgsql_slots | notice_slots | statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots | pgbouncer_fdw_slots)
+    unreviewed_slots = sorted(other_slots - notice_slots - q3_slots - plpgsql_slots - statviz_slots - dbms_metadata_slots - permissions_slots - track_settings_slots - faceting_slots - index_advisor_slots - jobmon_slots - plan_filter_slots - failover_slots - bigm_ordinary_slots - variables_slots - textsearch_slots - pgbouncer_fdw_slots - pgtap_slots)
+    assert len(unreviewed_slots) == 116
     assert manifest_obj["formalBindingCount"] == 0
     guard += 1
 
@@ -377,14 +380,14 @@ def main():
         assert obs["actualFinalNoticeClosure"] is False and obs["formalBindingCount"] == 0
         pos += 1
 
-    # 3. Negative: ALL 121/121 still-unreviewed slots MUST HOLD with EXACT_ONE_REVIEWED_PRIORITY_SLOT
+    # 3. Negative: ALL 116/116 still-unreviewed slots MUST HOLD with EXACT_ONE_REVIEWED_PRIORITY_SLOT
     for bad_slot in unreviewed_slots:
         rc, rb = check_main_eligibility_gate(bad_slot, "build_compare", head)
         assert rc == 2 and rb["reason"] == "EXACT_ONE_REVIEWED_PRIORITY_SLOT", (bad_slot, rb)
         neg += 1
 
-    # The fifty-nine reviewed ordinary routes reach genuine-input checks, never success without inputs.
-    for admitted_slot in sorted(statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots | pgbouncer_fdw_slots):
+    # The sixty-four reviewed ordinary routes reach genuine-input checks, never success without inputs.
+    for admitted_slot in sorted(statviz_slots | dbms_metadata_slots | permissions_slots | track_settings_slots | faceting_slots | index_advisor_slots | jobmon_slots | plan_filter_slots | failover_slots | bigm_ordinary_slots | variables_slots | textsearch_slots | pgbouncer_fdw_slots | pgtap_slots):
         rc, rb = check_main_eligibility_gate(admitted_slot, "build_compare", head)
         assert rc == 2 and rb["phase"] == "PRIVATE_INPUT_RECEIPTS" and rb["reason"] != "EXACT_ONE_REVIEWED_PRIORITY_SLOT", (admitted_slot, rb)
         neg += 1
@@ -540,7 +543,7 @@ def main():
     total = pos + neg + guard
     print(
         f"NOTICE_61_ELIGIBILITY_TESTS_OK total={total} positive={pos}/61 negative={neg} guards={guard} "
-        f"unreviewed_hold=121/121 ordinary_missing_inputs_hold=59/59 runtime_rejected=61/61 max_envelope_chars={max_envelope} max_payload_bytes={max_payload} "
+        f"unreviewed_hold=116/116 ordinary_missing_inputs_hold=64/64 runtime_rejected=61/61 max_envelope_chars={max_envelope} max_payload_bytes={max_payload} "
         f"formalBindingCount=0; no GET/run/approval/dispatch"
     )
 
