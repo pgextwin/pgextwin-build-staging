@@ -97,6 +97,9 @@ def row_plan(slot):
     if slot in q.PGSENTINEL_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pgsentinel_helper().slot_row(plan,specs,slot)
+    if slot in q.PGUINT_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pguint_helper().slot_row(plan,specs,slot)
     if slot in q.PGBOUNCER_FDW_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pgbouncer_fdw_helper().slot_row(plan,specs,slot)
