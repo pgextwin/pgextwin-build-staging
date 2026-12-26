@@ -50,9 +50,9 @@ def driver_failure_observation(done):
     d=marker(b"PGEXTWIN_DRIVER_FAILURE_V1 ")
     if (isinstance(d,dict) and set(d)=={"driverPhase","reason","exceptionType","errorId","scriptLine"} and
         type(d["driverPhase"]) is str and d["driverPhase"] in {"PRIVATE_CONTEXT","FRAME_AND_APPROVAL","OWNED_INPUTS","EXACT_SDK_VERSION","MATRIX_RESOLUTION","LICENSE_BYTES","LOCAL_TOOLCHAIN","Q3C_CONTROL","ADAPTER_PREPARATION","ADAPTER_EXECUTION","TOOL_STAGE_CLEANUP","PACKAGE_PLAN","PACKAGE_STAGE","UNSIGNED_ZIP","Q3C_SOURCE_JOIN","ADAPTER_REPORT","DRIVER_WORKSPACE_CLEANUP","DRIVER_READBACK"} and
-        type(d["reason"]) is str and d["reason"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION"} and
+        type(d["reason"]) is str and d["reason"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION"} and
         type(d["exceptionType"]) is str and d["exceptionType"] in {"RuntimeException","CmdletInvocationException","ActionPreferenceStopException","ParameterBindingException","CommandNotFoundException","ItemNotFoundException","IOException","UnauthorizedAccessException","InvalidOperationException","ArgumentException","FileNotFoundException","DirectoryNotFoundException","NativeCommandExitException","ParserError","ParseException","OTHER"} and
-        type(d["errorId"]) is str and d["errorId"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION","PropertyNotFoundStrict","MethodNotFound","PropertyAssignmentException","ParameterBindingFailed","ParameterBindingValidationException","ParameterBindingException","CommandNotFoundException","NativeCommandExitException","RuntimeException","InvalidOperation","ItemNotFoundException","PathNotFound","PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand","PathNotFound,Microsoft.PowerShell.Commands.ResolvePathCommand","PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand","PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand","OTHER"} and type(d["scriptLine"]) is int and 0<=d["scriptLine"]<=100000):
+        type(d["errorId"]) is str and d["errorId"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION","PropertyNotFoundStrict","MethodNotFound","PropertyAssignmentException","ParameterBindingFailed","ParameterBindingValidationException","ParameterBindingException","CommandNotFoundException","NativeCommandExitException","RuntimeException","InvalidOperation","ItemNotFoundException","PathNotFound","PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand","PathNotFound,Microsoft.PowerShell.Commands.ResolvePathCommand","PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand","PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand","OTHER"} and type(d["scriptLine"]) is int and 0<=d["scriptLine"]<=100000):
         out.update(d);out["driverMarkerObserved"]=True
     a=marker(b"PGEXTWIN_ADAPTER_FAILURE_V1 ")
     if isinstance(a,dict):
@@ -101,7 +101,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     # preflight is by Muse, not inferred from local JSON. Nothing is dispatched.
     scope=row["planned_scope"] if mode=="BUILD_COMPARE" or row["kind"]=="BRIDGE_WITNESS" else row["planned_runtime_scope"]
     runtime=(mode!="BUILD_COMPARE")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15") and not runtime)
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15","plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19") and not runtime)
     q3c_same_run=(row["extension"]=="q3c" and not runtime)
     record_runtime=(row["slot_key"] in ("pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18") and mode=="BOUNDED_RUNTIME_WITNESS")
     analyze_runtime=(row["slot_key"] in ("pgfr_analyze|16","pgfr_analyze|15","pgfr_analyze|17","pgfr_analyze|18") and mode=="BRIDGE_WITNESS")
@@ -239,7 +239,7 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
     h=module(BASE/"host-intake-9.py");_,_,_,specs=h.contract();sdk_spec=specs["sdk:"+str(row["pg_major"])]
     need(args.allow_pinned_get=="true" and a["allow_pinned_get"] is True and a["sdk_url"]==h.SDK_ORIGINS[row["pg_major"]] and
          a["sdk_sha256"]==sdk_spec["sha256"] and a["no_other_external_get_or_public_output"] is True,"EXACT_OWNER_APPROVED_SDK_GET_ONLY")
-    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15") and mode=="BUILD_COMPARE")
+    fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15","plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19") and mode=="BUILD_COMPARE")
     q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
     same_run=(fixed_same_run or q3c_same_run)
     q1=module(BASE/"seq1-same-run-intake.py") if fixed_same_run else None
@@ -366,6 +366,10 @@ def main():
         elif args.slot in q3.SLOTS:
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=q3.slot_row(plan,host_specs,args.slot)
+        elif args.slot in ("plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19"):
+            need(args.mode=="build_compare","EXACT_PLPGSQL_CHECK_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"plpgsql-check-inputs.py").slot_row(plan,host_specs,args.slot)
         else:
             raise Hold("EXACT_ONE_REVIEWED_PRIORITY_SLOT")
         need(args.mode in ("build_compare","runtime_witness"),"EXACT_DIAGNOSTIC_MODE")
@@ -373,7 +377,7 @@ def main():
             need(row["kind"]=="BUILD_COMPARE","BRIDGE_SLOT_REQUIRES_EXISTING_WITNESS")
             mode="BUILD_COMPARE"
         else:mode="BRIDGE_WITNESS" if row["kind"]=="BRIDGE_WITNESS" else "BOUNDED_RUNTIME_WITNESS"
-        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15") and mode=="BUILD_COMPARE")
+        fixed_same_run=(row["slot_key"] in ("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15","pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18","pg_cron|16","pg_cron|15","pg_cron|17","pg_cron|18","pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19","pgfr_record|16","pgfr_record|15","pgfr_record|17","pgfr_record|18","roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19","http|16","http|15","http|17","http|18","http|19","pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19","pg_bigm|15","plpgsql_check|15","plpgsql_check|16","plpgsql_check|17","plpgsql_check|18","plpgsql_check|19") and mode=="BUILD_COMPARE")
         q3c_same_run=(row["extension"]=="q3c" and mode=="BUILD_COMPARE")
         work=c["temp"]/("pgextwin-single-slot-work-"+c["run"]);work.mkdir(exist_ok=False)
         actual_transport=None;actual_source=None;actual_winflex=None;actual_provider=None;provider_before=None;sdk_before=None
@@ -453,6 +457,10 @@ def main():
             provider_before=b.install_cron_owned(ROOT,work/"pgsql",local_read(owned_inner),descriptor,row["slot_key"])
             owned_inner.unlink();need(not owned_inner.exists(),"OWNED_PROVIDER_RAW_DELETE")
             actual_provider["innerOwnedOriginalDeleted"]=True
+        wheel_inputs=None
+        if fixed_same_run and row["slot_key"] in q1.PLPGSQL_CHECK_SLOTS:
+            phase="ACTUAL_FIXED_PLPGSQL_CHECK_WHEELS"
+            wheel_inputs=q1.plpgsql_helper().acquire_wheels(host,work,row["slot_key"],parse(local_read(ar)))
         q3c=input_dir/"q3c-control-lock.json"
         prepared=work/"prepared-inputs.json"
         prepared.write_text(json.dumps({"semanticInputs":q["input_values"],"actualFrameSha256":fh,
@@ -464,6 +472,7 @@ def main():
           "q3cControlLock":str(q3c) if q3c.is_file() else None,
           "q3cControlLockSha256":sha(q3c.read_bytes()) if q3c.is_file() else None,
           "winflexArchive":win,"pgCoreArchive":core,"curlArchive":curl,
+          "actualPlpgsqlCheckToolWheels":wheel_inputs,
           "actualRecordBridgeBuildInputs":None if not record_build else {"provider":actual_provider,"providerDescriptorSha256":m["actual_provider_descriptor_sha256"],"providerInstalledMembers":provider_before,"selectedSdkMembers":sdk_before},
           "actualFormalBindingCount":0},sort_keys=True),encoding="utf-8")
         driver=ROOT/"build/scripts/invoke-final-private-diagnostic.ps1"
@@ -507,6 +516,9 @@ def main():
                     generated=q1.bridge_helper().compare_http(ROOT,row["slot_key"],raw,result["actualHttpBuildObservation"])
                     result["generationBuildComparison"]=generated
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                elif row["slot_key"] in q1.PLPGSQL_CHECK_SLOTS:
+                    result["actualPlpgsqlCheckDiagnosticMetadataComparison"]=q1.plpgsql_helper().compare_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
+                    result["actualPlpgsqlCheckToolWheels"]=q1.plpgsql_helper().remove_wheels(wheel_inputs)
                 elif row["slot_key"] in q1.PARTMAN_SLOTS:
                     generated,comp=q1.bridge_helper().compare_partman(ROOT,row["slot_key"],raw)
                     result["generationBuildComparison"]=generated
