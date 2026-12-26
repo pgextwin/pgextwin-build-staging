@@ -1,0 +1,128 @@
+{
+  "artifacts": {
+    "checklist100OwnersSha256": "7059ca0134f808a1dc3992e37e3509094d10bf7100be00257124b0614c813dfe"
+  },
+  "counts": {
+    "bridge28Owners": 12,
+    "bridge28Shared": 16,
+    "bridgeAnalyzeOwners": 4,
+    "bridgeRecordOwners": 4,
+    "bridgeTimeseriesOwners": 4,
+    "formalBindingCount": 0,
+    "formalBridgeClosedCount": 0,
+    "formalNoticeCount": 0,
+    "formalPlpgsqlCheckCount": 0,
+    "missingItems": 0,
+    "notice61Owners": 61,
+    "notice83Owners": 83,
+    "noticePriority45Owners": 22,
+    "overlapItems": 0,
+    "ownerExecutionUnits": 100,
+    "plpgsqlCheck5Owners": 5,
+    "sharedCoveredItems": 16,
+    "totalCoveredItems": 116
+  },
+  "currentLiveCandidateHead": "3525b403ee04f0a4150b42670fbd0a0f23b75715",
+  "executionOrderSummary": [
+    {
+      "coveredItems": 5,
+      "gate": "live HEAD 3525b403ee04f0a4150b42670fbd0a0f23b75715 即時実行可（meson/ninja tool wheels approval必要）",
+      "orders": "1..5",
+      "owners": 5,
+      "phase": "PHASE_1_PLPGSQL_CHECK_5"
+    },
+    {
+      "coveredItems": 22,
+      "gate": "Phase 1後・live HEAD 3525b403ee04f0a4150b42670fbd0a0f23b75715 即時実行可（curl 5枠・winflex 3枠含む）",
+      "orders": "6..27",
+      "owners": 22,
+      "phase": "PHASE_2A_NOTICE_PRIORITY_45"
+    },
+    {
+      "coveredItems": 61,
+      "gate": "Phase 2A後・live HEAD 3525b403ee04f0a4150b42670fbd0a0f23b75715 即時実行可（winflex 5枠・meson/ninja 10枠・h3-core 5枠含む）",
+      "orders": "28..88",
+      "owners": 61,
+      "phase": "PHASE_2B_NOTICE_61"
+    },
+    {
+      "coveredItems": 8,
+      "gate": "#847+#850 candidate適用 + 296 effective-recipes再計算 + pg_cron/pgfr_record producer rollover後（owner 4 + shared 4）",
+      "orders": "89..92",
+      "owners": 4,
+      "phase": "PHASE_3A_BRIDGE_RECORD"
+    },
+    {
+      "coveredItems": 12,
+      "gate": "#847+#850 candidate適用 + producer rollover + 同一PGのPhase 3A pgfr_record PASS後（owner 4 + shared 8）",
+      "orders": "93..96",
+      "owners": 4,
+      "phase": "PHASE_3B_BRIDGE_ANALYZE"
+    },
+    {
+      "coveredItems": 8,
+      "gate": "#847+#850 candidate適用 + pg_cron/pg_partman/timeseries producer rollover後（owner 4 + shared 4）",
+      "orders": "97..100",
+      "owners": 4,
+      "phase": "PHASE_3C_BRIDGE_TIMESERIES"
+    }
+  ],
+  "governance": {
+    "dotOwnedDomainsUntouched": true,
+    "existingPrsUntouched": true,
+    "noDispatchExecuted": true,
+    "noFabricatedDynamicInputs": true,
+    "noFormalInclusion": true,
+    "noMarkReady": true,
+    "noMerge": true,
+    "noPublication": true,
+    "noSigning": true,
+    "referenceClosedNoPayloadDuplication": true
+  },
+  "numeratorProgress": {
+    "checklistCovered": "0/116 -> 116/116 (+116)",
+    "formalMaintained": "formal NOTICE 0/83, formal bridge 0/28, formal plpgsql_check 0/5, formal binding 0/296",
+    "ownerExecutionUnits": "0/100 -> 100/100 (+100)",
+    "sharedCovered": "16/16"
+  },
+  "phaseCounts": {
+    "PHASE_1_PLPGSQL_CHECK_5": 5,
+    "PHASE_2A_NOTICE_PRIORITY_45": 22,
+    "PHASE_2B_NOTICE_61": 61,
+    "PHASE_3A_BRIDGE_RECORD": 4,
+    "PHASE_3B_BRIDGE_ANALYZE": 4,
+    "PHASE_3C_BRIDGE_TIMESERIES": 4
+  },
+  "referencedPrs": {
+    "pr888Notice83": {
+      "head": "02004f335488172203d457cbbd4b1d224769f537",
+      "pr": 888
+    },
+    "pr889Bridge28Plpgsql5": {
+      "head": "6bbe38d7724e5a9697b126990bf377828b95db6a",
+      "pr": 889
+    },
+    "pr891Pack116": {
+      "dispatch116Sha256": "192778739ad330cace8a586fba2ee15c4f2d65bcd3368498c78aa35431848023",
+      "head": "f3ef2018018c821933f97bbdd8e301f9bc71654c",
+      "manifest891Sha256": "85dbf12448f128fb6577159b56f59de33beb4672e86ce0b1acbf78ed2c5af522",
+      "pr": 891
+    }
+  },
+  "repository": "pgextwin/pgextwin-build-staging",
+  "schema": "pgextwin.executable-dispatch-checklist-manifest/v1",
+  "specialDynamicReceiptCounts": {
+    "bridgeProducerRolloverReceipt": 12,
+    "curlReceipt": 5,
+    "h3CoreFetch": 5,
+    "mesonNinjaWheelsFetch": 10,
+    "plpgsqlToolWheels": 5,
+    "winflexReceipt": 8
+  },
+  "targetPrivatePrepBranch": "candidate/final-296-v1",
+  "targetPrivatePrepRepository": "pgextwin/private-prep",
+  "workflow": {
+    "gitBlobSha": "b21d1e412b2610c6b955525b10fd0386bb34e233",
+    "path": ".github/workflows/single-slot-final.yml"
+  }
+}
