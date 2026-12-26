@@ -1,0 +1,24 @@
+{
+  "schema": "pgextwin.notice-22-diagnostic-spdx-linkage-remaining-inputs/v1",
+  "generatedAtJst": "2026-12-26T09:56:00+09:00",
+  "readyLinkageInputsCount": 22,
+  "strictUnmodified664LinkedCount": 0,
+  "remainingMissingInputs": [
+    {
+      "id": "SUP-SPDX22-1",
+      "who": "dot (HOLD-IMPL-03)",
+      "scope": "build/scripts/invoke-final-private-diagnostic.ps1 (lines 236-239) and producer packager",
+      "missingInputName": "Embed standard package={name, platform:'windows', architecture:'x64'} and upstream={version, commit} objects into PACKAGE-INFO.json inside the produced ZIP, and emit same-ZIP <ext>-pg<pg>.zip.sha256 + <ext>-pg<pg>.spdx.json (Syft 1.54.1, root supplier='Organization: pgextwin', single SHA256 checksum matching the produced ZIP)",
+      "museCanSupply": false,
+      "why": "Unmodified PR #810 unsigned-inner.zip bytes cannot be mutated without changing packageSha256; PR #664 verify_checksum_and_spdx (lines 167-178) reads package.name/platform/architecture and upstream.version/commit directly from members['PACKAGE-INFO.json'] inside the ZIP."
+    },
+    {
+      "id": "SUP-SPDX22-2",
+      "who": "Muse (after SUP-SPDX22-1 is applied and approved)",
+      "scope": "22 NOTICE diagnostic slots (http|15..19, pg_cron|15..18, pg_hint_plan|17..19, pg_tle|15..19, roaringbitmap|15..19)",
+      "missingInputName": "Re-generated same-ZIP triplets (unsigned-inner.zip / final ZIP + .zip.sha256 + .spdx.json) produced after SUP-SPDX22-1",
+      "museCanSupply": true,
+      "why": "Once dot embeds the 2 standard objects into PACKAGE-INFO.json, Muse can dispatch/collect the 22 triplets and verify 22/22 strict #664 PASS without modifying the verifier."
+    }
+  ]
+}
