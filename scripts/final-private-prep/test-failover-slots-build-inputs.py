@@ -45,7 +45,7 @@ def main():
     a=argparse.ArgumentParser();a.add_argument("--retained-originals",type=pathlib.Path);v=a.parse_args();count=0;held=0
     plan=prep.w.fixed_plan()
     assert len(plan["actions"])==45 and len(plan["otherSlots"])==251 and h.SLOTS==q.FAILOVER_SLOTS;count+=1
-    assert set(q.SAME_RUN_SLOTS)-set(q.FAILOVER_SLOTS)==set(q.VARIABLES_SLOTS+q.BIGM_ORDINARY_SLOTS+q.STATVIZ_SLOTS+q.DBMS_METADATA_SLOTS+q.PERMISSIONS_SLOTS+q.TRACK_SETTINGS_SLOTS+q.FACETING_SLOTS+q.INDEX_ADVISOR_SLOTS+q.JOBMON_SLOTS+q.PLAN_FILTER_SLOTS+q.FIXED_SLOTS+q.CRON_SLOTS+q.PARTMAN_SLOTS+q.RECORD_SLOTS+q.ROARING_SLOTS+q.HTTP_SLOTS+q.HINT_SLOTS+q.BIGM_SLOTS+q.PLPGSQL_CHECK_SLOTS+q.NOTICE_61_SLOTS);count+=1
+    assert set(q.SAME_RUN_SLOTS)-set(q.FAILOVER_SLOTS)==set(q.TEXTSEARCH_SLOTS+q.VARIABLES_SLOTS+q.BIGM_ORDINARY_SLOTS+q.STATVIZ_SLOTS+q.DBMS_METADATA_SLOTS+q.PERMISSIONS_SLOTS+q.TRACK_SETTINGS_SLOTS+q.FACETING_SLOTS+q.INDEX_ADVISOR_SLOTS+q.JOBMON_SLOTS+q.PLAN_FILTER_SLOTS+q.FIXED_SLOTS+q.CRON_SLOTS+q.PARTMAN_SLOTS+q.RECORD_SLOTS+q.ROARING_SLOTS+q.HTTP_SLOTS+q.HINT_SLOTS+q.BIGM_SLOTS+q.PLPGSQL_CHECK_SLOTS+q.NOTICE_61_SLOTS);count+=1
     for bad in ("pg_failover_slots|14","pg_failover_slots|19","pgtap|15","anon|15"):
         reject(lambda:q.route(bad));count+=1
     for slot in h.SLOTS:
