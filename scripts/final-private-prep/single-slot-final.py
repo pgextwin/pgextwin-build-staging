@@ -50,9 +50,9 @@ def driver_failure_observation(done):
     d=marker(b"PGEXTWIN_DRIVER_FAILURE_V1 ")
     if (isinstance(d,dict) and set(d)=={"driverPhase","reason","exceptionType","errorId","scriptLine"} and
         type(d["driverPhase"]) is str and d["driverPhase"] in {"PRIVATE_CONTEXT","FRAME_AND_APPROVAL","OWNED_INPUTS","EXACT_SDK_VERSION","MATRIX_RESOLUTION","LICENSE_BYTES","LOCAL_TOOLCHAIN","Q3C_CONTROL","ADAPTER_PREPARATION","ADAPTER_EXECUTION","TOOL_STAGE_CLEANUP","PACKAGE_PLAN","PACKAGE_STAGE","UNSIGNED_ZIP","Q3C_SOURCE_JOIN","ADAPTER_REPORT","DRIVER_WORKSPACE_CLEANUP","DRIVER_READBACK"} and
-        type(d["reason"]) is str and d["reason"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION"} and
+        type(d["reason"]) is str and d["reason"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","EXACT_PLLUA_LOCAL_LUA_REQUIRED","EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION"} and
         type(d["exceptionType"]) is str and d["exceptionType"] in {"RuntimeException","CmdletInvocationException","ActionPreferenceStopException","ParameterBindingException","CommandNotFoundException","ItemNotFoundException","IOException","UnauthorizedAccessException","InvalidOperationException","ArgumentException","FileNotFoundException","DirectoryNotFoundException","NativeCommandExitException","ParserError","ParseException","OTHER"} and
-        type(d["errorId"]) is str and d["errorId"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION","PropertyNotFoundStrict","MethodNotFound","PropertyAssignmentException","ParameterBindingFailed","ParameterBindingValidationException","ParameterBindingException","CommandNotFoundException","NativeCommandExitException","RuntimeException","InvalidOperation","ItemNotFoundException","PathNotFound","PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand","PathNotFound,Microsoft.PowerShell.Commands.ResolvePathCommand","PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand","PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand","OTHER"} and type(d["scriptLine"]) is int and 0<=d["scriptLine"]<=100000):
+        type(d["errorId"]) is str and d["errorId"] in {"PRIVATE_CONTEXT_REQUIRED","EXACT_HEAD_REQUIRED","SLOT_MODE_BINDING","APPROVAL_BINDING","SDK_OR_RECIPE_IDENTITY","HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE","SLOT_KEY","DEPENDENCY_RUNTIME_HOLD","OWNED_ONE_RUN_OUTPUT_REQUIRED","EXACT_LICENSE_REQUIRED","UPSTREAM_COMMIT","PGPORT_INTEGER","PGPORT_DYNAMIC_EXCLUSION","PG_SLOT_DECLARED_PORT","SDK_ACTUAL_VERSION","OWNED_FRESH_BUILD_ROOT","MATRIX_OUTPUT_REQUIRED","EXACT_MATRIX_ROW","HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE","HOLD_WIN_FLEX_ORIGINAL_PROVISIONING","HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING","EXACT_PLLUA_LOCAL_LUA_REQUIRED","EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED","Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED","CENTRAL_ADAPTER_FAILED","UNSIGNED_DIAGNOSTIC_ZIP_FAILED","Q3C_SAME_BUILD_SOURCE_JOIN_FAILED","ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED","ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED","ACTUAL_HINT_BUILD_REPORT_REQUIRED","BUILD_WORKSPACE_CLEANUP_FAILED","UNCLASSIFIED_DRIVER_EXCEPTION","PropertyNotFoundStrict","MethodNotFound","PropertyAssignmentException","ParameterBindingFailed","ParameterBindingValidationException","ParameterBindingException","CommandNotFoundException","NativeCommandExitException","RuntimeException","InvalidOperation","ItemNotFoundException","PathNotFound","PathNotFound,Microsoft.PowerShell.Commands.GetContentCommand","PathNotFound,Microsoft.PowerShell.Commands.ResolvePathCommand","PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand","PathNotFound,Microsoft.PowerShell.Commands.RemoveItemCommand","OTHER"} and type(d["scriptLine"]) is int and 0<=d["scriptLine"]<=100000):
         out.update(d);out["driverMarkerObserved"]=True
     a=marker(b"PGEXTWIN_ADAPTER_FAILURE_V1 ")
     if isinstance(a,dict):
@@ -155,6 +155,7 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
         win=p["sourceExtras"]["winflex"]
         need(host["winflex_archive_sha256"]==win["sha256"] and host["winflex_archive_bytes"]==win["bytes"] and
              host["winflex_exe_sha256"]==win["exeSha256"] and host["winflex_exe_bytes"]==win["exeBytes"],"actual host WinFlex identity")
+    if fixed_same_run and row["slot_key"] in q1.PLLUA_SLOTS:q1.pllua_helper().frame_lua(m,row["slot_key"])
     if row["extension"]=="pg_tle":
         need(host["pg_tle_local_intake_wired"] is True,"pg_tle local intake not wired")
     if row["extension"]=="pg_hint_plan":
@@ -488,6 +489,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PGSENTINEL_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"pgsentinel-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pllua-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PLLUA_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pllua-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in module(BASE/"hint-early-build-inputs.py").SLOTS:
             need(args.mode=="build_compare","EXACT_HINT_EARLY_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -612,7 +617,10 @@ def main():
             provider_before=b.install_cron_owned(ROOT,work/"pgsql",local_read(owned_inner),descriptor,row["slot_key"])
             owned_inner.unlink();need(not owned_inner.exists(),"OWNED_PROVIDER_RAW_DELETE")
             actual_provider["innerOwnedOriginalDeleted"]=True
-        wheel_inputs=None;notice_external_inputs=None
+        wheel_inputs=None;notice_external_inputs=None;pllua_lua_original=None
+        if fixed_same_run and row["slot_key"] in q1.PLLUA_SLOTS:
+            phase="ACTUAL_FIXED_PLLUA_LUA_ORIGINAL"
+            pllua_lua_original=q1.pllua_helper().acquire_lua(ROOT,host,work,parse(local_read(ar)),row["slot_key"])
         if fixed_same_run and row["slot_key"] in q1.NOTICE_61_SLOTS:
             n61_external=module(BASE/"notice-61-external-inputs.py")
             if row["slot_key"] in n61_external.SLOTS:
@@ -634,6 +642,7 @@ def main():
           "q3cControlLockSha256":sha(q3c.read_bytes()) if q3c.is_file() else None,
           "winflexArchive":win,"pgCoreArchive":core,"curlArchive":curl,
           "actualPlpgsqlCheckToolWheels":wheel_inputs,
+          "actualPlluaLuaOriginal":pllua_lua_original,
           "actualNotice61ExternalInputs":notice_external_inputs,
           "actualRecordBridgeBuildInputs":None if not record_build else {"provider":actual_provider,"providerDescriptorSha256":m["actual_provider_descriptor_sha256"],"providerInstalledMembers":provider_before,"selectedSdkMembers":sdk_before},
           "actualFormalBindingCount":0},sort_keys=True),encoding="utf-8")
@@ -666,9 +675,13 @@ def main():
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
         driver_env={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ("TOKEN","SECRET","PASSWORD","SIGNING","PUBLISH"))}
+        if fixed_same_run and row["slot_key"] in q1.PLLUA_SLOTS:
+            pllua_temp=work/"pllua-owned-scratch";pllua_temp.mkdir(exist_ok=False)
+            driver_env.update({k:str(pllua_temp) for k in ("TEMP","TMP","TMPDIR","RUNNER_TEMP")})
         if fixed_same_run and row["slot_key"] in q1.HINT_EARLY_SLOTS:
             hint_temp=work/"hint-owned-scratch";hint_temp.mkdir(exist_ok=False)
             driver_env.update({k:str(hint_temp) for k in ("TEMP","TMP","TMPDIR","RUNNER_TEMP")})
+        pllua_sdk_before=q1.pllua_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PLLUA_SLOTS else None
         hint_early_sdk_before=q1.hint_early_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.HINT_EARLY_SLOTS else None
         done=subprocess.run(["pwsh","-NoLogo","-NoProfile","-NonInteractive","-File",str(driver),
           "-SlotKey",row["slot_key"],"-Mode",mode,"-FramePath",str(fr),"-ApprovalPath",str(ar),
@@ -702,6 +715,9 @@ def main():
                     result["generationBuildComparison"]=generated
                     result["actualBigmBuildObservation"]=obs
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                elif row["slot_key"] in q1.PLLUA_SLOTS:
+                    result["actualPlluaBuildObservation"]=q1.pllua_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pllua_sdk_before,upstream)
+                    result["actualPlluaLuaOriginal"]=q1.pllua_helper().finish_lua(ROOT,row["slot_key"],pllua_lua_original)
                 elif row["slot_key"] in q1.HINT_EARLY_SLOTS:
                     result["actualHintEarlyBuildObservation"]=q1.hint_early_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",hint_early_sdk_before,upstream,actual_core)
                 elif row["slot_key"] in q1.HINT_SLOTS:
