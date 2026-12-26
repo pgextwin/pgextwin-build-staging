@@ -34,9 +34,20 @@ def bind(candidate, observation):
         provider = row["providerCandidate"]
         if any(asset[k] != pin[k] for k in fields):
             raise ValueError("Historical asset pin changed")
-        if ((provider["githubRepository"], provider["githubRepositoryId"], asset["releaseTag"])
-            != (observation["repository"], observation["repositoryId"], observation["releaseTag"])
-            or (row["name"], row["upstreamVersion"], row["license"])
+        # A CYBERTEC-style directory asset and its GitHub source are distinct
+        # identities. A source repository ID must never become an asset ID.
+        distribution_host = observation.get("distributionHost")
+        if distribution_host is None:
+            correct_provider = ((provider["githubRepository"], provider["githubRepositoryId"], asset["releaseTag"])
+                                == (observation["repository"], observation["repositoryId"], observation["releaseTag"]))
+        else:
+            correct_provider = (
+                row["legacySourceRepository"] == observation["repository"]
+                and provider["githubRepository"] is None and provider["githubRepositoryId"] is None
+                and provider["hosts"] == [distribution_host]
+                and all(asset[k] is None for k in ("repositoryId", "releaseId", "assetId"))
+                and asset["releaseTag"] == observation["distributionReleaseTag"])
+        if (not correct_provider or (row["name"], row["upstreamVersion"], row["license"])
             != (observation["name"], observation["upstreamVersion"], observation["license"])):
             raise ValueError("Observed source belongs to another route/release")
         if not any(r["url"] == observation["legacyLicenseUrl"] and r["sha256"] == license_doc["sha256"]
@@ -45,7 +56,8 @@ def bind(candidate, observation):
         if row["evidenceRefs"] is not None or provider["sourceUrl"] is not None or row["approval"]["status"] != "pending":
             raise ValueError("Expected an unbound prior source input")
         row["evidenceRefs"] = [{"kind": d["kind"], "url": d["rawUrl"], "sha256": d["sha256"]} for d in docs]
-        provider["sourceUrl"] = observation["repositoryUrl"]
+        if distribution_host is None:
+            provider["sourceUrl"] = observation["repositoryUrl"]
         row["observedUpstreamSource"] = {
             "releaseTag": observation["releaseTag"], "commit": observation["resolvedCommit"],
             "commitUrl": observation["commitUrl"], "recordedAt": observation["recordedAt"],
@@ -54,7 +66,13 @@ def bind(candidate, observation):
         }
         needs = row["missingFormalInputs"]
         needs[needs.index("currentUpstreamOriginalGetEvidenceRefs")] = "currentOriginalGetEvidenceRefAndAssetReview"
-        needs[needs.index("providerIdSourceUrlAndRoutePriority")] = "providerIdAndRoutePriority"
+        if distribution_host is None:
+            needs[needs.index("providerIdSourceUrlAndRoutePriority")] = "providerIdAndRoutePriority"
+        else:
+            row["observedUpstreamSource"].update(sourceRepository=observation["repository"],
+                                                 sourceRepositoryId=observation["repositoryId"],
+                                                 sourceRepositoryUrl=observation["repositoryUrl"],
+                                                 distributionHost=distribution_host)
         matched.add(key)
     if matched != set(pins):
         raise ValueError("Exact shared-source historical asset inputs did not all match")
