@@ -97,6 +97,9 @@ def row_plan(slot):
     if slot in q.PGSENTINEL_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pgsentinel_helper().slot_row(plan,specs,slot)
+    if slot in q.HINT_EARLY_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.hint_early_helper().slot_row(plan,specs,slot)
     if slot in q.PGSENTINEL_PG15_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pgsentinel15_helper().slot_row(plan,specs,slot)
@@ -152,6 +155,10 @@ def make_frame(a):
         need(a.curl_receipt is not None,"HTTP_CURL_HOST_RECEIPT_REQUIRED")
         receipts["curl"]=read(a.curl_receipt);q.curl_receipt(q.parse(receipts["curl"]))
     else:need(a.curl_receipt is None,"CURL_NOT_DECLARED_FOR_SLOT")
+    if a.slot in q.HINT_EARLY_SLOTS:
+        need(getattr(a,"pg_core_receipt",None) is not None,"HINT_EARLY_CORE_HOST_RECEIPT_REQUIRED")
+        receipts["pg-core"]=read(a.pg_core_receipt);q.hint_early_helper().prior_core_receipt(q.parse(receipts["pg-core"]),a.slot)
+    else:need(getattr(a,"pg_core_receipt",None) is None,"PG_CORE_NOT_DECLARED_FOR_SLOT")
     source=q.parse(receipts["source"]);q.source_reference(ROOT,source,a.slot)
     notice={"schema":"pgextwin.seq1.notice-input-roster/v1" if a.slot=="pg_tle|17" else "pgextwin.final-private.notice-input-roster/v1","slot":a.slot,"candidateHead":head,"sourceCommit":route["source_commit"],
             "members":source["noticeInputRoster"],"actualFinalZipClosure":False,"formalBindingCount":0}
@@ -183,6 +190,8 @@ def make_frame(a):
         # planned exact Git descriptor now, and measure real source in the Run.
         frame["planned_source_descriptor_sha256"]=q.sha(receipts["source"])
         frame["actual_source_archive_or_checkout_receipt_sha256"]=None
+    if a.slot in q.HINT_EARLY_SLOTS:
+        frame["pg_core_source"]=dict(q.hint_early_helper().core_pin(a.slot),trusted_local_intake_wired=True,receipt_sha256=q.sha(receipts["pg-core"]))
     if a.slot in q.HTTP_SLOTS:
         b=q.bridge_helper()
         frame["curl_source"]={"sha256":b.CURL_SHA,"bytes":b.CURL_BYTES,"copying_sha256":b.CURL_COPYING_SHA,
@@ -235,6 +244,7 @@ def main():
     for n in ("live-preflight","source-reference","sdk-receipt","isolation-receipt","out"):s.add_argument("--"+n,type=pathlib.Path,required=True)
     s.add_argument("--winflex-receipt",type=pathlib.Path)
     s.add_argument("--curl-receipt",type=pathlib.Path)
+    s.add_argument("--pg-core-receipt",type=pathlib.Path)
     for flag in ("provider-reference","producer-frame","producer-approval"):s.add_argument("--"+flag,type=pathlib.Path)
     s.set_defaults(fn=make_frame)
     s=sub.add_parser("pack");s.add_argument("--expected-commit",required=True);s.add_argument("--slot",choices=q.SAME_RUN_SLOTS,default="pg_tle|17")

@@ -158,7 +158,8 @@ def validate_single_slot_frame(p,row,mode,m,msha,approval,approval_sha):
     if row["extension"]=="pg_tle":
         need(host["pg_tle_local_intake_wired"] is True,"pg_tle local intake not wired")
     if row["extension"]=="pg_hint_plan":
-        need(host["hint_separate_local_intake_wired"] is True and host["hint_flex_version_expected"]=="2.6.4","hint local intake not wired")
+        if fixed_same_run and row["slot_key"] in q1.HINT_EARLY_SLOTS:q1.hint_early_helper().frame_core(m,row["slot_key"])
+        else:need(host["hint_separate_local_intake_wired"] is True and host["hint_flex_version_expected"]=="2.6.4","hint local intake not wired")
     if row["extension"]=="http" and not runtime:
         c=m["curl_source"];x=p["sourceExtras"]["httpCurl"]
         need(c["sha256"]==x["sha256"] and type(c["bytes"]) is int and c["bytes"]>0 and
@@ -275,6 +276,7 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
         provider=m["provider_inputs"][0]
         refs.update(provider=m["actual_provider_descriptor_sha256"],**{"producer-frame":provider["producer_frame_sha256"],"producer-approval":provider["true_producer_approval_rehash"]})
     if row["extension"]=="http" and mode=="BUILD_COMPARE":refs["curl"]=m["curl_source"]["receipt_sha256"]
+    if fixed_same_run and row["slot_key"] in q1.HINT_EARLY_SLOTS:refs["pg-core"]=m["pg_core_source"]["receipt_sha256"]
     for n,d in refs.items():
         raw=local_read(input_dir/"receipts"/(n+".json"));need(sha(raw)==d,"ACTUAL_BOUND_INPUT_RECEIPT_BYTES")
         if n=="isolation":
@@ -295,6 +297,7 @@ def frame_inputs(c,row,mode,plan,args,input_dir):
             raw_provider=local_read(input_dir/"receipts/provider.json")
             need(parse(raw_provider)==m["provider_inputs"][0] and raw_provider==q1.canonical(m["provider_inputs"][0])+b"\n","ACTUAL_PROVIDER_DESCRIPTOR_BINDING")
             q1.bridge_helper().verify_provider_descriptor_inputs(parse(raw_provider),local_read(input_dir/"receipts/producer-frame.json"),local_read(input_dir/"receipts/producer-approval.json"),row["slot_key"])
+        if row["slot_key"] in q1.HINT_EARLY_SLOTS:q1.hint_early_helper().prior_core_receipt(parse(local_read(input_dir/"receipts/pg-core.json")),row["slot_key"])
         if row["slot_key"] in q1.HTTP_SLOTS:
             q1.curl_receipt(parse(local_read(input_dir/"receipts/curl.json")))
             need(m["curl_source"]["bytes"]==q1.bridge_helper().CURL_BYTES,"EXACT_CURL_ARCHIVE_FRAME_SIZE")
@@ -485,6 +488,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PGSENTINEL_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"pgsentinel-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"hint-early-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_HINT_EARLY_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"hint-early-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in module(BASE/"pgsentinel-pg15-build-inputs.py").SLOTS:
             need(args.mode=="build_compare","EXACT_PGSENTINEL_PG15_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -581,7 +588,12 @@ def main():
             win=None
         else:
             win=extra("winflex",ext=="pg_tle" or (ext=="pg_hint_plan" and row["pg_major"]>=17))
-        core=extra("pg-core:"+row["pg_version"],ext=="pg_hint_plan" and row["pg_major"] in (15,16))
+        actual_core=None
+        if fixed_same_run and row["slot_key"] in q1.HINT_EARLY_SLOTS:
+            phase="ACTUAL_FIXED_HINT_CORE_SOURCE"
+            core,actual_core=q1.hint_early_helper().acquire_core(host,work,parse(local_read(input_dir/"receipts/pg-core.json")),row["slot_key"])
+            core=str(core)
+        else:core=extra("pg-core:"+row["pg_version"],ext=="pg_hint_plan" and row["pg_major"] in (15,16))
         actual_curl=None
         if fixed_same_run and row["slot_key"] in q1.HTTP_SLOTS:
             phase="ACTUAL_FIXED_CURL_INPUT"
@@ -653,10 +665,15 @@ def main():
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
+        driver_env={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ("TOKEN","SECRET","PASSWORD","SIGNING","PUBLISH"))}
+        if fixed_same_run and row["slot_key"] in q1.HINT_EARLY_SLOTS:
+            hint_temp=work/"hint-owned-scratch";hint_temp.mkdir(exist_ok=False)
+            driver_env.update({k:str(hint_temp) for k in ("TEMP","TMP","TMPDIR","RUNNER_TEMP")})
+        hint_early_sdk_before=q1.hint_early_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.HINT_EARLY_SLOTS else None
         done=subprocess.run(["pwsh","-NoLogo","-NoProfile","-NonInteractive","-File",str(driver),
           "-SlotKey",row["slot_key"],"-Mode",mode,"-FramePath",str(fr),"-ApprovalPath",str(ar),
           "-PreparedInputsPath",str(prepared),"-OutputDir",str(diag)],cwd=ROOT,
-          env={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ("TOKEN","SECRET","PASSWORD","SIGNING","PUBLISH"))},
+          env=driver_env,
           capture_output=True,timeout=1800)
         if done.returncode!=0:driver_failure=driver_failure_observation(done)
         need(done.returncode==0,"DEDICATED_DIAGNOSTIC_NOT_COMPLETE")
@@ -685,6 +702,8 @@ def main():
                     result["generationBuildComparison"]=generated
                     result["actualBigmBuildObservation"]=obs
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                elif row["slot_key"] in q1.HINT_EARLY_SLOTS:
+                    result["actualHintEarlyBuildObservation"]=q1.hint_early_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",hint_early_sdk_before,upstream,actual_core)
                 elif row["slot_key"] in q1.HINT_SLOTS:
                     generated=q1.bridge_helper().compare_hint(ROOT,row["slot_key"],raw,actual_source,result["actualHintBuildObservation"])
                     result["generationBuildComparison"]=generated
@@ -786,6 +805,10 @@ def main():
                 pathlib.Path(win).unlink()
                 need(not pathlib.Path(win).exists(),"OWNED_WINFLEX_ORIGINAL_DELETE")
                 result["sameRunInputs"]["actualWinflexOriginalDeleted"]=True
+            if row["slot_key"] in q1.HINT_EARLY_SLOTS:
+                pathlib.Path(core).unlink();need(not pathlib.Path(core).exists(),"OWNED_HINT_CORE_ORIGINAL_DELETE")
+                result["sameRunInputs"]["actualPgCoreReceipt"]=actual_core
+                result["sameRunInputs"]["actualPgCoreOriginalDeleted"]=True
             if row["slot_key"] in q1.HTTP_SLOTS:
                 pathlib.Path(curl).unlink();need(not pathlib.Path(curl).exists(),"OWNED_CURL_ORIGINAL_DELETE")
                 result["sameRunInputs"]["actualCurlReceipt"]=actual_curl
