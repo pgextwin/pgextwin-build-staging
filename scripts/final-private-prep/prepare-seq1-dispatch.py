@@ -76,6 +76,15 @@ def row_plan(slot):
     if slot in q.PG_WAIT_SAMPLING_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pg_wait_sampling_helper().slot_row(plan,specs,slot)
+    if slot in q.PGBOUNCER_FDW_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pgbouncer_fdw_helper().slot_row(plan,specs,slot)
+    if slot in q.PGTAP_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pgtap_helper().slot_row(plan,specs,slot)
+    if slot in q.PGAUDIT_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pgaudit_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
