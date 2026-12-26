@@ -76,6 +76,9 @@ def row_plan(slot):
     if slot in q.ANON_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.anon_helper().slot_row(plan,specs,slot)
+    if slot in q.PG_IVM_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pg_ivm_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
