@@ -29,8 +29,8 @@ def main():
     count=0
     plan=prep.w.fixed_plan()
     assert len(plan["actions"])==45 and len(plan["otherSlots"])==251 and h.SLOTS==q.PERMISSIONS_SLOTS;count+=1
-    assert set(q.SAME_RUN_SLOTS)-set(q.PERMISSIONS_SLOTS)==set(q.FACETING_SLOTS+q.STATVIZ_SLOTS+q.DBMS_METADATA_SLOTS+q.TRACK_SETTINGS_SLOTS+q.FIXED_SLOTS+q.CRON_SLOTS+q.PARTMAN_SLOTS+q.RECORD_SLOTS+q.ROARING_SLOTS+q.HTTP_SLOTS+q.HINT_SLOTS+q.BIGM_SLOTS+q.PLPGSQL_CHECK_SLOTS+q.NOTICE_61_SLOTS);count+=1
-    for bad in ("pg_permissions|14","pg_permissions|20","index_advisor|15","anon|15"):
+    assert set(q.SAME_RUN_SLOTS)-set(q.PERMISSIONS_SLOTS)==set(q.INDEX_ADVISOR_SLOTS+q.FACETING_SLOTS+q.STATVIZ_SLOTS+q.DBMS_METADATA_SLOTS+q.TRACK_SETTINGS_SLOTS+q.FIXED_SLOTS+q.CRON_SLOTS+q.PARTMAN_SLOTS+q.RECORD_SLOTS+q.ROARING_SLOTS+q.HTTP_SLOTS+q.HINT_SLOTS+q.BIGM_SLOTS+q.PLPGSQL_CHECK_SLOTS+q.NOTICE_61_SLOTS);count+=1
+    for bad in ("pg_permissions|14","pg_permissions|20","pg_jobmon|15","anon|15"):
         reject(lambda:q.route(bad));count+=1
     for slot in h.SLOTS:
         n=int(slot.rsplit("|",1)[1]);rt=h.route(slot);p,row=prep.row_plan(slot)
