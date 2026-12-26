@@ -449,6 +449,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PG_BACKGROUND_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"background-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pgtt-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PGTT_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pgtt-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -582,6 +586,7 @@ def main():
         wal2json_sdk_before=q1.wal2json_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.WAL2JSON_SLOTS else None
         tdigest_sdk_before=q1.tdigest_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.TDIGEST_SLOTS else None
         pg_background_sdk_before=q1.pg_background_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_BACKGROUND_SLOTS else None
+        pgtt_sdk_before=q1.pgtt_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGTT_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
@@ -662,6 +667,8 @@ def main():
                     result["actualTdigestBuildObservation"]=q1.tdigest_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",tdigest_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.PG_BACKGROUND_SLOTS:
                     result["actualPgBackgroundBuildObservation"]=q1.pg_background_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_background_sdk_before,work/"upstream")
+                elif row["slot_key"] in q1.PGTT_SLOTS:
+                    result["actualPgttBuildObservation"]=q1.pgtt_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pgtt_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:
