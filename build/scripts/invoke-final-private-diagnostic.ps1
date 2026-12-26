@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory=$true)][string]$FramePath,
     [Parameter(Mandatory=$true)][string]$ApprovalPath,
     [Parameter(Mandatory=$true)][string]$PreparedInputsPath,
-    [Parameter(Mandatory=$true)][string]$OutputDir
+    [Parameter(Mandatory=$true)][string]$OutputDir,
+    [string]$SidecarOutputDir=''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -266,7 +267,16 @@ Copy-PackageFiles $plan $pgRoot install
 $stage=Join-Path $job 'stage'; $ll=Join-Path $job 'verified-license-list.json'
 Write-WindowsPackageStage $plan $stage $ll
 # Do not call the release/Chocolatey-provenance finalizer on an EDB diagnostic.
+$upMeta=@{}
+foreach ($k in $manifest.upstream.Keys) { if ($k -cne 'perPostgresql') { $upMeta[$k]=$manifest.upstream[$k] } }
+if ($manifest.upstream.ContainsKey('perPostgresql') -and $manifest.upstream.perPostgresql.ContainsKey($majorText)) {
+    foreach ($k in $manifest.upstream.perPostgresql[$majorText].Keys) { $upMeta[$k]=$manifest.upstream.perPostgresql[$majorText][$k] }
+}
+$upVersion=[string]$upMeta.version
+Need (-not [string]::IsNullOrWhiteSpace($upVersion)) 'UPSTREAM_VERSION_REQUIRED'
 @{schema='pgextwin.unsigned-diagnostic-package/v1'; extension=$ext; upstreamCommit=$upCommit;
+  package=@{name=$ext; platform='windows'; architecture='x64'};
+  upstream=@{repository=[string]$upMeta.repository; ref=[string]$upMeta.ref; version=$upVersion; commit=$upCommit};
   postgresql=@{major=$major;version=$pg[0].minor;distribution='EDB binaries';archiveSha256=$i.sdkArchiveSha256};
   candidateHead=$head;formalBindingCount=0;runtimeExecuted=$false} | ConvertTo-Json -Depth 6 |
   Set-Content -LiteralPath (Join-Path $stage 'PACKAGE-INFO.json') -Encoding utf8NoBOM
@@ -286,6 +296,13 @@ with zipfile.ZipFile(out) as z:assert z.testzip() is None and len(z.namelist())=
 '@ | Set-Content -LiteralPath $zipper -Encoding utf8NoBOM
 & python $zipper $stage $zip
 Need ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $zip)) 'UNSIGNED_DIAGNOSTIC_ZIP_FAILED'
+$driverPhase='PACKAGE_SIDECAR_LINKAGE'
+$sidecarSummaryPath=Join-Path $job 'package-sidecar-linkage.json'
+$sidecarArgs=@((Join-Path $PSScriptRoot 'write-diagnostic-package-sidecars.py'),'--zip',$zip,'--manifest',$recipe,'--extension',$ext,'--pg-major',$majorText,'--summary-out',$sidecarSummaryPath)
+if (-not [string]::IsNullOrWhiteSpace($SidecarOutputDir)) { $sidecarArgs += @('--sidecar-dir',$SidecarOutputDir) }
+& python @sidecarArgs
+Need ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $sidecarSummaryPath -PathType Leaf)) 'DIAGNOSTIC_SIDECAR_LINKAGE_FAILED'
+$sidecarSummary=Get-Content -LiteralPath $sidecarSummaryPath -Raw | ConvertFrom-Json -AsHashtable
 if ($ext -ceq 'q3c') {
     $driverPhase='Q3C_SOURCE_JOIN'
     & python (Join-Path $PSScriptRoot 'q3c-source-byte-join.py') post-finalize --root $buildRoot --manifest (Join-Path $extension 'corresponding-source.json') --control-lock $i.q3cControlLock --control-lock-sha $i.q3cControlLockSha256 --private-frame $FramePath --private-frame-sha $i.actualFrameSha256 --upstream $upstream --owned-work $job --generated-dir (Join-Path $job 'q3c-generated') --checkpoint (Join-Path $job 'q3c-checkpoint.json') --source-zip (Join-Path $compiled 'q3c-2.0.6-corresponding-source.zip') --final-zip $zip --built-dll (Join-Path $compiled 'q3c.dll') --pg-root $pgRoot
@@ -293,7 +310,7 @@ if ($ext -ceq 'q3c') {
 }
 $driverPhase='DRIVER_READBACK'
 $shape=@{schema='pgextwin.final-private-build-readback/v1';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$head;run=$env:GITHUB_RUN_ID;attempt=1;slot=$SlotKey;mode=$Mode;scope=$f.scope;formalBindingCount=0;
- stage=@{candidateInputManifestSha256=$i.actualFrameSha256;preflight=@{approvalRecordSha256=$i.actualApprovalSha256};effectiveRecipeSha256=$i.effectiveRecipeSha256;sdkSha256=$i.sdkArchiveSha256;packageSha256=(Sha $zip);packageBytes=(Get-Item -LiteralPath $zip).Length};
+ stage=@{candidateInputManifestSha256=$i.actualFrameSha256;preflight=@{approvalRecordSha256=$i.actualApprovalSha256};effectiveRecipeSha256=$i.effectiveRecipeSha256;sdkSha256=$i.sdkArchiveSha256;packageSha256=(Sha $zip);packageBytes=(Get-Item -LiteralPath $zip).Length;packageSidecarLinkage=$sidecarSummary};
  result=@{status='BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY';runtimeExecuted=$false;buildExit=0;cleanupSafe=$true;normalServerStopOrNotStarted=$true};
  driverWorkspaceRemoved=$false;workspaceRemoved=$false;taskRemoved=$true;egressRulesRemoved=$true;runtimeTaskCreated=$false;runtimeEgressRulesCreated=$false}
 $driverPhase='ADAPTER_REPORT'
@@ -325,7 +342,7 @@ $driverPhase='DRIVER_READBACK'
 $shape|ConvertTo-Json -Depth 30|Set-Content -LiteralPath (Join-Path $out 'readback.json') -Encoding utf8NoBOM
 } catch {
     $reason=[string]$_.Exception.Message
-    if ($reason -cnotin @('PRIVATE_CONTEXT_REQUIRED','EXACT_HEAD_REQUIRED','SLOT_MODE_BINDING','APPROVAL_BINDING','SDK_OR_RECIPE_IDENTITY','HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE','SLOT_KEY','DEPENDENCY_RUNTIME_HOLD','OWNED_ONE_RUN_OUTPUT_REQUIRED','EXACT_LICENSE_REQUIRED','UPSTREAM_COMMIT','PGPORT_INTEGER','PGPORT_DYNAMIC_EXCLUSION','PG_SLOT_DECLARED_PORT','SDK_ACTUAL_VERSION','OWNED_FRESH_BUILD_ROOT','MATRIX_OUTPUT_REQUIRED','EXACT_MATRIX_ROW','HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE','HOLD_WIN_FLEX_ORIGINAL_PROVISIONING','HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING','EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED','Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED','CENTRAL_ADAPTER_FAILED','UNSIGNED_DIAGNOSTIC_ZIP_FAILED','Q3C_SAME_BUILD_SOURCE_JOIN_FAILED','ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED','ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED','ACTUAL_HINT_BUILD_REPORT_REQUIRED','BUILD_WORKSPACE_CLEANUP_FAILED')) {
+    if ($reason -cnotin @('PRIVATE_CONTEXT_REQUIRED','EXACT_HEAD_REQUIRED','SLOT_MODE_BINDING','APPROVAL_BINDING','SDK_OR_RECIPE_IDENTITY','HOLD_ACTUAL_ISOLATED_RUNTIME_WITNESS_DRIVER_UNAVAILABLE','SLOT_KEY','DEPENDENCY_RUNTIME_HOLD','OWNED_ONE_RUN_OUTPUT_REQUIRED','EXACT_LICENSE_REQUIRED','UPSTREAM_COMMIT','PGPORT_INTEGER','PGPORT_DYNAMIC_EXCLUSION','PG_SLOT_DECLARED_PORT','SDK_ACTUAL_VERSION','OWNED_FRESH_BUILD_ROOT','MATRIX_OUTPUT_REQUIRED','EXACT_MATRIX_ROW','HOLD_UNDECLARED_LOCAL_TOOLCHAIN_ROUTE','HOLD_WIN_FLEX_ORIGINAL_PROVISIONING','HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING','EXACT_PLPGSQL_CHECK_LOCAL_WHEELS_REQUIRED','Q3C_EXISTING_FRAME_CONTROL_LOCK_REQUIRED','CENTRAL_ADAPTER_FAILED','UNSIGNED_DIAGNOSTIC_ZIP_FAILED','UPSTREAM_VERSION_REQUIRED','DIAGNOSTIC_SIDECAR_LINKAGE_FAILED','Q3C_SAME_BUILD_SOURCE_JOIN_FAILED','ACTUAL_PG_TLE_RECIPE_REPORT_REQUIRED','ACTUAL_FIXED_SLOT_RECIPE_REPORT_REQUIRED','ACTUAL_HINT_BUILD_REPORT_REQUIRED','BUILD_WORKSPACE_CLEANUP_FAILED')) {
         $reason='UNCLASSIFIED_DRIVER_EXCEPTION'
     }
     $kind=$_.Exception.GetType().Name
