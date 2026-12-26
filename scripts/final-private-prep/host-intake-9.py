@@ -80,14 +80,33 @@ def download(spec,path):
     return {"bytes":count,"sha256":h.hexdigest(),"redirectCount":redirects,"origin":fixed}
 def main():
     a=argparse.ArgumentParser();a.add_argument("--expected-commit",required=True);a.add_argument("--allow-pinned-get",required=True);q=a.parse_args()
+    c=None;out=None;owned_out=False;phase="PRIVATE_CONTEXT"
     try:
         c=load_module(BASE/"private-context.py").context(q.expected_commit)
+        phase="FRESH_RECEIPT_DIR"
+        out=c["temp"]/("pgextwin-host-intake-"+c["run"])
+        out.mkdir(exist_ok=False);owned_out=True
+        phase="EXPLICIT_PINNED_GET"
         need(q.allow_pinned_get=="true","EXPLICIT_PINNED_GET_REQUIRED")
+        phase="EXACT_REVIEWED_INPUT_CONTRACT"
         # The workflow step has no credentials and this script never reads a token.
         composer,bridge,modules,specs=contract()
-        out=c["temp"]/("pgextwin-host-intake-"+c["run"])
-        out.mkdir(exist_ok=False)
-    except (ValueError,KeyError,OSError,TypeError): print("HOLD_NOT_RUN: HOST_PRECONTEXT");return 2
+    except (ValueError,KeyError,OSError,TypeError) as e:
+        # Do not expose raw paths, arguments, response bodies or arbitrary
+        # error text. The existing pin-rejection codes are bounded identifiers.
+        typ=type(e).__name__
+        reason=str(e) if re.fullmatch("[A-Z0-9_]{1,100}",str(e)) else typ
+        print("HOLD_NOT_RUN: HOST_PRECONTEXT "+phase+" "+reason)
+        if owned_out:
+            hold={"schema":"pgextwin.private-host-intake-preflight-hold/v1","repo":c["repo"],
+                  "ref":c["ref"],"commit":c["head"],"run":c["run"],"attempt":1,
+                  "status":"HOLD_NOT_RUN","phase":phase,"reason":reason,"exceptionType":typ,
+                  "downloadsStarted":0,"staticAdmissions":0,"formalBindingCount":0}
+            try:
+                (out/"precontext-hold.json").write_text(json.dumps(hold,sort_keys=True)+"\n",encoding="utf-8")
+            except OSError:
+                print("HOLD_NOT_RUN: PREFLIGHT_RECEIPT_WRITE")
+        return 2
     unsafe=False;passes=0
     for key in KEYS:
         result={"schema":"pgextwin.private-host-intake-observation/v1","key":key,

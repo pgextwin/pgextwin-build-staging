@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         env:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
-          ALLOW_PINNED_GET: ${{ inputs.allow_pinned_get }}
+          ALLOW_PINNED_GET: ${{ inputs.allow_pinned_get && 'true' || 'false' }}
         run: |
           python -I -B scripts/final-private-prep/host-intake-9.py --expected-commit "$env:EXPECTED_COMMIT" --allow-pinned-get "$env:ALLOW_PINNED_GET"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

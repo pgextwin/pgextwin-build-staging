@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""Owner-authorized fixed first-ten same-Run acquisition, private dispatch receipt transport only.
+Never emits raw inputs, gets a different source/tool, creates an approval, or dispatches.
+"""
+import base64, hashlib, importlib.util, json, os, pathlib, re, subprocess
+SOURCE="https://github.com/aws/pg_tle.git"
+COMMIT="6340fd2ef19a806dc0f2588d6aec10a0a12f7e8b"
+SOURCE_SHA="186bbc0c513450b15477bcafc0eee747c89b8c6dc50e11ce1abb06890938ee8a"
+WIN_URL="https://github.com/lexxmark/winflexbison/releases/download/v2.5.24/win_flex_bison-2.5.24.zip"
+WIN_SHA="39c6086ce211d5415500acc5ed2d8939861ca1696aee48909c7f6daf5122b505"
+SDK_URL="https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip"
+SDK_SHA="a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
+MODE="SAME_RUN_PINNED_PG_TLE17_SOURCE_AND_WINFLEX"
+FIELDS={"private-frame.json","approval.json","receipts/source.json","receipts/notice.json",
+        "receipts/isolation.json","receipts/winflex.json","receipts/sdk.json"}
+ENVELOPE_LIMIT=48000
+# Exact #592 sequence 1..10 only. Different slot requires its own genuine
+# approval; the seq1 approval never grants any later acquisition.
+RUM_SOURCE="https://github.com/postgrespro/rum.git"
+RUM_COMMIT="d66640112d88572d21dc93ff873cafe3b11c9521"
+RUM_TAR_SHA="2f8d691ae675c8caaaefe20b67c14a0c3976b45b7b3b32f1e1f450050094041b"
+SDK_PINS={
+    15:("https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip","7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911"),
+    16:("https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip","0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96"),
+    17:(SDK_URL,SDK_SHA),
+    18:("https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip","c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347"),
+    19:("https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip","f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80"),
+}
+FIRST_SLOTS=("pg_tle|17","rum|16","pg_tle|19","rum|19","pg_tle|15")
+NEXT_SLOTS=("pg_tle|16","pg_tle|18","rum|15","rum|17","rum|18")
+FIXED_SLOTS=FIRST_SLOTS+NEXT_SLOTS
+CRON_SLOT="pg_cron|16"
+RECORD_SLOT="pgfr_record|16"
+CRON_SLOTS=(CRON_SLOT,"pg_cron|15","pg_cron|17","pg_cron|18")
+PARTMAN_SLOTS=("pg_partman|16","pg_partman|15","pg_partman|17","pg_partman|18","pg_partman|19")
+RECORD_SLOTS=(RECORD_SLOT,"pgfr_record|15","pgfr_record|17","pgfr_record|18")
+ROARING_SLOTS=("roaringbitmap|16","roaringbitmap|15","roaringbitmap|17","roaringbitmap|18","roaringbitmap|19")
+HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
+HINT_SLOTS=("pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19")
+BIGM_SLOTS=("pg_bigm|15",)
+PLPGSQL_CHECK_SLOTS=tuple("plpgsql_check|"+str(n) for n in (15,16,17,18,19))
+NOTICE_61_SLOTS=(
+    "h3|15","h3|16","h3|17","h3|18","h3|19",
+    "hypopg|15","hypopg|16","hypopg|17","hypopg|18","hypopg|19",
+    "odbc_fdw|15","odbc_fdw|16","odbc_fdw|17","odbc_fdw|18","odbc_fdw|19",
+    "orafce|15","orafce|16","orafce|17","orafce|18","orafce|19",
+    "pg_cron|19",
+    "pg_show_plans|15","pg_show_plans|16","pg_show_plans|17","pg_show_plans|18","pg_show_plans|19",
+    "pg_squeeze|15","pg_squeeze|16","pg_squeeze|17","pg_squeeze|18","pg_squeeze|19",
+    "pg_stat_monitor|15","pg_stat_monitor|16","pg_stat_monitor|17","pg_stat_monitor|18","pg_stat_monitor|19",
+    "pglogical|15","pglogical|16","pglogical|17","pglogical|18","pglogical|19",
+    "pgmq|15","pgmq|16","pgmq|17","pgmq|18","pgmq|19",
+    "pgq|15","pgq|16","pgq|17","pgq|18","pgq|19",
+    "pldebugger|15","pldebugger|16","pldebugger|17","pldebugger|18","pldebugger|19",
+    "set_user|15","set_user|16","set_user|17","set_user|18","set_user|19",
+)
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS
+SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
+def bridge_helper():
+    p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
+    s=importlib.util.spec_from_file_location("bridge_first_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def plpgsql_helper():
+    p=pathlib.Path(__file__).resolve().parent/"plpgsql-check-inputs.py"
+    s=importlib.util.spec_from_file_location("plpgsql_check_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def notice61_helper():
+    p=pathlib.Path(__file__).resolve().parent/"notice-61-inputs.py"
+    s=importlib.util.spec_from_file_location("notice_61_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def route(slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().route(slot)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().route(slot)
+    if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().route(slot)
+    need(slot in FIXED_SLOTS,"FIXED_FIRST_TEN_SLOT")
+    name,major=slot.split("|");major=int(major);win=name=="pg_tle"
+    url,sdksha=SDK_PINS[major]
+    return {"slot":slot,"sequence":FIXED_SLOTS.index(slot)+1,"extension":name,"major":major,
+            "mode":("SAME_RUN_PINNED_PG_TLE"+str(major)+"_SOURCE_AND_WINFLEX") if win else ("SAME_RUN_PINNED_RUM"+str(major)+"_SOURCE"),
+            "source_url":SOURCE if win else RUM_SOURCE,"source_commit":COMMIT if win else RUM_COMMIT,
+            "source_tar_sha256":SOURCE_SHA if win else RUM_TAR_SHA,"sdk_url":url,"sdk_sha256":sdksha,"needsWinflex":win}
+def fields_for(slot="pg_tle|17"):
+    fields=FIELDS if route(slot)["needsWinflex"] else FIELDS-{"receipts/winflex.json"}
+    if slot in RECORD_SLOTS:fields=fields|{"receipts/provider.json","receipts/producer-frame.json","receipts/producer-approval.json"}
+    if slot in HTTP_SLOTS:fields=fields|{"receipts/curl.json"}
+    return fields
+def rum_helper():
+    p=pathlib.Path(__file__).resolve().parent/"seq4-5-inputs.py"
+    s=importlib.util.spec_from_file_location("rum_fixed_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def need(ok,code):
+    if not ok:raise ValueError(code)
+def sha(raw):return hashlib.sha256(raw).hexdigest()
+def blob(raw):return hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
+def fact(raw):return {"bytes":len(raw),"sha256":sha(raw)}
+def canonical(x):return json.dumps(x,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False).encode()
+def parse(raw):
+    def pairs(p):
+        out={}
+        for k,v in p:
+            need(k not in out,"DUPLICATE_INPUT_FIELD");out[k]=v
+        return out
+    return json.loads(raw,object_pairs_hook=pairs)
+def read_files(envelope,slot="pg_tle|17"):
+    need(isinstance(envelope,str) and envelope.isascii() and 0<len(envelope)<=ENVELOPE_LIMIT,"PRIVATE_EVENT_ENVELOPE_SIZE")
+    obj=parse(envelope)
+    need(type(obj) is dict and set(obj)==fields_for(slot),"EXACT_PRIVATE_EVENT_RECEIPT_NAMES")
+    result={}
+    for n,s in obj.items():
+        need(isinstance(s,str) and s.isascii(),"PRIVATE_EVENT_ENCODING")
+        raw=base64.b64decode(s,validate=True);need(0<len(raw)<=36000 and base64.b64encode(raw).decode()==s,"PRIVATE_EVENT_FILE_BYTES")
+        need(type(parse(raw)) is dict,"PRIVATE_EVENT_JSON_OBJECT")
+        result[n]=raw
+    return result
+def extract_event(event_path,root,slot="pg_tle|17"):
+    # Do not copy the dispatch payload through environment or command arguments.
+    with pathlib.Path(event_path).open("rb") as f:event=parse(f.read(2*1024*1024+1))
+    envelope=event["inputs"]["private_input_envelope"]
+    files=read_files(envelope,slot)
+    root.mkdir(exist_ok=False)
+    for n,raw in sorted(files.items()):
+        p=root/n;p.parent.mkdir(exist_ok=True,parents=True)
+        with p.open("xb") as f:f.write(raw)
+    return {"mode":"PRIVATE_WORKFLOW_DISPATCH_EVENT","actual_envelope_sha256":sha(envelope.encode("ascii")),
+            "actual_receipt_bytes_by_file":{n:fact(b) for n,b in sorted(files.items())},"rawOriginalsInEnvelope":False}
+def approved(a,slot="pg_tle|17"):
+    # Explicit scope only, in addition to existing exact slot/capsule/auth checks.
+    r=route(slot)
+    win=(a.get("allow_pinned_winflex_get") is True and a.get("winflex_url")==WIN_URL and a.get("winflex_sha256")==WIN_SHA) if r["needsWinflex"] else (a.get("allow_pinned_winflex_get") is False and a.get("winflex_url") is None and a.get("winflex_sha256") is None)
+    curl=(a.get("allow_pinned_curl_get") is True and a.get("curl_url")==bridge_helper().CURL_URL and a.get("curl_sha256")==bridge_helper().CURL_SHA) if slot in HTTP_SLOTS else (a.get("allow_pinned_curl_get") in (None,False) and a.get("curl_url") is None and a.get("curl_sha256") is None)
+    wheel=(plpgsql_helper().wheel_approved(a,slot) if slot in PLPGSQL_CHECK_SLOTS else a.get("allow_pinned_plpgsql_tool_wheels_get") in (None,False) and a.get("plpgsql_tool_wheels") is None)
+    notice61_extra=(notice61_helper().extra_approved(a,slot) if slot in NOTICE_61_SLOTS else a.get("allow_pinned_meson_ninja_get") in (None,False) and a.get("meson_ninja_pins") is None and a.get("allow_pinned_h3_core_fetch_get") in (None,False) and a.get("h3_core_pin") is None)
+    return (notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+        and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
+        and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
+        and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
+def source_lock(root):
+    d=root/"build/extensions/pg_tle/final-ten-input-lock.json"
+    lock=parse(d.read_bytes());need(lock["sourceCommit"]==COMMIT and len(lock["sourceFiles"])==104,"PG_TLE_FIXED_SOURCE_LOCK")
+    return lock
+def source_reference(root,obj,slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().source_reference(root,obj,slot)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().source_reference(root,obj,slot)
+    if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().source_reference(root,obj,slot)
+    if not route(slot)["needsWinflex"]:return rum_helper().source_reference(root,obj)
+    lock=source_lock(root)
+    need(obj["schema"]=="pgextwin.seq1.retained-source-reference/v1" and obj["sourceCommit"]==COMMIT
+         and obj["sourceArchive"]=={"bytes":161369,"sha256":SOURCE_SHA}
+         and obj["sourceRoster"]==lock["sourceFiles"] and obj["actualGitCheckoutVerified"] is False,
+         "EXACT_RETAINED_SOURCE_REFERENCE")
+    return lock
+def notice_reference(root,source,notice,slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().notice_reference(root,source,notice,slot)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().notice_reference(root,source,notice,slot)
+    if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().notice_reference(root,source,notice,slot)
+    if not route(slot)["needsWinflex"]:return rum_helper().notice_reference(root,source,notice)
+    # Six actual input identities from the retained source and actual candidate
+    # bytes; no claim about a not-yet-built final package.
+    lock=source_reference(root,source,slot)
+    ext=root/"build/extensions/pg_tle";d=parse((ext/"extension.json").read_bytes());obs={}
+    for v in d["license"]["files"]:
+        p=v["repositoryPath"];b=(ext/p).read_bytes()
+        if "upstreamPath" in v:need(fact(b)==lock["sourceFiles"][v["upstreamPath"]],"PRESERVED_SOURCE_NOTICE_BYTES")
+        else:need(sha(b)==v["sha256"],"PACKAGING_NOTICE_BYTES")
+        obs[p]={"origin":v.get("origin","upstream"),**fact(b)}
+    need(len(obs)==6 and notice["members"]==obs and notice["actualFinalZipClosure"] is False,"ACTUAL_NOTICE_INPUT_ROSTER")
+    return obs
+def prior_host_receipt(obj,key):
+    need(obj["schema"]=="pgextwin.static-local-original-receipt/v1" and obj["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and obj["key"]==key
+         and obj["platformObserved"]=="Windows" and obj["originalDeleted"] is True and obj["bytesUploaded"] is False
+         and obj["formalBindingCount"]==0,"GENUINE_HOST_STATIC_RECEIPT")
+    return obj
+def observed_isolation(obj):
+    need(obj["schema"]=="pgextwin.private-pgport-live/v1" and obj["status"]=="PGPORT_LIVE_SCOPE_OBSERVED_NOT_FORMAL"
+         and obj["repo"]=="pgextwin/private-prep" and obj["port"]==15432 and obj["formalBindingCount"]==0
+         and all(obj[k] is True for k in ("netshObserved","actualBindObserved","actualPgStarted","actualPgStopped","ownedLoopbackObserved","cleanupSafe")),
+         "POSITIVE_PRIOR_PGPORT_OBSERVATION_REQUIRED")
+def git_env():
+    e={k:v for k,v in os.environ.items() if not any(t in k.upper() for t in ("TOKEN","SECRET","PASSWORD","CREDENTIAL","ASKPASS","GIT_CONFIG","GITHUB_","ACTIONS_"))}
+    e.update({"GIT_TERMINAL_PROMPT":"0","GIT_CONFIG_NOSYSTEM":"1","GIT_CONFIG_GLOBAL":os.devnull,"GIT_LFS_SKIP_SMUDGE":"1"})
+    return e
+def git(where,*args,timeout=60):
+    p=subprocess.run(["git","--no-replace-objects","-c","credential.helper=","-c","http.followRedirects=false",
+         "-c","core.autocrlf=false","-c","core.eol=lf","-C",str(where),*args],env=git_env(),capture_output=True,timeout=timeout)
+    need(p.returncode==0,"PINNED_GIT_OPERATION_FAILED")
+    return p.stdout
+def acquire_source(root,work,prior,slot="pg_tle|17"):
+    if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().acquire_source(root,work,prior,slot,git)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().acquire_source(root,work,prior,slot,git)
+    if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().acquire_source(root,work,prior,slot,git)
+    r=route(slot);lock=source_reference(root,prior,slot)
+    up=work/"upstream";up.mkdir(exist_ok=False)
+    git(up,"init","--quiet")
+    # The only authorized Git URL and hash. Never use a tag, branch, alternate
+    # endpoint, credential, submodule or fallback source.
+    git(up,"fetch","--quiet","--depth=1","--no-tags","--no-recurse-submodules",r["source_url"],r["source_commit"],timeout=180)
+    need(git(up,"cat-file","-t",r["source_commit"]).strip()==b"commit","ACTUAL_UPSTREAM_COMMIT_OBJECT")
+    git(up,"checkout","--quiet","--detach",r["source_commit"])
+    need(git(up,"rev-parse","HEAD").strip().decode()==r["source_commit"],"ACTUAL_PINNED_GIT_HEAD")
+    need(git(up,"status","--porcelain","--untracked-files=all")==b"","ACTUAL_CLEAN_SOURCE_CHECKOUT")
+    verified={}
+    for n,expected in sorted(lock["sourceFiles"].items()):
+        p=up/n
+        need(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(up.resolve()),"ACTUAL_SOURCE_REGULAR_MEMBER")
+        raw=p.read_bytes()
+        need(fact(raw)==expected and git(up,"cat-file","blob",r["source_commit"]+":"+n)==raw,"ACTUAL_GIT_SOURCE_BYTES")
+        verified[n]=fact(raw)
+    return up,{"status":"ACTUAL_PINNED_GIT_CHECKOUT_MATCH","gitOrigin":r["source_url"],"actualCommit":r["source_commit"],
+               "matchedSourceFiles":len(verified),"sourceRosterSha256":sha(canonical(verified)),
+               "retainedSourceArchiveSha256":r["source_tar_sha256"],"actualGitCheckoutVerified":True,"formalBindingCount":0}
+def acquire_winflex(host,work,prior,slot="pg_tle|17"):
+    need(route(slot)["needsWinflex"],"WINFLEX_NOT_DECLARED_FOR_SLOT")
+    prior_host_receipt(prior,"winflex")
+    composer,bridge,mods,specs=host.contract();spec=specs["winflex"]
+    need(spec["officialOrigin"]==WIN_URL and spec["sha256"]==WIN_SHA,"FIXED_WINFLEX_ORIGIN")
+    p=work/spec["filename"]
+    info=host.download(spec,p)
+    rec=composer.host_intake(spec,p,bridge,*mods)
+    need(rec["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and rec["actual"]==prior["actual"]
+         and rec["platformObserved"]==prior["platformObserved"]=="Windows","SAME_RUN_WINFLEX_STATIC_IDENTITY")
+    return p,{"download":info,"actualStaticReceipt":rec,"rawFileOwnedByCurrentRun":True}
+def curl_receipt(prior):
+    b=bridge_helper();prior_host_receipt(prior,"curl")
+    download=prior["download"];actual=prior["actual"]
+    need(download["origin"]==b.CURL_URL and download["sha256"]==b.CURL_SHA and download["bytes"]==b.CURL_BYTES and
+         actual["archive"]["sha256"]==b.CURL_SHA and actual["archive"]["bytes"]==b.CURL_BYTES and
+         actual["requiredMembers"]["COPYING"]["sha256"]==b.CURL_COPYING_SHA and "CMakeLists.txt" in actual["requiredMembers"] and prior["executedOriginal"] is False,
+         "ACTUAL_PRIOR_CURL_ORIGINAL_IDENTITY")
+    return prior
+def acquire_curl(host,work,prior,slot):
+    need(slot in HTTP_SLOTS,"CURL_NOT_DECLARED_FOR_SLOT")
+    b=bridge_helper();curl_receipt(prior)
+    composer,bridge,mods,specs=host.contract();spec=specs["curl"]
+    need(spec["officialOrigin"]==b.CURL_URL and spec["sha256"]==b.CURL_SHA and spec["bytes"]==b.CURL_BYTES and
+         spec["requiredMembers"]["COPYING"]["sha256"]==b.CURL_COPYING_SHA,"FIXED_CURL_ORIGIN_AND_LICENSE")
+    p=work/spec["filename"];info=host.download(spec,p)
+    rec=composer.host_intake(spec,p,bridge,*mods)
+    need(rec["status"]=="EXACT_STATIC_LOCAL_BYTES_ONLY" and rec["actual"]==prior["actual"] and rec["platformObserved"]=="Windows","SAME_RUN_CURL_STATIC_IDENTITY")
+    return p,{"download":info,"actualStaticReceipt":rec,"rawFileOwnedByCurrentRun":True}

@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   diagnostic:
-    if: github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
+    if: inputs.slot != 'pgfr_record|16' && github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1
     runs-on: windows-2022
     timeout-minutes: 45
     concurrency:
@@ -50,4 +50,20 @@ jobs:
             ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/readback.json
             ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/unsigned-inner.zip
           if-no-files-found: error
+          retention-days: 3
+      - name: Preserve sole bounded actual readback for unchanged #622/#662 review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: single-slot-final-readback-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/readback.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Preserve separate unsigned diagnostic inner ZIP without repacking
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: single-slot-final-package-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/unsigned-inner.zip
+          if-no-files-found: ignore
           retention-days: 3

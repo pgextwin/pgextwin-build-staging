@@ -7,12 +7,12 @@ on:
         type: string
         required: true
       allow_pinned_get:
-        description: Explicitly authorize this Run's exact previously reviewed pinned archive GET only
+        description: Explicitly authorize exact pinned SDK GET; first-ten, seq11-14 cron16/15/17/18, seq15-19 partman16/15/17/18/19, seq20-23 record16/15/17/18, seq24-28 roaring16/15/17/18/19, seq29-33 HTTP16/15/17/18/19 (fixed curl with explicit slot approval), seq34-36 hint17/18/19 (separate fixed WinFlex route), seq37 bigm15 (fixed source, existing selected CMake/.def), plpgsql_check PG15-19 fixed source and exactly two explicitly approved tool wheels, reviewed NOTICE-61 ordinary build_compare slots (explicit extra tool/fetch pins where required), or Q3C fixed source / pg_tle WinFlex only with matching genuine slot approval
         type: boolean
         required: true
         default: false
       slot:
-        description: One extension|major key from the reviewed 45-row order
+        description: One key from the reviewed 45-row order, exact Q3C / plpgsql_check PG15-19 slots, or exact reviewed NOTICE-61 ordinary build_compare slots
         type: string
         required: true
       mode:
@@ -24,11 +24,29 @@ on:
         description: Existing fresh one-slot approval/SDK capsule
         type: string
         required: true
+      private_input_envelope:
+        description: First ten, seq11-14 cron16/15/17/18, seq15-19 partman16/15/17/18/19, seq20-23 record16/15/17/18, seq24-28 roaring16/15/17/18/19, seq29-33 HTTP16/15/17/18/19 (fixed curl with explicit slot approval), seq34-36 hint17/18/19 (separate fixed WinFlex route), seq37 bigm15 (fixed source, existing selected CMake/.def) or plpgsql_check/Q3C PG15-19 build slots, reviewed NOTICE-61 ordinary build_compare slots, plus record15-18 bounded runtime and analyze15-18 dependency bridge and timeseries15-18 Policy A dependency bridge plus roaring15-19 same-new-package 3/3/loaded witness plus plpgsql_check15-19 and http15/17/18/19 bounded runtime witness; bounded private receipt/frame/approval JSON with base64 file bytes (no raw originals or secrets)
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
   diagnostic:
+    if: ${{ !(((inputs.mode == 'runtime_witness' || inputs.mode == 'build_compare') && (inputs.slot == 'pgfr_record|16' || inputs.slot == 'pgfr_record|15' || inputs.slot == 'pgfr_record|17' || inputs.slot == 'pgfr_record|18')) || (inputs.mode == 'runtime_witness' && (inputs.slot == 'pgfr_analyze|16' || inputs.slot == 'pgfr_analyze|15' || inputs.slot == 'pgfr_analyze|17' || inputs.slot == 'pgfr_analyze|18' || inputs.slot == 'timeseries|16' || inputs.slot == 'timeseries|15' || inputs.slot == 'timeseries|17' || inputs.slot == 'timeseries|18' || inputs.slot == 'roaringbitmap|16' || inputs.slot == 'roaringbitmap|15' || inputs.slot == 'roaringbitmap|17' || inputs.slot == 'roaringbitmap|18' || inputs.slot == 'roaringbitmap|19' || inputs.slot == 'plpgsql_check|15' || inputs.slot == 'plpgsql_check|16' || inputs.slot == 'plpgsql_check|17' || inputs.slot == 'plpgsql_check|18' || inputs.slot == 'plpgsql_check|19' || inputs.slot == 'http|15' || inputs.slot == 'http|17' || inputs.slot == 'http|18' || inputs.slot == 'http|19'))) }}
     uses: ./.github/workflows/build-extension.yml
+    with:
+      expected_commit: ${{ inputs.expected_commit }}
+      allow_pinned_get: ${{ inputs.allow_pinned_get }}
+      slot: ${{ inputs.slot }}
+      mode: ${{ inputs.mode }}
+      sdk_preflight: ${{ inputs.sdk_preflight }}
+  provider-diagnostic:
+    if: (((inputs.mode == 'runtime_witness' || inputs.mode == 'build_compare') && (inputs.slot == 'pgfr_record|16' || inputs.slot == 'pgfr_record|15' || inputs.slot == 'pgfr_record|17' || inputs.slot == 'pgfr_record|18')) || (inputs.mode == 'runtime_witness' && (inputs.slot == 'pgfr_analyze|16' || inputs.slot == 'pgfr_analyze|15' || inputs.slot == 'pgfr_analyze|17' || inputs.slot == 'pgfr_analyze|18' || inputs.slot == 'timeseries|16' || inputs.slot == 'timeseries|15' || inputs.slot == 'timeseries|17' || inputs.slot == 'timeseries|18' || inputs.slot == 'roaringbitmap|16' || inputs.slot == 'roaringbitmap|15' || inputs.slot == 'roaringbitmap|17' || inputs.slot == 'roaringbitmap|18' || inputs.slot == 'roaringbitmap|19' || inputs.slot == 'plpgsql_check|15' || inputs.slot == 'plpgsql_check|16' || inputs.slot == 'plpgsql_check|17' || inputs.slot == 'plpgsql_check|18' || inputs.slot == 'plpgsql_check|19' || inputs.slot == 'http|15' || inputs.slot == 'http|17' || inputs.slot == 'http|18' || inputs.slot == 'http|19')))
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/record16-extension-attested.yml
     with:
       expected_commit: ${{ inputs.expected_commit }}
       allow_pinned_get: ${{ inputs.allow_pinned_get }}

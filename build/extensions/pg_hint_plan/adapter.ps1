@@ -53,7 +53,7 @@ if ($pgMajor -ge 17) {
 # PostgreSQL 19 server headers require C11.
 $clCStandard = if ($pgMajor -eq 19) { ' /std:c11' } else { '' }
 
-$tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
+$tempRoot = if ($pgMajor -ge 17) { $BuildOutputDir } elseif ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $workDir = Join-Path $tempRoot ("pg_hint_plan-pg$pgMajor-build-" + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($workDir)
 
@@ -261,9 +261,29 @@ if errorlevel 1 exit /b %errorlevel%
     }
 
     Write-Host "Built pg_hint_plan for PostgreSQL $pgVersion with exports: $($exports -join ', ')"
+    if ($pgMajor -ge 17) {
+        # Required diagnostic evidence: actual generated scanner bytes, exact
+        # verified scanner executable/archive and resulting DLL, before owned
+        # scratch deletion. Do not upload generated C, archive or raw logs.
+        function Get-HintBuildFact([string]$Path) {
+            $item=Get-Item -LiteralPath $Path -ErrorAction Stop
+            if ($item.PSIsContainer) { throw 'HINT_ACTUAL_BUILD_FILE_REQUIRED' }
+            return @{ bytes=$item.Length; sha256=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+        }
+        $report=[ordered]@{
+            schema='pgextwin.hint-private-build-observation/v1';extension='pg_hint_plan';pgMajor=$pgMajor;
+            winFlexArchive=(Get-HintBuildFact -Path $winFlexArchive);winFlexExe=(Get-HintBuildFact -Path ($winFlex[0].FullName));
+            winFlexVersion='2.6.4';queryScanInput=(Get-HintBuildFact -Path $queryScanL);
+            generatedQueryScan=(Get-HintBuildFact -Path $queryScanC);dll=(Get-HintBuildFact -Path $dllPath);
+            requiredExports=@('Pg_magic_func')+@($exports);c11=($pgMajor -eq 19);
+            runtimeExecuted=$false;formalBindingCount=0
+        }
+        $report | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath (Join-Path $BuildOutputDir 'hint-build-readback.json') -Encoding utf8NoBOM
+    }
 }
 finally {
     if (Test-Path -LiteralPath $workDir) {
-        Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue
+        if ($pgMajor -ge 17) { Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction Stop }
+        else { Remove-Item -LiteralPath $workDir -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
