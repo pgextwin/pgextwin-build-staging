@@ -1,0 +1,205 @@
+{
+  "source": 1227,
+  "frozen": "095ebfc6",
+  "baseline": "1/1",
+  "production": "5/296",
+  "ready": "13/13",
+  "taken": "0/13",
+  "items": [
+    {
+      "id": "D1",
+      "role": "Owner",
+      "meaning": "Should we change the license shown on the package?",
+      "options": [
+        "Keep the current label pending manual review",
+        "Accept the MIT label once the source terms confirm it"
+      ],
+      "recommendation": 1,
+      "reason": "The bundled MIT text is unchanged. That alone cannot settle the change from BSD 3-Clause in #1053.",
+      "effect": "One of 0/4 build decisions. No change to 5/296.",
+      "deferred": "The label change stays on hold.",
+      "executor": "Muse compares source terms and package text for owner review.",
+      "decision": null
+    },
+    {
+      "id": "D2",
+      "role": "Owner",
+      "meaning": "Should orafce move to a newer version?",
+      "options": [
+        "Keep 4.17.3 for this release",
+        "Consider 4.17.4 in a separate post-freeze review"
+      ],
+      "recommendation": 1,
+      "reason": "Changing versions would invalidate the frozen comparison for #1052.",
+      "effect": "One of 0/4 build decisions. Production stays 5/296.",
+      "deferred": "4.17.3 remains the reference.",
+      "executor": "Muse checks #1052 separately after the freeze.",
+      "decision": null
+    },
+    {
+      "id": "D3",
+      "role": "Owner",
+      "meaning": "Should pg_textsearch include another package?",
+      "options": [
+        "Keep 1.6.1",
+        "Review 1.7.0 for a later release with the extra package"
+      ],
+      "recommendation": 1,
+      "reason": "The package count in #1051 rises from 24 to 25 and needs a contents check.",
+      "effect": "One of 0/4 build decisions. No extra credit toward 296.",
+      "deferred": "The new package stays outside the release.",
+      "executor": "Muse compares the two package lists and checks the added file set.",
+      "decision": null
+    },
+    {
+      "id": "D4",
+      "role": "Owner",
+      "meaning": "Should the failed Windows build join the release?",
+      "options": [
+        "Keep #1040 out",
+        "Reconsider for a future scope after both source fixes and fresh Windows results"
+      ],
+      "recommendation": 1,
+      "reason": "All five Windows jobs failed. The four patched checks were diagnostic.",
+      "effect": "One of 0/4 build decisions. Outside 296 even if reconsidered.",
+      "deferred": "No new build enters the plan.",
+      "executor": "Muse reviews both fixes and Windows evidence.",
+      "decision": null
+    },
+    {
+      "id": "D5",
+      "role": "Lane",
+      "meaning": "Can both tools use the same versions of the software they depend on?",
+      "options": [
+        "Hold affected builds and compare exact versions",
+        "Escalate an irreconcilable conflict for a future scope change"
+      ],
+      "recommendation": 1,
+      "reason": "The analyze and timeseries requirements disagree. Testing needs a documented scope.",
+      "effect": "0/12 priority builds have matching production evidence. Dependent rows cannot advance toward 296.",
+      "deferred": "Both chains stay blocked.",
+      "executor": "Muse checks each PostgreSQL major against #1194 and sends any change of scope to the owner.",
+      "decision": null
+    },
+    {
+      "id": "D6",
+      "role": "Owner",
+      "meaning": "Which packages may join the release, and what work may run on each?",
+      "options": [
+        "Decide inclusion and permitted actions separately for each verified package",
+        "Exclude or hold any package with incomplete proof"
+      ],
+      "recommendation": 1,
+      "reason": "The baseline approval covers neither individual actions nor missing license evidence. Match repository ID, version, operation, mode and dependency hashes first.",
+      "effect": "Production 5/296 and formal binding 0/296. License notices have 6/83 individual reviews and 0/83 formal closures. Alternative build routes have 0/180 adoptions. Each requires its own record.",
+      "deferred": "No new action or adoption. Missing dependencies block consumers.",
+      "executor": "Muse checks #1202 in dependency order and reconciles evidence under each separate grant.",
+      "decision": null
+    },
+    {
+      "id": "D7",
+      "role": "Owner",
+      "meaning": "What may go into the empty catalog, and which package registry may it use?",
+      "options": [
+        "Wait for verified repository and file mappings",
+        "Authorize exact initial contents and registry use separately once verified"
+      ],
+      "recommendation": 1,
+      "reason": "The 58 prepared files could point to the wrong downloads until final identities match.",
+      "effect": "First catalog commit 0/1. Target 63 extensions and 296 pairs. Live coverage stays 52/63 and 250/296.",
+      "deferred": "The clean catalog stays empty.",
+      "executor": "Muse checks the #1186 seed against accepted files and registry identities.",
+      "decision": null
+    },
+    {
+      "id": "D8",
+      "role": "Owner",
+      "meaning": "May the release carry our digital signature?",
+      "options": [
+        "Withhold permission",
+        "Permit only the exact verified release and signing workflow after checks pass"
+      ],
+      "recommendation": 1,
+      "reason": "The build failed and proof of origin was skipped. Check trust renewal before 2027-01-05 15:00 UTC.",
+      "effect": "Signing 0/1. Historical file names at 254/255 do not prove readiness.",
+      "deferred": "Publication waits for verified signatures.",
+      "executor": "Muse checks #1219 evidence and trust dates. The owner designates a signing operator separately.",
+      "decision": null
+    },
+    {
+      "id": "D9",
+      "role": "Administrator",
+      "meaning": "Can both repositories change names and visibility safely and be restored together?",
+      "options": [
+        "Keep both in place while access and recovery are uncertain",
+        "Report readiness once both identities, permissions and recovery records match"
+      ],
+      "recommendation": 1,
+      "reason": "Unknown access could interrupt delivery. A ZIP count alone cannot prove recovery.",
+      "effect": "0/80 assignments confirmed. Completed transitions unknown out of 2. No recovery credit.",
+      "deferred": "Both transitions wait. Keep the existing service available.",
+      "executor": "Administrator checks #1211 and #1221 privately. Owner grants each transition separately and must separately authorize any incident restoration.",
+      "decision": null
+    },
+    {
+      "id": "D10",
+      "role": "Owner",
+      "meaning": "May people download this release publicly?",
+      "options": [
+        "Keep the current release available",
+        "Permit the exact release and update feed after signatures and origin checks pass"
+      ],
+      "recommendation": 1,
+      "reason": "The fixed update address returned 404. Verify the signed file list and approved addresses first.",
+      "effect": "Publication 0/1. Production stays 5/296.",
+      "deferred": "Public Windows checks and link promotion wait.",
+      "executor": "Owner names a release operator. Muse compares public downloads and hashes with #1219 after authorized release.",
+      "decision": null
+    },
+    {
+      "id": "D11",
+      "role": "Lane",
+      "meaning": "Are the English and Japanese links ready to switch?",
+      "options": [
+        "Keep existing links and check both languages",
+        "Recommend a switch once all pages and five Windows versions pass"
+      ],
+      "recommendation": 1,
+      "reason": "Readers would miss 21 exclusions on each surface. Windows results are still unknown.",
+      "effect": "Live exclusions 8/29 per language and format. Separate links 0/4. Recheck 92 rows and 250/296 live pairs against the full target.",
+      "deferred": "Existing links remain and the missing entries stay flagged.",
+      "executor": "Muse checks HTML, README and search under #1224. Switch only with separate owner authorization.",
+      "decision": null
+    },
+    {
+      "id": "D12",
+      "role": "Owner",
+      "meaning": "Where should we submit the site, and should it use visitor analytics?",
+      "options": [
+        "Keep analytics off in the proposal and review each channel after public checks",
+        "Specify a GA4 policy and select individual channels once final addresses and hashes are verified"
+      ],
+      "recommendation": 1,
+      "reason": "Six prepared submissions still lack final addresses. Analytics needs an explicit choice.",
+      "effect": "Submissions 0/6. Each receipt counts once. Outreach stays 0/79.",
+      "deferred": "Missing receipts delay the Windows port review and contact.",
+      "executor": "Owner handles each authorized submission. Muse checks six receipts before PGPORT review.",
+      "decision": null
+    },
+    {
+      "id": "D13",
+      "role": "Owner",
+      "meaning": "Who may receive a message, and what may we say?",
+      "options": [
+        "Review each destination, text and order after Windows port checks",
+        "Exclude selected contacts or postpone the whole list"
+      ],
+      "recommendation": 1,
+      "reason": "55 destinations are blank and ten permission receipts are missing. Skip deferred, held and watch entries.",
+      "effect": "68/79 traceable. Approvals 0/79 and sent 0/79 are independent.",
+      "deferred": "No contact while permission or port evidence is missing.",
+      "executor": "Muse reconciles #1205 privately. A separately authorized sender needs explicit send permission per entry.",
+      "decision": null
+    }
+  ]
+}
