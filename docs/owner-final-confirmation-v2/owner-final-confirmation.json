@@ -1,0 +1,116 @@
+{
+  "version": 2,
+  "status": "下書き・未決裁・実行不可",
+  "asOfApprox": "2026-12-26T09:23:00+09:00",
+  "supplementPr": 815,
+  "supersedesDecisionSectionsOf": [597, 615, 652],
+  "slot": "拡張機能とPostgreSQLの版の組み合わせ",
+  "evidence": {
+    "diagnostics": {"done": 296, "total": 296, "prs": [631, 730]},
+    "priorityJudgments": {
+      "done": 45, "total": 45, "source": "09:23の進捗記録",
+      "scopePr": 592, "relatedEvidencePrs": [809, 811],
+      "breakdown": "作成・比較37枠と依存先を使う8枠"
+    },
+    "generationComparison": {
+      "done": 29, "total": 29, "prs": [809],
+      "result": "全枠で拡張本体のDLLだけが変化。他のファイルは全バイト一致。追加・欠落なし。"
+    },
+    "dependencies": {
+      "runtimeRecords": {"done": 28, "total": 28, "prs": [811, 814]},
+      "consumerPackageHashes": {"done": 20, "total": 20, "prs": [814]},
+      "formalClosure": {"done": 0, "total": 28},
+      "scope": "利用側のZIPを識別するハッシュ20件は動作確認28件の内数。元の承認・対象ZIPとの照合が残る。"
+    }
+  },
+  "step5": {
+    "reached": false,
+    "rule": "agyの手動代替手順で技術5件がすべて解消し、オーナー決裁だけが残ること。",
+    "requiredTechnical": 5,
+    "recordedClosures": {"done": 0, "total": 6, "prs": [631, 730], "source": "09:23の進捗記録"},
+    "outstandingTechnicalWork": {
+      "notice": {
+        "prs": [810, 815],
+        "candidateZipChecks": {"done": 22, "total": 83, "remaining": 61},
+        "missingPerSlot": ["BUILD_COMPARE/unsigned-inner.zip", "BUILD_COMPARE/readback.json"],
+        "supplyList": "https://github.com/pgextwin/pgextwin-build-staging/blob/6d60d56d0a1049c262ad175a58ea599df2e3166e/docs/notice-61-staging-zip-delta-and-22-sidecars-v1/supply-61.csv",
+        "action": "候補07f7a080で未対応の61枠を作成・比較できるようにし、各枠の未署名ZIPと同じ実行の結果を揃える。過去の61枠の変更箇所一致では代用できない。",
+        "checked22": {
+          "missingProducerSidecars": [".zip.sha256", ".spdx.json"],
+          "trialSpdxLinks": {"done": 0, "total": 22},
+          "action": "配布用の識別情報を含む同一ZIPから照合値と部品表を作る。全83枠で権利表示全文と添付ファイルを確認する。"
+        },
+        "productionClosure": {"done": 0, "total": 83}
+      },
+      "plpgsql_check": {
+        "done": 0, "total": 5, "remaining": 5,
+        "postgresqlMajors": [15, 16, 17, 18, 19],
+        "candidateHead": "07f7a080", "prs": [616, 651, 812],
+        "status": "基準時点で#812を適用し診断を実行中。最終確認は未完了。",
+        "action": "各版の最終ZIPで原文のLICENSE・README、MIT表記、パッケージ情報・部品表・照合値を確認し、差分に応じて再試験する。"
+      }
+    },
+    "technicalHolds": {
+      "HOLD-DATA-01": "原本9/9件は実測済み。既存記録を対象の作成手順に対応付ける。",
+      "HOLD-DATA-02": "NOTICE残り61枠の実物と実行結果を作成条件と照合する。",
+      "HOLD-IMPL-03": "61枠の作成処理と確認済み22枠を含む配布用の識別情報・添付ファイルの作成を候補の手順に反映する。",
+      "HOLD-LIVE-01": "plpgsql_checkの最終5枠を確認する。依存28件は既存の動作記録を元の承認・対象ZIPと照合する。",
+      "HOLD-LIVE-02": "Windowsでの通信ポート確認3/3項目は実測済み。既存記録を対象の手順に対応付ける。"
+    },
+    "ownerHold": {"id": "HOLD-OWN-01", "done": 0, "total": 1}
+  },
+  "parallelPageWork": {
+    "done": 26, "total": 29, "remaining": 3, "prs": [813],
+    "blocksStep5": false,
+    "publicFieldsOnlyApprovedAt": "2026-12-26T09:06:00+09:00",
+    "added": ["pg_stat_kcache", "documentdb", "periods"],
+    "needed": "オーナー保管の原簿から3件の識別名と公開可能な理由のみ。Museが公式リンク・確認日を補い日英表示を確認する。"
+  },
+  "ownerDecision": {
+    "actualChoice": null, "actualApproved": false,
+    "options": {
+      "A": "296枠すべての根拠が揃えば一括採用する。",
+      "B": "不足枠を明示して保留し、実証済みの枠だけ採用する。配布一覧・取得ツール・サイトも揃える。",
+      "C": "延期し、旧公開を維持する。"
+    },
+    "adoptedSlots": null, "deferredSlots": null,
+    "rule": "操作ごとに対象と実行者を指定する。未記入は許可なし。採用の選択だけで操作は許可されない。",
+    "prs": [607, 608, 610, 614],
+    "cleanRepos": {
+      "done": 0, "total": 2,
+      "plan": "仮名の空きを確認して空の非公開リポジトリを作り、旧履歴を引き継がずに新IDと対象の版を確認する。",
+      "cutoverPrerequisite": "旧配布物・署名・配布経路の復元を確認する。",
+      "cutoverTime": null, "rollbackOperator": null,
+      "targets": [
+        {
+          "old": "pgextwin/build", "oldId": 1405931353, "preserveAs": "pgextwin/build-dev",
+          "proposedPrivateName": "pgextwin/build-clean-candidate", "newId": null, "newRef": null, "finalName": "pgextwin/build",
+          "permissions": {"createPrivate": null, "renameOld": null, "privatizeOld": null, "renameNew": null, "publishNew": null}
+        },
+        {
+          "old": "pgextwin/catalog", "oldId": 1405939279, "preserveAs": "pgextwin/catalog-dev",
+          "proposedPrivateName": "pgextwin/catalog-clean-candidate", "newId": null, "newRef": null, "finalName": "pgextwin/catalog",
+          "permissions": {"createPrivate": null, "renameOld": null, "privatizeOld": null, "renameNew": null, "publishNew": null}
+        }
+      ]
+    },
+    "operatorsByAction": null,
+    "formalCombination": {
+      "done": 0, "total": 296, "permission": null,
+      "scope": "採用枠ごとに作成元の版、ZIP・照合値、権利表示、部品表を新IDに結び付ける。"
+    },
+    "release": {
+      "versionsAndFiles": null, "signingPermission": null, "publicationPermission": null, "linkSwitchPermission": null,
+      "order": "正式名の確定と明示許可後に対象の配布ファイル・配布一覧・取得ツール（CLI 1.0）を署名・公開し、ログインなしで取得・検証してから公式サイトと紹介ページのリンクを切り替える。"
+    },
+    "deletion": {"targets": [], "permission": null, "rule": "旧2件は保存。削除は完全名・ID・対象物・理由ごとに別途決裁。"},
+    "seo": {
+      "done": 0, "total": 6, "after": "正式公開とログインなしの取得確認後",
+      "permissions": {"Search Console": null, "Bing": null, "winget": null, "Scoop": null, "awesome-postgres": null, "Analytics": null}
+    },
+    "upstream": {
+      "approved": 0, "sent": 0, "total": 79, "permissionsRelated": 54, "contributions": 25,
+      "contactOrder": null, "rule": "検索・掲載対策と通信ポート（PGPORT）の確認後、連絡順を決め、宛先・本文ごとに承認してから送信する。"
+    }
+  }
+}
