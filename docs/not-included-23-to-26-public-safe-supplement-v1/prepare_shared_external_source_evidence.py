@@ -32,7 +32,7 @@ def bind(candidate, observation):
             continue
         pin = pins[key]
         provider = row["providerCandidate"]
-        if any(asset[k] != pin[k] for k in fields):
+        if any(asset[k] != pin[k] for k in fields) or ("aliases" in pin and asset["aliases"] != pin["aliases"]):
             raise ValueError("Historical asset pin changed")
         # A CYBERTEC-style directory asset and its GitHub source are distinct
         # identities. A source repository ID must never become an asset ID.
@@ -54,7 +54,8 @@ def bind(candidate, observation):
             # A multi-notice source group needs every retained license pin,
             # not just its first LICENSE. All listed source files were observed.
             expected = {(r["url"], r["sha256"]) for r in observation["legacyLicensePins"]}
-            observed = {(d["sourcePageUrl"], d["sha256"]) for d in docs if d["kind"] == "license"}
+            observed = {(d.get("legacyReferenceUrl", d["sourcePageUrl"]), d["sha256"])
+                        for d in docs if d["kind"] == "license"}
             retained = {(r["url"], r["sha256"]) for r in row["legacyLicenseEvidence"]}
             if expected != observed or expected != retained:
                 raise ValueError("Observed license/notice set differs from historical pins")
