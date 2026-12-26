@@ -132,7 +132,8 @@ def run(a):
         if done.returncode!=0:driver_failure=w.driver_failure_observation(done)
         need(done.returncode==0,"DEDICATED_DIAGNOSTIC_NOT_COMPLETE")
         _,inner=w.verify_driver_output(c,row,MODE,m,q.sha(fr),q.sha(ar),diag,internal_timeseries=True)
-        own=t.compare_own(ROOT,slot,inner,src);del inner
+        own=t.compare_own(ROOT,slot,inner,src)
+        capture=module("same-run-own-package-artifact");private_own_inner=inner if capture.requested(approval) else None;del inner
         own_map={n:[x["bytes"],x["sha256"]] for n,x in own["actualInstallMembers"].items()}
         need(b.current_install_map(pg,own_map)==own_map and b.current_install_map(pg,all_dep)==all_dep and tool_facts(pg,slot)==(tools,libpq),"ACTUAL_NEW_TIMESERIES_INSTALL_AND_PROVIDERS")
         (diag/"unsigned-inner.zip").unlink();need(not (diag/"unsigned-inner.zip").exists(),"OWNED_TIMESERIES_PACKAGE_DELETE")
@@ -151,7 +152,10 @@ def run(a):
         result["runtimeExecuted"]=True
         readback={"schema":"pgextwin.final-private-runtime-readback/v1","repo":c["repo"],"ref":c["ref"],"commit":c["head"],"run":c["run"],"attempt":1,"slot":slot,"mode":MODE,"scope":rc["scope"],"formalBindingCount":0,"stage":{"candidateInputManifestSha256":q.sha(fr),"candidateSourceHead":m["candidate_source_head"],"preflight":{"approvalRecordSha256":q.sha(ar),"issuedEpoch":approval["recorded_epoch"],"guardObservedEpoch":guard_epoch,"sdkPreflight":v["input_values"]["sdk_preflight"]},
           "effectiveRecipeSha256":m["effective_recipe_sha256"],"sdkSha256":rc["sdk"]["sha256"],"sdkEntryCount":rc["sdk"]["entryCount"],"packageSha256":own["actualInnerSha256"],"packageBytes":own["actualInnerBytes"],"actualNewOwnPackage":own,"actualOwnPackageDeleted":True,"actualSourceCheckoutReceipt":src,"installedMembers":actual["installedMembers"],"providerReceipts":receipts,"providerDescriptorSha256":m["timeseries_provider_descriptor_sha256"],"tools":tools,"derivedLibpqZipMember":libpq,"runtimePortObservation":actual["runtimePortObservation"]},"result":result,"egressProbe":worker["egressProbe"],"workspaceRemoved":True,"driverWorkspaceRemoved":True,"taskRemoved":True,"egressRulesRemoved":True,"actualPriorOriginalsDeleted":True}
-        put(out/"readback.json",packet(readback));print("ACTUAL_TIMESERIES_POLICY_A_RUNTIME_WITNESS_ONLY");return 0
+        if private_own_inner is not None:
+            phase="PRIVATE_SAME_RUN_OWN_PAIR_OUTPUT";capture.emit_pair(out,private_own_inner,readback,approval)
+        else:put(out/"readback.json",packet(readback))
+        print("ACTUAL_TIMESERIES_POLICY_A_RUNTIME_WITNESS_ONLY");return 0
     except Exception as exc:
         if work is not None and (not started or (worker is not None and all(worker.get(k) is True for k in ("workspaceRemoved","taskRemoved","egressRulesRemoved")))):
             try:module("owned-workspace-cleanup").remove_owned_workspace(work,c["temp"],c["run"],{});cleanup=True
