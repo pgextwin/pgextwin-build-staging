@@ -1,0 +1,313 @@
+{
+  "frozen": "095ebfc6f48b97d6163b190e1e4e95f8feb2608f",
+  "steps": [
+    {
+      "order": 1,
+      "id": "admin",
+      "lane": "管理者",
+      "numerator": null,
+      "denominator": 2,
+      "owner_gate": false,
+      "evidence_pr": [
+        1090
+      ],
+      "next_action": "組織のActions設定とアプリ割当を読み取り、取得不能だった項目を移行表と非公開で照合する。"
+    },
+    {
+      "order": 2,
+      "id": "register",
+      "lane": "連絡担当",
+      "numerator": 68,
+      "denominator": 79,
+      "owner_gate": false,
+      "evidence_pr": [
+        1097,
+        1098
+      ],
+      "next_action": "下書きの追跡件数。非公開台帳で#610のIDと宛先を突合し、未確認の権限依頼番号を推測で埋めない。"
+    },
+    {
+      "order": 3,
+      "id": "owner",
+      "lane": "オーナー",
+      "numerator": 0,
+      "denominator": 1,
+      "owner_gate": true,
+      "evidence_pr": [
+        1088,
+        1066
+      ],
+      "next_action": "修正SPDXの採否、全件・限定・延期、対象枠と各操作の可否を非公開で回答し、HOLD-OWN-01の終了を明記する。"
+    },
+    {
+      "order": 4,
+      "id": "policy",
+      "lane": "オーナー",
+      "numerator": 0,
+      "denominator": 1,
+      "owner_gate": true,
+      "evidence_pr": [
+        1088
+      ],
+      "next_action": "timeseriesのPG15〜18でbasic_usageだけを採るか保留する。残る2試験は含めない。"
+    },
+    {
+      "order": 5,
+      "id": "ids",
+      "lane": "移行担当",
+      "numerator": 0,
+      "denominator": 2,
+      "owner_gate": true,
+      "evidence_pr": [
+        1090,
+        1088
+      ],
+      "next_action": "旧版の復旧資料を保全し、個別許可後にbuildとcatalogを履歴なしで非公開作成し、旧版・stagingと異なる実IDを記録する。"
+    },
+    {
+      "order": 6,
+      "id": "ordinary",
+      "lane": "ビルド担当",
+      "numerator": 0,
+      "denominator": 180,
+      "owner_gate": true,
+      "evidence_pr": [
+        1085,
+        1094,
+        1098
+      ],
+      "next_action": "通常枠の経路を個別審査する。PL/Lua PG16は修正案のレシピを再固定できるまで保留する。"
+    },
+    {
+      "order": 7,
+      "id": "priority",
+      "lane": "ビルド担当",
+      "numerator": 0,
+      "denominator": 12,
+      "owner_gate": true,
+      "evidence_pr": [
+        1089,
+        1095
+      ],
+      "next_action": "優先枠の依存元ごとに実物のdescriptor、元フレーム、元承認を回収して照合する。"
+    },
+    {
+      "order": 8,
+      "id": "producer",
+      "lane": "証跡担当",
+      "numerator": 0,
+      "denominator": 83,
+      "owner_gate": true,
+      "evidence_pr": [
+        1091,
+        1099
+      ],
+      "next_action": "生成run・試行・workflow・commit・成果物を枠とZIPに結び、使用レシピと同一ビルドのライセンス確認記録を照合する。"
+    },
+    {
+      "order": 9,
+      "id": "bridge",
+      "lane": "ビルド担当",
+      "numerator": 0,
+      "denominator": 28,
+      "owner_gate": true,
+      "evidence_pr": [
+        1082,
+        1095
+      ],
+      "next_action": "実行順に沿って依存元20辺とSDK8辺を各利用枠の直前に正式証跡と照合する。"
+    },
+    {
+      "order": 10,
+      "id": "grant",
+      "lane": "オーナー",
+      "numerator": 0,
+      "denominator": 296,
+      "owner_gate": true,
+      "evidence_pr": [
+        1086,
+        1095
+      ],
+      "next_action": "対象枠・新ID・操作を指定した有効な個別承認を取得する。"
+    },
+    {
+      "order": 11,
+      "id": "envelope",
+      "lane": "実行担当",
+      "numerator": 0,
+      "denominator": 296,
+      "owner_gate": true,
+      "evidence_pr": [
+        1086,
+        1098
+      ],
+      "next_action": "各承認を対応する実行依頼データに収め、枠・モード・依存元・ハッシュを再確認する。"
+    },
+    {
+      "order": 12,
+      "id": "formal",
+      "lane": "実行担当",
+      "numerator": 0,
+      "denominator": 296,
+      "owner_gate": true,
+      "evidence_pr": [
+        1086,
+        1095
+      ],
+      "next_action": "承認済みの枠だけ順番にdispatchし、成果物の読戻しと証跡を保存する。失敗時は依存先を止め、正式結合の確認後だけ計上する。"
+    },
+    {
+      "order": 13,
+      "id": "plpgsql",
+      "lane": "収録担当",
+      "numerator": 0,
+      "denominator": 5,
+      "owner_gate": true,
+      "evidence_pr": [
+        1075,
+        1088
+      ],
+      "next_action": "plpgsql_checkの明示許可と5枠の正式結果を照合して収録を記録する。"
+    },
+    {
+      "order": 14,
+      "id": "notice",
+      "lane": "審査担当",
+      "numerator": 0,
+      "denominator": 83,
+      "owner_gate": true,
+      "evidence_pr": [
+        1099,
+        1088
+      ],
+      "next_action": "採用済みSPDX・ZIP・NOTICE・生成記録・新IDの受領記録と枠別承認を外部審査で照合し、正式閉包の判定を残す。"
+    },
+    {
+      "order": 15,
+      "id": "catalog",
+      "lane": "配布担当",
+      "numerator": null,
+      "denominator": 296,
+      "owner_gate": true,
+      "evidence_pr": [
+        1087,
+        1096
+      ],
+      "next_action": "正式結果からcatalog v4と配布一覧を組み、CLI導入とSQL動作確認の結果を枠別に記録する。"
+    },
+    {
+      "order": 16,
+      "id": "excluded",
+      "lane": "サイト担当",
+      "numerator": 8,
+      "denominator": 29,
+      "owner_gate": true,
+      "evidence_pr": [
+        1073,
+        1100
+      ],
+      "next_action": "非収録の残り21件を公開前のデータに反映し、英日HTMLとREADMEの4面を照合する。別区分5件は維持する。"
+    },
+    {
+      "order": 17,
+      "id": "sign",
+      "lane": "署名担当",
+      "numerator": null,
+      "denominator": 1,
+      "owner_gate": true,
+      "evidence_pr": [
+        1088
+      ],
+      "next_action": "正式結果と閉包を確認し、署名の個別許可後に対象を署名し検証する。"
+    },
+    {
+      "order": 18,
+      "id": "swap",
+      "lane": "移行担当",
+      "numerator": null,
+      "denominator": 2,
+      "owner_gate": true,
+      "evidence_pr": [
+        1090,
+        1088
+      ],
+      "next_action": "操作直前に各許可を再確認し、旧版を-devに改名して非公開化し、新版を正式名に改名して公開する。異常時は旧名と公開状態を復旧する。"
+    },
+    {
+      "order": 19,
+      "id": "publish",
+      "lane": "配布担当",
+      "numerator": null,
+      "denominator": 1,
+      "owner_gate": true,
+      "evidence_pr": [
+        1088
+      ],
+      "next_action": "公開許可と署名検証を確認し、リリースを公開して未ログインで配布物とfeedを確認する。"
+    },
+    {
+      "order": 20,
+      "id": "links",
+      "lane": "サイト担当",
+      "numerator": null,
+      "denominator": 1,
+      "owner_gate": true,
+      "evidence_pr": [
+        1088,
+        1100
+      ],
+      "next_action": "別許可後にリンクを切り替え、公開先と非収録29件を再確認する。"
+    },
+    {
+      "order": 21,
+      "id": "seo",
+      "lane": "SEO担当",
+      "numerator": 0,
+      "denominator": 6,
+      "owner_gate": true,
+      "evidence_pr": [
+        1093,
+        1098
+      ],
+      "next_action": "公開版のURL・ハッシュ・新IDで入力を確定し、GA4方針と各提出条件を確認して許可先だけ提出し受領結果を残す。"
+    },
+    {
+      "order": 22,
+      "id": "approve",
+      "lane": "オーナー",
+      "numerator": 0,
+      "denominator": 79,
+      "owner_gate": true,
+      "evidence_pr": [
+        1097,
+        1088
+      ],
+      "next_action": "SEO完了とPGPORT確認後、台帳と一致した宛先・本文・順番を1件ずつ承認する。"
+    },
+    {
+      "order": 23,
+      "id": "send",
+      "lane": "連絡担当",
+      "numerator": 0,
+      "denominator": 79,
+      "owner_gate": true,
+      "evidence_pr": [
+        1097
+      ],
+      "next_action": "承認済みの宛先だけ順に送信し、送信記録をID別に残す。延期・監視・保留は送らない。"
+    },
+    {
+      "order": 24,
+      "id": "orafce",
+      "lane": "保守担当",
+      "numerator": null,
+      "denominator": 5,
+      "owner_gate": true,
+      "evidence_pr": [
+        1064,
+        1088
+      ],
+      "next_action": "凍結解除後の別件。更新許可時だけ4.17.4のBison関連ライセンス2件を反映し、5枠とNOTICEを再検証する。"
+    }
+  ]
+}
