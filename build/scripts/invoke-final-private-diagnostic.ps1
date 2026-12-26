@@ -92,7 +92,10 @@ $owned=(Resolve-Path -LiteralPath $i.ownedWorkRoot).Path
 $pgRoot=(Resolve-Path -LiteralPath $i.sdkRoot).Path
 $out=(Resolve-Path -LiteralPath $OutputDir).Path
 Need ($pgRoot.StartsWith($owned+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -and $out.StartsWith($owned+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -and @(Get-ChildItem -LiteralPath $out -Force).Count -eq 0) 'OWNED_ONE_RUN_OUTPUT_REQUIRED'
-$recipe=Join-Path $buildRoot "extensions/$ext/extension.json"
+# Only the fixed PG15 pgsentinel slot uses the separately selected old v1 recipe.
+# Other pgsentinel majors and every other extension remain on their current path.
+$relative=if ($SlotKey -ceq 'pgsentinel|15' -and $Mode -ceq 'BUILD_COMPARE') { 'build/variants/pgsentinel-pg15' } else { "build/extensions/$ext" }
+$recipe=Join-Path $root "$relative/extension.json"
 $extension=Split-Path -Parent $recipe
 $manifest=Get-Content -LiteralPath $recipe -Raw | ConvertFrom-Json -AsHashtable
 Need ($manifest.name -ceq $ext -and $manifest.license.verifyAgainstUpstream -ne $false) 'EXACT_LICENSE_REQUIRED'
@@ -126,7 +129,6 @@ Need ($manifest.build.ContainsKey('toolchain') -eq $false -or $manifest.build.to
 $driverPhase='LICENSE_BYTES'
 . (Join-Path $PSScriptRoot 'windows-package.ps1')
 $tokens=Get-PackageTokens $ext $manifest.upstream.repository $row $upstream
-$relative="build/extensions/$ext"
 foreach($entry in $row.licenseFiles) { $entry.repositoryPath="$relative/$($entry.repositoryPath)" }
 $licenses=Invoke-PackageLicenseVerification $row $root $upstream $job
 foreach($entry in $licenses.verified.licenses) { $entry.repositoryPath=$entry.repositoryPath.Substring($relative.Length+1) }
