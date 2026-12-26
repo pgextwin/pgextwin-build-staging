@@ -4,7 +4,7 @@
 
 This is a five-slot static input batch, not a live approval or a formal NOTICE result. Exact staging base #930 `98b2e6a9a3823ce136765a99dd03ec967a0fff8e`; the separate private candidate must be semantically applied and freshly verified by Muse. Never use the staging commit as the actual private `expected_commit` or overwrite later native PACKAGE-INFO / sidecar / candidate changes. If the private candidate hashes differ, hold and recompute the effective recipe using the verified actual tree. This package does not assert that the #930 staging tree is the current private HEAD.
 
-Five 5/5 planned source references and corresponding #930 recalculated effective recipes are stored in `notice-h3-pg15-19-dispatch-input.json`. New bound-ready increment **+5**, ready total **40/83 → 45/83** at creation (preceding #941/#943/#946/#949/#950/#951/#952/#953); no formal closure credit. #837 records five historical successful private h3 pairs, not a #930 new Run. #815 delta matches are not the same as complete production slice equality; its full-slice MISMATCH stays explicit.
+Five 5/5 planned source references and corresponding #930 recalculated effective recipes are stored in `notice-h3-pg15-19-dispatch-input.json`. New bound-ready increment **+5**, ready total **45/83 → 50/83** after concurrent non-overlapping #954 orafce (preceding #941/#943/#946/#949/#950/#951/#952/#953/#954); no formal closure credit. #837 records five historical successful private h3 pairs, not a #930 new Run. #815 delta matches are not the same as complete production slice equality; its full-slice MISMATCH stays explicit.
 
 | Slot | Exact scope | #930 effective recipe SHA-256 | Planned source reference SHA-256 |
 |---|---|---|---|
