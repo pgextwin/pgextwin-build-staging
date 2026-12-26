@@ -322,6 +322,35 @@ def recipe_row(row,m):
          "ACTUAL_CANDIDATE_RECIPE_IDENTITY")
     return x
 
+def project_build_compare_stage(result,m,row):
+    """Project already-validated frame pointers onto BUILD_COMPARE stage
+    readback so unchanged #622 review can join the sole readback artifact."""
+    s=result["stage"];wf=m["workflow"];host=m["host"]
+    s.update({
+        "candidateSourceHead":m["candidate_source_head"],
+        "extensionUpstreamCommit":m["extension_upstream_commit"],
+        "sourceReceiptSha256":m["actual_source_archive_or_checkout_receipt_sha256"],
+        "toolchainReceiptSha256":m["actual_toolchain_receipt_sha256"],
+        "noticeInputRosterSha256":m["actual_notice_input_roster_sha256"],
+        "sdkIntakeReceiptSha256":m["sdk"]["actual_intake_receipt_sha256"],
+        "reviewedWorkflowRawSha256":wf["reviewed_workflow_raw_sha256"],
+        "transportReceiptSha256":host["private_transport_receipt_sha256"],
+        "isolationPreflightSha256":host["approved_isolation_preflight_sha256"],
+        "winflexHostIntakeReceiptSha256":host.get("winflex_host_intake_receipt_sha256"),
+        "providerInputs":{
+            x["provider_slot_key"]:{
+                "innerSha256":x["actual_final_inner_sha256"],
+                "installRosterSha256":x["actual_final_install_roster_sha256"],
+                "producerReadbackSha256":x["producer_readback_sha256"],
+                "trueProducerApprovalRehash":x["true_producer_approval_rehash"],
+            }
+            for x in m.get("provider_inputs",[])
+        },
+    })
+    if row["extension"]=="http" and isinstance(m.get("curl_source"),dict):
+        s["curlSourceReceiptSha256"]=m["curl_source"].get("receipt_sha256")
+    return s
+
 def verify_driver_output(c,row,mode,m,fh,ah,driver_out,internal_analyze=False,internal_timeseries=False):
     # One bounded actual diagnostic receipt and one unsigned inner package only.
     need({p.name for p in driver_out.iterdir()}=={"readback.json","unsigned-inner.zip"},"EXACT_DIAGNOSTIC_OUTPUT_ROSTER")
@@ -521,6 +550,7 @@ def main():
             need(type(observed["guardObservedEpoch"]) is int and observed["guardObservedEpoch"]==guard_epoch and
                  observed["sdkPreflight"]==args.sdk_preflight==q["input_values"]["sdk_preflight"] and
                  observed["issuedEpoch"]==parse(local_read(ar))["recorded_epoch"],"ACTUAL_BUILD_PREFLIGHT_READBACK_BINDING")
+        if mode=="BUILD_COMPARE":project_build_compare_stage(result,m,row)
         if fixed_same_run:
             # Actual adapter facts are captured before its owned workspace is deleted.
             if row["slot_key"] in q1.FIXED_SLOTS:
@@ -534,19 +564,23 @@ def main():
                     result["generationBuildComparison"]=generated
                     result["actualRoaringBuildObservation"]=roaring.roaring_build_observation(ROOT,row["slot_key"],upstream,actual_source,raw,q1.git)
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                    result["stage"]["installedMemberCount"]=generated["candidate_install_member_count"]
                 elif row["slot_key"] in q1.BIGM_SLOTS:
                     generated,obs=q1.bridge_helper().compare_bigm(ROOT,row["slot_key"],raw,actual_source)
                     result["generationBuildComparison"]=generated
                     result["actualBigmBuildObservation"]=obs
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                    result["stage"]["installedMemberCount"]=generated["candidate_install_member_count"]
                 elif row["slot_key"] in q1.HINT_SLOTS:
                     generated=q1.bridge_helper().compare_hint(ROOT,row["slot_key"],raw,actual_source,result["actualHintBuildObservation"])
                     result["generationBuildComparison"]=generated
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                    result["stage"]["installedMemberCount"]=generated["candidate_install_member_count"]
                 elif row["slot_key"] in q1.HTTP_SLOTS:
                     generated=q1.bridge_helper().compare_http(ROOT,row["slot_key"],raw,result["actualHttpBuildObservation"])
                     result["generationBuildComparison"]=generated
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                    result["stage"]["installedMemberCount"]=generated["candidate_install_member_count"]
                 elif row["slot_key"] in q1.PLPGSQL_CHECK_SLOTS:
                     result["actualPlpgsqlCheckDiagnosticMetadataComparison"]=q1.plpgsql_helper().compare_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     result["actualPlpgsqlCheckToolWheels"]=q1.plpgsql_helper().remove_wheels(wheel_inputs)
@@ -558,6 +592,7 @@ def main():
                     generated,comp=q1.bridge_helper().compare_partman(ROOT,row["slot_key"],raw)
                     result["generationBuildComparison"]=generated
                     result["stage"]["installedMemberRosterSha256"]=generated["candidate_install_roster_sha256"]
+                    result["stage"]["installedMemberCount"]=generated["candidate_install_member_count"]
                     if comp is not None:result["providerBuildComparison"]=comp
                 else:
                     if record_build:
@@ -567,6 +602,7 @@ def main():
                     else:comp=q1.bridge_helper().compare_cron(ROOT,raw,row["slot_key"])
                     result["providerBuildComparison"]=comp
                     result["stage"]["installedMemberRosterSha256"]=comp["actualInstallRosterSha256"]
+                    result["stage"]["installedMemberCount"]=comp["actualInstallMemberCount"]
                 result["stage"]["preflight"]["issuedEpoch"]=parse(local_read(ar))["recorded_epoch"]
                 result["stage"]["sdkEntryCount"]=stage["actualStaticReceipt"]["actual"]["entryCount"]
             result["sameRunInputs"]={"privateEventInputReceipt":actual_transport,
