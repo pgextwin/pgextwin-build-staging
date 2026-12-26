@@ -1,0 +1,30 @@
+{
+  "snapshot": {"frozen":"095ebfc6","formal":0,"owner":0,"clean":0,"external":0,"upstream":0,"extensions":63,"combinations":296,"excluded":29,"postgres":[15,16,17,18,19],"cli":"1.0","commands":["list","download","verify","install"]},
+  "bindings": {
+    "BUILD_ID":"新 build の数値ID",
+    "BUILD_URL":"新 build の html_url",
+    "CATALOG_ID":"新 catalog の数値ID",
+    "CATALOG_URL":"新 catalog の html_url",
+    "SITE":"新 catalog の本番 HTTPS URL（末尾 /）",
+    "VERSION":"公開 CLI の cli-v に続く 1.0 系の数字とドット",
+    "EXE":"公開 pgextwin.exe の browser_download_url",
+    "SHA256":"同一ファイルの SHA256（小文字64桁）",
+    "LICENSE":"CLI 単体の確認済み SPDX 識別子",
+    "GA_ID":"承認済み本番ウェブストリームの公開測定ID（G- から全体）"
+  },
+  "identity":{"pgextwin/build":["{{BUILD_ID}}","{{BUILD_URL}}"],"pgextwin/catalog":["{{CATALOG_ID}}","{{CATALOG_URL}}"]},
+  "channels":{
+    "search":{"owner":true,"type":"URL-prefix","property":"{{SITE}}","verification":"HTML file","sitemap":"{{SITE}}sitemap.xml"},
+    "bing":{"owner":true,"import":"Google Search Console","property":"{{SITE}}","sitemap":"{{SITE}}sitemap.xml"},
+    "winget":{"owner":true,"target":"microsoft/winget-pkgs","directory":"manifests/p/pgextwin/pgextwin/{{VERSION}}/",
+      "files":{
+        "pgextwin.pgextwin.yaml":{"PackageIdentifier":"pgextwin.pgextwin","PackageVersion":"{{VERSION}}","DefaultLocale":"en-US","ManifestType":"version","ManifestVersion":"1.6.0"},
+        "pgextwin.pgextwin.installer.yaml":{"PackageIdentifier":"pgextwin.pgextwin","PackageVersion":"{{VERSION}}","InstallerType":"portable","Commands":["pgextwin"],"Installers":[{"Architecture":"x64","InstallerUrl":"{{EXE}}","InstallerSha256":"{{SHA256}}"}],"ManifestType":"installer","ManifestVersion":"1.6.0"},
+        "pgextwin.pgextwin.locale.en-US.yaml":{"PackageIdentifier":"pgextwin.pgextwin","PackageVersion":"{{VERSION}}","PackageLocale":"en-US","Publisher":"pgextwin","PublisherUrl":"{{CATALOG_URL}}","PackageName":"pgextwin","PackageUrl":"{{SITE}}","License":"{{LICENSE}}","ShortDescription":"List, download, verify and install PostgreSQL 15-19 extensions on Windows x64.","ManifestType":"defaultLocale","ManifestVersion":"1.6.0"}
+      }},
+    "scoop":{"owner":true,"target":"ScoopInstaller/Main","path":"bucket/pgextwin.json","title":"pgextwin: Add version {{VERSION}}",
+      "manifest":{"version":"{{VERSION}}","description":"List, download, verify and install PostgreSQL 15-19 extensions on Windows x64.","homepage":"{{SITE}}","license":"{{LICENSE}}","architecture":{"64bit":{"url":"{{EXE}}","hash":"{{SHA256}}"}},"bin":"pgextwin.exe","checkver":{"url":"{{CATALOG_URL}}/releases","regex":"releases/tag/cli-v([0-9]+(?:\\.[0-9]+)+)\""},"autoupdate":{"architecture":{"64bit":{"url":"{{CATALOG_URL}}/releases/download/cli-v$version/pgextwin.exe"}},"hash":{"url":"$baseurl/SHA256SUMS.txt"}}}},
+    "awesome":{"owner":true,"target":"dhamaniasad/awesome-postgres","section":"README.md / ### CLI","title":"Add pgextwin to CLI","entry":"* [pgextwin]({{CATALOG_URL}}) - unofficial Windows x64 CLI to list, download, verify and install PostgreSQL 15–19 extensions.","body":"[pgextwin]({{CATALOG_URL}}) provides CLI 1.0 for 63 extensions across 296 extension/version combinations on Windows x64. The catalog lists 29 non-included items separately."},
+    "analytics":{"owner":true,"provider":"GA4","property":"pgextwin","stream":"catalog production","url":"{{SITE}}","measurementId":"{{GA_ID}}","event":"page_view"}
+  }
+}
