@@ -1,0 +1,333 @@
+{
+  "schema": "pgextwin.seo-external-6-execution-direct-input-delta.v1",
+  "purpose": "Post-publication Muse-executable direct-input delta pack for all 6 SEO external channels (Search Console, Bing Webmaster Tools, WinGet, Scoop, awesome-postgres, Analytics), complementing #830 and #1093 with complete submission copy, verification commands, hold/rollback conditions, and receipt ledger templates.",
+  "numeratorImpact": {
+    "metric": "SEO external 6-channel post-publication execution direct-input pack coverage",
+    "before": "0/6",
+    "after": "6/6",
+    "delta": 6,
+    "externalSubmissionPerformedCount": 0,
+    "accountOperationsPerformedCount": 0
+  },
+  "overlapAndDeltaNotice": {
+    "pr830Head": "f86645877034076416fcd1bea92ea4284100600a",
+    "pr1093Head": "f01e0a9bb603aee3a433fff3849df1dbf6087558",
+    "frozenCandidateHead": "095ebfc6f48b97d6163b190e1e4e95f8feb2608f",
+    "alignedCatalogPrs": [
+      1087,
+      1090,
+      1093,
+      1100
+    ],
+    "deltaScope": "Reuses #1093's exact 10 placeholder bindings (BUILD_ID..GA_ID) and manifest structures without duplicating #830's generator scripts or #1093's inputs.json/test_inputs.py; adds the missing per-channel PR submission copy, concrete CLI/HTTP/DevTools verification commands, hold/rollback gates, and structured private receipt ledger templates for all 6 channels."
+  },
+  "requiredBindings": [
+    "BUILD_ID",
+    "BUILD_URL",
+    "CATALOG_ID",
+    "CATALOG_URL",
+    "SITE",
+    "VERSION",
+    "EXE",
+    "SHA256",
+    "LICENSE",
+    "GA_ID"
+  ],
+  "channels": [
+    {
+      "channelIndex": 1,
+      "channelId": "google_search_console",
+      "displayName": "Google Search Console",
+      "executionOrder": 1,
+      "targetUrlOrRepo": "https://search.google.com/search-console",
+      "propertyTarget": "{{SITE}}",
+      "sitemapTarget": "{{SITE}}sitemap.xml",
+      "requiredBindings": [
+        "CATALOG_ID",
+        "CATALOG_URL",
+        "SITE"
+      ],
+      "requiredMetadata": {
+        "propertyType": "URL-prefix",
+        "verificationMethod": "HTML file (copied verbatim to site public root)",
+        "canonicalScope": "{{SITE}}",
+        "expectedCatalogSnapshot": {
+          "extensions": 63,
+          "combinations": 296,
+          "nonIncludedCanonical": 29,
+          "postgresMajors": [
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        }
+      },
+      "submissionCopy": {
+        "actionSummaryJa": "URLプレフィックスプロパティ {{SITE}} を登録し、HTML確認ファイル配置後に所有権確認、続いて {{SITE}}sitemap.xml を送信する。",
+        "actionSummaryEn": "Register URL-prefix property {{SITE}}, verify ownership via verbatim HTML verification file at site root, then submit {{SITE}}sitemap.xml."
+      },
+      "preExecutionGates": [
+        "Owner approval confirmed (HOLD-OWN-01 / formal publication gate cleared)",
+        "Clean catalog repo numeric ID ({{CATALOG_ID}}) matches #1090 migration record",
+        "Anonymous HTTP GET returns 200 without unexpected redirect on {{SITE}}, {{SITE}}en/, {{SITE}}ja/, and {{SITE}}sitemap.xml"
+      ],
+      "verificationSteps": [
+        "curl -fsSLI {{SITE}} -> HTTP 200 and canonical link matches {{SITE}}",
+        "curl -fsSLI {{SITE}}<google-verification-file>.html -> HTTP 200 without redirect and exact byte match",
+        "curl -fsSL {{SITE}}sitemap.xml -> valid XML with all <loc> entries under {{SITE}}",
+        "Confirm Search Console sitemap status == Success with discovered URLs >= 1 and URL Inspection live test passes on representative EN/JA pages"
+      ],
+      "holdOrRollbackCondition": "Halt immediately if verification file redirects, returns non-200, or sitemap <loc> leaks legacy/staging URLs; keep verification file in place once verified.",
+      "receiptLedgerTemplate": {
+        "channelId": "google_search_console",
+        "executedAtJst": null,
+        "ownerApproved": false,
+        "submitted": false,
+        "verifiedPropertyUrl": null,
+        "sitemapStatus": null,
+        "discoveredUrlsCount": null
+      }
+    },
+    {
+      "channelIndex": 2,
+      "channelId": "bing_webmaster_tools",
+      "displayName": "Bing Webmaster Tools",
+      "executionOrder": 2,
+      "targetUrlOrRepo": "https://www.bing.com/webmasters",
+      "propertyTarget": "{{SITE}}",
+      "sitemapTarget": "{{SITE}}sitemap.xml",
+      "requiredBindings": [
+        "SITE"
+      ],
+      "requiredMetadata": {
+        "verificationMethod": "Import from verified Google Search Console property",
+        "selectedPropertyOnly": "{{SITE}}",
+        "sitemapUrl": "{{SITE}}sitemap.xml"
+      },
+      "submissionCopy": {
+        "actionSummaryJa": "Search Console 所有確認完了後に Bing Webmaster Tools から Search Console インポートを実行し、{{SITE}} のみを選択して {{SITE}}sitemap.xml の登録を確認（未登録時のみ送信）する。",
+        "actionSummaryEn": "After Google Search Console verification, import only {{SITE}} into Bing Webmaster Tools and submit {{SITE}}sitemap.xml if not already auto-imported."
+      },
+      "preExecutionGates": [
+        "Channel 1 (Google Search Console) ownership verification completed for {{SITE}}",
+        "Confirm import scope selects ONLY {{SITE}} (no legacy or staging properties)"
+      ],
+      "verificationSteps": [
+        "Confirm site appears verified with exact path prefix {{SITE}} in Bing Webmaster Tools",
+        "Confirm {{SITE}}sitemap.xml shows Success status",
+        "Run Bing URL Inspection on {{SITE}} and verify live fetch succeeds without crawl blocks"
+      ],
+      "holdOrRollbackCondition": "Halt if Search Console import pulls a legacy/staging URL; remove unintended property immediately before sitemap submission.",
+      "receiptLedgerTemplate": {
+        "channelId": "bing_webmaster_tools",
+        "executedAtJst": null,
+        "ownerApproved": false,
+        "submitted": false,
+        "importedPropertyUrl": null,
+        "sitemapStatus": null,
+        "urlInspectionPassed": null
+      }
+    },
+    {
+      "channelIndex": 3,
+      "channelId": "winget_pkgs",
+      "displayName": "WinGet (microsoft/winget-pkgs)",
+      "executionOrder": 3,
+      "targetUrlOrRepo": "https://github.com/microsoft/winget-pkgs",
+      "manifestDirectory": "manifests/p/pgextwin/pgextwin/{{VERSION}}/",
+      "requiredBindings": [
+        "CATALOG_URL",
+        "SITE",
+        "VERSION",
+        "EXE",
+        "SHA256",
+        "LICENSE"
+      ],
+      "requiredMetadata": {
+        "packageIdentifier": "pgextwin.pgextwin",
+        "packageVersion": "{{VERSION}}",
+        "manifestVersion": "1.6.0",
+        "installerType": "portable",
+        "architecture": "x64",
+        "command": "pgextwin",
+        "files": [
+          "manifests/p/pgextwin/pgextwin/{{VERSION}}/pgextwin.pgextwin.yaml",
+          "manifests/p/pgextwin/pgextwin/{{VERSION}}/pgextwin.pgextwin.installer.yaml",
+          "manifests/p/pgextwin/pgextwin/{{VERSION}}/pgextwin.pgextwin.locale.en-US.yaml"
+        ],
+        "schemaReferencePr": 1093
+      },
+      "submissionCopy": {
+        "prTitle": "New package: pgextwin.pgextwin version {{VERSION}}",
+        "prBodyEn": "Adds portable Windows x64 CLI `pgextwin.pgextwin` version `{{VERSION}}` (ManifestVersion `1.6.0`).\n\n- **Homepage**: {{SITE}}\n- **Repository / Release**: {{CATALOG_URL}}\n- **Installer URL**: {{EXE}}\n- **Installer SHA256**: `{{SHA256}}`\n- **License**: `{{LICENSE}}`\n\nValidated locally on Windows x64 with `winget validate --manifest` and `winget install --manifest`."
+      },
+      "preExecutionGates": [
+        "Official CLI 1.0 release published at {{EXE}} with verified SHA256SUMS.txt match == {{SHA256}}",
+        "Confirm no existing conflicting pgextwin.pgextwin package or open PR in microsoft/winget-pkgs",
+        "Render 3 YAML files locally via #1093 test_inputs.py against private bindings JSON"
+      ],
+      "verificationSteps": [
+        "Get-FileHash .\\pgextwin.exe -Algorithm SHA256 matches {{SHA256}} (lowercase 64-hex)",
+        "winget validate --manifest manifests\\p\\pgextwin\\pgextwin\\{{VERSION}}\\",
+        "winget install --manifest manifests\\p\\pgextwin\\pgextwin\\{{VERSION}}\\ (isolated Windows x64)",
+        "pgextwin --help (verify list/download/verify/install subcommands) && winget uninstall --id pgextwin.pgextwin -e",
+        "Post-merge: winget show --id pgextwin.pgextwin -e shows exact version {{VERSION}}"
+      ],
+      "holdOrRollbackCondition": "Do not open PR if winget validate fails, local install/uninstall fails, or EXE URL redirects to a non-matching binary; close PR if hash mismatch is discovered before merge.",
+      "receiptLedgerTemplate": {
+        "channelId": "winget_pkgs",
+        "executedAtJst": null,
+        "ownerApproved": false,
+        "submitted": false,
+        "prUrl": null,
+        "wingetValidatePassed": null,
+        "postMergeWingetShowVersion": null
+      }
+    },
+    {
+      "channelIndex": 4,
+      "channelId": "scoop_main_or_self_bucket",
+      "displayName": "Scoop (ScoopInstaller/Main; fallback self-hosted bucket)",
+      "executionOrder": 4,
+      "targetUrlOrRepo": "https://github.com/ScoopInstaller/Main",
+      "manifestPath": "bucket/pgextwin.json",
+      "requiredBindings": [
+        "CATALOG_URL",
+        "SITE",
+        "VERSION",
+        "EXE",
+        "SHA256",
+        "LICENSE"
+      ],
+      "requiredMetadata": {
+        "primaryTarget": "ScoopInstaller/Main",
+        "eligibilityCriteriaUrl": "https://github.com/ScoopInstaller/Main#main-criteria",
+        "eligibilityThresholdNote": "Requires notable popularity (~500 GitHub stars or ~150 forks); if unmet on clean repo, hold Main PR and optionally publish in owner-approved self-hosted Scoop bucket only after formal release.",
+        "manifestReferencePr": 1093
+      },
+      "submissionCopy": {
+        "prTitle": "pgextwin: Add version {{VERSION}}",
+        "prBodyEn": "Adds `pgextwin` version `{{VERSION}}` (Windows x64 portable CLI for PostgreSQL 15–19 extensions).\n\n- **Homepage**: {{SITE}}\n- **Repository**: {{CATALOG_URL}}\n- **Download URL**: {{EXE}}\n- **SHA256**: `{{SHA256}}`\n- **License**: `{{LICENSE}}`\n\nVerified locally with `bin/checkver.ps1 pgextwin -Update -Force`, `scoop install .\\bucket\\pgextwin.json`, `pgextwin --help`, and `scoop uninstall pgextwin`."
+      },
+      "preExecutionGates": [
+        "Confirm ScoopInstaller/Main popularity/notability criteria are met on the clean repository (otherwise HOLD Main submission)",
+        "Confirm no duplicate pgextwin manifest exists across official Scoop buckets or open PRs",
+        "Render bucket/pgextwin.json locally via #1093 test_inputs.py against private bindings JSON"
+      ],
+      "verificationSteps": [
+        ".\\bin\\checkver.ps1 pgextwin -Dir .\\bucket -Update -Force reproduces exact {{VERSION}}, {{EXE}}, and {{SHA256}}",
+        "scoop install .\\bucket\\pgextwin.json (isolated Windows x64)",
+        "pgextwin --help && scoop uninstall pgextwin",
+        "Run bucket Pester tests per ScoopInstaller CONTRIBUTING.md",
+        "Post-merge: scoop info pgextwin shows exact version {{VERSION}}"
+      ],
+      "holdOrRollbackCondition": "Hold ScoopInstaller/Main PR if repository does not yet meet Main criteria or if checkver fails to match the published cli-v tag/SHA256SUMS.txt.",
+      "receiptLedgerTemplate": {
+        "channelId": "scoop_main_or_self_bucket",
+        "executedAtJst": null,
+        "ownerApproved": false,
+        "submitted": false,
+        "eligibilityCriteriaMet": null,
+        "prUrl": null,
+        "postMergeScoopInfoVersion": null
+      }
+    },
+    {
+      "channelIndex": 5,
+      "channelId": "awesome_postgres",
+      "displayName": "awesome-postgres (dhamaniasad/awesome-postgres)",
+      "executionOrder": 5,
+      "targetUrlOrRepo": "https://github.com/dhamaniasad/awesome-postgres",
+      "targetFileAndSection": "README.md -> ### CLI (alphabetical between pgcli and pgfence)",
+      "requiredBindings": [
+        "CATALOG_URL"
+      ],
+      "requiredMetadata": {
+        "contributingGuideUrl": "https://github.com/dhamaniasad/awesome-postgres/blob/master/CONTRIBUTING.md",
+        "exactSingleLineEntry": "* [pgextwin]({{CATALOG_URL}}) - unofficial Windows x64 CLI to list, download, verify and install PostgreSQL 15–19 extensions.",
+        "placementAnchor": "Between `pgcli` and `pgfence` under `### CLI` in README.md"
+      },
+      "submissionCopy": {
+        "prTitle": "Add pgextwin to CLI",
+        "prBodyEn": "Adds [pgextwin]({{CATALOG_URL}}) under `### CLI` (alphabetical order between `pgcli` and `pgfence`).\n\n`pgextwin` provides CLI 1.0 (`list`, `download`, `verify`, `install`) for 63 PostgreSQL extensions across 296 Windows x64 combinations (PostgreSQL 15–19), with 29 non-included items documented separately."
+      },
+      "preExecutionGates": [
+        "Confirm repository meets awesome-postgres CONTRIBUTING.md criteria (active maintenance, OSS license, stable public release, real-world adoption)",
+        "Confirm no existing pgextwin entry or open PR exists in dhamaniasad/awesome-postgres",
+        "Confirm anonymous GET to {{CATALOG_URL}} returns HTTP 200"
+      ],
+      "verificationSteps": [
+        "Verify git diff touches ONLY 1 added line in README.md under ### CLI between pgcli and pgfence",
+        "Confirm markdown link syntax and spelling match awesome-postgres lint rules",
+        "Post-merge: verify rendered entry and link on https://github.com/dhamaniasad/awesome-postgres"
+      ],
+      "holdOrRollbackCondition": "Hold PR until formal public release and awesome-postgres notability/stability criteria are clearly satisfied.",
+      "receiptLedgerTemplate": {
+        "channelId": "awesome_postgres",
+        "executedAtJst": null,
+        "ownerApproved": false,
+        "submitted": false,
+        "prUrl": null,
+        "mergedAndVerified": null
+      }
+    },
+    {
+      "channelIndex": 6,
+      "channelId": "analytics_ga4",
+      "displayName": "Analytics (GA4 consent-gated production web stream)",
+      "executionOrder": 6,
+      "targetUrlOrRepo": "https://analytics.google.com/",
+      "propertyTarget": "{{SITE}}",
+      "requiredBindings": [
+        "SITE",
+        "GA_ID"
+      ],
+      "requiredMetadata": {
+        "provider": "Google Analytics 4 (GA4)",
+        "propertyName": "pgextwin",
+        "streamName": "catalog production",
+        "measurementIdPlaceholder": "{{GA_ID}}",
+        "consentRequiredBeforeLoad": true,
+        "stagingZeroTelemetryRequired": true,
+        "piiCollectionProhibited": true,
+        "expectedPrimaryEvent": "page_view"
+      },
+      "submissionCopy": {
+        "actionSummaryJa": "オーナー承認（採用可否・プライバシー通知/同意・データ保持期間）確定後にのみ GA4 プロパティ `pgextwin` / ストリーム `catalog production` を構成し、同意済み本番ページのみ {{GA_ID}} を読み込む。",
+        "actionSummaryEn": "Only after owner approval of analytics adoption, privacy notice/consent UX, and retention period, configure GA4 property `pgextwin` / stream `catalog production` and load {{GA_ID}} exclusively on consented production pages."
+      },
+      "preExecutionGates": [
+        "Owner approval of analytics adoption, consent banner/mechanism, and data retention policy",
+        "Production measurement ID ({{GA_ID}}, matching ^G-[A-Z0-9]+$) issued for approved production stream"
+      ],
+      "verificationSteps": [
+        "Verify staging and non-consented production page loads emit ZERO network requests to googletagmanager.com or google-analytics.com",
+        "Grant consent on {{SITE}} and confirm GA4 Realtime receives exactly 1 `page_view` per navigation (no double-firing)",
+        "Inspect beacon URL/parameters to confirm zero PII is transmitted"
+      ],
+      "holdOrRollbackCondition": "Remove/disable GA4 snippet immediately if any beacon fires without consent, fires on staging, or double-fires page_view.",
+      "receiptLedgerTemplate": {
+        "channelId": "analytics_ga4",
+        "executedAtJst": null,
+        "ownerApproved": false,
+        "submitted": false,
+        "consentZeroTelemetryVerified": null,
+        "singlePageViewVerified": null
+      }
+    }
+  ],
+  "governance": {
+    "draftPrOnly": true,
+    "externalSubmissionPerformed": false,
+    "formalCatalogInclusion": false,
+    "publication": false,
+    "signing": false,
+    "merging": false,
+    "workflowDispatched": false,
+    "upstreamContactSent": false,
+    "restartedStoppedPr930NoticeBatch": false,
+    "secretsOrLiveIdsIncluded": false
+  }
+}
