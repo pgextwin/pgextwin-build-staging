@@ -1,0 +1,171 @@
+{
+  "candidateBranch": "candidate/final-296-v1",
+  "candidateHead": "3525b403ee04f0a4150b42670fbd0a0f23b75715",
+  "candidateRepository": "pgextwin/private-prep",
+  "counts": {
+    "formalBindingCount": 0,
+    "formalPlpgsqlCheckCount": 0,
+    "notReadySlots": 0,
+    "overlapWithOpenPrs": 0,
+    "readySlots": 5,
+    "targetSlots": 5
+  },
+  "dispatchSequencePerSlot": [
+    "1. python3 scripts/final-private-prep/plpgsql-check-inputs.py source-reference --slot <SLOT> --out <WORK>/source-ref.json",
+    "2. python3 scripts/final-private-prep/prepare-seq1-dispatch.py frame --expected-commit 3525b403ee04f0a4150b42670fbd0a0f23b75715 --slot <SLOT> --live-preflight <LIVE_PREFLIGHT> --source-reference <WORK>/source-ref.json --sdk-receipt <SDK_RECEIPT> --isolation-receipt <ISOLATION_RECEIPT> --out <WORK>/frame-dir",
+    "3. python3 scripts/final-private-prep/prepare-seq1-dispatch.py pack --expected-commit 3525b403ee04f0a4150b42670fbd0a0f23b75715 --slot <SLOT> --inputs <WORK>/frame-dir --approval <GENUINE_PER_SLOT_APPROVAL_JSON> --output <WORK>/dispatch-input.json",
+    "4. gh workflow run single-slot-final.yml -R pgextwin/private-prep --ref candidate/final-296-v1 --raw-field expected_commit=3525b403ee04f0a4150b42670fbd0a0f23b75715 --raw-field slot=<SLOT> --raw-field mode=build_compare --raw-field allow_pinned_get=true --raw-field sdk_preflight=<CAPSULE> --raw-field private_input_envelope=<ENVELOPE>"
+  ],
+  "downstreamRuntimeNote": "metadata/final-private-prep/plpgsql-http-runtime-fixed-inputs.json currently pins the 07f7a080 BUILD_COMPARE producer artifacts (51870398348..51871845553) already attested by runtime_witness Runs 51888311992..51889810512 on 2f31be10. If new 3525b403 BUILD_COMPARE runs produce updated PACKAGE-INFO.json / DLL digests, dot updates plpgsql-http-runtime-fixed-inputs.json before any follow-on runtime_witness rollover.",
+  "governance": {
+    "existingPrsUntouched": true,
+    "noDispatchExecuted": true,
+    "noFabricatedApprovalsOrEnvelopes": true,
+    "noFormalInclusion": true,
+    "noMarkReady": true,
+    "noMerge": true,
+    "noPublication": true,
+    "noSigning": true
+  },
+  "helperFiles": {
+    "adapterPs1": {
+      "bytes": 28039,
+      "sha256": "2174bf2280c6c88b0f956e7fc1f3b6f0d68cf16546e64c8b4a8f7df440d3888f"
+    },
+    "extensionJson": {
+      "bytes": 2452,
+      "sha256": "7fd30de7c192e622c4d68ee939c1a89c1f06a0ff0c69d07d6d8d8068e23da877"
+    },
+    "license": {
+      "bytes": 1333,
+      "sha256": "4a809aded5299bdab8903901a1a06bf1cafc6fec8bb4cd803b0389fc8333fe1f"
+    },
+    "metadataReader": {
+      "bytes": 12777,
+      "sha256": "fbba02af516d27955f0a556efd4e62aa829bf8f33eb2bfdde6ba6549f8204c1e"
+    },
+    "plpgsqlCheckInputsPy": {
+      "gitBlob": "5205559e06569bdc03d98f75577ca82edc990109",
+      "sha256": "026a59471b75d2120bdb894b351c55c707c3e49a0893931ee9645210aeb3769b"
+    },
+    "prepareSeq1DispatchPy": {
+      "gitBlob": "a1c5819bed8139a9f05e5a3a73f739ae7556b902",
+      "sha256": "23abf8500e45cb7390628cdddee4100470ee8073bd3ef1e69d5ff4d99c2f5604"
+    },
+    "reviewReceipt": {
+      "bytes": 21173,
+      "sha256": "2ceeae73a22a17051a79448658df2ce5c132ebbb25226897a04733b53c977751"
+    }
+  },
+  "nonOverlapVerification": [
+    {
+      "branch": "rehearsal/plpgsql-check-final-5-dispatch-inputs-v1",
+      "head": "a43b9254a1",
+      "pr": 723,
+      "reason": "Pre-wiring HOLD (0/5) on stale candidate HEAD c7d9c8d8"
+    },
+    {
+      "branch": "rehearsal/plpgsql-check-final-5-dispatch-inputs-v2",
+      "head": "b3e1f1458c",
+      "pr": 802,
+      "reason": "Pre-wiring HOLD (0/5, NO_GO_HOLD) on stale candidate HEAD e279daef"
+    },
+    {
+      "branch": "rehearsal/final-296-plpgsql-check-five-build-compare-v1",
+      "head": "7877238576",
+      "pr": 812,
+      "reason": "Diagnostic build_compare wiring PR (already applied to private-prep), not a live-HEAD dispatch input pack"
+    },
+    {
+      "branch": "rehearsal/plpgsql-check-final-5-real-build-evidence-v1",
+      "head": "3d2bf991ca",
+      "pr": 818,
+      "reason": "Post-run evidence pack for pre-#829 07f7a080 BUILD_COMPARE runs lacking standard PACKAGE-INFO.json package/upstream fields"
+    },
+    {
+      "branch": "rehearsal/hold-live-01-14-bounded-runtime-witness-inputs-v1",
+      "head": "4f251aab6c",
+      "pr": 825,
+      "reason": "HOLD-LIVE-01 runtime_witness input pack on stale HEAD 4dae85aa"
+    },
+    {
+      "branch": "rehearsal/hold-live-01-plpgsql-http-9-runtime-witness-driver-v1",
+      "head": "f591f66368",
+      "pr": 826,
+      "reason": "runtime_witness driver/wiring PR (already applied to private-prep)"
+    },
+    {
+      "branch": "rehearsal/runtime14-original-bundle-input-v1",
+      "head": "3582b5f74d",
+      "pr": 838,
+      "reason": "runtime_witness execution roster on 2f31be10 (Runs 51888311992..51889810512)"
+    }
+  ],
+  "numeratorDelta": {
+    "after": "5/5",
+    "before": "0/5",
+    "formalBindingMaintained": "0/296",
+    "formalPlpgsqlCheckMaintained": "0/5",
+    "increment": "+5"
+  },
+  "schema": "pgextwin.plpgsql-check-final-5-dispatch-ready-summary/v3",
+  "slots": [
+    {
+      "effectiveRecipeSha256": "4b02f6935dfb093d09fce68c31aa0add04cfb7f153d350eed0f22733e738dff1",
+      "pgVersion": "15.20",
+      "plannedScope": "build-final-plpgsql-check-pg15-20-private-compare-v1",
+      "priorBuildRun07f7a080": 51870398348,
+      "priorRuntimeRun2f31be10": 51888311992,
+      "sdkSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
+      "slot": "plpgsql_check|15",
+      "verdict": "READY"
+    },
+    {
+      "effectiveRecipeSha256": "1efe272a40dcc4a7ff516d1df99241638d544fa30de0fee525c0de68e7853b49",
+      "pgVersion": "16.16",
+      "plannedScope": "build-final-plpgsql-check-pg16-16-private-compare-v1",
+      "priorBuildRun07f7a080": 51871139497,
+      "priorRuntimeRun2f31be10": 51888613986,
+      "sdkSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96",
+      "slot": "plpgsql_check|16",
+      "verdict": "READY"
+    },
+    {
+      "effectiveRecipeSha256": "42c1f082a1394868ce24fb88994867600977732e98a30ebc93b1b64d200d889d",
+      "pgVersion": "17.12",
+      "plannedScope": "build-final-plpgsql-check-pg17-12-private-compare-v1",
+      "priorBuildRun07f7a080": 51871400251,
+      "priorRuntimeRun2f31be10": 51889022194,
+      "sdkSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+      "slot": "plpgsql_check|17",
+      "verdict": "READY"
+    },
+    {
+      "effectiveRecipeSha256": "6de8af48d294575fe15e1d006b2f93884073a2b194b0420ad9b3e2f0b77dba82",
+      "pgVersion": "18.7",
+      "plannedScope": "build-final-plpgsql-check-pg18-7-private-compare-v1",
+      "priorBuildRun07f7a080": 51871626430,
+      "priorRuntimeRun2f31be10": 51889418168,
+      "sdkSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+      "slot": "plpgsql_check|18",
+      "verdict": "READY"
+    },
+    {
+      "effectiveRecipeSha256": "105b34491a86ca8dc14a542fa9e2d1043c227da8e39507cb566204b48872d0e7",
+      "pgVersion": "19.0",
+      "plannedScope": "build-final-plpgsql-check-pg19-0-private-compare-v1",
+      "priorBuildRun07f7a080": 51871845553,
+      "priorRuntimeRun2f31be10": 51889810512,
+      "sdkSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80",
+      "slot": "plpgsql_check|19",
+      "verdict": "READY"
+    }
+  ],
+  "targetCohort": "plpgsql_check|15..19",
+  "workflow": {
+    "bytes": 5079,
+    "gitBlob": "b21d1e412b2610c6b955525b10fd0386bb34e233",
+    "path": ".github/workflows/single-slot-final.yml",
+    "rawSha256": "15bf611aa9685675744a9d917e01ae15600467715fb15a748c0889ef2a48000a"
+  }
+}
