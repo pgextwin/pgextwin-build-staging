@@ -1,0 +1,410 @@
+{
+  "schemaVersion": "pgextwin.owner-final-confirmation-direct-input-pack/v3",
+  "generatedAtJst": "2026-12-26 12:06:00 JST",
+  "status": "DIRECT_INPUT_PACK_READY_OWNER_DECISION_PENDING",
+  "counts": {
+    "ownerConfirmationDirectInputPackReady": 1,
+    "ownerConfirmationDirectInputPackTotal": 1,
+    "ownerDecisionActual": 0,
+    "ownerDecisionTotal": 1,
+    "trueBlockersClosed": 2,
+    "trueBlockersTotal": 6,
+    "technicalBlockersClosed": 2,
+    "technicalBlockersTotal": 5,
+    "formalBindingCount": 0,
+    "diagnosedSlots": 296,
+    "repairPendingSlots": 0
+  },
+  "governance": {
+    "draftPrOnly": true,
+    "ownerDecisionDelegated": false,
+    "actualFormalClosureExecuted": false,
+    "published": false,
+    "signed": false,
+    "merged": false,
+    "workflowDispatched": false,
+    "repoOperationsExecuted": false,
+    "externalSubmissionExecuted": false,
+    "parallelDotLanesUntouched": [
+      "#842 (timeseries)",
+      "#843 (NOTICE sidecar remaining 68)"
+    ]
+  },
+  "duplicateCheck": {
+    "supersedesForDirectExecution": [
+      {
+        "pr": 816,
+        "branch": "muse/owner-final-confirmation-v2",
+        "head": "7df18996fb4f50e68fe2c14533fd0941529bdddd",
+        "reasonNotDuplicate": "#816は09:23 JST時点の下書き（実閉鎖0/6・NOTICE 22/83・plpgsql 0/5・SEO 0/6・上流0/79・clean 0/2）であり、オフラインテスト・選択肢別リスク比較・決裁後Muse実行順序S1-S7・失敗時切り分けを含まない"
+      },
+      {
+        "pr": 605,
+        "branch": "rehearsal/clean-repository-owner-intent-cutover-v1",
+        "head": "e8909a6a3afda64b44c11d3a3340e0ec1e47cffa",
+        "reasonNotDuplicate": "初期clean役割・owner intent枠組みのみ"
+      },
+      {
+        "pr": 615,
+        "head": "5b875dad7f",
+        "reasonNotDuplicate": "#816で置換済みの旧版"
+      }
+    ],
+    "pureDeltaReadyIncrement": 1
+  },
+  "technical5Of6Status": {
+    "technical5Of6Reached": false,
+    "closedCount": 2,
+    "openCount": 3,
+    "items": [
+      {
+        "id": "HOLD-DATA-01",
+        "status": "CLOSED_TECHNICAL",
+        "evidencePr": 821,
+        "evidenceHead": "5e85b660effa03d485755d56b30f307ade29d51f",
+        "summary": "Windows host原本9/9実測・原本削除・single-slot-finalへのバイト一致結合を確認済み（Run 51808551945 / artifact 17857825772）",
+        "remainingGap": null
+      },
+      {
+        "id": "HOLD-LIVE-02",
+        "status": "CLOSED_TECHNICAL",
+        "evidencePr": 821,
+        "evidenceHead": "5e85b660effa03d485755d56b30f307ade29d51f",
+        "summary": "Windows動的/除外ポート観測・port 15432 bind・PostgreSQL起動停止3/3実測済み（Run 51810712634 / artifact 17858506165）",
+        "remainingGap": null
+      },
+      {
+        "id": "HOLD-DATA-02",
+        "status": "HOLD_OPEN",
+        "referencePrs": [
+          837,
+          840
+        ],
+        "summary": "NOTICE private pairは83/83到達（#837）、うち15/83はsidecar直接入力ready化済み（#840）。残り68/83の標準PACKAGE-INFO再ビルド・同一ZIP sidecar生成が未完了（別レーン並行中）",
+        "remainingGap": "NOTICE 68/83枠の同一ZIP sidecar (.zip.sha256 / .spdx.json) 実生成・全83枠検証"
+      },
+      {
+        "id": "HOLD-IMPL-03",
+        "status": "HOLD_OPEN",
+        "referencePrs": [
+          824,
+          827,
+          829,
+          834,
+          838
+        ],
+        "summary": "notice-61修正・wave・15枠・PACKAGE-INFO配線・runtime14配線はprivate-prepへ適用済み。残る技術実装差分（timeseries厳密レシート）は別レーン並行中",
+        "remainingGap": "別レーン実装のcandidate適用およびStep 5後のclean新リポへの昇格"
+      },
+      {
+        "id": "HOLD-LIVE-01",
+        "status": "HOLD_OPEN",
+        "referencePrs": [
+          811,
+          814,
+          818,
+          825,
+          826,
+          838,
+          839
+        ],
+        "summary": "plpgsql_check BUILD_COMPARE 5/5完了（#818）、runtime14入力組立（#838）とbridge 28辺原本取込器（#839）は整備済み。実ランタイム証跡・私的原本照合が未完了",
+        "remainingGap": "Muse保全の私的原本外枠ZIP・正規承認レコード投入、runtime14実Run完了証跡、bridge原本照合、Policy A承認"
+      }
+    ],
+    "ownerHold": {
+      "id": "HOLD-OWN-01",
+      "status": "HOLD_OPEN",
+      "actualApproved": false,
+      "summary": "技術5/6完了後に本パックを用いてオーナーが一括決裁を行う（現在0/1維持）"
+    }
+  },
+  "adjacentReadyPacks": {
+    "cleanRepos2": {
+      "ready": "2/2",
+      "actualIds": "0/2",
+      "pr": 841,
+      "head": "e5f1a8072aaf1e6616fbb74c4b12e8bc2381f382"
+    },
+    "seoExternal6": {
+      "ready": "6/6",
+      "executed": "0/6",
+      "pr": 830,
+      "head": "f86645877034076416fcd1bea92ea4284100600a"
+    },
+    "upstreamOutreach79": {
+      "ready": "24/79",
+      "approved": "0/79",
+      "sent": "0/79",
+      "prs": [
+        832,
+        836
+      ],
+      "heads": [
+        "a91550d5a9e644722e5fb0e93d79cb117b5c1bac",
+        "6376f92dd808de38c25b50668dcfc26c8db6d41c"
+      ]
+    },
+    "noticeSidecar83": {
+      "ready": "15/83",
+      "formal": "0/83",
+      "pr": 840,
+      "head": "71b1a8e69b9478513fda2da972647431587a6869"
+    },
+    "nonIncludedPage29": {
+      "ready": "26/29",
+      "blocksStep5": false,
+      "pr": 813,
+      "head": "a83cb18b3eceb9ed322250134a9b18d62742169c"
+    }
+  },
+  "ownerDecisionOptions": [
+    {
+      "optionId": "A",
+      "label": "全成立枠（296/296）を一括採用・切替",
+      "preconditions": [
+        "技術5/6（HOLD-DATA-01/02, HOLD-IMPL-03, HOLD-LIVE-01/02）すべて実閉鎖済み",
+        "NOTICE 83/83 同一ZIP sidecar実検証済み・runtime14およびbridge 28辺実閉鎖済み",
+        "旧build(1405931353)/旧catalog(1405939279)の実バイト・署名・ロールバック手順保全済み"
+      ],
+      "impacts": [
+        "全63拡張・296枠を単一エポックでclean新build/catalogへ正式収録・署名・公開",
+        "旧公開2リポは-dev非公開へ保全され、新IDベースのCLI 1.0・固定署名feed・公式サイトへ一括移行"
+      ],
+      "risks": [
+        "技術5/6未達の状態で実行すると未検証ZIP/未照合NOTICE・ランタイム不整合が公開される（現時点では実行不可）",
+        "切替時に旧URL/旧CLI 0.8.2参照の短時間断または再設定が必要"
+      ],
+      "rollbackPosture": "切替失敗時は新2リポをprivate退避名へ戻し、旧ID(1405931353/1405939279)を旧正式名・Publicへ復帰し実バイト・署名・Pagesを独立照合",
+      "recommendedNow": false
+    },
+    {
+      "optionId": "B",
+      "label": "立証済み範囲のみで限定採用・切替（不足枠は明示保留）",
+      "preconditions": [
+        "採用枠と保留枠を拡張名・PG版で明示列挙し、採用枠に該当する技術検証（NOTICE/bridge/runtime）が100%完了していること",
+        "registry-v1・署名feed・CLI 1.0・公式サイト・非収録表示を限定範囲へ整合させること"
+      ],
+      "impacts": [
+        "一部未達枠の完了を待たずに立証済み枠のみ先行公開可能",
+        "保留枠は後続リリースで段階追補する2段階運用となる"
+      ],
+      "risks": [
+        "範囲縮小に伴うcatalog/feed/サイト/依存整合の再計算漏れリスク",
+        "利用者に一部PG版または拡張の欠落が一時的に発生する"
+      ],
+      "rollbackPosture": "Aと同一の旧ID復帰・独立readback手順を適用",
+      "recommendedNow": false
+    },
+    {
+      "optionId": "C",
+      "label": "延期（旧公開を維持し、技術5/6完遂まで可逆な準備のみ継続）",
+      "preconditions": [
+        "追加前提なし（現行の旧公開 pgextwin/build・pgextwin/catalog をそのまま維持）"
+      ],
+      "impacts": [
+        "既存利用者・旧CLI 0.8.2・旧署名feedへの影響ゼロ",
+        "技術5/6（残り3件）の完了を待ってA（またはB）へ安全に遷移できる"
+      ],
+      "risks": [
+        "新63拡張・296枠の公開開始が技術5/6完了まで後ろ倒しになる（安全性リスクは最小）"
+      ],
+      "rollbackPosture": "変更なし（ロールバック不要）",
+      "recommendedNow": true
+    }
+  ],
+  "recommendation": {
+    "immediateChoice": "C",
+    "postTechnical5Of6Choice": "A",
+    "fallbackChoiceIfPartialBlockerRemains": "B",
+    "rationale": "現時点（2026-12-26 12:06 JST）では技術ブロッカーが2/5（全体2/6）でHOLD-DATA-02・HOLD-IMPL-03・HOLD-LIVE-01が残っているため、即時の推奨はC（延期・旧公開維持）。残り3件の実証跡が揃い技術5/6に到達した時点でA（全296枠一括採用）へ進めるのが最も安全かつ整合コストが低い。"
+  },
+  "ownerDecisionInputForm": {
+    "selectedOption": null,
+    "approvedByOwner": false,
+    "approvedAtJst": null,
+    "adoptedSlotsScope": null,
+    "deferredSlotsScope": null,
+    "policyATimeseriesSignoff": null,
+    "cleanReposApproval": {
+      "createPrivateCandidates": null,
+      "renameOldToDev": null,
+      "privatizeOldDev": null,
+      "renameNewToFinal": null,
+      "publicizeNewFinal": null,
+      "cutoverWindowJst": null,
+      "rollbackOperator": null,
+      "buildDescriptionWordingChoice": null,
+      "actionsCanApprovePrReviews": null
+    },
+    "formalBindingApproval": {
+      "permitted": null,
+      "targetSlotCount": null
+    },
+    "signingAndPublicationApproval": {
+      "signingPermitted": null,
+      "releasePublicationPermitted": null,
+      "siteAndProfileLinkSwitchPermitted": null
+    },
+    "seoChannelApprovals": {
+      "googleSearchConsole": null,
+      "bingWebmasterTools": null,
+      "winget": null,
+      "scoop": null,
+      "awesomePostgres": null,
+      "cloudflareWebAnalytics": null
+    },
+    "upstreamOutreachApproval": {
+      "approved": false,
+      "contribution04Disposition": null,
+      "permission54PrivateMasterExportProvided": null,
+      "contactOrder": null
+    },
+    "deletionApproval": {
+      "permitted": false,
+      "explicitTargets": []
+    }
+  },
+  "postDecisionExecutionSequence": [
+    {
+      "stageId": "S1_PRE_CUTOVER_GATE_VERIFICATION",
+      "title": "決裁受領・技術5/6完了・旧系ロールバック原本の最終照合",
+      "referencePackPrs": [
+        821,
+        837,
+        839
+      ],
+      "requiredInputs": [
+        "記入済みownerDecisionInputForm（selectedOption in ['A','B'], approvedByOwner=true）",
+        "技術5/6（HOLD-DATA-01/02, HOLD-IMPL-03, HOLD-LIVE-01/02）全件の実閉鎖証跡",
+        "旧build(1405931353)/旧catalog(1405939279)の実バイト・署名・復元手順の独立保全確認"
+      ],
+      "expectedEvidence": [
+        "真ブロッカー5/6技術閉鎖＋オーナー決裁1/1=6/6照合ログ",
+        "ロールバック原本SHA-256検証OK"
+      ],
+      "failureTriageAndRollback": "1項目でも未達・nullが残る場合は即停止（NO-OP）。旧公開には一切触れない。"
+    },
+    {
+      "stageId": "S2_CLEAN_REPOS_PRIVATE_CREATE",
+      "title": "clean新リポジトリ2件の空Private作成・初期設定",
+      "referencePackPrs": [
+        841
+      ],
+      "requiredInputs": [
+        "PR #841 Phase 1-2 コマンド列（build-clean-candidate / catalog-clean-candidate）",
+        "ownerDecisionInputForm.cleanReposApproval.createPrivateCandidates == true"
+      ],
+      "expectedEvidence": [
+        "新数値ID2件の取得ログ（oldBuildId 1405931353 / oldCatalogId 1405939279 / staging IDs と不一致）",
+        "visibility=private・Topics・Actions(enabled=false, sha_pinning_required=true) 照合結果"
+      ],
+      "failureTriageAndRollback": "候補名衝突（HTTP 200）またはID異常時は即停止。旧公開無傷のまま原因確認。"
+    },
+    {
+      "stageId": "S3_CLEAN_SNAPSHOT_AND_FORMAL_BINDING",
+      "title": "監査済みクリーン初期コミット投入・新ID結合（0/296→採用枠数）",
+      "referencePackPrs": [
+        841,
+        840
+      ],
+      "requiredInputs": [
+        "staging履歴・rehearsal系を除外した監査済みクリーンソース一式",
+        "S2で確定した新Build/Catalog数値ID（ReleasePins.cs / SignedPublicCatalogFeed.cs更新済み）",
+        "NOTICE 83/83 同一ZIP sidecarおよび承認済みスコープの全最終ZIP"
+      ],
+      "expectedEvidence": [
+        "orphan単一初期コミットSHA（旧履歴・staging履歴0件）",
+        "採用枠全件のeffective_recipe_sha256・.zip.sha256・.spdx.json一致検証PASS"
+      ],
+      "failureTriageAndRollback": "ハッシュ不一致・履歴混入を検出した場合はPrivate候補のまま停止し差し替え。切替へ進まない。"
+    },
+    {
+      "stageId": "S4_CUTOVER_RENAME_AND_PUBLICIZE",
+      "title": "旧2件の-dev改名＆非公開化 → 新2件の正式名改名＆Public化・保護/Pages設定",
+      "referencePackPrs": [
+        841
+      ],
+      "requiredInputs": [
+        "PR #841 Phase 3-5 コマンド列・branch protection JSON・Pages設定JSON",
+        "ownerDecisionInputForm.cleanReposApproval（renameOldToDev / privatizeOldDev / renameNewToFinal / publicizeNewFinal すべてtrue）"
+      ],
+      "expectedEvidence": [
+        "pgextwin/build-dev(ID 1405931353, private)・pgextwin/catalog-dev(ID 1405939279, private)のreadback",
+        "新pgextwin/build・新pgextwin/catalogのPublic・main保護(resolver/validate)・Actions・Pages(HTTPS強制)照合PASS"
+      ],
+      "failureTriageAndRollback": "改名・保護・Pagesのいずれかが失敗した場合は公開・署名を停止し、新2件をprivate退避名へ戻して旧ID(1405931353/1405939279)を旧正式名・Publicへ即時復帰し実バイト・Pagesを独立検証。"
+    },
+    {
+      "stageId": "S5_SIGNING_PUBLICATION_AND_ANONYMOUS_READBACK",
+      "title": "正式署名・Release/Feed/CLI 1.0公開・匿名検証後のサイト切替",
+      "referencePackPrs": [
+        607,
+        816
+      ],
+      "requiredInputs": [
+        "ownerDecisionInputForm.signingAndPublicationApproval（すべてtrue）",
+        "S4で確定した正式名新ID上のビルド・署名鍵・CLI 1.0成果物"
+      ],
+      "expectedEvidence": [
+        "匿名環境からのZIP・署名feed・CLI 1.0ダウンロードおよび暗号署名検証PASS",
+        "pgextwin.github.io/catalog/ 表示・リンク疎通HTTP 200"
+      ],
+      "failureTriageAndRollback": "匿名取得または署名検証が失敗した場合はサイト/プロファイルリンクを切り替えず、S4ロールバック手順またはリリース非公開化で切り分け。"
+    },
+    {
+      "stageId": "S6_POST_PUBLICATION_SEO",
+      "title": "公開後SEO外部6チャネルの承認済み項目のみ実行",
+      "referencePackPrs": [
+        830
+      ],
+      "requiredInputs": [
+        "PR #830 SEO直接入力パック（6/6 READY）",
+        "S5匿名取得検証PASS証跡",
+        "ownerDecisionInputForm.seoChannelApprovals で true のチャネル一覧"
+      ],
+      "expectedEvidence": [
+        "承認チャネルごとの提出確認・登録URL・反映確認ログ"
+      ],
+      "failureTriageAndRollback": "個別チャネルの提出失敗は他チャネルや本体公開へ波及させず、該当チャネルのみ再確認・保留。"
+    },
+    {
+      "stageId": "S7_POST_SEO_UPSTREAM_OUTREACH",
+      "title": "SEO・PGPORT確認後の上流連絡（個別承認済み枠のみ）",
+      "referencePackPrs": [
+        832,
+        836
+      ],
+      "requiredInputs": [
+        "PR #832/#836 上流連絡直接入力パック（24/79 READY；残り55件はオーナー供給後のみ対象）",
+        "ownerDecisionInputForm.upstreamOutreachApproval（approved=true・送信順・個別本文承認）"
+      ],
+      "expectedEvidence": [
+        "送信済みURL・日時・上流応答記録（未承認枠は送信0維持）"
+      ],
+      "failureTriageAndRollback": "宛先404/アーカイブ化/拒否応答時は当該枠の送信を即時中止し、希望に応じて掲載調整または除外を実施。"
+    }
+  ],
+  "remainingMissingInputs": [
+    {
+      "area": "技術ブロッカー残り3件（HOLD-DATA-02 / HOLD-IMPL-03 / HOLD-LIVE-01）",
+      "blocksStep5": true,
+      "missing": "NOTICE残り68枠の標準PACKAGE-INFO再ビルド・同一ZIP sidecar（別レーン並行中）、timeseries厳密レシート適用（別レーン並行中）、Muse私的原本外枠ZIP・正規承認レコード投入・runtime14実Run完了・bridge原本照合"
+    },
+    {
+      "area": "オーナー決裁本体（HOLD-OWN-01: 0/1）",
+      "blocksStep5": true,
+      "missing": "ownerDecisionInputForm の全必須欄（A/B/C選択、各操作の明示承認、Policy A承認、切替日時・ロールバック担当）"
+    },
+    {
+      "area": "非収録ページ表示 残り3件（26/29 → 29/29）",
+      "blocksStep5": false,
+      "missing": "オーナー私的保管原簿からの3件のid・公開可能理由（SUP-NOT-INCLUDED-1）"
+    },
+    {
+      "area": "上流連絡 残り55件（24/79 → 79/79）",
+      "blocksStep5": false,
+      "missing": "CONTRIBUTION-04(CartoDB/odbc_fdwアーカイブ)の見送り/代替判断1件、PERMISSION-01..54のオーナー私的マスタからの公開可能最小対応情報54件"
+    }
+  ]
+}
