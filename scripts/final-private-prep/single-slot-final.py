@@ -473,6 +473,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PG_BULKLOAD_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"pg-bulkload-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pg-repack-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PG_REPACK_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pg-repack-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -609,6 +613,7 @@ def main():
         timescaledb_sdk_before=q1.timescaledb_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.TIMESCALEDB_SLOTS else None
         duckdb_fdw_sdk_before=q1.duckdb_fdw_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.DUCKDB_FDW_SLOTS else None
         pg_bulkload_sdk_before=q1.pg_bulkload_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_BULKLOAD_SLOTS else None
+        pg_repack_sdk_before=q1.pg_repack_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_REPACK_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
@@ -701,6 +706,8 @@ def main():
                     result["actualDuckdbFdwBuildObservation"]=q1.duckdb_fdw_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",duckdb_fdw_sdk_before)
                 elif row["slot_key"] in q1.PG_BULKLOAD_SLOTS:
                     result["actualPgBulkloadBuildObservation"]=q1.pg_bulkload_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_bulkload_sdk_before)
+                elif row["slot_key"] in q1.PG_REPACK_SLOTS:
+                    result["actualPgRepackBuildObservation"]=q1.pg_repack_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_repack_sdk_before)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:
