@@ -77,7 +77,9 @@ PGBOUNCER_FDW_SLOTS=tuple("pgbouncer_fdw|"+str(n) for n in (15,16,17,18,19))
 PGTAP_SLOTS=tuple("pgtap|"+str(n) for n in (15,16,17,18,19))
 PGAUDIT_SLOTS=tuple("pgaudit|"+str(n) for n in (15,16,17,18,19))
 VECTOR_SLOTS=tuple("vector|"+str(n) for n in (15,16,17,18,19))
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS+DBMS_METADATA_SLOTS+PERMISSIONS_SLOTS+TRACK_SETTINGS_SLOTS+FACETING_SLOTS+INDEX_ADVISOR_SLOTS+JOBMON_SLOTS+PLAN_FILTER_SLOTS+FAILOVER_SLOTS+BIGM_ORDINARY_SLOTS+VARIABLES_SLOTS+TEXTSEARCH_SLOTS+STORE_PLANS_SLOTS+SAFEUPDATE_SLOTS+WAL2JSON_SLOTS+TDIGEST_SLOTS+PG_BACKGROUND_SLOTS+PGTT_SLOTS+PG_WAIT_SAMPLING_SLOTS+PGBOUNCER_FDW_SLOTS+PGTAP_SLOTS+PGAUDIT_SLOTS+VECTOR_SLOTS
+PG_QUALSTATS_SLOTS=tuple("pg_qualstats|"+str(n) for n in (15,16,17,18,19))
+IP4R_SLOTS=tuple("ip4r|"+str(n) for n in (15,16,17,18,19))
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS+STATVIZ_SLOTS+DBMS_METADATA_SLOTS+PERMISSIONS_SLOTS+TRACK_SETTINGS_SLOTS+FACETING_SLOTS+INDEX_ADVISOR_SLOTS+JOBMON_SLOTS+PLAN_FILTER_SLOTS+FAILOVER_SLOTS+BIGM_ORDINARY_SLOTS+VARIABLES_SLOTS+TEXTSEARCH_SLOTS+STORE_PLANS_SLOTS+SAFEUPDATE_SLOTS+WAL2JSON_SLOTS+TDIGEST_SLOTS+PG_BACKGROUND_SLOTS+PGTT_SLOTS+PG_WAIT_SAMPLING_SLOTS+PGBOUNCER_FDW_SLOTS+PGTAP_SLOTS+PGAUDIT_SLOTS+VECTOR_SLOTS+PG_QUALSTATS_SLOTS+IP4R_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
@@ -148,6 +150,12 @@ def pg_wait_sampling_helper():
 def vector_helper():
     p=pathlib.Path(__file__).resolve().parent/"vector-build-inputs.py"
     s=importlib.util.spec_from_file_location("vector_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def pg_qualstats_helper():
+    p=pathlib.Path(__file__).resolve().parent/"pg-qualstats-build-inputs.py"
+    s=importlib.util.spec_from_file_location("pg_qualstats_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def ip4r_helper():
+    p=pathlib.Path(__file__).resolve().parent/"ip4r-build-inputs.py"
+    s=importlib.util.spec_from_file_location("ip4r_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def pgbouncer_fdw_helper():
     p=pathlib.Path(__file__).resolve().parent/"pgbouncer-fdw-build-inputs.py"
     s=importlib.util.spec_from_file_location("pgbouncer_fdw_build_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
@@ -178,6 +186,8 @@ def route(slot="pg_tle|17"):
     if slot in PGTT_SLOTS:return pgtt_helper().route(slot)
     if slot in PG_WAIT_SAMPLING_SLOTS:return pg_wait_sampling_helper().route(slot)
     if slot in VECTOR_SLOTS:return vector_helper().route(slot)
+    if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().route(slot)
+    if slot in IP4R_SLOTS:return ip4r_helper().route(slot)
     if slot in PGBOUNCER_FDW_SLOTS:return pgbouncer_fdw_helper().route(slot)
     if slot in PGTAP_SLOTS:return pgtap_helper().route(slot)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().route(slot)
@@ -261,10 +271,12 @@ def approved(a,slot="pg_tle|17"):
     pgtt_extra=pgtt_helper().extra_approved(a) if slot in PGTT_SLOTS else True
     pg_wait_sampling_extra=pg_wait_sampling_helper().extra_approved(a) if slot in PG_WAIT_SAMPLING_SLOTS else True
     vector_extra=vector_helper().extra_approved(a) if slot in VECTOR_SLOTS else True
+    pg_qualstats_extra=pg_qualstats_helper().extra_approved(a) if slot in PG_QUALSTATS_SLOTS else True
+    ip4r_extra=ip4r_helper().extra_approved(a) if slot in IP4R_SLOTS else True
     pgbouncer_fdw_extra=pgbouncer_fdw_helper().extra_approved(a) if slot in PGBOUNCER_FDW_SLOTS else True
     pgtap_extra=pgtap_helper().extra_approved(a) if slot in PGTAP_SLOTS else True
     pgaudit_extra=pgaudit_helper().extra_approved(a) if slot in PGAUDIT_SLOTS else True
-    return (vector_extra and pgbouncer_fdw_extra and pgtap_extra and pgaudit_extra and pg_wait_sampling_extra and pgtt_extra and pg_background_extra and tdigest_extra and wal2json_extra and safeupdate_extra and store_plans_extra and textsearch_extra and variables_extra and bigm_ordinary_extra and failover_extra and plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    return (ip4r_extra and pg_qualstats_extra and vector_extra and pgbouncer_fdw_extra and pgtap_extra and pgaudit_extra and pg_wait_sampling_extra and pgtt_extra and pg_background_extra and tdigest_extra and wal2json_extra and safeupdate_extra and store_plans_extra and textsearch_extra and variables_extra and bigm_ordinary_extra and failover_extra and plan_filter_extra and jobmon_extra and index_advisor_extra and faceting_extra and track_settings_extra and permissions_extra and dbms_metadata_extra and statviz_extra and notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -293,6 +305,8 @@ def source_reference(root,obj,slot="pg_tle|17"):
     if slot in PGTT_SLOTS:return pgtt_helper().source_reference(root,obj,slot)
     if slot in PG_WAIT_SAMPLING_SLOTS:return pg_wait_sampling_helper().source_reference(root,obj,slot)
     if slot in VECTOR_SLOTS:return vector_helper().source_reference(root,obj,slot)
+    if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().source_reference(root,obj,slot)
+    if slot in IP4R_SLOTS:return ip4r_helper().source_reference(root,obj,slot)
     if slot in PGBOUNCER_FDW_SLOTS:return pgbouncer_fdw_helper().source_reference(root,obj,slot)
     if slot in PGTAP_SLOTS:return pgtap_helper().source_reference(root,obj,slot)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().source_reference(root,obj,slot)
@@ -327,6 +341,8 @@ def notice_reference(root,source,notice,slot="pg_tle|17"):
     if slot in PGTT_SLOTS:return pgtt_helper().notice_reference(root,source,notice,slot)
     if slot in PG_WAIT_SAMPLING_SLOTS:return pg_wait_sampling_helper().notice_reference(root,source,notice,slot)
     if slot in VECTOR_SLOTS:return vector_helper().notice_reference(root,source,notice,slot)
+    if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().notice_reference(root,source,notice,slot)
+    if slot in IP4R_SLOTS:return ip4r_helper().notice_reference(root,source,notice,slot)
     if slot in PGBOUNCER_FDW_SLOTS:return pgbouncer_fdw_helper().notice_reference(root,source,notice,slot)
     if slot in PGTAP_SLOTS:return pgtap_helper().notice_reference(root,source,notice,slot)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().notice_reference(root,source,notice,slot)
@@ -385,6 +401,8 @@ def acquire_source(root,work,prior,slot="pg_tle|17"):
     if slot in PGTT_SLOTS:return pgtt_helper().acquire_source(root,work,prior,slot,git)
     if slot in PG_WAIT_SAMPLING_SLOTS:return pg_wait_sampling_helper().acquire_source(root,work,prior,slot,git)
     if slot in VECTOR_SLOTS:return vector_helper().acquire_source(root,work,prior,slot,git)
+    if slot in PG_QUALSTATS_SLOTS:return pg_qualstats_helper().acquire_source(root,work,prior,slot,git)
+    if slot in IP4R_SLOTS:return ip4r_helper().acquire_source(root,work,prior,slot,git)
     if slot in PGBOUNCER_FDW_SLOTS:return pgbouncer_fdw_helper().acquire_source(root,work,prior,slot,git)
     if slot in PGTAP_SLOTS:return pgtap_helper().acquire_source(root,work,prior,slot,git)
     if slot in PGAUDIT_SLOTS:return pgaudit_helper().acquire_source(root,work,prior,slot,git)
