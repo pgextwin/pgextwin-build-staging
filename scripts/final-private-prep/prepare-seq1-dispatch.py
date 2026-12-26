@@ -49,6 +49,9 @@ def row_plan(slot):
     if slot in q.BIGM_ORDINARY_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.bigm_ordinary_helper().slot_row(plan,specs,slot)
+    if slot in q.VARIABLES_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.variables_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
