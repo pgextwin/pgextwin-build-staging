@@ -1,10 +1,11 @@
-param([Parameter(Mandatory)][string]$OwnedSdkRoot,[Parameter(Mandatory)][string]$PinPath,[Parameter(Mandatory)][string]$StagePath,[Parameter(Mandatory)][string]$ResultPath,[Parameter(Mandatory)][int]$Port,[ValidateSet(15,16,17,18)][int]$PgMajor=16,[ValidateSet("record","analyze","timeseries")][string]$WitnessKind="record",[string]$FixtureRoot="")
+param([Parameter(Mandatory)][string]$OwnedSdkRoot,[Parameter(Mandatory)][string]$PinPath,[Parameter(Mandatory)][string]$StagePath,[Parameter(Mandatory)][string]$ResultPath,[Parameter(Mandatory)][int]$Port,[ValidateSet(15,16,17,18,19)][int]$PgMajor=16,[ValidateSet("record","analyze","timeseries","roaring","plpgsql_check","http")][string]$WitnessKind="record",[string]$FixtureRoot="")
 $ErrorActionPreference='Stop';Set-StrictMode -Version 3
 if($env:GITHUB_REPOSITORY -cne 'pgextwin/private-prep' -or $env:GITHUB_REF -cne 'refs/heads/candidate/final-296-v1' -or $env:GITHUB_RUN_ATTEMPT -cne '1'){throw 'exact private runtime required'}
 if($env:GITHUB_RUN_ID -cnotmatch '^[1-9][0-9]{6,15}$'){throw 'own job id required'}
-$versions=@{15="15.20";16="16.16";17="17.12";18="18.7"}; $numbers=@{15="150020";16="160016";17="170012";18="180007"}
-$scope=if($WitnessKind -ceq "timeseries"){"witness-final-timeseries-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}elseif($WitnessKind -ceq "analyze"){"witness-final-pgfr-analyze-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}else{"witness-final-pgfr-record-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}
-$passStatus=if($WitnessKind -ceq "timeseries"){"PASS_UPSTREAM_REGRESS_1_OF_3_POLICY_A"}elseif($WitnessKind -ceq "analyze"){"PASS_REPRESENTATIVE_PGFR_ANALYZE_REPORTS_AND_LOCKED_DEPENDENCIES"}else{"PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL"}
+if($PgMajor -eq 19 -and $WitnessKind -cnotin @('roaring','plpgsql_check','http')){throw 'PG19 is scoped only to roaring/plpgsql_check/http witness'}
+$versions=@{15="15.20";16="16.16";17="17.12";18="18.7";19="19.0"}; $numbers=@{15="150020";16="160016";17="170012";18="180007";19="190000"}
+$scope=if($WitnessKind -ceq "plpgsql_check"){"witness-final-plpgsql-check-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}elseif($WitnessKind -ceq "http"){"witness-final-http-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}elseif($WitnessKind -ceq "roaring"){"witness-final-roaringbitmap-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}elseif($WitnessKind -ceq "timeseries"){"witness-final-timeseries-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}elseif($WitnessKind -ceq "analyze"){"witness-final-pgfr-analyze-pg"+($versions[$PgMajor].Replace(".","-"))+"-dependency-bridge-v1"}else{"witness-final-pgfr-record-pg"+($versions[$PgMajor].Replace(".","-"))+"-bounded-v1"}
+$passStatus=if($WitnessKind -ceq "plpgsql_check"){"PASS_PLPGSQL_CHECK_LINT_AND_OWNED_DLL_WITNESS"}elseif($WitnessKind -ceq "http"){"PASS_HTTP_LOOPBACK_9REQ_11API_AND_OWNED_DLL_WITNESS"}elseif($WitnessKind -ceq "roaring"){"PASS_UPSTREAM_REGRESS_3_OF_3_AND_OWNED_LOADED_MODULE_WITNESS"}elseif($WitnessKind -ceq "timeseries"){"PASS_UPSTREAM_REGRESS_1_OF_3_POLICY_A"}elseif($WitnessKind -ceq "analyze"){"PASS_REPRESENTATIVE_PGFR_ANALYZE_REPORTS_AND_LOCKED_DEPENDENCIES"}else{"PASS_REPRESENTATIVE_PGFR_RECORD_SNAPSHOT_CRON_AND_SQL"}
 $name="pgextwin-pgfr_$WitnessKind$PgMajor-$env:GITHUB_RUN_ID"
 $base=Join-Path $env:ProgramData $name
 $work=Join-Path $base 'work'
@@ -46,8 +47,21 @@ try{
  $pin=Get-Content -Raw -LiteralPath "$base/pin.json"|ConvertFrom-Json -AsHashtable
  if($pin.pgPort -ne $Port){throw 'runtime port pin'}
  if($pin.pgVersion -cne $versions[$PgMajor] -or $pin.serverVersionNum -cne $numbers[$PgMajor]){throw 'runtime version pin'}
- foreach($f in @('token.cs','attest.ps1')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
- if($WitnessKind -ceq 'timeseries'){
+ if($WitnessKind -cin @('plpgsql_check','http')){
+  Copy-Item -LiteralPath "$PSScriptRoot/token.cs" -Destination $base
+  $phRoot=Join-Path $PSScriptRoot '../plpgsql-http-runtime'
+  foreach($f in @('probe.py','attest.ps1')){Copy-Item -LiteralPath "$phRoot/$f" -Destination $base}
+ }elseif($WitnessKind -ceq 'roaring'){
+  Copy-Item -LiteralPath "$PSScriptRoot/token.cs" -Destination $base
+  $roarRoot=Join-Path $PSScriptRoot '../roaring-runtime'
+  foreach($f in @('probe.py','runner-v2.py','roaring-owned-module-witness.py','attest.ps1')){Copy-Item -LiteralPath "$roarRoot/$f" -Destination $base}
+  foreach($f in @('LICENSE','Makefile','sql/roaringbitmap.sql','sql/roaringbitmap64.sql','sql/roaringbitmap_upgrade.sql','expected/roaringbitmap.out','expected/roaringbitmap64.out','expected/roaringbitmap_upgrade.out')){
+   $destination=Join-Path "$base/fixtures" $f
+   [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
+   Copy-Item -LiteralPath (Join-Path "$roarRoot/fixtures" $f) -Destination $destination
+  }
+ }elseif($WitnessKind -ceq 'timeseries'){
+  foreach($f in @('token.cs','attest.ps1')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
   $tsRoot=Join-Path $PSScriptRoot '../timeseries-runtime'
   $actualFixture=(Resolve-Path -LiteralPath $FixtureRoot).Path
   $expectedFixture=Join-Path (Split-Path -Parent $expectedSdk) 'upstream'
@@ -59,6 +73,7 @@ try{
    Copy-Item -LiteralPath (Join-Path $actualFixture $f) -Destination $destination
   }
  }else{
+  foreach($f in @('token.cs','attest.ps1')){Copy-Item -LiteralPath "$PSScriptRoot/$f" -Destination $base}
   $fixtureRoot=if($WitnessKind -ceq 'analyze'){Join-Path $PSScriptRoot '../analyze-runtime'}else{$PSScriptRoot}
   foreach($f in @('probe.py','functional.sql','functional-before-cleanup.sql','functional-cleanup.sql')){Copy-Item -LiteralPath "$fixtureRoot/$f" -Destination $base}
  }
@@ -111,7 +126,7 @@ try{
  if($disabled.Count){throw 'firewall disabled, cannot prove isolated egress'}
  $eg.step='PREPARE_PROGRAM_LIST'
  $program=@((Join-Path $base 'pgsql\bin\postgres.exe'),(Join-Path $base 'pgsql\bin\psql.exe'),(Join-Path $base 'pgsql\bin\pg_ctl.exe'),(Join-Path $base 'pgsql\bin\initdb.exe'))
- if($WitnessKind -ceq 'timeseries'){
+ if($WitnessKind -cin @('timeseries','roaring')){
   $regressRelative=if($PgMajor -in @(15,16)){'bin/pg_regress.exe'}else{'lib/pgxs/src/test/regress/pg_regress.exe'}
   $diff='C:/Program Files/Git/usr/bin/diff.exe'
   if($pin.regressPath -cne $regressRelative -or $pin.gitDiff.path -cne $diff){throw 'exact Policy A tools required'}
@@ -167,7 +182,7 @@ try{
   $observed+=([ordered]@{path=$program[$i];families=$families})
  }
  $eg.step='ATTESTATION_WRITE'
- $requiredPrograms=if($WitnessKind -ceq 'timeseries'){6}else{4}
+ $requiredPrograms=if($WitnessKind -cin @('timeseries','roaring')){6}else{4}
  if($eg.checkedRules -ne (2*$requiredPrograms) -or $observed.Count -ne $requiredPrograms){throw 'incomplete effective firewall coverage'}
  [IO.File]::WriteAllText("$base/egress.json",([ordered]@{activeProfilesAllEnabled=$true;checkedFamilyRules=$eg.checkedRules;programs=$observed;scope='program-specific non-loopback IPv4 and all IPv6'}|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
  $eg.step='VERIFIED'
