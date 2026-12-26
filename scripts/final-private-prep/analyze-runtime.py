@@ -142,7 +142,8 @@ def run(a):
         if done.returncode!=0:driver_failure=w.driver_failure_observation(done)
         need(done.returncode==0,"DEDICATED_DIAGNOSTIC_NOT_COMPLETE")
         _,inner=w.verify_driver_output(c,row,MODE,m,q.sha(fr),q.sha(ar),diag,internal_analyze=True)
-        own,ownFacts=own_package_facts(ROOT,up,pg,inner,slot);del inner
+        own,ownFacts=own_package_facts(ROOT,up,pg,inner,slot)
+        capture=module("same-run-own-package-artifact");private_own_inner=inner if capture.requested(approval) else None;del inner
         need(b.current_install_map(pg,dep)==dep and b.selected_sdk_map(ROOT,pg,rc["record"])==sd,"ACTUAL_ANALYZE_PROVIDER_SDK_UNCHANGED_AFTER_BUILD")
         (diag/"unsigned-inner.zip").unlink();need(not (diag/"unsigned-inner.zip").exists(),"OWNED_ANALYZE_PACKAGE_DELETE")
         installed={**dep,**own};need(len(installed)==14,"ACTUAL_ANALYZE_RUNTIME_INSTALL_MEMBER_COUNT")
@@ -172,7 +173,10 @@ def run(a):
           "effectiveRecipeSha256":m["effective_recipe_sha256"],"sdkSha256":rc["sdksha"],"sdkEntryCount":rc["entry_count"],"packageSha256":ownFacts["sha256"],"packageBytes":ownFacts["bytes"],"actualNewOwnPackage":ownFacts,"actualOwnPackageDeleted":True,"actualSourceCheckoutReceipt":src,
           "installedMembers":actual["installedMembers"],"localSdkDependency":actual["localSdkDependency"],"tools":tools,"runtimePortObservation":actual["runtimePortObservation"],"providerInputDescriptorSha256":m["actual_provider_descriptor_sha256"],"recordOutputDescriptorSha256":m["actual_record_output_descriptor_sha256"],"actualProviderReceipt":co,"actualRecordReceipt":ro},
           "result":result,"egressProbe":worker["egressProbe"],"workspaceRemoved":True,"driverWorkspaceRemoved":True,"taskRemoved":True,"egressRulesRemoved":True,"actualPriorOriginalsDeleted":True}
-        put(out/"readback.json",packet(readback));print("ACTUAL_ANALYZE_BOUNDED_RUNTIME_WITNESS_ONLY");return 0
+        if private_own_inner is not None:
+            phase="PRIVATE_SAME_RUN_OWN_PAIR_OUTPUT";capture.emit_pair(out,private_own_inner,readback,approval)
+        else:put(out/"readback.json",packet(readback))
+        print("ACTUAL_ANALYZE_BOUNDED_RUNTIME_WITNESS_ONLY");return 0
     except Exception as exc:
         if work is not None and (not started or (worker is not None and worker.get("workspaceRemoved") is True and worker.get("taskRemoved") is True and worker.get("egressRulesRemoved") is True)):
             try:module("owned-workspace-cleanup").remove_owned_workspace(work,c["temp"],c["run"],{});cleanup=True
