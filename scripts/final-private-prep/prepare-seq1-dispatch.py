@@ -70,6 +70,9 @@ def row_plan(slot):
     if slot in q.PG_BACKGROUND_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pg_background_helper().slot_row(plan,specs,slot)
+    if slot in q.PGTT_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pgtt_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
