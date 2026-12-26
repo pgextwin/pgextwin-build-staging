@@ -461,6 +461,14 @@ def main():
             need(args.mode=="build_compare","EXACT_VECTOR_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"vector-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pg-qualstats-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PG_QUALSTATS_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pg-qualstats-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"ip4r-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_IP4R_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"ip4r-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in module(BASE/"pgbouncer-fdw-build-inputs.py").SLOTS:
             need(args.mode=="build_compare","EXACT_PGBOUNCER_FDW_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -609,6 +617,8 @@ def main():
         pgtt_sdk_before=q1.pgtt_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGTT_SLOTS else None
         pg_wait_sampling_sdk_before=q1.pg_wait_sampling_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_WAIT_SAMPLING_SLOTS else None
         vector_sdk_before=q1.vector_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.VECTOR_SLOTS else None
+        pg_qualstats_sdk_before=q1.pg_qualstats_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PG_QUALSTATS_SLOTS else None
+        ip4r_sdk_before=q1.ip4r_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.IP4R_SLOTS else None
         pgaudit_sdk_before=q1.pgaudit_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGAUDIT_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
@@ -696,6 +706,10 @@ def main():
                     result["actualPgWaitSamplingBuildObservation"]=q1.pg_wait_sampling_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_wait_sampling_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.VECTOR_SLOTS:
                     result["actualVectorBuildObservation"]=q1.vector_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",vector_sdk_before,work/"upstream")
+                elif row["slot_key"] in q1.PG_QUALSTATS_SLOTS:
+                    result["actualPgQualstatsBuildObservation"]=q1.pg_qualstats_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pg_qualstats_sdk_before)
+                elif row["slot_key"] in q1.IP4R_SLOTS:
+                    result["actualIp4rBuildObservation"]=q1.ip4r_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",ip4r_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.PGBOUNCER_FDW_SLOTS:
                     result["actualPgbouncerFdwBuildObservation"]=q1.pgbouncer_fdw_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.PGTAP_SLOTS:
