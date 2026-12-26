@@ -485,6 +485,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PGSENTINEL_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"pgsentinel-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pgsentinel-pg15-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PGSENTINEL_PG15_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pgsentinel-pg15-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in module(BASE/"pguint-build-inputs.py").SLOTS:
             need(args.mode=="build_compare","EXACT_PGUINT_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -643,6 +647,7 @@ def main():
         credcheck_sdk_before=q1.credcheck_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.CREDCHECK_SLOTS else None
         system_stats_sdk_before=q1.system_stats_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.SYSTEM_STATS_SLOTS else None
         pgsentinel_sdk_before=q1.pgsentinel_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGSENTINEL_SLOTS else None
+        pgsentinel15_sdk_before=q1.pgsentinel15_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGSENTINEL_PG15_SLOTS else None
         pguint_sdk_before=q1.pguint_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGUINT_SLOTS else None
         pgaudit_sdk_before=q1.pgaudit_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGAUDIT_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
@@ -743,6 +748,8 @@ def main():
                     result["actualSystemStatsBuildObservation"]=q1.system_stats_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",system_stats_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.PGSENTINEL_SLOTS:
                     result["actualPgsentinelBuildObservation"]=q1.pgsentinel_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pgsentinel_sdk_before,work/"upstream")
+                elif row["slot_key"] in q1.PGSENTINEL_PG15_SLOTS:
+                    result["actualPgsentinelPg15BuildObservation"]=q1.pgsentinel15_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pgsentinel15_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.PGUINT_SLOTS:
                     result["actualPguintBuildObservation"]=q1.pguint_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pguint_sdk_before,work/"upstream")
                 elif row["slot_key"] in q1.PGBOUNCER_FDW_SLOTS:
