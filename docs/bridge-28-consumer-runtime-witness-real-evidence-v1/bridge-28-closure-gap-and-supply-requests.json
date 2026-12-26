@@ -1,0 +1,108 @@
+{
+  "schema": "pgextwin.bridge-28-closure-gap-and-supply-requests/v1",
+  "status": "DIAGNOSTIC_READY_28_OF_28_FORMAL_HOLD",
+  "liveCandidateHead": "dbef3fc6094943228dc7e1dfe91631107deabdc3",
+  "pr634MissingActualFieldsStatus": {
+    "actual.consumerRuntimeBeforeAfter": {
+      "targetEdges": 20,
+      "satisfiedEdges": 20,
+      "remainingEdges": 0,
+      "status": "SATISFIED_FROM_REAL_RUNS",
+      "evidence": "12 real consumer witness runs (pgfr_record|15..18 BOUNDED_RUNTIME_WITNESS + pgfr_analyze|15..18 BRIDGE_WITNESS + timeseries|15..18 BRIDGE_WITNESS) all show installedBefore/installedAfter byte-exact match against provider BUILD_COMPARE ZIPs."
+    },
+    "actual.consumerActualRuntimeMemberBeforeAfter": {
+      "targetEdges": 8,
+      "satisfiedEdges": 8,
+      "remainingEdges": 0,
+      "status": "SATISFIED_FROM_REAL_RUNS",
+      "evidence": "pgfr_record|15..18 and pgfr_analyze|15..18 real runs record sdkDependencyBefore == sdkDependencyAfter with exact selectedMemberCount (14,14,15,16) and postgres.exe SHA-256 matching host-intake-9 Run 51808551945."
+    },
+    "actual.providerFinalInstallMap": {
+      "targetEdges": 20,
+      "satisfiedEdges": 20,
+      "remainingEdges": 0,
+      "status": "SATISFIED_FROM_REAL_UNSIGNED_INNER_ZIPS",
+      "evidence": "All 12 provider slots (pg_cron|15..18, pg_partman|15..18, pgfr_record|15..18) have real BUILD_COMPARE unsigned-inner.zip install rosters cross-verified 100% byte-exact."
+    },
+    "actual.providerFinalInnerSha256": {
+      "targetEdges": 20,
+      "satisfiedEdges": 20,
+      "remainingEdges": 0,
+      "status": "SATISFIED_DIAGNOSTIC_UNSIGNED_INNER_SHA256",
+      "evidence": "All 12 provider BUILD_COMPARE unsigned-inner.zip SHA-256 digests recorded; formal signed outer packages remain pending formal release lane."
+    },
+    "actual.hostActualWholeSdkReceipt": {
+      "targetEdges": 8,
+      "satisfiedEdges": 8,
+      "remainingEdges": 0,
+      "status": "SATISFIED_FROM_HOST_INTAKE_9_RUN_51808551945",
+      "evidence": "host-intake-9 Run 51808551945 artifact host-intake-9-receipts-51808551945-a1 (sdk-15.json..sdk-18.json)."
+    },
+    "actual.consumerFinalInnerSha256": {
+      "targetEdges": 20,
+      "satisfiedEdges": 4,
+      "remainingEdges": 16,
+      "status": "PARTIAL_MISSING_CONSUMER_BUILD_COMPARE_ZIPS",
+      "satisfiedSlots": [
+        "pgfr_record|15",
+        "pgfr_record|16",
+        "pgfr_record|17",
+        "pgfr_record|18"
+      ],
+      "missingConsumerBuildCompareSlots": [
+        "pgfr_analyze|15",
+        "pgfr_analyze|16",
+        "pgfr_analyze|17",
+        "pgfr_analyze|18",
+        "timeseries|15",
+        "timeseries|16",
+        "timeseries|17",
+        "timeseries|18"
+      ],
+      "note": "pgfr_analyze|15..18 (8 central edges) and timeseries|15..18 (8 central edges) have completed BRIDGE_WITNESS runs, but standalone consumer BUILD_COMPARE unsigned-inner.zip artifacts have not yet been dispatched."
+    },
+    "actual.trueActualProducerAndRuntimeApproval": {
+      "targetEdges": 20,
+      "satisfiedEdges": 0,
+      "remainingEdges": 20,
+      "status": "MISSING_FORMAL_APPROVAL_RECEIPT",
+      "owner": "Owner/Muse"
+    },
+    "actual.trueActualRuntimeApproval": {
+      "targetEdges": 8,
+      "satisfiedEdges": 0,
+      "remainingEdges": 8,
+      "status": "MISSING_FORMAL_APPROVAL_RECEIPT",
+      "owner": "Owner/Muse"
+    },
+    "actual.formalBindingCount==0": {
+      "targetEdges": 28,
+      "satisfiedEdges": 0,
+      "remainingEdges": 28,
+      "status": "HELD_BY_GOVERNANCE_NO_FORMAL_BINDING",
+      "owner": "Owner/Muse"
+    }
+  },
+  "supplyRequests": [
+    {
+      "id": "SUP-BRIDGE-1",
+      "supplier": "Muse",
+      "target": "actual.consumerFinalInnerSha256 (16 central edges across 8 consumer slots)",
+      "concreteMissingInputs": [
+        "BUILD_COMPARE unsigned-inner.zip + readback.json for pgfr_analyze|15, pgfr_analyze|16, pgfr_analyze|17, pgfr_analyze|18",
+        "BUILD_COMPARE unsigned-inner.zip + readback.json for timeseries|15, timeseries|16, timeseries|17, timeseries|18"
+      ],
+      "note": "Consumer runtime bridge witnesses (BRIDGE_WITNESS) are already complete for all 8 slots; only standalone consumer BUILD_COMPARE ZIPs are needed if formal closure requires consumerFinalInnerSha256."
+    },
+    {
+      "id": "SUP-BRIDGE-2",
+      "supplier": "Owner / Muse",
+      "target": "formalBindingCount > 0 & trueActualProducerAndRuntimeApproval / trueActualRuntimeApproval (all 28 edges)",
+      "concreteMissingInputs": [
+        "Formal release-lane approval receipts (trueActualProducerAndRuntimeApproval for 20 central edges, trueActualRuntimeApproval for 8 SDK edges)",
+        "Signed final outer packages and formal binding promotion (outside staging/rehearsal authority)"
+      ],
+      "note": "All 4 timeseries|15..18 BRIDGE_WITNESS runs passed under Policy A (PASS_UPSTREAM_REGRESS_1_OF_3_POLICY_A; compression & incremental_views skipped per Policy A); formal closure requires owner sign-off on Policy A."
+    }
+  ]
+}
