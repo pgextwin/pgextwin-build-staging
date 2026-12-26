@@ -8,8 +8,8 @@ import argparse, importlib.util, io, json, pathlib, zipfile
 BASE = pathlib.Path(__file__).resolve().parent
 ROOT = BASE.parents[1]
 MANIFEST_REL = pathlib.Path("metadata/final-private-prep/notice-61-slot-manifest.json")
-MANIFEST_BYTES = 112315
-MANIFEST_SHA256 = "b8649b0c7b8731e112dde135559c77dde567eafb3e34bd78885849054c760a07"
+MANIFEST_BYTES = 112470
+MANIFEST_SHA256 = "8661519e577c95dcfb92556015a16fbb9e01bd3c9c10e9234bc503002b7a8295"
 SLOTS = (
     "h3|15", "h3|16", "h3|17", "h3|18", "h3|19",
     "hypopg|15", "hypopg|16", "hypopg|17", "hypopg|18", "hypopg|19",
