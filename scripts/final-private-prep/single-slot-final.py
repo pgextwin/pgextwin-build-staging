@@ -393,6 +393,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PERMISSIONS_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"permissions-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"track-settings-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_TRACK_SETTINGS_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"track-settings-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -568,6 +572,8 @@ def main():
                     result["actualDbmsMetadataBuildObservation"]=q1.dbms_metadata_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.PERMISSIONS_SLOTS:
                     result["actualPermissionsBuildObservation"]=q1.permissions_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
+                elif row["slot_key"] in q1.TRACK_SETTINGS_SLOTS:
+                    result["actualTrackSettingsBuildObservation"]=q1.track_settings_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:
