@@ -417,6 +417,10 @@ def main():
             need(args.mode=="build_compare","EXACT_FAILOVER_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"failover-slots-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"bigm-ordinary-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_BIGM_ORDINARY_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"bigm-ordinary-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -542,6 +546,7 @@ def main():
         diag=work/"diagnostic-output";diag.mkdir()
         plan_filter_sdk_before=q1.plan_filter_helper().sdk_before(work/"pgsql",row["slot_key"]) if fixed_same_run and row["slot_key"] in q1.PLAN_FILTER_SLOTS else None
         failover_sdk_before=q1.failover_slots_helper().sdk_before(work/"pgsql",row["slot_key"]) if fixed_same_run and row["slot_key"] in q1.FAILOVER_SLOTS else None
+        bigm_ordinary_sdk_before=q1.bigm_ordinary_helper().sdk_before(work/"pgsql",row["slot_key"]) if fixed_same_run and row["slot_key"] in q1.BIGM_ORDINARY_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
@@ -606,6 +611,8 @@ def main():
                     result["actualPlanFilterBuildObservation"]=q1.plan_filter_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",plan_filter_sdk_before)
                 elif row["slot_key"] in q1.FAILOVER_SLOTS:
                     result["actualFailoverSlotsBuildObservation"]=q1.failover_slots_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",failover_sdk_before,upstream)
+                elif row["slot_key"] in q1.BIGM_ORDINARY_SLOTS:
+                    result["actualBigmOrdinaryBuildObservation"]=q1.bigm_ordinary_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",bigm_ordinary_sdk_before)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:

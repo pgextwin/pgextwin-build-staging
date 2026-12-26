@@ -16,7 +16,7 @@ def main():
     slot="pg_bigm|15";plan=w.fixed_plan();row=next(x for x in plan["actions"] if x["slot_key"]==slot);rt=q.route(slot)
     prepare=module("prepare-seq1-dispatch");n=0
     need(q.BIGM_SLOTS==b.BIGM_SLOTS==(slot,) and row["sequence"]==rt["sequence"]==37 and rt["sdk_sha256"]==row["sdk_expected"]["sha256"] and rt["source_commit"]==row["candidate_source"]["upstreamCommit"] and rt["needsWinflex"] is False,"exact seq37 only");n+=1
-    reject(lambda:q.route("pg_bigm|16"),"other majors not authorized");n+=1
+    reject(lambda:b.route("pg_bigm|16"),"other majors are not seq37 generation scope");n+=1
     ref=b.planned_reference(ROOT,slot)
     need(ref["candidateManifest"]["sha256"]==row["candidate_source"]["virtualSelectedManifestSha256"] and ref["candidateAdapter"]==dict(zip(("bytes","sha256"),b.BIGM_ADAPTER)) and ref["candidateCMake"]==dict(zip(("bytes","sha256"),b.BIGM_CMAKE)) and ref["candidateExportDefinition"]==dict(zip(("bytes","sha256"),b.BIGM_DEF)) and len(ref["noticeInputRoster"])==1 and ref["actualGitCheckoutVerified"] is False,"actual selected manifest/adapter/CMake/definition/license");n+=1
     bad=copy.deepcopy(ref);bad["candidateExportDefinition"]["sha256"]="0"*64
