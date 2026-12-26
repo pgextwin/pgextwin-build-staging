@@ -1,0 +1,42 @@
+name: Private build comparison wave
+run-name: Private build wave ${{ inputs.expected_commit }}
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit: {required: true, type: string}
+      width: {required: true, type: choice, options: ['1', '2', '3', '4', '5']}
+      packets: {required: true, type: string}
+permissions:
+  contents: read
+# The candidate ref is fixed. Share its mutex with both single-slot executors.
+concurrency:
+  group: final-296-private-diagnostic
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'pgextwin/private-prep' && github.event.repository.private == true && github.ref == 'refs/heads/candidate/final-296-v1' && github.run_attempt == 1 && github.sha == inputs.expected_commit
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        lane: ${{ fromJSON(inputs.width == '5' && '[0,1,2,3,4]' || inputs.width == '4' && '[0,1,2,3]' || inputs.width == '3' && '[0,1,2]' || inputs.width == '2' && '[0,1]' || '[0]') }}
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Admit one current ticket and run the private driver
+        shell: pwsh
+        run: python -I -B scripts/final-private-prep/slot_wave.py ${{ matrix.lane }}
+      - name: Preserve bounded actual readback and unsigned diagnostic inner ZIP only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wave-${{ github.run_id }}-a1-${{ matrix.lane }}
+          path: |
+            ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/readback.json
+            ${{ runner.temp }}/pgextwin-single-slot-final-${{ github.run_id }}/unsigned-inner.zip
+          if-no-files-found: error
+          retention-days: 3
