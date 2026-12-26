@@ -39,7 +39,22 @@ HTTP_SLOTS=("http|16","http|15","http|17","http|18","http|19")
 HINT_SLOTS=("pg_hint_plan|17","pg_hint_plan|18","pg_hint_plan|19")
 BIGM_SLOTS=("pg_bigm|15",)
 PLPGSQL_CHECK_SLOTS=tuple("plpgsql_check|"+str(n) for n in (15,16,17,18,19))
-BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS
+NOTICE_61_SLOTS=(
+    "h3|15","h3|16","h3|17","h3|18","h3|19",
+    "hypopg|15","hypopg|16","hypopg|17","hypopg|18","hypopg|19",
+    "odbc_fdw|15","odbc_fdw|16","odbc_fdw|17","odbc_fdw|18","odbc_fdw|19",
+    "orafce|15","orafce|16","orafce|17","orafce|18","orafce|19",
+    "pg_cron|19",
+    "pg_show_plans|15","pg_show_plans|16","pg_show_plans|17","pg_show_plans|18","pg_show_plans|19",
+    "pg_squeeze|15","pg_squeeze|16","pg_squeeze|17","pg_squeeze|18","pg_squeeze|19",
+    "pg_stat_monitor|15","pg_stat_monitor|16","pg_stat_monitor|17","pg_stat_monitor|18","pg_stat_monitor|19",
+    "pglogical|15","pglogical|16","pglogical|17","pglogical|18","pglogical|19",
+    "pgmq|15","pgmq|16","pgmq|17","pgmq|18","pgmq|19",
+    "pgq|15","pgq|16","pgq|17","pgq|18","pgq|19",
+    "pldebugger|15","pldebugger|16","pldebugger|17","pldebugger|18","pldebugger|19",
+    "set_user|15","set_user|16","set_user|17","set_user|18","set_user|19",
+)
+BRIDGE_SOURCE_SLOTS=CRON_SLOTS+PARTMAN_SLOTS+RECORD_SLOTS+ROARING_SLOTS+HTTP_SLOTS+HINT_SLOTS+BIGM_SLOTS+PLPGSQL_CHECK_SLOTS+NOTICE_61_SLOTS
 SAME_RUN_SLOTS=FIXED_SLOTS+BRIDGE_SOURCE_SLOTS
 def bridge_helper():
     p=pathlib.Path(__file__).resolve().parent/"bridge-first-inputs.py"
@@ -47,8 +62,12 @@ def bridge_helper():
 def plpgsql_helper():
     p=pathlib.Path(__file__).resolve().parent/"plpgsql-check-inputs.py"
     s=importlib.util.spec_from_file_location("plpgsql_check_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
+def notice61_helper():
+    p=pathlib.Path(__file__).resolve().parent/"notice-61-inputs.py"
+    s=importlib.util.spec_from_file_location("notice_61_inputs",p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
 def route(slot="pg_tle|17"):
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().route(slot)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().route(slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().route(slot)
     need(slot in FIXED_SLOTS,"FIXED_FIRST_TEN_SLOT")
     name,major=slot.split("|");major=int(major);win=name=="pg_tle"
@@ -106,7 +125,8 @@ def approved(a,slot="pg_tle|17"):
     win=(a.get("allow_pinned_winflex_get") is True and a.get("winflex_url")==WIN_URL and a.get("winflex_sha256")==WIN_SHA) if r["needsWinflex"] else (a.get("allow_pinned_winflex_get") is False and a.get("winflex_url") is None and a.get("winflex_sha256") is None)
     curl=(a.get("allow_pinned_curl_get") is True and a.get("curl_url")==bridge_helper().CURL_URL and a.get("curl_sha256")==bridge_helper().CURL_SHA) if slot in HTTP_SLOTS else (a.get("allow_pinned_curl_get") in (None,False) and a.get("curl_url") is None and a.get("curl_sha256") is None)
     wheel=(plpgsql_helper().wheel_approved(a,slot) if slot in PLPGSQL_CHECK_SLOTS else a.get("allow_pinned_plpgsql_tool_wheels_get") in (None,False) and a.get("plpgsql_tool_wheels") is None)
-    return (wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
+    notice61_extra=(notice61_helper().extra_approved(a,slot) if slot in NOTICE_61_SLOTS else a.get("allow_pinned_meson_ninja_get") in (None,False) and a.get("meson_ninja_pins") is None and a.get("allow_pinned_h3_core_fetch_get") in (None,False) and a.get("h3_core_pin") is None)
+    return (notice61_extra and wheel and curl and a.get("source_intake_mode")==r["mode"] and a.get("allow_pinned_source_get") is True
         and a.get("source_git_url")==r["source_url"] and a.get("source_commit")==r["source_commit"]
         and win and a.get("allow_pinned_get") is True and a.get("sdk_url")==r["sdk_url"] and a.get("sdk_sha256")==r["sdk_sha256"]
         and a.get("private_dispatch_inputs_only") is True and a.get("no_other_external_get_or_public_output") is True)
@@ -116,6 +136,7 @@ def source_lock(root):
     return lock
 def source_reference(root,obj,slot="pg_tle|17"):
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().source_reference(root,obj,slot)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().source_reference(root,obj,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().source_reference(root,obj,slot)
     if not route(slot)["needsWinflex"]:return rum_helper().source_reference(root,obj)
     lock=source_lock(root)
@@ -126,6 +147,7 @@ def source_reference(root,obj,slot="pg_tle|17"):
     return lock
 def notice_reference(root,source,notice,slot="pg_tle|17"):
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().notice_reference(root,source,notice,slot)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().notice_reference(root,source,notice,slot)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().notice_reference(root,source,notice,slot)
     if not route(slot)["needsWinflex"]:return rum_helper().notice_reference(root,source,notice)
     # Six actual input identities from the retained source and actual candidate
@@ -160,6 +182,7 @@ def git(where,*args,timeout=60):
     return p.stdout
 def acquire_source(root,work,prior,slot="pg_tle|17"):
     if slot in PLPGSQL_CHECK_SLOTS:return plpgsql_helper().acquire_source(root,work,prior,slot,git)
+    if slot in NOTICE_61_SLOTS:return notice61_helper().acquire_source(root,work,prior,slot,git)
     if slot in BRIDGE_SOURCE_SLOTS:return bridge_helper().acquire_source(root,work,prior,slot,git)
     r=route(slot);lock=source_reference(root,prior,slot)
     up=work/"upstream";up.mkdir(exist_ok=False)

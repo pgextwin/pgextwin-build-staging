@@ -22,6 +22,9 @@ def row_plan(slot):
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
+    if slot in q.NOTICE_61_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.notice61_helper().slot_row(plan,specs,slot)
     row=next(r for r in plan["actions"] if r["slot_key"]==slot)
     need(row["sequence"]==route["sequence"] and row["kind"]=="BUILD_COMPARE","FIXED_FIRST_TEN_SLOT")
     need(row["candidate_source"]["upstreamCommit"]==route["source_commit"] and row["sdk_expected"]["sha256"]==route["sdk_sha256"],"ACTUAL_FIXED_SLOT_PLAN_PINS")
