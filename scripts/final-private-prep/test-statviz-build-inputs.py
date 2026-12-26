@@ -38,8 +38,8 @@ def main():
     count=0;held=0
     plan=prep.w.fixed_plan()
     assert len(plan["actions"])==45 and len(plan["otherSlots"])==251 and h.SLOTS==q.STATVIZ_SLOTS;count+=1
-    assert set(q.SAME_RUN_SLOTS)-set(q.STATVIZ_SLOTS+q.DBMS_METADATA_SLOTS+q.PERMISSIONS_SLOTS)==set(q.FIXED_SLOTS+q.CRON_SLOTS+q.PARTMAN_SLOTS+q.RECORD_SLOTS+q.ROARING_SLOTS+q.HTTP_SLOTS+q.HINT_SLOTS+q.BIGM_SLOTS+q.PLPGSQL_CHECK_SLOTS+q.NOTICE_61_SLOTS);count+=1
-    for bad in ("pg_statviz|14","pg_statviz|20","pg_track_settings|15","anon|15"):
+    assert set(q.SAME_RUN_SLOTS)-set(q.STATVIZ_SLOTS+q.DBMS_METADATA_SLOTS+q.PERMISSIONS_SLOTS+q.TRACK_SETTINGS_SLOTS)==set(q.FIXED_SLOTS+q.CRON_SLOTS+q.PARTMAN_SLOTS+q.RECORD_SLOTS+q.ROARING_SLOTS+q.HTTP_SLOTS+q.HINT_SLOTS+q.BIGM_SLOTS+q.PLPGSQL_CHECK_SLOTS+q.NOTICE_61_SLOTS);count+=1
+    for bad in ("pg_statviz|14","pg_statviz|20","pgfaceting|15","anon|15"):
         reject(lambda:q.route(bad));count+=1
     for slot in h.SLOTS:
         n=int(slot.rsplit("|",1)[1]);rt=h.route(slot);p,row=prep.row_plan(slot)
