@@ -61,6 +61,9 @@ def row_plan(slot):
     if slot in q.PGTAP_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.pgtap_helper().slot_row(plan,specs,slot)
+    if slot in q.PGAUDIT_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pgaudit_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
