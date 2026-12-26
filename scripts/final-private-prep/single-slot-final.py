@@ -437,6 +437,10 @@ def main():
             need(args.mode=="build_compare","EXACT_PGTAP_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"pgtap-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pgaudit-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PGAUDIT_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pgaudit-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -565,6 +569,7 @@ def main():
         bigm_ordinary_sdk_before=q1.bigm_ordinary_helper().sdk_before(work/"pgsql",row["slot_key"]) if fixed_same_run and row["slot_key"] in q1.BIGM_ORDINARY_SLOTS else None
         variables_sdk_before=q1.variables_helper().sdk_before(work/"pgsql",row["slot_key"]) if fixed_same_run and row["slot_key"] in q1.VARIABLES_SLOTS else None
         textsearch_sdk_before=q1.textsearch_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.TEXTSEARCH_SLOTS else None
+        pgaudit_sdk_before=q1.pgaudit_helper().sdk_before(work/"pgsql",row["slot_key"],actual_source) if fixed_same_run and row["slot_key"] in q1.PGAUDIT_SLOTS else None
         # No prior formal driver/finalizer, no GET/no publish. The dedicated
         # driver must validate exact source/recipe/license/host and owned runtime.
         phase="ACTUAL_UNSIGNED_DIAGNOSTIC_BUILD";driver_started=True
@@ -639,6 +644,8 @@ def main():
                     result["actualPgbouncerFdwBuildObservation"]=q1.pgbouncer_fdw_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.PGTAP_SLOTS:
                     result["actualPgtapBuildObservation"]=q1.pgtap_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
+                elif row["slot_key"] in q1.PGAUDIT_SLOTS:
+                    result["actualPgauditBuildObservation"]=q1.pgaudit_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",pgaudit_sdk_before)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:
