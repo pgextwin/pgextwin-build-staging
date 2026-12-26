@@ -29,6 +29,21 @@ $i=Get-Content -LiteralPath $PreparedInputsPath -Raw | ConvertFrom-Json -AsHasht
 Need ($f.slot_key -ceq $SlotKey -and $a.slot_key -ceq $SlotKey -and $i.slot -ceq $SlotKey -and $f.mode -ceq $Mode -and $a.mode -ceq $Mode -and $i.mode -ceq $Mode) 'SLOT_MODE_BINDING'
 Need ($a.workflow_head -ceq $head -and $f.workflow.head -ceq $head -and $a.candidate_input_manifest_sha256 -ceq (Sha $FramePath) -and $i.actualFrameSha256 -ceq (Sha $FramePath) -and $i.actualApprovalSha256 -ceq (Sha $ApprovalPath) -and $a.no_formal_actions -eq $true) 'APPROVAL_BINDING'
 Need ($i.sdkArchiveSha256 -ceq $f.sdk.sha256 -and $i.sdkOriginalDeleted -eq $true -and $i.effectiveRecipeSha256 -ceq $f.effective_recipe_sha256) 'SDK_OR_RECIPE_IDENTITY'
+# The wrapper observed the current Run's guard after its bound PGPORT receipt
+# and exact genuine SDK capsule checks. Do not recreate an epoch from a
+# historical receipt or approval time here. The whole SDK byte check above
+# remains a different observation from the preflight capsule.
+$producerPreflight=@{approvalRecordSha256=$i.actualApprovalSha256}
+if ($Mode -ceq 'BUILD_COMPARE') {
+    $guard=$i.actualGuardObservedEpoch
+    $capsule=$i.actualSdkPreflight
+    Need ((($guard -is [int]) -or ($guard -is [long])) -and $guard -gt 0 -and $capsule -is [string] -and $capsule -ceq $i.semanticInputs.sdk_preflight) 'ACTUAL_BUILD_PREFLIGHT_BINDING'
+    $expectedCapsule=('v1:{0}:{1}:{2}:{3}:{4}' -f $f.scope,$head,$a.recorded_epoch,$i.actualApprovalSha256,$i.sdkArchiveSha256)
+    Need ($capsule -ceq $expectedCapsule) 'ACTUAL_BUILD_PREFLIGHT_CAPSULE'
+    $producerPreflight.issuedEpoch=$a.recorded_epoch
+    $producerPreflight.guardObservedEpoch=$guard
+    $producerPreflight.sdkPreflight=$capsule
+}
 Need ($SlotKey -cmatch '^[a-z][a-z0-9_]*\|(15|16|17|18|19)$') 'SLOT_KEY'
 $ext,$majorText=$SlotKey.Split('|'); $major=[int]$majorText
 $analyzeMaterialization=($SlotKey -cin @('pgfr_analyze|15','pgfr_analyze|16','pgfr_analyze|17','pgfr_analyze|18') -and $Mode -ceq 'BRIDGE_WITNESS')
@@ -293,7 +308,7 @@ if ($ext -ceq 'q3c') {
 }
 $driverPhase='DRIVER_READBACK'
 $shape=@{schema='pgextwin.final-private-build-readback/v1';repo=$env:GITHUB_REPOSITORY;ref=$env:GITHUB_REF;commit=$head;run=$env:GITHUB_RUN_ID;attempt=1;slot=$SlotKey;mode=$Mode;scope=$f.scope;formalBindingCount=0;
- stage=@{candidateInputManifestSha256=$i.actualFrameSha256;preflight=@{approvalRecordSha256=$i.actualApprovalSha256};effectiveRecipeSha256=$i.effectiveRecipeSha256;sdkSha256=$i.sdkArchiveSha256;packageSha256=(Sha $zip);packageBytes=(Get-Item -LiteralPath $zip).Length};
+ stage=@{candidateInputManifestSha256=$i.actualFrameSha256;preflight=$producerPreflight;effectiveRecipeSha256=$i.effectiveRecipeSha256;sdkSha256=$i.sdkArchiveSha256;packageSha256=(Sha $zip);packageBytes=(Get-Item -LiteralPath $zip).Length};
  result=@{status='BUILD_COMPLETE_UNSIGNED_DIAGNOSTIC_ONLY';runtimeExecuted=$false;buildExit=0;cleanupSafe=$true;normalServerStopOrNotStarted=$true};
  driverWorkspaceRemoved=$false;workspaceRemoved=$false;taskRemoved=$true;egressRulesRemoved=$true;runtimeTaskCreated=$false;runtimeEgressRulesCreated=$false}
 $driverPhase='ADAPTER_REPORT'

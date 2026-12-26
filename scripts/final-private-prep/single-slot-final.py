@@ -411,6 +411,9 @@ def main():
         else:
             input_dir=c["temp"]/"pgextwin-private-inputs"
         fr,ar,q,m,fh,ah,prior_sdk=frame_inputs(c,row,mode,plan,args,input_dir)
+        # Actual current Run guard event after exact frame/approval/capsule and
+        # bound PGPORT receipt validation. Not the historical PGPORT bind time.
+        guard_epoch=int(time.time())
         source_manifest=recipe_row(row,m)
         # Exact same-Run SDK original GET only. The previous intake receipt is
         # a genuine historical static reference, not transferred SDK bytes.
@@ -485,6 +488,7 @@ def main():
         q3c=input_dir/"q3c-control-lock.json"
         prepared=work/"prepared-inputs.json"
         prepared.write_text(json.dumps({"semanticInputs":q["input_values"],"actualFrameSha256":fh,
+          "actualGuardObservedEpoch":guard_epoch,"actualSdkPreflight":q["input_values"]["sdk_preflight"],
           "actualApprovalSha256":ah,"slot":row["slot_key"],"mode":mode,"buildMode":mode,
           "sdkRoot":str(work/"pgsql"),"sdkArchiveSha256":stage["sdkSha256"],
           "actualSdkStaticReceipt":actual,"sdkOriginalDeleted":True,
@@ -512,6 +516,11 @@ def main():
         need(done.returncode==0,"DEDICATED_DIAGNOSTIC_NOT_COMPLETE")
         rb,raw=verify_driver_output(c,row,mode,m,fh,ah,diag)
         result=parse(rb)
+        if mode=="BUILD_COMPARE":
+            observed=result["stage"]["preflight"]
+            need(type(observed["guardObservedEpoch"]) is int and observed["guardObservedEpoch"]==guard_epoch and
+                 observed["sdkPreflight"]==args.sdk_preflight==q["input_values"]["sdk_preflight"] and
+                 observed["issuedEpoch"]==parse(local_read(ar))["recorded_epoch"],"ACTUAL_BUILD_PREFLIGHT_READBACK_BINDING")
         if fixed_same_run:
             # Actual adapter facts are captured before its owned workspace is deleted.
             if row["slot_key"] in q1.FIXED_SLOTS:
