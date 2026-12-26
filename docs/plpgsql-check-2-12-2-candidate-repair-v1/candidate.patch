@@ -1,0 +1,123 @@
+diff --git a/extensions/plpgsql_check/adapter.ps1 b/extensions/plpgsql_check/adapter.ps1
+index 8fa9bf2bc0e7b3207e1723c15e92f7825d8243e8..2986f7b61201e6c6c5c7c218a2510dd8dbfd89d1 100644
+--- a/extensions/plpgsql_check/adapter.ps1
++++ b/extensions/plpgsql_check/adapter.ps1
+@@ -12,7 +12,7 @@
+ 
+     The export surface is a checked-in audit, not a scan of whatever the
+     source happens to declare: the adapter selects the audited SQL-callable C
+-    function list for the declared pin (23 for v2.11.3, 25 for v2.12.1),
++    function list for the declared pin (23 for v2.11.3, 25 for v2.12.1 or v2.12.2),
+     cross-checks each one against the
+     PG_FUNCTION_INFO_V1() declarations in src/*.c and against the install
+     SQL, and audits the hook callbacks registered by _PG_init. It fails on
+@@ -34,7 +34,7 @@
+     for packaging. The control file and the install SQL are shipped from
+     the pinned upstream checkout by the packaging step, not by this
+     adapter; this adapter only verifies that they report the pinned SQL
+-    version (2.11 for v2.11.3, 2.12 for v2.12.1).
++    version (2.11 for v2.11.3, 2.12 for v2.12.1 or v2.12.2).
+ #>
+ [CmdletBinding()]
+ param(
+@@ -100,7 +100,10 @@
+ # 25 declarations, 25 unique, all 25 referenced in SQL
+ # (+2 in src/tablefunc.c: plpgsql_profiler_function_branches_tb,
+ # plpgsql_profiler_function_branches_tb_name).
+-# Do not carry this list forward to another pin without regenerating and reviewing it.
++# Re-audited independently for v2.12.2 / fe945c992c945635c12f31920771ff27fcc39cae:
++# all 20 src/*.c, 25/25 declarations, 25/25 SQL references, no new or removed entry.
++# The reviewed v2.12.2 set is exactly identical, so reuse this explicit array.
++# Do not carry it forward to another pin without regenerating and reviewing it.
+ $script:AuditedFunctionsV2121 = @(
+     'plpgsql_check_function',
+     'plpgsql_check_function_name',
+@@ -132,7 +135,7 @@
+ $script:AuditedFunctions = $script:AuditedFunctionsV2113
+ 
+ # Exported function-pointer callbacks registered by _PG_init for the exact
+-# audited v2.11.3 and v2.12.1 pins. PostgreSQL 15+ requires both profiler
++# audited v2.11.3, v2.12.1 and v2.12.2 pins. PostgreSQL 15+ requires both profiler
+ # shmem hooks to be reachable outside the DLL. Keep this list in sync with
+ # the audited assignments in src/plpgsql_check.c.
+ $script:AuditedHookCallbacks = @(
+@@ -184,16 +187,24 @@
+     if ($Declaration.upstream.repository -ne $script:PinnedUpstreamRepository) {
+         Fail "Upstream repository '$($Declaration.upstream.repository)' does not match the pinned repository '$script:PinnedUpstreamRepository'."
+     }
+-    # Select the next audited pin only as an exact ref/version/commit tuple.
+-    # Keep the current main pin (v2.11.3 / SQL 2.11 / 23 functions) usable until
+-    # the genuine manifest-only candidate (v2.12.1 / SQL 2.12 / 25 functions)
+-    # is regenerated on a protected main containing this housing change.
++    # Select each separately audited pin only as an exact ref/version/commit tuple.
++    # Preserve the legacy v2.11.3 and v2.12.1 routes; v2.12.2 is a separate
++    # candidate pin with the independently re-audited 25-function SQL 2.12 set.
+     if ($Declaration.upstream.ref -ceq 'v2.12.1' -and
+         $Declaration.upstream.version -ceq '2.12.1' -and
+         $Declaration.upstream.commit -ceq '12c9e748218eac6c04a5dd57b4a6974826fbbf6d') {
+         $script:PinnedUpstreamRef = 'v2.12.1'
+         $script:PinnedUpstreamVersion = '2.12.1'
+         $script:PinnedUpstreamCommit = '12c9e748218eac6c04a5dd57b4a6974826fbbf6d'
++        $script:PinnedSqlVersion = '2.12'
++        $script:AuditedFunctions = $script:AuditedFunctionsV2121
++    }
++    elseif ($Declaration.upstream.ref -ceq 'v2.12.2' -and
++        $Declaration.upstream.version -ceq '2.12.2' -and
++        $Declaration.upstream.commit -ceq 'fe945c992c945635c12f31920771ff27fcc39cae') {
++        $script:PinnedUpstreamRef = 'v2.12.2'
++        $script:PinnedUpstreamVersion = '2.12.2'
++        $script:PinnedUpstreamCommit = 'fe945c992c945635c12f31920771ff27fcc39cae'
+         $script:PinnedSqlVersion = '2.12'
+         $script:AuditedFunctions = $script:AuditedFunctionsV2121
+     }
+diff --git a/extensions/plpgsql_check/extension.json b/extensions/plpgsql_check/extension.json
+index 3b6b7f0741a2f3b6d317bea66adcf843efe42114..3467fc15c4f7695f7906dd65c2c0e29812dab09b 100644
+--- a/extensions/plpgsql_check/extension.json
++++ b/extensions/plpgsql_check/extension.json
+@@ -85,7 +85,7 @@
+       "PostgreSQL tested:   {pgTested}",
+       "Architecture:        Windows x64",
+       "Compiler:            MSVC x64",
+-      "License:             BSD 3-Clause; see LICENSE"
++      "License:             MIT; see LICENSE"
+     ]
+   },
+   "license": {
+diff --git a/extensions/plpgsql_check/README.md b/extensions/plpgsql_check/README.md
+index 883b7b601bca84b9a821d90de926d817aac28dfd..16416d2ab218e073a9a3401818f18dd332fbab78 100644
+--- a/extensions/plpgsql_check/README.md
++++ b/extensions/plpgsql_check/README.md
+@@ -2,11 +2,11 @@
+ 
+ [日本語](README_ja.md) | English
+ 
+-Central pgextwin Windows x64 declaration for [okbob/plpgsql_check](https://github.com/okbob/plpgsql_check) (tag `v2.11.1`, version `2.11.1`, pinned commit `08fe12edb7a2ea4de15a43722729948414fce136`, SQL `default_version` `2.11`, DLL + SQL extension built via Meson 1.8.3 / Ninja 1.11.1.4 with MSVC x64). This is an unofficial Windows build; the upstream project does not publish Windows binaries for this extension.
++Central pgextwin Windows x64 declaration for [okbob/plpgsql_check](https://github.com/okbob/plpgsql_check) (tag `v2.12.2`, version `2.12.2`, pinned commit `fe945c992c945635c12f31920771ff27fcc39cae`, SQL `default_version` `2.12`, DLL + SQL extension built via Meson 1.8.3 / Ninja 1.11.1.4 with MSVC x64). This is an unofficial Windows build; the upstream project does not publish Windows binaries for this extension.
+ 
+ - Target PostgreSQL majors: `15`, `16`, `17`, `18`, `19`
+-- Build: Meson adapter (`adapter.ps1`) with a checked-in export audit for the pinned commit (23 SQL-callable C functions plus `Pg_magic_func` and `_PG_init`); the adapter generates `pgextwin.exports.def` and inserts `vs_module_defs` into the upstream Meson `shared_module(...)` block in a disposable source copy. PostgreSQL 19 is built with `-Dc_std=c11`. No persistent source patch is applied.
++- Build: Meson adapter (`adapter.ps1`) with a checked-in export audit for the pinned commit (25 SQL-callable C functions, their 25 `pg_finfo_` entries, `Pg_magic_func`, `_PG_init`, and two audited profiler shared-memory hooks (54 exports)); the adapter generates `pgextwin.exports.def` and inserts `vs_module_defs` into the upstream Meson `shared_module(...)` block in a disposable source copy. PostgreSQL 19 is built with `-Dc_std=c11`. The existing profiler shared-memory sizing repair is applied only to that disposable copy. No persistent source patch is applied.
+ - Runtime requirements: none for `CREATE EXTENSION plpgsql_check` and `plpgsql_check_function`; see the upstream documentation for the profiler and tracer features, which need the module preloaded.
+ - Usage: `CREATE EXTENSION plpgsql_check;` then, for example, `SELECT * FROM plpgsql_check_function('my_function()'::regprocedure);`
+-- License: see [licenses/LICENSE](licenses/LICENSE) (the upstream license, byte-identical to the pinned upstream `LICENSE`)
++- License: see [licenses/LICENSE](licenses/LICENSE) (the MIT license text, byte-identical to the pinned upstream `LICENSE`; upstream `META.json` labels its license `bsd`, which does not describe that text)
+ - Upstream documentation: [okbob/plpgsql_check](https://github.com/okbob/plpgsql_check) (its `README.md` is shipped in the package as `UPSTREAM-README.md`)
+diff --git a/extensions/plpgsql_check/README_ja.md b/extensions/plpgsql_check/README_ja.md
+index be0c8fe545191ece3d13581d74d5d7437cde5cf9..cdb5b79b6a36154593f3a3623a361c2b3c2d641a 100644
+--- a/extensions/plpgsql_check/README_ja.md
++++ b/extensions/plpgsql_check/README_ja.md
+@@ -2,11 +2,11 @@
+ 
+ [English](README.md) | 日本語
+ 
+-[okbob/plpgsql_check](https://github.com/okbob/plpgsql_check)（タグ `v2.11.1`、バージョン `2.11.1`、ピン留めコミット `08fe12edb7a2ea4de15a43722729948414fce136`、SQL `default_version` `2.11`、MSVC x64 を用いた Meson 1.8.3 / Ninja 1.11.1.4 でビルドする DLL + SQL 拡張機能）の pgextwin 中央 Windows x64 定義です。これは非公式の Windows ビルドであり、上流プロジェクトはこの拡張機能の Windows バイナリを公開していません。
++[okbob/plpgsql_check](https://github.com/okbob/plpgsql_check)（タグ `v2.12.2`、バージョン `2.12.2`、ピン留めコミット `fe945c992c945635c12f31920771ff27fcc39cae`、SQL `default_version` `2.12`、MSVC x64 を用いた Meson 1.8.3 / Ninja 1.11.1.4 でビルドする DLL + SQL 拡張機能）の pgextwin 中央 Windows x64 定義です。これは非公式の Windows ビルドであり、上流プロジェクトはこの拡張機能の Windows バイナリを公開していません。
+ 
+ - 対象 PostgreSQL メジャーバージョン: `15`、`16`、`17`、`18`、`19`
+-- ビルド: ピン留めコミット向けのチェックイン済みエクスポート監査（SQL 呼び出し可能な C 関数 23 件に加えて `Pg_magic_func` と `_PG_init`）を備えた Meson アダプター（`adapter.ps1`）を使用します。アダプターは `pgextwin.exports.def` を生成し、使い捨てのソース複製内の上流 Meson `shared_module(...)` ブロックに `vs_module_defs` を挿入します。PostgreSQL 19 は `-Dc_std=c11` を指定してビルドします。永続的なソースパッチは適用しません。
++- ビルド: ピン留めコミット向けのチェックイン済みエクスポート監査（SQL 呼び出し可能な C 関数 25 件、それらの `pg_finfo_` 25 件、`Pg_magic_func`、`_PG_init`、監査済みプロファイラー共有メモリフック2件の計54エクスポート）を備えた Meson アダプター（`adapter.ps1`）を使用します。アダプターは `pgextwin.exports.def` を生成し、使い捨てのソース複製内の上流 Meson `shared_module(...)` ブロックに `vs_module_defs` を挿入します。PostgreSQL 19 は `-Dc_std=c11` を指定してビルドします。既存のプロファイラー共有メモリサイズ補正もその使い捨て複製内だけに適用します。永続的なソースパッチは適用しません。
+ - 実行時要件: `CREATE EXTENSION plpgsql_check` および `plpgsql_check_function` の利用には不要です。事前ロードが必要なプロファイラーおよびトレーサー機能については、上流ドキュメントを参照してください。
+ - 使用方法: `CREATE EXTENSION plpgsql_check;` を実行した後、たとえば `SELECT * FROM plpgsql_check_function('my_function()'::regprocedure);` を実行します。
+-- ライセンス: [licenses/LICENSE](licenses/LICENSE) を参照してください（ピン留めされた上流 `LICENSE` とバイト同一の上流ライセンス）。
++- ライセンス: [licenses/LICENSE](licenses/LICENSE) を参照してください（ピン留めされた上流 `LICENSE` とバイト同一の MIT ライセンス文面。上流 `META.json` の `bsd` 表記とは一致しません）。
+ - 上流ドキュメント: [okbob/plpgsql_check](https://github.com/okbob/plpgsql_check)（上流の `README.md` はパッケージ内に `UPSTREAM-README.md` として同梱されます）
