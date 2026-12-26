@@ -29,6 +29,53 @@ def row_plan(slot):
     need(row["sequence"]==route["sequence"] and row["kind"]=="BUILD_COMPARE","FIXED_FIRST_TEN_SLOT")
     need(row["candidate_source"]["upstreamCommit"]==route["source_commit"] and row["sdk_expected"]["sha256"]==route["sdk_sha256"],"ACTUAL_FIXED_SLOT_PLAN_PINS")
     return plan,row
+# Run 51808551945 / artifact 17857825772. Pin the raw Windows JSON,
+# including line endings. This receipt attests static identity only.
+WINFLEX_RECEIPT_SHA256 = "db6ddfec5ba761b10bbf2b9a37e09e95600d39dd5edc59e0c0ab7ff51c81fe1e"
+
+def winflex_fields(plan, receipt):
+    need(q.sha(receipt) == WINFLEX_RECEIPT_SHA256, "ORIGINAL_HOST_WINFLEX_RECEIPT_REQUIRED")
+    observed = q.prior_host_receipt(q.parse(receipt), "winflex")["actual"]
+    archive, exe = observed["archive"], observed["member"]
+    pin = plan["sourceExtras"]["winflex"]
+    need(archive == {"sha256": pin["sha256"], "bytes": pin["bytes"]}
+         and exe["path"] == "win_flex.exe" and exe["sha256"] == pin["exeSha256"]
+         and exe["bytes"] == pin["exeBytes"], "WINFLEX_HOST_PLAN_MISMATCH")
+    return {
+        "host_local_winflex_positive": True,
+        "winflex_host_intake_receipt_sha256": q.sha(receipt),
+        "winflex_archive_bytes": archive["bytes"],
+        "winflex_archive_sha256": archive["sha256"],
+        "winflex_exe_bytes": exe["bytes"],
+        "winflex_exe_sha256": exe["sha256"],
+    }
+
+def bind_bridge_winflex(a, plan, manifest, receipts):
+    # Keep the original alongside the private inputs for independent review.
+    # No WinFlex GET, execution or new event member. The frame digest covers
+    # the measured fields and original receipt digest before any approval.
+    original = getattr(a, "winflex_receipt", None) or os.environ.get("PGEXTWIN_BRIDGE_WINFLEX_RECEIPT")
+    need(original, "ORIGINAL_HOST_WINFLEX_RECEIPT_REQUIRED")
+    win = w.local_read(pathlib.Path(original).absolute())
+    manifest["host"].update(winflex_fields(plan, win))
+    receipts["winflex"] = win
+
+def write_runtime_frame(a, plan, manifest, receipts):
+    bind_bridge_winflex(a, plan, manifest, receipts)
+    a.out.mkdir(mode=0o700, exist_ok=False)
+    (a.out / "receipts").mkdir(mode=0o700)
+    for name, data in receipts.items():
+        put(a.out / "receipts" / (name + ".json"), data)
+    frame_bytes = q.canonical(manifest) + b"\n"
+    put(a.out / "private-frame.json", frame_bytes)
+    return frame_bytes
+
+def check_winflex_sidecar(inputs, manifest):
+    path = inputs / "receipts" / "winflex.json"
+    host = manifest["host"]
+    expected = winflex_fields(w.fixed_plan(), w.local_read(path.absolute()))
+    need(all(host[k] == v for k, v in expected.items()), "WINFLEX_SIDECAR_MISMATCH")
+
 def make_frame(a):
     head=current_head(a.expected_commit)
     plan,row=row_plan(a.slot);route=q.route(a.slot)
@@ -54,7 +101,7 @@ def make_frame(a):
     if route["needsWinflex"]:
         need(a.winflex_receipt is not None,"REQUIRED_FIXED_SLOT_WINFLEX_RECEIPT")
         receipts["winflex"]=read(a.winflex_receipt);q.prior_host_receipt(q.parse(receipts["winflex"]),"winflex")
-    else:need(a.winflex_receipt is None,"WINFLEX_RECEIPT_NOT_DECLARED_FOR_SLOT")
+    elif not row.get("central_provider"):need(a.winflex_receipt is None,"WINFLEX_RECEIPT_NOT_DECLARED_FOR_SLOT")
     if a.slot in q.HTTP_SLOTS:
         need(a.curl_receipt is not None,"HTTP_CURL_HOST_RECEIPT_REQUIRED")
         receipts["curl"]=read(a.curl_receipt);q.curl_receipt(q.parse(receipts["curl"]))
@@ -107,6 +154,8 @@ def make_frame(a):
             frame["host"].update(hint_separate_local_intake_wired=True,hint_flex_version_expected="2.6.4")
         else:frame["host"]["pg_tle_local_intake_wired"]=True
     need(live["guards_independently_reviewed"] is True,"MUSE_REVIEWED_ACTUAL_WORKFLOW_GUARDS")
+    if row.get("central_provider"):
+        bind_bridge_winflex(a, plan, frame, receipts)
     w.recipe_row(row,frame)
     a.out.mkdir(exist_ok=False);(a.out/"receipts").mkdir()
     for n,b in receipts.items():put(a.out/"receipts"/(n+".json"),b)
@@ -117,6 +166,8 @@ def pack(a):
     head=current_head(a.expected_commit);plan,row=row_plan(a.slot)
     fr=read(a.inputs/"private-frame.json");ar=read(a.approval)
     m=q.parse(fr);aobj=q.parse(ar)
+    if row.get("central_provider"):
+        check_winflex_sidecar(a.inputs, m)
     need(m["candidate_source_head"]==head and aobj["workflow_head"]==head,"ACTUAL_CANDIDATE_HEAD")
     v=w.validate_single_slot_frame(plan,row,"BUILD_COMPARE",m,q.sha(fr),aobj,q.sha(ar))
     capsule=v["input_values"]["sdk_preflight"]
