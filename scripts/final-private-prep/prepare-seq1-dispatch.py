@@ -25,6 +25,9 @@ def row_plan(slot):
     if slot in q.DBMS_METADATA_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.dbms_metadata_helper().slot_row(plan,specs,slot)
+    if slot in q.PERMISSIONS_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.permissions_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
