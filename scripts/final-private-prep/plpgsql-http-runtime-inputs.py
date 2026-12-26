@@ -40,7 +40,7 @@ REF = "refs/heads/candidate/final-296-v1"
 PLPGSQL_SLOTS = tuple(f"plpgsql_check|{n}" for n in (15, 16, 17, 18, 19))
 HTTP_SLOTS = tuple(f"http|{n}" for n in (15, 17, 18, 19))
 SLOTS = PLPGSQL_SLOTS + HTTP_SLOTS
-LOCK = "2e9cdbe23b9d655dbad8663b38211d4bada8acb88306305d3ddfb698a3e7d76d"
+LOCK = "a1fc443f5334ce9a6effdaa0032cb140dee11dd87bdf44a3dc38e67aa3d7cb9e"
 
 
 def packet(d):

@@ -1,0 +1,222 @@
+{
+  "schema": "pgextwin.bridge-final-integration-freeze-manifest/v1",
+  "bridgeFinalIntegration": {
+    "numerator": 1,
+    "denominator": 1,
+    "status": "COMPLETE_IMPLEMENTATION_AND_OFFLINE_VERIFICATION"
+  },
+  "outOfScopeHeldCounters": {
+    "formalBindingCount": 0,
+    "bridgeLiveDispatchSupply": "0/9",
+    "bridgeTechnicalClosure": "0/28",
+    "formalBridgeClosure": "0/28",
+    "formalCombination": "0/296",
+    "trueBlockersClosed": "3/6",
+    "ownerFinalDecision": "0/1"
+  },
+  "bases": {
+    "privateCandidateRepo": "pgextwin/private-prep",
+    "privateCandidateBranch": "candidate/final-296-v1",
+    "privateBaseHead": "1717da22717ab975c63577262c63861d34a1b4c1",
+    "privateBaseEffectiveRecipesSha256": "f21aeec7b2f9700b93f4bef9003dd0ea8d3ca850fb35c65f73dd99ea1b18a7ee",
+    "privateBaseCommonSha256": "fc00704e67f04b4ec81ed36c38ea9b6dfe5187a77bd862bb260c8df6acdca155",
+    "privateDriverPath": "build/scripts/invoke-final-private-diagnostic.ps1",
+    "privateDriverSha256": "2e820dc6de8758c474454fccb4abd72913fea3cec337fa00afd3c36d9b7d34c8",
+    "public930DriverSha256": "d1522df813dbce6686108e2b351a3dbe6bc58f704c52b1e6fffa7cd1cfe2e243",
+    "privateQ3cPinCount": 35,
+    "privateSharedFileCount": 148,
+    "privateRecipeSlotCount": 296,
+    "staging930Head": "98b2e6a9a3823ce136765a99dd03ec967a0fff8e",
+    "staging956Head": "c4ebcc1b2d3d1bd3a93452ec390d0826e49ef019",
+    "staging965Head": "94aed1e35bb67453c1a2d1b17ea5355951a0b07c",
+    "bridgeScopedPinsPath": "docs/bridge-scoped-inputs/pins.json",
+    "bridgeScopedPinsSha256": "c2f2d69a235116c26b9324c310ed54b05e06f6ca3463ab1731b7a88d1b6b79be"
+  },
+  "mergeOrderForCandidateFreeze": [
+    {
+      "step": 1,
+      "state": "ALREADY_APPLIED_ON_1717DA22",
+      "ref": "pgextwin/private-prep@candidate/final-296-v1 (1717da22717ab975c63577262c63861d34a1b4c1)",
+      "sourcePrs": [
+        "#847",
+        "#850",
+        "#926",
+        "#929"
+      ],
+      "note": "Semantic apply already on candidate/final-296-v1 preserving private originals (#829/#834/#838/#842 and private driver 2e820dc6...). Do NOT raw-overwrite from #930."
+    },
+    {
+      "step": 2,
+      "state": "APPLY_ONTO_1717DA22",
+      "ref": "staging PR #956 (c4ebcc1b2d3d1bd3a93452ec390d0826e49ef019, base #930)",
+      "sourcePrs": [
+        "#956"
+      ],
+      "note": "Original WinFlex receipt binding across 24 bridge operations and #592 local-only preparation."
+    },
+    {
+      "step": 3,
+      "state": "APPLY_ONTO_1717DA22",
+      "ref": "staging PR #965 (94aed1e35bb67453c1a2d1b17ea5355951a0b07c, base #956)",
+      "sourcePrs": [
+        "#965"
+      ],
+      "note": "12/12 producer direct diagnostic inputs, #598 runtime own-package installedMembers fix, timeseries backend loaded-cron observation, 103-slot roster test fix."
+    },
+    {
+      "step": 4,
+      "state": "APPLY_ONTO_1717DA22",
+      "ref": "this PR (base #965)",
+      "sourcePrs": [
+        "witness-lock-merge",
+        "bridge-final-integration-verifier"
+      ],
+      "note": "plpgsql_check PG15-19 1717da22 runtime witness lock update (LOCK a1fc443f..., 4 http slots preserved) plus 1-shot combined 8-file freeze verification and 296-slot recomputation."
+    },
+    {
+      "step": 5,
+      "state": "MUSE_EXECUTES_SINGLE_COMMIT_FREEZE",
+      "ref": "pgextwin/private-prep@candidate/final-296-v1",
+      "sourcePrs": [],
+      "note": "Apply only the 8 allowlisted candidateOverlayFiles onto 1717da22, recompute metadata/final-private-prep/effective-recipes.json in private (expected a0fafbec...), run verify-combined-tree + offline suites, commit and push ONCE to freeze final candidate HEAD."
+    }
+  ],
+  "candidateOverlayFiles": [
+    {
+      "path": "scripts/final-private-prep/prepare-seq1-dispatch.py",
+      "group": "bridge-956-965",
+      "sourcePr": "#956",
+      "inSourceFilesShared": true,
+      "bytes": 14938,
+      "sha256": "d51ba0ddd4be34b7a27728d81e08a53213aa2536c8e451b473e1f3b7d66beb38"
+    },
+    {
+      "path": "scripts/final-private-prep/record16-runtime.py",
+      "group": "bridge-956-965",
+      "sourcePr": "#956+#965",
+      "inSourceFilesShared": true,
+      "bytes": 31795,
+      "sha256": "a504dea4eec880fc681c94bc11d40855558390295f1717101ff94c0865a5d54a"
+    },
+    {
+      "path": "scripts/final-private-prep/analyze-runtime.py",
+      "group": "bridge-956-965",
+      "sourcePr": "#956+#965",
+      "inSourceFilesShared": true,
+      "bytes": 23370,
+      "sha256": "72484c4450dce2bd45deeddacd03a64eaefa24eef62adeeb9fc27d03f14e7102"
+    },
+    {
+      "path": "scripts/final-private-prep/timeseries-runtime.py",
+      "group": "bridge-956-965",
+      "sourcePr": "#956+#965",
+      "inSourceFilesShared": true,
+      "bytes": 23085,
+      "sha256": "419448cfff34eda9ab7a5b81b399b25b0fcf9ce2772cdaa636831f8ff272f488"
+    },
+    {
+      "path": "scripts/final-private-prep/timeseries-runtime/probe.py",
+      "group": "bridge-956-965",
+      "sourcePr": "#965",
+      "inSourceFilesShared": true,
+      "bytes": 20074,
+      "sha256": "93d7b6c86d219bd87d4868b013bd599e1ecbefb76ce4990f29a83d5c04d3cbd3"
+    },
+    {
+      "path": "scripts/final-private-prep/test-bridge-first-inputs.py",
+      "group": "bridge-956-965",
+      "sourcePr": "#965",
+      "inSourceFilesShared": true,
+      "bytes": 13352,
+      "sha256": "bf8c64377bb91b1273da93e3702e60f3a0009380a73f084beb7d7cfcd203332d"
+    },
+    {
+      "path": "scripts/final-private-prep/plpgsql-http-runtime-inputs.py",
+      "group": "witness-lock",
+      "sourcePr": "this-pr",
+      "inSourceFilesShared": true,
+      "bytes": 15754,
+      "sha256": "46c4708cc2981707d1eb88e20e5b029989d908f52323400ec56aa02debfe79fe"
+    },
+    {
+      "path": "metadata/final-private-prep/plpgsql-http-runtime-fixed-inputs.json",
+      "group": "witness-lock",
+      "sourcePr": "this-pr",
+      "inSourceFilesShared": false,
+      "bytes": 29274,
+      "sha256": "a1fc443f5334ce9a6effdaa0032cb140dee11dd87bdf44a3dc38e67aa3d7cb9e"
+    }
+  ],
+  "preservedPrivateOriginals": {
+    "metadata/final-private-prep/effective-recipes.json": "f21aeec7b2f9700b93f4bef9003dd0ea8d3ca850fb35c65f73dd99ea1b18a7ee",
+    "metadata/final-private-prep/notice-61-slot-manifest.json": "b8649b0c7b8731e112dde135559c77dde567eafb3e34bd78885849054c760a07",
+    "metadata/final-private-prep/q3c-control-roster-candidate.json": "00d997b494958e1e75ab72fe19d6c987e8b09efc6f95fdde893940a819a7cdd3",
+    "build/scripts/invoke-final-private-diagnostic.ps1": "2e820dc6de8758c474454fccb4abd72913fea3cec337fa00afd3c36d9b7d34c8",
+    "scripts/final-private-prep/single-slot-final.py": "0e06f9e8612679a3f0860519d3a7cc2b07668f183f8a8ee95c4bcd20ba6deef6"
+  },
+  "workflowSha256": {
+    ".github/workflows/single-slot-final.yml": "15bf611aa9685675744a9d917e01ae15600467715fb15a748c0889ef2a48000a",
+    ".github/workflows/build-extension.yml": "7f363b9bc12a5db36dabf712d8eb5057d6a7ef17769f73b20d756f8e1f91ad2f",
+    ".github/workflows/central-extension-attested.yml": "c5dbf3c18e7f3bb66862b216b878dd3be5a3d5b627c27de29217f18c983a07dc",
+    ".github/workflows/record16-extension-attested.yml": "6e251c852468ecb76e3d0f406c3e9af7282ed8bf15895d13567504dc56aa94b7"
+  },
+  "witnessLock": {
+    "previousLockSha256": "2e9cdbe23b9d655dbad8663b38211d4bada8acb88306305d3ddfb698a3e7d76d",
+    "newLockSha256": "a1fc443f5334ce9a6effdaa0032cb140dee11dd87bdf44a3dc38e67aa3d7cb9e",
+    "plpgsqlProducerHead": "1717da22717ab975c63577262c63861d34a1b4c1",
+    "plpgsqlRuns": {
+      "plpgsql_check|15": 51930993916,
+      "plpgsql_check|16": 51931178222,
+      "plpgsql_check|17": 51931352508,
+      "plpgsql_check|18": 51931500724,
+      "plpgsql_check|19": 51931694412
+    },
+    "httpSlotsPreserved": [
+      "http|15",
+      "http|17",
+      "http|18",
+      "http|19"
+    ]
+  },
+  "recomputedProjections": {
+    "bridgeOnlySixFiles": {
+      "sharedFilesUpdated": 6,
+      "trackedFilesUpdated": 6,
+      "commonSha256": "7115dfed2edf96e9ba5e3e67a73846a7a347e4894c7cc07a55d92144beb6e076",
+      "privateIndexSha256": "d3d9e1a9f31459300047d1234fda7869086c3251e74f61c21a2efbeb78e92420"
+    },
+    "combinedFreezeEightFiles": {
+      "sharedFilesUpdated": 7,
+      "trackedFilesUpdated": 8,
+      "commonSha256": "43eada5572f3f4037ea263743fa50dcc267f22ccd224ea07ef3d2fa7942de7be",
+      "privateIndexSha256": "a0fafbecb007e5cae56b98c4db7acadf021fd8f7c8a1f7bccaeee969e18f9a63"
+    }
+  },
+  "combinedFreezeSlotRecipes": {
+    "pg_cron|15": "8d7cf70669a0ee5db4cff45a014587c7a986650300f536a552953e0b14bf33ee",
+    "pg_cron|16": "0f1ebaa3df681669e62c834a45537d801a1ae1ea1fabab36f9baf49be43580a8",
+    "pg_cron|17": "88de0e635c8fd0ad2a7db8b8eeda391fb5c83eaeda4f58dd001070858f6c993c",
+    "pg_cron|18": "68a1864acac089b2d2e28b17cbcefa6f18164dd9bd62c40a49477f051806d3d3",
+    "pg_partman|15": "75954a1d50d4838456918a2b0f48af0638de265f3855f4af3572416aec8d5cf5",
+    "pg_partman|16": "4ab56fd8d909e7f5e4115fe4388b966e409c0a0f1185e9ff78ca56a8502a1cc2",
+    "pg_partman|17": "222c176338aeae61a9621cebf67934b6f1e6270ca9f5e7091310370a1bb05906",
+    "pg_partman|18": "71c633390719985b982b10af6e04852a10966ebac3d1e2150c34b65b6ddf1b8d",
+    "pgfr_record|15": "19f031dea54ba6164ba5af82260936ed113245709f5ad7f1588878e3f58c65c1",
+    "pgfr_record|16": "9d498895969689f147da5b3cd60f4a796e5c1f3c21ac3813079ed6174704737f",
+    "pgfr_record|17": "9b5b1d1faac534a1c9c6a604951502716983f6c738318bff431906e2229923c6",
+    "pgfr_record|18": "eec8a2a7da75e54a7f87163c645556944efc4df2b626e9347ca36d8c3776b0fd",
+    "pgfr_analyze|15": "0ffe42f511286abab760c9c10bde3ae8415b9fd9d97d7bbced69af18349efbb0",
+    "pgfr_analyze|16": "7d365f98c800537e934f3ce64d0fae13def87754f5f4d9ca28ad17d76a706d01",
+    "pgfr_analyze|17": "8fc4a55e90a3f0feb41829d7c3f029f6468a7eb17df3354dd69c08a896a12c21",
+    "pgfr_analyze|18": "ef5f4002b5777b59093fd73034e419058b9f41781aadf79249c43d7810fa6a95",
+    "timeseries|15": "6a1cca3fd7ffb0cd26d92b92b20c90c8a994c2068a93e3bf89bdc5966764f87a",
+    "timeseries|16": "59105d3c0e9c32f305a08c9065a9e11479693ec1b206a2b931bb06c58ed9a76e",
+    "timeseries|17": "48202653f67ad16698262a92eb29cc73d0fde63e71640b6c172efb1f4074d570",
+    "timeseries|18": "ade7b93fd7208ec6bf0f1155b276117394b2b15d232c0de3f1fdce8ff0bd51b6",
+    "plpgsql_check|15": "a65badcec9e9c53b5b54bf251c2291efc3f765d17f38909efae908b7bd7726ad",
+    "plpgsql_check|16": "b17812fd6ed2e9b059ecb63c7d6552ece2f86474508d2b3e39c6bc0ed83ce83d",
+    "plpgsql_check|17": "0bcb24dbc079bd9c09e248b23aeab258d32389a4c1086cc33597fd9132fa91c4",
+    "plpgsql_check|18": "c3ecf9befcd5b3913a4a14f8cf09893187f8f68f735f2790be5c5a5ed3ada5af",
+    "plpgsql_check|19": "254de9cd771ee8ac034fb73125a167bb8feeab91a9ee425fa9d7df51092b3bd0"
+  }
+}
