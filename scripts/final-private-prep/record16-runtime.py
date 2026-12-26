@@ -137,6 +137,15 @@ def pack(a):
     need(len(payload)<=65535,"GITHUB_WORKFLOW_INPUT_PAYLOAD_LIMIT");put(a.output,payload)
     print(json.dumps({"slot":slot,"scope":rc["scope"],"head":head,"inputBytes":len(payload),"actualApprovalSha256":q.sha(ar),"dispatchPerformed":False}))
 def member_dict(m):return {n:{"bytes":v[0],"sha256":v[1]} for n,v in m.items()}
+def observed_own_members(worker_stage, result, own):
+    """#598 compares stage to the own ZIP. Keep the complete #662 maps on result."""
+    combined = worker_stage["installedMembers"]
+    need(combined == result["installedBefore"] == result["installedAfter"],
+         "WORKER_COMBINED_INSTALL_MISMATCH")
+    observed = {name: combined[name] for name in own}
+    need(observed == member_dict(own), "WORKER_OWN_INSTALL_MISMATCH")
+    return observed
+
 def tool_readback(pg,slot=b.RECORD):
     got={}
     for n,expected in runtime_contract(slot)["tools"].items():
@@ -239,7 +248,7 @@ def run(a):
         readback={"schema":"pgextwin.final-private-runtime-readback/v1","repo":c["repo"],"ref":c["ref"],"commit":c["head"],"run":c["run"],"attempt":1,"slot":slot,"mode":MODE,"scope":rc["scope"],
           "formalBindingCount":0,"stage":{"candidateInputManifestSha256":q.sha(fr),"candidateSourceHead":m["candidate_source_head"],"preflight":{"approvalRecordSha256":q.sha(ar),"issuedEpoch":approval["recorded_epoch"],"guardObservedEpoch":guard_epoch,"sdkPreflight":v["input_values"]["sdk_preflight"]},
           "effectiveRecipeSha256":m["effective_recipe_sha256"],"sdkSha256":rc["sdksha"],"sdkEntryCount":rc["entry_count"],"packageSha256":record["actual_inner_sha256"],"packageBytes":record["actual_inner_bytes"],
-          "installedMembers":actual["installedMembers"],"localSdkDependency":actual["localSdkDependency"],"tools":tools,"runtimePortObservation":actual["runtimePortObservation"],
+          "installedMembers":observed_own_members(actual,result,own),"localSdkDependency":actual["localSdkDependency"],"tools":tools,"runtimePortObservation":actual["runtimePortObservation"],
           "producerOutputDescriptorSha256":m["actual_record_output_descriptor_sha256"],"providerInputDescriptorSha256":m["actual_provider_descriptor_sha256"],"actualProviderReceipt":co,"actualRecordReceipt":ro},
           "result":result,"egressProbe":worker["egressProbe"],"workspaceRemoved":True,"taskRemoved":True,"egressRulesRemoved":True,"actualPriorOriginalsDeleted":True}
         put(out/"readback.json",packet(readback));print("ACTUAL_RECORD_BOUNDED_RUNTIME_WITNESS_ONLY");return 0
