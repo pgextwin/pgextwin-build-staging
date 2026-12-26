@@ -1,0 +1,11 @@
+# One additional private upstream preparation, anonymous receipt
+
+**DRAFT ONLY. NO SEND / NO MERGE / NO FORMAL / NO PUBLISH / NO SIGN / NO DISPATCH.** Exact #993 base `cefe66b34db6ba191cec3de6d0731d575799d067`, preserving #610 worksheet and fifteen earlier distinct private preparations. An actual complete new private preparation, not a placeholder, master replacement or validator change.
+
+**Muse-reported aggregate baseline 58/79 → 59/79 (+1 distinct preparation); permission-review 33/54 → 34/54.** Independent frozen-register reconciliation: 44/79 → 45/79 (permission-review 19/54 → 20/54). The operator aggregate is separately recorded; this new row is incremented once. Masked ordinal `PERMISSION-13` is non-watch, distinct from prior prepared rows, existing-watch #961/#962/#964/#967 and initial25 contribution/report rows. Prior supplemental preparations with unconfirmed exact frozen-register membership through #991 remain separate. Latest open drafts through #993 checked; no additional concurrent relevant draft observed before preparation.
+
+The owner-private deliverable contains five actual fields: recipient, documented official project Issues route, subject, complete inquiry and evidence links. Fixed release and documented dependency-release references are distinguished from actual component selection, verified runtime/linkage and packaging evidence, which remain unconfirmed. No private target mapping, recipient, subject, body, evidence URL, private pin, permission detail or Library locator exported.
+
+Actual local checks: frozen master CRC6/6 and listed SHA-256 hashes5/5; unchanged79=54+25 with watch6 included; exact source row and masked ordinal1/1; fixed release and two documented dependency-release references; eight fixed primary-source text Git blob and raw SHA-256 matches; official route, existing related upstream discussion and scoped existing correspondence checked; all five private fields and complete owner-private Library text verified. No binary or dependency archives acquired.
+
+Actual approval0/79, sending0/79, external correspondence0, formal0/296 unchanged. Existing formal publication/anonymous readback → applicable independently approved SEO/PGPORT → individual genuine contact approval with fresh duplication, route and rights checks. No candidate HEAD dependence, no NOTICE restart or bridge changes.
