@@ -1,0 +1,26 @@
+{
+  "as_of":"2026-12-26T21:27:21Z",
+  "checked":8, "total":8, "signing":0, "publication":0, "decision":"HOLD",
+  "surfaces":{
+    "authority":{"source":"build/metadata/local-candidate-authority.json","mode":"ENFORCE","epoch":3,"revoked":[1,2],"start":"2026-12-06T15:00:00Z","end":"2027-01-05T15:00:00Z","renew_before":"2027-01-05T15:00:00Z","next":4,"publication":false},
+    "build":{"workflow":"build/.github/workflows/central-signed-main.yml","state":"active","main":"854efcd52d2b10c0478fd1290a7a6b87874f744a","runs_newest_first":[[51933854311,"schedule","failure"],[51792097110,"issue_comment","success"],[51773065058,"schedule","failure"]],"latest_status":"completed","attempt":1,"source":"a58cd085a5cce82def87c232a51aadd900b5d687"},
+    "jobs":{"total":512,"success":509,"failure":1,"skipped":2,"failed":"pg_stat_monitor PG16 / Build, smoke-test and finalize the package","skips":["PG16 pg_stat_monitor attest","verify_central_claims"]},
+    "artifacts":{"total":509,"central-unsigned":254,"central-signed":254,"central-signed-main-intent-nonpublishing":1,"central-claims":0,"missing_signed":["pg_stat_monitor-pg16"],"expected_legacy":255},
+    "catalog":{"workflow":"catalog/.github/workflows/cli-signed-catalog-feed.yml","state":"active","main":"69cebbe314d2f0ae44406d215c6184c30ded020b","completed_newest_first":[[51698822310,"success","gate only"],[51698264157,"success","attest and publish"],[51696692258,"success","pull_request"]]},
+    "legacy":{"tag":"catalog-feed-5afd8cdade44b8c0fabb75f9d3aaac6d5740a994","assets":["catalog-latest.json","catalog-latest.sigstore.json"],"verified_here":0},
+    "fixed":{"url":"https://pgextwin.github.io/catalog/feed/v1/current.json","http":404,"available":0,"missing":["current.json","embedded bundle"]},
+    "candidates":{"build_main":"aadcc6230ae7fe091911a60e540c5bc1b0620034","catalog_main":null,"catalog_releases":0,"matching_sign_or_feed_workflows":0}
+  },
+  "hold_build_prs":[1053,1052,1051,1040],
+  "blockers":["Failed package and absent claims audit on older main","Clean signing workflows and catalog main absent","Production 5/296, formal binding 0/296, class drift and license holds","Fixed feed unavailable","Separate signing and publication approvals required"],
+  "proposed_sequence":[
+    ["Release owner","Resolve blockers including PG16 diagnosis, evidence and approved target identities. Require reviewed candidate workflows and trust pins. Legacy repository identities cannot authorize clean candidates."],
+    ["Release owner","Freeze and record both approved main SHAs before signing. Hold candidate merges until final readback. Compare both SHAs before each gate and after every transition. Stop on drift."],
+    ["Authority owner","Check unrevoked epoch and remaining window through completion. Renew before cutoff. Require separate explicit grants for each operation."],
+    ["Build operator","Authenticate original protected event, prepare run-bound nonpublishing intents, build and smoke each target, finalize ZIP and SPDX, attest SLSA and SPDX via pinned signer."],
+    ["Muse","Independently verify both bundles, claims and run audit per README. Require complete approved roster and exact ledger bindings."],
+    ["Catalog operator","Require protected main push Validate success attempt 1 at frozen SHA, approved Git admissions and ledger. Compare canonical payload. On no change stop without signing. Otherwise project and attest exact feed, verify and retain approved-catalog-feed."],
+    ["Independent publisher","Repeat identity and digest verification and main checks. Only with separate publication approval and verified tag create a new draft, download and rehash both assets, then expose metadata and read back. Require separate v1 approval and fixed endpoint verification with pinned identity and no redirects before CLI cutover."]
+  ],
+  "rollback":["Release owner keeps freeze and merge holds. Stop downstream jobs and promotion. Preserve run IDs and evidence privately, quarantine partial outputs and leave any draft unpublished.","Keep prior verified feed and clients unchanged. If exposure occurred, escalate to owner for approved restoration of last verified routing. Never overwrite tags or reuse failed authorization. Require fresh approvals and full revalidation."]
+}
