@@ -50,8 +50,16 @@ def bind(candidate, observation):
         if (not correct_provider or (row["name"], row["upstreamVersion"], row["license"])
             != (observation["name"], observation["upstreamVersion"], observation["license"])):
             raise ValueError("Observed source belongs to another route/release")
-        if not any(r["url"] == observation["legacyLicenseUrl"] and r["sha256"] == license_doc["sha256"]
-                   for r in row["legacyLicenseEvidence"]):
+        if "legacyLicensePins" in observation:
+            # A multi-notice source group needs every retained license pin,
+            # not just its first LICENSE. All listed source files were observed.
+            expected = {(r["url"], r["sha256"]) for r in observation["legacyLicensePins"]}
+            observed = {(d["sourcePageUrl"], d["sha256"]) for d in docs if d["kind"] == "license"}
+            retained = {(r["url"], r["sha256"]) for r in row["legacyLicenseEvidence"]}
+            if expected != observed or expected != retained:
+                raise ValueError("Observed license/notice set differs from historical pins")
+        elif not any(r["url"] == observation["legacyLicenseUrl"] and r["sha256"] == license_doc["sha256"]
+                     for r in row["legacyLicenseEvidence"]):
             raise ValueError("Observed LICENSE differs from historical pin")
         if row["evidenceRefs"] is not None or provider["sourceUrl"] is not None or row["approval"]["status"] != "pending":
             raise ValueError("Expected an unbound prior source input")
