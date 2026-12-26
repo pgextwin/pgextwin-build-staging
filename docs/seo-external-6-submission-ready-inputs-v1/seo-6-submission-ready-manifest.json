@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "1.0.0",
+  "packId": "seo-external-6-submission-ready-inputs-v1",
+  "repository": "pgextwin/pgextwin-build-staging",
+  "baselineDuplicateCheck": {
+    "checkedPrNumber": 610,
+    "checkedPrHead": "ff42ff7ec262302ba10b31d45927767f41328c79",
+    "checkedPrScope": "metadata-only NO-GO worksheet (actual=null, no generators, no site-aligned runbooks, no PR draft, no offline tests)",
+    "additionalCheckedPrs": [621],
+    "overlapCount": 0
+  },
+  "progress": {
+    "metric": "seo_external_submission_ready_inputs",
+    "readyBefore": 0,
+    "readyAfter": 6,
+    "increment": 6,
+    "totalChannels": 6
+  },
+  "governance": {
+    "externalSubmissionPerformed": false,
+    "accountOperations": 0,
+    "externalCommunications": 0,
+    "formalBindingCount": 0,
+    "privateMasterDataCopied": false,
+    "requiresOwnerApprovalBeforeExecution": true,
+    "requiresFormalPublicationBeforeExecution": true
+  },
+  "verifiedPublicSiteFacts": {
+    "sourceRepository": "https://github.com/pgextwin/catalog",
+    "siteBaseUrl": "https://pgextwin.github.io/catalog/",
+    "siteInputsFile": "site/inputs.json",
+    "pageGeneratorScript": "scripts/build_pages.py",
+    "sitemapOutputUrl": "https://pgextwin.github.io/catalog/sitemap.xml",
+    "templatesDirectory": "site/templates/",
+    "templates": [
+      "home.html",
+      "cli.html",
+      "extension.html",
+      "guide.html",
+      "hub.html",
+      "package.html",
+      "redirect.html"
+    ],
+    "staticAssetsDirectory": "site/assets/",
+    "publicCliBinaryName": "pgextwin.exe",
+    "publicSiteDescription": "Catalog metadata, website, and Windows CLI for pgextwin — unofficial Windows x64 binaries for PostgreSQL 15-19 extensions."
+  },
+  "channels": [
+    {
+      "id": "SEARCH_CONSOLE",
+      "name": "Google Search Console",
+      "target": "https://pgextwin.github.io/catalog/",
+      "readyStatus": "SUBMISSION_READY_INPUT",
+      "artifactPath": "docs/seo-external-6-submission-ready-inputs-v1/search-console-bing-analytics-runbook.md",
+      "requiredRuntimeInputs": [
+        "GOOGLE_VERIFICATION_FILENAME (or GOOGLE_VERIFICATION_TOKEN for meta tag)"
+      ],
+      "objectiveCompletionCriteria": [
+        "URL-prefix property https://pgextwin.github.io/catalog/ shows Verified ownership",
+        "Sitemap https://pgextwin.github.io/catalog/sitemap.xml shows Status=Success with discovered URLs > 0",
+        "URL Inspection live test returns HTTP 200 and indexable canonical for /en/, /ja/, and /en/cli.html"
+      ],
+      "remainingExternalPrerequisites": [
+        "Formal public publication of pgextwin/catalog site",
+        "Owner approval and Google Search Console account access"
+      ]
+    },
+    {
+      "id": "BING_WEBMASTER",
+      "name": "Bing Webmaster Tools",
+      "target": "https://pgextwin.github.io/catalog/",
+      "readyStatus": "SUBMISSION_READY_INPUT",
+      "artifactPath": "docs/seo-external-6-submission-ready-inputs-v1/search-console-bing-analytics-runbook.md",
+      "requiredRuntimeInputs": [
+        "BING_VERIFICATION_TOKEN (msvalidate.01 meta content) or verified Google Search Console import"
+      ],
+      "objectiveCompletionCriteria": [
+        "Site https://pgextwin.github.io/catalog/ shows Verified ownership in Bing Webmaster Tools",
+        "Sitemap https://pgextwin.github.io/catalog/sitemap.xml is accepted with zero parse errors",
+        "URL Inspection live check returns HTTP 200 on https://pgextwin.github.io/catalog/en/"
+      ],
+      "remainingExternalPrerequisites": [
+        "Formal public publication of pgextwin/catalog site",
+        "Owner approval and Bing Webmaster Tools account access"
+      ]
+    },
+    {
+      "id": "WINGET",
+      "name": "Windows Package Manager (winget)",
+      "target": "https://github.com/microsoft/winget-pkgs",
+      "readyStatus": "SUBMISSION_READY_INPUT",
+      "artifactPath": "scripts/seo-manifests/generate_manifests.py",
+      "testSuitePath": "scripts/seo-manifests/test_generate_manifests.py",
+      "requiredRuntimeInputs": [
+        "--version (official SemVer X.Y.Z)",
+        "--asset-url (official GitHub release HTTPS URL for pgextwin.exe)",
+        "--sha256 (exact 64-hex SHA-256 of official release asset)",
+        "--release-date (official YYYY-MM-DD release date)",
+        "--license (exact SPDX license identifier of official CLI release)"
+      ],
+      "objectiveCompletionCriteria": [
+        "Generator produces 3 valid winget v1.6.0 YAML files (version, installer, locale.en-US) with uppercase SHA-256",
+        "winget validate --manifest <dir> exits 0 on Windows",
+        "PR opened against microsoft/winget-pkgs after owner approval and CI validation passes"
+      ],
+      "remainingExternalPrerequisites": [
+        "Official formal CLI release published on pgextwin/catalog",
+        "Owner approval to submit PR to microsoft/winget-pkgs"
+      ]
+    },
+    {
+      "id": "SCOOP",
+      "name": "Scoop Package Manager",
+      "target": "https://github.com/ScoopInstaller/Scoop",
+      "readyStatus": "SUBMISSION_READY_INPUT",
+      "artifactPath": "scripts/seo-manifests/generate_manifests.py",
+      "testSuitePath": "scripts/seo-manifests/test_generate_manifests.py",
+      "requiredRuntimeInputs": [
+        "--version (official SemVer X.Y.Z)",
+        "--asset-url (official GitHub release HTTPS URL for pgextwin.exe)",
+        "--sha256 (exact 64-hex SHA-256 of official release asset)",
+        "--release-date (official YYYY-MM-DD release date)",
+        "--license (exact SPDX license identifier of official CLI release)"
+      ],
+      "objectiveCompletionCriteria": [
+        "Generator produces valid pgextwin.json with lowercase SHA-256, 64bit architecture entry, bin, checkver, and autoupdate",
+        "Local scoop install ./pgextwin.json and pgextwin --help succeed on Windows",
+        "PR opened against target Scoop bucket (Main or dedicated pgextwin bucket) after owner approval"
+      ],
+      "remainingExternalPrerequisites": [
+        "Official formal CLI release published on pgextwin/catalog",
+        "Owner approval and target Scoop bucket decision (Main bucket eligibility vs dedicated bucket)"
+      ]
+    },
+    {
+      "id": "AWESOME_POSTGRES",
+      "name": "awesome-postgres",
+      "target": "https://github.com/dhamaniasad/awesome-postgres",
+      "readyStatus": "SUBMISSION_READY_INPUT",
+      "artifactPath": "docs/seo-external-6-submission-ready-inputs-v1/awesome-postgres-submission-draft.md",
+      "requiredRuntimeInputs": [
+        "Verified target section heading from live dhamaniasad/awesome-postgres README.md",
+        "Confirmation that https://pgextwin.github.io/catalog/ returns HTTP 200 post-publication"
+      ],
+      "objectiveCompletionCriteria": [
+        "1-line Markdown entry matches awesome-postgres CONTRIBUTING.md formatting and alphabetical ordering",
+        "No duplicate entry exists in upstream README.md",
+        "PR opened against dhamaniasad/awesome-postgres after owner approval with public-safe verified description only"
+      ],
+      "remainingExternalPrerequisites": [
+        "Formal public publication of pgextwin/catalog site",
+        "Owner approval to submit upstream PR"
+      ]
+    },
+    {
+      "id": "ANALYTICS",
+      "name": "Web Analytics",
+      "target": "https://pgextwin.github.io/catalog/",
+      "readyStatus": "SUBMISSION_READY_INPUT",
+      "artifactPath": "docs/seo-external-6-submission-ready-inputs-v1/search-console-bing-analytics-runbook.md",
+      "requiredRuntimeInputs": [
+        "ANALYTICS_PROVIDER (owner-selected provider, e.g. Cloudflare Web Analytics / Plausible / GoatCounter / GA4)",
+        "ANALYTICS_SITE_ID_OR_MEASUREMENT_ID (issued after account/property creation)"
+      ],
+      "objectiveCompletionCriteria": [
+        "Measurement tag renders exactly once in <head> of the 6 content templates (excluded from redirect.html) only on production siteBaseUrl",
+        "Production page load returns HTTP 200 for analytics script with zero console or CSP errors",
+        "Real-time pageview recorded for /en/ and /ja/ with zero tracking fired on local/staging builds"
+      ],
+      "remainingExternalPrerequisites": [
+        "Formal public publication of pgextwin/catalog site",
+        "Owner provider selection, privacy policy confirmation, and analytics property creation"
+      ]
+    }
+  ]
+}
