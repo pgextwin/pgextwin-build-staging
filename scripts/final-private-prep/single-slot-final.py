@@ -429,6 +429,10 @@ def main():
             need(args.mode=="build_compare","EXACT_TEXTSEARCH_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
             row=module(BASE/"textsearch-build-inputs.py").slot_row(plan,host_specs,args.slot)
+        elif args.slot in module(BASE/"pgbouncer-fdw-build-inputs.py").SLOTS:
+            need(args.mode=="build_compare","EXACT_PGBOUNCER_FDW_BUILD_ONLY_MODE")
+            host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
+            row=module(BASE/"pgbouncer-fdw-build-inputs.py").slot_row(plan,host_specs,args.slot)
         elif args.slot in n61.SLOTS:
             need(args.mode=="build_compare","EXACT_NOTICE_61_BUILD_ONLY_MODE")
             host_mod=module(BASE/"host-intake-9.py");_,_,_,host_specs=host_mod.contract()
@@ -627,6 +631,8 @@ def main():
                     result["actualVariablesBuildObservation"]=q1.variables_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",variables_sdk_before,upstream)
                 elif row["slot_key"] in q1.TEXTSEARCH_SLOTS:
                     result["actualTextsearchBuildObservation"]=q1.textsearch_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result,work/"pgsql",textsearch_sdk_before)
+                elif row["slot_key"] in q1.PGBOUNCER_FDW_SLOTS:
+                    result["actualPgbouncerFdwBuildObservation"]=q1.pgbouncer_fdw_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                 elif row["slot_key"] in q1.NOTICE_61_SLOTS:
                     result["actualNotice61DiagnosticObservation"]=q1.notice61_helper().observe_diagnostic(ROOT,row["slot_key"],raw,actual_source,result)
                     if notice_external_inputs is not None:

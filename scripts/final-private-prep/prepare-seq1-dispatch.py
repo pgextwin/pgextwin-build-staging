@@ -55,6 +55,9 @@ def row_plan(slot):
     if slot in q.TEXTSEARCH_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.textsearch_helper().slot_row(plan,specs,slot)
+    if slot in q.PGBOUNCER_FDW_SLOTS:
+        _,_,_,specs=module("host-intake-9").contract()
+        return plan,q.pgbouncer_fdw_helper().slot_row(plan,specs,slot)
     if slot in q.PLPGSQL_CHECK_SLOTS:
         _,_,_,specs=module("host-intake-9").contract()
         return plan,q.plpgsql_helper().slot_row(plan,specs,slot)
