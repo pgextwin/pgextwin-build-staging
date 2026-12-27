@@ -1,0 +1,99 @@
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+@@ -107,6 +107,75 @@
+             pinned.AssetName, pinned.ZipProfile);
+     }
+ 
++    // Closed in-memory redirect fixture; no socket, live request or credential.
++    private sealed class FixtureCentralRedirectTransport(string browserUrl, string location,
++        byte[] bytes, bool allowSecond) : HttpMessageHandler
++    {
++        internal List<string> Requests { get; } = [];
++        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
++        {
++            token.ThrowIfCancellationRequested();
++            var uri = request.RequestUri?.AbsoluteUri ?? throw new InvalidDataException("Fixture URI missing");
++            Requests.Add(uri);
++            if (request.Method != HttpMethod.Get || request.Headers.Authorization is not null ||
++                request.Content is not null || request.Headers.Accept.Count != 0)
++                throw new InvalidDataException("Unexpected redirect fixture request; no live transport");
++            if (Requests.Count == 1 && uri == browserUrl)
++            {
++                var redirect = new HttpResponseMessage(HttpStatusCode.Redirect);
++                redirect.Headers.Location = new Uri(location);
++                return Task.FromResult(redirect);
++            }
++            if (allowSecond && Requests.Count == 2 && uri == location)
++            {
++                var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
++                response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
++                return Task.FromResult(response);
++            }
++            throw new InvalidDataException("Unexpected redirect fixture sequence; no live transport");
++        }
++    }
++
++    private static async Task ObserveCentralRedirectAsync(string parent, V1Catalog catalog,
++        V1Item pinned, byte[] bytes, Action<bool,string> check)
++    {
++        const string allowed = "https://release-assets.githubusercontent.com/fixture-only/asset.zip";
++        const string rejected = "https://untrusted.invalid/fixture-only/asset.zip";
++        var goodDir = Path.Combine(parent,"central-redirect-allowed");
++        var badDir = Path.Combine(parent,"central-redirect-rejected");
++        Directory.CreateDirectory(goodDir);
++        Directory.CreateDirectory(badDir);
++        var good = new FixtureCentralRedirectTransport(pinned.DownloadUrl,allowed,bytes,true);
++        using (var downloader = new PinnedBrowserDownloader(FixtureBuildId,good))
++        {
++            var receipt = await downloader.DownloadAsync(pinned.Pin(catalog.Commit),goodDir,CancellationToken.None);
++            check(good.Requests.SequenceEqual([pinned.DownloadUrl,allowed]),
++                "actual central redirect fixture follows one allowed CDN hop only");
++            var final = Path.Combine(goodDir,pinned.AssetName);
++            check(receipt.RepositoryId==pinned.RepositoryId && receipt.ReleaseId==pinned.ReleaseId &&
++                receipt.AssetId==pinned.AssetId && receipt.Sha256==pinned.Sha256 &&
++                receipt.Size==pinned.Bytes && receipt.VerificationLevel=="INTEGRITY_ONLY" &&
++                Path.GetFullPath(receipt.FilePath)==Path.GetFullPath(final) &&
++                File.ReadAllBytes(final).SequenceEqual(bytes) &&
++                Directory.EnumerateFileSystemEntries(goodDir).SequenceEqual([final]),
++                "allowed redirect retains exact pinned bytes and identity, no partial output");
++            HttpsPinVerifier.VerifyBytes(File.ReadAllBytes(final),pinned.Bytes,pinned.Sha256,
++                pinned.AssetName,pinned.ZipProfile);
++        }
++        var bad = new FixtureCentralRedirectTransport(pinned.DownloadUrl,rejected,bytes,false);
++        using (var downloader = new PinnedBrowserDownloader(FixtureBuildId,bad))
++        {
++            bool denied=false;
++            try { _=await downloader.DownloadAsync(pinned.Pin(catalog.Commit),badDir,CancellationToken.None); }
++            catch(InvalidDataException e) when(e.Message=="Untrusted original Release browser redirect")
++            { denied=true; }
++            check(denied && bad.Requests.SequenceEqual([pinned.DownloadUrl]),
++                "actual off-allowlist redirect refused before requesting the redirected URL");
++            check(!Directory.EnumerateFileSystemEntries(badDir).Any(),
++                "refused redirect leaves no final or partial fixture output");
++        }
++    }
++
+     private static (V1Catalog Catalog, Dictionary<string, byte[]> Assets) CreateFixture()
+     {
+         var assets = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+@@ -227,6 +296,7 @@
+         try
+         {
+             await ObserveCentralFallbackAsync(parent, catalog, selected[0], assets[selected[0].DownloadUrl], check);
++            await ObserveCentralRedirectAsync(parent, catalog, selected[0], assets[selected[0].DownloadUrl], check);
+             var singleHandler=new FixtureTransport(assets);
+             var dir=await StageFixtureAsync(parent,"single",catalog,selected,singleHandler,"route_example",check);
+             check(singleHandler.Requests.SequenceEqual([selected[0].DownloadUrl]),"actual downloader fixture single exact URL only");
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -57,7 +57,7 @@
+     "dotnet/src/PgExtWin.Releases/PinnedBrowserDownloader.cs": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64",
+     "dotnet/src/PgExtWin.Releases/ReleasePins.cs": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7",
+     "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "4408e65378bd2184d9f259b59dde79d06090a90cd30663e1aef8df4c699b4185",
+-    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "5a982dd344a02aa70b54ee1b3675c77753704c154f4e1febedf4b7a9d366b45b",
++    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "fd24558ed74950b5804b7cadf6babea5e75d8625085ae286ed6cf28fcea4dae3",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "0af312229d2f441d42d09db130fe27b289ebf2c8cf263925e6b2427c7d641778",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallTransactionCandidate.cs": "1641958cc044b67f2dd7cb87a649e69bde33d0e4d68076ce31b7da77634c9b02",
+     "dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs": "73f191ec46b74782494bd00fbcdae4b69bb29d08ebbb5a66d631b3f0f36694d4",
