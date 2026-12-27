@@ -26,6 +26,10 @@ ALLOWED_CATALOG_LOCAL_TARGETS = {
     "docs/VERSIONING_ja.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/PULL_REQUEST_TEMPLATE_ja.md",
+    ".github/ISSUE_TEMPLATE/bug_report_en.md",
+    ".github/ISSUE_TEMPLATE/bug_report_ja.md",
+    ".github/ISSUE_TEMPLATE/feature_request_en.md",
+    ".github/ISSUE_TEMPLATE/feature_request_ja.md",
 }
 
 
