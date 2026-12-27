@@ -10,6 +10,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import muse_admin_readback as admin
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
@@ -56,7 +57,7 @@ def observed_for(kind,m,current):
 def semantic_archive(row):
     return (row["repositoryId"],row["fullName"],row["visibility"],row["archived"])
 
-def compose(readiness_dir,measurement_path):
+def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION):
     # Existing #1608 invariant checker validates its historical source, not a
     # newly imposed live condition. Its status/counters remain immutable.
     readiness=json.loads(bound(readiness_dir/"phase-b-cutover-readiness.json",BASE_SHA))
@@ -71,7 +72,8 @@ def compose(readiness_dir,measurement_path):
     targets,snapshot=engine.load_inputs();settings=build.load(build.SETTINGS)
     # build_plan is the existing pure constructor. No run(), apply(), adapter,
     # credentials or GitHub clients are invoked or created here.
-    plan=engine.build_plan(targets,snapshot,settings)
+    latest,admin_by_id=admin.load(admin_path)
+    plan,input_delta=admin.target_inputs(settings,admin_by_id,engine,targets,snapshot)
     if plan["g1_owner_selection"] is not None or plan["phase_b_execution_approval"] is not None or plan["actual_mutation_executed"]:
         raise ValueError("different approval or execution state; not this input")
     rows={r["repositoryId"]:r for r in readiness["exactTargets"]["fourTargets"]}
@@ -83,6 +85,9 @@ def compose(readiness_dir,measurement_path):
         if (r["role"]!=t["role"] or r["currentFullName"]!=c["fullName"] or r["currentVisibility"]!=c["visibility"]
             or r["defaultBranchHead"]!=c["defaultBranchHead"] or r["conditionalTargetFullName"]!=f["fullName"]
             or r["conditionalTargetVisibility"]!=f["visibility"]):raise ValueError("readiness target identity mismatch")
+        a=admin_by_id[rid]
+        if a["fullName"]!=r["currentFullName"] or a["visibility"]!=r["currentVisibility"] or a["defaultBranch"]!=r["defaultBranch"]:
+            raise ValueError("latest owner metadata identity mismatch")
         m=observed["repositories"][r["currentFullName"]]
         if (m["defaultBranch"]!=r["defaultBranch"] or m["private"]!=(r["currentVisibility"]=="private")
             or m["archived"]!=r["currentArchived"] or m["pages"]["enabled"]!=r["hasPages"]
@@ -109,6 +114,10 @@ def compose(readiness_dir,measurement_path):
             "baseline":{"status":"unknown" if expected is None else "known","value":expected,"source":"existing_1595_target"},
             "comparison":"unknown_baseline" if expected is None else "match" if expected==actual else "different",
             "existingPhaseBStepRef":step})
+    # Replace historical current observations by the newer supplied current fields;
+    # absent latest fields remain unknown rather than backfilled from the old snapshot.
+    comparator=catalog.module("existing_rollback_comparator",build.CMP)
+    clean_fields={rid:admin.recompare(fs,admin_by_id[rid],snapshot,comparator) for rid,fs in clean_fields.items()}
     lines=[]
     for family in ("BUILD","CATALOG"):
         line=family+"_LINE";order=next(x for x in readiness["executionOrder"] if x["line"]==line)
@@ -124,21 +133,25 @@ def compose(readiness_dir,measurement_path):
                         "require_pages_stopped":{"has_pages"},"enable_pvr":{"private_vulnerability_reporting"},"repo_appearance":{"has_discussions"}}.get(kind,set())
             linked=[x["field"] for x in clean_fields.get(rid,[]) if x["field"] in ref_fields]
             actions.append({"step":a["step"],"kind":kind,"repositoryId":rid,"role":a["role"],
-                            "observedFrom1594":observed_for(kind,m,r),"existingPlannerConditionalPayload":a["payload"],
+                            "observedFrom1594":observed_for(kind,m,r),"observedFromMuse0832":admin.action_observation(kind,admin_by_id[rid]),"existingPlannerConditionalPayload":a["payload"],
                             "existingPlannerActionReady":a["actionReady"],"existingPlannerComparison":a["dryRunComparison"],
                             "goalComparisonFieldRefs":linked,"executed":False})
         records=[]
         for r in line_rows:
-            rid=r["repositoryId"];m=observed["repositories"][r["currentFullName"]]
+            rid=r["repositoryId"];m=observed["repositories"][r["currentFullName"]];latest_row=admin_by_id[rid]
             records.append({"repositoryId":rid,"role":r["role"],"currentFullName":r["currentFullName"],
                 "currentVisibility":r["currentVisibility"],"mainHead":r["defaultBranchHead"],
                 "conditionalTargetFullName":r["conditionalTargetFullName"],"conditionalTargetVisibility":r["conditionalTargetVisibility"],
                 "identityStep":r["phaseBActionRef"],"rollbackStep":r["rollbackRestoreRef"],
-                "measuredPvr":m["privateVulnerabilityReporting"],"measuredDiscussions":m["hasDiscussions"],
-                "measuredRulesetsCount":len(m["rulesets"]),"measuredActions":m["actions"],"measuredPages":m["pages"],
-                "mainProtected":m["branchProtectionMain"]["protected"],
-                "measuredBranchProtectionMain":m["branchProtectionMain"] if m["branchProtectionMain"]["protected"] else None,
-                "secretNames":{"status":"not_supplied","value":None},"variableNames":{"status":"not_supplied","value":None},
+                "measuredPvr":latest_row["currentPvr"]["value"],"measuredDiscussions":latest_row["hasDiscussions"],
+                "priorPvrObservation1594":m["privateVulnerabilityReporting"],
+                "priorRulesetsCount1594":len(m["rulesets"]),"priorActions1594":m["actions"],
+                "measuredActions":latest_row["actionsPolicy"],"measuredPages":latest_row["pages"],
+                "mainProtected":latest_row["mainProtected"],
+                "priorBranchProtectionMain1594":m["branchProtectionMain"] if m["branchProtectionMain"]["protected"] else None,
+                "latestAdminReadback":latest_row,
+                "secretNames":latest_row["nameInventories"]["secret"],"variableNames":latest_row["nameInventories"]["variable"],
+                "environmentNames":latest_row["nameInventories"]["environment"],
                 "goalComparisons":clean_fields.get(rid,[])})
         lines.append({"line":line,"existingSteps":order["steps"],"targets":records,"actionInputs":actions})
     # Muse explicitly supplied the new result; GitHub PR#1 HEAD was read back,
@@ -154,12 +167,15 @@ def compose(readiness_dir,measurement_path):
             "existingReadinessPR":1608,"existingReadinessHead":"2c815d5f182e29440e27e90c27a63981d083d729",
             "existingReadinessSha256":BASE_SHA,"measurementPR":1594,"measurementSha256":SOURCE_SHA,
             "measurementTimeJst":observed["measuredAtJst"],"freshAdministratorMeasurementPerformed":False,
+            "newOwnerReadback":{"source":latest["source"],"observedAtJst":latest["measuredAtJst"],"publicProjectionSha256":admin.SHA,
+                                 "independentlyRetrieved":False,"nameComparisons":latest["nameComparisons"]},
             "existingPlanSha256":plan["plan_sha256"],"lines":lines,
             "archive27":{"count":len(archive),"rows":archive,"actionTargetOverlap":0,"laterDecision":None},
-            "legacyCatalogPagesStop":{"step":"C-2","observedEnabled":observed["repositories"]["pgextwin/catalog"]["pages"]["enabled"],
+            "legacyCatalogPagesStop":{"step":"C-2","observedEnabled":admin_by_id[1405939279]["pages"]["present"],
                                       "conditionalGoalEnabled":False,"actualStopObserved":False},
             "existingPlannerUnsupplied":plan["unsupplied"],"existingPlannerSettingsReady":plan["settings_ready"],
-            "secretAndVariableNames":"not_supplied_no_admin_query","secretValuesRead":False,
+            "existingPlannerInputDelta":input_delta,"remainingExistingInputExplanations":admin.existing_missing_methods(plan["unsupplied"]),
+            "secretAndVariableNames":"Muse_observed_counts_only_actual_names_withheld_public_staging","secretValuesRead":False,
             "existingCentralEvidenceDelta":closure,"existingPhaseBInputConvergence":"1/1",
             "g1ActualOwnerConfirmation":"0/1","phaseBActualCutover":"0/2","settingsChanged":False,
             "actualFinalInspectionVerdict":None,"ownerSelection":None,"noNewFormalConditionOrGate":True}
@@ -168,6 +184,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--readiness-dir",type=Path,required=True)
     p.add_argument("--measurement",type=Path,required=True)
+    p.add_argument("--admin-readback",type=Path,default=admin.PROJECTION)
     a=p.parse_args()
-    print(json.dumps(compose(a.readiness_dir,a.measurement),ensure_ascii=False,indent=2))
+    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback),ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
