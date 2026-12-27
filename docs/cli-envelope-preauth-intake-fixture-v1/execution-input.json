@@ -1,0 +1,257 @@
+{
+  "schema": "pgextwin.cli-envelope-preauth-intake-fixture/v1",
+  "scope": "One independent fixture measurement of existing pre-auth wrapper/canonical Base64 checks, no actual signing, keys, network, feed or PG",
+  "basis": {
+    "actualRun": 52126861091,
+    "job": 161184317911,
+    "artifactId": 17982737528,
+    "receipt": {
+      "bytes": 1297,
+      "sha256": "1ed328750aeb8111034dc9ef392beee771076a01b78503239ac6afa858f1cd81",
+      "status": "pass",
+      "commit": "f03b1d829ab9b73ac22847c68f742f5ce854150f",
+      "runId": "52126861091",
+      "scratchCleanup": true,
+      "sourceCheck": {
+        "expected": 32,
+        "matched": 32,
+        "knownMissingOrDifferent": [],
+        "unexpectedCount": 0,
+        "variant": "reviewed integrated postimages plus two recorded clean preimages",
+        "passed": true
+      },
+      "modes": [
+        {
+          "installPlan": false,
+          "status": "pass",
+          "phase": "complete",
+          "restoreExitCode": 0,
+          "buildExitCode": 0,
+          "fixtureExitCode": 0,
+          "fixtureChecks": 152,
+          "diagnosticCodes": [],
+          "temporaryFirewallBlocked": true,
+          "temporaryFirewallCleanup": true,
+          "timedOut": false,
+          "feedBoundedReadFixture": {
+            "status": "pass",
+            "exitCode": 0,
+            "timedOut": false,
+            "checks": 4
+          },
+          "journalReadOnlyPreflight": null
+        },
+        {
+          "installPlan": true,
+          "status": "pass",
+          "phase": "complete",
+          "restoreExitCode": 0,
+          "buildExitCode": 0,
+          "fixtureExitCode": 0,
+          "fixtureChecks": 240,
+          "diagnosticCodes": [],
+          "temporaryFirewallBlocked": true,
+          "temporaryFirewallCleanup": true,
+          "timedOut": false,
+          "feedBoundedReadFixture": null,
+          "journalReadOnlyPreflight": {
+            "status": "pass",
+            "exitCode": 0,
+            "timedOut": false,
+            "checks": 3
+          }
+        }
+      ],
+      "realPgApply": false,
+      "realProductionFeedVerified": false,
+      "realSignature": false,
+      "formalBindingCount": 0
+    },
+    "zipCrc": "pass",
+    "singleMember": true,
+    "candidateHead": "f03b1d829ab9b73ac22847c68f742f5ce854150f",
+    "prior": {
+      "pr": 1485,
+      "head": "41be6a3a05d99c549683eb18d907bff97ac7e452",
+      "applyFirst": true,
+      "actualNewHead": null,
+      "sourcePinsExpectedPostSha256": "01b2502de75e43b30c8d5e34aa37fb94d8dc7c8cdb8ff9385474890c3aed53c5",
+      "derivedFromExactPatch": true
+    },
+    "nonOverlap": [
+      1481,
+      1482,
+      1485
+    ]
+  },
+  "candidate": {
+    "testUnit": "Existing V1Feed.VerifyEnvelopeAsync offline:true with synthetic dummy bundle, four exact pre-auth rejection conditions",
+    "cases": [
+      {
+        "fixture": "unknown wrapper schema",
+        "expected": "Unsupported signed envelope schema."
+      },
+      {
+        "fixture": "valid-decoding noncanonical Base64 with ASCII space",
+        "expected": "Invalid feed payload serialization."
+      },
+      {
+        "fixture": "decoded payload MaxFeed+1 byte, encoded below existing string cap",
+        "expected": "Invalid feed payload serialization."
+      },
+      {
+        "fixture": "unexpected wrapper field",
+        "expected": "Unexpected schema fields."
+      }
+    ],
+    "scopeLimit": "Exact errors occur before SigstoreBundle.Deserialize; no proof verification or trust-root acquisition; no production source changes."
+  },
+  "evidenceByExistingItem": {
+    "list": "actual aggregate false152/true240 includes parser/selector fixture; no production feed",
+    "download": "actual fixture typed pin/bytes and receipt included in aggregate; #1485 fallback candidate not yet measured here; no production registry/asset",
+    "verify": "actual fixture negative/receipt/bytes included in aggregate; genuine signature unmeasured",
+    "install": "actual test-only plan/transaction tests passed true240; production --apply exit5, never real PG",
+    "fixedFeedAndSignature": "actual feed bounded-read4 PASS; prior packer #1482 synthetic no-clobber only; actual production fixed feed and genuine signature unmeasured; new test intake pre-auth rejection only",
+    "windowsE2eRollback": "actual protected and journal synthetic fixture aggregate240 PASS, journal readonly3 PASS and scratch cleanup true; no real PG or production apply/E2E"
+  },
+  "paths": [
+    {
+      "path": "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs",
+      "preSha256": "54271c93d3331598c88650318301124b88d84bc3ee8d53848de433079c8bef9b",
+      "postSha256": "a009a4f3ecba1e8732128c3c528d68a9c8cc718b1d25509e2977637915684766"
+    },
+    {
+      "path": "tools/cli-fixture/source-pins.json",
+      "preSha256": "01b2502de75e43b30c8d5e34aa37fb94d8dc7c8cdb8ff9385474890c3aed53c5",
+      "postSha256": "6e1da38e154ab4481c07146166a95fc629a3c7eddffebdf3158bd7dfb992ebe5"
+    }
+  ],
+  "patch": {
+    "sha256": "1939ae9555e0eca5d22ee63d830b2c3390ffa24b6b711273dc0a6a51c599cfe9",
+    "bytes": 3848
+  },
+  "execution": {
+    "target": "after #1485 applied to f03b1d829, actual new full HEAD; verify source pins expected post and exact CLI test preimage",
+    "workflow": {
+      "name": "CLI v1 contract fixtures (private Windows only)",
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "input": "expected_commit=<actual new full candidate HEAD>",
+      "dispatch": "Muse only"
+    },
+    "expectedCountsIfBoth1485AndThisApplied": {
+      "false": 160,
+      "true": 248,
+      "feedBoundedRead": 4,
+      "journalReadOnlyPreflight": 3
+    },
+    "newAssertions": 4,
+    "actualAddedAssertions": 0,
+    "sourceRoster": 32
+  },
+  "checks": {
+    "staticPassed": 20,
+    "staticTotal": 20,
+    "details": [
+      {
+        "name": "actual fixture aggregate call once",
+        "ok": true
+      },
+      {
+        "name": "existing empty test retained",
+        "ok": true
+      },
+      {
+        "name": "existing bounded fixture retained",
+        "ok": true
+      },
+      {
+        "name": "four exact rejection invocations",
+        "ok": true
+      },
+      {
+        "name": "actual validation call offline true",
+        "ok": true
+      },
+      {
+        "name": "exact rejection reason only",
+        "ok": true
+      },
+      {
+        "name": "unknown schema check actual before signature",
+        "ok": true
+      },
+      {
+        "name": "serialization check before signature",
+        "ok": true
+      },
+      {
+        "name": "actual CheckFields before signature",
+        "ok": true
+      },
+      {
+        "name": "actual field error",
+        "ok": true
+      },
+      {
+        "name": "existing decoded cap",
+        "ok": true
+      },
+      {
+        "name": "encoded below existing max3MiB",
+        "ok": true
+      },
+      {
+        "name": "ASCII space accepted by ReadString but noncanonical",
+        "ok": true
+      },
+      {
+        "name": "no positive proof",
+        "ok": true
+      },
+      {
+        "name": "only fixture file and pins",
+        "ok": true
+      },
+      {
+        "name": "source roster32 unchanged",
+        "ok": true
+      },
+      {
+        "name": "one exact source pin delta",
+        "ok": true
+      },
+      {
+        "name": "1485 fallback pin preserved",
+        "ok": true
+      },
+      {
+        "name": "1481 journal/Program pins preserved",
+        "ok": true
+      },
+      {
+        "name": "1485 exact post pins",
+        "ok": true
+      }
+    ],
+    "portablePreAuthModel": "4/4 pass; not actual C#/Sigstore",
+    "actualIsolatedGit": "git apply --check/reverse--check exit0, copies unchanged on expected #1485 postimage",
+    "unmeasured": [
+      "actual #1485 application/result at preparation",
+      "C# compile/Windows run of this candidate",
+      "actual production fixed feed and signature",
+      "real protected apply/E2E"
+    ]
+  },
+  "state": {
+    "cliCandidateComplete": "0/1",
+    "realApply": false,
+    "realSignature": false,
+    "realFeed": false,
+    "realKeys": false,
+    "publication": false,
+    "release": false,
+    "merge": false,
+    "dispatch": false,
+    "newGates": false
+  }
+}
