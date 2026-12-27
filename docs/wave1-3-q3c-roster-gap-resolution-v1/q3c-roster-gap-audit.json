@@ -1,0 +1,118 @@
+{
+  "schema": "pgextwin.wave1-3-q3c-roster-gap-resolution.v1",
+  "authoredBy": "Muse",
+  "reviewedAt": "2026-12-27",
+  "numeratorTransition": {
+    "metric": "Wave 1-3 gap resolution (step 4)",
+    "before": "0/6",
+    "after": "1/6",
+    "delta": 1,
+    "item": "q3c roster gap resolution (v2.0.6, PG 15-19, 5 slots)"
+  },
+  "canonicalSource": {
+    "repository": "pgextwin/build-clean-candidate",
+    "headSha": "aadcc6230ae7fe091911a60e540c5bc1b0620034",
+    "extensionConfigPath": "extensions/q3c/extension.json",
+    "testContractPath": "extensions/q3c/tests/test-contract.json",
+    "extension": "q3c",
+    "upstreamRepository": "segasai/q3c",
+    "upstreamRef": "v2.0.6",
+    "version": "2.0.6",
+    "upstreamCommit": "36a237667878cb8e8ece5fe98cc0d703cb056a28",
+    "architecture": "x64",
+    "distribution": "dll-sql",
+    "license": "GPL-2.0-or-later",
+    "noticeSha256": "6d967ac8e2dc47bfc1bb59f4d90c274c965668ce35f1483cedd1245c0c79b74d",
+    "correspondingSourceZip": "SOURCES/q3c-2.0.6-corresponding-source.zip",
+    "sqlVersion": "2.0.6",
+    "pgMajors": [
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "slots": [
+      "q3c|15",
+      "q3c|16",
+      "q3c|17",
+      "q3c|18",
+      "q3c|19"
+    ]
+  },
+  "observedRosterGaps": [
+    {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "branch": "main",
+      "observedExtensionCount": 53,
+      "q3cPresent": false,
+      "gap": "extensions/q3c/ is absent from main (5 slots PG 15-19 missing from staging recipe tree).",
+      "waveComparison": "Wave 0 (plpgsql_check) and Wave 1-3 siblings (rum, pg_partman, pg_bigm) are present; only q3c is absent."
+    },
+    {
+      "repository": "pgextwin/build",
+      "branch": "main",
+      "headSha": "854efcd52d2b10c0478fd1290a7a6b87874f744a",
+      "observedExtensionCount": 53,
+      "q3cPresent": false,
+      "gap": "extensions/q3c/ is absent from pgextwin/build main (5 slots PG 15-19 missing)."
+    },
+    {
+      "repository": "pgextwin/catalog",
+      "branch": "main",
+      "headSha": "69cebbe314d2f0ae44406d215c6184c30ded020b",
+      "indexExtensionCount": 53,
+      "identitiesCount": 64,
+      "packagesCount": 53,
+      "q3cInIndex": false,
+      "q3cInIdentities": false,
+      "q3cInPackages": false,
+      "gap": "q3c is absent from index.json, identities/q3c.json, and packages/q3c.json; siblings rum, pg_partman, pg_bigm, and plpgsql_check are all present in identities/."
+    }
+  ],
+  "minimalResolutionPlan": {
+    "stagingDraftReadyFiles": [
+      "docs/wave1-3-q3c-roster-gap-resolution-v1/q3c-roster-gap-audit.json",
+      "docs/wave1-3-q3c-roster-gap-resolution-v1/q3c-catalog-identity-draft.json"
+    ],
+    "catalogIndexInsertion": {
+      "targetFile": "index.json",
+      "arrayField": "extensions",
+      "entry": "q3c",
+      "sortedNeighbors": {
+        "before": "powa",
+        "after": "roaringbitmap"
+      },
+      "expectedCountTransition": "53 -> 54"
+    },
+    "catalogIdentityAddition": {
+      "targetFile": "identities/q3c.json",
+      "sourceDraft": "docs/wave1-3-q3c-roster-gap-resolution-v1/q3c-catalog-identity-draft.json",
+      "schema": "pgextwin/catalog/schema/identity.schema.json"
+    },
+    "catalogPackageLedgerNote": "Do NOT fabricate packages/q3c.json releases before actual signed Windows x64 build artifacts and corresponding-source ZIP exist.",
+    "buildTreeSyncTarget": "Sync extensions/q3c/ from pgextwin/build-clean-candidate@aadcc6230ae7fe091911a60e540c5bc1b0620034 upon owner authorization."
+  },
+  "duplicationCheck": {
+    "checkedRepos": [
+      "pgextwin/pgextwin-build-staging (400 open PRs through #1287)",
+      "pgextwin/catalog (0 open PRs)",
+      "pgextwin/pgextwin-catalog-staging (0 open PRs)"
+    ],
+    "relatedReferencePrs": [
+      "#1079 (frozen 095ebfc6 remaining 28 direct input)",
+      "#1081 (Q3C 5-slot check and priority 12 gap list)",
+      "#1207 (next16 Wave 1-3 review manifest)"
+    ],
+    "duplicateFound": false
+  },
+  "governance": {
+    "formalInclusionExecuted": false,
+    "publicationExecuted": false,
+    "signingExecuted": false,
+    "mergeExecuted": false,
+    "dispatchExecuted": false,
+    "upstreamSent": false,
+    "pr930Restarted": false
+  }
+}
