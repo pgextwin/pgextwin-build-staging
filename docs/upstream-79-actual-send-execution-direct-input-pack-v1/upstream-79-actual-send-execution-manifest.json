@@ -1,0 +1,3586 @@
+{
+  "schema": "pgextwin.upstream-79-actual-send-execution-direct-input-pack.v1",
+  "generatedAtUtc": "2026-12-27T10:28:00Z",
+  "purpose": "Machine-verifiable actual-send execution direct-input pack for all 79 canonical upstream-contact items (25 contribution/report + 54 permission-request) derived strictly from #1418, specifying send order/batching/pacing, channel types only (zero actual destinations or private bodies transcribed), pre-send duplicate & watch checks, send-receipt recording fields, reply-monitoring cadence/escalation, and non-inflated exclusion/re-evaluation rules for defer(1)/watch(6)/hold(48).",
+  "numeratorImpact": {
+    "metric": "upstream-contact actual-send execution direct input",
+    "before": "0/79",
+    "after": "79/79",
+    "delta": 79,
+    "actualSentCount": 0,
+    "ownerApprovedCount": 0
+  },
+  "upstreamAnchorRefs": {
+    "pr1418ApprovalPresentationPackHead": "460f6ecaf6b8c32b26138cff6d72290b5f67b07d",
+    "pr1419Seo6DirectInputPackHead": "2b1e5a9c7cd247f9541d62c34d46cb666a0bc976",
+    "pr1097PostSeoSequenceHead": "f9e8acbdb764d893e610d303737706316321f328",
+    "pr1104PresendGateHead": "84713285da30adafca9c67f496666209d449451c"
+  },
+  "governance": {
+    "draftPrOnly": true,
+    "channelTypeOnlyNoDestinationOrPrivateBodyTranscribed": true,
+    "actualSentCount": 0,
+    "ownerApprovedCount": 0,
+    "formalCatalogInclusion": false,
+    "publication": false,
+    "signing": false,
+    "merging": false,
+    "workflowDispatched": false,
+    "repositoryMutations": false,
+    "externalRegistrationOrSubmission": false
+  },
+  "summaryCounts": {
+    "totalItems": 79,
+    "contributionOrReportCount": 25,
+    "permissionRequestCount": 54,
+    "sendableAfterGatesCount": 24,
+    "excludedDeferCount": 1,
+    "excludedWatchCount": 6,
+    "excludedHoldCount": 48,
+    "alreadyPostedPublicWatchPoolCount": 4,
+    "nonPublicWatchCount": 2,
+    "duplicateIdCount": 0,
+    "duplicateSendSequenceCount": 0,
+    "missingRequiredFieldCount": 0,
+    "byPresentationStatus": {
+      "defer": 1,
+      "hold": 48,
+      "ready": 24,
+      "watch": 6
+    },
+    "byExecutionClassification": {
+      "EXCLUDED_DEFER": 1,
+      "EXCLUDED_HOLD": 48,
+      "EXCLUDED_WATCH": 6,
+      "SENDABLE_AFTER_GATES": 24
+    },
+    "bySendChannelType": {
+      "GitHub Discussions": 2,
+      "GitHub Issues": 21,
+      "GitLab Work Items (Public Issue Tracker)": 1,
+      "NONE_ARCHIVED_READ_ONLY": 1,
+      "existing_thread_only": 6,
+      "private_route_unverified": 48
+    }
+  },
+  "pacingAndOrderPolicy": {
+    "maxSendsPer24HoursAllChannels": 3,
+    "minIntervalMinutesBetweenSends": 60,
+    "minIntervalHoursBetweenBatches": 24,
+    "strictSequence": "FORMAL_PUBLICATION_HTTP200 -> SEO_EXTERNAL_6_OF_6 -> OWNER_PER_ROW_APPROVAL -> ACTUAL_SEND",
+    "noBackfillOnHoldOrDefer": true,
+    "noAutoRetryOnFailure": true
+  },
+  "replyMonitoringPolicy": {
+    "cadence": {
+      "immediatePostSend": "送信直後に投稿完了とHTTP/UI反映を確認し、非公開受領台帳へ記録",
+      "beforeNextSend": "次の1件を送信する直前に直前スレッドの返信・閉鎖・制限有無を確認",
+      "days1To7": "送信日から7日間は毎日1回、返信・閉鎖・拒否・ラベル変更を確認",
+      "afterDay7": "8日目以降は週1回、応答有無を確認（無回答を許可とみなさず、催促しない）",
+      "watchExistingOnly": "watch 6件は既存スレッドの更新確認のみ実施（新規スレッド作成・初報再送禁止）"
+    },
+    "escalationAndHaltConditions": [
+      "上流メンテナからの拒否・非掲載要望・削除要請を受けた場合（即時後続停止・対応をオーナーへ報告）",
+      "重複投稿の疑い・既存スレッドの見落としが発覚した場合（即時停止・証跡確認）",
+      "宛先変更・リポジトリ移転/アーカイブ化・公開撤回が検知された場合（即時停止・再承認待ち）",
+      "誤記または非公開情報の混入が発覚した場合（即時停止・是正後に再承認）",
+      "先方のレート制限・投稿拒否・送信結果不明エラーが発生した場合（自動再試行せず停止し証跡確認）"
+    ]
+  },
+  "batchScheduleForSendable24": [
+    {
+      "batchId": "A1",
+      "count": 2,
+      "channelTypes": [
+        "GitHub Discussions"
+      ],
+      "ids": [
+        "CONTRIBUTION-12",
+        "CONTRIBUTION-22"
+      ]
+    },
+    {
+      "batchId": "B1",
+      "count": 3,
+      "channelTypes": [
+        "GitHub Issues"
+      ],
+      "ids": [
+        "CONTRIBUTION-01",
+        "CONTRIBUTION-02",
+        "CONTRIBUTION-03"
+      ]
+    },
+    {
+      "batchId": "B2",
+      "count": 3,
+      "channelTypes": [
+        "GitHub Issues"
+      ],
+      "ids": [
+        "CONTRIBUTION-05",
+        "CONTRIBUTION-06",
+        "CONTRIBUTION-07"
+      ]
+    },
+    {
+      "batchId": "B3",
+      "count": 3,
+      "channelTypes": [
+        "GitHub Issues"
+      ],
+      "ids": [
+        "CONTRIBUTION-08",
+        "CONTRIBUTION-09",
+        "CONTRIBUTION-10"
+      ]
+    },
+    {
+      "batchId": "B4",
+      "count": 3,
+      "channelTypes": [
+        "GitHub Issues"
+      ],
+      "ids": [
+        "CONTRIBUTION-11",
+        "CONTRIBUTION-13",
+        "CONTRIBUTION-14"
+      ]
+    },
+    {
+      "batchId": "B5",
+      "count": 3,
+      "channelTypes": [
+        "GitHub Issues"
+      ],
+      "ids": [
+        "CONTRIBUTION-15",
+        "CONTRIBUTION-16",
+        "CONTRIBUTION-17"
+      ]
+    },
+    {
+      "batchId": "B6",
+      "count": 3,
+      "channelTypes": [
+        "GitHub Issues"
+      ],
+      "ids": [
+        "CONTRIBUTION-18",
+        "CONTRIBUTION-19",
+        "CONTRIBUTION-20"
+      ]
+    },
+    {
+      "batchId": "B7",
+      "count": 3,
+      "channelTypes": [
+        "GitHub Issues"
+      ],
+      "ids": [
+        "CONTRIBUTION-21",
+        "CONTRIBUTION-23",
+        "CONTRIBUTION-24"
+      ]
+    },
+    {
+      "batchId": "C1",
+      "count": 1,
+      "channelTypes": [
+        "GitLab Work Items (Public Issue Tracker)"
+      ],
+      "ids": [
+        "CONTRIBUTION-25"
+      ]
+    }
+  ],
+  "items": [
+    {
+      "executionIndex": 1,
+      "id": "CONTRIBUTION-01",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 3,
+        "batchId": "B1",
+        "positionInBatch": "1/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-01)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 2,
+      "id": "CONTRIBUTION-02",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 4,
+        "batchId": "B1",
+        "positionInBatch": "2/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-02)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 3,
+      "id": "CONTRIBUTION-03",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 5,
+        "batchId": "B1",
+        "positionInBatch": "3/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-03)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 4,
+      "id": "CONTRIBUTION-04",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "defer",
+      "executionClassification": "EXCLUDED_DEFER",
+      "sendChannelType": "NONE_ARCHIVED_READ_ONLY",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_DEFER",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（バッチ割当なし・繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "送信対象外（defer）であることを維持し、誤送信・バッチ繰り上げを行わないこと",
+        "再判定時のみアーカイブ状態・既存スレッド・既投稿watch 4件との非重複を再確認すること"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "対象リポジトリがアーカイブ済み読み取り専用のため送信不可・連絡不要（#845/#1418）",
+        "reevaluationCondition": "上流リポジトリのアーカイブ解除・書き込み可能化が一次情報で確認され、オーナーが新規草案と送信を明示承認した場合のみ再判定"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-04)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 5,
+      "id": "CONTRIBUTION-05",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 6,
+        "batchId": "B2",
+        "positionInBatch": "1/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-05)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 6,
+      "id": "CONTRIBUTION-06",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 7,
+        "batchId": "B2",
+        "positionInBatch": "2/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-06)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 7,
+      "id": "CONTRIBUTION-07",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 8,
+        "batchId": "B2",
+        "positionInBatch": "3/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-07)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 8,
+      "id": "CONTRIBUTION-08",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 9,
+        "batchId": "B3",
+        "positionInBatch": "1/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-08)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 9,
+      "id": "CONTRIBUTION-09",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 10,
+        "batchId": "B3",
+        "positionInBatch": "2/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-09)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 10,
+      "id": "CONTRIBUTION-10",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 11,
+        "batchId": "B3",
+        "positionInBatch": "3/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-10)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 11,
+      "id": "CONTRIBUTION-11",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 12,
+        "batchId": "B4",
+        "positionInBatch": "1/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-11)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 12,
+      "id": "CONTRIBUTION-12",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Discussions",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 1,
+        "batchId": "A1",
+        "positionInBatch": "1/2",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-12)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 13,
+      "id": "CONTRIBUTION-13",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 13,
+        "batchId": "B4",
+        "positionInBatch": "2/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-13)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 14,
+      "id": "CONTRIBUTION-14",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 14,
+        "batchId": "B4",
+        "positionInBatch": "3/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-14)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 15,
+      "id": "CONTRIBUTION-15",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 15,
+        "batchId": "B5",
+        "positionInBatch": "1/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-15)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 16,
+      "id": "CONTRIBUTION-16",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 16,
+        "batchId": "B5",
+        "positionInBatch": "2/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-16)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 17,
+      "id": "CONTRIBUTION-17",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 17,
+        "batchId": "B5",
+        "positionInBatch": "3/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-17)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 18,
+      "id": "CONTRIBUTION-18",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 18,
+        "batchId": "B6",
+        "positionInBatch": "1/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-18)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 19,
+      "id": "CONTRIBUTION-19",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 19,
+        "batchId": "B6",
+        "positionInBatch": "2/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-19)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 20,
+      "id": "CONTRIBUTION-20",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 20,
+        "batchId": "B6",
+        "positionInBatch": "3/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-20)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 21,
+      "id": "CONTRIBUTION-21",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 21,
+        "batchId": "B7",
+        "positionInBatch": "1/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-21)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 22,
+      "id": "CONTRIBUTION-22",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Discussions",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 2,
+        "batchId": "A1",
+        "positionInBatch": "2/2",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-22)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 23,
+      "id": "CONTRIBUTION-23",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 22,
+        "batchId": "B7",
+        "positionInBatch": "2/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-23)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 24,
+      "id": "CONTRIBUTION-24",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitHub Issues",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 23,
+        "batchId": "B7",
+        "positionInBatch": "3/3",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": true,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること",
+        "私的正本にて#1092未照合許可草案との目的重複・既送信がないことを確認すること（同一相手への複数目的は一案統合後に再承認）"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-24)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 25,
+      "id": "CONTRIBUTION-25",
+      "type": "contribution_or_report",
+      "presentationStatusFromPr1418": "ready",
+      "executionClassification": "SENDABLE_AFTER_GATES",
+      "sendChannelType": "GitLab Work Items (Public Issue Tracker)",
+      "sendOrder": {
+        "eligibleForPlannedSend": true,
+        "sendSequence": 24,
+        "batchId": "C1",
+        "positionInBatch": "1/1",
+        "intervalGuidance": "同バッチ内は前件から60分以上空け、全チャネル合算で直近24時間上限3件・バッチ間24時間以上を厳守"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開完了（公開カタログ・リリースURLの未ログインHTTP 200）を確認済みであること",
+        "SEO外部施策6/6完了（#1419基準）および#610 PGPORT解決または明示延期を確認済みであること",
+        "オーナーの個別承認票（approval=APPROVED）を受領済みであること（現在0/79）",
+        "対象チャネルでpgextwin関連の既存重複スレッドが存在しないこと、および既投稿watch 4件（+非公開2件）と重複しないことを確認すること",
+        "先方のCONTRIBUTING/Issue・Discussionテンプレート規約およびレート制限を確認すること"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "IMMEDIATE_BEFORE_NEXT_DAILY_7D_THEN_WEEKLY",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": false,
+        "exclusionCondition": null,
+        "reevaluationCondition": "送信前チェックで重複・アーカイブ化・拒否・公開不整合が検知された場合は即時hold/deferへ降格し再承認待ちとする"
+      },
+      "sourcePackRef": "#1418 (CONTRIBUTION-25)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 26,
+      "id": "PERMISSION-01",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1049））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-01)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 27,
+      "id": "PERMISSION-02",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1051））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-02)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 28,
+      "id": "PERMISSION-03",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録未確認（PERMISSION-03/36/41/54の1件））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-03)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 29,
+      "id": "PERMISSION-04",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1054））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-04)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 30,
+      "id": "PERMISSION-05",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "watch",
+      "executionClassification": "EXCLUDED_WATCH",
+      "sendChannelType": "existing_thread_only",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_WATCH",
+        "positionInBatch": null,
+        "intervalGuidance": "新規送信対象外（既存スレッド監視のみ・新規投稿・催促禁止）"
+      },
+      "watchCorrespondence": "PUBLIC_WATCH_POOL_4_OF_6",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "新規スレッドを作成しないこと（既存スレッド監視のみ）",
+        "既投稿watch照合区分（PUBLIC_WATCH_POOL_4_OF_6）を私的正本で確認し、二重投稿を防止すること",
+        "無回答を許可とみなさず、催促コメントを自動送信しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "WATCH_EXISTING_THREAD_ONLY_WEEKLY_OR_ON_UPDATE",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "既存スレッドで返信・更新待ちのため新規送信禁止（既投稿公開watch 4件枠（PERMISSION-05/34/43/45；私的正本で1対1紐付け））",
+        "reevaluationCondition": "既存スレッドに上流メンテナから明確な返信・質問・追加依頼があり、私的正本照合のうえオーナーが同一スレッドへの返信コメントを別途個別承認した場合のみ再判定"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-05)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 31,
+      "id": "PERMISSION-06",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #984））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-06)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 32,
+      "id": "PERMISSION-07",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #997））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-07)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 33,
+      "id": "PERMISSION-08",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1019））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-08)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 34,
+      "id": "PERMISSION-09",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1032））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-09)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 35,
+      "id": "PERMISSION-10",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #978））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-10)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 36,
+      "id": "PERMISSION-11",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #998））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-11)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 37,
+      "id": "PERMISSION-12",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #993））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-12)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 38,
+      "id": "PERMISSION-13",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #995））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-13)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 39,
+      "id": "PERMISSION-14",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1015））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-14)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 40,
+      "id": "PERMISSION-15",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #992））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-15)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 41,
+      "id": "PERMISSION-16",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1037））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-16)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 42,
+      "id": "PERMISSION-17",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1017））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-17)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 43,
+      "id": "PERMISSION-18",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1029））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-18)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 44,
+      "id": "PERMISSION-19",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1007））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-19)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 45,
+      "id": "PERMISSION-20",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "watch",
+      "executionClassification": "EXCLUDED_WATCH",
+      "sendChannelType": "existing_thread_only",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_WATCH",
+        "positionInBatch": null,
+        "intervalGuidance": "新規送信対象外（既存スレッド監視のみ・新規投稿・催促禁止）"
+      },
+      "watchCorrespondence": "NON_PUBLIC_WATCH_2_OF_6",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "新規スレッドを作成しないこと（既存スレッド監視のみ）",
+        "既投稿watch照合区分（NON_PUBLIC_WATCH_2_OF_6）を私的正本で確認し、二重投稿を防止すること",
+        "無回答を許可とみなさず、催促コメントを自動送信しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "WATCH_EXISTING_THREAD_ONLY_WEEKLY_OR_ON_UPDATE",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "既存スレッドで返信・更新待ちのため新規送信禁止（非公開/未特定watch 2件（PERMISSION-20/24；#612））",
+        "reevaluationCondition": "既存スレッドに上流メンテナから明確な返信・質問・追加依頼があり、私的正本照合のうえオーナーが同一スレッドへの返信コメントを別途個別承認した場合のみ再判定"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-20)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 46,
+      "id": "PERMISSION-21",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1047））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-21)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 47,
+      "id": "PERMISSION-22",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1023））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-22)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 48,
+      "id": "PERMISSION-23",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #970））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-23)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 49,
+      "id": "PERMISSION-24",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "watch",
+      "executionClassification": "EXCLUDED_WATCH",
+      "sendChannelType": "existing_thread_only",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_WATCH",
+        "positionInBatch": null,
+        "intervalGuidance": "新規送信対象外（既存スレッド監視のみ・新規投稿・催促禁止）"
+      },
+      "watchCorrespondence": "NON_PUBLIC_WATCH_2_OF_6",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "新規スレッドを作成しないこと（既存スレッド監視のみ）",
+        "既投稿watch照合区分（NON_PUBLIC_WATCH_2_OF_6）を私的正本で確認し、二重投稿を防止すること",
+        "無回答を許可とみなさず、催促コメントを自動送信しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "WATCH_EXISTING_THREAD_ONLY_WEEKLY_OR_ON_UPDATE",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "既存スレッドで返信・更新待ちのため新規送信禁止（非公開/未特定watch 2件（PERMISSION-20/24；#612））",
+        "reevaluationCondition": "既存スレッドに上流メンテナから明確な返信・質問・追加依頼があり、私的正本照合のうえオーナーが同一スレッドへの返信コメントを別途個別承認した場合のみ再判定"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-24)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 50,
+      "id": "PERMISSION-25",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #974））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-25)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 51,
+      "id": "PERMISSION-26",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1000））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-26)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 52,
+      "id": "PERMISSION-27",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1010））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-27)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 53,
+      "id": "PERMISSION-28",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1027））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-28)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 54,
+      "id": "PERMISSION-29",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1035））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-29)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 55,
+      "id": "PERMISSION-30",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1003））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-30)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 56,
+      "id": "PERMISSION-31",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #960））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-31)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 57,
+      "id": "PERMISSION-32",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1012））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-32)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 58,
+      "id": "PERMISSION-33",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1026））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-33)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 59,
+      "id": "PERMISSION-34",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "watch",
+      "executionClassification": "EXCLUDED_WATCH",
+      "sendChannelType": "existing_thread_only",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_WATCH",
+        "positionInBatch": null,
+        "intervalGuidance": "新規送信対象外（既存スレッド監視のみ・新規投稿・催促禁止）"
+      },
+      "watchCorrespondence": "PUBLIC_WATCH_POOL_4_OF_6",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "新規スレッドを作成しないこと（既存スレッド監視のみ）",
+        "既投稿watch照合区分（PUBLIC_WATCH_POOL_4_OF_6）を私的正本で確認し、二重投稿を防止すること",
+        "無回答を許可とみなさず、催促コメントを自動送信しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "WATCH_EXISTING_THREAD_ONLY_WEEKLY_OR_ON_UPDATE",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "既存スレッドで返信・更新待ちのため新規送信禁止（既投稿公開watch 4件枠（PERMISSION-05/34/43/45；私的正本で1対1紐付け））",
+        "reevaluationCondition": "既存スレッドに上流メンテナから明確な返信・質問・追加依頼があり、私的正本照合のうえオーナーが同一スレッドへの返信コメントを別途個別承認した場合のみ再判定"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-34)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 60,
+      "id": "PERMISSION-35",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #976））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-35)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 61,
+      "id": "PERMISSION-36",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録未確認（PERMISSION-03/36/41/54の1件））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-36)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 62,
+      "id": "PERMISSION-37",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #988））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-37)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 63,
+      "id": "PERMISSION-38",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1057））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-38)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 64,
+      "id": "PERMISSION-39",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #990））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-39)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 65,
+      "id": "PERMISSION-40",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1053））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-40)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 66,
+      "id": "PERMISSION-41",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録未確認（PERMISSION-03/36/41/54の1件））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-41)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 67,
+      "id": "PERMISSION-42",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #987））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-42)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 68,
+      "id": "PERMISSION-43",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "watch",
+      "executionClassification": "EXCLUDED_WATCH",
+      "sendChannelType": "existing_thread_only",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_WATCH",
+        "positionInBatch": null,
+        "intervalGuidance": "新規送信対象外（既存スレッド監視のみ・新規投稿・催促禁止）"
+      },
+      "watchCorrespondence": "PUBLIC_WATCH_POOL_4_OF_6",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "新規スレッドを作成しないこと（既存スレッド監視のみ）",
+        "既投稿watch照合区分（PUBLIC_WATCH_POOL_4_OF_6）を私的正本で確認し、二重投稿を防止すること",
+        "無回答を許可とみなさず、催促コメントを自動送信しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "WATCH_EXISTING_THREAD_ONLY_WEEKLY_OR_ON_UPDATE",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "既存スレッドで返信・更新待ちのため新規送信禁止（既投稿公開watch 4件枠（PERMISSION-05/34/43/45；私的正本で1対1紐付け））",
+        "reevaluationCondition": "既存スレッドに上流メンテナから明確な返信・質問・追加依頼があり、私的正本照合のうえオーナーが同一スレッドへの返信コメントを別途個別承認した場合のみ再判定"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-43)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 69,
+      "id": "PERMISSION-44",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1004））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-44)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 70,
+      "id": "PERMISSION-45",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "watch",
+      "executionClassification": "EXCLUDED_WATCH",
+      "sendChannelType": "existing_thread_only",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_WATCH",
+        "positionInBatch": null,
+        "intervalGuidance": "新規送信対象外（既存スレッド監視のみ・新規投稿・催促禁止）"
+      },
+      "watchCorrespondence": "PUBLIC_WATCH_POOL_4_OF_6",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "新規スレッドを作成しないこと（既存スレッド監視のみ）",
+        "既投稿watch照合区分（PUBLIC_WATCH_POOL_4_OF_6）を私的正本で確認し、二重投稿を防止すること",
+        "無回答を許可とみなさず、催促コメントを自動送信しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "WATCH_EXISTING_THREAD_ONLY_WEEKLY_OR_ON_UPDATE",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "既存スレッドで返信・更新待ちのため新規送信禁止（既投稿公開watch 4件枠（PERMISSION-05/34/43/45；私的正本で1対1紐付け））",
+        "reevaluationCondition": "既存スレッドに上流メンテナから明確な返信・質問・追加依頼があり、私的正本照合のうえオーナーが同一スレッドへの返信コメントを別途個別承認した場合のみ再判定"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-45)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 71,
+      "id": "PERMISSION-46",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #981））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-46)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 72,
+      "id": "PERMISSION-47",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #963））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-47)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 73,
+      "id": "PERMISSION-48",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1040））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-48)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 74,
+      "id": "PERMISSION-49",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #966））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-49)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 75,
+      "id": "PERMISSION-50",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1042））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-50)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 76,
+      "id": "PERMISSION-51",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1044））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-51)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 77,
+      "id": "PERMISSION-52",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #1046））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-52)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 78,
+      "id": "PERMISSION-53",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録あり（receiptPR #968））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-53)",
+      "approved": false,
+      "sent": false
+    },
+    {
+      "executionIndex": 79,
+      "id": "PERMISSION-54",
+      "type": "permission_request",
+      "presentationStatusFromPr1418": "hold",
+      "executionClassification": "EXCLUDED_HOLD",
+      "sendChannelType": "private_route_unverified",
+      "sendOrder": {
+        "eligibleForPlannedSend": false,
+        "sendSequence": null,
+        "batchId": "EXCLUDED_HOLD",
+        "positionInBatch": null,
+        "intervalGuidance": "送信対象外（私的正本照合・個別承認完了まで保留；繰り上げ補充なし）"
+      },
+      "watchCorrespondence": "NONE",
+      "pr1092OverlapCheckRequired": false,
+      "preSendChecks": [
+        "正式公開（HTTP 200）およびSEO外部施策6/6完了後にのみ私的正本照合を実施すること",
+        "私的正本で実宛先・権限範囲・既送信履歴・既投稿watch 4件（+非公開2件）との非重複を確認すること",
+        "ID昇順でオーナー個別承認（1件ごと）を取得するまで送信を実行しないこと"
+      ],
+      "sendReceiptRecordFields": {
+        "sentAtUtc": null,
+        "sentAtJst": null,
+        "postedThreadUrlOrId": null,
+        "replyWatchStartedAtUtc": null,
+        "ownerApprovalReceiptId": null,
+        "sendResultStatus": "NOT_SENT"
+      },
+      "replyMonitoring": {
+        "cadence": "NOT_APPLICABLE_UNTIL_REEVALUATED",
+        "escalationTriggersRef": "replyMonitoringPolicy.escalationAndHaltConditions"
+      },
+      "exclusionAndReevaluation": {
+        "excludedFromSend": true,
+        "exclusionCondition": "公開stagingから実宛先・権限範囲・送信履歴が未照合のため保留（private_route_unverified、個別準備記録未確認（PERMISSION-03/36/41/54の1件））",
+        "reevaluationCondition": "正式公開およびSEO 6/6完了後、オーナーが私的正本で実宛先・権限範囲・本文・既投稿watch 4件及び既存送信との非重複を確認し、ID昇順で1件ずつ明示承認した場合のみ送信候補へ移行"
+      },
+      "sourcePackRef": "#1418 (PERMISSION-54)",
+      "approved": false,
+      "sent": false
+    }
+  ]
+}
