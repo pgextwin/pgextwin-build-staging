@@ -1,0 +1,188 @@
+diff --git a/docs/website/website-copy-en.md b/docs/website/website-copy-en.md
+new file mode 100644
+index 0000000..ae7375f
+--- /dev/null
++++ b/docs/website/website-copy-en.md
+@@ -0,0 +1,25 @@
++# pgextwin Website Overview Copy (English)
++
++> Bilingual pair: [日本語 (`website-copy-ja.md`)](website-copy-ja.md) | Docs Hub: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
++
++## 1. Hero and Introduction
++
++- **Headline**: pgextwin — Windows PostgreSQL 15–19 Extension Catalog & Verification CLI
++- **Lead**: Discover, download, and verify PostgreSQL `15`, `16`, `17`, `18`, and `19` extensions and standalone tools on Windows using the signed `pgextwin.catalog.feed/v1` catalog and non-invasive CLI (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, `pgextwin COMMAND --help`).
++
++## 2. Key Value Points
++
++- **Transparent provenance**: Separates `central` builds, `external` packages, and `standalone` tools, with completion receipts, signed feed proofs, and third-party license notices.
++- **Non-invasive staging**: Downloads into a brand-new `--output DIR` without modifying PostgreSQL installations, Windows services, the Windows Registry, external config files, or custom `PGEXTWIN_*` environment variables.
++- **Separate non-included list**: 29 reviewed items not included in the catalog are documented separately with factual status and official upstream links.
++- **CLI release metadata (candidate SHA-256 pre-applied; replace at official release)**: Release `{{CLI_RELEASE_TAG}}` (`{{CLI_EXE_URL}}`, candidate build SHA-256 `ff25d23ee9c50babd55fe0d0e7708d4ae5368eaf77bb98711e65914764dd0863` from HEAD `9db2ef3` / Run `52164260529` — candidate value only, NOT the official Release SHA-256; replace with official CLI 1.0 release metadata and signed SHA-256 at release time).
++
++## 3. Section Transition Rule
++
++When integrating this overview copy into `site/en/index.html`, preserve the verified `Non-included` (29 items) section directly below the overview block without altering reviewed non-included entries.
++
++## 4. Related Documentation
++
++- **Documentation Hub**: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
++- **Repository README & Release Notes**: `README.md`, `release-notes-en.md`
++- **Contributing, Security & Support**: `CONTRIBUTING.md`, `SECURITY.md` (GitHub Private Vulnerability Reporting; 7-day best-effort initial response), `SUPPORT.md` (GitHub Discussions; no personal email published)
+diff --git a/docs/website/website-copy-ja.md b/docs/website/website-copy-ja.md
+new file mode 100644
+index 0000000..276e2cd
+--- /dev/null
++++ b/docs/website/website-copy-ja.md
+@@ -0,0 +1,25 @@
++# pgextwin Web サイト紹介コピー（日本語）
++
++> 対訳: [English (`website-copy-en.md`)](website-copy-en.md) | ドキュメントハブ: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
++
++## 1. ヒーロー・導入文
++
++- **見出し**: pgextwin — Windows 向け PostgreSQL 15〜19 拡張機能カタログ & 検証 CLI
++- **リード文**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）と非侵襲 CLI（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`）により、Windows 上で PostgreSQL `15` / `16` / `17` / `18` / `19` 向け拡張機能およびスタンドアロンツールを検索・取得・オフライン検証できます。
++
++## 2. 主な特徴
++
++- **透明な来歴と検証**: `central` 中央ビルド・`external` 外部配布物・`standalone` ツールを明確に区別し、完了レシート・署名済みフィード証跡・第三者ライセンス通知を備えています。
++- **非侵襲ステージング**: PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更せず、指定した新規 `--output DIR` にのみ出力します。
++- **非収録リストの別掲**: 審査の結果、収録対象外とした29件については事実に基づく確認状況と公式リンクを別枠で公開しています。
++- **CLI リリース情報（候補 SHA-256 仮適用済み・正式公開時に確定値へ差替）**: リリース `{{CLI_RELEASE_TAG}}`（`{{CLI_EXE_URL}}`、候補ビルド SHA-256 `ff25d23ee9c50babd55fe0d0e7708d4ae5368eaf77bb98711e65914764dd0863`［HEAD `9db2ef3` / Run `52164260529`］— 候補値であり正式 Release 値ではありません。正式 CLI 1.0 公開時にタグ・URL・正式署名済み SHA-256 へ差し替えます）。
++
++## 3. セクション接続ルール
++
++本紹介コピーを `site/ja/index.html` へ組み込む際は、導入ブロックの直下にある検証済み「非収録」（29件）本文を改変せずにそのまま維持してください。
++
++## 4. 関連ドキュメント
++
++- **ドキュメントハブ**: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
++- **リポジトリ README・リリースノート**: `README_ja.md`、`release-notes-ja.md`
++- **貢献・セキュリティ・サポート**: `CONTRIBUTING_ja.md`、`SECURITY_ja.md`（GitHub Private Vulnerability Reporting・初回応答7日以内ベストエフォート）、`SUPPORT_ja.md`（GitHub Discussions・個人メール非公開）
+diff --git a/site/en/docs/install.md b/site/en/docs/install.md
+new file mode 100644
+index 0000000..0d9662c
+--- /dev/null
++++ b/site/en/docs/install.md
+@@ -0,0 +1,57 @@
++# Installation Guide — pgextwin (Windows)
++
++> Bilingual pair: [日本語 (`site/ja/docs/install.md`)](../../ja/docs/install.md) | Docs Hub: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
++
++## 1. Prerequisites
++
++- **OS**: Windows (`x64` for central PostgreSQL extension builds; CLI also supports `--arch x86|all` filtering)
++- **PostgreSQL**: Installed PostgreSQL `15`, `16`, `17`, `18`, or `19`
++- **CLI**: `pgextwin.exe` (`{{CLI_RELEASE_TAG}}`) obtained from `{{CLI_EXE_URL}}` and verified against candidate build SHA-256 `ff25d23ee9c50babd55fe0d0e7708d4ae5368eaf77bb98711e65914764dd0863` (HEAD `9db2ef3` / Run `52164260529` — candidate value only, NOT the official Release SHA-256; replace tag, URL, and SHA-256 with the official CLI 1.0 release artifact values at release time). Confirm locally with `pgextwin --version`.
++
++## 2. Step 1: Discover Matching Packages
++
++List extensions for your PostgreSQL major version (for example, PostgreSQL `17`):
++
++```powershell
++pgextwin list --pg 17 --arch x64
++```
++
++You can filter by `--query TEXT`, `--origin central|external|standalone|all`, `--category extensions|spatial|tools|drivers`, or output JSON with `--json`. Run `pgextwin list --help` to confirm all supported flags.
++
++## 3. Step 2: Download Verified Archives
++
++Download a single PostgreSQL-bound extension into a **brand-new folder name** inside an existing parent directory (ASCII letters, digits, `-`, `_` only; avoid Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`):
++
++```powershell
++pgextwin download postgis --pg 17 --arch x64 --output .\pgextwin_pg17
++```
++
++Or download a bulk selection (bulk `--all` requires explicit `--origin` and `--arch`; `standalone` tools are included only when no numeric `--pg MAJOR` is selected):
++
++```powershell
++pgextwin download --all --origin central --pg 17 --arch x64 --output .\pgextwin_central_pg17
++```
++
++`pgextwin` is strictly non-invasive: it never modifies your PostgreSQL installation, Windows services, the Windows Registry, external configuration files, or custom `PGEXTWIN_*` environment variables. It writes the completion receipt and signed `pgextwin.catalog.feed/v1` proof into `--output DIR` only when the entire selection succeeds.
++
++## 4. Step 3: Verify the Staged Directory Offline
++
++Verify all downloaded files, receipts, and signed feed proofs before copying anything into PostgreSQL:
++
++```powershell
++pgextwin verify .\pgextwin_pg17 --json
++```
++
++`pgextwin verify DIR` validates the entire directory with no architecture filter and requires no network connection.
++
++## 5. Step 4: Deploy to PostgreSQL and Enable
++
++1. Review the package's README, license files, and third-party notices inside the verified archive.
++2. Copy the extension files (`lib\`, `share\extension\`, etc.) into your matching PostgreSQL installation directory (restart PostgreSQL if the extension requires `shared_preload_libraries`).
++3. Connect with `psql` and run `CREATE EXTENSION <extension_name>;`.
++
++## 6. Related Documentation
++
++- **FAQ & Troubleshooting**: [faq.md](faq.md), [troubleshooting.md](troubleshooting.md)
++- **Detailed CLI Guides**: `download-en.md`, `verify-en.md`, `upgrade-uninstall-en.md`, `quickstart-en.md`, `cli-reference-en.md`
++- **Repository & Support**: `README.md`, `website-copy-en.md`, `SUPPORT.md`, `docs-hub-en.md`
+diff --git a/site/ja/docs/install.md b/site/ja/docs/install.md
+new file mode 100644
+index 0000000..cef8cf6
+--- /dev/null
++++ b/site/ja/docs/install.md
+@@ -0,0 +1,57 @@
++# インストールガイド — pgextwin（Windows）
++
++> 対訳: [English (`site/en/docs/install.md`)](../../en/docs/install.md) | ドキュメントハブ: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
++
++## 1. 前提条件
++
++- **OS**: Windows（中央ビルド拡張機能は `x64`。CLI のフィルタは `--arch x86|all` にも対応）
++- **PostgreSQL**: 導入済みの PostgreSQL `15` / `16` / `17` / `18` / `19`
++- **CLI**: `{{CLI_EXE_URL}}` から取得し、候補ビルド SHA-256 `ff25d23ee9c50babd55fe0d0e7708d4ae5368eaf77bb98711e65914764dd0863`（HEAD `9db2ef3` / Run `52164260529` — 候補値であり正式 Release 値ではありません。正式 CLI 1.0 公開時にタグ・URL・正式署名済み SHA-256 へ差し替えます）を確認した `pgextwin.exe`（`{{CLI_RELEASE_TAG}}`）。ローカルで `pgextwin --version` を確認します。
++
++## 2. ステップ 1: 適合パッケージの確認
++
++対象 PostgreSQL メジャーバージョン（例: PostgreSQL `17`）のパッケージ一覧を確認します。
++
++```powershell
++pgextwin list --pg 17 --arch x64
++```
++
++`--query TEXT`、`--origin central|external|standalone|all`、`--category extensions|spatial|tools|drivers` での絞り込みや `--json` 出力にも対応しています。詳細は `pgextwin list --help` で確認できます。
++
++## 3. ステップ 2: 検証済みアーカイブのダウンロード
++
++既存の親ディレクトリ配下に**新規フォルダ名**を指定して単体パッケージを取得します（ASCII 英数字、`-`、`_` のみ。`CON`、`PRN`、`AUX`、`NUL`、`COM1`–`COM9`、`LPT1`–`LPT9` の予約デバイス名は不可）。
++
++```powershell
++pgextwin download postgis --pg 17 --arch x64 --output .\pgextwin_pg17
++```
++
++一括取得する場合は `--origin` と `--arch` を明示します（`standalone` ツールは数値の `--pg MAJOR` を指定しない場合にのみ含まれます）。
++
++```powershell
++pgextwin download --all --origin central --pg 17 --arch x64 --output .\pgextwin_central_pg17
++```
++
++`pgextwin` は非侵襲であり、PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更しません。選択対象すべてが成功した場合にのみ、完了レシートと署名済み `pgextwin.catalog.feed/v1` 証跡を `--output DIR` に書き出します。
++
++## 4. ステップ 3: ステージングディレクトリのオフライン検証
++
++PostgreSQL へコピーする前に、取得ファイル・レシート・署名済みフィード証跡を検証します。
++
++```powershell
++pgextwin verify .\pgextwin_pg17 --json
++```
++
++`pgextwin verify DIR` はアーキテクチャフィルタなしでディレクトリ全体をオフライン検証します。
++
++## 5. ステップ 4: PostgreSQL への配置と有効化
++
++1. 検証済みアーカイブ内の README、ライセンスファイル、第三者通知を確認します。
++2. 拡張機能ファイル（`lib\`、`share\extension\` など）を対応する PostgreSQL インストール先へコピーします（`shared_preload_libraries` が必要な拡張では PostgreSQL サービスを再起動します）。
++3. `psql` で接続し、`CREATE EXTENSION <extension_name>;` を実行します。
++
++## 6. 関連ドキュメント
++
++- **FAQ・トラブルシューティング**: [faq.md](faq.md)、[troubleshooting.md](troubleshooting.md)
++- **詳細 CLI ガイド**: `download-ja.md`、`verify-ja.md`、`upgrade-uninstall-ja.md`、`quickstart-ja.md`、`cli-reference-ja.md`
++- **リポジトリ・サポート**: `README_ja.md`、`website-copy-ja.md`、`SUPPORT_ja.md`、`docs-hub-ja.md`
