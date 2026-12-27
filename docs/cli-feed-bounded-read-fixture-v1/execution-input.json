@@ -1,0 +1,249 @@
+{
+  "schema": "pgextwin.cli-feed-bounded-read-fixture/v1",
+  "scope": "One independent measurement of existing fixed-feed ingress size/cancellation; no network/signatures/production feed",
+  "target": {
+    "repo": "pgextwin/catalog-clean-candidate",
+    "branch": "cli-v1-integrated-candidate",
+    "head": "290884ed73d79c9267453b2ee63b69f35b1ba844",
+    "preimageReadback": "4/4 exact actual latest head; #1473 pin updates preserved",
+    "paths": [
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/Program.cs",
+        "preSha256": "a0f15cdb2ce12ab0351e2ad70829da3d5dc8897e111e0a1e3aca963b7c217e71",
+        "postSha256": "a0236c73fc8c641aa2ed01d7b62f6d3ec553b471bda84410669873c3a398e70f"
+      },
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs",
+        "preSha256": "07acf10c7c3dd6ec492ba81ee054c29637686a3171533b6510ee259bd61d0949",
+        "postSha256": "54271c93d3331598c88650318301124b88d84bc3ee8d53848de433079c8bef9b"
+      },
+      {
+        "path": "tools/cli-fixture/run-cli-contract-fixtures.ps1",
+        "preSha256": "0ecc4c80b0d695e6a549c9e0175a8baceaec89d0c1b852ee36c21b268300cb80",
+        "postSha256": "e35a91d90a4ce8cf110bf9017518a1cd485342d3b7044d9e00499e7ef2edccda"
+      },
+      {
+        "path": "tools/cli-fixture/source-pins.json",
+        "preSha256": "219031bc0fc16127a8c089c5072f5c404f4fd2a67e3e5530ee18f915fa179749",
+        "postSha256": "7aa8ab6eb134ec1bc1cb18887850041cd1f1ba1ff39aaddc25300b980060d08d"
+      }
+    ],
+    "patch": {
+      "sha256": "0630c1f197c990fd82bb52d3133fc3fa6a090a4496135160988729f3f2cbbe79",
+      "bytes": 6892
+    }
+  },
+  "references": {
+    "existingFeedSource": {
+      "path": "dotnet/src/PgExtWin.Cli/V1Feed.cs",
+      "sha256": "880017a49ad4a3143291ee75514b9f0a697686eff4f50fdf5bad24d7170c117b",
+      "behavior": "MaxEnvelope=4MiB and ReadBoundedAsync called before envelope verification. Source untouched."
+    },
+    "priorFixtureRefs": [
+      1443,
+      1446,
+      1449,
+      1452,
+      1454,
+      1457,
+      1465,
+      1473
+    ],
+    "parallelRun": {
+      "run": 52124121485,
+      "head": "290884ed73d79c9267453b2ee63b69f35b1ba844",
+      "result": null
+    }
+  },
+  "candidate": {
+    "unit": "Dedicated test apphost --feed-bounded-read-fixture, false mode only, same existing firewall isolation, separate child with 30s timeout; full aggregate unchanged",
+    "tests": [
+      "existing exact MaxEnvelope 4MiB multi-chunk stream preserves all bytes",
+      "MaxEnvelope+1B rejected InvalidDataException",
+      "empty stream returns zero bytes without fabrication (not accepted envelope)",
+      "pre-cancelled in-memory stream propagates cancellation"
+    ],
+    "measuredObservation": {
+      "field": "modes[installPlan=false].feedBoundedReadFixture",
+      "expected": {
+        "status": "pass",
+        "exitCode": 0,
+        "timedOut": false,
+        "checks": 4
+      },
+      "missingOrFailureNotPass": true
+    },
+    "limits": "No HTTP or production V1Feed.FetchAsync, no Sigstore, no real registry/asset, no actual release/proof/feed; test-only reads not full signature verification."
+  },
+  "validation": {
+    "hostedJsPassed": 33,
+    "total": 33,
+    "checks": [
+      {
+        "name": "actual existing 4MiB constant",
+        "ok": true
+      },
+      {
+        "name": "actual source uses bounded stream ingress",
+        "ok": true
+      },
+      {
+        "name": "actual fixed endpoint source untouched",
+        "ok": true
+      },
+      {
+        "name": "four actual direct calls",
+        "ok": true
+      },
+      {
+        "name": "all four actual assertions",
+        "ok": true
+      },
+      {
+        "name": "exact+1",
+        "ok": true
+      },
+      {
+        "name": "cross chunk sentinels",
+        "ok": true
+      },
+      {
+        "name": "empty stream",
+        "ok": true
+      },
+      {
+        "name": "cancelled stream",
+        "ok": true
+      },
+      {
+        "name": "no online or key/asset/PG call",
+        "ok": true
+      },
+      {
+        "name": "separate fixed selector",
+        "ok": true
+      },
+      {
+        "name": "existing diagnostic preserved",
+        "ok": true
+      },
+      {
+        "name": "false mode only",
+        "ok": true
+      },
+      {
+        "name": "existing firewall before observation",
+        "ok": true
+      },
+      {
+        "name": "aggregate existing args unchanged",
+        "ok": true
+      },
+      {
+        "name": "full aggregate pass unchanged",
+        "ok": true
+      },
+      {
+        "name": "cleanup unchanged",
+        "ok": true
+      },
+      {
+        "name": "source roster32 unchanged",
+        "ok": true
+      },
+      {
+        "name": "only two source pins updated",
+        "ok": true
+      },
+      {
+        "name": "exact postimage pins",
+        "ok": true
+      },
+      {
+        "name": "marker valid",
+        "ok": true
+      },
+      {
+        "name": "marker wrong count",
+        "ok": true
+      },
+      {
+        "name": "marker missing",
+        "ok": true
+      },
+      {
+        "name": "marker failure",
+        "ok": true
+      },
+      {
+        "name": "marker timeout",
+        "ok": true
+      },
+      {
+        "name": "marker duplicate",
+        "ok": true
+      },
+      {
+        "name": "marker prefix",
+        "ok": true
+      },
+      {
+        "name": "marker raw suffix",
+        "ok": true
+      },
+      {
+        "name": "latest #1473 exact preimages 4/4",
+        "ok": true
+      },
+      {
+        "name": "latest pin source set32",
+        "ok": true
+      },
+      {
+        "name": "latest changes only Program/CLI fixture",
+        "ok": true
+      },
+      {
+        "name": "latest two pins exact",
+        "ok": true
+      },
+      {
+        "name": "preserve #1473 native and protected test pins",
+        "ok": true
+      }
+    ],
+    "portableBoundaryModel": "4/4 PASS; Python equivalent not actual C#",
+    "actualIsolatedGit": "latest actual source preimage and computed postimage forward/reverse check exit0; copies unchanged",
+    "notRun": [
+      "C# compile",
+      "Windows fixture actual run",
+      "production ingress/signature"
+    ]
+  },
+  "execution": {
+    "preparation": "Latest actual head above. Compare all 4 preimages, git apply --check candidate.patch; Muse applies candidate and dispatches existing workflow on exact new HEAD only. If #1467 is later applied, shared Program/runner/pins overlap must be composed explicitly; do not blindly apply both.",
+    "workflow": {
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "displayName": "CLI v1 contract fixtures (private Windows only)",
+      "inputs": "expected_commit=<new actual full candidate HEAD>",
+      "dispatch": "Muse"
+    }
+  },
+  "numerator": {
+    "cliCandidateComplete": "0/1",
+    "afterPass": "Only fixed-feed input boundary test four assertions actual measured; actual fixed feed URL/trust/signature remains未供給, no new formal gate/denominator."
+  },
+  "governance": {
+    "realApply": false,
+    "realPg": false,
+    "realKeys": false,
+    "realSignature": false,
+    "realFeed": false,
+    "realRelease": false,
+    "publication": false,
+    "merge": false,
+    "dispatch": false,
+    "settingsChange": false,
+    "newGates": false
+  }
+}
