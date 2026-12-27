@@ -1,0 +1,416 @@
+diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -14,7 +14,7 @@
+         type: string
+         default: ""
+       notice_producer_observation:
+-        description: Capture existing NOTICE producer evidence (one selected slot)
++        description: Capture the reviewed NOTICE producer receipt for selected roster slot
+         type: boolean
+         required: false
+         default: false
+@@ -240,7 +240,7 @@
+         shell: pwsh
+         env:
+           MATRIX_ROW: ${{ toJSON(matrix) }}
+-          PGEXTWIN_NOTICE_OBSERVE: ${{ inputs.notice_producer_observation && needs.matrix.outputs.extension_name == 'h3' && matrix.major == 15 }}
++          PGEXTWIN_NOTICE_OBSERVE: ${{ inputs.notice_producer_observation && (contains(fromJSON('["h3","http","hypopg","odbc_fdw","orafce","pg_cron","pg_show_plans","pg_squeeze","pg_stat_monitor","pg_tle","pglogical","pgmq","pgq","pldebugger","roaringbitmap","set_user"]'), needs.matrix.outputs.extension_name) || (needs.matrix.outputs.extension_name == 'pg_hint_plan' && matrix.major >= 17 && matrix.major <= 19)) && matrix.major >= 15 && matrix.major <= 19 }}
+           EXTENSION_NAME: ${{ needs.matrix.outputs.extension_name }}
+           UPSTREAM_REPOSITORY: ${{ needs.matrix.outputs.upstream_repository }}
+         run: |
+@@ -366,8 +366,8 @@
+             dist/*.spdx.json
+           if-no-files-found: error
+ 
+-      - name: Complete NOTICE producer observation
+-        if: inputs.notice_producer_observation && needs.matrix.outputs.extension_name == 'h3' && matrix.major == 15
++      - name: Complete NOTICE producer receipt
++        if: inputs.notice_producer_observation && (contains(fromJSON('["h3","http","hypopg","odbc_fdw","orafce","pg_cron","pg_show_plans","pg_squeeze","pg_stat_monitor","pg_tle","pglogical","pgmq","pgq","pldebugger","roaringbitmap","set_user"]'), needs.matrix.outputs.extension_name) || (needs.matrix.outputs.extension_name == 'pg_hint_plan' && matrix.major >= 17 && matrix.major <= 19)) && matrix.major >= 15 && matrix.major <= 19
+         continue-on-error: true
+         shell: pwsh
+         env:
+@@ -379,16 +379,19 @@
+           python scripts/capture-notice-producer.py complete --input (Join-Path $env:RUNNER_TEMP 'notice-observations.json') `
+             --zip $zip.FullName --sidecar "$($zip.FullName).sha256" --artifact-id $env:PACKAGE_ID `
+             --artifact-digest $env:PACKAGE_DIGEST --artifact-name $env:PACKAGE_NAME `
+-            --out (Join-Path $env:RUNNER_TEMP 'notice-producer-observation.json')
+-          if ($LASTEXITCODE -ne 0) { throw 'NOTICE observation completion failed' }
+-
+-      - name: Retain NOTICE producer observation separately
+-        if: inputs.notice_producer_observation && needs.matrix.outputs.extension_name == 'h3' && matrix.major == 15
++            --out (Join-Path $env:RUNNER_TEMP 'notice-producer-receipt.json') `
++            --evidence-out (Join-Path $env:RUNNER_TEMP 'notice-producer-evidence.json')
++          if ($LASTEXITCODE -ne 0) { throw 'NOTICE receipt completion failed' }
++
++      - name: Retain NOTICE producer receipt separately
++        if: inputs.notice_producer_observation && (contains(fromJSON('["h3","http","hypopg","odbc_fdw","orafce","pg_cron","pg_show_plans","pg_squeeze","pg_stat_monitor","pg_tle","pglogical","pgmq","pgq","pldebugger","roaringbitmap","set_user"]'), needs.matrix.outputs.extension_name) || (needs.matrix.outputs.extension_name == 'pg_hint_plan' && matrix.major >= 17 && matrix.major <= 19)) && matrix.major >= 15 && matrix.major <= 19
+         continue-on-error: true
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+         with:
+-          name: notice-h3-pg15-observation-${{ github.run_attempt }}
+-          path: ${{ runner.temp }}/notice-producer-observation.json
++          name: notice-${{ needs.matrix.outputs.extension_name }}-pg${{ matrix.major }}-receipt-${{ github.run_attempt }}
++          path: |
++            ${{ runner.temp }}/notice-producer-receipt.json
++            ${{ runner.temp }}/notice-producer-evidence.json
+           if-no-files-found: error
+ 
+       - name: Upload Q3C same-build join receipt
+diff --git a/scripts/invoke-central-build.ps1 b/scripts/invoke-central-build.ps1
+--- a/scripts/invoke-central-build.ps1
++++ b/scripts/invoke-central-build.ps1
+@@ -176,6 +176,9 @@
+ $noticeObserve = $env:PGEXTWIN_NOTICE_OBSERVE -ceq 'true' -and $BuildMode -ceq 'normal'
+ if ($noticeObserve) {
+     [IO.File]::Copy($configFile, (Join-Path $work 'notice-consumed-manifest.json'), $false)
++    if ($declaration['adapter']) {
++        [IO.File]::Copy((Join-Path $extension $declaration['adapter']['path']), (Join-Path $work 'notice-consumed-adapter.ps1'), $false)
++    }
+     $MatrixJson | Set-Content -LiteralPath (Join-Path $work 'notice-consumed-matrix.json') -Encoding utf8NoBOM
+ }
+ 
+@@ -406,6 +409,7 @@
+         python (Join-Path $infraScripts 'capture-notice-producer.py') capture `
+             --plan $noticePlanPath --licenses $licenseList --zip "dist/$asset" `
+             --manifest (Join-Path $work 'notice-consumed-manifest.json') --matrix (Join-Path $work 'notice-consumed-matrix.json') `
++            --adapter (Join-Path $work 'notice-consumed-adapter.ps1') `
+             --root $infraRoot --upstream $UpstreamDir --slot "$ExtensionName|$($row.major)" `
+             --out (Join-Path $env:RUNNER_TEMP 'notice-observations.json')
+         if ($LASTEXITCODE -ne 0) { Write-Warning 'NOTICE observation was not produced.' }
+diff --git a/scripts/capture-notice-producer.py b/scripts/capture-notice-producer.py
+--- a/scripts/capture-notice-producer.py
++++ b/scripts/capture-notice-producer.py
+@@ -1,7 +1,10 @@
+ #!/usr/bin/env python3
+-"""Capture actual same-build observations for #1314; incomplete recipe remains HOLD."""
++"""Capture the approved clean effective recipe and same-build #1314 receipt."""
+ import argparse, hashlib, json, os, re, subprocess, zipfile
+ from pathlib import Path
++import sys
++sys.path.insert(0, str(Path(__file__).parent / 'notice-receipt'))
++from receipt import emit
+ 
+ def sha(raw):
+     return hashlib.sha256(raw).hexdigest()
+@@ -14,6 +17,12 @@
+ 
+ def git(root, *args):
+     return subprocess.check_output(["git", "-C", str(root), *args]).strip().decode()
++
++def effective_recipe(manifest_raw, adapter_raw, matrix, workflow_sha, source_commit, build_tree):
++    material = {"extensionJsonSha256":sha(manifest_raw), "adapterSha256":sha(adapter_raw) if adapter_raw is not None else None,
++                "matrixRow":matrix, "workflowSha":workflow_sha,
++                "sourceCommit":source_commit, "buildTree":build_tree}
++    return material, sha(encode(material))
+ 
+ def capture(plan, license_list, archive, context, recipe_facts):
+     # Only called after the existing upstream verification, plan staging and
+@@ -31,12 +40,12 @@
+         for item in license_list["licenses"]:
+             if sha(z.read(item["zipPath"])) != item["sha256"]:
+                 raise ValueError("verified license disagrees with ZIP")
+-    return {"run": context, "recipe": None, "observedRecipeFacts": recipe_facts,
++    return {"run": context, "recipe": {"context": {k:context[k] for k in ("slot","runId","attempt","job","head")}, "recipeSha256": sha(encode(recipe_facts))}, "observedRecipeFacts": recipe_facts,
+             "verification": {"context": {k:context[k] for k in ("slot","runId","attempt","job","head")},
+                 "upstreamResult": "pass", "zipSha256": sha(raw),
+                 "licenseSetSha256": sha(encode(members)), "memberSha256": members,
+                 "verifiedLicenseList": license_list},
+-            "package": None, "status": "HOLD_EFFECTIVE_RECIPE_NOT_MATERIALIZED",
++            "package": None, "status": "CAPTURED_SAME_BUILD_OBSERVATIONS",
+             "formalBindingCount": 0}
+ 
+ def complete(obj, zip_path, sidecar, artifact_id, artifact_digest, artifact_name):
+@@ -57,12 +66,12 @@
+     p = argparse.ArgumentParser()
+     sub = p.add_subparsers(dest="mode", required=True)
+     c = sub.add_parser("capture")
+-    for name in ("plan","licenses","zip","manifest","root","upstream","out"):
++    for name in ("plan","licenses","zip","manifest","adapter","root","upstream","out"):
+         c.add_argument("--"+name, type=Path, required=True)
+     c.add_argument("--slot", required=True)
+     c.add_argument("--matrix", type=Path, required=True)
+     f = sub.add_parser("complete")
+-    for name in ("input","zip","sidecar","out"):
++    for name in ("input","zip","sidecar","out","evidence-out"):
+         f.add_argument("--"+name,type=Path,required=True)
+     f.add_argument("--artifact-id",type=int,required=True)
+     f.add_argument("--artifact-digest",required=True)
+@@ -74,15 +83,25 @@
+                "head":git(a.root,"rev-parse","HEAD"), "repository":os.environ["GITHUB_REPOSITORY"],
+                "workflow":".github/workflows/build-extension.yml",
+                "workflowSha":os.environ["GITHUB_WORKFLOW_SHA"],"mode":"normal",
+-               "purpose":"production-observation"}
+-        facts = {"manifestSha256":sha(a.manifest.read_bytes()),
+-                 "matrixCanonicalSha256":sha(encode(read(a.matrix))),
+-                 "sourceCommit":git(a.upstream,"rev-parse","HEAD"),
+-                 "buildTree":git(a.root,"rev-parse","HEAD^{tree}")}
++               "purpose":"final","version":"notice-receipt-v1"}
++        manifest_raw = a.manifest.read_bytes()
++        has_adapter = bool(json.loads(manifest_raw).get("adapter"))
++        if has_adapter != a.adapter.is_file():
++            raise ValueError("consumed adapter identity")
++        facts, _ = effective_recipe(manifest_raw, a.adapter.read_bytes() if has_adapter else None, read(a.matrix),
++                    ctx["workflowSha"], git(a.upstream,"rev-parse","HEAD"),
++                    git(a.root,"rev-parse","HEAD^{tree}"))
+         out = capture(read(a.plan),read(a.licenses),a.zip,ctx,facts)
+     else:
+         out = complete(read(a.input),a.zip,a.sidecar,a.artifact_id,
+                        a.artifact_digest.removeprefix("sha256:"),a.artifact_name)
++    if a.mode == "complete":
++        # Keep the exact unchanged #1314 schema. Evidence is retained separately.
++        v = out["verification"]
++        verified = {k:v[k] for k in ("context","upstreamResult","zipSha256","licenseSetSha256")}
++        receipt = emit(out["run"],out["recipe"],verified,out["package"])
++        a.evidence_out.write_bytes(encode(out)+b"\n")
++        out = receipt
+     a.out.write_bytes(encode(out)+b"\n")
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/notice-receipt/receipt.py b/scripts/notice-receipt/receipt.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/notice-receipt/receipt.py
+@@ -0,0 +1,61 @@
++"""Offline producer input. No authority to promote or close a slot."""
++import hashlib
++import json
++import sys
++from pathlib import Path
++
++from jsonschema import Draft202012Validator
++
++HERE = Path(__file__).parent
++
++
++def unique(pairs):
++    obj = dict(pairs)
++    if len(obj) != len(pairs):
++        raise ValueError("duplicate key")
++    return obj
++
++
++def read(path):
++    return json.loads(Path(path).read_bytes(), object_pairs_hook=unique)
++
++
++schema = read(HERE / 'schema.json')
++Draft202012Validator.check_schema(schema)
++validator = Draft202012Validator(schema)
++
++
++def emit(run, recipe, verification, package):
++    # Independent observations captured at consumption, verification and upload.
++    context = {k: run[k] for k in ('slot', 'runId', 'attempt', 'job', 'head')}
++    package = package.copy()
++    if any(c != context for c in (recipe['context'], verification['context'], package.pop('context'))):
++        raise ValueError('mixed builds')
++    if verification['zipSha256'] != package['zipSha256']:
++        raise ValueError('different verified ZIP')
++    row = dict(run, recipeSha256=recipe['recipeSha256'],
++               licenseSetSha256=verification['licenseSetSha256'],
++               upstreamResult=verification['upstreamResult'], **package)
++    validator.validate(row)
++    ext, pg = row['slot'].split('|')
++    if row['artifactName'] != f'{ext}-pg{pg}-windows-x64':
++        raise ValueError('artifact slot')
++    return row
++
++
++def check(receipt, expected, inner):
++    validator.validate(receipt)
++    if receipt != emit(**expected):
++        raise ValueError('independent evidence mismatch')
++    if hashlib.sha256(inner).hexdigest() != receipt['zipSha256']:
++        raise ValueError('inner ZIP mismatch')
++
++
++if __name__ == '__main__':
++    if len(sys.argv) == 3 and sys.argv[1] == 'emit':
++        print(json.dumps(emit(**read(sys.argv[2])), sort_keys=True))
++    elif len(sys.argv) == 5 and sys.argv[1] == 'check':
++        check(read(sys.argv[2]), read(sys.argv[3]), Path(sys.argv[4]).read_bytes())
++        print('Consistent inputs only. No formal credit.')
++    else:
++        sys.exit('receipt.py emit observations.json | check receipt.json expected.json inner.zip')
+diff --git a/scripts/notice-receipt/schema.json b/scripts/notice-receipt/schema.json
+new file mode 100644
+--- /dev/null
++++ b/scripts/notice-receipt/schema.json
+@@ -0,0 +1,176 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "version",
++    "repository",
++    "workflow",
++    "mode",
++    "purpose",
++    "upstreamResult",
++    "runId",
++    "attempt",
++    "artifactId",
++    "job",
++    "artifactName",
++    "head",
++    "workflowSha",
++    "artifactSha256",
++    "zipSha256",
++    "recipeSha256",
++    "licenseSetSha256",
++    "slot"
++  ],
++  "properties": {
++    "version": {
++      "const": "notice-receipt-v1"
++    },
++    "repository": {
++      "const": "pgextwin/build-clean-candidate"
++    },
++    "workflow": {
++      "const": ".github/workflows/build-extension.yml"
++    },
++    "mode": {
++      "const": "normal"
++    },
++    "purpose": {
++      "const": "final"
++    },
++    "upstreamResult": {
++      "const": "pass"
++    },
++    "runId": {
++      "type": "integer",
++      "minimum": 1
++    },
++    "attempt": {
++      "type": "integer",
++      "minimum": 1
++    },
++    "artifactId": {
++      "type": "integer",
++      "minimum": 1
++    },
++    "job": {
++      "type": "string",
++      "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
++    },
++    "artifactName": {
++      "type": "string",
++      "pattern": "^[A-Za-z0-9_.-]+(?![\\s\\S])"
++    },
++    "head": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{40}(?![\\s\\S])"
++    },
++    "workflowSha": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{40}(?![\\s\\S])"
++    },
++    "artifactSha256": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
++    },
++    "zipSha256": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
++    },
++    "recipeSha256": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
++    },
++    "licenseSetSha256": {
++      "type": "string",
++      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
++    },
++    "slot": {
++      "enum": [
++        "h3|15",
++        "h3|16",
++        "h3|17",
++        "h3|18",
++        "h3|19",
++        "http|15",
++        "http|16",
++        "http|17",
++        "http|18",
++        "http|19",
++        "hypopg|15",
++        "hypopg|16",
++        "hypopg|17",
++        "hypopg|18",
++        "hypopg|19",
++        "odbc_fdw|15",
++        "odbc_fdw|16",
++        "odbc_fdw|17",
++        "odbc_fdw|18",
++        "odbc_fdw|19",
++        "orafce|15",
++        "orafce|16",
++        "orafce|17",
++        "orafce|18",
++        "orafce|19",
++        "pg_cron|15",
++        "pg_cron|16",
++        "pg_cron|17",
++        "pg_cron|18",
++        "pg_cron|19",
++        "pg_hint_plan|17",
++        "pg_hint_plan|18",
++        "pg_hint_plan|19",
++        "pg_show_plans|15",
++        "pg_show_plans|16",
++        "pg_show_plans|17",
++        "pg_show_plans|18",
++        "pg_show_plans|19",
++        "pg_squeeze|15",
++        "pg_squeeze|16",
++        "pg_squeeze|17",
++        "pg_squeeze|18",
++        "pg_squeeze|19",
++        "pg_stat_monitor|15",
++        "pg_stat_monitor|16",
++        "pg_stat_monitor|17",
++        "pg_stat_monitor|18",
++        "pg_stat_monitor|19",
++        "pg_tle|15",
++        "pg_tle|16",
++        "pg_tle|17",
++        "pg_tle|18",
++        "pg_tle|19",
++        "pglogical|15",
++        "pglogical|16",
++        "pglogical|17",
++        "pglogical|18",
++        "pglogical|19",
++        "pgmq|15",
++        "pgmq|16",
++        "pgmq|17",
++        "pgmq|18",
++        "pgmq|19",
++        "pgq|15",
++        "pgq|16",
++        "pgq|17",
++        "pgq|18",
++        "pgq|19",
++        "pldebugger|15",
++        "pldebugger|16",
++        "pldebugger|17",
++        "pldebugger|18",
++        "pldebugger|19",
++        "roaringbitmap|15",
++        "roaringbitmap|16",
++        "roaringbitmap|17",
++        "roaringbitmap|18",
++        "roaringbitmap|19",
++        "set_user|15",
++        "set_user|16",
++        "set_user|17",
++        "set_user|18",
++        "set_user|19"
++      ]
++    }
++  }
++}
