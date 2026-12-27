@@ -1,0 +1,137 @@
+name: CLI unsigned pre-sign build (candidate only)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Exact reviewed candidate checkout SHA
+        required: true
+        type: string
+      mode:
+        description: Generate unsigned feed, Windows CLI, or both
+        required: true
+        type: choice
+        options: [feed, cli, both]
+      catalog_commit:
+        description: Reviewed catalog commit for feed (required for feed/both)
+        required: false
+        type: string
+      catalog_repository_id:
+        description: Reviewed final Catalog numeric repository ID
+        required: true
+        type: string
+      build_repository_id:
+        description: Reviewed final Build numeric repository ID
+        required: true
+        type: string
+      registry_path:
+        description: Reviewed non-secret registry file in exact checkout (feed/both)
+        required: false
+        type: string
+      offline_root_path:
+        description: Reviewed non-secret offline root file in exact checkout (cli/both)
+        required: false
+        type: string
+      offline_root_sha256:
+        description: Independently reviewed offline root digest (cli/both)
+        required: false
+        type: string
+      install_policy_path:
+        description: Optional reviewed non-secret JSON install policy pins in checkout
+        required: false
+        type: string
+      dry_run:
+        description: Validate inputs and plan without generation
+        required: true
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: cli-unsigned-presign-build
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'pgextwin/catalog-clean-candidate' && github.repository_id == '1512723737' && github.run_attempt == 1 && github.sha == inputs.expected_commit }}
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      MODE: ${{ inputs.mode }}
+      CATALOG_COMMIT: ${{ inputs.catalog_commit }}
+      CATALOG_ID: ${{ inputs.catalog_repository_id }}
+      BUILD_ID: ${{ inputs.build_repository_id }}
+      REGISTRY_PATH: ${{ inputs.registry_path }}
+      OFFLINE_ROOT_PATH: ${{ inputs.offline_root_path }}
+      OFFLINE_ROOT_SHA256: ${{ inputs.offline_root_sha256 }}
+      INSTALL_POLICY_PATH: ${{ inputs.install_policy_path }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        if: ${{ inputs.mode != 'feed' && !inputs.dry_run }}
+        with:
+          dotnet-version: '11.0.100'
+          cache: false
+      - name: Existing compiler and unsigned generator tests
+        shell: pwsh
+        run: |
+          python -B tools/registry-v1/test_contract.py
+          if ($LASTEXITCODE -ne 0) { throw 'Existing compiler tests failed' }
+          python -B tools/registry-v1/test_prepare_cli_presign.py
+          if ($LASTEXITCODE -ne 0) { throw 'Unsigned generator tests failed' }
+      - name: Generate unsigned candidate only
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Get-ReviewedFile([string] $relative) {
+            if ($relative -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._/-]*$' -or ($relative -split '/') -contains '..') {
+              throw 'Expected a tracked relative file path'
+            }
+            $stage = git ls-files --stage -- $relative
+            if ($LASTEXITCODE -ne 0 -or @($stage).Count -ne 1 -or $stage -cnotmatch '^100(644|755) ') {
+              throw 'Expected one tracked regular file'
+            }
+            $full = [IO.Path]::GetFullPath((Join-Path $env:GITHUB_WORKSPACE $relative))
+            $base = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE).TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+            if (!$full.StartsWith($base,[StringComparison]::OrdinalIgnoreCase) -or !(Test-Path -LiteralPath $full -PathType Leaf)) {
+              throw 'Reviewed file must be in checkout'
+            }
+            return $full
+          }
+          $argv = @('-B','tools/registry-v1/prepare_cli_presign.py','--mode',$env:MODE,
+            '--source-commit',$env:EXPECTED_COMMIT,'--catalog-repository-id',$env:CATALOG_ID,
+            '--build-repository-id',$env:BUILD_ID,'--output',(Join-Path $env:RUNNER_TEMP 'cli-presign-output'))
+          if ($env:MODE -ne 'cli') {
+            $argv += @('--catalog-commit',$env:CATALOG_COMMIT,'--registry',(Get-ReviewedFile $env:REGISTRY_PATH))
+          }
+          if ($env:MODE -ne 'feed') {
+            $argv += @('--offline-root',(Get-ReviewedFile $env:OFFLINE_ROOT_PATH),'--offline-root-sha256',$env:OFFLINE_ROOT_SHA256)
+            if ($env:INSTALL_POLICY_PATH) {
+              $policy = Get-Content -Raw -LiteralPath (Get-ReviewedFile $env:INSTALL_POLICY_PATH) | ConvertFrom-Json
+              $argv += @('--install-approval-workflow',[string]$policy.InstallApprovalWorkflow,
+                '--install-build-workflow',[string]$policy.InstallBuildWorkflow,'--install-sequence-floor',[string]$policy.InstallSequenceFloor)
+            }
+          }
+          if ($env:DRY_RUN -eq 'true') { $argv += '--dry-run' }
+          python @argv
+          if ($LASTEXITCODE -ne 0) { throw 'Unsigned generation failed' }
+      - name: Retain unsigned candidate files only in a private repository
+        if: ${{ success() && github.event.repository.private && !inputs.dry_run }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cli-presign-unsigned-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/cli-presign-output/catalog-latest.json
+            ${{ runner.temp }}/cli-presign-output/cli/pgextwin.exe
+            ${{ runner.temp }}/cli-presign-output/presign-build-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false
