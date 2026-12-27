@@ -1,0 +1,56 @@
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
+@@ -115,7 +115,40 @@
+             check(false, "empty feed must never reach deployment");
+         }
+         catch (InvalidDataException) { check(true, "empty feed rejected"); }
++        await RunEnvelopeIntakeRejectionFixtureAsync(check);
+         await FixtureListDownloadVerifyCandidateTests.RunAsync(check);
++    }
++
++    // Existing envelope canonicalization before signature parsing. No network,
++    // key, trust-root material or actual signed payload is supplied.
++    internal static async Task RunEnvelopeIntakeRejectionFixtureAsync(Action<bool,string> check)
++    {
++        static byte[] Wrapper(string schema, string payload) =>
++            JsonSerializer.SerializeToUtf8Bytes(new
++            {
++                schemaVersion = schema, feedBytesBase64 = payload,
++                bundle = new Dictionary<string,string>()
++            });
++
++        async Task Reject(byte[] envelope, string expected, string label)
++        {
++            bool rejected = false;
++            try { _ = await V1Feed.VerifyEnvelopeAsync(envelope, (101,102), CancellationToken.None, offline:true); }
++            catch (InvalidDataException e) when (e.Message == expected) { rejected = true; }
++            check(rejected,label);
++        }
++
++        const string canonical = "e30="; // synthetic "{}" bytes, never authentic
++        await Reject(Wrapper("pgextwin.catalog.envelope/unknown",canonical),
++            "Unsupported signed envelope schema.","unknown envelope schema rejected before signature");
++        await Reject(Wrapper(V1Feed.EnvelopeSchema,canonical+" "),
++            "Invalid feed payload serialization.","noncanonical Base64 whitespace rejected before signature");
++        var oversized = Convert.ToBase64String(new byte[V1Feed.MaxFeed+1]);
++        await Reject(Wrapper(V1Feed.EnvelopeSchema,oversized),
++            "Invalid feed payload serialization.","decoded feed one byte above existing cap rejected before signature");
++        await Reject(Encoding.UTF8.GetBytes(
++            """{"schemaVersion":"pgextwin.catalog.envelope/v1","feedBytesBase64":"e30=","bundle":{},"extra":false}"""),
++            "Unexpected schema fields.","unexpected envelope field rejected before signature");
+     }
+ 
+     // Existing input size limit; synthetic memory streams only, no HTTP or signature.
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -56,7 +56,7 @@
+     "dotnet/src/PgExtWin.Releases/PgExtWin.Releases.csproj": "a7f6e98d192d20b9675f72cd5e8c2cf7659ef878af9d97c76813a176ada3b172",
+     "dotnet/src/PgExtWin.Releases/PinnedBrowserDownloader.cs": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64",
+     "dotnet/src/PgExtWin.Releases/ReleasePins.cs": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7",
+-    "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "54271c93d3331598c88650318301124b88d84bc3ee8d53848de433079c8bef9b",
++    "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "a009a4f3ecba1e8732128c3c528d68a9c8cc718b1d25509e2977637915684766",
+     "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "5a982dd344a02aa70b54ee1b3675c77753704c154f4e1febedf4b7a9d366b45b",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "0af312229d2f441d42d09db130fe27b289ebf2c8cf263925e6b2427c7d641778",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallTransactionCandidate.cs": "1641958cc044b67f2dd7cb87a649e69bde33d0e4d68076ce31b7da77634c9b02",
