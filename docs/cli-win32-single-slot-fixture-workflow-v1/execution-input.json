@@ -1,0 +1,199 @@
+{
+  "schema": "pgextwin.cli-win32-single-slot-fixture-input/v1",
+  "base": {
+    "pr": 1452,
+    "head": "753c676fa201deba6952af174edd97f1ada66f86",
+    "integratedPatchSha256": "9e7a13f984bcfa2c4b8d3c5edaa4d8184acc5f43aab418b9cc85f06cb26ef574"
+  },
+  "workflow": {
+    "name": "CLI v1 contract fixtures (private Windows only)",
+    "file": ".github/workflows/cli-contract-fixtures.yml",
+    "runner": "windows-2022",
+    "jobs": 1,
+    "fixtureModes": [
+      "EnablePgExtWinInstallPlan=false",
+      "EnablePgExtWinInstallPlan=true"
+    ],
+    "trigger": "workflow_dispatch",
+    "workflowRegisteredOnActualPrivateDefaultBranch": null
+  },
+  "actualTarget": {
+    "repository": "pgextwin/catalog-clean-candidate",
+    "repositoryId": 1512723737,
+    "private": true,
+    "recordedPreintegrationHead": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+    "readbackCurrentPrivate": "not available (404 in #1452); no actual application",
+    "expectedIntegratedCommit": null
+  },
+  "installation": {
+    "performed": false,
+    "scope": "candidate files only; staging paths below candidate/ are inert",
+    "requiredExistingInput": "apply #1452 integrated.patch or its four component patches once in authorized clean candidate; confirm actual source pre/post hashes (do not overwrite two existing #1297 clean drift paths), and manually confirm actual private fixture-only project/test contents",
+    "copyExactly": [
+      {
+        "from": "candidate/.github/workflows/cli-contract-fixtures.yml",
+        "to": ".github/workflows/cli-contract-fixtures.yml",
+        "bytes": 2509,
+        "sha256": "4059c7ec66489c3b411f5f4c8a568f595863953c4a0a7ff8635c717b555e644f"
+      },
+      {
+        "from": "candidate/tools/cli-fixture/run-cli-contract-fixtures.ps1",
+        "to": "tools/cli-fixture/run-cli-contract-fixtures.ps1",
+        "bytes": 15095,
+        "sha256": "93e6f0bc2ce0a4156a59a9b0f092f3c1aff6d4ca30b1d0b639c29c78c4a93e7d"
+      },
+      {
+        "from": "candidate/tools/cli-fixture/source-pins.json",
+        "to": "tools/cli-fixture/source-pins.json",
+        "bytes": 5787,
+        "sha256": "c3307742524b569dce5da7a83df6f3190f224c763524c84cb3a5bb51ba2375f0"
+      }
+    ],
+    "registration": "workflow_dispatch requires approved workflow registration on the private Catalog default branch; use reviewed integrated ref containing these files; do not run from staging; no action performed here"
+  },
+  "sourceValidation": {
+    "expectedReviewedFiles": 32,
+    "seedPostimagesActuallyMatched": 32,
+    "actualPrivateCleanBytesVerified": false,
+    "cleanRecordedOverrides": 2,
+    "unrecognizedUpdatedSource": "report fixture preflight mismatch; do not silently substitute old source or actual data"
+  },
+  "sdk": {
+    "source": "both existing global.json files",
+    "version": "11.0.100",
+    "rollForward": "disable",
+    "setupAction": "actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73",
+    "dependencySource": "https://api.nuget.org/v3/index.json",
+    "directPackage": "Sigstore/1.1.1",
+    "noTransitiveLockInReviewedSeed": true,
+    "recordActualGraph": "receipt each mode package identities/sha512 from existing project.assets.json; transitive version graph not pre-fixed, no new lock gate"
+  },
+  "actionPinEvidence": {
+    "repository": "pgextwin/catalog",
+    "commit": "69cebbe314d2f0ae44406d215c6184c30ded020b",
+    "path": ".github/workflows/cli-candidate.yml",
+    "gitBlob": "b86f9b0fe44088c17833cafa1e03c8c06a53e0c5"
+  },
+  "dispatch": {
+    "performed": false,
+    "executor": "Muse",
+    "input": {
+      "expected_commit": {
+        "type": "string",
+        "required": true,
+        "format": "40 lowercase hex",
+        "value": null,
+        "source": "actual reviewed private integrated Catalog ref HEAD after candidate workflow/script/pins application"
+      }
+    },
+    "commandTemplate": "gh workflow run cli-contract-fixtures.yml --repo pgextwin/catalog-clean-candidate --ref <reviewed-private-ref> -f expected_commit=<actual-full-HEAD>",
+    "onlyWhen": "workflow registered, actual private ref and exact source postimages reviewed, Actions enabled already; no enabling requested",
+    "runId": null,
+    "attempt": 1
+  },
+  "result": {
+    "artifactNameTemplate": "cli-contract-fixture-<runId>-a<attempt>",
+    "member": "pgextwin-cli-fixture-receipt.json",
+    "retentionDays": 7,
+    "expectedFields": [
+      "commit",
+      "runId",
+      "runAttempt",
+      "sdkVersion",
+      "sourceCheck",
+      "modes[].restoreExitCode",
+      "modes[].buildExitCode",
+      "modes[].fixtureExitCode",
+      "modes[].fixtureChecks",
+      "modes[].dependencyGraph",
+      "modes[].temporaryFirewallBlocked",
+      "modes[].temporaryFirewallCleanup",
+      "scratchCleanup",
+      "status"
+    ],
+    "status": "unexecuted",
+    "notSuccessful": "skipped guard, missing result, setup failure, source hash mismatch, failed restore/build/isolation/test, missing test count, or cleanup failure; none is a fixture pass",
+    "fixtureScope": "direct compiled contract test apphost, no arguments and no restore after build; scratch-only synthetic data and process interruption, not production install"
+  },
+  "localEvidence": {
+    "passed": 34,
+    "total": 34,
+    "checks": {
+      "only_manual_dispatch": true,
+      "single_full_commit_input": true,
+      "one_windows_job_no_matrix": true,
+      "read_only_token_no_oidc": true,
+      "private_repository_identity_guard": true,
+      "no_concurrency_cancel": true,
+      "fixed_actions_no_signing": true,
+      "checkout_fixed_event_commit_no_credentials": true,
+      "exact_sdk_no_cache": true,
+      "single_receipt_only_artifact": true,
+      "receipt_initialized_before_setup": true,
+      "runner_script_fixed": true,
+      "full_sha_rechecked": true,
+      "source_only_commit_archive": true,
+      "separate_modes_and_scratch": true,
+      "public_build_dependency_only": true,
+      "build_no_restore_and_no_authorities": true,
+      "no_argument_test_entry": true,
+      "isolated_process_environment": true,
+      "temporary_program_firewall_block": true,
+      "result_not_raw_logs": true,
+      "bounded_children_and_cleanup": true,
+      "powershell_delimiters_only": true,
+      "manifest_scope": true,
+      "exact_integrated_seed_source_paths": true,
+      "exact_integrated_seed_source_hashes": true,
+      "clean_preimage_distinction": true,
+      "sdk_from_both_actual_global_json": true,
+      "existing_direct_package_and_no_lock": true,
+      "actual_fixture_entrypoints": true,
+      "no_production_connection_in_workflow_candidate": true,
+      "all_integrated_changed_dotnet_postimages": true,
+      "existing_action_pins_reused": true,
+      "git_archive_exact_source_scope": true
+    },
+    "sourcePinsMatched": 32,
+    "sourcePinsExpected": 32,
+    "actualCleanReadback": false,
+    "powershellExecuted": false,
+    "windowsExecuted": false,
+    "dotnetExecuted": false,
+    "dispatchExecuted": false,
+    "testFiles": {
+      "candidate/.github/workflows/cli-contract-fixtures.yml": {
+        "bytes": 2509,
+        "sha256": "4059c7ec66489c3b411f5f4c8a568f595863953c4a0a7ff8635c717b555e644f"
+      },
+      "candidate/tools/cli-fixture/run-cli-contract-fixtures.ps1": {
+        "bytes": 15095,
+        "sha256": "93e6f0bc2ce0a4156a59a9b0f092f3c1aff6d4ca30b1d0b639c29c78c4a93e7d"
+      },
+      "candidate/tools/cli-fixture/source-pins.json": {
+        "bytes": 5787,
+        "sha256": "c3307742524b569dce5da7a83df6f3190f224c763524c84cb3a5bb51ba2375f0"
+      },
+      "test_candidate.py": {
+        "bytes": 11111,
+        "sha256": "c732bd4f03b9e8c09783e69e2e6d813167e8bb62468823d76c389748be0cb2a7"
+      }
+    },
+    "method": "offline YAML parse, source byte hashes, existing action pin readback, SDK/project metadata, exact #1452 dotnet postimages, bounded delimiter sanity, actual git source-only archive argv; PowerShell syntax AST/runtime and actual Windows untested"
+  },
+  "preservation": {
+    "candidateWorkflowPrepared": true,
+    "actualCliCandidateComplete": "0/1",
+    "actualWindowsE2E": false,
+    "actualProductionFeed": false,
+    "realSignature": false,
+    "realPgApply": false,
+    "formalProduction": "296/296",
+    "noticeFormal": "83/83",
+    "merge": false,
+    "publication": false,
+    "release": false,
+    "dispatch": false,
+    "newFormalGate": false
+  }
+}
