@@ -54,10 +54,10 @@ class ConvergenceTests(unittest.TestCase):
         self.assertEqual(self.result["legacyCatalogPagesStop"]["actualStopObserved"],False)
         self.assertTrue(self.targets[1405939279]["mainProtected"])
         self.assertTrue(self.targets[1405939279]["priorBranchProtectionMain1594"]["protected"])
-        self.assertEqual(act["observedFromMuse0832And0841"]["present"],False)
+        self.assertEqual(act["observedFromMuseReadbacks"]["present"],False)
     def test_pending_owner_inputs_remain_pending(self):
         self.assertFalse(self.result["existingPlannerSettingsReady"])
-        self.assertIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
+        self.assertNotIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
         self.assertIn("clean_catalog.pages",self.result["existingPlannerUnsupplied"])
         self.assertIn("namespace.pgextwin/catalog-dev",self.result["existingPlannerUnsupplied"])
         for x in self.targets.values():
@@ -80,21 +80,21 @@ class ConvergenceTests(unittest.TestCase):
             self.assertTrue(all(r["sharedCount"]==0 for r in line["byKind"].values()))
     def test_actual_existing_planner_input_reduction(self):
         d=self.result["existingPlannerInputDelta"]
-        self.assertEqual((d["before"],d["after"]),(20,20))
-        self.assertEqual(d["resolved"],[])
+        self.assertEqual((d["before"],d["after"]),(20,19))
+        self.assertEqual(d["resolved"],["existing_admin_readback"])
         self.assertEqual(d["previousResolved1617"],["clean_catalog.has_discussions"])
-        self.assertEqual((d["completeCurrentAdminRowsBefore"],d["completeCurrentAdminRowsAfter"]),(0,2))
-        self.assertEqual(d["completeCurrentAdminRepositoryIds"],[1512723678,1512723737])
+        self.assertEqual((d["completeCurrentAdminRowsBefore"],d["completeCurrentAdminRowsAfter"]),(2,4))
+        self.assertEqual(d["completeCurrentAdminRepositoryIds"],[1405931353,1405939279,1512723678,1512723737])
         self.assertEqual(d["added"],[])
-        self.assertEqual(len(self.result["existingPlannerUnsupplied"]),20)
+        self.assertEqual(len(self.result["existingPlannerUnsupplied"]),19)
         self.assertNotIn("clean_catalog.has_discussions",self.result["existingPlannerUnsupplied"])
-        self.assertFalse(d["approvedCompleteAdminReadback"])
+        self.assertTrue(d["approvedCompleteAdminReadback"])
         self.assertFalse(d["actualExecutionApproved"])
         for row in d["partialCurrentAdministratorReadback"].values():
             self.assertEqual(row["actions_policy"]["sha_pinning_required"],True)
             self.assertIs(row["private_vulnerability_reporting"],False)
             self.assertEqual(row["workflow_permissions"]["default_workflow_permissions"],"read")
-        self.assertIsNone(d["partialCurrentAdministratorReadback"]["1405931353"]["branch_protection_observed"])
+        self.assertEqual(d["partialCurrentAdministratorReadback"]["1405931353"]["branch_protection_observed"]["required_approving_review_count"],0)
         self.assertEqual(d["partialCurrentAdministratorReadback"]["1512723678"]["branch_protection_observed"],{"protected":False})
         self.assertEqual(set(self.result["remainingExistingInputExplanations"]),set(self.result["existingPlannerUnsupplied"]))
     def test_new_observations_not_substituted_for_owner_goals(self):
@@ -120,17 +120,40 @@ class ConvergenceTests(unittest.TestCase):
         for rid,ctx in ((1405931353,"resolver"),(1405939279,"validate")):
             b=self.targets[rid]["latestAdminReadback"]["branchProtectionLatest"]
             self.assertTrue(b["strict"]);self.assertEqual(b["contexts"],[ctx])
-            self.assertIsNone(b["exactApprovingReviewCount"]);self.assertIsNone(b["checkAppBindings"])
-    def test_two_exact_rows_reach_existing_planner_without_approval(self):
+            self.assertEqual(b["exactApprovingReviewCount"],0);self.assertEqual(b["checkAppBindings"],[{"context":ctx,"app_id":15368}])
+    def test_four_exact_rows_reach_existing_planner_without_approval(self):
         for rid in (1512723678,1512723737):
             act=next(a for a in self.actions if a["repositoryId"]==rid and a["kind"]=="enable_pvr")
             self.assertEqual(act["existingPlannerComparison"],"difference")
-            self.assertIs(act["observedFromMuse0832And0841"]["value"],False)
+            self.assertIs(act["observedFromMuseReadbacks"]["value"],False)
             workflow=next(a for a in self.actions if a["repositoryId"]==rid and a["kind"]=="workflow_permissions")
             self.assertIsNone(workflow["existingPlannerConditionalPayload"])
             self.assertEqual(workflow["existingPlannerComparison"],"pending")
-        self.assertIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
+        self.assertNotIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
         self.assertFalse(self.result["existingPlannerSettingsReady"])
+    def test_new_protection_full_observation_is_current_not_target(self):
+        src=self.result["protectionOwnerReadback"]
+        self.assertEqual(src["observedAtJst"],"2026-12-28T08:50+09:00")
+        self.assertEqual(src["timePrecision"],"approximate")
+        self.assertFalse(src["independentlyRetrieved"])
+        for rid,ctx,dismiss in ((1405931353,"resolver",False),(1405939279,"validate",True)):
+            b=self.targets[rid]["latestAdminReadback"]["branchProtectionLatest"]
+            p=b["fullProtection"]
+            self.assertEqual(p["required_status_checks"]["checks"],[{"context":ctx,"app_id":15368}])
+            self.assertEqual(p["required_pull_request_reviews"]["required_approving_review_count"],0)
+            self.assertEqual(p["required_pull_request_reviews"]["dismiss_stale_reviews"],dismiss)
+            self.assertTrue(p["enforce_admins"])
+            for k in ("required_signatures","required_linear_history","allow_force_pushes","allow_deletions",
+                      "block_creations","required_conversation_resolution","lock_branch","allow_fork_syncing"):
+                self.assertIs(p[k],False)
+            self.assertEqual(self.targets[rid]["latestAdminReadback"]["observationSources"]["branchProtectionLatest"],"08:50 approximate")
+        for rid in (1512723678,1512723737):
+            self.assertEqual(self.targets[rid]["latestAdminReadback"]["branchProtectionLatest"],{"protected":False,"httpStatus":404})
+            goal={r["field"]:r for r in self.targets[rid]["goalComparisons"]}
+            self.assertEqual(goal["required_review_count"]["comparison"],"unknown_baseline")
+            self.assertIsNone(goal["required_review_count"]["baseline"]["value"])
+        self.assertIn("clean_build.main_protection",self.result["existingPlannerUnsupplied"])
+        self.assertIn("clean_catalog.main_protection",self.result["existingPlannerUnsupplied"])
     def test_latest_owner_supply_not_double_counted_or_formal_release(self):
         d=self.result["existingCentralEvidenceDelta"]
         self.assertEqual((d["beforeCovered"],d["afterCovered"],d["total"]),(250,296,296))
