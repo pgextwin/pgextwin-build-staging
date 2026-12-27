@@ -1,0 +1,281 @@
+{
+  "schema": "pgextwin.cli-central-redirect-fixture-v1",
+  "scope": "Existing central browser redirect branch only; closed synthetic transport, no network/credentials/real feed/PG/signature",
+  "basis": {
+    "lastActualPass": {
+      "run": 52127593358,
+      "artifact": 17983840537,
+      "receipt": {
+        "bytes": 1296,
+        "sha256": "377ecb6827cf32a3a56353a3b84f327014a093f814f4259182797f6c82ab5482",
+        "status": "pass",
+        "commit": "eb83da43ae9c8a534a55635287ce17ff463017f8",
+        "runId": "52127593358",
+        "scratchCleanup": true,
+        "sourceCheck": {
+          "expected": 32,
+          "matched": 32,
+          "knownMissingOrDifferent": [],
+          "unexpectedCount": 0,
+          "variant": "reviewed integrated postimages plus two recorded clean preimages",
+          "passed": true
+        },
+        "modes": [
+          {
+            "installPlan": false,
+            "status": "pass",
+            "fixtureChecks": 156,
+            "diagnosticCodes": [],
+            "feedBoundedReadFixture": {
+              "status": "pass",
+              "exitCode": 0,
+              "timedOut": false,
+              "checks": 4
+            },
+            "journalReadOnlyPreflight": null
+          },
+          {
+            "installPlan": true,
+            "status": "pass",
+            "fixtureChecks": 244,
+            "diagnosticCodes": [],
+            "feedBoundedReadFixture": null,
+            "journalReadOnlyPreflight": {
+              "status": "pass",
+              "exitCode": 0,
+              "timedOut": false,
+              "checks": 3
+            }
+          }
+        ],
+        "realPgApply": false,
+        "realProductionFeedVerified": false,
+        "realSignature": false,
+        "formalBindingCount": 0
+      },
+      "archiveCrc": "pass",
+      "singleMember": true
+    },
+    "priorCompileFailure": {
+      "pr": 1488,
+      "run": 52128410988,
+      "code": "CS0117",
+      "correctedBy": 1490
+    },
+    "latest": {
+      "head": "18c715250d9552f232af03d7e3d4e2b688dd558a",
+      "run": 52129275601,
+      "result": null,
+      "currentPreimages": "2/2 exact readback"
+    },
+    "nonOverlap": [
+      1481,
+      1482,
+      1485,
+      1488,
+      1490
+    ]
+  },
+  "candidate": {
+    "unit": "Actual PinnedBrowserDownloader existing allowlisted CDN hop and off-allowlist redirect refusal, distinct from #1485 503 fallback and previous successful direct original ZIP/invalid byte path",
+    "assertions": [
+      "allowed CDN exactly one second request after canonical browser URL",
+      "allowed receipt IDs/bytes/SHA/integrity-only/canonical filename and no partial file",
+      "off-allowlist target denied with exact existing InvalidDataException before any redirected request",
+      "off-allowlist refusal leaves no final/partial synthetic fixture files"
+    ],
+    "visibility": "Actual PinnedBrowserDownloader constructor and DownloadAsync public, HttpsPinVerifier.VerifyBytes public, DownloadReceipt public record fields. Existing CDN set internal but only used by production, not newly referenced by fixture; approved CDN literal from exact implementation. No production API visibility changes."
+  },
+  "sourcePins": {
+    "count": 32,
+    "updates": 1,
+    "productionChanges": 0,
+    "retains1490CliTestPin": true
+  },
+  "paths": [
+    {
+      "path": "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs",
+      "preSha256": "5a982dd344a02aa70b54ee1b3675c77753704c154f4e1febedf4b7a9d366b45b",
+      "postSha256": "fd24558ed74950b5804b7cadf6babea5e75d8625085ae286ed6cf28fcea4dae3"
+    },
+    {
+      "path": "tools/cli-fixture/source-pins.json",
+      "preSha256": "615eadb7eab6ce7c68a4b960d046c592f40e819425d6e4a9cc07c18455085742",
+      "postSha256": "50f37720183b7be9265cc959e7327c6caf992ce5f4f60d2099558674e1e13d0a"
+    }
+  ],
+  "patch": {
+    "sha256": "7bf2291e71a787861ae78b017d9a36fe27eb4fe5ed42226c18a843ddbd9b8863",
+    "bytes": 6909
+  },
+  "verification": {
+    "staticPassed": 32,
+    "staticTotal": 32,
+    "details": [
+      {
+        "name": "existing actual allowed CDN",
+        "ok": true
+      },
+      {
+        "name": "actual redirect host check",
+        "ok": true
+      },
+      {
+        "name": "actual target denied exact",
+        "ok": true
+      },
+      {
+        "name": "actual redirect absolute",
+        "ok": true
+      },
+      {
+        "name": "actual redirect checks before SendAsync",
+        "ok": true
+      },
+      {
+        "name": "closed in-memory handler",
+        "ok": true
+      },
+      {
+        "name": "no auth or body",
+        "ok": true
+      },
+      {
+        "name": "positive one exact hop",
+        "ok": true
+      },
+      {
+        "name": "negative no redirected request",
+        "ok": true
+      },
+      {
+        "name": "negative exact exception",
+        "ok": true
+      },
+      {
+        "name": "negative no output",
+        "ok": true
+      },
+      {
+        "name": "positive exact bytes and pin",
+        "ok": true
+      },
+      {
+        "name": "existing integrity verifier",
+        "ok": true
+      },
+      {
+        "name": "four assertion calls",
+        "ok": true
+      },
+      {
+        "name": "actual fallback preserved call",
+        "ok": true
+      },
+      {
+        "name": "new call once",
+        "ok": true
+      },
+      {
+        "name": "fixture cleanup unchanged",
+        "ok": true
+      },
+      {
+        "name": "source roster32",
+        "ok": true
+      },
+      {
+        "name": "only one exact pin update",
+        "ok": true
+      },
+      {
+        "name": "1488 pin preserved",
+        "ok": true
+      },
+      {
+        "name": "actual latest pins match",
+        "ok": true
+      },
+      {
+        "name": "production source untouched",
+        "ok": true
+      },
+      {
+        "name": "no real fixture feed signature",
+        "ok": true
+      },
+      {
+        "name": "latest actual fixture unchanged since 1485",
+        "ok": true
+      },
+      {
+        "name": "latest post1490 pin exact",
+        "ok": true
+      },
+      {
+        "name": "latest source roster32 one test pin",
+        "ok": true
+      },
+      {
+        "name": "1490 CLI private cap fix pin retained",
+        "ok": true
+      },
+      {
+        "name": "public downloader constructor actual",
+        "ok": true
+      },
+      {
+        "name": "public DownloadAsync actual",
+        "ok": true
+      },
+      {
+        "name": "public VerifyBytes actual",
+        "ok": true
+      },
+      {
+        "name": "public receipt fields actual",
+        "ok": true
+      },
+      {
+        "name": "no private/internal production member newly accessed",
+        "ok": true
+      }
+    ],
+    "actualLatestIsolatedGit": "forward/reverse --check exit0, copies unchanged",
+    "portableAllowlistModel": "2/2 PASS, not C#/HTTP call",
+    "nativeCompileAndRun": "unmeasured"
+  },
+  "execution": {
+    "target": "latest actual 18c71525 candidate; Muse separately applies and dispatches after current #1490 result is known; exact 2 preimages checked again",
+    "workflow": {
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "displayName": "CLI v1 contract fixtures (private Windows only)",
+      "input": "expected_commit=<actual new full candidate HEAD>",
+      "dispatch": "Muse only"
+    },
+    "expectedCountsIf1490PassesThenThis": {
+      "false": 164,
+      "true": 252,
+      "feedBoundedRead": 4,
+      "journalReadOnlyPreflight": 3,
+      "scratchCleanup": true,
+      "sourceRoster": "32/32"
+    },
+    "newAssertions": 4,
+    "actualAddedAssertions": 0
+  },
+  "remaining": "Production fixed feed/signature/registry/actual PG apply/Release not established; CLI candidate completion 0/1. No new formal gate.",
+  "governance": {
+    "realNetwork": false,
+    "realFeed": false,
+    "realKeys": false,
+    "realSignature": false,
+    "realPgApply": false,
+    "realRelease": false,
+    "merge": false,
+    "publish": false,
+    "dispatch": false,
+    "settingsChange": false,
+    "newGates": false
+  }
+}
