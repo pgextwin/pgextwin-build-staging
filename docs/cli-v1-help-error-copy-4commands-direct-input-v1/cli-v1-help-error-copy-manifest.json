@@ -1,0 +1,481 @@
+{
+  "schema": "pgextwin.cli-v1-help-error-copy-4commands-direct-input/v1",
+  "generatedAtJst": "2026-12-28T01:22:00+09:00",
+  "purpose": "CLI 1.0（list・download・verify・install の4コマンド）について、実候補実装（cli-v1-integrated-candidate 1cfb2625）のコマンド名・オプション・終了コード・JSON契約のみに基づく人間向け EN/JA ヘルプ／エラー文案 直接入力束（0/4→4/4件ready）。CLI候補完成0/1・clean本適用0/68文書を維持する。",
+  "numerator": {
+    "cliHelpErrorCopyDirectInputCommands": {
+      "before": 0,
+      "after": 4,
+      "denominator": 4,
+      "commands": [
+        "list",
+        "download",
+        "verify",
+        "install"
+      ],
+      "languages": [
+        "en",
+        "ja"
+      ]
+    },
+    "cliCandidateCompleteActual": {
+      "actual": 0,
+      "denominator": 1,
+      "inflated": false
+    },
+    "cleanProductionAppliedDocs": {
+      "actual": 0,
+      "denominator": 68,
+      "inflated": false
+    }
+  },
+  "authoritativeRefs": {
+    "cliProductionResidualPR": 1498,
+    "cliProductionResidualHead": "2d930f77c212715d45f193977d1f605bd3a5e919",
+    "cliMechanicalInputPR": 1441,
+    "cliMechanicalInputHead": "e06c106a57311f61dabdf34c4f040715e3556ee8",
+    "candidateRepo": "pgextwin/catalog-clean-candidate",
+    "candidateBranch": "cli-v1-integrated-candidate",
+    "candidateCommit": "1cfb2625efccec60c23f66ba6e7af3562ca3d7d2",
+    "publicDocs68IntegratedPR": 1493,
+    "publicDocs68IntegratedHead": "5b112a0fe68fd54e3f02feb3266956dd1423e952",
+    "websiteErrorDocsPR": 1347,
+    "websiteErrorDocsHead": "327031312fb4bcf107b9bb39c32abe9f2d0e5e4e"
+  },
+  "deltaVsExistingDocs": {
+    "pr1493PublicDocs68": "公開ドキュメント68文書（#1493統合済み）は作り直さず参照維持。本束は CLI 候補実装（Program.cs / InstallCommand.cs / InstallCandidate.cs / V1Feed.cs / InstallTrust.cs）のコマンド単位 --help および実行時 stderr/JSON エラー文案の直接入力のみを扱う。",
+    "pr1347WebsiteErrorsAndExitStatus": "#1347（error-messages-diagnostics / exit-status-json-output / known-limitations EN/JA）は Web サイト側ガイドであり作り直さない。差分として、本束は実候補 1cfb2625 の C# 実装で確認された19種のエラーコード・7種の終了コード（0/1/2/3/4/5/6/130）・install の #if PGEXTWIN_INSTALL_PLAN 条件付き公開および --apply 未提供（exit 5）契約をコード直結で整理する。"
+  },
+  "coverageSummary": {
+    "commandCount": 4,
+    "enHelpCount": 4,
+    "jaHelpCount": 4,
+    "enErrorCatalogCommandsCount": 4,
+    "jaErrorCatalogCommandsCount": 4,
+    "duplicateCommandCount": 0,
+    "missingCommandCount": 0,
+    "verifiedExitCodesCount": 8,
+    "verifiedErrorCodesCount": 19,
+    "unconfirmedNullFieldsCount": 13
+  },
+  "jsonContract": {
+    "resultSchemaVersion": "pgextwin.cli.result/v1",
+    "downloadReceiptSchemaVersion": "pgextwin.download.receipt/v1",
+    "successOutputStream": "stdout",
+    "errorOutputStream": "stderr",
+    "errorJsonShape": {
+      "schemaVersion": "pgextwin.cli.result/v1",
+      "command": "<verb or null>",
+      "status": "error",
+      "error": {
+        "code": "<error_code>",
+        "message": "<human_message>"
+      }
+    },
+    "downloadVerifyExtraFields": {
+      "verificationLevel": "INTEGRITY_ONLY",
+      "artifactSignatureVerified": false
+    }
+  },
+  "exitCodeTable": [
+    {
+      "exitCode": 0,
+      "meaningEn": "Command succeeded.",
+      "meaningJa": "正常終了。",
+      "codes": []
+    },
+    {
+      "exitCode": 1,
+      "meaningEn": "Unexpected internal error.",
+      "meaningJa": "予期しない内部エラー。",
+      "codes": [
+        "internal_error"
+      ]
+    },
+    {
+      "exitCode": 2,
+      "meaningEn": "Invalid command-line argument or ambiguous package selection.",
+      "meaningJa": "引数・オプション不正、または対象パッケージが一意に定まらない。",
+      "codes": [
+        "invalid_argument",
+        "ambiguous_target"
+      ]
+    },
+    {
+      "exitCode": 3,
+      "meaningEn": "No packages match the explicit selection.",
+      "meaningJa": "指定条件に一致するパッケージが見つからない。",
+      "codes": [
+        "no_match"
+      ]
+    },
+    {
+      "exitCode": 4,
+      "meaningEn": "Network or endpoint error while contacting the fixed Catalog or artifact endpoint.",
+      "meaningJa": "固定カタログまたは配布物エンドポイントへの接続・取得に失敗した。",
+      "codes": [
+        "network_error"
+      ]
+    },
+    {
+      "exitCode": 5,
+      "meaningEn": "Verification, trust, parity, release identity, or install-policy check failed.",
+      "meaningJa": "検証・信頼ルート・パリティ・リリースID・install ポリシー確認に失敗した（--apply 未提供を含む）。",
+      "codes": [
+        "verification_failed",
+        "artifact_mismatch",
+        "parity_not_available",
+        "release_identity_not_configured",
+        "offline_trust_root_not_configured",
+        "install_apply_not_available",
+        "install_proofs_required",
+        "install_asset_too_large",
+        "install_route_not_approved",
+        "install_trust_not_configured"
+      ]
+    },
+    {
+      "exitCode": 6,
+      "meaningEn": "Local file system error, existing output conflict, or unsupported local PostgreSQL target.",
+      "meaningJa": "ローカル入出力エラー、既存出力先の競合（上書き禁止）、または未対応のローカル PostgreSQL 配置先。",
+      "codes": [
+        "local_io_error",
+        "output_exists",
+        "unsupported_install_target"
+      ]
+    },
+    {
+      "exitCode": 130,
+      "meaningEn": "Operation cancelled by user signal (Ctrl+C).",
+      "meaningJa": "ユーザー操作（Ctrl+C 等）により中断された。",
+      "codes": [
+        "cancelled"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "command": "list",
+      "verifiedInSource": "dotnet/src/PgExtWin.Cli/Program.cs",
+      "candidateApplyTargetPath": "dotnet/src/PgExtWin.Cli/Program.cs (Help / Fail)",
+      "compileGate": null,
+      "realOptions": [
+        "--query TEXT",
+        "--origin central|external|standalone|all",
+        "--pg MAJOR|all",
+        "--arch x64|x86|all",
+        "--category extensions|spatial|tools|drivers",
+        "--parity all|upstream|noted|custom-port|limited",
+        "--json",
+        "--verbose",
+        "--help"
+      ],
+      "helpCopy": {
+        "en": "Usage:\n  pgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--parity PARITY] [--json]\n\nList packages from the fixed signed Catalog.\nOptions:\n  --query TEXT         Filter by package ID or text.\n  --origin ORIGIN      central, external, standalone, or all.\n  --pg MAJOR|all       Supported PostgreSQL major version, or all.\n  --arch ARCH          x64, x86, or all.\n  --category CATEGORY  extensions, spatial, tools, or drivers.\n  --parity PARITY      all or distinct comma-separated values: upstream, noted, custom-port, limited.\n  --json               Emit pgextwin.cli.result/v1 JSON to stdout (cannot combine with --verbose).\n  --verbose            Verbose diagnostic output (cannot combine with --json).\n  --help               Show this help.",
+        "ja": "使い方:\n  pgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--parity PARITY] [--json]\n\n固定の署名カタログからパッケージ一覧を表示します。\nオプション:\n  --query TEXT         パッケージ ID または文字列で絞り込みます。\n  --origin ORIGIN      central / external / standalone / all を指定します。\n  --pg MAJOR|all       対応する PostgreSQL メジャー版、または all を指定します。\n  --arch ARCH          x64 / x86 / all を指定します。\n  --category CATEGORY  extensions / spatial / tools / drivers を指定します。\n  --parity PARITY      all、または重複なしのカンマ区切り（upstream, noted, custom-port, limited）を指定します。\n  --json               pgextwin.cli.result/v1 形式の JSON を標準出力へ出します（--verbose と併用不可）。\n  --verbose            詳細ログを出力します（--json と併用不可）。\n  --help               このヘルプを表示します。"
+      },
+      "representativeErrors": [
+        {
+          "exitCode": 2,
+          "code": "invalid_argument",
+          "trigger": "不正な --origin / --arch / --pg / --category / --parity 値、重複オプション、値欠落、または --json と --verbose の併用",
+          "sourceMessageEn": "Origin must be central, external, standalone or all. / --json and --verbose cannot be combined.",
+          "humanCopyEn": "Invalid option or value for `list`. Check allowed values (`--origin`, `--arch`, `--pg`, `--category`, `--parity`) and do not combine `--json` with `--verbose`. Run `pgextwin list --help`.",
+          "humanCopyJa": "`list` のオプションまたは値が不正です。許可値（`--origin` / `--arch` / `--pg` / `--category` / `--parity`）を確認し、`--json` と `--verbose` を併用しないでください。`pgextwin list --help` を参照してください。"
+        },
+        {
+          "exitCode": 3,
+          "code": "no_match",
+          "trigger": "指定した絞り込み条件に一致するパッケージが0件",
+          "sourceMessageEn": "No packages match the explicit selection.",
+          "humanCopyEn": "No packages matched your filter criteria. Broaden `--query`, `--pg`, `--origin`, `--arch`, `--category`, or `--parity` and try again.",
+          "humanCopyJa": "指定した条件に一致するパッケージはありません。`--query`・`--pg`・`--origin`・`--arch`・`--category`・`--parity` の条件を緩めて再実行してください。"
+        },
+        {
+          "exitCode": 4,
+          "code": "network_error",
+          "trigger": "固定カタログエンドポイントへの接続失敗・応答エラー",
+          "sourceMessageEn": "The fixed Catalog or artifact endpoint is unavailable.",
+          "humanCopyEn": "Could not reach the fixed Catalog endpoint. Check network connectivity and retry later.",
+          "humanCopyJa": "固定カタログエンドポイントへ接続できませんでした。ネットワーク接続を確認し、時間を置いて再試行してください。"
+        },
+        {
+          "exitCode": 5,
+          "code": "verification_failed",
+          "trigger": "カタログ署名・整合性検証失敗（または release_identity_not_configured / parity_not_available）",
+          "sourceMessageEn": "The Catalog, receipt or asset failed verification.",
+          "humanCopyEn": "Catalog verification failed (exit 5). Output was withheld because the signed Catalog could not be verified.",
+          "humanCopyJa": "カタログの検証に失敗しました（終了コード 5）。署名カタログの正当性を確認できないため結果を出力せず中断しました。"
+        }
+      ]
+    },
+    {
+      "command": "download",
+      "verifiedInSource": "dotnet/src/PgExtWin.Cli/Program.cs",
+      "candidateApplyTargetPath": "dotnet/src/PgExtWin.Cli/Program.cs (Help / RunDownload / Fail)",
+      "compileGate": "--cache is enabled only under #if PGEXTWIN_INSTALL_PLAN",
+      "realOptions": [
+        "NAME (positional package ID, mutually exclusive with --all)",
+        "--all",
+        "--origin central|external|standalone|all",
+        "--pg MAJOR|all",
+        "--arch x64|x86|all",
+        "--category extensions|spatial|tools|drivers",
+        "--parity all|upstream|noted|custom-port|limited",
+        "--output DIR",
+        "--cache DIR (#if PGEXTWIN_INSTALL_PLAN only; requires fully qualified path)",
+        "--json",
+        "--verbose",
+        "--help"
+      ],
+      "helpCopy": {
+        "en": "Usage:\n  pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--parity PARITY] [--json]\n  pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--parity PARITY] [--json]\n  (When built with PGEXTWIN_INSTALL_PLAN: --output DIR | --cache DIR is accepted; --cache requires a fully qualified path.)\n\nDownload verified original archives and write pgextwin.download.receipt/v1 without overwriting existing outputs.",
+        "ja": "使い方:\n  pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--parity PARITY] [--json]\n  pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--parity PARITY] [--json]\n  （PGEXTWIN_INSTALL_PLAN 有効ビルド時は --output DIR | --cache DIR が指定可能。--cache には絶対パスが必要）\n\n署名カタログのピンに一致する配布物を取得し、既存ファイルを上書きせずに pgextwin.download.receipt/v1 を保存します。"
+      },
+      "representativeErrors": [
+        {
+          "exitCode": 2,
+          "code": "invalid_argument",
+          "trigger": "パッケージID/PGメジャー不足、--all 時の必須オプション不足、または --output と --cache の併用",
+          "sourceMessageEn": "Choose a package ID and, for a PostgreSQL package, one major. / Bulk download requires --all, explicit --origin, --pg and --arch. / Use --output or --cache, not both.",
+          "humanCopyEn": "Incomplete or conflicting `download` arguments. Specify `NAME` (plus `--pg MAJOR` for PostgreSQL packages), or use `--all` with explicit `--origin`, `--pg`, and `--arch`. Do not combine `--output` and `--cache`.",
+          "humanCopyJa": "`download` の引数が不足または競合しています。単体取得ではパッケージ名（PostgreSQL 拡張は `--pg MAJOR` 必須）、一括取得では `--all` に加えて `--origin`・`--pg`・`--arch` を明示してください。`--output` と `--cache` は併用できません。"
+        },
+        {
+          "exitCode": 2,
+          "code": "ambiguous_target",
+          "trigger": "指定したパッケージに対して複数の origin/arch 候補が一致",
+          "sourceMessageEn": "Choose --origin and/or --arch for one of: <origin>/<arch>, ...",
+          "humanCopyEn": "Multiple package variants match your selection. Add `--origin` and/or `--arch` to choose one exact target.",
+          "humanCopyJa": "指定条件に複数の配布元またはアーキテクチャが一致しました。`--origin` または `--arch` を指定して対象を1つに絞ってください。"
+        },
+        {
+          "exitCode": 4,
+          "code": "network_error",
+          "trigger": "固定カタログまたは配布物エンドポイント取得失敗",
+          "sourceMessageEn": "The fixed Catalog or artifact endpoint is unavailable.",
+          "humanCopyEn": "Download failed because the Catalog or artifact endpoint was unavailable. No partial output was finalized.",
+          "humanCopyJa": "カタログまたは配布物エンドポイントから取得できませんでした（終了コード 4）。ネットワーク状態を確認して再試行してください。"
+        },
+        {
+          "exitCode": 5,
+          "code": "artifact_mismatch",
+          "trigger": "取得した原本 ZIP のバイト長・SHA-256・構造が署名カタログのピンと不一致",
+          "sourceMessageEn": "Original asset failed its signed byte/structure pin.",
+          "humanCopyEn": "Downloaded archive failed signed hash/structure verification (exit 5) and was rejected.",
+          "humanCopyJa": "取得した配布物が署名カタログのハッシュまたは構造ピンと一致しませんでした（終了コード 5）。安全のため破棄しました。"
+        },
+        {
+          "exitCode": 6,
+          "code": "output_exists",
+          "trigger": "出力先に既存ファイル／ディレクトリが存在（上書き禁止契約）",
+          "sourceMessageEn": "Output already exists; pgextwin never overwrites a download.",
+          "humanCopyEn": "The destination already exists. `pgextwin` never overwrites an existing download; specify a new `--output` directory.",
+          "humanCopyJa": "出力先が既に存在します。`pgextwin` は既存ダウンロードを上書きしません。別の空ディレクトリを `--output` に指定してください。"
+        },
+        {
+          "exitCode": 6,
+          "code": "local_io_error",
+          "trigger": "親ディレクトリ不在、またはシンボリックリンク／ジャンクション経由のパス",
+          "sourceMessageEn": "Output must have an existing parent directory. / Directory paths must not traverse links.",
+          "humanCopyEn": "Output directory could not be created safely (missing parent directory or symlink/reparse point in path).",
+          "humanCopyJa": "出力先ディレクトリを安全に作成できませんでした。親ディレクトリが存在し、パス途中にシンボリックリンク等を含まないことを確認してください。"
+        }
+      ]
+    },
+    {
+      "command": "verify",
+      "verifiedInSource": "dotnet/src/PgExtWin.Cli/Program.cs",
+      "candidateApplyTargetPath": "dotnet/src/PgExtWin.Cli/Program.cs (Help / RunVerify / Fail)",
+      "compileGate": null,
+      "realOptions": [
+        "DIR (required download directory containing receipt)",
+        "--json",
+        "--verbose",
+        "--help"
+      ],
+      "helpCopy": {
+        "en": "Usage:\n  pgextwin verify DIR [--json]\n\nVerify downloaded archives in DIR against pgextwin.download.receipt/v1 and the signed Catalog.\nReports verificationLevel=\"INTEGRITY_ONLY\" and artifactSignatureVerified=false in JSON output.",
+        "ja": "使い方:\n  pgextwin verify DIR [--json]\n\nDIR 内のダウンロード済み配布物を pgextwin.download.receipt/v1 および署名カタログと照合します。\nJSON 出力では verificationLevel=\"INTEGRITY_ONLY\"・artifactSignatureVerified=false を返します。"
+      },
+      "representativeErrors": [
+        {
+          "exitCode": 2,
+          "code": "invalid_argument",
+          "trigger": "DIR 引数欠落、余剰位置引数、または --json と --verbose の併用",
+          "sourceMessageEn": "verify needs a download directory.",
+          "humanCopyEn": "`verify` requires one download directory path. Run `pgextwin verify DIR [--json]`.",
+          "humanCopyJa": "`verify` には検証対象のダウンロードディレクトリを1つ指定する必要があります。`pgextwin verify DIR [--json]` の形式で実行してください。"
+        },
+        {
+          "exitCode": 5,
+          "code": "verification_failed",
+          "trigger": "レシート欠落・破損・件数不一致・重複/未知ファイル混入・署名検証失敗",
+          "sourceMessageEn": "The Catalog, receipt or asset failed verification.",
+          "humanCopyEn": "Verification failed (exit 5). The receipt, unexpected extra files, or Catalog integrity check did not pass.",
+          "humanCopyJa": "検証に失敗しました（終了コード 5）。レシートの破損・件数不一致・対象外ファイルの混入、またはカタログ照合エラーを検出しました。"
+        },
+        {
+          "exitCode": 5,
+          "code": "artifact_mismatch",
+          "trigger": "ディレクトリ内の配布物が署名ピン（ハッシュ・バイト長・構造）と不一致",
+          "sourceMessageEn": "Original asset failed its signed byte/structure pin.",
+          "humanCopyEn": "One or more archives in DIR no longer match the signed byte/structure pin (exit 5). Re-download into a clean directory.",
+          "humanCopyJa": "ディレクトリ内の配布物が署名済みハッシュ／構造ピンと一致しません（終了コード 5）。新しいディレクトリへ再取得してください。"
+        },
+        {
+          "exitCode": 6,
+          "code": "local_io_error",
+          "trigger": "ディレクトリが読めない、またはリンク経由パス",
+          "sourceMessageEn": "Local input or output could not be opened safely. / Directory paths must not traverse links.",
+          "humanCopyEn": "Could not open DIR safely (missing path, permission error, or symlink traversal).",
+          "humanCopyJa": "指定ディレクトリを安全に開けませんでした（パス不在・権限不足・リンク経由パス）。"
+        }
+      ]
+    },
+    {
+      "command": "install",
+      "verifiedInSource": "dotnet/src/PgExtWin.Cli/InstallCandidate.cs + InstallCommand.cs + InstallTrust.cs",
+      "candidateApplyTargetPath": "dotnet/src/PgExtWin.Cli/Program.cs (Help) + InstallCommand.cs + InstallCandidate.cs",
+      "compileGate": "#if PGEXTWIN_INSTALL_PLAN (plan-only in current candidate; --apply always returns exit 5 install_apply_not_available)",
+      "realOptions": [
+        "NAME (required positional package name)",
+        "--version VERSION (exact)",
+        "--revision NUMBER (exact)",
+        "--pg-config ABSOLUTE_PATH (fully qualified)",
+        "--proof-dir DIR (separate local directory)",
+        "--offline",
+        "--cache DIR (mutually exclusive with --bundle)",
+        "--bundle DIR (mutually exclusive with --cache)",
+        "--apply (currently unavailable in candidate -> exit 5 install_apply_not_available)",
+        "--replace (requires --apply)",
+        "--json",
+        "--help"
+      ],
+      "helpCopy": {
+        "en": "Usage (PGEXTWIN_INSTALL_PLAN builds only):\n  pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --proof-dir DIR [--json]\n  pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --offline (--cache DIR | --bundle DIR) --proof-dir DIR [--json]\n\nInstall plan only. No PostgreSQL files or database are modified; --apply is unavailable in this candidate (exits with code 5).",
+        "ja": "使い方（PGEXTWIN_INSTALL_PLAN 有効ビルドのみ）:\n  pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --proof-dir DIR [--json]\n  pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --offline (--cache DIR | --bundle DIR) --proof-dir DIR [--json]\n\n本候補ではインストール計画の生成のみを行います。PostgreSQL のファイルやデータベースは一切変更せず、--apply は未提供です（終了コード 5）。"
+      },
+      "representativeErrors": [
+        {
+          "exitCode": 2,
+          "code": "invalid_argument",
+          "trigger": "パッケージ名・--version・--revision・絶対パス --pg-config 不足、--bundle と --cache 併用、--offline 時に両方未指定、--apply なしの --replace",
+          "sourceMessageEn": "Use an exact --version, exact --revision and a fully qualified --pg-config. / Choose one of --bundle or --cache; offline needs one. --replace requires --apply.",
+          "humanCopyEn": "Invalid `install` arguments. Provide `NAME`, exact `--version`, exact `--revision`, and a fully qualified `--pg-config`. With `--offline`, specify exactly one of `--bundle` or `--cache`; `--replace` requires `--apply`.",
+          "humanCopyJa": "`install` の引数が不正です。パッケージ名・厳密な `--version`・`--revision`・絶対パスの `--pg-config` を指定してください。`--offline` では `--bundle` または `--cache` のいずれか一方のみ指定し、`--replace` は `--apply` と併用する必要があります。"
+        },
+        {
+          "exitCode": 3,
+          "code": "no_match",
+          "trigger": "指定したパッケージ・版・リビジョン・PGメジャー・アーキテクチャに一致する候補が0件",
+          "sourceMessageEn": "Exact package, revision, PG and architecture must match once.",
+          "humanCopyEn": "No catalog entry matched the exact package, version, revision, PostgreSQL major, and architecture (exit 3).",
+          "humanCopyJa": "指定したパッケージ・版・リビジョン・PostgreSQL メジャー版・アーキテクチャに一致する項目がありません（終了コード 3）。"
+        },
+        {
+          "exitCode": 5,
+          "code": "install_apply_not_available",
+          "trigger": "--apply 指定時（現行候補では計画専用）",
+          "sourceMessageEn": "This candidate cannot modify a PostgreSQL prefix. The protected NTFS adapter and real Windows acceptance are not yet enrolled.",
+          "humanCopyEn": "`--apply` is not available in this candidate (exit 5). No PostgreSQL files were modified; run without `--apply` to inspect the install plan only.",
+          "humanCopyJa": "この候補ビルドでは `--apply` を実行できません（終了コード 5）。PostgreSQL 環境は一切変更されていません。計画確認のみ行う場合は `--apply` を外して実行してください。"
+        },
+        {
+          "exitCode": 5,
+          "code": "install_proofs_required",
+          "trigger": "--proof-dir 未指定または別ローカルディレクトリ条件未達",
+          "sourceMessageEn": "The exact artifact provenance and install authorization must be in a separate local --proof-dir.",
+          "humanCopyEn": "A separate local `--proof-dir` containing the artifact provenance and install authorization is required (exit 5).",
+          "humanCopyJa": "配布物の来歴証明とインストール承認を格納した独立のローカル `--proof-dir` が必要です（終了コード 5）。"
+        },
+        {
+          "exitCode": 5,
+          "code": "install_trust_not_configured",
+          "trigger": "独立ピン済みの承認／ビルドポリシー未登録（または install_route_not_approved / install_asset_too_large / offline_trust_root_not_configured）",
+          "sourceMessageEn": "No independently pinned install approval/build policy is enrolled. Bundle files cannot grant trust.",
+          "humanCopyEn": "Install trust policy is not enrolled in this build (exit 5). Bundle files alone cannot grant install trust.",
+          "humanCopyJa": "このビルドには独立ピン済みのインストール承認ポリシーが登録されていません（終了コード 5）。バンドル内ファイルのみで信頼を付与することはできません。"
+        },
+        {
+          "exitCode": 6,
+          "code": "unsupported_install_target",
+          "trigger": "--pg-config が対応するローカル Windows PostgreSQL プレフィックスでない",
+          "sourceMessageEn": "Install requires a supported local Windows PostgreSQL prefix.",
+          "humanCopyEn": "The target `--pg-config` does not point to a supported local Windows PostgreSQL prefix (exit 6).",
+          "humanCopyJa": "指定された `--pg-config` は対応するローカル Windows PostgreSQL 配置先ではありません（終了コード 6）。"
+        }
+      ]
+    }
+  ],
+  "unconfirmedValuesNullRegistry": {
+    "CLI_EXE_URL": {
+      "value": null,
+      "resolutionCondition": "CLI 1.0 正式ビルド・GitHub Release 公開後の匿名 HTTP 200 実URL確定時"
+    },
+    "CLI_RELEASE_DOWNLOAD_URL": {
+      "value": null,
+      "resolutionCondition": "CLI 1.0 正式 GitHub Release ダウンロードURL確定時"
+    },
+    "CLI_RELEASE_TAG": {
+      "value": null,
+      "resolutionCondition": "CLI 1.0 正式リリースタグ（cli-vX.Y.Z）確定時"
+    },
+    "CLI_RELEASE_VERSION": {
+      "value": null,
+      "resolutionCondition": "CLI 1.0 正式セマンティックバージョン確定時"
+    },
+    "CLI_SHA256": {
+      "value": null,
+      "resolutionCondition": "正式配布 pgextwin.exe の実測 SHA-256 確定時"
+    },
+    "CLI_VERSION": {
+      "value": null,
+      "resolutionCondition": "正式配布 CLI の --version 出力文字列確定時"
+    },
+    "SIGNED_FEED_ENDPOINT_URL": {
+      "value": null,
+      "resolutionCondition": "Phase B 切替後の署名カタログフィード匿名 HTTP 200 実URL確定時"
+    },
+    "EXIT_CODE_SPEC_URL": {
+      "value": null,
+      "resolutionCondition": "Phase B 切替後の終了コード仕様公開 URL 確定時"
+    },
+    "JSON_SCHEMA_URL": {
+      "value": null,
+      "resolutionCondition": "Phase B 切替後の JSON スキーマ公開 URL 確定時"
+    },
+    "catalogRepositoryId": {
+      "value": null,
+      "resolutionCondition": "#1498 同様、最終正式 catalog リポジトリの数値 ID 承認・確定時"
+    },
+    "buildRepositoryId": {
+      "value": null,
+      "resolutionCondition": "#1498 同様、最終正式 build リポジトリの数値 ID 承認・確定時"
+    },
+    "offlineTrustRootSha256": {
+      "value": null,
+      "resolutionCondition": "#1498 同様、独立ピン済みオフライン信頼ルート SHA-256 確定時"
+    },
+    "cliLocaleSelectionMechanism": {
+      "value": null,
+      "resolutionCondition": "現行候補 Program.cs（1cfb2625）にはロケール切替オプション（例: --lang）が存在しないため未確定。dot 側で多言語出力機構を追加する場合にのみ確定（捏造禁止）"
+    }
+  },
+  "governance": {
+    "draftOnly": true,
+    "realContractOnlyNoFabricatedOptions": true,
+    "noDuplicationOfPr1493OrPr1347": true,
+    "allUnconfirmedValuesStrictlyNull": true,
+    "formalInclusionExecuted": false,
+    "publicationExecuted": false,
+    "signingExecuted": false,
+    "mergeExecuted": false,
+    "workflowDispatchExecuted": false,
+    "repoAdminOperationExecuted": false,
+    "upstreamSubmissionExecuted": false,
+    "externalRegistrationExecuted": false,
+    "githubFeatureToggleExecuted": false,
+    "announcementPosted": false
+  }
+}
