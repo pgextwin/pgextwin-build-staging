@@ -74,7 +74,13 @@ param(
     [string]$PinnedPgCoreSourceArchivePath = "",
 
     [Parameter(Mandatory = $false)]
-    [string]$PinnedCurlSourceArchivePath = ""
+    [string]$PinnedCurlSourceArchivePath = "",
+
+    [Parameter(Mandatory = $false)]
+    [string]$PinnedPgCronArchivePath = "",
+
+    [Parameter(Mandatory = $false)]
+    [string]$PinnedPgCronArchiveSha256 = ""
 )
 
 Set-StrictMode -Version Latest
@@ -259,8 +265,16 @@ Copy-PackageFiles $plan $env:PGROOT install
 
 if (-not $declaration["tests"]) { throw "Central packages require a declared smoke test." }
 # Smoke tests never receive build-toolchain extras.
-python $scriptFile $infraScripts "" (Join-Path $extension $declaration["tests"]["smokeTest"]) $extension `
-    -PgRoot $env:PGROOT -PgPort $env:PGPORT -PostgreSqlMajor $row.major
+$smokeArgs = @("-PgRoot", $env:PGROOT, "-PgPort", $env:PGPORT, "-PostgreSqlMajor", $row.major)
+if ($ExtensionName -ceq "pgfr_record") {
+    if ([string]::IsNullOrWhiteSpace($PinnedPgCronArchivePath) -or $PinnedPgCronArchiveSha256 -cnotmatch '^[0-9a-f]{64}$') {
+        throw "Required verified local pg_cron provider input was not supplied."
+    }
+    $smokeArgs += @("-PinnedPgCronArchivePath", $PinnedPgCronArchivePath, "-PinnedPgCronArchiveSha256", $PinnedPgCronArchiveSha256)
+} elseif ($PinnedPgCronArchivePath -ne "" -or $PinnedPgCronArchiveSha256 -ne "") {
+    throw "Undeclared pg_cron provider input for this extension."
+}
+python $scriptFile $infraScripts "" (Join-Path $extension $declaration["tests"]["smokeTest"]) $extension @smokeArgs
 if ($LASTEXITCODE -ne 0) { throw "Central smoke test failed." }
 
 $stage = Join-Path $work "stage"
