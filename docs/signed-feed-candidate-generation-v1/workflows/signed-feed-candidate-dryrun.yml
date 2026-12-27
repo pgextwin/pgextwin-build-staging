@@ -1,0 +1,41 @@
+name: Signed Feed Candidate Generation Dry-Run (No Signing / No Publication)
+
+# Dry-run / manual verification workflow definition only.
+# Strictly no signing keys, no id-token/attestations permissions, no release/publish, no auto-dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Verify committed unsigned candidate feed determinism and integrity without signing or publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run-generate-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Regenerate unsigned candidate feed into temp directory and compare bytes
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 docs/signed-feed-candidate-generation-v1/generate_signed_feed_candidate.py \
+            --output-dir "$RUNNER_TEMP/signed-feed-candidate-regen"
+          cmp -s docs/signed-feed-candidate-generation-v1/generated/candidate-unsigned-feed.json \
+            "$RUNNER_TEMP/signed-feed-candidate-regen/candidate-unsigned-feed.json"
+          cmp -s docs/signed-feed-candidate-generation-v1/generated/candidate-feed-assets.json \
+            "$RUNNER_TEMP/signed-feed-candidate-regen/candidate-feed-assets.json"
+      - name: Run offline schema, hash integrity, determinism, and tamper-detection tests
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 docs/signed-feed-candidate-generation-v1/generate_signed_feed_candidate.py --verify
+          python3 -m unittest discover -s docs/signed-feed-candidate-generation-v1 -p "test_*.py" -v
+          echo "SIGNED_FEED_CANDIDATE_DRYRUN=PASS NO_SIGN NO_RELEASE NO_PUBLISH"

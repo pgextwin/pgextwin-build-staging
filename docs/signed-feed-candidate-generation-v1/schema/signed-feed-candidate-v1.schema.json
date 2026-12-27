@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pgextwin signed-feed-candidate v1 (unsigned candidate)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "isCandidateOnly",
+    "isOfficialRelease",
+    "signed",
+    "verificationLevel",
+    "extensionSignatureVerified",
+    "publicationAuthorized",
+    "installAuthorized",
+    "catalogRepository",
+    "catalogRepositoryId",
+    "buildRepositoryId",
+    "supportedPgMajors",
+    "candidateBuildEvidence",
+    "officialReleaseFields",
+    "extensionCount",
+    "slotCount",
+    "entries",
+    "integrity"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "pgextwin.signed-feed-candidate/v1"
+    },
+    "isCandidateOnly": {
+      "const": true
+    },
+    "isOfficialRelease": {
+      "const": false
+    },
+    "signed": {
+      "const": false
+    },
+    "verificationLevel": {
+      "const": "UNSIGNED_CANDIDATE_PRE_SIGN_ONLY"
+    },
+    "extensionSignatureVerified": {
+      "const": false
+    },
+    "publicationAuthorized": {
+      "const": false
+    },
+    "installAuthorized": {
+      "const": false
+    },
+    "catalogRepository": {
+      "const": "pgextwin/catalog"
+    },
+    "catalogRepositoryId": {
+      "const": 1512723737
+    },
+    "buildRepositoryId": {
+      "const": 1512723678
+    },
+    "supportedPgMajors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "integer",
+        "minimum": 15,
+        "maximum": 32
+      }
+    },
+    "candidateBuildEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceRepository",
+        "sourceHead",
+        "sourceHeadShort",
+        "cliV1CandidateBuildRunId",
+        "cliV1CandidateBuildConclusion",
+        "cliContractFixturesRunId",
+        "cliContractFixturesConclusion",
+        "signedFeedDryRunId",
+        "signedFeedDryRunConclusion",
+        "candidateCliExeSha256",
+        "candidateOnlyNotice"
+      ],
+      "properties": {
+        "sourceRepository": { "type": "string", "minLength": 1 },
+        "sourceHead": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "sourceHeadShort": { "type": "string", "pattern": "^[0-9a-f]{7,12}$" },
+        "cliV1CandidateBuildRunId": { "type": "string", "pattern": "^[0-9]+$" },
+        "cliV1CandidateBuildConclusion": { "const": "success" },
+        "cliContractFixturesRunId": { "type": "string", "pattern": "^[0-9]+$" },
+        "cliContractFixturesConclusion": { "const": "success" },
+        "signedFeedDryRunId": { "type": "string", "pattern": "^[0-9]+$" },
+        "signedFeedDryRunConclusion": { "const": "success" },
+        "candidateCliExeSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "candidateOnlyNotice": { "type": "string", "minLength": 1 }
+      }
+    },
+    "officialReleaseFields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "releaseTag",
+        "cliDownloadUrl",
+        "officialCliExeSha256",
+        "sigstoreBundle",
+        "signedEnvelopeSha256"
+      ],
+      "properties": {
+        "releaseTag": { "type": "null" },
+        "cliDownloadUrl": { "type": "null" },
+        "officialCliExeSha256": { "type": "null" },
+        "sigstoreBundle": { "type": "null" },
+        "signedEnvelopeSha256": { "type": "null" }
+      }
+    },
+    "extensionCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "slotCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "pgMajors",
+          "slotCount",
+          "officialReleaseTag",
+          "officialAssetUrl",
+          "officialAssetSha256"
+        ],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" },
+          "pgMajors": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "integer", "minimum": 15, "maximum": 32 }
+          },
+          "slotCount": { "type": "integer", "minimum": 1 },
+          "officialReleaseTag": { "type": "null" },
+          "officialAssetUrl": { "type": "null" },
+          "officialAssetSha256": { "type": "null" }
+        }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "canonicalPayloadSha256",
+        "candidateCliExeSha256",
+        "matrixSourceSha256"
+      ],
+      "properties": {
+        "algorithm": { "const": "sha256" },
+        "canonicalPayloadSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "candidateCliExeSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "matrixSourceSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}
