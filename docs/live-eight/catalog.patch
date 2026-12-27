@@ -1,0 +1,224 @@
+diff --git a/scripts/build_pages.py b/scripts/build_pages.py
+index a75dfb9..b00badf 100644
+--- a/scripts/build_pages.py
++++ b/scripts/build_pages.py
+@@ -3676,6 +3676,12 @@ def render_not_included_section(
+                 f'target="_blank" rel="noopener noreferrer">{esc(item["officialLabel"][lang])}</a>'
+             )
+             reason_cell = esc(item["reason"][lang])
++            if reviewed := item.get("lastReviewedOn"):
++                label = "最終確認日" if lang == "ja" else "Last reviewed"
++                reason_cell += (
++                    f'<br/><small>{label} <time datetime="{esc(reviewed)}">'
++                    f'{esc(reviewed)}</time></small>'
++                )
+             rows.append(
+                 f'<tr data-not-included-id="{esc(iid)}">'
+                 f'<th scope="row">{name_cell}</th>'
+diff --git a/site/data/not-included.json b/site/data/not-included.json
+index bc21825..6611e3d 100644
+--- a/site/data/not-included.json
++++ b/site/data/not-included.json
+@@ -23,130 +23,138 @@
+         {
+           "id": "pgroonga",
+           "displayName": {
+-            "en": "PGroonga",
+-            "ja": "PGroonga"
++            "ja": "PGroonga",
++            "en": "PGroonga"
+           },
+-          "officialUrl": "https://github.com/pgroonga/pgroonga/releases",
++          "officialUrl": "https://pgroonga.github.io/",
+           "officialLabel": {
+-            "en": "PGroonga GitHub Releases",
+-            "ja": "PGroonga 公式 GitHub Releases"
++            "en": "https://pgroonga.github.io/",
++            "ja": "https://pgroonga.github.io/"
+           },
+           "reason": {
+-            "en": "PGroonga 4.1.1 PGP signatures are verified, but third-party license evidence for bundled MRuby components (such as mruby-file-stat in LEGAL) remains unresolved.",
+-            "ja": "PGroonga 4.1.1 の PGP 署名は検証済みですが、同梱 MRuby コンポーネント（LEGAL 内の mruby-file-stat 等）のライセンス根拠が未解決のため CLI 対象から分離しています。"
+-          }
++            "ja": "対象Windows ZIPの同梱依存物について、正確なソース版とライセンス通知の結び付けを確認できていません。次のリリースでの上流対応を待っています。",
++            "en": "The exact bundled source versions and license notices for the reviewed Windows ZIPs have not been fully established. Upstream plans to address them in a future release."
++          },
++          "lastReviewedOn": "2026-12-21"
+         },
+         {
+           "id": "pg_lockout",
+           "displayName": {
+-            "en": "pg_lockout",
+-            "ja": "pg_lockout"
++            "ja": "pg_lockout",
++            "en": "pg_lockout"
+           },
+-          "officialUrl": "https://repository.cybertec.at/windows/public/",
++          "officialUrl": "https://www.cybertec-postgresql.com/",
+           "officialLabel": {
+-            "en": "CYBERTEC Windows Repository",
+-            "ja": "CYBERTEC 公式 Windows リポジトリ"
++            "en": "https://www.cybertec-postgresql.com/",
++            "ja": "https://www.cybertec-postgresql.com/"
+           },
+           "reason": {
+-            "en": "License evidence for the exact Windows package is still unavailable.",
+-            "ja": "対象の Windows パッケージのライセンス根拠を確認できていません。"
+-          }
++            "ja": "CYBERTECのPG17向け公式ZIPは確認済みです。対象バイナリのライセンスと通知について供給元の書面回答を待っています。",
++            "en": "CYBERTEC lists the reviewed PostgreSQL 17 Windows ZIP. Written confirmation of its binary license and notices is pending."
++          },
++          "lastReviewedOn": "2026-12-21"
+         },
+         {
+           "id": "pg_prohibit_commands",
+           "displayName": {
+-            "en": "pg_prohibit_commands",
+-            "ja": "pg_prohibit_commands"
++            "ja": "pg_prohibit_commands",
++            "en": "pg_prohibit_commands"
+           },
+-          "officialUrl": "https://repository.cybertec.at/windows/public/",
++          "officialUrl": "https://www.cybertec-postgresql.com/",
+           "officialLabel": {
+-            "en": "CYBERTEC Windows Repository",
+-            "ja": "CYBERTEC 公式 Windows リポジトリ"
++            "en": "https://www.cybertec-postgresql.com/",
++            "ja": "https://www.cybertec-postgresql.com/"
+           },
+           "reason": {
+-            "en": "License evidence for the exact Windows package is still unavailable.",
+-            "ja": "対象の Windows パッケージのライセンス根拠を確認できていません。"
+-          }
++            "ja": "CYBERTECのPG17向け公式ZIPは確認済みです。対象バイナリのライセンスと通知について供給元の書面回答を待っています。",
++            "en": "CYBERTEC lists the reviewed PostgreSQL 17 Windows ZIP. Written confirmation of its binary license and notices is pending."
++          },
++          "lastReviewedOn": "2026-12-21"
+         },
+         {
+           "id": "pgagent",
+           "displayName": {
+-            "en": "pgAgent 4.2.3-1",
+-            "ja": "pgAgent 4.2.3-1"
++            "ja": "pgAgent",
++            "en": "pgAgent"
+           },
+-          "officialUrl": "https://www.pgadmin.org/docs/pgadmin4/latest/pgagent.html",
++          "officialUrl": "https://github.com/pgadmin-org/pgagent",
+           "officialLabel": {
+-            "en": "pgAdmin / pgAgent Documentation",
+-            "ja": "pgAdmin / pgAgent 公式ドキュメント"
++            "en": "https://github.com/pgadmin-org/pgagent",
++            "ja": "https://github.com/pgadmin-org/pgagent"
+           },
+           "reason": {
+-            "en": "The source uses the PostgreSQL License, but the Windows installer has no package-wide terms and three bundled helper EXEs could not be traced to a licensed source revision.",
+-            "ja": "ソースには PostgreSQL License が適用されますが、インストーラー全体の利用条件が確認できず、同梱の補助 EXE 3 本もライセンスを確認できるソースの版に紐づけられませんでした。"
+-          }
++            "ja": "上流はpgAgentの廃止方針を公表しています。審査したWindowsインストーラー全体と同梱の補助EXE 3本についても、適用条件と通知を確定できていません。",
++            "en": "Upstream has announced the discontinuation of pgAgent. Terms and notices for the reviewed Windows installer and its three helper executables remain unverified."
++          },
++          "lastReviewedOn": "2026-12-21"
+         },
+         {
+           "id": "edb_language_pack",
+           "displayName": {
+-            "en": "EDB Language Pack 3.13-1 / 4.12-1",
+-            "ja": "EDB Language Pack 3.13-1 / 4.12-1"
++            "ja": "EDB Language Pack",
++            "en": "EDB Language Pack"
+           },
+-          "officialUrl": "https://www.enterprisedb.com/downloads/postgres-postgresql-downloads",
++          "officialUrl": "https://www.enterprisedb.com/docs/language_pack/latest/",
+           "officialLabel": {
+-            "en": "EDB PostgreSQL Downloads",
+-            "ja": "EDB 公式ダウンロードページ"
++            "en": "https://www.enterprisedb.com/docs/language_pack/latest/",
++            "ja": "https://www.enterprisedb.com/docs/language_pack/latest/"
+           },
+           "reason": {
+-            "en": "Package-wide terms are missing, and the third-party notice omits OpenSSL, SQLite, the MSVC runtime, and libraries bundled with pip.",
+-            "ja": "パッケージ全体の利用条件が確認できず、第三者ライセンスの通知にも OpenSSL、SQLite、MSVC ランタイム、pip 同梱ライブラリの記載がありません。"
+-          }
++            "ja": "Windows向けの公式一覧ではPG15は3.13-2、PG16は4.12-2です。各配布物の条件・通知は未確認です。PG17～19向けWindows一括版は一覧にありません。",
++            "en": "The official Windows list shows 3.13-2 for PostgreSQL 15 and 4.12-2 for PostgreSQL 16. The terms and notices for those installers remain unverified. No combined Windows package for PostgreSQL 17–19 appears on that list."
++          },
++          "lastReviewedOn": "2026-12-21"
+         },
+         {
+           "id": "asp_bluefin",
+           "displayName": {
+-            "en": "ASP Bluefin 1.7.0-1",
+-            "ja": "ASP Bluefin 1.7.0-1"
++            "ja": "ASP Bluefin",
++            "en": "ASP Bluefin"
+           },
+-          "officialUrl": "https://www.enterprisedb.com/downloads/postgres-postgresql-downloads",
++          "officialUrl": "https://www.enterprisedb.com/docs/pg_extensions/advanced_storage_pack/",
+           "officialLabel": {
+-            "en": "EDB PostgreSQL Downloads",
+-            "ja": "EDB 公式ダウンロードページ"
++            "en": "https://www.enterprisedb.com/docs/pg_extensions/advanced_storage_pack/",
++            "ja": "https://www.enterprisedb.com/docs/pg_extensions/advanced_storage_pack/"
+           },
+           "reason": {
+-            "en": "The bundled EnterpriseDB Limited Use License 2.10 limits use to internal, non-commercial evaluation and prohibits distribution.",
+-            "ja": "同梱の EnterpriseDB Limited Use License 2.10 は社内での非商用評価に利用を限り、配布を禁止しています。"
+-          }
++            "ja": "審査した1.7.0-1同梱のEnterpriseDB Limited Use License 2.10は利用を内部の非商用評価に限り、配布を禁止します。他の版や配布形態には一般化しません。",
++            "en": "The EnterpriseDB Limited Use License 2.10 found in the evaluated 1.7.0-1 build limits use to internal evaluation for non-commercial purposes and bars distribution. This is not a conclusion about other builds."
++          },
++          "lastReviewedOn": "2026-12-21"
+         },
+         {
+           "id": "postgresql_minor_updates",
+           "displayName": {
+-            "en": "PostgreSQL minor-update installers",
+-            "ja": "PostgreSQL のマイナーアップデート用インストーラー"
++            "ja": "PostgreSQL 本体・マイナー更新用インストーラー",
++            "en": "PostgreSQL server installers and minor updates"
+           },
+-          "officialUrl": "https://www.postgresql.org/download/windows/",
++          "officialUrl": "https://www.postgresql.org/support/versioning/",
+           "officialLabel": {
+-            "en": "PostgreSQL Windows Downloads",
+-            "ja": "PostgreSQL 公式 Windows ダウンロード"
++            "en": "https://www.postgresql.org/support/versioning/",
++            "ja": "https://www.postgresql.org/support/versioning/"
+           },
+           "reason": {
+-            "en": "PostgreSQL server installers and minor updates are outside pgextwin's extension-focused scope.",
+-            "ja": "PostgreSQL サーバー本体およびマイナーアップデート用インストーラーは pgextwin の対象外です。"
+-          }
++            "ja": "PostgreSQLサーバー本体とその更新は拡張機能カタログの対象外です。",
++            "en": "The PostgreSQL server and its updates are outside the extension catalog's scope."
++          },
++          "lastReviewedOn": "2026-12-21"
+         },
+         {
+           "id": "edb_commercial_tools",
+           "displayName": {
+-            "en": "EDB commercial tools",
+-            "ja": "EDB の商用ツール"
++            "ja": "EDB 商用ツール",
++            "en": "EDB commercial tools"
+           },
+-          "officialUrl": "https://www.enterprisedb.com/downloads",
++          "officialUrl": "https://www.enterprisedb.com/docs/pem/latest/",
+           "officialLabel": {
+-            "en": "EDB Downloads",
+-            "ja": "EDB 公式ダウンロード"
++            "en": "https://www.enterprisedb.com/docs/pem/latest/",
++            "ja": "https://www.enterprisedb.com/docs/pem/latest/"
+           },
+           "reason": {
+-            "en": "PEM, Migration Toolkit, and other registration-required commercial tools are outside pgextwin's download scope.",
+-            "ja": "PEM、Migration Toolkit など、EDB への登録が必要な商用ツールは pgextwin の取得対象外です。"
+-          }
++            "ja": "審査対象としたPEMやMigration Toolkitは、利用者登録等を前提とする商用品のため扱いません。",
++            "en": "The evaluated PEM and Migration Toolkit offerings are outside scope because they are commercial tools that require provider registration or access."
++          },
++          "lastReviewedOn": "2026-12-21"
+         }
+       ]
+     },
