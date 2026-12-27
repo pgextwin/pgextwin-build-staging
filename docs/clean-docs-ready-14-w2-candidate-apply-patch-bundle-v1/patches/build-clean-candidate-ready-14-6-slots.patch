@@ -1,0 +1,244 @@
+diff --git a/.github/PULL_REQUEST_TEMPLATE.md b/.github/PULL_REQUEST_TEMPLATE.md
+new file mode 100644
+index 0000000..b988955
+--- /dev/null
++++ b/.github/PULL_REQUEST_TEMPLATE.md
+@@ -0,0 +1,27 @@
++# Pull Request Template — English
++
++> Bilingual pair: [日本語 (`PULL_REQUEST_TEMPLATE_ja.md`)](PULL_REQUEST_TEMPLATE_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `https://pgextwin.github.io/catalog`)
++
++## 1. Summary
++
++Briefly describe the change and link any related issue (see [ISSUE_TEMPLATE/bug_report_en.md](ISSUE_TEMPLATE/bug_report_en.md) and [ISSUE_TEMPLATE/feature_request_en.md](ISSUE_TEMPLATE/feature_request_en.md)).
++
++## 2. Target Scope
++
++- [ ] `pgextwin/build` (extension recipe / Windows `x64` patch / workflow / smoke test)
++- [ ] `pgextwin/catalog` (CLI 1.0 / signed `pgextwin.catalog.feed/v1` tooling / bilingual website / docs)
++
++## 3. Mandatory Checklist
++
++- [ ] License files and third-party notices are verified and included (PostgreSQL License for original `pgextwin` files; upstream terms preserved per `CONTRIBUTING.md`).
++- [ ] Upstream tag or commit pins and Windows `x64` compatibility patches are explicitly documented.
++- [ ] Local unit tests or smoke tests pass for the affected PostgreSQL major versions (`15`–`19`) or CLI 1.0 commands (`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`).
++- [ ] No fabricated URLs, SHA-256 hashes, credentials, or private local paths are introduced.
++- [ ] Security vulnerabilities are NOT disclosed in this PR (follow `SECURITY.md`).
++- [ ] Participation follows [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md).
++
++## 4. Related Documentation
++
++- **Code of Conduct & Issue Templates**: [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [ISSUE_TEMPLATE/bug_report_en.md](ISSUE_TEMPLATE/bug_report_en.md), [ISSUE_TEMPLATE/feature_request_en.md](ISSUE_TEMPLATE/feature_request_en.md)
++- **Repository README & Contributing**: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`
++- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `https://pgextwin.github.io/catalog`)
+diff --git a/.github/PULL_REQUEST_TEMPLATE_ja.md b/.github/PULL_REQUEST_TEMPLATE_ja.md
+new file mode 100644
+index 0000000..15bc794
+--- /dev/null
++++ b/.github/PULL_REQUEST_TEMPLATE_ja.md
+@@ -0,0 +1,27 @@
++# Pull Request テンプレート — 日本語
++
++> 対訳: [English (`PULL_REQUEST_TEMPLATE.md`)](PULL_REQUEST_TEMPLATE.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `https://pgextwin.github.io/catalog`）
++
++## 1. 変更概要
++
++変更内容を簡潔に記述し、関連する Issue（[ISSUE_TEMPLATE/bug_report_ja.md](ISSUE_TEMPLATE/bug_report_ja.md)・[ISSUE_TEMPLATE/feature_request_ja.md](ISSUE_TEMPLATE/feature_request_ja.md) 参照）をリンクしてください。
++
++## 2. 対象範囲
++
++- [ ] `pgextwin/build`（拡張機能レシピ／Windows `x64` パッチ／ワークフロー／スモークテスト）
++- [ ] `pgextwin/catalog`（CLI 1.0／署名済み `pgextwin.catalog.feed/v1` ツール／日英 Web サイト／ドキュメント）
++
++## 3. 必須チェックリスト
++
++- [ ] ライセンスファイルと第三者通知を確認・同梱している（`pgextwin` 独自ファイルは PostgreSQL License、上流条件を保持。詳細は `CONTRIBUTING_ja.md`）。
++- [ ] 上流タグ／コミットピンおよび Windows `x64` 互換パッチを明示している。
++- [ ] 影響する PostgreSQL メジャーバージョン（`15`–`19`）または CLI 1.0 コマンド（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`）のローカルテスト／スモークテストが通過している。
++- [ ] 未確認の URL・SHA-256 ハッシュ・認証情報・ローカル固有パスを混入させていない。
++- [ ] セキュリティ脆弱性を本 PR に含めていない（`SECURITY_ja.md` に従うこと）。
++- [ ] [../CODE_OF_CONDUCT_ja.md](../CODE_OF_CONDUCT_ja.md) を遵守している。
++
++## 4. 関連ドキュメント
++
++- **行動規範・Issue テンプレート**: [../CODE_OF_CONDUCT_ja.md](../CODE_OF_CONDUCT_ja.md)、[ISSUE_TEMPLATE/bug_report_ja.md](ISSUE_TEMPLATE/bug_report_ja.md)、[ISSUE_TEMPLATE/feature_request_ja.md](ISSUE_TEMPLATE/feature_request_ja.md)
++- **リポジトリ README・貢献ガイド**: `README_ja.md`、`CONTRIBUTING_ja.md`、`SECURITY_ja.md`
++- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `https://pgextwin.github.io/catalog`）
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+new file mode 100644
+index 0000000..a09aeb8
+--- /dev/null
++++ b/CONTRIBUTING.md
+@@ -0,0 +1,37 @@
++# Contributing to pgextwin build
++
++> Bilingual pair: [日本語 (`CONTRIBUTING_ja.md`)](CONTRIBUTING_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `https://pgextwin.github.io/catalog`)
++
++## 1. Overview
++
++Thank you for your interest in contributing to `pgextwin`. This repository maintains reproducible Windows `x64` builds and smoke tests for PostgreSQL `15`–`19` extensions distributed through the signed `pgextwin.catalog.feed/v1` catalog and non-invasive `pgextwin` CLI (`list`, `download`, `verify`, `--version`, `COMMAND --help`).
++
++## 2. Mandatory Requirements for Every Contribution
++
++1. **License & Third-Party Notice Verification**:
++   - Original `pgextwin` build tooling and documentation are licensed under the PostgreSQL License ([LICENSE](LICENSE)).
++   - Every third-party extension, bundled library, or upstream-derived patch must include verified license files under `extensions/<name>/licenses/` and reflect required notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
++   - Packages whose upstream license terms or bundled dependency notices cannot be verified cannot be included.
++2. **Explicit Upstream Pinning & Patch Transparency**:
++   - Pin exact upstream tags or commit SHAs in `extensions/<name>/extension.json`.
++   - Keep Windows `x64` / MSVC compatibility patches minimal, isolated under `extensions/<name>/patches/`, and clearly documented with their purpose and upstream relation.
++3. **Reproducible Windows x64 Build & Smoke Tests**:
++   - Provide or update `extensions/<name>/tests/smoke-test.ps1` and `test-contract.json` covering the target PostgreSQL major versions (`15`–`19`).
++   - Confirm build outputs introduce no unpinned external downloads or local/private path leakage.
++
++## 3. Pull Request Workflow
++
++1. Open an issue at `https://github.com/pgextwin/build/issues` (public URL undetermined until release cutover) before adding a new extension or changing packaging conventions, using the Issue templates (`bug_report_en.md`, `feature_request_en.md`).
++2. Submit a focused pull request following `PULL_REQUEST_TEMPLATE_en.md`, describing the target extension, PostgreSQL major versions (`15`–`19`), license review status, and any upstream patches.
++3. Follow `CODE_OF_CONDUCT.md` in all issue, review, and discussion threads.
++
++## 4. Security and Support Boundaries
++
++- **Do not report security vulnerabilities in public issues or pull requests**: follow the private reporting instructions in `SECURITY.md`.
++- **General usage and troubleshooting questions**: see `SUPPORT.md`, `faq-en.md`, and `troubleshooting-en.md`.
++
++## 5. Related Documentation
++
++- **Repository README**: [README.md](README.md)
++- **Release Notes**: [docs/releases/release-notes-en.md](docs/releases/release-notes-en.md)
++- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `https://pgextwin.github.io/catalog`)
+diff --git a/CONTRIBUTING_ja.md b/CONTRIBUTING_ja.md
+new file mode 100644
+index 0000000..e659409
+--- /dev/null
++++ b/CONTRIBUTING_ja.md
+@@ -0,0 +1,37 @@
++# pgextwin build への貢献ガイド
++
++> 対訳: [English (`CONTRIBUTING.md`)](CONTRIBUTING.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `https://pgextwin.github.io/catalog`）
++
++## 1. 概要
++
++`pgextwin` への関心をお寄せいただきありがとうございます。本リポジトリは、署名済みカタログ（`pgextwin.catalog.feed/v1`）および非侵襲 CLI（`list` / `download` / `verify` / `--version` / `COMMAND --help`）を通じて配布する Windows `x64` 向け PostgreSQL `15`–`19` 拡張機能の再現可能なビルドとスモークテストを管理します。
++
++## 2. すべての貢献における必須要件
++
++1. **ライセンスおよび第三者通知の確認**:
++   - `pgextwin` 独自のビルド用ツールおよび文書には PostgreSQL License（[LICENSE](LICENSE)）を適用します。
++   - 第三者の拡張機能・同梱ライブラリ・上流由来パッチを追加・更新する場合は、`extensions/<name>/licenses/` に検証済みライセンスファイルを配置し、必要な表示を [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に反映してください。
++   - ライセンス条件や同梱依存物の通知を確認できないパッケージは収録できません。
++2. **上流ピンの明示と差分の透明化**:
++   - `extensions/<name>/extension.json` に対象となる上流タグまたはコミット SHA を明示してください。
++   - Windows `x64` / MSVC 互換パッチは最小限にとどめ、`extensions/<name>/patches/` 配下に分離したうえで、変更理由と上流との差分を明記してください。
++3. **再現可能な Windows x64 ビルドとスモークテスト**:
++   - 対象 PostgreSQL メジャーバージョン（`15`–`19`）に対する `extensions/<name>/tests/smoke-test.ps1` および `test-contract.json` を整備してください。
++   - 未固定の外部取得やローカル固有パスの混入がないことを確認してください。
++
++## 3. プルリクエストの流れ
++
++1. 新規拡張の追加やパッケージ規約の変更を行う前に、`https://github.com/pgextwin/build/issues`（公開切替完了まで公開 URL 未確定）で Issue テンプレート（`bug_report_ja.md` / `feature_request_ja.md`）を用いて方針を相談してください。
++2. `PULL_REQUEST_TEMPLATE_ja.md` に沿って、対象拡張・対応 PostgreSQL バージョン（`15`–`19`）・ライセンス確認状況・上流差分の概要を明記したプルリクエストを提出してください。
++3. すべての Issue・レビュー・議論では `CODE_OF_CONDUCT_ja.md` を遵守してください。
++
++## 4. セキュリティ報告とサポートの境界
++
++- **セキュリティ脆弱性は公開 Issue やプルリクエストに投稿しないでください**: `SECURITY_ja.md` の非公開経路を利用してください。
++- **一般的な利用相談・トラブルシューティング**: `SUPPORT_ja.md`、`faq-ja.md`、`troubleshooting-ja.md` を参照してください。
++
++## 5. 関連ドキュメント
++
++- **リポジトリ README**: [README_ja.md](README_ja.md)
++- **リリースノート**: [docs/releases/release-notes-ja.md](docs/releases/release-notes-ja.md)
++- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `https://pgextwin.github.io/catalog`）
+diff --git a/README.md b/README.md
+index eed508a..a946b1a 100644
+--- a/README.md
++++ b/README.md
+@@ -1,9 +1,37 @@
+ # pgextwin build
+ 
+-Build and verify selected PostgreSQL extensions on Windows x64. Choose a package for your PostgreSQL major version and check its SHA-256 and available provenance before use.
++> Bilingual pair: [日本語 (`README_ja.md`)](README_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `https://pgextwin.github.io/catalog`)
+ 
+-The [catalog](https://pgextwin.github.io/catalog/en/) describes installation, compatibility and licensing. The [release page](https://github.com/pgextwin/build/releases) lists the central packages that have been published. Upstream providers maintain the extensions themselves. License terms and third-party notices accompany each distributed package.
++## 1. Overview
+ 
+-**License.** Original pgextwin build tooling and documentation are under the [PostgreSQL License](LICENSE). Third-party extensions, bundled libraries, patches containing upstream code, and their notices retain their own terms. See [third-party notices](THIRD-PARTY-NOTICES.md).
++`pgextwin` builds and verifies selected PostgreSQL `15`–`19` extensions for Windows `x64`, distributed alongside a signed `pgextwin.catalog.feed/v1` catalog and a non-invasive Windows CLI (`pgextwin`). Choose packages matching your PostgreSQL major version and verify every staged directory offline with `pgextwin verify DIR` before deploying into a PostgreSQL instance.
+ 
+-[日本語](README_ja.md)
++## 2. Quick CLI Orientation (CLI 1.0)
++
++`pgextwin` is strictly non-invasive: it lists, downloads, and verifies packages into a brand-new `--output DIR` without modifying PostgreSQL installations, Windows services, the Windows Registry, external configuration files, or custom `PGEXTWIN_*` environment variables.
++
++```powershell
++pgextwin --version
++pgextwin list --origin central --pg 17 --arch x64
++pgextwin download postgis --origin central --pg 17 --arch x64 --output C:\pgextwin-staging\pg17_x64_run01
++pgextwin verify C:\pgextwin-staging\pg17_x64_run01
++```
++
++For full command syntax, `--all` bulk flags, `standalone` tools, and `--json` usage, see `docs-hub-en.md`, `quickstart-en.md`, and `cli-reference-en.md`, or run `pgextwin COMMAND --help`.
++
++## 3. Scope and Verification Boundary
++
++- **Central build target**: Windows `x64` for PostgreSQL `15`, `16`, `17`, `18`, and `19` (CLI catalog filtering also supports `--arch x64|x86|all` and `standalone` tools when no numeric `--pg MAJOR` is selected).
++- **Atomic staging proof**: Each completed `pgextwin download` writes a completion receipt and signed `pgextwin.catalog.feed/v1` proof into `--output DIR`; `pgextwin verify DIR` validates the entire directory offline with no architecture filter.
++- **Upstream stewardship**: Upstream projects maintain the extensions themselves; `pgextwin` packages and tests Windows builds while preserving upstream licenses and third-party notices.
++
++## 4. Related Documentation
++
++- **Release Notes**: [docs/releases/release-notes-en.md](docs/releases/release-notes-en.md) (published release tag/URL undetermined: `https://github.com/pgextwin/build/releases`)
++- **Contributing Guide**: [CONTRIBUTING.md](CONTRIBUTING.md)
++- **Security & Support Policies**: `SECURITY.md`, `SUPPORT.md`
++- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `https://pgextwin.github.io/catalog`)
++
++## 5. License and Third-Party Notices
++
++Original `pgextwin` build tooling and documentation are licensed under the PostgreSQL License ([LICENSE](LICENSE)). Third-party extensions, bundled libraries, and upstream-derived patches retain their own license terms and required notices; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+diff --git a/README_ja.md b/README_ja.md
+index c530839..5885683 100644
+--- a/README_ja.md
++++ b/README_ja.md
+@@ -1,9 +1,37 @@
+ # pgextwin build
+ 
+-PostgreSQLの拡張機能をWindows x64でビルド・検証します。お使いのPostgreSQLのメジャーバージョンに合う配布物を選び、SHA-256と利用できる来歴証明を確認してください。
++> 対訳: [English (`README.md`)](README.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `https://pgextwin.github.io/catalog`）
+ 
+-[カタログ](https://pgextwin.github.io/catalog/ja/)にインストール方法、対応範囲、ライセンスを掲載します。中央で配布するパッケージは[リリース一覧](https://github.com/pgextwin/build/releases)に掲載します。拡張機能自体の開発・保守は各上流プロジェクトが行い、配布物には該当するライセンスと第三者通知を添えます。
++## 1. 概要
+ 
+-**ライセンス：** pgextwinが作成したビルド用ツールと文書には [PostgreSQL License](LICENSE) を適用します。第三者の拡張・同梱ライブラリ・上流コードを含むパッチには、それぞれの出典の条件と表示が適用されます。[第三者通知](THIRD-PARTY-NOTICES.md)を参照してください。
++`pgextwin` は、Windows `x64` 向けの PostgreSQL `15`–`19` 対応拡張機能をビルド・検証し、署名済みカタログ（`pgextwin.catalog.feed/v1`）と非侵襲 Windows CLI（`pgextwin`）を通じて配布するプロジェクトです。お使いの PostgreSQL メジャーバージョンに適合するパッケージを取得し、PostgreSQL 環境へ配置する前に `pgextwin verify DIR` でオフライン検証してください。
+ 
+-[English](README.md)
++## 2. クイック CLI 案内（CLI 1.0）
++
++`pgextwin` は非侵襲設計であり、PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更せず、指定した新規 `--output DIR` への一覧取得・ダウンロード・検証のみを実行します。
++
++```powershell
++pgextwin --version
++pgextwin list --origin central --pg 17 --arch x64
++pgextwin download postgis --origin central --pg 17 --arch x64 --output C:\pgextwin-staging\pg17_x64_run01
++pgextwin verify C:\pgextwin-staging\pg17_x64_run01
++```
++
++コマンド仕様の詳細、`--all` 一括取得、`standalone` ツール、`--json` 出力については `docs-hub-ja.md`・`quickstart-ja.md`・`cli-reference-ja.md` または `pgextwin COMMAND --help` を参照してください。
++
++## 3. 対象範囲と検証方針
++
++- **中央ビルド対象**: Windows `x64`（PostgreSQL `15` / `16` / `17` / `18` / `19`。CLI のカタログ絞り込みは `--arch x64|x86|all` および数値 `--pg MAJOR` 未指定時の `standalone` ツールにも対応）。
++- **自己完結型の検証証跡**: 完了した `pgextwin download` は完了レシートと署名済み `pgextwin.catalog.feed/v1` 証跡を `--output DIR` に書き出し、`pgextwin verify DIR` はアーキテクチャフィルタなしでディレクトリ全体をオフライン検証します。
++- **上流プロジェクトとの関係**: 拡張機能本体の開発・保守は各上流プロジェクトが担い、`pgextwin` は上流ライセンスおよび第三者通知を保持したまま Windows 向けビルドと検証を提供します。
++
++## 4. 関連ドキュメント
++
++- **リリースノート**: [docs/releases/release-notes-ja.md](docs/releases/release-notes-ja.md)（公開リリースタグ・URL 未確定: `https://github.com/pgextwin/build/releases`）
++- **コントリビューションガイド**: [CONTRIBUTING_ja.md](CONTRIBUTING_ja.md)
++- **セキュリティ・サポート方針**: `SECURITY_ja.md`、`SUPPORT_ja.md`
++- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `https://pgextwin.github.io/catalog`）
++
++## 5. ライセンスと第三者通知
++
++`pgextwin` 独自のビルド用ツールおよび文書には PostgreSQL License（[LICENSE](LICENSE)）を適用します。第三者の拡張機能・同梱ライブラリ・上流由来パッチにはそれぞれのライセンス条件と表示が適用されます。詳細は [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) を参照してください。
