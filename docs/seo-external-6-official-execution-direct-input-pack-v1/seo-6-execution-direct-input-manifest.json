@@ -1,0 +1,532 @@
+{
+  "schema": "pgextwin.seo-external-6-official-execution-direct-input-pack.v1",
+  "accessedDate": "2026-12-27",
+  "generatedAtUtc": "2026-12-27T10:25:00Z",
+  "purpose": "Consolidated post-publication execution direct-input pack for the 6 external SEO measures (Google Search Console, Bing Webmaster Tools, Analytics, winget, Scoop, awesome-postgres) with 2026-12-27 official procedure citations, required placeholder inputs, prerequisites, strict 1->6 execution order, verification steps, rollback procedures, and explicit reuse-vs-new deduplication against staging.",
+  "numeratorImpact": {
+    "metric": "SEO external-measures execution direct input",
+    "before": "0/6",
+    "after": "6/6",
+    "delta": 6,
+    "actualExternalExecutedCount": 0
+  },
+  "governance": {
+    "draftPrOnly": true,
+    "readOnlyResearchOnly": true,
+    "externalSubmissionPerformed": false,
+    "actualExternalExecutedCount": 0,
+    "formalCatalogInclusion": false,
+    "publication": false,
+    "signing": false,
+    "merging": false,
+    "workflowDispatched": false,
+    "repositoryMutations": false,
+    "upstreamSendPerformed": false,
+    "billingTriggered": false
+  },
+  "summaryCounts": {
+    "totalMeasures": 6,
+    "executedMeasures": 0,
+    "duplicateMeasureCount": 0,
+    "missingRequiredFieldCount": 0,
+    "totalOfficialCitations": 12,
+    "reusedStagingPrCount": 7
+  },
+  "reuseVsNewlyAddedMatrix": [
+    {
+      "pr": 610,
+      "headSha": "ff42ff7ec262302ba10b31d45927767f41328c79",
+      "reusedScope": "Initial post-publication SEO preparation metadata (seo-preparation.json)",
+      "notDuplicatedHere": "Metadata worksheet is referenced, not copied"
+    },
+    {
+      "pr": 621,
+      "headSha": "277777cd9c4a27b4fe22ff03e78efeb7ba428742",
+      "reusedScope": "Offline pre-publication static SEO validator (scripts/validate-seo-prepub.py)",
+      "notDuplicatedHere": "Validator script is reused as-is, not rewritten"
+    },
+    {
+      "pr": 830,
+      "headSha": "f86645877034076416fcd1bea92ea4284100600a",
+      "reusedScope": "Legacy 6-channel initial prep & manifest generator (superseded on repo/CLI naming by #1093)",
+      "notDuplicatedHere": "Legacy generator script and pre-clean copy are not re-emitted"
+    },
+    {
+      "pr": 1093,
+      "headSha": "f01e0a9bb603aee3a433fff3849df1dbf6087558",
+      "reusedScope": "Canonical 10-binding placeholder schema (BUILD_ID..GA_ID) and clean-repo/CLI-1.0 inputs.json",
+      "notDuplicatedHere": "10 placeholder definitions and inputs.json are referenced verbatim, not re-created"
+    },
+    {
+      "pr": 1103,
+      "headSha": "c219aafb24327ae549f13e427bcf13713290dc99",
+      "reusedScope": "Submission copy drafts, local/HTTP/DevTools verification snippets, and private receipt templates",
+      "notDuplicatedHere": "PR prose drafts and receipt templates are referenced, not copied"
+    },
+    {
+      "pr": 1292,
+      "headSha": "6f44459edcc1a0474254fa57486c5130f4a91944",
+      "reusedScope": "Live preflight measurements of legacy public pgextwin.github.io surface (robots.txt, sitemap.xml, 4 pages)",
+      "notDuplicatedHere": "Preflight measurement snapshots are referenced, not re-run or duplicated"
+    },
+    {
+      "pr": 1307,
+      "headSha": "c02ecf5700eecbda7d34978b0214eac6b60976c2",
+      "reusedScope": "Clean-catalog 0d3ccb8b site-apply files (robots.txt, sitemap.xml, EN/JA head snippets) and draft winget/scoop/awesome-postgres files",
+      "notDuplicatedHere": "Site-apply HTML/XML/TXT files and YAML/JSON draft manifests are referenced, not duplicated"
+    }
+  ],
+  "newlyAddedSummary": [
+    "Fresh 2026-12-27 official-documentation verification and citations (URL + access date) for all 6 measures.",
+    "Strict cross-measure execution order 1->6 (GSC -> Bing [GSC import] -> Analytics [GA4] -> winget -> Scoop -> awesome-postgres).",
+    "Explicit post-execution verification and pre-/post-merge rollback/undo steps for every measure.",
+    "Live official policy checks captured: winget ManifestVersion evolution beyond #1093's 1.6.0 (validate with wingetcreate at submit time) and Scoop Main bucket popularity gate (>=500 stars & >=150 forks) with self-hosted BucketTemplate Path B fallback.",
+    "Explicit deduplication/reuse matrix referencing #610, #621, #830, #1093, #1103, #1292, and #1307 without re-emitting any draft YAML/JSON/HTML/copy files."
+  ],
+  "measures": [
+    {
+      "measureId": "google-search-console",
+      "measureName": "Google Search Console",
+      "executionOrder": 1,
+      "officialProcedureCitations": [
+        {
+          "title": "Verify your site ownership - Search Console Help",
+          "url": "https://support.google.com/webmasters/answer/9008080?hl=en",
+          "accessedDate": "2026-12-27"
+        },
+        {
+          "title": "FAQs regarding sitemaps - Google Search Central Community",
+          "url": "https://support.google.com/webmasters/thread/118169350/faqs-regarding-sitemaps?hl=en",
+          "accessedDate": "2026-12-27"
+        }
+      ],
+      "requiredInputs": [
+        {
+          "name": "SITE_BASE_URL",
+          "value": "{{SITE}}",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Live HTTPS URL-prefix property (trailing slash), e.g., https://pgextwin.github.io/catalog/"
+        },
+        {
+          "name": "SITEMAP_URL",
+          "value": "{{SITE}}sitemap.xml",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "XML sitemap served at HTTP 200 and referenced in robots.txt"
+        },
+        {
+          "name": "GSC_VERIFICATION_METHOD",
+          "value": "HTML_FILE_OR_META_TAG",
+          "status": "DETERMINED_POLICY",
+          "note": "HTML file (google{{GSC_VERIFY_TOKEN}}.html) or <meta name='google-site-verification' content='{{GSC_VERIFY_TOKEN}}' /> in homepage <head>; Search Console does not follow cross-domain redirects for verification files"
+        },
+        {
+          "name": "GSC_VERIFY_TOKEN",
+          "value": "{{GSC_VERIFY_TOKEN}}",
+          "status": "PLACEHOLDER_OWNER_CONSOLE",
+          "note": "Generated by Google Search Console wizard under the owner Google account"
+        }
+      ],
+      "prerequisites": [
+        "Phase B clean cutover (#1417) and formal catalog publication complete; {{SITE}}, {{SITE}}robots.txt, and {{SITE}}sitemap.xml return anonymous HTTP 200",
+        "No cross-domain redirect on {{SITE}} verification file path",
+        "Clean-catalog site-apply SEO files (#1307) applied and live",
+        "Owner Google Account ready for Search Console property ownership"
+      ],
+      "executionSteps": [
+        "Open Google Search Console under the owner Google Account and add a URL-prefix property for {{SITE}}.",
+        "Select HTML file upload (or HTML <meta> tag in <head>) and obtain the user-specific verification token {{GSC_VERIFY_TOKEN}}.",
+        "Deploy the verification file (or <meta> tag) to the live {{SITE}} repository, confirm anonymous HTTP 200 readback, and click Verify in Search Console.",
+        "In Search Console -> Sitemaps, submit {{SITE}}sitemap.xml (XML sitemap protocol; Google ignores <priority> and <changefreq>).",
+        "Optionally run URL Inspection -> Test Live URL on EN/JA homepages and request initial indexing."
+      ],
+      "postExecutionVerification": [
+        "Search Console Settings -> Ownership verification shows 'Verified' for {{SITE}}.",
+        "Sitemaps report shows {{SITE}}sitemap.xml status 'Success' with expected EN/JA URL count and zero parse errors.",
+        "URL Inspection live test on {{SITE}}en/ and {{SITE}}ja/ reports 'URL is available to Google' with valid canonical."
+      ],
+      "rollbackSteps": [
+        "If an incorrect property URL or token was registered: remove the property in Search Console (Settings -> Remove property).",
+        "Remove the deployed google{{GSC_VERIFY_TOKEN}}.html file (or <meta name='google-site-verification'> tag) from the live site repository; per official docs, removing the verification file/tag revokes ownership verification.",
+        "If an invalid sitemap was submitted: open Sitemaps -> select sitemap -> More options -> Remove sitemap."
+      ],
+      "reusedStagingArtifacts": [
+        "#610 (seo-preparation.json)",
+        "#621 (validate-seo-prepub.py)",
+        "#1093 (inputs.json: channels.search)",
+        "#1103 (runbook/receipt)",
+        "#1292 (live robots/sitemap check)",
+        "#1307 (site-apply robots.txt & sitemap.xml)"
+      ],
+      "newlyAddedDelta": "2026-12-27 official Search Console Help verification/redirect/sitemap citations, strict order #1 prerequisite for Bing import, and explicit verification-revocation rollback steps.",
+      "executed": false,
+      "status": "READY_POST_PUBLICATION_NOT_EXECUTED"
+    },
+    {
+      "measureId": "bing-webmaster-tools",
+      "measureName": "Bing Webmaster Tools",
+      "executionOrder": 2,
+      "officialProcedureCitations": [
+        {
+          "title": "Add and Verify site - Bing Webmaster Tools",
+          "url": "https://www.bing.com/webmasters/help/add-and-verify-site-12184f8b",
+          "accessedDate": "2026-12-27"
+        },
+        {
+          "title": "Sitemaps - Bing Webmaster Tools",
+          "url": "https://www.bing.com/webmasters/help/sitemaps-3b5cf6ed",
+          "accessedDate": "2026-12-27"
+        }
+      ],
+      "requiredInputs": [
+        {
+          "name": "SITE_BASE_URL",
+          "value": "{{SITE}}",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Select only {{SITE}} during Google Search Console import (or manual URL add)"
+        },
+        {
+          "name": "SITEMAP_URL",
+          "value": "{{SITE}}sitemap.xml",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Imported automatically from GSC or submitted manually in Sitemaps tool"
+        },
+        {
+          "name": "BING_VERIFICATION_FALLBACK",
+          "value": "GSC_IMPORT_PRIMARY_OR_BINGSITEAUTH_XML",
+          "status": "DETERMINED_POLICY",
+          "note": "Primary: Import from verified Google Search Console; Fallback: BingSiteAuth.xml or <meta> tag (never DNS CNAME on github.io subdomain)"
+        }
+      ],
+      "prerequisites": [
+        "Measure 1 (Google Search Console) verified for {{SITE}} (required for primary GSC Import path)",
+        "Anonymous HTTP 200 confirmed for {{SITE}}, {{SITE}}robots.txt, and {{SITE}}sitemap.xml",
+        "Owner Microsoft/Bing Webmaster Tools account ready"
+      ],
+      "executionSteps": [
+        "Sign in to Bing Webmaster Tools and choose 'Import your sites from GSC' (primary official path).",
+        "Authorize read access to Google Search Console, select ONLY the {{SITE}} property (do not import unrelated sites), and click Import to auto-verify ownership and import sitemaps.",
+        "Fallback if GSC import is unavailable: add {{SITE}} manually and verify via BingSiteAuth.xml at site root or <meta> tag in <head>.",
+        "Confirm {{SITE}}sitemap.xml appears in Bing Webmaster Tools -> Sitemaps (or submit it manually if not auto-imported)."
+      ],
+      "postExecutionVerification": [
+        "Bing Webmaster Tools dashboard lists {{SITE}} as verified.",
+        "Sitemaps tool shows {{SITE}}sitemap.xml with status 'Success' and discovered URLs > 0.",
+        "URL Inspection in Bing Webmaster Tools confirms {{SITE}} returns HTTP 200 and is indexable."
+      ],
+      "rollbackSteps": [
+        "In Bing Webmaster Tools -> Settings -> Delete site, remove {{SITE}} if misconfigured.",
+        "If GSC OAuth link was granted solely for import and should be revoked: revoke Bing Webmaster Tools third-party access in Google Account security settings.",
+        "If manual fallback was used: delete BingSiteAuth.xml (or remove the Bing <meta> tag) from the live site repository."
+      ],
+      "reusedStagingArtifacts": [
+        "#610 (seo-preparation.json)",
+        "#1093 (inputs.json: channels.bing)",
+        "#1103 (submission/verification notes)",
+        "#1307 (site-apply sitemap.xml & robots.txt)"
+      ],
+      "newlyAddedDelta": "2026-12-27 official Bing Webmaster Tools Add/Verify & Sitemaps citations, explicit dependency ordering immediately after Measure 1 (GSC), and OAuth/site-removal rollback steps.",
+      "executed": false,
+      "status": "READY_POST_PUBLICATION_NOT_EXECUTED"
+    },
+    {
+      "measureId": "analytics",
+      "measureName": "Analytics",
+      "executionOrder": 3,
+      "officialProcedureCitations": [
+        {
+          "title": "[GA4] Troubleshoot tag setup on your website - Analytics Help",
+          "url": "https://support.google.com/analytics/answer/9311124?hl=en",
+          "accessedDate": "2026-12-27"
+        },
+        {
+          "title": "Google Analytics (GA4 account, property, and web data stream creation)",
+          "url": "https://analytics.google.com",
+          "accessedDate": "2026-12-27"
+        }
+      ],
+      "requiredInputs": [
+        {
+          "name": "GA_MEASUREMENT_ID",
+          "value": "{{GA_ID}}",
+          "status": "PLACEHOLDER_OWNER_CONSOLE",
+          "note": "GA4 Web data stream Measurement ID (format G-XXXXXXXXXX) created by owner"
+        },
+        {
+          "name": "SITE_BASE_URL",
+          "value": "{{SITE}}",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Stream URL for the GA4 Web data stream"
+        },
+        {
+          "name": "PRIVACY_POLICY_DISCLOSURE",
+          "value": "{{PRIVACY_POLICY_URL}}",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Published privacy/analytics disclosure page aligned with #1414/#1416"
+        }
+      ],
+      "prerequisites": [
+        "Owner explicitly approves enabling GA4 analytics and confirms privacy disclosure wording on the live site (#1414/#1416)",
+        "Formal publication live at {{SITE}} (HTTP 200)",
+        "Owner Google Account ready at analytics.google.com"
+      ],
+      "executionSteps": [
+        "At https://analytics.google.com, create a GA4 property for pgextwin (configure reporting time zone and currency, accept Terms of Service & Data Processing Amendment).",
+        "Add a Web data stream pointing to {{SITE}} and copy the generated Measurement ID {{GA_ID}}.",
+        "Substitute {{GA_ID}} into the approved EN/JA <head> Google tag (gtag.js) snippet (#1307 / #1416) and deploy to the live site.",
+        "Open {{SITE}} in a clean browser session without ad-blockers and check GA4 Realtime report within 1-2 minutes."
+      ],
+      "postExecutionVerification": [
+        "Live page source of {{SITE}}en/ and {{SITE}}ja/ contains the exact {{GA_ID}} gtag.js snippet with zero residual {{GA_ID}} placeholder text.",
+        "Browser DevTools Network tab shows successful collect requests to Google Analytics for {{GA_ID}} with zero console errors.",
+        "GA4 Realtime report registers active user and page_view events on {{SITE}}."
+      ],
+      "rollbackSteps": [
+        "Revert the gtag.js commit on the live site repository so no client requests are sent to {{GA_ID}}.",
+        "Verify via DevTools Network tab that zero requests are emitted to googletagmanager.com / google-analytics.com.",
+        "In GA4 Admin -> Data Streams -> select stream -> Delete stream (or move property to Trash Can) if permanently decommissioning."
+      ],
+      "reusedStagingArtifacts": [
+        "#1093 (inputs.json: GA_ID binding)",
+        "#1103 (DevTools verification checklist)",
+        "#1307 (site-apply EN/JA head snippets)",
+        "#1414 & #1416 (GA_ID placeholder classification & clean-apply bundle)"
+      ],
+      "newlyAddedDelta": "2026-12-27 official GA4 Analytics Help & setup citations, explicit privacy-disclosure gate alignment with #1414/#1416, and clean tag-revert + stream-deletion rollback steps.",
+      "executed": false,
+      "status": "READY_POST_PUBLICATION_NOT_EXECUTED"
+    },
+    {
+      "measureId": "winget",
+      "measureName": "winget",
+      "executionOrder": 4,
+      "officialProcedureCitations": [
+        {
+          "title": "Submit packages to Windows Package Manager | Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows/package-manager/package/",
+          "accessedDate": "2026-12-27"
+        },
+        {
+          "title": "Create your package manifest | Microsoft Learn",
+          "url": "https://learn.microsoft.com/en-us/windows/package-manager/package/manifest",
+          "accessedDate": "2026-12-27"
+        }
+      ],
+      "requiredInputs": [
+        {
+          "name": "PACKAGE_IDENTIFIER",
+          "value": "pgextwin.pgextwin",
+          "status": "DETERMINED_CANONICAL",
+          "note": "Publisher.Package format per #1093/#1307"
+        },
+        {
+          "name": "CLI_VERSION",
+          "value": "{{VERSION}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "Formal CLI 1.0 release version (e.g. 1.0.0) without leading 'cli-v'"
+        },
+        {
+          "name": "INSTALLER_URL",
+          "value": "{{EXE}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "Public GitHub Release browser_download_url for pgextwin.exe (portable x64)"
+        },
+        {
+          "name": "INSTALLER_SHA256",
+          "value": "{{SHA256}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "64-char SHA-256 of the exact public release artifact"
+        },
+        {
+          "name": "CLI_LICENSE_SPDX",
+          "value": "{{LICENSE}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "Verified standalone CLI SPDX license identifier"
+        },
+        {
+          "name": "MANIFEST_SCHEMA_VERSION",
+          "value": "{{WINGET_MANIFEST_VERSION}}",
+          "status": "PLACEHOLDER_AT_SUBMISSION",
+          "note": "Verify current accepted ManifestVersion via wingetcreate new / winget validate at submission time (Microsoft Learn currently documents newer schema versions beyond #1093's 1.6.0)"
+        }
+      ],
+      "prerequisites": [
+        "Formal public CLI 1.0 release published on clean repository {{BUILD_URL}} with downloadable {{EXE}} and verified {{SHA256}}",
+        "Formal public catalog live at {{SITE}} and {{CATALOG_URL}}",
+        "Windows test host with winget and wingetcreate installed (`winget install wingetcreate`)",
+        "Owner GitHub account authorized to fork and open a PR against microsoft/winget-pkgs"
+      ],
+      "executionSteps": [
+        "Populate the 3 multi-file YAML manifests (pgextwin.pgextwin.yaml, .installer.yaml, .locale.en-US.yaml) under manifests/p/pgextwin/pgextwin/{{VERSION}}/ using #1307 drafts and current wingetcreate schema.",
+        "Validate locally on Windows: `winget validate --manifest manifests/p/pgextwin/pgextwin/{{VERSION}}/` and test local install with `winget install --manifest ...`.",
+        "Submit PR to `microsoft/winget-pkgs` via `wingetcreate submit` (or GitHub PR from fork) adhering to Windows Package Manager repository policies.",
+        "Monitor automated validation bot checks and reviewer feedback on the winget-pkgs PR."
+      ],
+      "postExecutionVerification": [
+        "microsoft/winget-pkgs PR passes all automated validation pipelines and is merged.",
+        "After index propagation, `winget search pgextwin` and `winget show pgextwin.pgextwin` return version {{VERSION}} with matching SHA-256 and publisher URL.",
+        "Clean Windows install test `winget install pgextwin.pgextwin` succeeds and `pgextwin --version` matches {{VERSION}}."
+      ],
+      "rollbackSteps": [
+        "Before PR merge: close the open PR on microsoft/winget-pkgs and delete the fork branch.",
+        "After PR merge (if a broken release or wrong URL/hash was published): submit an immediate removal or replacement manifest PR to microsoft/winget-pkgs per repository policy (do not silently overwrite the published GitHub Release asset, which breaks InstallerSha256 validation)."
+      ],
+      "reusedStagingArtifacts": [
+        "#1093 (inputs.json: channels.winget)",
+        "#1103 (submission draft & local validation checklist)",
+        "#1307 (external-drafts/winget/*.yaml)"
+      ],
+      "newlyAddedDelta": "2026-12-27 official Microsoft Learn manifest/submission citations, schema-version drift warning vs #1093's 1.6.0 (use wingetcreate/winget validate at submit time), and pre-/post-merge rollback procedure.",
+      "executed": false,
+      "status": "READY_POST_PUBLICATION_NOT_EXECUTED"
+    },
+    {
+      "measureId": "scoop",
+      "measureName": "Scoop",
+      "executionOrder": 5,
+      "officialProcedureCitations": [
+        {
+          "title": "App Manifests · ScoopInstaller/Scoop Wiki",
+          "url": "https://github.com/ScoopInstaller/Scoop/wiki/App-Manifests",
+          "accessedDate": "2026-12-27"
+        },
+        {
+          "title": "Criteria for including apps in the main bucket · ScoopInstaller/Scoop Wiki",
+          "url": "https://github.com/ScoopInstaller/Scoop/wiki/Criteria-for-including-apps-in-the-main-bucket",
+          "accessedDate": "2026-12-27"
+        },
+        {
+          "title": "Buckets · ScoopInstaller/Scoop Wiki",
+          "url": "https://github.com/ScoopInstaller/Scoop/wiki/Buckets",
+          "accessedDate": "2026-12-27"
+        }
+      ],
+      "requiredInputs": [
+        {
+          "name": "CLI_VERSION",
+          "value": "{{VERSION}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "Formal CLI 1.0 release version"
+        },
+        {
+          "name": "INSTALLER_URL",
+          "value": "{{EXE}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "Version-specific download URL for pgextwin.exe"
+        },
+        {
+          "name": "INSTALLER_SHA256",
+          "value": "{{SHA256}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "64-char lowercase SHA-256 hash"
+        },
+        {
+          "name": "HOMEPAGE_URL",
+          "value": "{{SITE}}",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Public homepage URL"
+        },
+        {
+          "name": "CLI_LICENSE_SPDX",
+          "value": "{{LICENSE}}",
+          "status": "PLACEHOLDER_CLI_1_0",
+          "note": "Verified standalone CLI SPDX license"
+        },
+        {
+          "name": "SCOOP_TARGET_BUCKET",
+          "value": "{{SCOOP_TARGET_BUCKET}}",
+          "status": "PLACEHOLDER_POPULARITY_GATE",
+          "note": "ScoopInstaller/Main ONLY if GitHub popularity threshold (>=500 stars & >=150 forks) is met; otherwise self-hosted bucket via ScoopInstaller/BucketTemplate with topic 'scoop-bucket'"
+        }
+      ],
+      "prerequisites": [
+        "Formal public CLI 1.0 release published with versioned {{EXE}} and {{SHA256}}",
+        "Popularity check against ScoopInstaller/Main criteria (>=500 GitHub stars and >=150 forks for a well-known non-GUI developer tool); if unmet at launch, owner approves self-hosted Scoop bucket path first",
+        "Windows test host with Scoop installed for local manifest validation"
+      ],
+      "executionSteps": [
+        "Populate `bucket/pgextwin.json` from #1307 draft with verified `version`, `description`, `homepage`, `license`, `architecture.64bit.url`, `hash`, `bin`, `checkver`, and `autoupdate`.",
+        "Validate locally on Windows: `scoop install ./bucket/pgextwin.json`, verify `pgextwin --version`, then `scoop uninstall pgextwin`.",
+        "Path A (if Main bucket criteria >=500 stars & >=150 forks are met): open a PR to `ScoopInstaller/Main` adding `bucket/pgextwin.json`.",
+        "Path B (immediate launch fallback if Main criteria are not yet met): create a dedicated public bucket repo (e.g., `pgextwin/scoop-pgextwin`) from `ScoopInstaller/BucketTemplate`, add `bucket/pgextwin.json`, and add GitHub topic `scoop-bucket` for Scoop Directory discovery."
+      ],
+      "postExecutionVerification": [
+        "Target PR merged (Path A) or bucket repo live with CI green (Path B).",
+        "Fresh install test succeeds (`scoop install pgextwin` for Main, or `scoop bucket add pgextwin <repo-url> && scoop install pgextwin` for custom bucket).",
+        "`pgextwin --version` matches {{VERSION}} and `scoop checkver pgextwin` resolves cleanly."
+      ],
+      "rollbackSteps": [
+        "Path A before merge: close PR on ScoopInstaller/Main; after merge: submit a fix/removal PR to ScoopInstaller/Main.",
+        "Path B (self-hosted bucket): revert the commit in the bucket repository (or remove the `scoop-bucket` topic / archive the bucket repository if withdrawing)."
+      ],
+      "reusedStagingArtifacts": [
+        "#1093 (inputs.json: channels.scoop)",
+        "#1103 (submission/checkver checklist)",
+        "#1307 (external-drafts/scoop/pgextwin.json)"
+      ],
+      "newlyAddedDelta": "2026-12-27 official Scoop Wiki citations (App-Manifests, Main-bucket >=500 stars / >=150 forks gate, and Buckets/BucketTemplate fallback), explicit Path A vs Path B decision rule, and rollback steps.",
+      "executed": false,
+      "status": "READY_POST_PUBLICATION_NOT_EXECUTED"
+    },
+    {
+      "measureId": "awesome-postgres",
+      "measureName": "awesome-postgres",
+      "executionOrder": 6,
+      "officialProcedureCitations": [
+        {
+          "title": "dhamaniasad/awesome-postgres (README & contribution policy: 1 PR per change)",
+          "url": "https://github.com/dhamaniasad/awesome-postgres",
+          "accessedDate": "2026-12-27"
+        }
+      ],
+      "requiredInputs": [
+        {
+          "name": "SITE_BASE_URL",
+          "value": "{{SITE}}",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Live public catalog URL (or {{CATALOG_URL}}) returning anonymous HTTP 200"
+        },
+        {
+          "name": "ENTRY_SECTION",
+          "value": "CLI_OR_EXTENSIONS_OR_UTILITIES",
+          "status": "DETERMINED_POLICY",
+          "note": "Single matching section in dhamaniasad/awesome-postgres README.md (alphabetical order, concise 1-line description)"
+        },
+        {
+          "name": "ENTRY_TEXT",
+          "value": "* [pgextwin]({{SITE}}) - Unofficial Windows x64 binary catalog and CLI installer for PostgreSQL 15-19 extensions.",
+          "status": "PLACEHOLDER_POST_PUBLICATION",
+          "note": "Single bullet matching repository formatting conventions"
+        }
+      ],
+      "prerequisites": [
+        "Formal publication live at {{SITE}} and {{CATALOG_URL}} (anonymous HTTP 200; must pass awesome-postgres link checks)",
+        "Measures 1-5 completed or in stable post-publication state so landing page and CLI install instructions are complete",
+        "Check open/closed PRs and README.md in `dhamaniasad/awesome-postgres` to confirm no existing pgextwin entry or duplicate PR",
+        "Owner explicitly approves the single-change PR text"
+      ],
+      "executionSteps": [
+        "Fork `dhamaniasad/awesome-postgres` and inspect `CONTRIBUTING.md` and `README.md` for exact section placement and alphabetical order.",
+        "Add exactly ONE bullet entry for `pgextwin` in the single best-fit section (1 PR per change per `CONTRIBUTING.md`).",
+        "Verify Markdown syntax and live HTTP 200 status of the linked URL.",
+        "Open one concise pull request to `dhamaniasad/awesome-postgres` using the reviewed PR description (#1103 / #1307)."
+      ],
+      "postExecutionVerification": [
+        "Pull request CI / link checks pass with zero broken links.",
+        "Once merged, `pgextwin` appears in `dhamaniasad/awesome-postgres` README.md and `dhamaniasad.github.io/awesome-postgres` with a working link to {{SITE}}."
+      ],
+      "rollbackSteps": [
+        "Before merge: close the open pull request on `dhamaniasad/awesome-postgres` and delete the fork branch.",
+        "After merge (if URL changed or entry must be withdrawn): open a single-change follow-up PR updating or removing the `pgextwin` bullet."
+      ],
+      "reusedStagingArtifacts": [
+        "#830 (initial awesome-postgres draft)",
+        "#1093 (inputs.json: awesome-postgres)",
+        "#1103 (PR copy draft)",
+        "#1307 (external-drafts/awesome-postgres/pr-draft.md)"
+      ],
+      "newlyAddedDelta": "2026-12-27 official dhamaniasad/awesome-postgres citation (1 PR per change rule), explicit execution order #6 (after live site + package managers), duplicate-PR check, and rollback procedure.",
+      "executed": false,
+      "status": "READY_POST_PUBLICATION_NOT_EXECUTED"
+    }
+  ]
+}
