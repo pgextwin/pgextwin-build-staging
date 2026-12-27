@@ -1,0 +1,237 @@
+{
+  "schema": "pgextwin.cli-journal-readonly-preflight-fixture/v1",
+  "purpose": "One independent fixture measurement before native rename; no formal new gate",
+  "basis": {
+    "existingRun": 52119116636,
+    "head": "33c8c73ab719f691a0a715c00b699fcc6acff4f5",
+    "falseMode": "152 checks pass",
+    "trueMode": "PROTECTED:WIN32:207 fail, JOURNAL not reached",
+    "nextDiagnostic": {
+      "pr": 1465,
+      "head": "aa3bdfdd4dc852e1333d08e64925108c7560bfc1",
+      "applyFirst": true,
+      "actualNewCandidateHead": null
+    },
+    "existingJournal": {
+      "pr": 1448,
+      "head": "11dc7e1ef7bf50b8373ff3926ed77e5b3c3cbab3"
+    }
+  },
+  "candidate": {
+    "scope": "Same existing Windows test apphost/firewall, separate 60s fixture subprocess only in true mode, before existing aggregate test. No changes to native primitives or production CLI.",
+    "checks": [
+      "Existing Setup synthetic scratch, Verify confirms initial 3 entry phase0 / exact IDs, bytes and ACL",
+      "Existing Verify rejects distinctly altered independent journal digest",
+      "Same existing Verify rechecks all 3 phase0 and identities after rejected read"
+    ],
+    "limits": "Setup/cleanup writes only synthetic temp files; after Setup no commit/rename/recovery/apply write. No original PG data. Receipt marker counted only after fixture cleanup and successful exit. Does not test real rename, journal crash recovery, full E2E, production feed or signatures."
+  },
+  "files": [
+    {
+      "path": "dotnet/tests/PgExtWin.Contract.Tests/Program.cs",
+      "preSha256": "a0f15cdb2ce12ab0351e2ad70829da3d5dc8897e111e0a1e3aca963b7c217e71",
+      "postSha256": "f9ba4a5a3c729ab125913574562b812feec8631fdf9ef73282b92a948e18bd5a",
+      "preimageBasis": "#1465 verified candidate postimage"
+    },
+    {
+      "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs",
+      "preSha256": "181da5fe5390c70ccf9aba782f295ccb4300a0c97423c9073a2bde2891b4ac4e",
+      "postSha256": "07d7d9115beb769c3c7996f3c48e62e12646adf5e68a3d06251aa34a42bd6e1e",
+      "preimageBasis": "actual 33c8c73a unchanged journal source"
+    },
+    {
+      "path": "tools/cli-fixture/run-cli-contract-fixtures.ps1",
+      "preSha256": "0ecc4c80b0d695e6a549c9e0175a8baceaec89d0c1b852ee36c21b268300cb80",
+      "postSha256": "86fb275f88b3d87351fe86aeeedf22f3cbcf21631b151d55512fbcf0d2ee15aa",
+      "preimageBasis": "#1465 verified candidate postimage"
+    },
+    {
+      "path": "tools/cli-fixture/source-pins.json",
+      "preSha256": "0225d672c0dc74bca83533738c8f8f08b07d51b940f02acda5cc20c23b6b06bd",
+      "postSha256": "ea7998043ff899ae26b0b79c5c7f411059a02c1a309c69e27f89581cb99692ef",
+      "preimageBasis": "#1465 verified candidate postimage"
+    }
+  ],
+  "patch": {
+    "sha256": "76d7d2e03ea407263f7f57cf24ad48a156ad0bb77fc989236801ab1202a7147a",
+    "bytes": 6004
+  },
+  "execution": {
+    "target": "pgextwin/catalog-clean-candidate branch cli-v1-integrated-candidate",
+    "preparation": "Muse validates #1465 applied and all four preimages exact, then git apply --check candidate.patch; separately authorized candidate placement. Do not replace other branch contents.",
+    "workflow": {
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "displayName": "CLI v1 contract fixtures (private Windows only)",
+      "input": "expected_commit=<actual full HEAD after #1465 and this candidate>",
+      "existingWorkflowUnchanged": true,
+      "dispatch": "Muse only"
+    },
+    "expectedReceipt": {
+      "member": "pgextwin-cli-fixture-receipt.json",
+      "mode": "installPlan=true",
+      "field": "journalReadOnlyPreflight",
+      "pass": {
+        "status": "pass",
+        "exitCode": 0,
+        "timedOut": false,
+        "checks": 3
+      },
+      "separateFromFullSuite": true,
+      "failedOrMissingNotPass": true
+    },
+    "rollback": "Candidate only git apply --reverse --check and reverse; no real repo setting, release, or visibility changes."
+  },
+  "verification": {
+    "hostedJs": 32,
+    "total": 32,
+    "checks": [
+      [
+        "dotnet/tests/PgExtWin.Contract.Tests/Program.cs forward",
+        true
+      ],
+      [
+        "dotnet/tests/PgExtWin.Contract.Tests/Program.cs reverse",
+        true
+      ],
+      [
+        "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs forward",
+        true
+      ],
+      [
+        "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs reverse",
+        true
+      ],
+      [
+        "tools/cli-fixture/run-cli-contract-fixtures.ps1 forward",
+        true
+      ],
+      [
+        "tools/cli-fixture/run-cli-contract-fixtures.ps1 reverse",
+        true
+      ],
+      [
+        "tools/cli-fixture/source-pins.json forward",
+        true
+      ],
+      [
+        "tools/cli-fixture/source-pins.json reverse",
+        true
+      ],
+      [
+        "preflight uses existing Setup/Verify",
+        true
+      ],
+      [
+        "no commit/recover/rename",
+        true
+      ],
+      [
+        "wrong distinct digest",
+        true
+      ],
+      [
+        "fixture cleanup finally",
+        true
+      ],
+      [
+        "Windows only",
+        true
+      ],
+      [
+        "three checks",
+        true
+      ],
+      [
+        "preflight marker restricted",
+        true
+      ],
+      [
+        "existing PROTECTED marker preserved",
+        true
+      ],
+      [
+        "same firewall existing preflight after flag",
+        true
+      ],
+      [
+        "true only condition",
+        true
+      ],
+      [
+        "not aggregate gate",
+        true
+      ],
+      [
+        "unchanged aggregate full test argv",
+        true
+      ],
+      [
+        "unchanged cleanup gate",
+        true
+      ],
+      [
+        "same 32 source set",
+        true
+      ],
+      [
+        "two pins updated",
+        true
+      ],
+      [
+        "pins exact",
+        true
+      ],
+      [
+        "marker success",
+        true
+      ],
+      [
+        "marker no marker",
+        true
+      ],
+      [
+        "marker wrong checks",
+        true
+      ],
+      [
+        "marker false positive",
+        true
+      ],
+      [
+        "marker timeout",
+        true
+      ],
+      [
+        "marker duplicate",
+        true
+      ],
+      [
+        "marker raw suffix",
+        true
+      ],
+      [
+        "marker prefix",
+        true
+      ]
+    ],
+    "nativeCompileAndExecution": "not performed here; Windows runner required"
+  },
+  "impact": {
+    "existingItem": "Windows E2E / rollback",
+    "afterActualPass": "read-only journal preflight 3 existing synthetic entries independently measured; no E2E/rollback completion credited; actual install --apply exit5, CLI completion0/1 remains.",
+    "candidateComplete": "0/1",
+    "newGates": false
+  },
+  "prohibited": {
+    "realApply": false,
+    "realFeed": false,
+    "realRegistry": false,
+    "realAsset": false,
+    "realSigning": false,
+    "release": false,
+    "publication": false,
+    "merge": false,
+    "dispatch": false,
+    "settingsChange": false
+  }
+}
