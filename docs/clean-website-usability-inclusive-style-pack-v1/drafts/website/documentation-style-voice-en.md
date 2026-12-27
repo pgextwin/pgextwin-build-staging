@@ -10,7 +10,7 @@ This guide defines the editorial tone, formatting conventions, and factual accur
 ## Formatting and Technical Notation
 
 - **Code and CLI tokens**: Wrap commands (`pgextwin list`), flags (`--json`), paths, and literal values (`central`, `x64`, `15`–`19`) in inline code formatting.
-- **Placeholders**: Use uppercase angle-bracket tokens inside command examples (for example, `<NAME>`, `<MAJOR>`, `<DIR>`) and `{{UPPER_SNAKE_CASE}}` only for tracked pre-publication template variables.
+- **Placeholders**: Use uppercase angle-bracket tokens inside command examples (for example, `<NAME>`, `<MAJOR>`, `<DIR>`) and double-brace uppercase tokens (for example, `{{...}}`) only for tracked pre-publication template variables.
 - **Headings and lists**: Use sentence-style or consistent title-style headings without skipping levels (`#` → `##` → `###`), numbered lists for sequential steps, and bullet lists for unordered criteria.
 
 ## Factual Verification Rules Before Publication
