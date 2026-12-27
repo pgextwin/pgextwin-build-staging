@@ -1,0 +1,206 @@
+{
+  "schema": "pgextwin.post_public_external_verify_rollback_decision_sheet_en_ja_direct_input.v1",
+  "generatedAtJst": "2026-12-28T02:25:00+09:00",
+  "numerator": {
+    "name": "公開直後外部検証の切り戻し判断シート文案（EN/JA）直接入力",
+    "before": "0/1",
+    "after": "1/1",
+    "liveExternalVerifyActual": "0/1",
+    "phaseBCutoverActual": "0/2",
+    "upstreamApprovedActual": "0/79",
+    "upstreamSentActual": "0/79"
+  },
+  "referencePrs": {
+    "externalVerifyChecklist1507": {
+      "pr": 1507,
+      "head": "c2173a5a8afa86bb3e1541a75b53529c6a220d33"
+    },
+    "cutoverOwnerDecisionSheet1517": {
+      "pr": 1517,
+      "head": "387fbee435cb8cb1e301d70fee7b0e396e7edf40"
+    },
+    "upstreamSendDayChecklist1518": {
+      "pr": 1518,
+      "head": "e227148fdcc624902427946554cb64f6bf1ffa60"
+    },
+    "phaseBRunbook1499": {
+      "pr": 1499,
+      "head": "a03a6acbc6fac339a6edaae61141263446987c53"
+    },
+    "integrated68Patch1493": {
+      "pr": 1493,
+      "head": "5b112a0fe68fd54e3f02feb3266956dd1423e952"
+    }
+  },
+  "nonOverlapRationale": "#1507 (c2173a5a) is the post-public external verification procedure checklist, #1517 (387fbee4) is the cutover-day Go/No-Go owner decision sheet (OD-1..OD-7), and #1518 (e227148f) is the upstream send-day checklist. None provides the post-public external verification severity/rollback decision matrix (RB-1..RB-4), rollback execution steps (RS-1..RS-5), and EN/JA incident/rollback communication copy (RC-1..RC-3).",
+  "counts": {
+    "criteriaCount": 4,
+    "stepCount": 5,
+    "commTemplateCount": 3,
+    "nullTokenCount": 10,
+    "duplicateItems": 0,
+    "missingItems": 0
+  },
+  "criteria": [
+    {
+      "id": "RB-1",
+      "severity": "SEV-1",
+      "titleEn": "Critical Immediate Rollback",
+      "titleJa": "重大異常（即時切り戻し）"
+    },
+    {
+      "id": "RB-2",
+      "severity": "SEV-2",
+      "titleEn": "High-Severity Freeze & Rollback/Hotfix Decision",
+      "titleJa": "高影響異常（全面凍結・切り戻し／修正判断）"
+    },
+    {
+      "id": "RB-3",
+      "severity": "SEV-3",
+      "titleEn": "Medium-Severity Bounded Hold (No Promotion)",
+      "titleJa": "中影響異常（告知・SEO保留での限定修正）"
+    },
+    {
+      "id": "RB-4",
+      "severity": "NONE",
+      "titleEn": "Clean Verification Pass (No Rollback)",
+      "titleJa": "異常なし（切り戻し不要・後続許可）"
+    }
+  ],
+  "steps": [
+    {
+      "id": "RS-1",
+      "titleEn": "Freeze All Downstream Promotion & Outreach",
+      "titleJa": "後続工程（SEO・告知・上流送信）の全面凍結"
+    },
+    {
+      "id": "RS-2",
+      "titleEn": "Capture Sanitized External Verification Failure Evidence",
+      "titleJa": "外部検証異常の証跡保全（機密値除外）"
+    },
+    {
+      "id": "RS-3",
+      "titleEn": "Execute Authorized Rollback (BR-1..5 / CR-1..6 / git apply -R)",
+      "titleJa": "承認済み切り戻し実行（BR-1..5 / CR-1..6 / git apply -R）"
+    },
+    {
+      "id": "RS-4",
+      "titleEn": "Anonymous Readback & Archive-27 Integrity Confirmation",
+      "titleJa": "匿名 readback・アーカイブ27件無傷確認"
+    },
+    {
+      "id": "RS-5",
+      "titleEn": "Record Decision & Operator/Owner Sign-Off",
+      "titleJa": "判断結果記録・オーナー最終サインオフ"
+    }
+  ],
+  "commTemplates": [
+    {
+      "id": "RC-1",
+      "titleEn": "Public Temporary Hold / Maintenance Notice",
+      "titleJa": "利用者向け 一時保留・メンテナンス案内"
+    },
+    {
+      "id": "RC-2",
+      "titleEn": "Public Rollback Completed & Next-Window Notice",
+      "titleJa": "利用者向け 切り戻し完了・再公開予定案内"
+    },
+    {
+      "id": "RC-3",
+      "titleEn": "Internal Owner Escalation Brief",
+      "titleJa": "内部 オーナー緊急エスカレーション報告"
+    }
+  ],
+  "nullTokens10": [
+    {
+      "token": "{{CUTOVER_RELEASE_DATE}}",
+      "value": null,
+      "scope": "date",
+      "resolveEn": "Confirmed official clean cutover date (YYYY-MM-DD).",
+      "resolveJa": "確定した正式切替日（YYYY-MM-DD）。"
+    },
+    {
+      "token": "{{PUBLIC_CATALOG_SITE_URL}}",
+      "value": null,
+      "scope": "public_url",
+      "resolveEn": "Live public catalog website URL under verification.",
+      "resolveJa": "検証対象の公開カタログWebサイト実URL。"
+    },
+    {
+      "token": "{{PUBLIC_BUILD_REPO_URL}}",
+      "value": null,
+      "scope": "public_url",
+      "resolveEn": "Live public build repository URL under verification.",
+      "resolveJa": "検証対象の公開 build リポジトリ実URL。"
+    },
+    {
+      "token": "{{PUBLIC_CATALOG_REPO_URL}}",
+      "value": null,
+      "scope": "public_url",
+      "resolveEn": "Live public catalog repository URL under verification.",
+      "resolveJa": "検証対象の公開 catalog リポジトリ実URL。"
+    },
+    {
+      "token": "{{GA_ID}}",
+      "value": null,
+      "scope": "analytics",
+      "resolveEn": "GA4 measurement ID issued in W5 SEO phase (kept null until SEO).",
+      "resolveJa": "W5 SEO 工程で発行する GA4 測定ID（SEOまで null 維持）。"
+    },
+    {
+      "token": "{{FAILING_CHECK_ID_OR_NONE}}",
+      "value": null,
+      "scope": "finding",
+      "resolveEn": "Failing check ID from #1507 external verification, or explicit NONE.",
+      "resolveJa": "#1507 外部検証で不合格となった項目ID（正常時は NONE）。"
+    },
+    {
+      "token": "{{SELECTED_SEVERITY_LEVEL}}",
+      "value": null,
+      "scope": "severity",
+      "resolveEn": "Owner-assigned severity ruling (SEV-1 / SEV-2 / SEV-3 / NONE).",
+      "resolveJa": "オーナー判定の重大度区分（SEV-1 / SEV-2 / SEV-3 / NONE）。"
+    },
+    {
+      "token": "{{ROLLBACK_DECISION_OWNER_HANDLE}}",
+      "value": null,
+      "scope": "authority",
+      "resolveEn": "Project owner handle authorized to trigger rollback and notices.",
+      "resolveJa": "切り戻し発動・案内公開の承認権限を持つオーナーハンドル。"
+    },
+    {
+      "token": "{{EXTERNAL_VERIFY_OPERATOR_HANDLE}}",
+      "value": null,
+      "scope": "authority",
+      "resolveEn": "Operator handle executing #1507 external verification.",
+      "resolveJa": "#1507 外部検証を実行した担当者ハンドル。"
+    },
+    {
+      "token": "{{ROLLBACK_SIGN_OFF}}",
+      "value": null,
+      "scope": "sign_off",
+      "resolveEn": "Final owner sign-off and UTC timestamp after RS-1..RS-5.",
+      "resolveJa": "RS-1〜RS-5 完了後のオーナー最終サインオフと UTC 時刻。"
+    }
+  ],
+  "sheetFiles": {
+    "en": "sheets/POST-PUBLIC-EXTERNAL-VERIFY-ROLLBACK-DECISION-SHEET-EN.md",
+    "ja": "sheets/POST-PUBLIC-EXTERNAL-VERIFY-ROLLBACK-DECISION-SHEET-JA.md"
+  },
+  "governance": {
+    "stagingDraftPrOnly": true,
+    "newGateOrDenominatorAdded": false,
+    "liveExternalVerifyExecuted": false,
+    "phaseBExecuted": false,
+    "published": false,
+    "signed": false,
+    "merged": false,
+    "dispatched": false,
+    "repoMutated": false,
+    "upstreamSent": false,
+    "externalRegistered": false,
+    "featuresEnabled": false,
+    "announced": false,
+    "seoExecuted": false
+  }
+}
