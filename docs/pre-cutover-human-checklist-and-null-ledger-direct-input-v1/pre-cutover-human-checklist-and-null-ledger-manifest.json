@@ -1,0 +1,491 @@
+{
+  "schema": "pgextwin.pre_cutover_human_checklist_and_null_ledger_direct_input.v1",
+  "generatedAtJst": "2026-12-28 00:42:06 JST",
+  "ownerDecisionTimestampJst": "2026-12-27T20:58:00+09:00",
+  "remainingOrderTimestampJst": "2026-12-27T21:09:00+09:00",
+  "rolloutPolicy": "single_shot_cutover_only_no_staged_release",
+  "numerator": {
+    "preCutoverHumanChecklistAndNullLedgerDirectInput": {
+      "before": 0,
+      "after": 1,
+      "denominator": 1
+    },
+    "preCutoverInspectionActual": {
+      "actual": 0,
+      "denominator": 1,
+      "inflated": false
+    },
+    "cleanProductionAppliedDocs": {
+      "actual": 0,
+      "denominator": 68
+    },
+    "phaseBCutoverActual": {
+      "actual": 0,
+      "denominator": 2
+    }
+  },
+  "existingMechanicalReferencesNotDuplicated": [
+    {
+      "pr": 1444,
+      "head": "cc5b9ee5e902abd2d5ea639050fbd6d2d9dd137c",
+      "role": "5内訳 機械直接入力ベース（input.json / inspect_pre_cutover.py）"
+    },
+    {
+      "pr": 1459,
+      "head": "e5242cb415d1a9484b74732433627c390a88b880",
+      "role": "read-only 実行パス・単体試験補完"
+    },
+    {
+      "pr": 1464,
+      "head": "e4fb5a922aab0f72dda6770982620203f0782e33",
+      "role": "read-only 実測レシート（4リポID/HEAD・ライセンスピン・#1423整合）"
+    },
+    {
+      "pr": 1469,
+      "head": "40aee93470693d80e38440fee48605ab6c909d26",
+      "role": "clean Build 532-blob（対象テキスト453/453）有界read-only観測レシート"
+    },
+    {
+      "pr": 1472,
+      "head": "7fecf39970b25c9621a38fcf6dcca6b342848a3f",
+      "role": "org外観・公開設定・Pages/Actions/branch protection 実測レシート"
+    },
+    {
+      "pr": 1477,
+      "head": "731fcc9517a239d45ddef3751fbba81715f0166d",
+      "role": "ライセンス・履歴・切り戻し資料 現行照合レシート"
+    }
+  ],
+  "companionReferences": {
+    "g1FinalPresentationLatestPR": {
+      "pr": 1476,
+      "head": "0f255355c3f371b53a01fe4d4e12affaf4ae4447"
+    },
+    "publicDocs68IntegratedPR": {
+      "pr": 1493,
+      "head": "5b112a0fe68fd54e3f02feb3266956dd1423e952"
+    },
+    "postPublicExternalVerificationPR": {
+      "pr": 1494,
+      "head": "e3cd4d131fd6e31e38c39da1bf6298f5c9ba4ce6"
+    }
+  },
+  "placeholder12DecisionsReflected": {
+    "datesPolicy": "公開日・施行日・レビュー日 = 正式切替日（実値は切替実行時に確定のためnull維持）",
+    "deprecationNoticePolicy": "廃止告知90日（セキュリティ緊急時例外あり）",
+    "securityInitialResponsePolicy": "セキュリティ初回応答 = 7日以内ベストエフォート",
+    "contactAndSecurityChannelPolicy": "個人メール非公開（mailto: 0件）、GitHub Private Vulnerability Reporting / Discussions へ集約",
+    "ga4Policy": "GA4有効化（測定ID {{GA_ID}} はW5 SEO工程で発行・投入のためnull維持）",
+    "githubFeaturesPolicy": "Discussions / Private Vulnerability Reporting 有効化（W3 Phase B工程で実施、実URLはnull維持）"
+  },
+  "coverageSummary": {
+    "pointCount": 5,
+    "pointIds": [
+      "LICENSE_NOTICE",
+      "SECRETS_HISTORY_INTERNAL_MEMO",
+      "ORG_APPEARANCE_AND_SETTING_INHERITANCE",
+      "PAGES_ACTIONS_BRANCH_PROTECTION",
+      "ROLLBACK_PROCEDURE"
+    ],
+    "duplicatePointCount": 0,
+    "missingPointCount": 0,
+    "documentNullTokenCount": 18,
+    "adminPreflightNullObservationCount": 5,
+    "mailtoOccurrences": 0
+  },
+  "points": [
+    {
+      "order": 1,
+      "id": "LICENSE_NOTICE",
+      "name": "ライセンス・NOTICE",
+      "existingObservedEvidence": {
+        "sourcePRs": [
+          1444,
+          1459,
+          1464,
+          1477
+        ],
+        "summary": "Build root LICENSE 1/1・Catalog license/NOTICE 9/9（計10/10ピン）を現行HEAD（build 7c040213 / catalog b78fbc61）で一致確認済み。#1423 の正式生産 296/296・NOTICE 正式閉包 83/83 との整合維持（再開放なし）。"
+      },
+      "preCutoverHumanChecks": [
+        "W2 公開ドキュメント68文書一括適用（#1493）および CLI 1.0 正式ビルド投入後に、新規追加・更新された全ファイルにライセンス矛盾や第三者NOTICE欠落がないことを最終確認する。",
+        "公開配布物（296/296）と NOTICE 正式閉包（83/83）の基準コミットから逸脱がないことを確認する。"
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "Build 1/1・Catalog 9/9 ライセンスピンおよび NOTICE 正式閉包 83/83 が切替直前HEADでも維持されている。",
+          "新規追加ドキュメント・CLI 1.0 配布物に未記載の第三者ライセンス混入がない。"
+        ],
+        "fail": [
+          "ライセンスファイルまたは THIRD_PARTY_NOTICES の欠落・破損・意図しない改変がある。",
+          "未閉包の拡張機能や出所不明の第三者バイナリが候補ブランチへ混入している。"
+        ],
+        "holdOrNeedsDecision": [
+          "ライセンス表記の軽微な書式差異（法的効力不変）が見つかった場合はオーナー判断で修正可否を決める。"
+        ]
+      },
+      "evidenceSpec": "既存レシート（#1464/#1477）と切替直前HEADのライセンスピン再照合ログ（SHA-256一致記録）を保存。",
+      "abortAndRollbackConditions": "FAIL 1件以上で Phase B 切替を中止。原因ファイルを除外・修正し再閉包確認がPASSするまで切替禁止。"
+    },
+    {
+      "order": 2,
+      "id": "SECRETS_HISTORY_INTERNAL_MEMO",
+      "name": "秘密情報・旧履歴・内部メモ混入",
+      "existingObservedEvidence": {
+        "sourcePRs": [
+          1444,
+          1459,
+          1469,
+          1477
+        ],
+        "summary": "clean Build 532-blob（対象テキスト 453/453 検証済、マーカー 0/0/0、未検査バイナリ等79件は有界観測記録済）、clean Catalog 58-blob 検証済（内部表現候補1件は要目視確認として記録、漏えい確定ではない）。#1493 の全84配置で mailto: 0件確認済み。"
+      },
+      "preCutoverHumanChecks": [
+        "#1477 で記録された clean Catalog の内部表現候補1件および clean Build の未検査79ファイル（バイナリ・アーカイブ等）に機密や私的メモが含まれないことを人間が目視・名称確認する。",
+        "最終候補コミット履歴（git log）に旧開発履歴・トークン・個人メールアドレス・staging専用URLが残っていないことを確認する。",
+        "全68文書から未置換 {{...}} トークンが解消済み（またはGA4等 Phase B後工程の計画済み例外を除き0件）であることを確認する。"
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "秘密鍵・PAT・Webhook URL・個人メール（mailto:）・私的マスタメモの混入が0件。",
+          "clean 候補リポのコミット履歴に旧開発・stagingの不要履歴や機密コミットが含まれない。"
+        ],
+        "fail": [
+          "認証情報・個人メール・私的メモ・未公開内部URLが1件でも検出される。",
+          "旧履歴の混入により clean リポのクリーン性が損なわれている。"
+        ],
+        "holdOrNeedsDecision": [
+          "内部用語に似た一般的な技術表現（偽陽性候補）が検出された場合は、オーナーが目視確認し問題なしと明示承認した場合のみ継続可。"
+        ]
+      },
+      "evidenceSpec": "#1469/#1477 レシート、最終HEADに対する秘密情報・mailto:・旧URLスキャン結果、および目視確認サインオフ記録。",
+      "abortAndRollbackConditions": "機密・個人情報・旧履歴混入が1件でも確定した場合は即座に切替中止。履歴再生成・該当シークレット即時失効を完了するまで再開禁止。"
+    },
+    {
+      "order": 3,
+      "id": "ORG_APPEARANCE_AND_SETTING_INHERITANCE",
+      "name": "org外観・設定引継ぎ",
+      "existingObservedEvidence": {
+        "sourcePRs": [
+          1444,
+          1464,
+          1472
+        ],
+        "summary": "org公開外観フラグ・.githubプロファイルblob・4リポID/HEADは #1472 で実測確認済み。一方、管理者権限が必要な5項目（Secrets/Variables/Webhooks・Environments/Org Apps/Rule bypass actors）は未認証のため null 維持（#1472 restrictedOrUnknown）。"
+      },
+      "preCutoverHumanChecks": [
+        "オーナー権限で #1459 の read-only 管理者点検（--gh-readonly、値ではなく名前・件数のみ確認）を実行し、Secrets / Variables / Webhooks / Environments / Org Apps の引継ぎ要否を確定する。",
+        "org プロフィール・説明文・固定リポジトリ表示が公開後の名称（pgextwin/build, pgextwin/catalog）と矛盾しないことを確認する。",
+        "アーカイブ27件が改名・削除・公開設定変更の対象外として保護されていることを再確認する（#1476）。"
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "管理者権限が必要な5項目の引継ぎ要否（移設・不要・新規作成）がすべて決定・記録されている。",
+          "org外観と固定表示に旧 staging / clean-candidate 表記が残らず、アーカイブ27件が非接触で保護されている。"
+        ],
+        "fail": [
+          "必須の署名鍵・デプロイ設定の引継ぎ漏れがある、または不要な旧Webhook/Appが公開リポへ誤引継ぎされる。",
+          "アーカイブ27件に対する意図しない変更が計画・実行されている。"
+        ],
+        "holdOrNeedsDecision": [
+          "未認証環境のため管理者5項目が未確認（null）のままの場合は HOLD とし、オーナー権限での確認完了まで切替に進まない。"
+        ]
+      },
+      "evidenceSpec": "#1472 レシート＋オーナー権限での名前・件数のみ確認ログ（秘密値は一切保存しない）。",
+      "abortAndRollbackConditions": "引継ぎ漏れまたは誤設定リスクがある場合は切替中止。切替後に判明した場合は該当Webhook/Appを即時無効化し、必要に応じ BR-1..BR-5 / CR-1..CR-6 へ移行。"
+    },
+    {
+      "order": 4,
+      "id": "PAGES_ACTIONS_BRANCH_PROTECTION",
+      "name": "Pages・Actions・branch protection",
+      "existingObservedEvidence": {
+        "sourcePRs": [
+          1444,
+          1459,
+          1472
+        ],
+        "summary": "#1472 で公開フラグ（hasPages: false/true/false/false、main protected: true/true/false/false、required check contexts: 1/1/0/0、workflows: 44/22/2/1）を実測済み。管理者詳細（Pages設定・repo/org Actions権限・branch protection全ルール）は401/404のため未確定（null維持）。"
+      },
+      "preCutoverHumanChecks": [
+        "切替直前に、clean Build / clean Catalog へ適用すべき branch protection（main保護・required checks・bypass actors）と Actions 権限（最小権限・workflow permissions）をオーナー権限で確認する。",
+        "clean Catalog 切替後の GitHub Pages 配信ソース設定（https://pgextwin.github.io/catalog/）と、Phase B で有効化する Discussions / Private Vulnerability Reporting の手順を確認する。"
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "切替後の pgextwin/build・pgextwin/catalog の main ブランチ保護・Actions権限・Pages配信設定が設計通り適用可能な状態で確認済み。",
+          "旧 build-dev / catalog-dev 側の Pages 公開が停止（非公開化）される手順が確認済み。"
+        ],
+        "fail": [
+          "公開リポの main が無保護のまま残る、または過剰な Actions 書き込み権限が設定される。",
+          "GitHub Pages の配信先衝突により旧サイトや404が配信される状態が解消できない。"
+        ],
+        "holdOrNeedsDecision": [
+          "Pages / Actions / branch protection の管理者詳細が401/404のまま未確認の場合は HOLD とし、オーナー確認完了まで切替禁止。"
+        ]
+      },
+      "evidenceSpec": "#1472 レシート＋オーナー権限での設定画面/API read-only確認記録（トークン・機密値除外）。",
+      "abortAndRollbackConditions": "保護設定欠落やPages配信異常が確認された場合は切替を中止（または即座に非公開化・BR-1..BR-5 / CR-1..CR-6 で切り戻し）。"
+    },
+    {
+      "order": 5,
+      "id": "ROLLBACK_PROCEDURE",
+      "name": "切り戻し手順",
+      "existingObservedEvidence": {
+        "sourcePRs": [
+          1444,
+          1476,
+          1477,
+          1493
+        ],
+        "summary": "#1309 切り戻し手順および #1476 Phase B 切り戻しステップ（build系統 BR-1..BR-5 / catalog系統 CR-1..CR-6）を現行HEAD（#1477）と照合済み。68文書統合パッチ（#1493）も git apply -R による完全復元を両リポで検証済み。"
+      },
+      "preCutoverHumanChecks": [
+        "切替実行前に、旧4リポID・現行HEAD（build 7c040213 / catalog b78fbc61）・バックアップ参照が直ちに参照できる手元状態であることを確認する。",
+        "どの異常で即座に BR-1..BR-5 / CR-1..CR-6（または公開直後外部検証 #1494 の中止条件）を発動するかの判断者（オーナー）と連絡経路を確認する。"
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "build系統（BR-1..BR-5）・catalog系統（CR-1..CR-6）およびドキュメントパッチ逆適用（git apply -R）の手順・対象ID・判断者がすべて明確で、即実行できる状態である。",
+          "アーカイブ27件を誤って削除・変更しないガードが手順に明記されている。"
+        ],
+        "fail": [
+          "切り戻し先のリポID・HEAD・手順が不明確、またはオーナー承認経路が確保できていない。"
+        ],
+        "holdOrNeedsDecision": [
+          "切替直前にリポHEADが更新された場合は、最新HEADを記録し直すまで HOLD とする。"
+        ]
+      },
+      "evidenceSpec": "切替直前4リポID・HEADスナップショットおよび切り戻し判断者・発動条件の確認チェック記録。",
+      "abortAndRollbackConditions": "切り戻し手順または対象スナップショットに不備がある場合は Phase B 切替を開始しない。"
+    }
+  ],
+  "nullTokensLedger": {
+    "documentNullTokens18": {
+      "count": 18,
+      "allValuesStrictlyNull": true,
+      "sourceAuthority": "PR #1493 (68文書・84配置統合束) と完全一致",
+      "tokens": {
+        "{{CLI_EXE_URL}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "cli_1_0_release",
+          "affectedDocCount": 6,
+          "affectedSlotCount": 6,
+          "resolutionCondition": "CLI 1.0 正式ビルド完了・公開バイナリ pgextwin.exe の匿名 HTTP 200 実URL確定後に投入（現在null維持）",
+          "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+        },
+        "{{CLI_RELEASE_DOWNLOAD_URL}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "cli_1_0_release",
+          "affectedDocCount": 6,
+          "affectedSlotCount": 6,
+          "resolutionCondition": "CLI 1.0 正式 GitHub Release ダウンロードURL確定後に投入（現在null維持）",
+          "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+        },
+        "{{CLI_RELEASE_TAG}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "cli_1_0_release",
+          "affectedDocCount": 12,
+          "affectedSlotCount": 14,
+          "resolutionCondition": "CLI 1.0 正式 GitHub Release タグ（cli-vX.Y.Z）確定後に投入（現在null維持）",
+          "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+        },
+        "{{CLI_RELEASE_VERSION}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "cli_1_0_release",
+          "affectedDocCount": 24,
+          "affectedSlotCount": 24,
+          "resolutionCondition": "CLI 1.0 正式セマンティックバージョン（X.Y.Z）確定後に投入（現在null維持）",
+          "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+        },
+        "{{CLI_SHA256}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "cli_1_0_release",
+          "affectedDocCount": 6,
+          "affectedSlotCount": 6,
+          "resolutionCondition": "CLI 1.0 正式配布バイナリ pgextwin.exe の実測 SHA-256（64桁小文字hex）確定後に投入（現在null維持）",
+          "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+        },
+        "{{CLI_VERSION}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "cli_1_0_release",
+          "affectedDocCount": 4,
+          "affectedSlotCount": 8,
+          "resolutionCondition": "CLI 1.0 正式バージョン表記（X.Y.Z）確定後に投入（現在null維持）",
+          "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+        },
+        "{{DISCUSSIONS_URL}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "github_features",
+          "affectedDocCount": 4,
+          "affectedSlotCount": 4,
+          "resolutionCondition": "正式切替（Phase B）時に GitHub Discussions を有効化し、実URLの匿名 HTTP 200 を確認して投入（現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B GitHub機能有効化時（owner / release）"
+        },
+        "{{EFFECTIVE_DATE}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "dates_and_policy",
+          "affectedDocCount": 4,
+          "affectedSlotCount": 4,
+          "resolutionCondition": "一括正式切替実行時に確定する正式切替日へ統一（YYYY-MM-DD、実行時値として現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B 正式一括切替実行時（owner / release）"
+        },
+        "{{EXIT_CODE_SPEC_URL}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "phase_b_endpoints",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "clean切替 Phase B（#1417）完了後に正式公開終了コード仕様 URL の匿名 HTTP 200 を実測確認して投入（現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B 正式公開URL HTTP 200確定時（owner / release）"
+        },
+        "{{GA_ID}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "contact_emails_and_ga",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "GA4有効化方針に基づきSEO工程で発行される測定ID（G-XXXXXXXXXX）を確定して投入（現在null維持）",
+          "resolutionStage": "残工程#8: W5 SEO外部6施策（GA4測定ID発行・投入）"
+        },
+        "{{JSON_SCHEMA_URL}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "phase_b_endpoints",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "clean切替 Phase B（#1417）完了後に正式公開 JSON スキーマ URL の匿名 HTTP 200 を実測確認して投入（現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B 正式公開URL HTTP 200確定時（owner / release）"
+        },
+        "{{PUBLISHED_COMBINATION_COUNT}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "signed_feed_v1",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "署名カタログフィード v1 正式生成後の実公開組合せ件数を実測確定して投入（現在null維持）",
+          "resolutionStage": "残工程#1: 署名カタログフィード v1 確定（dot / release）"
+        },
+        "{{RELEASE_DATE}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "dates_and_policy",
+          "affectedDocCount": 4,
+          "affectedSlotCount": 6,
+          "resolutionCondition": "一括正式切替実行時に確定する正式切替日（YYYY-MM-DD、実行時値として現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B 正式一括切替実行時（owner / release）"
+        },
+        "{{RELEASE_TAG}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "cli_1_0_release",
+          "affectedDocCount": 4,
+          "affectedSlotCount": 6,
+          "resolutionCondition": "初回公開リリース正式タグ（cli-vX.Y.Z）確定後に投入（現在null維持）",
+          "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+        },
+        "{{REVIEW_DATE}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "dates_and_policy",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "一括正式切替実行時に確定する正式切替日へ統一（YYYY-MM-DD、実行時値として現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B 正式一括切替実行時（owner / release）"
+        },
+        "{{SECURITY_ADVISORY_URL}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "github_features",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "正式切替（Phase B）時に GitHub Private Vulnerability Reporting を有効化し、実URLを確認して投入（現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B GitHub機能有効化時（owner / release）"
+        },
+        "{{SIGNED_CATALOG_SHA256}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "signed_feed_v1",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "署名カタログフィード v1 正式生成物の実測 SHA-256 を確定して投入（現在null維持）",
+          "resolutionStage": "残工程#1: 署名カタログフィード v1 確定（dot / release）"
+        },
+        "{{SIGNED_FEED_ENDPOINT_URL}}": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "conditionGroup": "phase_b_endpoints",
+          "affectedDocCount": 2,
+          "affectedSlotCount": 2,
+          "resolutionCondition": "clean切替 Phase B（#1417）完了後に正式公開署名フィードURLの匿名 HTTP 200 を実測確認して投入（現在null維持）",
+          "resolutionStage": "残工程#6: W3 Phase B 正式公開URL HTTP 200確定時（owner / release）"
+        }
+      }
+    },
+    "adminPreflightNullObservations5": {
+      "count": 5,
+      "allValuesStrictlyNull": true,
+      "sourceAuthority": "PR #1472 restrictedOrUnknown（管理者未認証のため read-only 未取得）",
+      "items": {
+        "liveSecretPresenceOrNames": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "affectedDocCount": 0,
+          "resolutionCondition": "オーナー権限で名前・件数のみ read-only 確認（値は保存しない）",
+          "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+        },
+        "liveVariablePresenceOrNames": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "affectedDocCount": 0,
+          "resolutionCondition": "オーナー権限で名前・件数のみ read-only 確認（値は保存しない）",
+          "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+        },
+        "liveWebhookOrEnvironmentSettingReadback": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "affectedDocCount": 0,
+          "resolutionCondition": "オーナー権限で設定有無・引継ぎ要否を read-only 確認",
+          "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+        },
+        "liveOrgAppAssignmentMembership": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "affectedDocCount": 0,
+          "resolutionCondition": "オーナー権限でGitHub App割当範囲を read-only 確認",
+          "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+        },
+        "currentRuleBypassActors": {
+          "value": null,
+          "status": "UNINJECTED_NULL",
+          "affectedDocCount": 0,
+          "resolutionCondition": "オーナー権限でbranch protection / ruleset のバイパス権限者を read-only 確認",
+          "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+        }
+      }
+    }
+  },
+  "governance": {
+    "actualPreCutoverInspectionExecuted": false,
+    "mechanicalChecksReimplemented": false,
+    "liveApplyExecuted": false,
+    "liveCutoverExecuted": false,
+    "mergeExecuted": false,
+    "formalInclusionExecuted": false,
+    "publicationExecuted": false,
+    "signingExecuted": false,
+    "workflowDispatchExecuted": false,
+    "repoAdminOperationExecuted": false,
+    "upstreamSubmissionExecuted": false,
+    "externalRegistrationExecuted": false,
+    "githubFeatureToggleExecuted": false,
+    "earlySeoOrOutreachExecuted": false
+  }
+}
