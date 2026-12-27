@@ -1,0 +1,104 @@
+{
+  "schema": "pgextwin.cli-native-execute-synthetic-prefix-candidate/v1",
+  "target": {
+    "repository": "pgextwin/catalog-clean-candidate",
+    "pr": 1,
+    "ref": "cli-v1-integrated-candidate",
+    "preimage": "9db2ef36a3ca35699f13e84aa1dd63a2971bac55"
+  },
+  "directUpdate": {
+    "attempted": "test project first, exact target blob",
+    "result": "403 Resource not accessible by integration",
+    "candidateBranchUnchanged": true,
+    "alternative": "staging patch for Muse, no alternate write path tried"
+  },
+  "patch": {
+    "path": "candidate.patch",
+    "sha256": "27f1c189292c9bcc41fa4d738c4a146fd207908aa12ade347ee6c47234479b0f",
+    "bytes": 13944,
+    "targets": [
+      {
+        "path": "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs",
+        "preBlob": "60e78b25083334c945c5145699bc14a6a59c98aa",
+        "preSha256": "ddfaf015c5b091fc4640b0f3ee350017b9470e63bcef8106550c2352c7fad250",
+        "postSha256": "8285427dbf6e2cd9abf645235dad86f0b9778362519c31c88a15dfa36bb10694"
+      },
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs",
+        "preBlob": "e153dcfe7259d3554bc274d63a5a6899cb9bc1c3",
+        "preSha256": "0b7c7e92bb14a89c4dc059742d89528c06f0097245c197b0938ec2e6758ba2ae",
+        "postSha256": "4f44d7a6549e5a68f21563ebec7f1d328e9472e5e23bb9bc7f61950dc73fcc5e"
+      },
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj",
+        "preBlob": "f54cec6cc83150c9a4f4a6bf1dbf43a3275a1525",
+        "preSha256": "a56a3de2604cf4a4931e19454bcf9a951a31ca977d238da8981450e239342b9a",
+        "postSha256": "21ef780ac515bde575fdeefd5360ff7f97852a5582f59b93a00688b4be5af758"
+      },
+      {
+        "path": "tools/cli-fixture/source-pins.json",
+        "preBlob": "22dd9970ae3ec26cd85e96cfe65416a6df59220f",
+        "preSha256": "8d852ab1dabcd05b5406cff1285b79aef46dcfb3e46ecdc44bfd4fc1b2faec24",
+        "postSha256": "c9ae8ec04afc9ea898433fe326bec1d35b57622eae0e3152e4a0eb6b4435d960"
+      }
+    ]
+  },
+  "implementation": {
+    "normal": "Existing WindowsProtectedApplyCandidate.Execute; exact synthetic original ZIP passes existing VerifiedWindowsApplyInput.Prepare and real PE/version/NTFS target recognition",
+    "replace": "Existing Execute false rejects changing owned data; true applies only owned files; verify exact bytes and OWNERS.json grant, asset digest, sequence",
+    "interruption": "Internal test-only synthetic temp prefix guard + callback after first held payload readback, existing catch/rollback remains untouched. Normal production Execute supplies no callback.",
+    "evidenceBoundary": "No true signed CLI invocation; internally generated test grant only via existing test contract. Actual backend on owned Windows scratch prefix only. Interruption is injected in-process exception, not abrupt power loss/restart. No real PG or genuine authorization.",
+    "newFixtureChecks": 10
+  },
+  "previousRun": {
+    "runId": 52164295745,
+    "artifactId": 17997113179,
+    "head": "9db2ef36a3ca35699f13e84aa1dd63a2971bac55",
+    "artifactBytes": 1295,
+    "sha256": "3e835053403279aa88fd38ee5e881b46fc63a46fd0dc95e10e3698e0d7e7d550",
+    "source": "independent actual receipt SHA/CRC/member and fields",
+    "falseChecks": 164,
+    "trueChecks": 256,
+    "sourcePins": "32/32",
+    "cleanup": true
+  },
+  "localVerification": {
+    "isolatedPatch": "6/6",
+    "actualSourceStatic": "20/20",
+    "portableSyntheticArchive": "3/3",
+    "windowsNative": "not run; no Windows/.NET SDK in Cloud",
+    "boundary": "portable and static only, not native pass"
+  },
+  "dispatch": {
+    "repository": "pgextwin/catalog-clean-candidate",
+    "workflow": "cli-contract-fixtures.yml",
+    "ref": "cli-v1-integrated-candidate",
+    "expected_commit": null,
+    "reason": "Muse applies exact staging patch and supplies new full HEAD. Connector cannot dispatch.",
+    "expected": {
+      "falseChecks": 164,
+      "trueChecks": 266,
+      "sourcePins": "32/32",
+      "feedBoundedRead": 4,
+      "journalReadOnlyPreflight": 3,
+      "cleanup": true,
+      "diagnostics": [],
+      "realPgApply": false,
+      "realSignature": false,
+      "formalBindingCount": 0
+    },
+    "runId": null
+  },
+  "actual": {
+    "nativeApplyMeasured": "0/1",
+    "cliCandidateComplete": "0/1",
+    "realPG": false,
+    "actualDispatch": false,
+    "productionSourceAuthorizationChanged": false,
+    "realSignature": false,
+    "realRelease": false,
+    "publish": false,
+    "merge": false,
+    "newFormalGate": false
+  }
+}
