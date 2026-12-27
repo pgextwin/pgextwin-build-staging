@@ -1,0 +1,150 @@
+{
+  "schema": "pgextwin.cli-fixture-scratch-cleanup/v1",
+  "observed": {
+    "repository": "pgextwin/catalog-clean-candidate",
+    "run": 52124121485,
+    "attempt": 1,
+    "commit": "290884ed73d79c9267453b2ee63b69f35b1ba844",
+    "job": 161175576620,
+    "artifact": {
+      "id": 17981199102,
+      "bytes": 1226,
+      "sha256": "6aba5f104b6c2369ec2e43f9e7c712c958f0cec1228b07d3bcc04e9cb26e19f0"
+    },
+    "jobConclusion": "failure",
+    "failedStep": 5,
+    "artifactUploadStep": 6,
+    "artifactUploadConclusion": "success",
+    "museReported": {
+      "sourceCheckMatched": 32,
+      "sourceCheckExpected": 32,
+      "installPlanFalse": {
+        "status": "pass",
+        "checks": 152
+      },
+      "installPlanTrue": {
+        "status": "pass",
+        "checks": 240
+      },
+      "scratchCleanup": false
+    },
+    "connectorObservation": "Exact job and artifact metadata, public-safe portions of failure log, private target source read; no direct receipt bytes downloaded or independent Windows execution.",
+    "rawCleanupErrorReported": false
+  },
+  "localization": {
+    "root": "Outer PowerShell fixture runner scratch cleanup; no #1473 protected native rename failure in the supplied final test result.",
+    "observedSource": "The contract test entry writes PASS only after each suite and its finally cleanup returned. The outer runner waits for its direct process, disposes the process object, then has one Remove-Item on its GUID scratch; the exception is suppressed into scratchCleanup=false.",
+    "exactResidualPath": null,
+    "exactRetainedHandle": null,
+    "hypothesis": "Persistent compiler/MSBuild processes or another post-build scratch reader may survive direct dotnet process exit; original restore/build lacked documented --disable-build-servers. Not a proven specific handle owner; actual sanitized next result needed if cleanup still fails."
+  },
+  "target": {
+    "head": "290884ed73d79c9267453b2ee63b69f35b1ba844",
+    "branch": "cli-v1-integrated-candidate",
+    "path": "tools/cli-fixture/run-cli-contract-fixtures.ps1",
+    "preBlob": "88c3598871e9defe36f8f14c6785f856d3125e53",
+    "postBlob": "75a279fdca683530795c5b57c7b56a3a768a596d",
+    "preSha256": "0ecc4c80b0d695e6a549c9e0175a8baceaec89d0c1b852ee36c21b268300cb80",
+    "postSha256": "945e979e41965170655ee2f848111b064e1b78666eb6525b2d95fba1a44e3b6c",
+    "preBytes": 15857,
+    "postBytes": 20854,
+    "patchBytes": 8193,
+    "patchSha256": "796c7fda0eb9f42d485f78c4e104b64a00a6d69cf6bdc56a866dba80e659eada"
+  },
+  "repair": {
+    "restoreBuildServerOption": "--disable-build-servers",
+    "buildBuildServerOption": "--disable-build-servers",
+    "scope": "Only existing fixture restore and build invocations; no global build-server shutdown or process enumeration/kill.",
+    "cleanup": "Existing direct runner-created GUID scratch removal and successful absence test unchanged; no added deletion, ACL change, link traversal or relaxed protection.",
+    "failureDiagnostic": {
+      "fields": [
+        "errorKind",
+        "win32Code",
+        "targetBucket",
+        "targetKind",
+        "targetExtension",
+        "remainingTopLevel",
+        "remainingScan"
+      ],
+      "rawPaths": false,
+      "rawException": false,
+      "pid": false,
+      "filesystemMutation": false,
+      "followReparse": false
+    }
+  },
+  "tests": {
+    "static": {
+      "passed": 22,
+      "total": 22,
+      "checks": [
+        "exact current private runner blob",
+        "two exact command-local build-server flags",
+        "flags absent from original",
+        "only existing restore/build command argv changed",
+        "isolated process wait/kill/dispose and environment byte unchanged",
+        "source fingerprint method unchanged",
+        "test execution and firewall lifecycle byte unchanged",
+        "original scratch creation retained",
+        "only deletion is existing unique scratch",
+        "no new stop/kill/hash/ACL/no-replace bypass",
+        "cleanup success assignment unchanged",
+        "cleanup failure remains fail closed",
+        "both mode statuses still necessary",
+        "sanitized labels only diag",
+        "target path must be fully qualified and checked relative",
+        "diagnostic does not delete/kill/change state",
+        "residual scan only immediate owned root names, no recurse or reparse follow",
+        "diagnostic exception bounded",
+        "diagnostic own exceptions sanitized",
+        "receipt only original sink",
+        "all false authority fields preserved",
+        "actual isolated git apply forward and reverse exact"
+      ]
+    },
+    "localDiagnosticModel": {
+      "passed": 14,
+      "total": 14,
+      "note": "Independent synthetic classification model; PowerShell cannot be executed locally."
+    },
+    "isolatedGit": {
+      "checkForward": "PASS",
+      "checkReverse": "PASS",
+      "exactPrePost": "PASS"
+    },
+    "powershellParserExecuted": false,
+    "windowsCleanupExecuted": false,
+    "actualNewRun": false
+  },
+  "officialSources": [
+    "https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-restore",
+    "https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-build",
+    "https://learn.microsoft.com/en-us/visualstudio/msbuild/msbuild-server"
+  ],
+  "composition": {
+    "sourcePinsChanges": 0,
+    "sourceRoster32Unchanged": true,
+    "csharpChanges": 0,
+    "workflowChanges": 0,
+    "note": "A has only runner patch. Other #1467/#1475 deltas must be locally composed against exact current target; source-pins changed by those branches not this patch. If runner preimage differs, check semantic hunk transfer and preserve each approved change."
+  },
+  "next": {
+    "workflow": ".github/workflows/cli-contract-fixtures.yml",
+    "input": "expected_commit=<new actual reviewed candidate HEAD>",
+    "museOnly": true,
+    "expected": "existing two modes pass, source roster as composed, both temporary firewall cleanups true, scratchCleanup=true; if false inspect fixed diagnostic labels only; do not infer production apply.",
+    "resultOnly": true
+  },
+  "governance": {
+    "cliCompletion": "0/1",
+    "formalBindingCount": 0,
+    "realPgApply": false,
+    "release": false,
+    "sign": false,
+    "publish": false,
+    "merge": false,
+    "dispatch": false,
+    "externalContact": false,
+    "gateChange": false
+  }
+}
