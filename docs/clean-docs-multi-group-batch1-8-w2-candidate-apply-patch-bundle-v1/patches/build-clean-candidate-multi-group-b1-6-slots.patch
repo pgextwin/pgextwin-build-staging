@@ -1,0 +1,240 @@
+diff --git a/SECURITY.md b/SECURITY.md
+new file mode 100644
+index 0000000..78a31ab
+--- /dev/null
++++ b/SECURITY.md
+@@ -0,0 +1,31 @@
++# Security Policy — pgextwin build
++
++> Bilingual pair: [日本語 (`SECURITY_ja.md`)](SECURITY_ja.md) | Docs Hub: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
++
++## 1. Reporting a Vulnerability (Private Channel Only)
++
++**Please do not report security vulnerabilities through public GitHub Issues or pull requests.**
++
++The project does not publish a personal email address. Submit vulnerability reports privately through GitHub Private Vulnerability Reporting:
++
++- **GitHub Private Vulnerability Reporting**: `{{SECURITY_ADVISORY_URL}}`
++- **Personal Email Policy**: No personal email address is published; all private vulnerability reports are consolidated into GitHub Private Vulnerability Reporting.
++
++Include the affected extension or workflow file, PostgreSQL major version (`15`–`19`), reproduction steps, and any relevant SHA-256 checksums, `pgextwin --version`, or `pgextwin verify DIR --json` verification evidence.
++
++## 2. Scope
++
++- **In scope for `pgextwin/build`**: Windows `x64` build scripts, GitHub Actions build workflows, packaging logic, Windows compatibility patches, and checksum/provenance generation.
++- **Catalog & CLI issues**: Report issues affecting `pgextwin.exe`, the signed `pgextwin.catalog.feed/v1` feed, or website assets to `pgextwin/catalog`.
++- **Upstream extension vulnerabilities**: Vulnerabilities originating in an upstream PostgreSQL extension should also be reported directly to the upstream project maintainers.
++
++## 3. Response Process
++
++Maintainers aim to acknowledge private reports within 7 days (best-effort) and coordinate fixes and disclosure responsibly. For general lifecycle deprecation rules (90-day advance notice, with exceptions for urgent security issues), see `docs/DEPRECATION.md`.
++
++## 4. Related Documentation
++
++- **Support Guide**: [SUPPORT.md](SUPPORT.md)
++- **Website Overview Copy**: `website-copy-en.md`
++- **Repository README & Contributing**: [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md)
++- **Documentation Hub**: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
+diff --git a/SECURITY_ja.md b/SECURITY_ja.md
+new file mode 100644
+index 0000000..d1f352f
+--- /dev/null
++++ b/SECURITY_ja.md
+@@ -0,0 +1,31 @@
++# セキュリティポリシー — pgextwin build
++
++> 対訳: [English (`SECURITY.md`)](SECURITY.md) | ドキュメントハブ: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
++
++## 1. 脆弱性の報告方法（非公開経路のみ）
++
++**セキュリティ脆弱性を公開 GitHub Issue やプルリクエストで報告しないでください。**
++
++本プロジェクトでは個人のメールアドレスを公開していません。脆弱性を発見した場合は、GitHub Private Vulnerability Reporting から非公開でご報告ください:
++
++- **GitHub Private Vulnerability Reporting**: `{{SECURITY_ADVISORY_URL}}`
++- **個人メール非公開方針**: 個人メールアドレスは公開せず、非公開の脆弱性報告はすべて GitHub Private Vulnerability Reporting へ集約します。
++
++報告時は、対象の拡張機能またはワークフローファイル、PostgreSQL メジャーバージョン（`15`–`19`）、再現手順、関連する SHA-256 チェックサム、`pgextwin --version`、`pgextwin verify DIR --json` の検証結果を添えてください。
++
++## 2. 対象範囲
++
++- **`pgextwin/build` の対象**: Windows `x64` 向けビルドスクリプト、GitHub Actions ワークフロー、パッケージ化処理、Windows 互換パッチ、チェックサムおよび来歴生成処理。
++- **カタログ・CLI の問題**: `pgextwin.exe`、署名済み `pgextwin.catalog.feed/v1` フィード、Web サイト資産に関する問題は `pgextwin/catalog` へご報告ください。
++- **上流拡張機能本体の脆弱性**: 上流プロジェクト本体に起因する脆弱性は、各上流プロジェクトのメンテナーへも直接ご報告ください。
++
++## 3. 対応方針
++
++メンテナーは7日以内のベストエフォートを目安に初回受領確認を行い、修正と公開調整を進めます。一般的な廃止告知期間（90日・セキュリティ緊急時を除く）は `docs/DEPRECATION_ja.md` を参照してください。
++
++## 4. 関連ドキュメント
++
++- **サポート案内**: [SUPPORT_ja.md](SUPPORT_ja.md)
++- **Web サイト紹介コピー**: `website-copy-ja.md`
++- **リポジトリ README・貢献ガイド**: [README_ja.md](README_ja.md)、[CONTRIBUTING_ja.md](CONTRIBUTING_ja.md)
++- **ドキュメントハブ**: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
+diff --git a/SUPPORT.md b/SUPPORT.md
+new file mode 100644
+index 0000000..8ac7d49
+--- /dev/null
++++ b/SUPPORT.md
+@@ -0,0 +1,32 @@
++# Support — pgextwin build
++
++> Bilingual pair: [日本語 (`SUPPORT_ja.md`)](SUPPORT_ja.md) | Docs Hub: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
++
++## 1. Where to Get Help
++
++- **Documentation Hub, FAQ & Troubleshooting**: `docs-hub-en.md`, `faq-en.md`, `troubleshooting-en.md` (`https://pgextwin.github.io/catalog`)
++- **Build & Windows x64 packaging issues**: `https://github.com/pgextwin/build/issues`
++- **Questions & community discussions**: `{{DISCUSSIONS_URL}}` (GitHub Discussions; activated at Phase B cutover — no personal email address is published)
++- **CLI & signed catalog feed (`pgextwin.catalog.feed/v1`) issues**: `https://github.com/pgextwin/catalog/issues`
++
++## 2. What to Include in a Support Request
++
++To help diagnose Windows packaging or extension loading issues quickly, include:
++
++1. Windows version and architecture (`x64` or `x86`)
++2. PostgreSQL major and minor version (`15`–`19`)
++3. Extension name, package version, and package SHA-256
++4. If staged via CLI: `pgextwin --version` (`{{CLI_RELEASE_TAG}}`) and `pgextwin verify DIR --json` output (run `pgextwin COMMAND --help` to confirm flags)
++5. Exact error message or `CREATE EXTENSION` output
++
++## 3. Scope Boundaries
++
++- **Upstream extension behavior**: SQL feature questions or upstream logic bugs belong in the respective upstream extension repository.
++- **Security vulnerabilities**: Do not open a public issue; follow [SECURITY.md](SECURITY.md).
++
++## 4. Related Documentation
++
++- **Security Policy**: [SECURITY.md](SECURITY.md)
++- **Website Overview Copy**: `website-copy-en.md`
++- **Repository README & Contributing**: [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md)
++- **Documentation Hub**: `docs-hub-en.md`
+diff --git a/SUPPORT_ja.md b/SUPPORT_ja.md
+new file mode 100644
+index 0000000..0d6ad2f
+--- /dev/null
++++ b/SUPPORT_ja.md
+@@ -0,0 +1,32 @@
++# サポート案内 — pgextwin build
++
++> 対訳: [English (`SUPPORT.md`)](SUPPORT.md) | ドキュメントハブ: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
++
++## 1. 問い合わせ先
++
++- **ドキュメントハブ・FAQ・トラブルシューティング**: `docs-hub-ja.md`、`faq-ja.md`、`troubleshooting-ja.md`（`https://pgextwin.github.io/catalog`）
++- **ビルド・Windows x64 パッケージ不具合**: `https://github.com/pgextwin/build/issues`
++- **質問・コミュニティディスカッション**: `{{DISCUSSIONS_URL}}`（GitHub Discussions・Phase B切替時に有効化、個人メールは非公開）
++- **CLI・署名済みカタログフィード（`pgextwin.catalog.feed/v1`）の問題**: `https://github.com/pgextwin/catalog/issues`
++
++## 2. 問い合わせ時に添えていただきたい情報
++
++Windows 向けパッケージや読み込みエラーの調査を円滑に進めるため、以下をご記載ください:
++
++1. Windows のバージョンおよびアーキテクチャ（`x64` / `x86`）
++2. PostgreSQL のメジャー・マイナーバージョン（`15`–`19`）
++3. 拡張機能名・パッケージバージョン・パッケージの SHA-256
++4. CLI 経由でステージングした場合: `pgextwin --version`（`{{CLI_RELEASE_TAG}}`）および `pgextwin verify DIR --json` の出力（オプション確認は `pgextwin COMMAND --help`）
++5. 発生したエラーメッセージまたは `CREATE EXTENSION` の出力全文
++
++## 3. 対応範囲の境界
++
++- **上流拡張機能本体の仕様・不具合**: SQL 機能に関する質問や上流コード固有の不具合は、各上流プロジェクトのリポジトリへお問い合わせください。
++- **セキュリティ脆弱性**: 公開 Issue には投稿せず、[SECURITY_ja.md](SECURITY_ja.md) に従ってください。
++
++## 4. 関連ドキュメント
++
++- **セキュリティポリシー**: [SECURITY_ja.md](SECURITY_ja.md)
++- **Web サイト紹介コピー**: `website-copy-ja.md`
++- **リポジトリ README・貢献ガイド**: [README_ja.md](README_ja.md)、[CONTRIBUTING_ja.md](CONTRIBUTING_ja.md)
++- **ドキュメントハブ**: `docs-hub-ja.md`
+diff --git a/docs/releases/release-notes-en.md b/docs/releases/release-notes-en.md
+new file mode 100644
+index 0000000..2cf6bb0
+--- /dev/null
++++ b/docs/releases/release-notes-en.md
+@@ -0,0 +1,39 @@
++# pgextwin Release Notes (`{{RELEASE_TAG}}` — `{{RELEASE_DATE}}`)
++
++> Bilingual pair: [日本語 (`release-notes-ja.md`)](release-notes-ja.md) | Docs Hub: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
++
++## 1. Release Highlights
++
++- **PostgreSQL Windows x64 builds**: Reproducible Windows `x64` extension builds and smoke tests targeting PostgreSQL `15`, `16`, `17`, `18`, and `19`.
++- **CLI `{{CLI_RELEASE_TAG}}` (CLI 1.0 contract)**: Standalone non-invasive Windows CLI supporting `pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, and `pgextwin COMMAND --help` against the signed `pgextwin.catalog.feed/v1` catalog.
++- **Published package coverage (populate at release time)**: `{{PUBLISHED_COMBINATION_COUNT}}` verified extension/PostgreSQL combinations published in this release (populated from formal signed feed v1 at single-shot cutover).
++
++## 2. Verification Metadata (Populate at Release Time Only)
++
++- **Catalog Website**: `https://pgextwin.github.io/catalog`
++- **CLI Binary URL**: `{{CLI_EXE_URL}}` (populated from CLI 1.0 release artifact)
++- **CLI Binary SHA-256**: `{{CLI_SHA256}}` (populated from CLI 1.0 release artifact)
++- **Signed Catalog Feed (`pgextwin.catalog.feed/v1`) SHA-256**: `{{SIGNED_CATALOG_SHA256}}` (populated from signed feed v1)
++
++## 3. Quick Verification Command
++
++After downloading `pgextwin` and staging packages into a brand-new `--output DIR` (ASCII letters, digits, `-`, `_`; no Windows reserved device names), confirm directory integrity offline:
++
++```powershell
++pgextwin --version
++pgextwin list --origin central --pg 17 --arch x64 --json
++pgextwin download postgis --origin central --pg 17 --arch x64 --output C:\pgextwin-staging\pg17_x64_release --json
++pgextwin verify C:\pgextwin-staging\pg17_x64_release --json
++```
++
++## 4. Related Documentation
++
++- **Repository README**: [README.md](../../README.md)
++- **Contributing Guide**: [CONTRIBUTING.md](../../CONTRIBUTING.md)
++- **Changelog, Versioning & Deprecation**: `CHANGELOG_en.md`, `VERSIONING_en.md`, `DEPRECATION_en.md`
++- **Offline Verification Guide**: `verify-en.md`
++- **Documentation Hub**: `docs-hub-en.md` (`https://pgextwin.github.io/catalog`)
++
++## 5. Licensing and Third-Party Notices
++
++Original `pgextwin` tooling and documentation are licensed under the PostgreSQL License ([LICENSE](../../LICENSE)). Packaged extensions, bundled libraries, and upstream patches retain their respective licenses and notices ([THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).
+diff --git a/docs/releases/release-notes-ja.md b/docs/releases/release-notes-ja.md
+new file mode 100644
+index 0000000..53f9bc0
+--- /dev/null
++++ b/docs/releases/release-notes-ja.md
+@@ -0,0 +1,39 @@
++# pgextwin リリースノート（`{{RELEASE_TAG}}` — `{{RELEASE_DATE}}`）
++
++> 対訳: [English (`release-notes-en.md`)](release-notes-en.md) | ドキュメントハブ: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
++
++## 1. 主なハイライト
++
++- **PostgreSQL Windows x64 ビルド**: PostgreSQL `15` / `16` / `17` / `18` / `19` 向けの再現可能な Windows `x64` 拡張機能ビルドおよびスモークテストを提供。
++- **CLI `{{CLI_RELEASE_TAG}}`（CLI 1.0 契約）**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）に対して `pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin --version`、`pgextwin COMMAND --help` を実行できる非侵襲 Windows 単体 CLI。
++- **公開パッケージ範囲（正式リリース時に確定値を記入）**: 本リリースで公開される検証済み組み合わせ数は `{{PUBLISHED_COMBINATION_COUNT}}` です（一括切替時の署名済みフィード v1 確定値を投入）。
++
++## 2. 検証メタデータ（正式公開時のみ記入）
++
++- **カタログ Web サイト**: `https://pgextwin.github.io/catalog`
++- **CLI バイナリ URL**: `{{CLI_EXE_URL}}`（CLI 1.0 確定時に投入）
++- **CLI バイナリ SHA-256**: `{{CLI_SHA256}}`（CLI 1.0 確定時に投入）
++- **署名済みカタログフィード（`pgextwin.catalog.feed/v1`）SHA-256**: `{{SIGNED_CATALOG_SHA256}}`（署名済みフィード v1 確定時に投入）
++
++## 3. クイック検証コマンド
++
++`pgextwin` を取得し、新規の `--output DIR`（ASCII 英数字、`-`、`_` のみ。Windows 予約デバイス名不可）へステージングしたうえで、オフライン整合性を確認します。
++
++```powershell
++pgextwin --version
++pgextwin list --origin central --pg 17 --arch x64 --json
++pgextwin download postgis --origin central --pg 17 --arch x64 --output C:\pgextwin-staging\pg17_x64_release --json
++pgextwin verify C:\pgextwin-staging\pg17_x64_release --json
++```
++
++## 4. 関連ドキュメント
++
++- **リポジトリ README**: [README_ja.md](../../README_ja.md)
++- **コントリビューションガイド**: [CONTRIBUTING_ja.md](../../CONTRIBUTING_ja.md)
++- **変更履歴・バージョニング・非推奨化方針**: `CHANGELOG_ja.md`、`VERSIONING_ja.md`、`DEPRECATION_ja.md`
++- **オフライン検証ガイド**: `verify-ja.md`
++- **ドキュメントハブ**: `docs-hub-ja.md`（`https://pgextwin.github.io/catalog`）
++
++## 5. ライセンスと第三者通知
++
++`pgextwin` 独自のツールおよび文書には PostgreSQL License（[LICENSE](../../LICENSE)）を適用します。収録拡張機能・同梱ライブラリ・上流パッチにはそれぞれのライセンスおよび第三者通知が適用されます（[THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)）。
