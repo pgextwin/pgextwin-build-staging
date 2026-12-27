@@ -1,0 +1,12 @@
+diff --git a/verify-clean-notice.py b/verify-clean-notice.py
+--- a/verify-clean-notice.py
++++ b/verify-clean-notice.py
+@@ -115,7 +115,7 @@
+     status=v["verify_checksum_and_spdx"](side,spdx,sha(inner),name,ext,pg,manifest,members)
+     need(all(status.values()),"#664 checksum/SPDX")
+     with tempfile.TemporaryDirectory() as tmp:
+-        z=Path(tmp)/name;s=Path(tmp)/"package.spdx.json";z.write_bytes(inner);s.write_bytes(spdx)
++        z=Path(tmp)/name;s=Path(tmp)/(name.removesuffix(".zip")+".spdx.json");z.write_bytes(inner);s.write_bytes(spdx)
+         subprocess.run([sys.executable,str(root/"scripts/validate-sbom.py"),"--sbom",str(s),"--zip",str(z),
+                         "--expected-extension",ext,"--expected-version",row["upstreamVersion"],"--expected-tool-version","1.54.1"],check=True)
+     return dict(status="PASS_EXISTING_NOTICE_RECEIPT",slot=a.slot,run=run["id"],head=head,
