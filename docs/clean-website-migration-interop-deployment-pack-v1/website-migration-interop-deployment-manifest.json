@@ -1,0 +1,165 @@
+{
+  "pack_id": "clean-website-migration-interop-deployment-pack-v1",
+  "pack_version": "1.0.0",
+  "part": 12,
+  "title": "Website Migration / Interoperability / Deployment Guides (EN/JA)",
+  "target_scope": "website-public-docs",
+  "clean_baselines": {
+    "build_clean_candidate": {
+      "repo": "pgextwin/build-clean-candidate",
+      "repo_id": 1512723678,
+      "visibility": "public",
+      "default_branch": "main",
+      "head_sha": "01b8be6266b5054ec5f5f695828309f8c1e22beb"
+    },
+    "catalog_clean_candidate": {
+      "repo": "pgextwin/catalog-clean-candidate",
+      "repo_id": 1512723737,
+      "visibility": "private",
+      "default_branch": "main",
+      "head_sha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7"
+    }
+  },
+  "cli_contract_ref": {
+    "repo": "pgextwin/catalog-clean-candidate",
+    "path": "tools/registry-v1/README.md",
+    "git_sha": "74edabec2c13",
+    "non_invasive_guarantee": true,
+    "supported_commands": [
+      "pgextwin list",
+      "pgextwin download",
+      "pgextwin verify",
+      "pgextwin COMMAND --help",
+      "pgextwin --version"
+    ]
+  },
+  "duplicate_check": {
+    "checked_states": [
+      "open",
+      "closed"
+    ],
+    "checked_up_to_pr": 1331,
+    "overlap_found": false,
+    "checked_existing_prs": [
+      930,
+      1120,
+      1224,
+      1291,
+      1308,
+      1309,
+      1312,
+      1317,
+      1319,
+      1321,
+      1322,
+      1324,
+      1326,
+      1327,
+      1328,
+      1329,
+      1331
+    ],
+    "keyword_search_non_doc_hits": [
+      1102,
+      1130
+    ]
+  },
+  "ready_count": 6,
+  "documents": [
+    {
+      "id": "website-migration-en",
+      "topic": "migration",
+      "language": "en",
+      "draft_path": "drafts/website/migration-en.md",
+      "target_placement_placeholder": "{{WEBSITE_EN_DOCS_DIR}}/migration.md",
+      "ready_on_apply": true
+    },
+    {
+      "id": "website-migration-ja",
+      "topic": "migration",
+      "language": "ja",
+      "draft_path": "drafts/website/migration-ja.md",
+      "target_placement_placeholder": "{{WEBSITE_JA_DOCS_DIR}}/migration.md",
+      "ready_on_apply": true
+    },
+    {
+      "id": "website-interoperability-en",
+      "topic": "interoperability",
+      "language": "en",
+      "draft_path": "drafts/website/interoperability-en.md",
+      "target_placement_placeholder": "{{WEBSITE_EN_DOCS_DIR}}/interoperability.md",
+      "ready_on_apply": true
+    },
+    {
+      "id": "website-interoperability-ja",
+      "topic": "interoperability",
+      "language": "ja",
+      "draft_path": "drafts/website/interoperability-ja.md",
+      "target_placement_placeholder": "{{WEBSITE_JA_DOCS_DIR}}/interoperability.md",
+      "ready_on_apply": true
+    },
+    {
+      "id": "website-deployment-en",
+      "topic": "deployment",
+      "language": "en",
+      "draft_path": "drafts/website/deployment-en.md",
+      "target_placement_placeholder": "{{WEBSITE_EN_DOCS_DIR}}/deployment.md",
+      "ready_on_apply": true
+    },
+    {
+      "id": "website-deployment-ja",
+      "topic": "deployment",
+      "language": "ja",
+      "draft_path": "drafts/website/deployment-ja.md",
+      "target_placement_placeholder": "{{WEBSITE_JA_DOCS_DIR}}/deployment.md",
+      "ready_on_apply": true
+    }
+  ],
+  "apply_plan": {
+    "target_repository_post_g1": "pgextwin/catalog (post-Phase B)",
+    "placement_root_en_placeholder": "{{WEBSITE_EN_DOCS_DIR}}",
+    "placement_root_ja_placeholder": "{{WEBSITE_JA_DOCS_DIR}}",
+    "steps": [
+      "Resolve all null values in undetermined_placeholders with verified post-G1 URLs and CLI release metadata.",
+      "Copy the 6 Markdown drafts from drafts/website/ into the EN and JA Website documentation directories.",
+      "Register Migration, Interoperability, and Deployment in Website navigation alongside #1319, #1326-#1329, and #1331.",
+      "Run placeholder, link, EN/JA parity, and CLI 1.0 contract checks before publishing."
+    ],
+    "verification_checklist": [
+      "Zero unresolved {{...}} tokens in rendered Website pages.",
+      "CLI commands match tools/registry-v1/README.md (74edabec2c13) with no non-existent subcommands.",
+      "Non-invasive boundary (download/verify only; no automatic install/upgrade/uninstall) is preserved accurately.",
+      "EN/JA 1:1 page parity and cross-links verified."
+    ]
+  },
+  "phase_b_progress": {
+    "current": "0/2",
+    "delta": 0,
+    "post_g1_target": "2/2"
+  },
+  "fabricated": false,
+  "undetermined_placeholders": {
+    "website_base_url": null,
+    "website_en_docs_dir": null,
+    "website_ja_docs_dir": null,
+    "cli_release_version": null,
+    "install_guide_url": null,
+    "verify_guide_url": null,
+    "upgrade_uninstall_guide_url": null,
+    "compatibility_url": null,
+    "api_reference_url": null
+  },
+  "governance": {
+    "draft_pr_only": true,
+    "formal_inclusion": false,
+    "publication": false,
+    "signing": false,
+    "merge": false,
+    "dispatch": false,
+    "repo_mutation": false,
+    "external_submission": false,
+    "upstream_submission": false,
+    "notice_domain_touched": false,
+    "new_gates_or_denominators": false
+  }
+}
