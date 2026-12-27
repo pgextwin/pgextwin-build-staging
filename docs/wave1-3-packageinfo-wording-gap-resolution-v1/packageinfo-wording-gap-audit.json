@@ -1,0 +1,95 @@
+{
+  "schema": "pgextwin.wave1-3-packageinfo-wording-gap-resolution.v1",
+  "authoredBy": "Muse",
+  "reviewedAt": "2026-12-27",
+  "numeratorTransition": {
+    "metric": "Wave 1-3 gap resolution (step 4)",
+    "before": "1/6",
+    "after": "2/6",
+    "delta": 1,
+    "item": "packageInfo wording gap & license mismatch resolution (plpgsql_check & pg_partman minimal fix + Wave 0/1-3 audit)"
+  },
+  "requiredFinalizePackageLabels": [
+    "Upstream repository",
+    "Upstream ref",
+    "Upstream commit",
+    "PostgreSQL major",
+    "PostgreSQL tested",
+    "Architecture"
+  ],
+  "wave0AndWave1To3Audit": {
+    "plpgsql_check": {
+      "wave": "Wave 0",
+      "statusBefore": "mismatch_and_missing_unofficial",
+      "findings": [
+        "staging main declared 'License: BSD 3-Clause; see LICENSE', contradicting extensions/plpgsql_check/licenses/LICENSE (MIT) and build-clean-candidate ('License: MIT (see LICENSE)').",
+        "Missing unofficial-build disclaimer line."
+      ],
+      "resolution": "Updated License line to 'License:             MIT (see LICENSE)' and appended unofficial-build disclaimer in extensions/plpgsql_check/extension.json."
+    },
+    "q3c": {
+      "wave": "Wave 1 (Order 1)",
+      "source": "pgextwin/build-clean-candidate@aadcc6230ae7fe091911a60e540c5bc1b0620034",
+      "statusBefore": "complete_in_clean_candidate",
+      "findings": [
+        "Contains all 6 finalize-package.ps1 labels, GPL-2.0-or-later License/NOTICE line, Corresponding source line, and unofficial build wording in header.",
+        "Absent from staging main tree (tracked separately in roster gap PR #1288)."
+      ]
+    },
+    "rum": {
+      "wave": "Wave 1 (Order 2)",
+      "statusBefore": "complete",
+      "findings": [
+        "Contains all 6 finalize-package.ps1 labels, PostgreSQL License line, and unofficial pgextwin Windows package disclaimer."
+      ]
+    },
+    "pg_partman": {
+      "wave": "Wave 2 (Order 3)",
+      "statusBefore": "missing_unofficial_wording",
+      "findings": [
+        "Contains all 6 finalize-package.ps1 labels and PostgreSQL License line, but lacked an unofficial-build disclaimer unlike Wave 1-3 siblings q3c, rum, and pg_bigm."
+      ],
+      "resolution": "Appended unofficial-build disclaimer in extensions/pg_partman/extension.json."
+    },
+    "pg_bigm": {
+      "wave": "Wave 3 (Order 4)",
+      "statusBefore": "complete",
+      "findings": [
+        "Contains all 6 finalize-package.ps1 labels, PostgreSQL License line, and unofficial Windows binary package disclaimer."
+      ]
+    }
+  },
+  "staging53CrossAuditRemaining": {
+    "missingLicenseLineOutsideWave1To3": [
+      "pg_hint_plan",
+      "pg_repack",
+      "pg_store_plans",
+      "pg_variables",
+      "pgtap"
+    ],
+    "missingUnofficialWordingOutsideWave1To3": [
+      "h3",
+      "odbc_fdw",
+      "orafce",
+      "pg_cron",
+      "pg_ivm",
+      "pg_repack",
+      "pg_squeeze",
+      "pg_stat_monitor",
+      "pldebugger"
+    ]
+  },
+  "duplicationCheck": {
+    "checkedRepo": "pgextwin/pgextwin-build-staging (400 open PRs through #1288)",
+    "duplicateFound": false
+  },
+  "governance": {
+    "formalInclusionExecuted": false,
+    "publicationExecuted": false,
+    "signingExecuted": false,
+    "mergeExecuted": false,
+    "dispatchExecuted": false,
+    "upstreamSent": false,
+    "pr930Restarted": false
+  }
+}
