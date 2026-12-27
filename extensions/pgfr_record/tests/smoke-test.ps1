@@ -7,7 +7,13 @@ param(
     [int]$PgPort,
 
     [Parameter(Mandatory = $true)]
-    [int]$PostgreSqlMajor
+    [int]$PostgreSqlMajor,
+
+    [Parameter(Mandatory = $true)]
+    [string]$PinnedPgCronArchivePath,
+
+    [Parameter(Mandatory = $true)]
+    [string]$PinnedPgCronArchiveSha256
 )
 
 Set-StrictMode -Version Latest
@@ -18,14 +24,6 @@ if ($PostgreSqlMajor -notin @(15, 16, 17, 18)) {
 }
 
 $pgCronVersion = "v1.6.8"
-$pgCronReleaseTag = "pg_cron/v1.6.8-windows.1"
-$pgCronChecksums = @{
-    15 = "b273220de7f744218900124b7f851caefd7cc792eec2f9fe080dd8d8a194c317"
-    16 = "88d66d7341c5c1fe842284735e06745d2bd7b15b846a09e3b5b679fb3bb8041d"
-    17 = "378f7386de458efcdc4cf5f8bef2dfe119c89aeea43f4cefda1adfd3bada4c9c"
-    18 = "7dbfd609175efe0dfeeefdc84c3b5d16b492ae583e535a4e323a77c02ba6c912"
-}
-
 $initdb = Join-Path $PgRoot "bin\initdb.exe"
 $pgCtl = Join-Path $PgRoot "bin\pg_ctl.exe"
 $pgIsReady = Join-Path $PgRoot "bin\pg_isready.exe"
@@ -66,27 +64,19 @@ $installedDepFiles = [Collections.Generic.List[string]]::new()
 $started = $false
 
 try {
-    # Stage the required pg_cron runtime dependency from the central pgextwin release
-    # with strict SHA-256 verification before starting the temporary PostgreSQL cluster.
-    $expectedSha256 = $pgCronChecksums[$PostgreSqlMajor]
-    $pgCronUrl = "https://github.com/pgextwin/build/releases/download/$pgCronReleaseTag/pg_cron-$pgCronVersion-pg$PostgreSqlMajor-windows-x64.zip"
-    $downloaded = $false
-    for ($attempt = 1; $attempt -le 3; $attempt++) {
-        try {
-            Invoke-WebRequest -Uri $pgCronUrl -OutFile $pgCronZip -MaximumRedirection 5 -ErrorAction Stop
-            $downloaded = $true
-            break
-        }
-        catch {
-            if ($attempt -eq 3) {
-                throw "Failed to download required pg_cron package from $pgCronUrl after 3 attempts: $_"
-            }
-            Start-Sleep -Seconds (2 * $attempt)
-        }
+    # The existing bridge caller has already validated the same-PG producer's
+    # original frame/approval/receipt and exact unsigned inner ZIP. No release
+    # fallback here; consume only its explicitly supplied local bytes.
+    if (-not [IO.Path]::IsPathFullyQualified($PinnedPgCronArchivePath) -or
+        $PinnedPgCronArchiveSha256 -cnotmatch '^[0-9a-f]{64}$') {
+        throw "Required verified local pg_cron provider input was not supplied."
     }
-    if (-not $downloaded -or -not (Test-Path -LiteralPath $pgCronZip)) {
-        throw "Required pg_cron archive was not downloaded: $pgCronZip"
+    $expectedSha256 = $PinnedPgCronArchiveSha256
+    $original = Get-Item -LiteralPath $PinnedPgCronArchivePath -ErrorAction Stop
+    if ($original.PSIsContainer -or ($original.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Expected a regular local pg_cron provider archive."
     }
+    Copy-Item -LiteralPath $PinnedPgCronArchivePath -Destination $pgCronZip
 
     $actualSha256 = (Get-FileHash -LiteralPath $pgCronZip -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualSha256 -cne $expectedSha256) {
