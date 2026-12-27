@@ -1,0 +1,282 @@
+{
+  "schema": "pgextwin.cli-fixture-journal-feed-composed-v1",
+  "scope": "Only combine existing #1467 and #1475 fixture observations, no new behavior/criteria",
+  "sources": [
+    {
+      "pr": 1467,
+      "head": "99e8b7f44f0be93ce3e9a0d982cd874ee9648450",
+      "patchSha256": "76d7d2e03ea407263f7f57cf24ad48a156ad0bb77fc989236801ab1202a7147a"
+    },
+    {
+      "pr": 1475,
+      "head": "eef5d5eaed5587ce0d479e6671df58dedb15c5c1",
+      "patchSha256": "0630c1f197c990fd82bb52d3133fc3fa6a090a4496135160988729f3f2cbbe79"
+    },
+    {
+      "pr": 1479,
+      "head": "26634720fdb735f0327af1c42d755299fbf8bd08",
+      "patchSha256": "796c7fda0eb9f42d485f78c4e104b64a00a6d69cf6bdc56a866dba80e659eada",
+      "scope": "A cleanup separate, not reimplemented"
+    }
+  ],
+  "actualBase": {
+    "repo": "pgextwin/catalog-clean-candidate",
+    "branch": "cli-v1-integrated-candidate",
+    "head": "290884ed73d79c9267453b2ee63b69f35b1ba844",
+    "readback": "5/5 actual preimages"
+  },
+  "variants": {
+    "preferredAfterA": {
+      "file": "candidate.patch",
+      "bytes": 10817,
+      "sha256": "03f281673ff53616e9f87122ddf60d1cb1ec1a8d9c139a4f55e686f17715e68a",
+      "preimageBasis": "Apply #1479 first; verify its actual runner postimage 945e979e…; no other A files. This patch does not include A again.",
+      "paths": [
+        {
+          "path": "dotnet/tests/PgExtWin.Contract.Tests/Program.cs",
+          "preSha256": "a0f15cdb2ce12ab0351e2ad70829da3d5dc8897e111e0a1e3aca963b7c217e71",
+          "postSha256": "fd209f7370b65e57f54cde45ea5386d40eaa7ae9c1e01ad82eb09dbac7e6424f"
+        },
+        {
+          "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs",
+          "preSha256": "181da5fe5390c70ccf9aba782f295ccb4300a0c97423c9073a2bde2891b4ac4e",
+          "postSha256": "07d7d9115beb769c3c7996f3c48e62e12646adf5e68a3d06251aa34a42bd6e1e"
+        },
+        {
+          "path": "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs",
+          "preSha256": "07acf10c7c3dd6ec492ba81ee054c29637686a3171533b6510ee259bd61d0949",
+          "postSha256": "54271c93d3331598c88650318301124b88d84bc3ee8d53848de433079c8bef9b"
+        },
+        {
+          "path": "tools/cli-fixture/run-cli-contract-fixtures.ps1",
+          "preSha256": "945e979e41965170655ee2f848111b064e1b78666eb6525b2d95fba1a44e3b6c",
+          "postSha256": "ccd66e58ddf0ba560c408e3ff16c07919e896293f608f67173badc4ed54ac7d8"
+        },
+        {
+          "path": "tools/cli-fixture/source-pins.json",
+          "preSha256": "219031bc0fc16127a8c089c5072f5c404f4fd2a67e3e5530ee18f915fa179749",
+          "postSha256": "b366c8328b7fd69b961bfb19c22a12823e04974f3ec8c26e50b4e0038ee25d66"
+        }
+      ]
+    },
+    "independentBeforeA": {
+      "file": "candidate-before-cleanup.patch",
+      "bytes": 10817,
+      "sha256": "22a4e4e26b538e18257e343499c936b36e52c1fd679bee87b57dcffb75825b21",
+      "preimageBasis": "Only on actual 290884ed before #1479; no cleanup fix included; not recommended while A prioritized. Do not apply both variants.",
+      "paths": [
+        {
+          "path": "dotnet/tests/PgExtWin.Contract.Tests/Program.cs",
+          "preSha256": "a0f15cdb2ce12ab0351e2ad70829da3d5dc8897e111e0a1e3aca963b7c217e71",
+          "postSha256": "fd209f7370b65e57f54cde45ea5386d40eaa7ae9c1e01ad82eb09dbac7e6424f"
+        },
+        {
+          "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs",
+          "preSha256": "181da5fe5390c70ccf9aba782f295ccb4300a0c97423c9073a2bde2891b4ac4e",
+          "postSha256": "07d7d9115beb769c3c7996f3c48e62e12646adf5e68a3d06251aa34a42bd6e1e"
+        },
+        {
+          "path": "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs",
+          "preSha256": "07acf10c7c3dd6ec492ba81ee054c29637686a3171533b6510ee259bd61d0949",
+          "postSha256": "54271c93d3331598c88650318301124b88d84bc3ee8d53848de433079c8bef9b"
+        },
+        {
+          "path": "tools/cli-fixture/run-cli-contract-fixtures.ps1",
+          "preSha256": "0ecc4c80b0d695e6a549c9e0175a8baceaec89d0c1b852ee36c21b268300cb80",
+          "postSha256": "46de979c2dfc29ce76c08b03538b8f50f54aea979a48efb0d59432c82afe78d8"
+        },
+        {
+          "path": "tools/cli-fixture/source-pins.json",
+          "preSha256": "219031bc0fc16127a8c089c5072f5c404f4fd2a67e3e5530ee18f915fa179749",
+          "postSha256": "b366c8328b7fd69b961bfb19c22a12823e04974f3ec8c26e50b4e0038ee25d66"
+        }
+      ]
+    }
+  },
+  "composition": {
+    "shared": [
+      "Program.cs",
+      "run-cli-contract-fixtures.ps1",
+      "source-pins.json"
+    ],
+    "distinct": [
+      "WindowsApplyJournalFixture.cs",
+      "CliV1ContractTests.cs"
+    ],
+    "program": "Fixed test selectors each once, existing child and main tests unchanged",
+    "runner": "Feed bounded read only false; journal readonly preflight only true; separate subprocesses before existing full-suite invocation in same firewall environment; observational fields separate, not aggregate pass",
+    "pins": "Three combined test sources rehashed exactly; source roster32 unchanged, native #1473 pins preserved, #1479 runner not in roster."
+  },
+  "execution": {
+    "sequence": [
+      "Muse applies #1479 first on actual base and checks its runner postimage; single-slot cleanup dispatch priority remains separate.",
+      "Verify all 5 preferred preimages on actual new HEAD. Use only candidate.patch; git apply --check prior to candidate application. Do not individually reapply #1467/#1475 or candidate-before-cleanup.patch.",
+      "Verify all 5 postimage digests and existing source roster32. Dispatch existing .github/workflows/cli-contract-fixtures.yml with expected_commit=<actual new full HEAD> by Muse only.",
+      "Expected separate fields: false mode feedBoundedReadFixture status pass, exitCode0, checks4; true mode journalReadOnlyPreflight status pass, exitCode0, checks3. Real measurement only, missing/fail not pass. Existing aggregate and cleanup unchanged."
+    ],
+    "rollback": "Isolated candidate reverse --check and reverse only by Muse if authorized; never real PG/production."
+  },
+  "tests": {
+    "hostedStatic": {
+      "passed": 34,
+      "total": 34,
+      "details": [
+        {
+          "name": "1467 patch immutable exact",
+          "ok": true
+        },
+        {
+          "name": "1475 patch immutable exact",
+          "ok": true
+        },
+        {
+          "name": "five unique paths",
+          "ok": true
+        },
+        {
+          "name": "journal fixture byte identical",
+          "ok": true
+        },
+        {
+          "name": "feed fixture byte identical",
+          "ok": true
+        },
+        {
+          "name": "journal selector exactly once",
+          "ok": true
+        },
+        {
+          "name": "feed selector exactly once",
+          "ok": true
+        },
+        {
+          "name": "original child call unchanged",
+          "ok": true
+        },
+        {
+          "name": "original full tests unchanged",
+          "ok": true
+        },
+        {
+          "name": "native error code marker preserved",
+          "ok": true
+        },
+        {
+          "name": "feed subprocess exactly once",
+          "ok": true
+        },
+        {
+          "name": "journal subprocess exactly once",
+          "ok": true
+        },
+        {
+          "name": "feed only false",
+          "ok": true
+        },
+        {
+          "name": "journal only true",
+          "ok": true
+        },
+        {
+          "name": "both run after firewall",
+          "ok": true
+        },
+        {
+          "name": "both run before aggregate",
+          "ok": true
+        },
+        {
+          "name": "false independent result exact4",
+          "ok": true
+        },
+        {
+          "name": "true independent result exact3",
+          "ok": true
+        },
+        {
+          "name": "aggregate pass guard unchanged",
+          "ok": true
+        },
+        {
+          "name": "cleanup guard unchanged",
+          "ok": true
+        },
+        {
+          "name": "source roster32",
+          "ok": true
+        },
+        {
+          "name": "three source pin updates",
+          "ok": true
+        },
+        {
+          "name": "exact combined three postimages",
+          "ok": true
+        },
+        {
+          "name": "1473 pin preservation",
+          "ok": true
+        },
+        {
+          "name": "production files untouched",
+          "ok": true
+        },
+        {
+          "name": "source override retained",
+          "ok": true
+        },
+        {
+          "name": "same count assertions separate",
+          "ok": true
+        },
+        {
+          "name": "A exact PR patch SHA",
+          "ok": true
+        },
+        {
+          "name": "A derived postimage matches independent agent",
+          "ok": true
+        },
+        {
+          "name": "A-first runner only inserts two fixture blocks",
+          "ok": true
+        },
+        {
+          "name": "A cleanup flags preserved",
+          "ok": true
+        },
+        {
+          "name": "A cleanup diagnostic preserved",
+          "ok": true
+        },
+        {
+          "name": "remaining 4 files same as current basis",
+          "ok": true
+        },
+        {
+          "name": "both combined exact markers preserved",
+          "ok": true
+        }
+      ]
+    },
+    "currentVariantActualGitForwardReverse": "exit0 both, isolated pre/post copies unchanged",
+    "aFirstVariantActualGitForwardReverse": "exit0 both, isolated expected pre/post copies unchanged",
+    "aPostimage": "5 hunks matched exact and derived SHA945e979e…",
+    "unmeasured": [
+      "Native C#/PowerShell/Windows run",
+      "actual candidate application",
+      "actual #1479 cleanup result"
+    ]
+  },
+  "state": {
+    "cliCandidateComplete": "0/1",
+    "formalBindingCount": 0,
+    "realApply": false,
+    "publication": false,
+    "signature": false,
+    "merge": false,
+    "dispatch": false,
+    "upstreamSend": false,
+    "newGates": false
+  }
+}
