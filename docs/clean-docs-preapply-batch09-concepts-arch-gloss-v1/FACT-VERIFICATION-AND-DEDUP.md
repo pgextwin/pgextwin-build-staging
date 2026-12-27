@@ -1,0 +1,30 @@
+# Fact-Verification Table, Duplicate Absorption Map & Cross-Link Matrix (Batch 09: Concepts / Architecture Overview / Glossary)
+
+## 1. Fact-Verification Table（事実照合表）
+
+| Doc ID(s) | Claim / Field Checked | Source Evidence | Verification Status | Pre-Apply Action Taken |
+| --- | --- | --- | --- | --- |
+| `concepts-en`, `concepts-ja` | Slot definition (name + PG `15`–`19` + `x64`/`x86`), origins (`central`/`external`/`standalone`/`all`), categories (`extensions`/`spatial`/`tools`/`drivers`), `standalone` filter rule, `--output DIR` ASCII & reserved device rules, receipt + signed feed proof written only on full success, `pgextwin verify DIR` with no architecture filter | PR `#1328` (`628c139ba3e60a4f6d5f94c7fe567a649f839ed3`), `tools/registry-v1/README.md` (`74edabec2c13`) | **Verified** | Cited `pgextwin.catalog.feed/v1` explicitly; replaced ungrounded `{{SIGNED_FEED_SPEC_URL}}` / `{{WEBSITE_ARCHITECTURE_*_URL}}` / `{{INSTALL_GUIDE_URL}}` placeholders with verified filenames and added EN↔JA pair links. |
+| `architecture-overview-en`, `architecture-overview-ja` | 3-layer separation (Build / Catalog & Signed Feed / Local CLI), verified CLI 1.0 surface (`list`/`download`/`verify`/`COMMAND --help`/`--version`), non-invasive operational boundary; **UTF-8 mojibake in `#1328` `architecture-overview-ja.md`** (`ーキテクチャフィルタなし`) | PR `#1328` (`628c139ba3e60a4f6d5f94c7fe567a649f839ed3`), `tools/registry-v1/README.md` (`74edabec2c13`), Clean repo snapshot | **Verified (Defect Fixed)** | Fixed corrupted UTF-8 replacement character (`ーキテクチャ` → `アーキテクチャ`); clarified clean staging candidate repo names (`pgextwin/build-clean-candidate`, `pgextwin/catalog-clean-candidate`) prior to Phase B cutover; replaced ungrounded URL tokens with verified filenames. |
+| `glossary-en`, `glossary-ja` | 12 canonical EN/JA terms aligned with CLI 1.0 contract and `pgextwin.catalog.feed/v1` | PR `#1328` (`628c139ba3e60a4f6d5f94c7fe567a649f839ed3`), `tools/registry-v1/README.md` (`74edabec2c13`) | **Verified** | Structured into `## 1. Core Terms` / `## 2. Related Documents` for EN/JA H2 parity; replaced ungrounded URL tokens with verified filenames. |
+| All 6 docs | Public build/catalog repo URLs, public website base URL & slugs, CLI release version | Phase B `0/2` (not yet published) | **Undetermined** | Kept `{{BUILD_REPO_URL}}`, `{{CATALOG_REPO_URL}}`, `{{SITE_BASE_URL}}`, `{{CLI_RELEASE_VERSION}}` strictly undetermined (`null` in apply index; `target_web_slug: null`). |
+
+## 2. Duplicate Absorption Map（重複吸収表）
+
+| Overlapping Topic | Canonical Owner (正本側) | Duplicate / Secondary Side (重複側の扱い) | Resolution Applied in Batch 09 |
+| --- | --- | --- | --- |
+| Origins / Categories / Signed Feed concepts vs. deep schema & proof mechanics | `concepts-en/ja.md` (Batch 09 conceptual intro) | `#1351` (Part 27: Catalog Origins & Categories / Signed Feed & Proofs) & upcoming Batch 11 (`#1331`, `reference-catalog-feed`) | `concepts-en/ja.md` stays concise as the conceptual primer, leaving deep schema fields to `#1331` and operational proof walkthroughs to `#1351`. |
+| 3-layer architecture & runtime boundary | `architecture-overview-en/ja.md` (Batch 09 canonical overview) | `#1362` (Part 38: Extension Runtime Boundary) & `#1356` (Part 32: Architecture Selection) | `architecture-overview-en/ja.md` defines the authoritative 3-layer separation; detailed runtime/architecture selection trade-offs stay in `#1362` / `#1356`. |
+| Bilingual terminology definitions vs. translation/style governance | `glossary-en/ja.md` (Batch 09 canonical user glossary) | `#1341` (Part 18: i18n/l10n/Translation) & `#1349` (Part 25: Documentation Style) | `glossary-en/ja.md` is the canonical end-user term dictionary; editorial/translation workflows remain in `#1341` / `#1349`. |
+| Download / Verify / Install / Upgrade operational commands | Batches 03 & 07 (`#1380`, `#1387`) & Batch 08 (`#1389`) | Batch 09 conceptual triad (`#1328`) | Batch 09 references `getting-started-en/ja.md`, `download-en/ja.md`, `verify-en/ja.md`, `install-en/ja.md`, and `upgrade-uninstall-en/ja.md` without duplicating step-by-step runbooks. |
+
+## 3. Cross-Link & EN↔JA Bilingual Link Matrix（相互リンク・対訳リンク表）
+
+| Document | EN↔JA Bilingual Pair Link | Batch 09 Cross-Links | Batch 01–08 & Docs Hub Links (Verified Filenames) |
+| --- | --- | --- | --- |
+| `drafts/website/concepts-en.md` | `concepts-ja.md` | `architecture-overview-en.md`, `glossary-en.md` | `docs-hub-en.md` (`#1374`), `getting-started-en.md` (`#1389`), `download-en.md` (`#1387`), `verify-en.md` (`#1387`), `install-en.md` (`#1380`), `VERSIONING_en.md` (`#1386`) |
+| `drafts/website/concepts-ja.md` | `concepts-en.md` | `architecture-overview-ja.md`, `glossary-ja.md` | `docs-hub-ja.md` (`#1374`), `getting-started-ja.md` (`#1389`), `download-ja.md` (`#1387`), `verify-ja.md` (`#1387`), `install-ja.md` (`#1380`), `VERSIONING_ja.md` (`#1386`) |
+| `drafts/website/architecture-overview-en.md` | `architecture-overview-ja.md` | `concepts-en.md`, `glossary-en.md` | `docs-hub-en.md` (`#1374`), `README.md` (`#1375`), `getting-started-en.md` (`#1389`), `download-en.md` (`#1387`), `verify-en.md` (`#1387`), `install-en.md` (`#1380`), `upgrade-uninstall-en.md` (`#1387`), `SECURITY.md` (`#1378`) |
+| `drafts/website/architecture-overview-ja.md` | `architecture-overview-en.md` | `concepts-ja.md`, `glossary-ja.md` | `docs-hub-ja.md` (`#1374`), `README_ja.md` (`#1375`), `getting-started-ja.md` (`#1389`), `download-ja.md` (`#1387`), `verify-ja.md` (`#1387`), `install-ja.md` (`#1380`), `upgrade-uninstall-ja.md` (`#1387`), `SECURITY_ja.md` (`#1378`) |
+| `drafts/website/glossary-en.md` | `glossary-ja.md` | `concepts-en.md`, `architecture-overview-en.md` | `docs-hub-en.md` (`#1374`), `getting-started-en.md` (`#1389`), `cli-quick-reference-en.md` (`#1389`), `faq-en.md` (`#1380`), `VERSIONING_en.md` (`#1386`) |
+| `drafts/website/glossary-ja.md` | `glossary-en.md` | `concepts-ja.md`, `architecture-overview-ja.md` | `docs-hub-ja.md` (`#1374`), `getting-started-ja.md` (`#1389`), `cli-quick-reference-ja.md` (`#1389`), `faq-ja.md` (`#1380`), `VERSIONING_ja.md` (`#1386`) |
