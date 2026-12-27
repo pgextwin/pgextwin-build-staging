@@ -1,0 +1,200 @@
+{
+  "schema": "pgextwin.cli-envelope-fixture-CS0117-private-cap-fix/v1",
+  "basis": {
+    "run": 52128410988,
+    "job": 161189282498,
+    "artifactId": 17983299249,
+    "receipt": {
+      "bytes": 1238,
+      "sha256": "b6c2e1e3c72d3c66e561f01b2358ddd11a9cc95e67454c11f0a0b646f07e783b",
+      "status": "fail",
+      "phase": "contract_modes",
+      "commit": "7fa76da3c904ef90a86c0fa8a0d34463cf5fda02",
+      "runId": "52128410988",
+      "scratchCleanup": true,
+      "sourceCheck": {
+        "expected": 32,
+        "matched": 32,
+        "knownMissingOrDifferent": [],
+        "unexpectedCount": 0,
+        "variant": "reviewed integrated postimages plus two recorded clean preimages",
+        "passed": true
+      },
+      "modes": [
+        {
+          "installPlan": false,
+          "status": "fail",
+          "phase": "build",
+          "restoreExitCode": 0,
+          "buildExitCode": 1,
+          "fixtureExitCode": null,
+          "fixtureChecks": null,
+          "diagnosticCodes": [
+            "CS0117"
+          ]
+        },
+        {
+          "installPlan": true,
+          "status": "fail",
+          "phase": "build",
+          "restoreExitCode": 0,
+          "buildExitCode": 1,
+          "fixtureExitCode": null,
+          "fixtureChecks": null,
+          "diagnosticCodes": [
+            "CS0117"
+          ]
+        }
+      ],
+      "realPgApply": false,
+      "realProductionFeedVerified": false,
+      "realSignature": false,
+      "formalBindingCount": 0
+    },
+    "archiveCrc": "pass",
+    "singleMember": true,
+    "head": "7fa76da3c904ef90a86c0fa8a0d34463cf5fda02",
+    "priorPatch": {
+      "pr": 1488,
+      "head": "316e1caedb8d3ded24bd72e9ff54a326316c222e"
+    }
+  },
+  "cause": {
+    "observed": "both restore0/build1/CS0117, no fixture execution; sanitized log generic failure only",
+    "directSourceDefect": "CliV1ContractTests references V1Feed.MaxFeed from separate test assembly, but exact production V1Feed.cs declares private const int MaxFeed = 2 * 1024 * 1024. Other new references EnvelopeSchema internal and VerifyEnvelopeAsync public. This is the identifiable compile-blocking private member reference.",
+    "productionSourceSha256": "880017a49ad4a3143291ee75514b9f0a697686eff4f50fdf5bad24d7170c117b",
+    "fix": "Replace inaccessible reference with explicit fixture constant reviewedMaxFeedBytes=2*1024*1024 from exact current source. Preserve production visibility, cap, all four test assertions and semantics. Update one existing test source pin."
+  },
+  "target": {
+    "repo": "pgextwin/catalog-clean-candidate",
+    "branch": "cli-v1-integrated-candidate",
+    "preimageHead": "7fa76da3c904ef90a86c0fa8a0d34463cf5fda02",
+    "actualPreimageReadback": "2/2 exact",
+    "paths": [
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs",
+        "preSha256": "a009a4f3ecba1e8732128c3c528d68a9c8cc718b1d25509e2977637915684766",
+        "postSha256": "4408e65378bd2184d9f259b59dde79d06090a90cd30663e1aef8df4c699b4185"
+      },
+      {
+        "path": "tools/cli-fixture/source-pins.json",
+        "preSha256": "6e1da38e154ab4481c07146166a95fc629a3c7eddffebdf3158bd7dfb992ebe5",
+        "postSha256": "615eadb7eab6ce7c68a4b960d046c592f40e819425d6e4a9cc07c18455085742"
+      }
+    ],
+    "patch": {
+      "sha256": "f5e08ee86b0ccd30a20c06e535e68a4c26ebd6aa26736106b4169dd3ed00a54d",
+      "bytes": 2399
+    },
+    "sourceRoster": 32
+  },
+  "verification": {
+    "static": {
+      "passed": 15,
+      "total": 15,
+      "checks": [
+        {
+          "name": "actual production declaration private",
+          "ok": true
+        },
+        {
+          "name": "old invalid external reference exact once",
+          "ok": true
+        },
+        {
+          "name": "no private member external reference",
+          "ok": true
+        },
+        {
+          "name": "fixture constant equals actual source",
+          "ok": true
+        },
+        {
+          "name": "fixture cap+1 unchanged semantic",
+          "ok": true
+        },
+        {
+          "name": "four exact preauth rejection calls retained",
+          "ok": true
+        },
+        {
+          "name": "existing offline true unchanged",
+          "ok": true
+        },
+        {
+          "name": "EnvelopeSchema internal",
+          "ok": true
+        },
+        {
+          "name": "real production unchanged",
+          "ok": true
+        },
+        {
+          "name": "single test method replace only",
+          "ok": true
+        },
+        {
+          "name": "source roster32",
+          "ok": true
+        },
+        {
+          "name": "only CLI test pin changed",
+          "ok": true
+        },
+        {
+          "name": "exact new test pin",
+          "ok": true
+        },
+        {
+          "name": "actual preimage 2/2",
+          "ok": true
+        },
+        {
+          "name": "fallback and native pins unchanged",
+          "ok": true
+        }
+      ]
+    },
+    "isolatedGit": "forward and reverse --check both exit0, copies unchanged",
+    "syntheticCapFixtureModel": "1/1 pass; actual encoded bytes below cap of envelope string; not C# compile",
+    "unmeasured": [
+      "actual C# build after fix",
+      "actual four intake rejections Windows runtime"
+    ]
+  },
+  "execution": {
+    "workflow": {
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "displayName": "CLI v1 contract fixtures (private Windows only)",
+      "input": "expected_commit=<actual new full HEAD>",
+      "dispatch": "Muse only"
+    },
+    "expected": {
+      "status": "pass",
+      "sourceCheck": "32/32",
+      "falseFixtureChecks": 160,
+      "trueFixtureChecks": 248,
+      "feedBoundedReadFixture": 4,
+      "journalReadOnlyPreflight": 3,
+      "scratchCleanup": true,
+      "diagnosticCodes": [],
+      "realPgApply": false,
+      "realProductionFeedVerified": false,
+      "realSignature": false,
+      "formalBindingCount": 0
+    },
+    "note": "Actual Windows run required, no invented PASS. CLI candidate complete0/1 remains. Redirect candidate paused."
+  },
+  "governance": {
+    "productionCodeChanged": false,
+    "realKeys": false,
+    "realSignature": false,
+    "realFeed": false,
+    "realPgApply": false,
+    "merge": false,
+    "publication": false,
+    "dispatch": false,
+    "settingsChange": false,
+    "newGates": false
+  }
+}
