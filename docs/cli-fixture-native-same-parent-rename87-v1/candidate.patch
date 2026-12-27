@@ -1,0 +1,157 @@
+diff --git a/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs b/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs
+--- a/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs
++++ b/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs
+@@ -36,7 +36,7 @@
+     private const uint ShareRead = 1, ShareWrite = 2, OpenExisting = 3, CreateNew = 1, WriteThrough = 0x80000000;
+     private const uint BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+     private const uint DirectoryAttribute = 0x10, DeviceAttribute = 0x40, ReparseAttribute = 0x400;
+-    private const int FileRenameInfo = 3, FileStreamInfo = 7;
++    private const int FileRenameInformation = 10, FileStreamInfo = 7;
+     private const uint OwnerAndDacl = 5; // OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION
+     internal readonly record struct Identity(uint Volume, ulong FileId, uint Links);
+     internal sealed class Held : IDisposable
+@@ -296,18 +296,22 @@
+         catch { h.Dispose(); throw; }
+     }
+ 
+-    // Atomic single-name move by retained file handle and retained directory handle.
+-    // No replace flag: an unexpected occupant is never overwritten.
+-    // The fixture-only transaction below is the only caller; CLI --apply stays disabled.
++    // Native FileRenameInformation, simple leaf and NULL RootDirectory means
++    // rename within the source handle's own directory, not the process CWD.
++    // Keep the independently pinned parent and require the same parent exactly.
++    // No replace flag; no absolute-path or fallback rename; fixture-only callers.
+     internal void RenameHeld(Held file, Held parent, string newName)
+     {
+         if (file.Directory || !parent.Directory || file.Id.Volume != parent.Id.Volume ||
+-            !held.Contains(file) || !held.Contains(parent) || !InstallCandidate.SafePart(newName))
++            !held.Contains(file) || !held.Contains(parent) || !InstallCandidate.SafePart(newName) ||
++            !string.Equals(System.IO.Path.GetDirectoryName(file.Path), parent.Path, StringComparison.Ordinal))
+             throw new InvalidDataException("Unsafe protected rename.");
+         CheckRetained();
+-        var bytes = RenameBuffer(parent.Handle.DangerousGetHandle(), newName);
+-        if (!SetFileInformationByHandle(file.Handle, FileRenameInfo, bytes, (uint)bytes.Length))
+-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Handle-bound no-replace rename failed.");
++        var bytes = RenameBuffer(newName);
++        // CreateFileW handles are synchronous (no FILE_FLAG_OVERLAPPED).
++        int status = NtSetInformationFile(file.Handle, out _, bytes, (uint)bytes.Length, FileRenameInformation);
++        if (status != 0)
++            throw new Win32Exception(unchecked((int)RtlNtStatusToDosError(status)), "Handle-bound no-replace rename failed.");
+         file.Renamed(System.IO.Path.Combine(parent.Path, newName));
+         CheckRetained();
+     }
+@@ -354,21 +358,26 @@
+     }
+ 
+     [StructLayout(LayoutKind.Sequential)]
+-    private struct RenameHeader { public uint Flags; public IntPtr Root; public uint NameLength; }
+-
+-    internal static byte[] RenameBuffer(IntPtr parent, string leaf)
+-    {
+-        if (parent == IntPtr.Zero || !InstallCandidate.SafePart(leaf))
++    private struct RenameHeader
++    {
++        public uint Flags;
++        public IntPtr Root;
++        public uint NameLength;
++        public ushort FirstNameChar;
++    }
++
++    internal static byte[] RenameBuffer(string leaf)
++    {
++        if (!InstallCandidate.SafePart(leaf))
+             throw new InvalidDataException("Invalid relative rename leaf.");
+         var name = Encoding.Unicode.GetBytes(leaf);
+-        int rootOffset = Marshal.OffsetOf<RenameHeader>(nameof(RenameHeader.Root)).ToInt32();
+         int sizeOffset = Marshal.OffsetOf<RenameHeader>(nameof(RenameHeader.NameLength)).ToInt32();
+-        var result = new byte[Math.Max(Marshal.SizeOf<RenameHeader>(), sizeOffset + sizeof(uint) + name.Length + sizeof(char))];
+-        // Flags remain all zero: never overwrite.
+-        if (IntPtr.Size == 8) BitConverter.GetBytes(parent.ToInt64()).CopyTo(result, rootOffset);
+-        else BitConverter.GetBytes(parent.ToInt32()).CopyTo(result, rootOffset);
++        int nameOffset = Marshal.OffsetOf<RenameHeader>(nameof(RenameHeader.FirstNameChar)).ToInt32();
++        // FILE_RENAME_INFORMATION: allocate sizeof(struct) plus name byte length.
++        // ReplaceIfExists/Flags and RootDirectory are zero; name length excludes NUL.
++        var result = new byte[checked(Marshal.SizeOf<RenameHeader>() + name.Length)];
+         BitConverter.GetBytes((uint)name.Length).CopyTo(result, sizeOffset);
+-        name.CopyTo(result, sizeOffset + sizeof(uint));
++        name.CopyTo(result, nameOffset);
+         return result;
+     }
+ 
+@@ -464,9 +473,13 @@
+     [DllImport("kernel32.dll", SetLastError=true)]
+     [return: MarshalAs(UnmanagedType.Bool)]
+     private static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int cls, [Out] byte[] data, uint len);
+-    [DllImport("kernel32.dll", SetLastError=true)]
+-    [return: MarshalAs(UnmanagedType.Bool)]
+-    private static extern bool SetFileInformationByHandle(SafeFileHandle h, int cls, byte[] data, uint len);
++    [StructLayout(LayoutKind.Sequential)]
++    private struct IoStatusBlock { public IntPtr Status; public UIntPtr Information; }
++    [DllImport("ntdll.dll", ExactSpelling=true)]
++    private static extern int NtSetInformationFile(SafeFileHandle h, out IoStatusBlock ioStatus,
++        [In] byte[] data, uint len, int cls);
++    [DllImport("ntdll.dll", ExactSpelling=true)]
++    private static extern uint RtlNtStatusToDosError(int status);
+     [DllImport("advapi32.dll")]
+     private static extern uint GetSecurityInfo(SafeFileHandle h, int type, uint info, out IntPtr owner,
+         out IntPtr group, out IntPtr dacl, out IntPtr sacl, out IntPtr descriptor);
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
+@@ -34,10 +34,18 @@
+     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+     private static void RunWindows(Action<bool,string> check)
+     {
+-        var header=WindowsProtectedApplyCandidate.RenameBuffer(new IntPtr(1),"fixture.sql");
++        var header=WindowsProtectedApplyCandidate.RenameBuffer("fixture.sql");
+         check(BitConverter.ToUInt32(header,0)==0,"native rename never uses replace flag");
+-        Reject(()=>WindowsProtectedApplyCandidate.RenameBuffer(new IntPtr(1),"../bad.sql"),check,"relative path refused");
+-        Reject(()=>WindowsProtectedApplyCandidate.RenameBuffer(new IntPtr(1),"x.sql:ads"),check,"alternate stream name refused");
++        int rootOffset=IntPtr.Size==8?8:4, lengthOffset=IntPtr.Size==8?16:8;
++        int nameOffset=lengthOffset+sizeof(uint), structBytes=IntPtr.Size==8?24:16;
++        var leafBytes=Encoding.Unicode.GetBytes("fixture.sql");
++        check(header.AsSpan(rootOffset,IntPtr.Size).ToArray().All(b=>b==0) &&
++            BitConverter.ToUInt32(header,lengthOffset)==leafBytes.Length &&
++            header.Length==structBytes+leafBytes.Length &&
++            header.AsSpan(nameOffset,leafBytes.Length).SequenceEqual(leafBytes),
++            "native simple-leaf same-directory rename buffer has exact ABI and NULL RootDirectory");
++        Reject(()=>WindowsProtectedApplyCandidate.RenameBuffer("../bad.sql"),check,"relative path refused");
++        Reject(()=>WindowsProtectedApplyCandidate.RenameBuffer("x.sql:ads"),check,"alternate stream name refused");
+         var root=Directory.CreateTempSubdirectory("pgextwin-win32-apply-fixture-").FullName;
+         var oldPath=Path.Combine(root,"old.sql"); var newPath=Path.Combine(root,"new.sql");
+         var old=Encoding.UTF8.GetBytes("old fixture"); var next=Encoding.UTF8.GetBytes("new fixture");
+@@ -52,6 +60,13 @@
+                 var first=before.Id; var second=staged.Id; var acl=before.OwnerDacl;
+                 check(WindowsProtectedApplyCandidate.Hash(before)==oh && WindowsProtectedApplyCandidate.Hash(staged)==nh,
+                     "native held handles exact initial hashes");
++                bool occupiedRefused=false;
++                try { native.RenameHeld(before,parent,"new.sql"); }
++                catch(System.ComponentModel.Win32Exception) { occupiedRefused=true; }
++                check(occupiedRefused && before.Path==oldPath && staged.Path==newPath &&
++                    before.Id==first && staged.Id==second &&
++                    WindowsProtectedApplyCandidate.Hash(before)==oh && WindowsProtectedApplyCandidate.Hash(staged)==nh,
++                    "native no-replace refuses existing leaf and retains both identities and bytes");
+                 bool interrupted=false;
+                 try { native.SwapFixtureOnly(before,staged,parent,"backup.sql",oh,nh,()=>throw new IOException("fixture interruption")); }
+                 catch(IOException e) when(e.Message=="fixture interruption") { interrupted=true; }
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -44,7 +44,7 @@
+     "dotnet/src/PgExtWin.Cli/Program.cs": "b20f146825613adf243a0a1ace82f370b745a3475aae9e82cbdf29f639fbdbed",
+     "dotnet/src/PgExtWin.Cli/V1Feed.cs": "880017a49ad4a3143291ee75514b9f0a697686eff4f50fdf5bad24d7170c117b",
+     "dotnet/src/PgExtWin.Cli/V1Parity.cs": "73f9ec8dbaf312c2f15d2ed15baecf6fd5b7b6afe9ef41fd05c76090bb1d9c11",
+-    "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs": "acc22b49251bda8080e7f2d37aa204071b7514fc705bc28b9d55b3bd20e2dfa4",
++    "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs": "d12ea7323e2a23f15bcaaf7cadd0754c5b1555d20601e64bf0756a6690f5cf38",
+     "dotnet/src/PgExtWin.Core/PgExtWin.Core.csproj": "ab455f1ad4432ea9123b6522c1d1e92516d7e57694f0a437a9806b665f0714b8",
+     "dotnet/src/PgExtWin.Core/StrictJson.cs": "7b02c3f4a499c05ed320ee0d008c93a6e29e16a13a8682f23aa370ffa2ab9944",
+     "dotnet/src/PgExtWin.Releases/AtomicOriginalBatchDirectory.cs": "fcb88b396a67c371ed5dc84f0eb5cd86cd7df63c4a24874901837e6fe9b25bb7",
+@@ -64,7 +64,7 @@
+     "dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj": "a56a3de2604cf4a4931e19454bcf9a951a31ca977d238da8981450e239342b9a",
+     "dotnet/tests/PgExtWin.Contract.Tests/Program.cs": "a0f15cdb2ce12ab0351e2ad70829da3d5dc8897e111e0a1e3aca963b7c217e71",
+     "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs": "181da5fe5390c70ccf9aba782f295ccb4300a0c97423c9073a2bde2891b4ac4e",
+-    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "a84aa96e904a92c2b0084aa867b4c609b57a3707b1afd0bf27473924747c9406"
++    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "1b62e805f3a320411f719496f642070d82b31bd254e10028bb205ef68ee9a610"
+   },
+   "privateCleanRecordedOverrides": {
+     "dotnet/src/PgExtWin.Cli/PgExtWin.Cli.csproj": "b34c8cf16cd9f3035348595f1c5ceb36ea80e319d1f17491c43a01334c131271",
