@@ -1,0 +1,172 @@
+{
+  "schema": "pgextwin.cli-unsigned-presign-generation-execution-input/v1",
+  "scope": "actual code candidate; unsigned preparation stops before signing, no formal action",
+  "target": {
+    "repo": "pgextwin/catalog-clean-candidate",
+    "candidateRef": "cli-v1-integrated-candidate",
+    "preimageCommit": "f965f51769219ba74adba61f03fafa000d117d07"
+  },
+  "patch": {
+    "path": "candidate.patch",
+    "sha256": "e40ac42c94af2208dc52809e725d82ef64b0a75a537211911431cb4c6661034d",
+    "bytes": 20546,
+    "targets": [
+      {
+        "path": ".github/workflows/cli-presign-build.yml",
+        "preimage": null,
+        "preimageStatus": "connector 404 at pinned candidate",
+        "postSha256": "9a45cb8f69197261d00b07e6700bf36ecc93d4959840d5995b5c08324e6682f2",
+        "bytes": 6282,
+        "stagingCandidatePath": "docs/cli-unsigned-presign-generation-v1/candidate/.github/workflows/cli-presign-build.yml"
+      },
+      {
+        "path": "tools/registry-v1/prepare_cli_presign.py",
+        "preimage": null,
+        "preimageStatus": "connector 404 at pinned candidate",
+        "postSha256": "bf1b5dae014ceef3baaf53df6c27988cee34715a7890c81349a8e1d6d094c321",
+        "bytes": 8383,
+        "stagingCandidatePath": "docs/cli-unsigned-presign-generation-v1/candidate/tools/registry-v1/prepare_cli_presign.py"
+      },
+      {
+        "path": "tools/registry-v1/test_prepare_cli_presign.py",
+        "preimage": null,
+        "preimageStatus": "connector 404 at pinned candidate",
+        "postSha256": "fb494abed36c0cb5f1b7a75f4de91cdc1c870f59f167d5b11329cfe4797d8075",
+        "bytes": 4866,
+        "stagingCandidatePath": "docs/cli-unsigned-presign-generation-v1/candidate/tools/registry-v1/test_prepare_cli_presign.py"
+      }
+    ]
+  },
+  "unchangedExistingSource": [
+    {
+      "path": "tools/registry-v1/compile_feed.py",
+      "blobSha": "9d0827a52d61c466fd6d93f48e631cbd38c46ed6",
+      "sha256": "6d7e457fe3f1337b6bf532dfbdc0ba6871f2ea9ca092ab1ec687dc192930eb20"
+    },
+    {
+      "path": "tools/registry-v1/pack_envelope.py",
+      "blobSha": "db357fecd532e16f6f6632f2d7cb5c6dc00e2d8e",
+      "sha256": "a93cb030eb58e11429a94603fd2887670479bcf42f35441c80813ac42d19fe1e"
+    },
+    {
+      "path": "tools/registry-v1/test_contract.py",
+      "blobSha": "b605348d66f0e173157b9ec0e19c18c9f593377c",
+      "sha256": "69256015ea6a55eb1e2d2455f09e3825f4af6df5095e0d567e3ea0c463f89117"
+    },
+    {
+      "path": "tools/registry-v1/smoke_cli.py",
+      "blobSha": "21e0e75ca05d9768a599af752fcbb46108bd8458",
+      "sha256": "8e5cda2d76946fa058fd3060629b95ea55a538621825eea6ab657e8bc63da4b7"
+    },
+    {
+      "path": "dotnet/src/PgExtWin.Cli/PgExtWin.Cli.csproj",
+      "blobSha": "4d2ab0b9ae14541876863a83d9328bd61dd46bd4",
+      "sha256": null
+    },
+    {
+      "path": "dotnet/global.json",
+      "blobSha": "f1d82977a81602c62671ac77883608a8d3cdf52e",
+      "sha256": null
+    },
+    {
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "blobSha": "2dfe61e652c9cd6a3093f235b300a7000982e100",
+      "sha256": null
+    }
+  ],
+  "newCode": {
+    "generator": "tools/registry-v1/prepare_cli_presign.py",
+    "tests": "tools/registry-v1/test_prepare_cli_presign.py",
+    "workflow": ".github/workflows/cli-presign-build.yml",
+    "actualFunctions": [
+      "Invoke exact existing compile_feed.py; produce exact unsigned catalog-latest.json and bytes/SHA receipt",
+      "Publish .NET self-contained win-x64 pgextwin.exe using existing source and reviewed identity/root pins; copy standalone EXE and invoke existing smoke without companions",
+      "Single Windows workflow, contents:read only, no secret or signing capability; private repository only retention of generated unsigned outputs; public candidate produces ephemeral output and no bytes artifact"
+    ],
+    "existingSignerWorkflowConfirmed": false,
+    "existingReleaseWorkflowConfirmed": false,
+    "realSignImplementation": false
+  },
+  "museApplication": {
+    "expectedCandidatePreimage": "f965f51769219ba74adba61f03fafa000d117d07",
+    "placement": "Apply candidate.patch to isolated reviewed candidate, check three absent files and postimages; do not apply to staging workflow directory. Muse-only candidate application/dispatch.",
+    "newHeadAfterApply": null
+  },
+  "singleSlot": {
+    "workflowFile": "cli-presign-build.yml",
+    "displayName": "CLI unsigned pre-sign build (candidate only)",
+    "runner": "windows-2022",
+    "ref": "cli-v1-integrated-candidate",
+    "workflowRegistration": "New workflow must be recognized in authorized candidate repository before manual run; registration and dispatch by Muse only.",
+    "inputs": {
+      "expected_commit": null,
+      "mode": "both",
+      "catalog_commit": null,
+      "catalog_repository_id": null,
+      "build_repository_id": null,
+      "registry_path": null,
+      "offline_root_path": null,
+      "offline_root_sha256": null,
+      "install_policy_path": null,
+      "dry_run": false
+    },
+    "inputSupply": "Actual independently reviewed registry and offline trust root must be provided as non-secret tracked files at exact reviewed checkout, never place private inputs in a public repository. For private material use owner-controlled local generator instead. Optional install policy uses existing exact names/sequence only; if absent receipt indicates not supplied.",
+    "expectedPrivateArtifact": "cli-presign-unsigned-<run>-a1",
+    "expectedOutput": [
+      "catalog-latest.json",
+      "cli/pgextwin.exe",
+      "presign-build-receipt.json"
+    ],
+    "publicRepoOutput": "No upload of candidate bytes; local owner-controlled generator is the way to retain outputs without publishing",
+    "signing": "Not performed or configured; no ID token/write permission. Existing packer remains separate and unused until independently verified genuine bundle."
+  },
+  "localExecution": {
+    "command": "python tools/registry-v1/prepare_cli_presign.py --help",
+    "essentialInputs": "See script arguments; exact source commit, final repo numeric IDs, reviewed registry+catalog commit for feed, independently reviewed root SHA and file for cli, entirely new owned output directory. --dry-run validates no output.",
+    "expectedReceiptSchema": "pgextwin.cli-presign-build/v1",
+    "expectedStatus": "generated-unsigned",
+    "failure": "No success receipt if subprocess fails; output exists refusal, partial candidate output stays isolated, not usable as success; never replace current.json or existing asset."
+  },
+  "tests": {
+    "existingCompilerContract": {
+      "passed": 19,
+      "total": 19
+    },
+    "newGenerator": {
+      "passed": 8,
+      "total": 8,
+      "scope": "real subprocess compiler using supplied synthetic registry; dry-run/no clobber/invalid input refusal; EXE build/smoke integration simulated only"
+    },
+    "isolatedPatch": {
+      "passed": 5,
+      "total": 5
+    },
+    "workflowYamlBoundary": {
+      "passed": 5,
+      "total": 5
+    },
+    "directEntry": {
+      "passed": 4,
+      "total": 4,
+      "scope": "actual CLI entry dry-run, real compiler invocation and unsigned synthetic output in throwaway Git checkout",
+      "feedBytes": 7154,
+      "feedSha256": "52d4a1dfb2fb833e6a6acd20c5fafdf4f1a7ee7f7141cb03bcea6c9ff97ae756"
+    },
+    "windowsDotnetExecuted": false,
+    "reason": "Linux Cloud has no dotnet SDK or Windows runner. Actual native publish/smoke requires Muse single-slot Windows run."
+  },
+  "ownerHandoff": "One handoff: genuine reviewed registry + final Catalog/Build IDs and commit + separately pinned offline root file/SHA (optional already authorized install policy). No private keys, secrets, signing or release permission requested.",
+  "governance": {
+    "cliComplete": "0/1",
+    "g1": "0/1",
+    "phaseB": "0/2",
+    "newFormalGate": false,
+    "productionApply": false,
+    "realPG": false,
+    "realSignature": false,
+    "realRelease": false,
+    "publicOutput": false,
+    "actualDispatch": false,
+    "merge": false
+  }
+}
