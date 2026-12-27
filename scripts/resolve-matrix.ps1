@@ -7,7 +7,10 @@ param(
     [string]$PostgreSqlConfigPath,
 
     [Parameter(Mandatory = $false)]
-    [string]$EffectiveDate
+    [string]$EffectiveDate,
+
+    [Parameter(Mandatory = $false)]
+    [int]$SelectedPostgreSqlMajor = 0
 )
 
 Set-StrictMode -Version Latest
@@ -381,6 +384,16 @@ foreach ($entry in $matrixEntries) {
     }
 
     $entry | Add-Member -NotePropertyName licenseFiles -NotePropertyValue @($resolvedLicenseFiles)
+}
+
+# Manual producer requests may select one already resolved, eligible PG row.
+# Zero retains the existing complete matrix without changing its content.
+if ($SelectedPostgreSqlMajor -ne 0) {
+    $selectedEntries = @($matrixEntries | Where-Object { [int]$_.major -eq $SelectedPostgreSqlMajor })
+    if ($selectedEntries.Count -ne 1) {
+        throw "Requested PostgreSQL major is not a single eligible matrix row: $SelectedPostgreSqlMajor"
+    }
+    $matrixEntries = $selectedEntries
 }
 
 $matrix = @{ include = $matrixEntries } | ConvertTo-Json -Compress -Depth 10
