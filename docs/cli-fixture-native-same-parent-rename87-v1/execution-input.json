@@ -1,0 +1,278 @@
+{
+  "schema": "pgextwin.cli-fixture-native-same-parent-rename87/v1",
+  "observed": {
+    "run": 52121230712,
+    "job": 161166362186,
+    "artifactId": 17981390389,
+    "receipt": {
+      "bytes": 1316,
+      "sha256": "0ce75aa57f80a66842d70cc354413e48b3e168ed40b9d937b30d38050fa9c004",
+      "status": "fail",
+      "commit": "de4b15623c48ef18b5682c9b111ffc4d62aaaa90",
+      "runId": "52121230712",
+      "scratchCleanup": false,
+      "sourceCheck": {
+        "expected": 32,
+        "matched": 32,
+        "knownMissingOrDifferent": [],
+        "unexpectedCount": 0,
+        "variant": "reviewed integrated postimages plus two recorded clean preimages",
+        "passed": true
+      },
+      "modes": [
+        {
+          "installPlan": false,
+          "status": "pass",
+          "phase": "complete",
+          "restoreExitCode": 0,
+          "buildExitCode": 0,
+          "fixtureExitCode": 0,
+          "fixtureChecks": 152,
+          "diagnosticCodes": [],
+          "temporaryFirewallBlocked": true,
+          "temporaryFirewallCleanup": true,
+          "timedOut": false
+        },
+        {
+          "installPlan": true,
+          "status": "fail",
+          "phase": "fixture_test",
+          "restoreExitCode": 0,
+          "buildExitCode": 0,
+          "fixtureExitCode": 1,
+          "fixtureChecks": null,
+          "diagnosticCodes": [
+            "PGEXTWIN_FIXTURE_FAILURE:PROTECTED:WIN32:207",
+            "PGEXTWIN_FIXTURE_NATIVE:SET_RENAME:87"
+          ],
+          "temporaryFirewallBlocked": true,
+          "temporaryFirewallCleanup": true,
+          "timedOut": false
+        }
+      ]
+    },
+    "zipCrc": "pass",
+    "memberCount": 1,
+    "priorDiagnosticPr": 1465
+  },
+  "localization": {
+    "failure": "SetFileInformationByHandle(FileRenameInfo=3) returns ERROR_INVALID_PARAMETER 87 in first protected fixture swap",
+    "classification": "Actual fixture-only caller reaches native candidate rename primitive; not a production CLI --apply failure",
+    "oldAbi": {
+      "class": "FileRenameInfo=3, not Ex",
+      "replaceFlags": 0,
+      "rootDirectory": "retained parent handle non-null",
+      "nameLength": "UTF-16 byte count excluding NUL",
+      "layoutX64": {
+        "root": 8,
+        "nameLength": 16,
+        "name": 20,
+        "headerSize": 24
+      },
+      "buffer": "old max(headerSize,20+leafBytes+2)",
+      "access": "source DELETE+GENERIC_READ, staged DELETE+GENERIC_READ/WRITE; share=0, parent retained no DELETE share",
+      "sameVolume": true
+    },
+    "unknown": "The failing wrapper call is proven; exact internal reason for 87 is not directly observable. Do not claim root cause within OS wrapper or actual PASS until Windows fixture returns."
+  },
+  "officialSources": [
+    "https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntsetinformationfile",
+    "https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/content/ntifs/ns-ntifs-_file_rename_information",
+    "https://learn.microsoft.com/en-us/windows/desktop/api/winbase/ns-winbase-file_rename_info"
+  ],
+  "candidate": {
+    "api": "NtSetInformationFile with FileRenameInformation=10 (not FileRenameInformationEx), native simple filename with RootDirectory=NULL means same source directory.",
+    "invariants": [
+      "require same exact pinned parent Path and same volume; retained handles/no-delete share unchanged",
+      "source leaf allowlist and CheckRetained before/after unchanged",
+      "flags and RootDirectory zero; no replace, no absolute path, no cwd re-resolution or fallback",
+      "native buffer sizeof(FILE_RENAME_INFORMATION)+UTF16 filename bytes; include FirstNameChar in ABI structure; name length excludes NUL",
+      "IO_STATUS_BLOCK pointer union and ULONG_PTR information; NTSTATUS mapped to Win32 for existing fixed diagnostic; synchronous handles",
+      "no source access/share/ACL/owner/stream/link/rollback modifications; existing --apply exit5 and production behavior remain unchanged"
+    ],
+    "additionalFixtureTests": [
+      "ABI flags/root/length/name exact",
+      "existing-leaf no-replace refusal, both held identities and bytes intact"
+    ],
+    "scope": "No production caller enabled. Existing #1445 primitive fixture callers and #1448 journal remain; real install not authorized."
+  },
+  "target": {
+    "repo": "pgextwin/catalog-clean-candidate",
+    "branch": "cli-v1-integrated-candidate",
+    "head": "de4b15623c48ef18b5682c9b111ffc4d62aaaa90",
+    "paths": [
+      {
+        "path": "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs",
+        "preSha256": "acc22b49251bda8080e7f2d37aa204071b7514fc705bc28b9d55b3bd20e2dfa4",
+        "postSha256": "d12ea7323e2a23f15bcaaf7cadd0754c5b1555d20601e64bf0756a6690f5cf38"
+      },
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs",
+        "preSha256": "a84aa96e904a92c2b0084aa867b4c609b57a3707b1afd0bf27473924747c9406",
+        "postSha256": "1b62e805f3a320411f719496f642070d82b31bd254e10028bb205ef68ee9a610"
+      },
+      {
+        "path": "tools/cli-fixture/source-pins.json",
+        "preSha256": "0225d672c0dc74bca83533738c8f8f08b07d51b940f02acda5cc20c23b6b06bd",
+        "postSha256": "219031bc0fc16127a8c089c5072f5c404f4fd2a67e3e5530ee18f915fa179749"
+      }
+    ],
+    "patch": {
+      "sha256": "a590acb6721657abb2bffa5235e1dbe16cf3686f8018f7b748c93e52589073e4",
+      "bytes": 11282
+    },
+    "dependencyNote": "#1465 already applied and exact head read. #1467 not applied at readback; shared source-pins.json would require composing both exact pin deltas if #1467 is applied first/later. Do not blindly apply both patches if preimages disagree. No other overlap in native/test files."
+  },
+  "tests": {
+    "static": {
+      "passed": 24,
+      "total": 24,
+      "checks": [
+        {
+          "name": "native enum10 only",
+          "ok": true
+        },
+        {
+          "name": "one NtSet call",
+          "ok": true
+        },
+        {
+          "name": "no old Win32 call",
+          "ok": true
+        },
+        {
+          "name": "no ReplaceIfExists flags",
+          "ok": true
+        },
+        {
+          "name": "root null buffer no path encoding",
+          "ok": true
+        },
+        {
+          "name": "same exact held parent",
+          "ok": true
+        },
+        {
+          "name": "source and parent retained",
+          "ok": true
+        },
+        {
+          "name": "same volume",
+          "ok": true
+        },
+        {
+          "name": "safe leaf guard",
+          "ok": true
+        },
+        {
+          "name": "before/after retained",
+          "ok": true
+        },
+        {
+          "name": "no path fallback",
+          "ok": true
+        },
+        {
+          "name": "status mapped",
+          "ok": true
+        },
+        {
+          "name": "path changed after success",
+          "ok": true
+        },
+        {
+          "name": "IO_STATUS_BLOCK pointer layout",
+          "ok": true
+        },
+        {
+          "name": "old rollback body byte unchanged",
+          "ok": true
+        },
+        {
+          "name": "open access/share/ACL block unchanged",
+          "ok": true
+        },
+        {
+          "name": "prepare and guard code unchanged",
+          "ok": true
+        },
+        {
+          "name": "actual fixture verifies ABI",
+          "ok": true
+        },
+        {
+          "name": "actual fixture tests occupant refusal",
+          "ok": true
+        },
+        {
+          "name": "actual fixture rollback tests kept",
+          "ok": true
+        },
+        {
+          "name": "source roster32 unchanged",
+          "ok": true
+        },
+        {
+          "name": "two pins only",
+          "ok": true
+        },
+        {
+          "name": "two exact postimages pins",
+          "ok": true
+        },
+        {
+          "name": "diagnostic message fixed",
+          "ok": true
+        }
+      ]
+    },
+    "actualIsolatedGit": {
+      "forwardCheck": 0,
+      "reverseCheck": 0,
+      "copiesUnchanged": true
+    },
+    "actualLocalAbiModel": {
+      "x86": {
+        "header": 16,
+        "root": 4,
+        "length": 8,
+        "name": 12,
+        "ioStatus": 8
+      },
+      "x64": {
+        "header": 24,
+        "root": 8,
+        "length": 16,
+        "name": 20,
+        "ioStatus": 16
+      },
+      "fourLeavesEach": "8/8 PASS",
+      "note": "ctypes/byte model on Linux; not actual C# Marshal or Windows native call."
+    },
+    "unmeasured": [
+      "C# compile",
+      "Windows NT rename and existing protected/journal fixtures",
+      "scratchCleanup recovery",
+      "real production apply"
+    ]
+  },
+  "next": {
+    "recommendDispatch": true,
+    "workflow": ".github/workflows/cli-contract-fixtures.yml",
+    "displayName": "CLI v1 contract fixtures (private Windows only)",
+    "inputs": "expected_commit=<actual full candidate commit after Muse checks and applies patch>",
+    "expectation": "Existing result-only receipt. Accept real protected/journal test PASS only on actual successful run; native diagnostic preserved on fail; existing scratchCleanup must pass for aggregate. Do not infer actual production apply or signed feed."
+  },
+  "governance": {
+    "cliCandidateCompletion": "0/1",
+    "formalBindingCount": 0,
+    "realApply": false,
+    "realSignature": false,
+    "release": false,
+    "publish": false,
+    "merge": false,
+    "dispatch": false,
+    "settingsChange": false,
+    "newGates": false
+  }
+}
