@@ -1,0 +1,84 @@
+{
+  "schema": "pgextwin.test-candidate-input/v1",
+  "targetRepo": "pgextwin/catalog-clean-candidate",
+  "targetBranch": "cli-v1-integrated-candidate",
+  "base": "6e81bedbb974eccd4b265c66c996e3415e9a8fb9",
+  "applyOrder": [
+    {
+      "pr": 1600,
+      "head": "aa4b4b9a6126428c091985f1070cea6b8319d147",
+      "patchPath": "docs/signed-feed-connected-fixture-6e81bedb/candidate.patch",
+      "sha256": "1ed4c3ff8f186bbe01878b824f02caecbc3445d0649c6b53dff32b14bbe8f842",
+      "expectedSourcePinsSha256": "d8a25f1bacf90b8690b44c7be17b3ec6f3879b95cfaca0f9ae31c80077cc0c67"
+    },
+    {
+      "patchPath": "docs/signed-feed-windows-ci-6e81bedb/candidate.patch",
+      "sha256": "4356b6e01d86546ece13618fe2a1a1357b60ab619b1dde0ea8376e43429a355b",
+      "bytes": 13475
+    }
+  ],
+  "files": [
+    {
+      "path": "tools/cli-fixture/signed-feed-connection/run_signed_feed_connection.py",
+      "preSha256": null,
+      "postSha256": "a8392000c1c1a565c48cbd17f59a47095ee2c191ed0530a87e9bde2412a05e0d"
+    },
+    {
+      "path": "tools/cli-fixture/run-signed-feed-connection.ps1",
+      "preSha256": null,
+      "postSha256": "310c8e65999deccfb6d31b4272a77584d4069aaeaa5fef90458041d6eccd4745"
+    },
+    {
+      "path": "tools/cli-fixture/source-pins.json",
+      "preSha256": "d8a25f1bacf90b8690b44c7be17b3ec6f3879b95cfaca0f9ae31c80077cc0c67",
+      "postSha256": "bb88e8e7e4b85c8f1be556f2930b0596d2a4ed993f33b1c0a64c170ca1a86079"
+    },
+    {
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "preSha256": "f4257e3497ee0437dabacc861adfebb28019e076a6a844140ba73c4c5f10f04d",
+      "postSha256": "87268878c114c1df689ee66ba1166cb6c1a3fd47bc253137a8795545014c26bf"
+    }
+  ],
+  "dependency": {
+    "python": "CPython >=3.11, actual runner python path checked",
+    "publicIndex": "https://pypi.org/simple",
+    "exactVersions": {
+      "cryptography": "50.0.0",
+      "cffi": "2.1.1",
+      "pycparser": "3.0"
+    },
+    "windowsWheelSupplyObserved": false,
+    "network": "only public wheel-only restore before temporary firewall; fixture process blocked outbound"
+  },
+  "localTests": {
+    "actualSignedFeedChecks": 5,
+    "negativePinChecks": 2,
+    "yamlChecks": 4,
+    "patchApply": true,
+    "reverseCheck": true,
+    "postimageMatch": 4,
+    "windowsPowerShellExecuted": false,
+    "windowsFixtureExecuted": false
+  },
+  "dispatch": {
+    "workflow": "cli-contract-fixtures.yml",
+    "ref": "cli-v1-integrated-candidate",
+    "expected_commit": "<full post-apply HEAD>",
+    "receipt": "cli-contract-fixture-<run>-a1",
+    "expected": {
+      "status": "pass",
+      "signedFeedConnectionFixture": {
+        "status": "pass",
+        "sourcePins": 6,
+        "checks": 5,
+        "temporaryFirewallBlocked": true,
+        "temporaryFirewallCleanup": true,
+        "scratchCleanup": true,
+        "realSignature": false,
+        "realProductionFeedVerified": false
+      },
+      "existingSourceCheck": "32/32"
+    }
+  },
+  "noProductionOperation": true
+}
