@@ -1,0 +1,235 @@
+{
+  "schema": "pgextwin.phase-b-2repo-post-verify-rollback.v1",
+  "authored_by": "Muse",
+  "prerequisite_pr": {
+    "pr_number": 1308,
+    "branch": "rehearsal/phase-b-2repo-clean-cutover-direct-input-v1",
+    "head_sha": "c329c6a31049e1f79bdb1279d6179aba3e90262e",
+    "deduplication_note": "Cutover execution commands live in #1308; this pack adds only post-cutover read-only verification, archive/delete decision boundaries, and interruption-point rollback procedures."
+  },
+  "related_prs": {
+    "clean_catalog_seed_pr_1297": "b15e75647ee091b3a8450f40a1454eafd80c5303",
+    "seo_6_clean_catalog_pr_1307": "c02ecf5700eecbda7d34978b0214eac6b60976c2"
+  },
+  "numerator_projection": {
+    "metric": "clean切替 Phase B 2リポ",
+    "current": "0/2",
+    "after_g1_pr1308_and_post_verify_pass": "2/2",
+    "this_pr_numerator_delta": 0,
+    "executed_in_this_pr": false
+  },
+  "repositories": {
+    "old_build": {
+      "id": 1405931353,
+      "pre_name": "pgextwin/build",
+      "pre_visibility": "public",
+      "pre_private": false,
+      "pre_archived": false,
+      "pre_has_pages": false,
+      "observed_head_sha": "854efcd52d2b10c0478fd1290a7a6b87874f744a",
+      "post_name": "pgextwin/build-dev",
+      "post_visibility": "private",
+      "post_private": true
+    },
+    "old_catalog": {
+      "id": 1405939279,
+      "pre_name": "pgextwin/catalog",
+      "pre_visibility": "public",
+      "pre_private": false,
+      "pre_archived": false,
+      "pre_has_pages": true,
+      "pre_pages_url": "https://pgextwin.github.io/catalog/",
+      "observed_head_sha": "69cebbe314d2f0ae44406d215c6184c30ded020b",
+      "post_name": "pgextwin/catalog-dev",
+      "post_visibility": "private",
+      "post_private": true
+    },
+    "clean_build_candidate": {
+      "id": 1512723678,
+      "pre_name": "pgextwin/build-clean-candidate",
+      "pre_visibility": "public",
+      "pre_private": false,
+      "pre_archived": false,
+      "pre_has_pages": false,
+      "observed_head_sha": "01b8be6266b5054ec5f5f695828309f8c1e22beb",
+      "post_name": "pgextwin/build",
+      "post_visibility": "public",
+      "post_private": false
+    },
+    "clean_catalog_candidate": {
+      "id": 1512723737,
+      "pre_name": "pgextwin/catalog-clean-candidate",
+      "pre_visibility": "private",
+      "pre_private": true,
+      "pre_archived": false,
+      "pre_has_pages": false,
+      "observed_head_sha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+      "post_name": "pgextwin/catalog",
+      "post_visibility": "public",
+      "post_private": false,
+      "post_expected_pages_url": "https://pgextwin.github.io/catalog/"
+    }
+  },
+  "post_cutover_checklist": [
+    {
+      "id": "CHK-01",
+      "category": "id_and_name_immutability",
+      "description": "All 4 repositories match their exact numeric GitHub IDs at their post-cutover names (build-dev=1405931353, build=1512723678, catalog-dev=1405939279, catalog=1512723737)."
+    },
+    {
+      "id": "CHK-02",
+      "category": "visibility",
+      "description": "build-dev and catalog-dev are private; build and catalog are public."
+    },
+    {
+      "id": "CHK-03",
+      "category": "head_immutability",
+      "description": "Each repository's default branch main HEAD SHA is unchanged across the rename and visibility transition compared to the pre-cutover snapshot."
+    },
+    {
+      "id": "CHK-04",
+      "category": "redirects_and_urls",
+      "description": "Old candidate names (build-clean-candidate, catalog-clean-candidate) resolve cleanly without collision; production URLs https://github.com/pgextwin/build and https://github.com/pgextwin/catalog serve IDs 1512723678 and 1512723737."
+    },
+    {
+      "id": "CHK-05",
+      "category": "pages_and_settings",
+      "description": "GitHub Pages on pgextwin/catalog (1512723737) is enabled and serves https://pgextwin.github.io/catalog/ (EN/JA & non-included 29/29); pgextwin/catalog-dev (1405939279) does not expose public Pages; ready for SEO #1307 cutover."
+    },
+    {
+      "id": "CHK-06",
+      "category": "archive_or_delete_decision",
+      "description": "Keep build-dev and catalog-dev private during rollback window; archive or delete requires separate explicit owner decision after CHK-01..CHK-05 PASS (auto-delete strictly prohibited)."
+    }
+  ],
+  "archive_and_delete_policy": {
+    "auto_delete_prohibited": true,
+    "recommended_order": "retain_private_during_rollback_window -> owner_approved_archive -> separate_owner_approved_delete_if_desired",
+    "requires_post_verify_pass": true,
+    "requires_explicit_owner_approval": true
+  },
+  "rollback_branches": [
+    {
+      "branch_id": "BP-1",
+      "interruption_point": "Failed after old pgextwin/build (1405931353) was renamed to build-dev / privatized, before build-clean-candidate was renamed",
+      "reverse_steps": [
+        {
+          "order": 1,
+          "target_id": 1405931353,
+          "action": "restore_visibility_public",
+          "repo": "pgextwin/build-dev"
+        },
+        {
+          "order": 2,
+          "target_id": 1405931353,
+          "action": "rename_back",
+          "from_name": "pgextwin/build-dev",
+          "to_name": "pgextwin/build"
+        }
+      ],
+      "resume_precondition": "verify_phase_b_readonly.py --mode pre-cutover PASS + root cause resolved + owner re-approval"
+    },
+    {
+      "branch_id": "BP-2",
+      "interruption_point": "Failed after build-clean-candidate (1512723678) was renamed to pgextwin/build",
+      "reverse_steps": [
+        {
+          "order": 1,
+          "target_id": 1512723678,
+          "action": "release_name_first",
+          "from_name": "pgextwin/build",
+          "to_name": "pgextwin/build-clean-candidate"
+        },
+        {
+          "order": 2,
+          "target_id": 1405931353,
+          "action": "restore_visibility_public",
+          "repo": "pgextwin/build-dev"
+        },
+        {
+          "order": 3,
+          "target_id": 1405931353,
+          "action": "rename_back",
+          "from_name": "pgextwin/build-dev",
+          "to_name": "pgextwin/build"
+        }
+      ],
+      "resume_precondition": "verify_phase_b_readonly.py --mode pre-cutover PASS + root cause resolved + owner re-approval"
+    },
+    {
+      "branch_id": "BP-3",
+      "interruption_point": "Failed after old pgextwin/catalog (1405939279) was renamed to catalog-dev / privatized, before catalog-clean-candidate was renamed",
+      "reverse_steps": [
+        {
+          "order": 1,
+          "target_id": 1405939279,
+          "action": "restore_visibility_public",
+          "repo": "pgextwin/catalog-dev"
+        },
+        {
+          "order": 2,
+          "target_id": 1405939279,
+          "action": "rename_back",
+          "from_name": "pgextwin/catalog-dev",
+          "to_name": "pgextwin/catalog"
+        },
+        {
+          "order": 3,
+          "target_id": 1405939279,
+          "action": "verify_pages_restored",
+          "expected_url": "https://pgextwin.github.io/catalog/"
+        }
+      ],
+      "optional_unit1_rollback": "Run BP-2 if reverting build pair simultaneously",
+      "resume_precondition": "verify_phase_b_readonly.py --mode pre-cutover PASS + Pages HTTP 200 restored + owner re-approval"
+    },
+    {
+      "branch_id": "BP-4",
+      "interruption_point": "Failed after catalog-clean-candidate (1512723737) was renamed to pgextwin/catalog / publicized, or CHK-01..CHK-05 failed",
+      "reverse_steps": [
+        {
+          "order": 1,
+          "target_id": 1512723737,
+          "action": "restore_visibility_private",
+          "repo": "pgextwin/catalog"
+        },
+        {
+          "order": 2,
+          "target_id": 1512723737,
+          "action": "release_name_first",
+          "from_name": "pgextwin/catalog",
+          "to_name": "pgextwin/catalog-clean-candidate"
+        },
+        {
+          "order": 3,
+          "target_id": 1405939279,
+          "action": "restore_visibility_public",
+          "repo": "pgextwin/catalog-dev"
+        },
+        {
+          "order": 4,
+          "target_id": 1405939279,
+          "action": "rename_back",
+          "from_name": "pgextwin/catalog-dev",
+          "to_name": "pgextwin/catalog"
+        },
+        {
+          "order": 5,
+          "target_id": 1405939279,
+          "action": "verify_pages_restored",
+          "expected_url": "https://pgextwin.github.io/catalog/"
+        }
+      ],
+      "optional_unit1_rollback": "Run BP-2 if reverting build pair simultaneously",
+      "resume_precondition": "verify_phase_b_readonly.py --mode pre-cutover PASS + Pages HTTP 200 restored + root cause resolved + owner re-approval"
+    }
+  ],
+  "governance": {
+    "draft_pr_only": true,
+    "read_only_verification_only": true,
+    "repo_mutation_executed": false,
+    "auto_delete_executed": false,
+    "new_gates_added": 0,
+    "new_denominators_added": 0
+  }
+}
