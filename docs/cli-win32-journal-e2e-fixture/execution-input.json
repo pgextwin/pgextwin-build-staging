@@ -1,0 +1,160 @@
+{
+  "schema": "pgextwin.cli-win32-journal-e2e-fixture/v1",
+  "prior": {
+    "pr": 1445,
+    "head": "bcd0e1f70e9b2462a56ce85e0459d849b2e76e71",
+    "nativeCandidateSha256": "acc22b49251bda8080e7f2d37aa204071b7514fc705bc28b9d55b3bd20e2dfa4",
+    "prior1443": "a34a984a9bb51e6eefc5825b4c0319445e4f073b",
+    "preimageVerified": true,
+    "actualCleanApplied": false
+  },
+  "source": {
+    "catalogCleanRecordedHead": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+    "actualPrivateCleanRead": "404, not proof of absence",
+    "candidateLocal": "recovered exact fixed seed + #1443 and #1445 recorded relevant postimages",
+    "patchApplyCheckAgainst1445Local": true,
+    "reverseApplyCheck": true
+  },
+  "patch": {
+    "name": "candidate.patch",
+    "bytes": 18509,
+    "sha256": "a2d31c939c8bbc6c43a8c8850c0b3d8ba4eb2af6eb1701943fd0f738dd6d9e7d",
+    "paths": [
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/Program.cs",
+        "beforeSha256": "a2a372d539e6f2962e500368ad31e48e67d7961fa243de6b5639b01ebc9ea57f",
+        "afterSha256": "ff16ab6acc31f0a97bdbf95dbd406b74c32e00be37160a9b2590135649dd9b74",
+        "bytes": 949
+      },
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs",
+        "beforeSha256": null,
+        "afterSha256": "181da5fe5390c70ccf9aba782f295ccb4300a0c97423c9073a2bde2891b4ac4e",
+        "bytes": 16903,
+        "lines": 299
+      }
+    ],
+    "files": 2,
+    "sourceOnly": "opt-in test assembly; production sources unchanged"
+  },
+  "fixture": {
+    "scope": "dedicated controlled synthetic temp root, generated fixture marker and independently held journal SHA, fixed file names and no real PG identity/ZIP/SQL execution",
+    "payload": [
+      {
+        "relative": "share/extension/vector.control",
+        "action": "owned synthetic replacement"
+      },
+      {
+        "relative": "share/extension/vector--1.2.3.sql",
+        "action": "synthetic new file creation"
+      }
+    ],
+    "ledger": "OWNERS.json existing shape, old/new synthetic generations; ledger last",
+    "durableJournal": "native CREATE_NEW/write-through/FlushToDisk #1445, exact initial identities and member SHA+owner/DACL snapshots for old/new, independently pinned journal digest before first move",
+    "nativeMutation": "retained handles, no-replace rename and held IDs; check entire recognized prefix before any commit/recovery move",
+    "interruption": [
+      {
+        "afterRename": 1,
+        "state": "replacement old -> backup",
+        "expected": "rollback"
+      },
+      {
+        "afterRename": 2,
+        "state": "replacement stage -> target",
+        "expected": "rollback"
+      },
+      {
+        "afterRename": 3,
+        "state": "new file stage -> target",
+        "expected": "rollback"
+      },
+      {
+        "afterRename": 4,
+        "state": "old ledger -> backup",
+        "expected": "rollback"
+      },
+      {
+        "afterRename": 5,
+        "state": "new ledger -> target",
+        "expected": "committed; verified new state remains"
+      }
+    ],
+    "child": "test child exits 73 after each distinct native rename; abrupt process exit, not power failure",
+    "verification": "independent reopen of journal and all target/stage/backup names using native candidate; compare IDs/bytes/owner/DACL. Committed state retains new data; explicit fixture-only reverse checks originals, not a production uninstall/rollback authorization.",
+    "negativeCases": [
+      "fixture modified stage bytes",
+      "wrong independently held journal digest"
+    ],
+    "rollback": "after preflight of all rows, reverse existing file/creation/ledger moves by retained handles; no overwrite or deletion by native candidate; only isolated test root cleanup",
+    "productionImplementation": false
+  },
+  "tests": {
+    "portableActual": {
+      "platform": "Linux",
+      "passed": 12,
+      "total": 12,
+      "method": "real dedicated temporary file I/O, SHA/Unix inode/dev/link/mode, five real separate Python child process exits; no Windows ACL, Win32, signed feed or C# operation",
+      "cases": [
+        "normal commit and exact explicit fixture reverse",
+        "abrupt exit after native analogue positions 1–5",
+        "bad journal digest",
+        "hardlink",
+        "modified stage",
+        "non-prefix state",
+        "symlink",
+        "unexpected backup"
+      ]
+    },
+    "staticSourceScope": {
+      "passed": 14,
+      "total": 14
+    },
+    "windowsCsharp": {
+      "executed": false,
+      "result": null,
+      "reason": "No dotnet SDK or Windows runtime in attached Linux; dedicated .NET Windows test workflow not confirmed; no new CI dispatch"
+    },
+    "realWindowsE2E": false,
+    "realPgApply": false,
+    "powerLossTest": false
+  },
+  "commands": {
+    "applyInIsolatedCandidate": [
+      "verify actual source, #1443/#1445 exact dependencies and candidate preimage",
+      "git apply --check candidate.patch",
+      "git apply candidate.patch",
+      "python3 -B test_source_scope.py <isolated-catalog-checkout>",
+      "python3 -B test_fixture_protocol.py"
+    ],
+    "existingWindowsContract": [
+      "dotnet run --project dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj -p:EnablePgExtWinInstallPlan=false",
+      "dotnet run --project dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj -p:EnablePgExtWinInstallPlan=true"
+    ],
+    "reverseCandidate": "git apply --reverse --check candidate.patch; git apply --reverse candidate.patch only in isolated checkout; verify preimage hash, added fixture file absent",
+    "workflowDispatch": null
+  },
+  "notClosed": [
+    "C# compile and execution",
+    "native NTFS live fixture (including real owner/DACL/handle checks)",
+    "actual protected production multi-file journal, ownership ledger commit, and process/power-loss recovery integration into real CLI",
+    "real Windows NativeAOT and real signed feed/authorization",
+    "actual PostgreSQL installation, SQL, and real recovery (not authorized)"
+  ],
+  "preservation": {
+    "applyExit5Unchanged": true,
+    "newFormalGate": false,
+    "cliSignedFeedCandidate": "0/1",
+    "actualWindowsE2e": false,
+    "formalProduction": "296/296",
+    "formalNoticeClosure": "83/83",
+    "G1": "0/1",
+    "actualDocs": "0/68",
+    "merge": false,
+    "actualApply": false,
+    "publication": false,
+    "sign": false,
+    "release": false,
+    "dispatch": false,
+    "upstreamSend": false
+  }
+}
