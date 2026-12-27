@@ -1,0 +1,90 @@
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+@@ -45,6 +45,66 @@
+             response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+             return Task.FromResult(response);
+         }
++    }
++
++
++    // Test-only closed transport: observe the existing central 503 retry and
++    // numeric asset-ID fallback without a live endpoint, token or key.
++    private sealed class FixtureCentralFallbackTransport(string browserUrl, string apiUrl, byte[] bytes)
++        : HttpMessageHandler
++    {
++        internal int BrowserRequests { get; private set; }
++        internal int ApiRequests { get; private set; }
++
++        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
++        {
++            token.ThrowIfCancellationRequested();
++            var uri = request.RequestUri?.AbsoluteUri;
++            if (request.Method != HttpMethod.Get || request.Headers.Authorization is not null || request.Content is not null)
++                throw new InvalidDataException("Unexpected fallback fixture request; no live transport");
++            if (uri == browserUrl && BrowserRequests < 3 && ApiRequests == 0 && request.Headers.Accept.Count == 0)
++            {
++                BrowserRequests++;
++                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
++            }
++            if (uri == apiUrl && BrowserRequests == 3 && ApiRequests == 0 &&
++                request.Headers.Accept.Count == 1 && request.Headers.Accept.Single().MediaType == "application/octet-stream")
++            {
++                ApiRequests++;
++                var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
++                response.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
++                return Task.FromResult(response);
++            }
++            throw new InvalidDataException("Unexpected fallback fixture sequence; no live transport");
++        }
++    }
++
++    private static async Task ObserveCentralFallbackAsync(string parent, V1Catalog catalog,
++        V1Item pinned, byte[] bytes, Action<bool,string> check)
++    {
++        var directory = Path.Combine(parent, "central-fallback");
++        Directory.CreateDirectory(directory);
++        // Fixture IDs and asset path from CreateFixture, not production IDs.
++        var api = "https://api.github.com/repos/" + pinned.Repository + "/releases/assets/" +
++            pinned.AssetId!.Value.ToString(CultureInfo.InvariantCulture);
++        var transport = new FixtureCentralFallbackTransport(pinned.DownloadUrl, api, bytes);
++        using var downloader = new PinnedBrowserDownloader(FixtureBuildId, transport);
++        var receipt = await downloader.DownloadAsync(pinned.Pin(catalog.Commit), directory, CancellationToken.None);
++
++        check(transport.BrowserRequests == 3 && transport.ApiRequests == 1,
++              "actual central fixture: three 503 responses then one exact pinned numeric API asset request");
++        check(receipt.RepositoryId == pinned.RepositoryId && receipt.ReleaseId == pinned.ReleaseId &&
++              receipt.AssetId == pinned.AssetId && receipt.Size == pinned.Bytes &&
++              receipt.Sha256 == pinned.Sha256 && receipt.VerificationLevel == "INTEGRITY_ONLY",
++              "actual fallback fixture receipt retains original pin identities and integrity-only level");
++        var original = Path.Combine(directory, pinned.AssetName);
++        check(Path.GetFullPath(receipt.FilePath) == Path.GetFullPath(original) &&
++              File.ReadAllBytes(original).SequenceEqual(bytes),
++              "actual fallback fixture preserves the original bytes at the canonical filename");
++        check(Directory.EnumerateFileSystemEntries(directory).SequenceEqual([original]),
++              "actual fallback fixture leaves only the original file, not a partial transfer");
++        HttpsPinVerifier.VerifyBytes(File.ReadAllBytes(original), pinned.Bytes, pinned.Sha256,
++            pinned.AssetName, pinned.ZipProfile);
+     }
+ 
+     private static (V1Catalog Catalog, Dictionary<string, byte[]> Assets) CreateFixture()
+@@ -166,6 +226,7 @@
+         var parent=Directory.CreateTempSubdirectory("pgextwin-ldv-contract-fixture-").FullName;
+         try
+         {
++            await ObserveCentralFallbackAsync(parent, catalog, selected[0], assets[selected[0].DownloadUrl], check);
+             var singleHandler=new FixtureTransport(assets);
+             var dir=await StageFixtureAsync(parent,"single",catalog,selected,singleHandler,"route_example",check);
+             check(singleHandler.Requests.SequenceEqual([selected[0].DownloadUrl]),"actual downloader fixture single exact URL only");
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -57,7 +57,7 @@
+     "dotnet/src/PgExtWin.Releases/PinnedBrowserDownloader.cs": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64",
+     "dotnet/src/PgExtWin.Releases/ReleasePins.cs": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7",
+     "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "54271c93d3331598c88650318301124b88d84bc3ee8d53848de433079c8bef9b",
+-    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "c3c37e7c4456e57cbdb127f3d3bd8c699c69eb5bd5e0a4d726244c07fc4af632",
++    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "5a982dd344a02aa70b54ee1b3675c77753704c154f4e1febedf4b7a9d366b45b",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "0af312229d2f441d42d09db130fe27b289ebf2c8cf263925e6b2427c7d641778",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallTransactionCandidate.cs": "1641958cc044b67f2dd7cb87a649e69bde33d0e4d68076ce31b7da77634c9b02",
+     "dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs": "73f191ec46b74782494bd00fbcdae4b69bb29d08ebbb5a66d631b3f0f36694d4",
