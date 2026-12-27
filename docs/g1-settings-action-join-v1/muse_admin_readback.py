@@ -17,6 +17,9 @@ SOURCE="muse_0832_supplied"
 SOURCE841="muse_0841_supplied"
 ADDITIONAL=HERE/"muse-0841-admin-public-projection.json"
 ADDITIONAL_SHA="3a5a3185920697e291ac1d668ca36a86e38e5249e318a587447e3eb6bca58eef"
+SOURCE850="muse_0850_approx_supplied"
+PROTECTION=HERE/"muse-0850-protection-public-projection.json"
+PROTECTION_SHA="4947678d62a4e2869ef2ae4645134c605e0a2cc9177cda53f936313fe3b2eb66"
 
 def load(path=PROJECTION):
     body=path.read_bytes()
@@ -83,58 +86,111 @@ def merge_additional(base,path=ADDITIONAL):
             "defaultBranch":"08:32","hasProjects":"08:32"}
     return data,joined
 
+def merge_protection(base,path=PROTECTION):
+    """Add newly supplied exact protected-main details, preserving literal current values."""
+    body=path.read_bytes()
+    if hashlib.sha256(body).hexdigest()!=PROTECTION_SHA:raise ValueError("protection readback changed")
+    data=json.loads(body)
+    if (data["schema"]!="pgextwin.muse-admin-protection-readback/v1"
+        or data["source"]!="Muse_supplied_gh_api_readback" or data["independentlyRetrieved"]
+        or data["settingsModified"] or data["secretOrVariableValuesRead"]):
+        raise ValueError("protection readback scope")
+    latest={r["repositoryId"]:r for r in data["rows"]}
+    if set(latest)!=IDS or len(latest)!=len(data["rows"]):raise ValueError("protection readback identity scope")
+    joined=copy.deepcopy(base)
+    for rid,new in latest.items():
+        row=joined[rid];previous=row["branchProtectionLatest"];p=new["mainProtection"]
+        if (new["fullName"]!=row["fullName"] or new["visibility"]!=row["visibility"]
+            or new["hasDiscussions"]!=row["hasDiscussions"] or p["protected"]!=previous["protected"]):
+            raise ValueError("current identity or protection state changed")
+        if p["protected"]:
+            checks=p["required_status_checks"];reviews=p["required_pull_request_reviews"]
+            if (checks["strict"]!=previous["strict"] or checks["contexts"]!=previous["contexts"]
+                or checks["contexts"]!=[x["context"] for x in checks["checks"]]):
+                raise ValueError("supplied protection context mismatch")
+            row["branchProtectionLatest"]={"protected":True,"strict":checks["strict"],
+                "contexts":checks["contexts"],"checkAppBindings":checks["checks"],
+                "pullRequestReviewsPresent":True,"dismissStale":reviews["dismiss_stale_reviews"],
+                "exactApprovingReviewCount":reviews["required_approving_review_count"],
+                "enforceAdmins":p["enforce_admins"],"allowForcePushes":p["allow_force_pushes"],
+                "allowDeletions":p["allow_deletions"],"fullProtection":p}
+        else:
+            if p!={"protected":False,"httpStatus":404}:raise ValueError("unprotected observation mismatch")
+            row["branchProtectionLatest"]=p
+        row["observationSources"]["branchProtectionLatest"]="08:50 approximate"
+        row["observationSources"]["visibility"]="08:50 approximate"
+        row["observationSources"]["hasDiscussions"]="08:50 approximate"
+    return data,joined
+
 def current_settings(row):
     """Exact supplied admin fields in existing planner schema; missing parts stay null."""
-    ap=row["actionsPolicy"];pg=row["pages"]
+    ap=row["actionsPolicy"];pg=row["pages"];bp=row["branchProtectionLatest"]
+    protected=({"protected":True,"strict":bp["strict"],"checks":bp["checkAppBindings"],
+       "enforce_admins":bp["enforceAdmins"],"required_approving_review_count":bp["exactApprovingReviewCount"],
+       "allow_force_pushes":bp["allowForcePushes"],"allow_deletions":bp["allowDeletions"]}
+       if bp["protected"] else {"protected":False})
     return {"actions_policy":{"enabled":ap["enabled"],"allowed_actions":ap["allowedActions"],"sha_pinning_required":ap["shaPinningRequired"]},
         "pages_observed":({"present":True,"build_type":pg["buildType"],"html_url":pg["htmlUrl"]} if pg["present"] else {"present":False}),
-        "branch_protection_observed":None if row["mainProtected"] else {"protected":False},
+        "branch_protection_observed":protected,
         "workflow_permissions":{"default_workflow_permissions":row["workflowPermissions"]["defaultWorkflowPermissions"],"can_approve_pull_request_reviews":row["workflowPermissions"]["canApprovePullRequestReviews"]},
         "private_vulnerability_reporting":row["currentPvr"]["value"]}
 
 def target_inputs(settings,observed,engine,targets,snapshot):
-    """Keep the existing goal and supply complete current admin rows only."""
+    """Supply all four exact current administrator rows; never create goal values."""
     original=engine.build_plan(targets,snapshot,settings)
     candidate=copy.deepcopy(settings)
     if candidate["existing_fixed_policy"]["catalog_discussions_enabled"] is not True:
         raise ValueError("existing Catalog Discussions policy changed")
     candidate["roles"]["clean_catalog"]["has_discussions"]={"supplied":True,"value":True}
-    before=engine.build_plan(targets,snapshot,candidate)
-    prior_resolved=sorted(set(original["unsupplied"])-set(before["unsupplied"]))
+    previous_goal_only=engine.build_plan(targets,snapshot,candidate)
+    prior_resolved=sorted(set(original["unsupplied"])-set(previous_goal_only["unsupplied"]))
     if prior_resolved!=["clean_catalog.has_discussions"]:raise ValueError("existing #1617 delta changed")
-    partial={str(rid):current_settings(row) for rid,row in observed.items()}
-    complete={rid:row for rid,row in partial.items() if engine.admin_input_ok(row)}
-    if set(complete)!={"1512723678","1512723737"}:raise ValueError("unexpected exact administrator row scope")
-    # The existing planner can use partial supplied admin rows for observations;
-    # full existing_admin_readback remains unresolved until all four are exact.
+    current={str(rid):current_settings(row) for rid,row in observed.items()}
+    complete={rid:row for rid,row in current.items() if engine.admin_input_ok(row)}
+    if set(complete)!=set(map(str,IDS)):raise ValueError("exact current admin readback remains incomplete")
+    # Reproduce the exact previous #1618 planner state using only its two clean
+    # observations, then supply the additional two exact current observations.
+    previous={rid:complete[rid] for rid in ("1512723678","1512723737")}
+    candidate["approved_current_admin_snapshot"]=previous
+    before=engine.build_plan(targets,snapshot,candidate)
     candidate["approved_current_admin_snapshot"]=complete
     after=engine.build_plan(targets,snapshot,candidate)
     resolved=sorted(set(before["unsupplied"])-set(after["unsupplied"]))
     added=sorted(set(after["unsupplied"])-set(before["unsupplied"]))
-    if resolved or added or after["existing_admin_observation"] is not None:
+    if resolved!=["existing_admin_readback"] or added or after["existing_admin_observation"]!=complete:
         raise ValueError("unexpected existing planner input delta")
+    if after["settings_ready"] or after["g1_owner_selection"] is not None or after["phase_b_execution_approval"] is not None:
+        raise ValueError("current readback cannot authorize execution")
     return after,{"before":len(before["unsupplied"]),"after":len(after["unsupplied"]),"resolved":resolved,
                   "previousResolved1617":prior_resolved,"added":added,
-                  "basis":"complete clean current readback rows projected through existing planner; remaining legacy detail and target inputs are not inferred",
-                  "partialCurrentAdministratorReadback":partial,"completeCurrentAdminRepositoryIds":sorted(map(int,complete)),
-                  "completeCurrentAdminRowsBefore":0,"completeCurrentAdminRowsAfter":len(complete),
-                  "approvedCompleteAdminReadback":False,"actualExecutionApproved":False}
+                  "basis":"four complete owner-supplied current admin rows satisfy the existing #1595 readback input; exact current review count zero is not a target policy",
+                  "partialCurrentAdministratorReadback":current,"completeCurrentAdminRepositoryIds":sorted(map(int,complete)),
+                  "completeCurrentAdminRowsBefore":len(previous),"completeCurrentAdminRowsAfter":len(complete),
+                  "approvedCompleteAdminReadback":True,"actualExecutionApproved":False}
 
 def observed_states(row):
     def known(v):return {"status":"known","value":v,"source":SOURCE}
     def known841(v):return {"status":"known","value":v,"source":SOURCE841}
+    def known850(v):return {"status":"known","value":v,"source":SOURCE850}
     def unknown():return {"status":"unknown","value":None,"source":"not_supplied_0841"}
     def na():return {"status":"not_applicable","value":None,"source":"not_applicable_current"}
     p=row["pages"];a=row["actionsPolicy"]
-    out={"has_pages":known(p["present"]),"has_discussions":known841(row["hasDiscussions"]),
+    out={"has_pages":known(p["present"]),"has_discussions":known850(row["hasDiscussions"]),
          "private_vulnerability_reporting":known841(row["currentPvr"]["value"]),"actions_enabled":known(a["enabled"]),
          "actions_allowed":known(a["allowedActions"]),"actions_sha_pinning_required":known(a["shaPinningRequired"]),
-         "default_workflow_token_permissions":known841(row["workflowPermissions"]["defaultWorkflowPermissions"]),"main_protected":known841(row["mainProtected"])}
+         "default_workflow_token_permissions":known841(row["workflowPermissions"]["defaultWorkflowPermissions"]),"main_protected":known850(row["mainProtected"])}
     for name,key in (("pages_build_type","buildType"),("pages_url","htmlUrl"),("pages_source_branch","sourceBranch"),
                      ("pages_source_path","sourcePath"),("pages_https_enforced","httpsEnforced")):
         out[name]=known(p[key]) if p["present"] else na()
-    for name in ("required_status_checks","enforce_admins","pr_review_required","required_review_count","allow_force_pushes","allow_deletions"):
-        out[name]=unknown() if row["mainProtected"] else na()
+    bp=row["branchProtectionLatest"]
+    if bp["protected"]:
+        for name,key in (("required_status_checks","contexts"),("enforce_admins","enforceAdmins"),
+                         ("pr_review_required","pullRequestReviewsPresent"),("required_review_count","exactApprovingReviewCount"),
+                         ("allow_force_pushes","allowForcePushes"),("allow_deletions","allowDeletions")):
+            out[name]=known850(bp[key])
+    else:
+        for name in ("required_status_checks","enforce_admins","pr_review_required","required_review_count","allow_force_pushes","allow_deletions"):
+            out[name]=na()
     return out
 
 def recompare(goal_rows,row,snapshot,comparator):
