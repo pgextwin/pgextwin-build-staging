@@ -57,7 +57,7 @@ def observed_for(kind,m,current):
 def semantic_archive(row):
     return (row["repositoryId"],row["fullName"],row["visibility"],row["archived"])
 
-def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL):
+def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL,protection_path=admin.PROTECTION):
     # Existing #1608 invariant checker validates its historical source, not a
     # newly imposed live condition. Its status/counters remain immutable.
     readiness=json.loads(bound(readiness_dir/"phase-b-cutover-readiness.json",BASE_SHA))
@@ -74,6 +74,7 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
     # credentials or GitHub clients are invoked or created here.
     latest,admin_by_id=admin.load(admin_path)
     additional,admin_by_id=admin.merge_additional(admin_by_id,additional_path)
+    protection,admin_by_id=admin.merge_protection(admin_by_id,protection_path)
     plan,input_delta=admin.target_inputs(settings,admin_by_id,engine,targets,snapshot)
     if plan["g1_owner_selection"] is not None or plan["phase_b_execution_approval"] is not None or plan["actual_mutation_executed"]:
         raise ValueError("different approval or execution state; not this input")
@@ -134,7 +135,7 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
                         "require_pages_stopped":{"has_pages"},"enable_pvr":{"private_vulnerability_reporting"},"repo_appearance":{"has_discussions"}}.get(kind,set())
             linked=[x["field"] for x in clean_fields.get(rid,[]) if x["field"] in ref_fields]
             actions.append({"step":a["step"],"kind":kind,"repositoryId":rid,"role":a["role"],
-                            "observedFrom1594":observed_for(kind,m,r),"observedFromMuse0832And0841":admin.action_observation(kind,admin_by_id[rid]),"existingPlannerConditionalPayload":a["payload"],
+                            "observedFrom1594":observed_for(kind,m,r),"observedFromMuseReadbacks":admin.action_observation(kind,admin_by_id[rid]),"existingPlannerConditionalPayload":a["payload"],
                             "existingPlannerActionReady":a["actionReady"],"existingPlannerComparison":a["dryRunComparison"],
                             "goalComparisonFieldRefs":linked,"executed":False})
         records=[]
@@ -172,6 +173,8 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
                                  "independentlyRetrieved":False,"nameComparisons":latest["nameComparisons"]},
             "additionalOwnerReadback":{"source":additional["source"],"observedAtJst":additional["measuredAtJst"],
                                       "publicProjectionSha256":admin.ADDITIONAL_SHA,"independentlyRetrieved":False},
+            "protectionOwnerReadback":{"source":protection["source"],"observedAtJst":protection["observedAtJst"],
+                "timePrecision":protection["timePrecision"],"publicProjectionSha256":admin.PROTECTION_SHA,"independentlyRetrieved":False},
             "existingPlanSha256":plan["plan_sha256"],"lines":lines,
             "archive27":{"count":len(archive),"rows":archive,"actionTargetOverlap":0,"laterDecision":None},
             "legacyCatalogPagesStop":{"step":"C-2","observedEnabled":admin_by_id[1405939279]["pages"]["present"],
@@ -189,6 +192,7 @@ def main():
     p.add_argument("--measurement",type=Path,required=True)
     p.add_argument("--admin-readback",type=Path,default=admin.PROJECTION)
     p.add_argument("--additional-admin-readback",type=Path,default=admin.ADDITIONAL)
+    p.add_argument("--protection-readback",type=Path,default=admin.PROTECTION)
     a=p.parse_args()
-    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback),ensure_ascii=False,indent=2))
+    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback,a.protection_readback),ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
