@@ -1,0 +1,222 @@
+{
+  "schema": "pgextwin.pre-cutover-remaining-readonly-execution/v1",
+  "base": {
+    "pr": 1444,
+    "head": "cc5b9ee5e902abd2d5ea639050fbd6d2d9dd137c",
+    "unchanged": true
+  },
+  "existingFivePointDirectInput": {
+    "before": "1/1",
+    "after": "1/1",
+    "actualInspection": "0/1",
+    "newGate": false,
+    "newDenominator": false
+  },
+  "files": {
+    "remaining_readonly.py": {
+      "bytes": 20154,
+      "sha256": "f7a9cb0ca9754bafae27603589d5c0e2697eca918c5ffd4a63f9e1c91f5a15ef"
+    },
+    "remaining-input.json": {
+      "bytes": 5412,
+      "sha256": "fdd73bc5ebb21b56cd812af4ca01dd08f95eb91260385c53b9ea36498c93f35a"
+    },
+    "test_remaining_readonly.py": {
+      "bytes": 10990,
+      "sha256": "71cbbcf995f841c10a02568032f09c2651d9618bb2e2993ca20a89445f52ed65"
+    }
+  },
+  "commands": {
+    "default": [
+      "python3",
+      "-B",
+      "remaining_readonly.py"
+    ],
+    "localReady": [
+      "python3",
+      "-B",
+      "remaining_readonly.py",
+      "--build-checkout",
+      "<authorized-local-clean-Build>",
+      "--build-head",
+      "<actual-reviewed-full-HEAD>",
+      "--catalog-checkout",
+      "<authorized-local-clean-Catalog>",
+      "--catalog-head",
+      "<actual-reviewed-full-HEAD>",
+      "--scan-tracked-text"
+    ],
+    "optionalProfile": [
+      "--profile-checkout",
+      "<authorized-local-.github>",
+      "--profile-head",
+      "<actual-reviewed-full-HEAD>"
+    ],
+    "optionalNotice": [
+      "--notice-index",
+      "<local-exact-1423-index.json>"
+    ],
+    "optionalRollback": [
+      "--rollback-manifest",
+      "<local-exact-1109-manifest.json>",
+      "--rollback-archive",
+      "<already-retained-private-archive>"
+    ],
+    "optionalMetadata": [
+      "--gh-readonly"
+    ],
+    "regression": [
+      "python3",
+      "-B",
+      "test_remaining_readonly.py",
+      "--seed-checkout",
+      "<recovered-reviewed-seed-checkout>",
+      "--notice",
+      "<local-exact-1423-index.json>",
+      "--rollback",
+      "<local-exact-1109-manifest.json>"
+    ]
+  },
+  "checklist": {
+    "LICENSE_NOTICE": {
+      "observations": "existing 83/83 closure and 296/296; recorded Build root LICENSE blob and 9 existing #1186 Catalog seed LICENSE/NOTICE pins; #1297 audit observed those pins unchanged",
+      "method": "check exact committed blobs/bytes and local pinned #1423 index, compare actual operator-supplied reviewed HEAD; no fresh Notice producer verdict",
+      "remaining": "actual current clean Build and Catalog HEAD/retained applicable license revisions/final public docs not locally supplied; mismatches need existing owner review, not new gate"
+    },
+    "NO_SECRET_OLD_HISTORY_INTERNAL_MEMO": {
+      "observations": "recovered committed seed only, 65 UTF-8 files examined of 68 entries; 0 key markers, 0 credential-like literals, 1 internal-only review marker; 3 unsupported text names unexamined; no raw values, snippets, file names or secret settings returned",
+      "method": "read exact committed regular text below explicit supplied HEAD, skip credential-named paths, symlink/partial object safety, bounded count-only markers; local ref metadata only",
+      "remaining": "actual current clean checkout content/unsupported file review, old history/reseed approval and owner review. Marker != leakage; zero != absence."
+    },
+    "ORG_APPEARANCE_AND_SETTING_INHERITANCE": {
+      "observations": "existing #1444 recorded org and .github profile identities, #1211/#1417 historical administrative inventory only",
+      "method": "optional local profile exact blob comparison; optional gh fixed metadata GET projects only aggregate/booleans",
+      "remaining": "current approved org settings inheritance/app assignments and actual appearance review; no secret/variable endpoints"
+    },
+    "PAGES_ACTIONS_BRANCH_PROTECTION": {
+      "observations": "existing #1309 identity checklist unchanged; #1417 historical and #1444 read statuses",
+      "method": "optional explicit fixed gh GET, actual identity guard, current main/Pages/Actions/protection/ruleset aggregate, HTTP 401/403/404 unknown not proof of absence",
+      "remaining": "authorized actual admin response, intended inherited dispositions, no configuration changes"
+    },
+    "ROLLBACK_PROCEDURE": {
+      "observations": "existing #1109 manifest 28/28 and #1112 prior signature receipt; exact public manifest blob checked",
+      "method": "optional existing private archive member size/SHA/CRC read-through only; keep existing #1417 BR-1..5/CR-1..6 and #1309 BP-1..4/CHK-01..06, no extraction or rollback",
+      "remaining": "actual retained archive local path and bytes not supplied for this check; endpoint values and actual rehearsal remain separate"
+    }
+  },
+  "evidence": {
+    "totalMachineChecks": {
+      "passed": 37,
+      "total": 37
+    },
+    "core": {
+      "passed": 33,
+      "total": 33,
+      "checks": {
+        "existing_five_points": true,
+        "pinned_profile_and_license_scope": true,
+        "synthetic_credentials_classification": true,
+        "synthetic_token_marker_classification": true,
+        "synthetic_private_key_marker_classification": true,
+        "internal_marker_only_is_candidate": true,
+        "benign_text_and_binary_unconfirmed": true,
+        "lfs_pointer_not_counted_as_content": true,
+        "classification_counts_not_secret_values_paths_snippets": true,
+        "credential_path_link_binary_never_opened": true,
+        "coverage_budget_and_unreadable_separate": true,
+        "no_local_input_not_a_pass": true,
+        "wrong_head_not_scanned": true,
+        "promisor_checkout_not_scanned": true,
+        "http404_unknown": true,
+        "repo_identity_mismatch_no_followup": true,
+        "private_access_unknown_no_absence_or_followups": true,
+        "rulesets_count_modes_only": true,
+        "no_secret_or_mutation_endpoints": true,
+        "org_admin_assignments_unconfirmed": true,
+        "bounded_ruleset_pagination_unknown": true,
+        "gh_explicit_get_and_no_raw_error": true,
+        "no_new_history_provenance_decision": true,
+        "rollback_read_only_sha_size_crc": true,
+        "rollback_corrupt_crc_not_counted": true,
+        "rollback_crc_not_sha": true,
+        "unmatched_source_pin_not_accepted": true,
+        "rollback_absent_inputs_unconfirmed": true,
+        "notice_index_absent_no_reopen": true,
+        "actual_default_cli_offline_and_no_pass": true,
+        "real_recovered_seed_license_pins": true,
+        "real_recovered_seed_text_coverage": true,
+        "seed_history_not_formal_provenance": true
+      },
+      "recoveredSeedOnly": {
+        "head": "f672a1ba79ab6382ae07f112f2b61f31a76af0ba",
+        "licensePinsMatched": 9,
+        "contentCounts": {
+          "committedTreeEntryCount": 68,
+          "textFilesExamined": 65,
+          "classificationFileCounts": {
+            "key_material_marker": 0,
+            "credential_like_literal": 0,
+            "internal_only_text_marker": 1
+          },
+          "notExaminedOrNotText": {
+            "credential_named_path": 0,
+            "non_regular_blob": 0,
+            "unsupported_text_name": 3,
+            "bounded_size_or_budget": 0,
+            "binary_non_utf8_or_lfs": 0,
+            "unreadable": 0
+          },
+          "contentScanPerformed": true,
+          "scope": "bounded current committed UTF-8 text only; not history, unsupported files, credentials or worktree",
+          "valuesPathsSnippetsOutput": false,
+          "absenceOfSecretsProven": false
+        }
+      },
+      "actualCurrentCleanTreeRead": false,
+      "actualAdminSettingsRead": false,
+      "actualRollbackArchiveRead": false,
+      "actualCutoverExecuted": false
+    },
+    "priorNoticeReadback": {
+      "passed": 2,
+      "total": 2,
+      "result": {
+        "priorIndexReadback": "MATCH",
+        "indexHead": "7c0402135dfc4930f88bd1c49566ca4c1f482d02",
+        "scopeMatchesReviewedCandidateHead": true,
+        "recordedClosure": "83/83",
+        "recordedProduction": "296/296",
+        "freshProducerReverification": false,
+        "reopened": false
+      },
+      "scope": "compared against recorded Build HEAD as fixture argument, not fresh actual current Build"
+    },
+    "priorRollbackManifestReadback": {
+      "passed": 2,
+      "total": 2,
+      "result": {
+        "existingManifestReadback": "MATCH",
+        "priorSignatureReceiptPr": 1112,
+        "newSignatureVerification": false,
+        "actualRestoreExecuted": false,
+        "localOriginals": null,
+        "manifestRows": 28
+      }
+    },
+    "notes": "33 offline core including actual recovered seed local committed content counts and actual default entrypoint; 2 exact #1423 source pin/scope checks; 2 exact #1109 source pin/manifest row checks; actual authenticated GET test only synthetic projection; no actual archive extraction or original GET; actual current clean repos not accessed here"
+  },
+  "noActions": {
+    "actualSettingsRead": false,
+    "actualCutover": false,
+    "privateRawPublished": false,
+    "secretValuesRetrieved": false,
+    "actualRollback": false,
+    "merge": false,
+    "publication": false,
+    "signing": false,
+    "dispatch": false,
+    "repoChanges": false,
+    "upstreamSend": false,
+    "newFormalGate": false
+  }
+}
