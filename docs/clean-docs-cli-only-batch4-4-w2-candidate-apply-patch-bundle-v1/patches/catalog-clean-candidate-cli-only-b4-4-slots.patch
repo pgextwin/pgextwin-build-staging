@@ -1,0 +1,248 @@
+diff --git a/site/en/docs/cli-reference.md b/site/en/docs/cli-reference.md
+new file mode 100644
+index 0000000..883120d
+--- /dev/null
++++ b/site/en/docs/cli-reference.md
+@@ -0,0 +1,62 @@
++# CLI 1.0 Full Reference — pgextwin
++
++- Language: English | [日本語](../../ja/docs/cli-reference.md)
++- Documentation Site: `https://pgextwin.github.io/catalog`
++
++Complete command-line specification for `pgextwin` CLI 1.0 (`pgextwin.catalog.feed/v1`, `{{CLI_RELEASE_VERSION}}`). For a compact newcomer checklist, see [Getting Started](getting-started.md) and [CLI Quick Reference](cli-quick-reference.md).
++
++> **Non-Invasive Guarantee:** No `pgextwin` command installs, upgrades, or uninstalls software, modifies PostgreSQL servers, Windows Registry, or databases, or reads external config files / custom `PGEXTWIN_*` environment variables.
++
++## 1. `pgextwin list`
++
++```powershell
++pgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]
++```
++
++- Lists packages from `pgextwin.catalog.feed/v1` matching the specified filters.
++- `ORIGIN`: `central` | `external` | `standalone` | `all`
++- `CATEGORY`: `extensions` | `spatial` | `tools` | `drivers`
++- `--pg MAJOR|all`: Numeric major (`15`–`19`) or `all`. `standalone` tools are included only when no numeric major is selected.
++
++## 2. `pgextwin download` (Single Package)
++
++```powershell
++pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]
++```
++
++- Downloads a single named package and rechecks original bytes.
++- A single PostgreSQL-bound package requires a numeric `--pg MAJOR` (`15`–`19`).
++- `--output DIR` must be a brand-new ASCII folder name (letters, digits, `-`, `_`; no Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`) inside an existing parent directory.
++- Receipt and signed `pgextwin.catalog.feed/v1` proof are saved into `DIR` only when the full selection succeeds.
++
++## 3. `pgextwin download --all` (Bulk Download)
++
++```powershell
++pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]
++```
++
++- Downloads every package matching the filter.
++- Explicit `--origin` and `--arch` (`x64` | `x86` | `all`) are required.
++
++## 4. `pgextwin verify`
++
++```powershell
++pgextwin verify DIR [--json]
++```
++
++- Verifies the entire output directory `DIR` with **no architecture filter** against its saved receipt, signed `pgextwin.catalog.feed/v1` proof, and original file bytes.
++
++## 5. Help & Version
++
++```powershell
++pgextwin COMMAND --help
++pgextwin --version
++```
++
++## 6. Related Documents
++
++- Bilingual pair: [CLI 1.0 完全リファレンス (JA)](../../ja/docs/cli-reference.md)
++- Companion references: [Reference: Catalog & Signed Feed](reference-catalog-feed.md) | [API Reference: JSON Output & Automation](api-json-automation.md)
++- Related documentation: [Getting Started](getting-started.md) | [CLI Quick Reference](cli-quick-reference.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Versioning Policy](../../../docs/VERSIONING.md)
++
++> **Support & Policy Note**: No personal email address is published. Use GitHub Discussions for general questions, GitHub Private Vulnerability Reporting (7-day best-effort initial response) for security issues, and see `docs/DEPRECATION.md` for the 90-day deprecation notice policy (with urgent security exceptions).
+diff --git a/site/en/docs/recipes.md b/site/en/docs/recipes.md
+new file mode 100644
+index 0000000..95fae33
+--- /dev/null
++++ b/site/en/docs/recipes.md
+@@ -0,0 +1,50 @@
++# Operational Recipes — pgextwin
++
++- Language: English | [日本語](../../ja/docs/recipes.md)
++- Documentation Site: `https://pgextwin.github.io/catalog`
++
++Repeatable end-to-end recipes combining the verified `pgextwin` CLI 1.0 contract (`pgextwin.catalog.feed/v1`, `{{CLI_RELEASE_VERSION}}`) with safe Windows PostgreSQL administration practices.
++
++## 1. Recipe 1: Air-Gapped Transfer Bundle
++
++1. On a connected workstation, download and verify into a brand-new ASCII folder:
++   ```powershell
++   pgextwin download --all --origin central --pg 17 --arch x64 --output bundle_pg17_x64
++   pgextwin verify bundle_pg17_x64 --json
++   ```
++2. Copy the entire `bundle_pg17_x64` directory (including its receipt and signed `pgextwin.catalog.feed/v1` proof) to the offline Windows host.
++3. On the offline host, re-run `pgextwin verify bundle_pg17_x64` to confirm no transfer corruption occurred.
++4. Deploy verified files manually following the [Install Guide](install.md).
++
++## 2. Recipe 2: Pre-Staging Binaries Before a PostgreSQL Major Upgrade (PG 15–19)
++
++1. Identify all extensions currently installed in your source cluster (`SELECT extname, extversion FROM pg_extension;`).
++2. Stage target-major binaries in a dedicated new folder (for example, upgrading to PG 18):
++   ```powershell
++   pgextwin download NAME --pg 18 --arch x64 --output stage_pg18_x64
++   pgextwin verify stage_pg18_x64
++   ```
++3. Complete file placement and SQL upgrade steps per the [Upgrade & Uninstall Guide](upgrade-uninstall.md).
++
++## 3. Recipe 3: PowerShell Verification Gate in CI
++
++```powershell
++$verifyJson = pgextwin verify bundle_pg17_x64 --json
++if ($LASTEXITCODE -ne 0) {
++    Write-Error "pgextwin verify failed; aborting deployment."
++    exit 1
++}
++$verifyJson | Out-File -Encoding utf8 verify-result.json
++```
++
++## 4. Recipe 4: Recovering Safely From an Interrupted Download
++
++Because `pgextwin` writes the receipt and signed feed proof into `DIR` only when the full selection succeeds, never deploy from a directory where `pgextwin verify DIR` fails or was interrupted. Choose a brand-new `--output NEW_DIR` folder name (ASCII letters/digits, `-`, `_`; no Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), re-run `pgextwin download`, and confirm `pgextwin verify NEW_DIR` succeeds.
++
++## 5. Related Documents
++
++- Bilingual pair: [運用レシピ (JA)](../../ja/docs/recipes.md)
++- Companion practical guides: [Use Cases](use-cases.md) | [CLI Examples](examples.md)
++- Related documentation: [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md) | [Troubleshooting](troubleshooting.md)
++
++> **Support & Policy Note**: No personal email address is published. Use GitHub Discussions for general questions, GitHub Private Vulnerability Reporting (7-day best-effort initial response) for security issues, and see `docs/DEPRECATION.md` for the 90-day deprecation notice policy (with urgent security exceptions).
+diff --git a/site/ja/docs/cli-reference.md b/site/ja/docs/cli-reference.md
+new file mode 100644
+index 0000000..edf30f0
+--- /dev/null
++++ b/site/ja/docs/cli-reference.md
+@@ -0,0 +1,62 @@
++# CLI 1.0 完全リファレンス — pgextwin
++
++- 言語: [English](../../en/docs/cli-reference.md) | 日本語
++- ドキュメントサイト: `https://pgextwin.github.io/catalog`
++
++`pgextwin` CLI 1.0（`pgextwin.catalog.feed/v1`、`{{CLI_RELEASE_VERSION}}`）のコマンドライン完全仕様です。初回利用者向けの簡易チェックリストは [はじめに](getting-started.md) および [CLI クイックリファレンス](cli-quick-reference.md) を参照してください。
++
++> **非侵襲保証:** いずれの `pgextwin` コマンドもインストール・アップグレード・アンインストールを行わず、PostgreSQL サーバー・Windows レジストリ・データベースを変更せず、外部設定ファイルや独自の `PGEXTWIN_*` 環境変数も読み込みません。
++
++## 1. `pgextwin list`
++
++```powershell
++pgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]
++```
++
++- 指定条件に一致するパッケージを `pgextwin.catalog.feed/v1` から一覧表示します。
++- `ORIGIN`: `central` / `external` / `standalone` / `all`
++- `CATEGORY`: `extensions` / `spatial` / `tools` / `drivers`
++- `--pg MAJOR|all`: 数値のメジャーバージョン（`15`〜`19`）または `all`。`standalone` ツールは数値メジャーを指定しない場合のみ対象に含まれます。
++
++## 2. `pgextwin download`（単体取得）
++
++```powershell
++pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]
++```
++
++- 指定した単体パッケージを取得し、元バイト列を再検証します。
++- 単体の PostgreSQL 紐づきパッケージでは数値の `--pg MAJOR`（`15`〜`19`）指定が必須です。
++- `--output DIR` は既存の親ディレクトリ配下に作成する新規 ASCII フォルダ名（英数字・`-`・`_`、Windows 予約デバイス名 `CON`/`PRN`/`AUX`/`NUL`/`COM1`〜`COM9`/`LPT1`〜`LPT9` 不可）である必要があります。
++- 受領記録（receipt）および署名付き `pgextwin.catalog.feed/v1` 証明は、全対象の取得が成功した場合にのみ `DIR` 内へ保存されます。
++
++## 3. `pgextwin download --all`（一括取得）
++
++```powershell
++pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]
++```
++
++- 条件に一致する全パッケージを一括取得します。
++- `--origin` および `--arch`（`x64` / `x86` / `all`）の明示指定が必須です。
++
++## 4. `pgextwin verify`
++
++```powershell
++pgextwin verify DIR [--json]
++```
++
++- **アーキテクチャフィルタなし** で出力フォルダ `DIR` 全体を、保存済み受領記録・署名付き `pgextwin.catalog.feed/v1` 証明・元ファイルバイト列に対して検証します。
++
++## 5. ヘルプ・バージョン確認
++
++```powershell
++pgextwin COMMAND --help
++pgextwin --version
++```
++
++## 6. 関連文書
++
++- 対訳: [CLI 1.0 Full Reference (EN)](../../en/docs/cli-reference.md)
++- 関連リファレンス: [リファレンス: カタログ・署名付きフィード](reference-catalog-feed.md) | [API リファレンス: JSON 出力・自動化連携](api-json-automation.md)
++- 関連文書: [はじめに](getting-started.md) | [CLI クイックリファレンス](cli-quick-reference.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)
++
++> **サポート・ポリシー注記**: 個人メールアドレスは非公開です。一般的なご質問は GitHub Discussions、セキュリティ脆弱性の報告は GitHub Private Vulnerability Reporting（初回応答7日以内ベストエフォート）をご利用ください。廃止告知期間（90日・セキュリティ緊急時を除く）は `docs/DEPRECATION_ja.md` を参照してください。
+diff --git a/site/ja/docs/recipes.md b/site/ja/docs/recipes.md
+new file mode 100644
+index 0000000..af06862
+--- /dev/null
++++ b/site/ja/docs/recipes.md
+@@ -0,0 +1,50 @@
++# 運用レシピ（Recipes）— pgextwin
++
++- 言語: [English](../../en/docs/recipes.md) | 日本語
++- ドキュメントサイト: `https://pgextwin.github.io/catalog`
++
++検証済み `pgextwin` CLI 1.0 契約（`pgextwin.catalog.feed/v1`、`{{CLI_RELEASE_VERSION}}`）と安全な Windows PostgreSQL 運用手順を組み合わせた定型レシピ集です。
++
++## 1. レシピ 1: オフライン環境への持ち込みバンドル作成
++
++1. インターネット接続可能な作業端末で新規 ASCII フォルダへダウンロード・検証します。
++   ```powershell
++   pgextwin download --all --origin central --pg 17 --arch x64 --output bundle_pg17_x64
++   pgextwin verify bundle_pg17_x64 --json
++   ```
++2. `bundle_pg17_x64` フォルダ全体（受領記録および署名付き `pgextwin.catalog.feed/v1` 証明を含む）をオフラインの Windows サーバーへコピーします。
++3. 持ち込み先サーバー上で `pgextwin verify bundle_pg17_x64` を再実行し、転送中の破損がないことを確認します。
++4. [インストールガイド](install.md) に従って手動配置します。
++
++## 2. レシピ 2: PostgreSQL メジャーバージョン更新（PG 15〜19）前の事前準備
++
++1. 移行元クラスタで導入済み拡張を確認します（`SELECT extname, extversion FROM pg_extension;`）。
++2. 移行先メジャーバージョン向けのバイナリを専用の新規フォルダへ取得・検証します（例: PG 18 への移行）。
++   ```powershell
++   pgextwin download NAME --pg 18 --arch x64 --output stage_pg18_x64
++   pgextwin verify stage_pg18_x64
++   ```
++3. 配置および SQL アップグレード手順は [アップグレード・アンインストールガイド](upgrade-uninstall.md) に従って実施します。
++
++## 3. レシピ 3: CI での PowerShell 検証ゲート
++
++```powershell
++$verifyJson = pgextwin verify bundle_pg17_x64 --json
++if ($LASTEXITCODE -ne 0) {
++    Write-Error "pgextwin verify failed; aborting deployment."
++    exit 1
++}
++$verifyJson | Out-File -Encoding utf8 verify-result.json
++```
++
++## 4. レシピ 4: ダウンロード中断時の安全なやり直し
++
++受領記録（receipt）および署名付きフィード証明は、指定した全対象の取得が成功した場合にのみ `DIR` 内へ保存されます。中断や `pgextwin verify DIR` の失敗が起きたフォルダは配置に使用せず、ASCII 命名規則（半角英数字・`-`・`_`、Windows 予約デバイス名 `CON`/`PRN`/`AUX`/`NUL`/`COM1`〜`COM9`/`LPT1`〜`LPT9` 不可）を満たす新規の `--output NEW_DIR` を指定して `pgextwin download` と `pgextwin verify NEW_DIR` をやり直してください。
++
++## 5. 関連文書
++
++- 対訳: [Operational Recipes (EN)](../../en/docs/recipes.md)
++- 関連実践ガイド: [ユースケース](use-cases.md) | [CLI コマンド例](examples.md)
++- 関連文書: [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md) | [トラブルシューティング](troubleshooting.md)
++
++> **サポート・ポリシー注記**: 個人メールアドレスは非公開です。一般的なご質問は GitHub Discussions、セキュリティ脆弱性の報告は GitHub Private Vulnerability Reporting（初回応答7日以内ベストエフォート）をご利用ください。廃止告知期間（90日・セキュリティ緊急時を除く）は `docs/DEPRECATION_ja.md` を参照してください。
