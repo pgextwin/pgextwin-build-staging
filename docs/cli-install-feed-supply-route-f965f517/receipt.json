@@ -1,0 +1,263 @@
+{
+  "schema": "pgextwin.cli-v1-install-feed-input-supply-route-receipt/v1",
+  "requestedBranch": "fallback because equivalent Windows fixture workflow already exists",
+  "directInput": {
+    "before": "0/1",
+    "after": "1/1",
+    "actualSupply": false
+  },
+  "basis": {
+    "candidate": {
+      "repo": "pgextwin/catalog-clean-candidate",
+      "pr": 1,
+      "ref": "cli-v1-integrated-candidate",
+      "head": "f965f51769219ba74adba61f03fafa000d117d07",
+      "draft": true,
+      "mergeable": true
+    },
+    "existing": {
+      "fixture": {
+        "pr": 1454,
+        "head": "e2857302aa9f7172d0af6d266b2a55f0487e9741"
+      },
+      "residual": {
+        "pr": 1498,
+        "head": "2d930f77c212715d45f193977d1f605bd3a5e919"
+      },
+      "integratedReceipt": {
+        "pr": 1537,
+        "head": "78965cccbb23bf57467a6f58a15ecc63c00b962f"
+      }
+    },
+    "sourceBlobs": [
+      {
+        "path": ".github/workflows/cli-contract-fixtures.yml",
+        "blobSha": "2dfe61e652c9cd6a3093f235b300a7000982e100"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Cli/InstallTrust.cs",
+        "blobSha": "936730a666cb8c49c6563b047e1420c2f3c9c12e"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Cli/InstallCommand.cs",
+        "blobSha": "5e51e0c4950d7239f051ca578d7b7e207f5e757b"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Cli/PgExtWin.Cli.csproj",
+        "blobSha": "4d2ab0b9ae14541876863a83d9328bd61dd46bd4"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Cli/V1Feed.cs",
+        "blobSha": "7094b3fb6a1729184c8a6950f7684281cdea20d9"
+      },
+      {
+        "path": "tools/registry-v1/compile_feed.py",
+        "blobSha": "9d0827a52d61c466fd6d93f48e631cbd38c46ed6"
+      },
+      {
+        "path": "tools/registry-v1/pack_envelope.py",
+        "blobSha": "db357fecd532e16f6f6632f2d7cb5c6dc00e2d8e"
+      }
+    ],
+    "fixtureEvidence": {
+      "runId": 52138983815,
+      "artifactId": 17987862989,
+      "head": "f965f51769219ba74adba61f03fafa000d117d07",
+      "sha256": "1c6d376e8d29d0afa96bf7ea87a2c8cc8b10ce25d46743ccf9f0db19115ea51d",
+      "source": "prior independent receipt verification",
+      "status": "pass",
+      "falseChecks": 164,
+      "trueChecks": 252,
+      "boundedFeedChecks": 4,
+      "journalChecks": 3,
+      "sourcePins": "32/32",
+      "scratchCleanup": true,
+      "realPgApply": false,
+      "realSignature": false,
+      "realProductionFeedVerified": false
+    }
+  },
+  "dispatchDisposition": {
+    "existingEquivalent": true,
+    "newWorkflowRequired": false,
+    "repeatDispatchRequired": false,
+    "existingWorkflow": ".github/workflows/cli-contract-fixtures.yml",
+    "existingInput": {
+      "expected_commit": "f965f51769219ba74adba61f03fafa000d117d07"
+    },
+    "scope": "Only synthetic closed transport and native isolated fixture. No further real E2E/rollback can be executed with supplied inputs while current production --apply remains denied.",
+    "realWindowsE2EWorkflow": null
+  },
+  "supplierRoutes": [
+    {
+      "id": "feed",
+      "existingContract": "V1Feed.cs / compiler / packer / #1498 execution.feed",
+      "supplier": "Muse coordinates separately reviewed final release/registry and trust evidence from authorized owner-side producer/reviewer; actual producer workflow not established in candidate",
+      "expectedIdentities": {
+        "fixedEndpoint": "https://pgextwin.github.io/catalog/feed/v1/current.json",
+        "fixedSigner": "https://github.com/pgextwin/catalog/.github/workflows/cli-signed-catalog-feed.yml@refs/heads/main",
+        "issuer": "https://token.actions.githubusercontent.com",
+        "expectedStatementSubject": "catalog-latest.json"
+      },
+      "nonSecretSupply": [
+        {
+          "field": "approvedRegistry",
+          "producer": "reviewed final registry/asset evidence owner lane",
+          "locator": null,
+          "expectedReceiptFields": [
+            "actual catalog commit",
+            "route approval evidence",
+            "provider identity",
+            "release ID",
+            "asset ID",
+            "asset name",
+            "bytes",
+            "SHA-256"
+          ]
+        },
+        {
+          "field": "finalCatalogAndBuildIdentity",
+          "producer": "Muse final repo identity readback after separate approval",
+          "locator": null,
+          "expectedReceiptFields": [
+            "CatalogRepositoryId",
+            "BuildRepositoryId",
+            "CatalogCommit"
+          ]
+        },
+        {
+          "field": "independentTrustRoot",
+          "producer": "separately trusted root enrollment/evidence owner lane",
+          "locator": null,
+          "expectedReceiptFields": [
+            "OfflineTrustRootSha256",
+            "independent trust provenance"
+          ]
+        },
+        {
+          "field": "genuineFeedBundle",
+          "producer": "separately authorized actual fixed signer lane; workflow run not supplied",
+          "locator": null,
+          "expectedReceiptFields": [
+            "producerRunId",
+            "subject digest",
+            "signer identity",
+            "source commit",
+            "verification result"
+          ]
+        }
+      ],
+      "existingVerifier": "V1Feed.VerifyEnvelopeAsync",
+      "existingPassEvidence": "genuine verified fixed signer/issuer, source repo identifier/commit, single statement subject name/catalog-latest.json and exact feed digest, verified timestamp, authenticated registry rows. Packer BOUND_BYTES_ONLY is not signature proof.",
+      "handoff": "Privately supply genuine artifacts through authorized owner lane; staging receipt only records identifiers/hash/status, never keys, tokens, private paths or original bytes. Existing #1498 input slots remain null.",
+      "actualReceipt": null
+    },
+    {
+      "id": "install",
+      "existingContract": "InstallTrust.cs / InstallCommand.cs / CLI.csproj / #1498 execution.install",
+      "supplier": "Muse coordinates genuine approval proof from independently enrolled Catalog approval authority and asset provenance from independently enrolled Build producer; separate policy enrollment and owner authorization, no assumed workflow",
+      "nonSecretSupply": [
+        {
+          "field": "approvalPolicyPins",
+          "producer": "separately reviewed final authority enrollment lane",
+          "locator": null,
+          "expectedReceiptFields": [
+            "InstallApprovalWorkflow",
+            "InstallBuildWorkflow",
+            "InstallSequenceFloor",
+            "final repo IDs",
+            "offline trust root SHA-256"
+          ]
+        },
+        {
+          "field": "installAuthorization",
+          "producer": "authorized Catalog approval lane",
+          "expectedBasename": "INSTALL-AUTHORIZATION.json",
+          "locator": null,
+          "expectedReceiptFields": [
+            "catalogDigest",
+            "catalogCommit",
+            "buildCommit",
+            "providerId",
+            "repositoryId",
+            "releaseId",
+            "assetId",
+            "assetName",
+            "assetSha256",
+            "name",
+            "version",
+            "packagingRevision",
+            "pgMajor",
+            "architecture",
+            "sequence",
+            "notBefore",
+            "notAfter",
+            "files"
+          ]
+        },
+        {
+          "field": "authorizationProof",
+          "producer": "independently enrolled Catalog approval authority",
+          "expectedBasename": "INSTALL-AUTHORIZATION.sigstore.json",
+          "locator": null,
+          "expectedReceiptFields": [
+            "source commit",
+            "exact authorization subject SHA-256",
+            "identity verification result"
+          ]
+        },
+        {
+          "field": "assetProvenance",
+          "producer": "independently enrolled Build producer",
+          "expectedBasename": "ARTIFACT-PROVENANCE.sigstore.json",
+          "locator": null,
+          "expectedReceiptFields": [
+            "source build commit",
+            "exact asset subject SHA-256",
+            "identity verification result"
+          ]
+        },
+        {
+          "field": "actualAssetAndTarget",
+          "producer": "authorized release asset and isolated owned target owner lane",
+          "locator": null,
+          "expectedReceiptFields": [
+            "original asset name/bytes/SHA-256",
+            "target identity",
+            "plan result"
+          ]
+        }
+      ],
+      "existingVerifier": "InstallTrust.VerifyAsync; InstallCommand only plan",
+      "existingPassEvidence": "The existing verifier independently enrolled authority, exact catalog/asset/commit/identity, time/sequence and member hashes. Plan result does not authorize actual writes.",
+      "handoff": "Absolute local proof directory only on separately authorized owner-controlled host; names are existing contract, no real path/secret/keys in staging. Do not synthesize grant/provenance or modify authority pins; current --apply exit5 unchanged.",
+      "actualReceipt": null
+    }
+  ],
+  "remainingWindows": {
+    "required": "genuine feed and asset evidence, independent genuine install proofs, actual production protected transaction implementation, authorized isolated real PG and rollback observation",
+    "realWorkflow": null,
+    "actualRunReceipt": null,
+    "existingFixtureNotSubstitute": true
+  },
+  "counts": {
+    "cli": "0/1",
+    "g1": "0/1",
+    "phaseB": "0/2"
+  },
+  "governance": {
+    "newGate": false,
+    "realApply": false,
+    "dispatch": false,
+    "sign": false,
+    "release": false,
+    "publish": false,
+    "merge": false,
+    "sourceChanges": false
+  },
+  "mechanicalChecks": {
+    "passed": 22,
+    "total": 22,
+    "scope": "read-only source exact identifiers and JSON consistency; no repeat fixture or genuine execution"
+  }
+}
