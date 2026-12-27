@@ -1,0 +1,423 @@
+{
+  "schema": "pgextwin.post_public_external_verification_direct_input_bundle.v1",
+  "generatedAtJst": "2026-12-28 00:38:00 JST",
+  "ownerDecisionTimestampJst": "2026-12-27T20:58:00+09:00",
+  "rolloutPolicy": "single_shot_cutover_only_no_staged_release",
+  "numerator": {
+    "postPublicExternalVerificationDirectInput": {
+      "before": 0,
+      "after": 1,
+      "denominator": 1
+    },
+    "postPublicExternalVerificationActual": {
+      "actual": 0,
+      "denominator": 1,
+      "inflated": false
+    },
+    "cleanProductionAppliedDocs": {
+      "actual": 0,
+      "denominator": 68
+    },
+    "nonIncludedLiveDisplayed": {
+      "actual": 8,
+      "denominator": 29
+    },
+    "phaseBCutoverActual": {
+      "actual": 0,
+      "denominator": 2
+    }
+  },
+  "sourceReferences": {
+    "publicDocsEnJaVerifyPR": {
+      "pr": 1466,
+      "head": "ad0d6966cb4d95a1e49058438d91d90bb0a76a65"
+    },
+    "nonIncluded21ReflectionPR": {
+      "pr": 1468,
+      "head": "dc965eb2a7bc6f1ee293d82bfaeb42ced5600729"
+    },
+    "nonIncluded21EnJaVerifyPR": {
+      "pr": 1474,
+      "head": "1b2edbb577a50ce7bf8d22acff665cff00f79c64"
+    },
+    "g1FinalPresentationLatestPR": {
+      "pr": 1476,
+      "head": "0f255355c3f371b53a01fe4d4e12affaf4ae4447"
+    },
+    "publicDocs68IntegratedPR": {
+      "pr": 1493,
+      "head": "5b112a0fe68fd54e3f02feb3266956dd1423e952"
+    }
+  },
+  "coverageSummary": {
+    "trackCount": 3,
+    "trackIds": [
+      "UNAUTH_SITE_AND_README",
+      "RELEASE_AND_SIGNED_FEED",
+      "WINDOWS_FRESH_INSTALL_E2E"
+    ],
+    "duplicateTrackCount": 0,
+    "missingTrackCount": 0,
+    "totalExecutionStepCount": 15,
+    "preservedNullTokenCount": 14,
+    "inheritedFrom68DocsNullTokenCount": 11,
+    "externalVerifyRuntimeNullTokenCount": 3,
+    "mailtoOccurrences": 0
+  },
+  "tracks": [
+    {
+      "order": 1,
+      "id": "UNAUTH_SITE_AND_README",
+      "name": "未ログインでの site／README 確認",
+      "objective": "Phase B 一括切替・公開直後に、GitHub未ログイン（匿名・Authorizationヘッダなし）の第三者環境から公式サイト（EN/JA）および公開リポジトリREADME（EN/JA）が正常に閲覧でき、リンク切れ・未置換トークン・旧開発リポ参照・個人メール混入がないことを確認する。",
+      "preconditions": [
+        "G1オーナー最終確認（#1476）が完了し、W2公開ドキュメント68文書一括適用（#1493）およびW3 Phase B切替（build/catalog 2系統）が完了していること。",
+        "W4非収録ページ実表示（#1468 / #1474）が反映済みであること。",
+        "検証クライアントはGitHub未ログイン（シークレットウィンドウおよび認証ヘッダ無しのHTTPクライアント）であること。"
+      ],
+      "targetEndpoints": [
+        "https://pgextwin.github.io/catalog/",
+        "https://pgextwin.github.io/catalog/en/",
+        "https://pgextwin.github.io/catalog/ja/",
+        "https://github.com/pgextwin/build",
+        "https://github.com/pgextwin/catalog"
+      ],
+      "executionSteps": [
+        {
+          "stepId": "S1-1",
+          "action": "未ログインのシークレットブラウザおよび匿名curl（-I / GET）で公式サイトトップ（EN/JA）・ドキュメントハブ・主要ガイドのHTTP 200応答と文字化け無しを確認する。"
+        },
+        {
+          "stepId": "S1-2",
+          "action": "#1466（68文書・84配置 EN/JAリンク・表示確認）のチェックリストに従い、EN/JA相互切替リンクおよびbuild/catalog間クロスリポリンクに404・旧開発リポ名（-dev / -staging / -clean-candidate）参照がないことを確認する。"
+        },
+        {
+          "stepId": "S1-3",
+          "action": "#1474（非収録21件 EN/JA表示確認）に従い、公開サイト上の非収録一覧が29/29件（既表示8件+新規21件）で公開可能項目のみ表示され、私的メモや内部情報が露出していないことを確認する。"
+        },
+        {
+          "stepId": "S1-4",
+          "action": "未ログイン状態で pgextwin/build および pgextwin/catalog の README.md / README_ja.md / SECURITY.md / SUPPORT.md を表示し、描画崩れ・コードブロック破損がないことを確認する。"
+        },
+        {
+          "stepId": "S1-5",
+          "action": "公開HTMLおよびREADME本文に対して機械スキャンを行い、未置換プレースホルダ（{{...}}）が0件、個人メール（mailto:）が0件であることを確認する。"
+        }
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "すべての対象URLが匿名HTTP 200を返す（不要なログインリダイレクト・404・5xxが0件）。",
+          "EN/JA相互リンクおよびクロスリポリンクの破損が0件。",
+          "未置換 {{...}} トークンが0件、mailto: 露出が0件、旧staging/dev/clean-candidate参照が0件。",
+          "非収録一覧が29/29件で公開可能項目のみ表示されている。"
+        ],
+        "fail": [
+          "主要トップ・ドキュメントハブ・READMEのいずれかが404/403/5xxまたはログイン要求になる。",
+          "未置換 {{...}} トークン、個人メール（mailto:）、私的マスタ情報、旧内部リポURLが1件でも露出する。",
+          "EN/JAの致命的なリンク切れや文字化けにより導入手順が辿れない。"
+        ],
+        "holdOrNeedsDecision": [
+          "GitHub Pages のCDN反映遅延（公開直後数分以内のキャッシュ滞留）のみが疑われる場合は最大10分間隔で再計測し、解消しなければFAIL扱いとする。"
+        ]
+      },
+      "evidenceSpec": {
+        "storageLocation": "公開直後検証ログ束（オーナー指定の非公開証跡フォルダまたはstaging検証レシート）",
+        "requiredItems": [
+          "実行UTC/JSTタイムスタンプ（{{EXTERNAL_VERIFY_EXECUTED_AT_UTC}}）",
+          "匿名curlのHTTPステータス一覧（認証ヘッダ・Cookie未送信の確認記録）",
+          "EN/JAトップ・README・非収録一覧のスクリーンショット（個人アカウント非表示状態）",
+          "{{...}} および mailto: 0件スキャンの実行ログ"
+        ],
+        "redactionRule": "ローカル環境変数・IP・ブラウザプロファイル等の個人識別情報は保存前にマスクする。"
+      },
+      "abortAndRollbackConditions": {
+        "abortTrigger": "FAIL条件（特に機密・個人メール・未置換トークン露出、またはトップ/READMEの404）に1件でも該当した場合、直ちに後続工程（Track 2/3、SEO外部6施策W5、上流連絡W6/W7）を全面停止する。",
+        "rollbackReference": "文面・リンクのみの問題で機密露出がない場合は最小修正パッチを適用後再検証。機密露出や構造破損がある場合は #1476 Phase B 切り戻し手順（BR-1..BR-5 / CR-1..CR-6）に従いオーナー承認下で即時ロールバックまたは非公開化を検討する。"
+      },
+      "requiredNullTokensBeforeExecution": [
+        "{{EXTERNAL_VERIFY_EXECUTED_AT_UTC}}",
+        "{{RELEASE_DATE}}",
+        "{{RELEASE_TAG}}"
+      ]
+    },
+    {
+      "order": 2,
+      "id": "RELEASE_AND_SIGNED_FEED",
+      "name": "Release／feed 確認",
+      "objective": "匿名環境から公式GitHub Release資産（CLI 1.0バイナリおよびチェックサム）と署名済み統合カタログフィード v1 を取得し、HTTP 200応答・ハッシュ完全一致・署名検証・改ざん拒否境界が成立していることを確認する。",
+      "preconditions": [
+        "Track 1（未ログインでの site／README 確認）がPASSしていること。",
+        "CLI 1.0正式リリースおよび署名済み統合カタログフィード v1 の実値が確定し、全nullトークンが実値へ解決済みであること。"
+      ],
+      "targetEndpoints": [
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_EXE_URL}}",
+        "{{SIGNED_FEED_URL}}",
+        "{{SIGNED_FEED_ENDPOINT_URL}}"
+      ],
+      "executionSteps": [
+        {
+          "stepId": "S2-1",
+          "action": "匿名HTTP GETで {{CLI_RELEASE_DOWNLOAD_URL}} および {{CLI_EXE_URL}} にアクセスし、リダイレクト先を含め最終HTTP 200で pgextwin.exe を取得できることを確認する。"
+        },
+        {
+          "stepId": "S2-2",
+          "action": "取得した pgextwin.exe のSHA-256を計算し、公開Releaseノートおよびチェックサム記載の {{CLI_SHA256}} / {{CLI_SHA256_UPPER}} と大文字小文字を除き完全一致することを確認する。"
+        },
+        {
+          "stepId": "S2-3",
+          "action": "匿名HTTP GETで {{SIGNED_FEED_URL}} および {{SIGNED_FEED_ENDPOINT_URL}} を取得し、HTTP 200・妥当なJSONエンベロープ・必須メタデータ（バージョン・発行日時・署名フィールド）が揃っていることを確認する。"
+        },
+        {
+          "stepId": "S2-4",
+          "action": "CLIまたはオフライン検証器で署名済みフィードの署名検証を実行し、正規フィードがPASSすることを確認する。"
+        },
+        {
+          "stepId": "S2-5",
+          "action": "取得したフィードのローカルコピーを1バイト改変した陰性テストを実行し、署名検証が確実にFAIL（拒否）となることを確認する。"
+        }
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "Release資産および署名フィードがすべて匿名HTTP 200で取得できる。",
+          "ダウンロードした pgextwin.exe の実測SHA-256が公開記載値（{{CLI_SHA256}}）と完全一致する。",
+          "署名フィードの正規検証がPASSし、1バイト改変コピーの陰性検証がFAIL（拒否）する。",
+          "フィード内URLに旧開発・staging・privateリポへのリンクが含まれない。"
+        ],
+        "fail": [
+          "Release資産またはフィードの取得が404/403/5xxとなる、または認証を要求される。",
+          "SHA-256不一致、署名検証失敗、または改変コピーが通過する。",
+          "フィード内に非公開・旧リポURLや未確定プレースホルダが残存している。"
+        ],
+        "holdOrNeedsDecision": [
+          "GitHub Release CDNの伝播遅延が一時的に発生した場合は5分後に再試行し、2回連続失敗でFAIL確定とする。"
+        ]
+      },
+      "evidenceSpec": {
+        "storageLocation": "公開直後検証ログ束（Release/feed検証レシート）",
+        "requiredItems": [
+          "実行UTC/JSTタイムスタンプ（{{EXTERNAL_VERIFY_EXECUTED_AT_UTC}}）",
+          "各URLのHTTPステータス・Content-Length・最終リダイレクトURL記録",
+          "pgextwin.exe の実測SHA-256と公開SHA-256の照合ログ",
+          "署名検証（正例PASS・1バイト改変陰性FAIL）の終了コードおよび要約ログ"
+        ],
+        "redactionRule": "認証トークンやローカル絶対パスを含めない。"
+      },
+      "abortAndRollbackConditions": {
+        "abortTrigger": "SHA-256不一致・署名検証異常・404/認証要求が1件でも発生した場合、直ちにTrack 3（Windows E2E）およびW5/W6/W7を中止する。",
+        "rollbackReference": "リリース資産またはフィードの差し替え・取り下げが必要となるため、オーナー判断により該当Releaseを非公開/ドラフト退避または旧安定状態へ戻し、原因修正・再署名後にTrack 2から再実行する。"
+      },
+      "requiredNullTokensBeforeExecution": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{CLI_SHA256}}",
+        "{{CLI_SHA256_UPPER}}",
+        "{{CLI_VERSION}}",
+        "{{EXTERNAL_VERIFY_EXECUTED_AT_UTC}}",
+        "{{RELEASE_DATE}}",
+        "{{RELEASE_TAG}}",
+        "{{SIGNED_FEED_ENDPOINT_URL}}",
+        "{{SIGNED_FEED_URL}}"
+      ]
+    },
+    {
+      "order": 3,
+      "id": "WINDOWS_FRESH_INSTALL_E2E",
+      "name": "Windows 新規 install E2E 確認",
+      "objective": "クリーンなWindows x64環境において、公開済みCLI 1.0バイナリを新規取得し、公式匿名フィード経由で代表拡張機能の検索・インストール・検証・アンインストールまでが一貫して成功することを確認する。",
+      "preconditions": [
+        "Track 1（site／README）およびTrack 2（Release／feed）がともにPASSしていること。",
+        "pgextwinの既存設定・キャッシュ・環境変数が一切ないクリーンなWindows x64検証機（またはクリーンVM）と、対象PostgreSQLバージョンが用意されていること。"
+      ],
+      "targetEndpoints": [
+        "{{CLI_EXE_URL}}",
+        "{{SIGNED_FEED_URL}}"
+      ],
+      "executionSteps": [
+        {
+          "stepId": "S3-1",
+          "action": "クリーンなWindows x64環境で公開URL（{{CLI_EXE_URL}}）から pgextwin.exe を新規ダウンロードし、Get-FileHash でSHA-256が {{CLI_SHA256}} と一致することを確認する。"
+        },
+        {
+          "stepId": "S3-2",
+          "action": "pgextwin.exe --version が期待バージョン（{{CLI_VERSION}}）を返し、pgextwin.exe list が公開匿名フィードから拡張一覧を取得できることを確認する。"
+        },
+        {
+          "stepId": "S3-3",
+          "action": "代表拡張機能1件以上に対して pgextwin.exe install を実行し、終了コード0・配置ファイル生成・ジャーナル整合が正常終了することを確認する。"
+        },
+        {
+          "stepId": "S3-4",
+          "action": "pgextwin.exe verify および PostgreSQL 上での CREATE EXTENSION スモーク（ロード確認）を実行し、エラーなく成功することを確認する。"
+        },
+        {
+          "stepId": "S3-5",
+          "action": "DROP EXTENSION および pgextwin.exe uninstall を実行し、残骸ファイルや不整合状態を残さずクリーンに原状復帰できることを確認する。"
+        }
+      ],
+      "passFailCriteria": {
+        "pass": [
+          "新規ダウンロードから --version / list / install / verify / CREATE EXTENSION / uninstall まで全5ステップが終了コード0で完走する。",
+          "認証トークンやローカルstaging設定を一切使わずに公開エンドポイントのみで完結する。",
+          "アンインストール後に不要ファイル・破損レジストリ/台帳が残らない。"
+        ],
+        "fail": [
+          "ダウンロード・SHA-256検証・署名検証・インストール・CREATE EXTENSION・アンインストールのいずれかで非0終了または未処理例外が発生する。",
+          "Windows Defender / SmartScreen以外のバイナリ破損・DLL依存欠落・PostgreSQLロード失敗が発生する。",
+          "アンインストール後に不整合や残骸が残る。"
+        ],
+        "holdOrNeedsDecision": [
+          "Windows SmartScreenの初回評価警告のみが出た場合は、コード署名・評判蓄積状況とあわせてオーナーへ報告し、継続可否を判断する（バイナリ改ざん・ハッシュ不一致は即FAIL）。"
+        ]
+      },
+      "evidenceSpec": {
+        "storageLocation": "公開直後検証ログ束（Windows新規install E2Eレシート）",
+        "requiredItems": [
+          "実行UTC/JSTタイムスタンプ（{{EXTERNAL_VERIFY_EXECUTED_AT_UTC}}）",
+          "検証機OSビルド（{{WINDOWS_E2E_HOST_OS_BUILD}}）および対象PostgreSQLバージョン（{{WINDOWS_E2E_PG_VERSION_TESTED}}）",
+          "Get-FileHash 出力および各CLIコマンドの終了コード・サマリ出力",
+          "CREATE EXTENSION / DROP EXTENSION および uninstall 後のディレクトリ状態確認ログ"
+        ],
+        "redactionRule": "Windowsユーザー名・ホスト名・ローカル絶対パス中の個人情報・DBパスワード等はマスクする。"
+      },
+      "abortAndRollbackConditions": {
+        "abortTrigger": "E2EのいずれかのステップがFAILした場合、公開告知・SEO外部6施策（W5）・上流連絡（W6/W7）をすべて即時凍結する。",
+        "rollbackReference": "現象がCLIバイナリまたは拡張パッケージ由来であれば該当Releaseを非公開/撤回し、必要に応じて #1476 Phase B 切り戻し手順（BR-1..BR-5 / CR-1..CR-6）に従いオーナー承認下で切り戻す。修正後にTrack 2・Track 3を再実行してPASSするまで告知・登録を再開しない。"
+      },
+      "requiredNullTokensBeforeExecution": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_SHA256}}",
+        "{{CLI_VERSION}}",
+        "{{EXTERNAL_VERIFY_EXECUTED_AT_UTC}}",
+        "{{SIGNED_FEED_URL}}",
+        "{{WINDOWS_E2E_HOST_OS_BUILD}}",
+        "{{WINDOWS_E2E_PG_VERSION_TESTED}}"
+      ]
+    }
+  ],
+  "nullTokensPreservation": {
+    "preservedNullTokenCount": 14,
+    "allValuesStrictlyNull": true,
+    "note": "未確定のリリース値・署名フィードURL・実行時証跡項目はすべてnull（UNINJECTED_NULL）維持とし、捏造は一切行わない。",
+    "tokens": {
+      "{{CLI_EXE_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "CLI 1.0正式Release公開後の pgextwin.exe 匿名HTTP 200実URL確定時"
+      },
+      "{{CLI_RELEASE_DOWNLOAD_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "CLI 1.0正式GitHub ReleaseページURL確定時"
+      },
+      "{{CLI_RELEASE_TAG}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "CLI 1.0正式リリースタグ確定時"
+      },
+      "{{CLI_RELEASE_VERSION}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "CLI 1.0正式バージョン文字列確定時"
+      },
+      "{{CLI_SHA256}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "CLI 1.0正式バイナリ SHA-256（小文字）確定時"
+      },
+      "{{CLI_SHA256_UPPER}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "CLI 1.0正式バイナリ SHA-256（大文字）確定時"
+      },
+      "{{CLI_VERSION}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "CLI 1.0正式セマンティックバージョン確定時"
+      },
+      "{{RELEASE_DATE}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "Phase B正式切替・公開日確定時"
+      },
+      "{{RELEASE_TAG}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "公開リリースタグ確定時"
+      },
+      "{{SIGNED_FEED_ENDPOINT_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "署名済み統合カタログフィード v1 公開エンドポイントURL確定時"
+      },
+      "{{SIGNED_FEED_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "68_docs_ledger",
+        "resolutionCondition": "署名済み統合カタログフィード v1 公開URL確定時"
+      },
+      "{{EXTERNAL_VERIFY_EXECUTED_AT_UTC}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "external_verification_runtime",
+        "resolutionCondition": "公開直後外部検証の実実行時に記録"
+      },
+      "{{WINDOWS_E2E_HOST_OS_BUILD}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "external_verification_runtime",
+        "resolutionCondition": "Windows新規install E2E実行機のOSビルド実測時に記録"
+      },
+      "{{WINDOWS_E2E_PG_VERSION_TESTED}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "origin": "external_verification_runtime",
+        "resolutionCondition": "Windows新規install E2Eで検証したPostgreSQLバージョン実測時に記録"
+      }
+    }
+  },
+  "nonOverlapWithExistingPRs": {
+    "checkedRange": "#1412..#1493",
+    "referencedNotDuplicatedPRs": [
+      1444,
+      1459,
+      1464,
+      1466,
+      1468,
+      1469,
+      1472,
+      1474,
+      1476,
+      1477,
+      1490,
+      1493
+    ],
+    "note": "既存PR（切替前点検 #1444〜#1477、公開ドキュメントEN/JA表示確認 #1466、非収録21件 #1468/#1474、G1提示 #1476、68文書統合 #1493、dot CLI作業 #1490等）と重複しない、公開直後外部検証（3内訳）専用の直接入力束。"
+  },
+  "governance": {
+    "actualVerificationExecuted": false,
+    "liveApplyExecuted": false,
+    "liveCutoverExecuted": false,
+    "mergeExecuted": false,
+    "publicationExecuted": false,
+    "signingExecuted": false,
+    "workflowDispatchExecuted": false,
+    "repoAdminOperationExecuted": false,
+    "upstreamSubmissionExecuted": false,
+    "externalRegistrationExecuted": false,
+    "githubFeatureToggleExecuted": false,
+    "earlySeoOrOutreachExecuted": false
+  }
+}
