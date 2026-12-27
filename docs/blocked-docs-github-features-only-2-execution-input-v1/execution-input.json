@@ -1,0 +1,186 @@
+{
+  "schema": "pgextwin.clean-docs-github-features-only-execution-input/v1",
+  "directInput": {
+    "before": "0/1",
+    "after": "1/1"
+  },
+  "sourceRefs": {
+    "blockedConditionPR": 1428,
+    "blockedConditionHead": "b64a73987bb3b572c647ebdc36db00870e9e3426",
+    "g1PR": 1431,
+    "g1Head": "8a312dfb9680114810ed0f4f86a303dbb6e412f5",
+    "ownerDecisionPR": 1422,
+    "ownerDecisionHead": "c83a8e9f4c82cbb69bddcd606fa9ec3e448b33e5",
+    "templateAndResolverPR": 1416,
+    "templateAndResolverHead": "975c090b377204e4c26645d96acb5638b304241b",
+    "templatePackPath": "docs/clean-docs-54-blocked-instant-apply-bundle-v1"
+  },
+  "actual": {
+    "ready": "14/68",
+    "blocked": "54/68",
+    "cleanApplied": "0/68",
+    "g1OwnerConfirmed": "0/1",
+    "selectedReady": "0/2",
+    "selectedApplied": "0/2"
+  },
+  "scope": {
+    "conditionGroup": "github_features",
+    "selectedDocIds": [
+      "troubleshooting-en",
+      "troubleshooting-ja"
+    ],
+    "writeSlots": 2,
+    "requiredTokenForTheseDocs": "{{DISCUSSIONS_URL}}",
+    "otherGroupTokenNotUsedInSelectedDocs": "{{SECURITY_ADVISORY_URL}}",
+    "excludeOtherDocs": [
+      "security-en",
+      "security-ja",
+      "support-en",
+      "support-ja"
+    ]
+  },
+  "rows": [
+    {
+      "docId": "troubleshooting-en",
+      "lang": "en",
+      "counterpart": "troubleshooting-ja",
+      "orderIn1428": 37,
+      "orderIn1416": 35,
+      "destinationRepo": "pgextwin/catalog-clean-candidate",
+      "destinationPath": "site/en/docs/troubleshooting.md",
+      "slotId": "pgextwin/catalog-clean-candidate:site/en/docs/troubleshooting.md",
+      "applyAction": "create",
+      "template": {
+        "fileId": "catalog-clean-candidate:site/en/docs/troubleshooting.md",
+        "sha256": "a7d394bd3e1c751695e0029b6f39593a51ac8580b773ad68fbcc44c5c00fcae2",
+        "bytes": 2818,
+        "remainingTokens": [
+          "{{DISCUSSIONS_URL}}"
+        ]
+      },
+      "preimage": {
+        "expected": "absent",
+        "independentCurrentReadback": "unavailable",
+        "currentHead": null,
+        "bytes": null,
+        "sha256": null,
+        "gitBlobSha1": null,
+        "previousEvidence": "#1416 verified create at recorded 0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7; Muse 19:46 JST reported private catalog site had only en/ja index.html. Current connector main/path NOT_FOUND does not prove absence."
+      },
+      "postimage": {
+        "sha256": null,
+        "bytes": null
+      },
+      "readyActual": false,
+      "appliedActual": false
+    },
+    {
+      "docId": "troubleshooting-ja",
+      "lang": "ja",
+      "counterpart": "troubleshooting-en",
+      "orderIn1428": 38,
+      "orderIn1416": 36,
+      "destinationRepo": "pgextwin/catalog-clean-candidate",
+      "destinationPath": "site/ja/docs/troubleshooting.md",
+      "slotId": "pgextwin/catalog-clean-candidate:site/ja/docs/troubleshooting.md",
+      "applyAction": "create",
+      "template": {
+        "fileId": "catalog-clean-candidate:site/ja/docs/troubleshooting.md",
+        "sha256": "ad4e78e3b24838291edb4536c6a30f8e0dd358ec9cd3a99e61d8576f5bbf71ae",
+        "bytes": 3472,
+        "remainingTokens": [
+          "{{DISCUSSIONS_URL}}"
+        ]
+      },
+      "preimage": {
+        "expected": "absent",
+        "independentCurrentReadback": "unavailable",
+        "currentHead": null,
+        "bytes": null,
+        "sha256": null,
+        "gitBlobSha1": null,
+        "previousEvidence": "#1416 verified create at recorded 0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7; Muse 19:46 JST reported private catalog site had only en/ja index.html. Current connector main/path NOT_FOUND does not prove absence."
+      },
+      "postimage": {
+        "sha256": null,
+        "bytes": null
+      },
+      "readyActual": false,
+      "appliedActual": false
+    }
+  ],
+  "ownerDecision": {
+    "index": 11,
+    "token": "{{DISCUSSIONS_URL}}",
+    "currentValue": null,
+    "selected": null,
+    "options": [
+      "選択肢A（公開情報ベース・有効化前提）: clean切替後にpgextwin/catalog（またはpgextwin/build）でGitHub Discussionsを有効化し、公式URL（https://github.com/pgextwin/catalog/discussions 等）をオーナーが指定する",
+      "選択肢B（機能無効維持）: GitHub Discussionsは無効（has_discussions=false）のまま維持し、SUPPORT/Troubleshooting文書をGitHub Issues誘導へ書き換える"
+    ],
+    "conditionWitness": {
+      "evidenceRequired": [
+        "対象cleanリポのGitHub設定で has_discussions=true および Private Vulnerability Reporting enabled=true が実測確認されたこと（または無効維持による文書改訂承認）"
+      ],
+      "verificationProcedure": "gh apiで対象リポの has_discussions と security_and_analysis / private_vulnerability_reporting の有効化および対象URLのHTTP 200を確認する"
+    },
+    "clarification": "Existing #1428 group evidence wording retained. Only DISCUSSIONS_URL is consumed by the two selected templates; no SECURITY_ADVISORY_URL substitution into these two. No feature is enabled by this preparation."
+  },
+  "valuesInput": {
+    "{{DISCUSSIONS_URL}}": null
+  },
+  "execution": {
+    "status": "PREPARED_NOT_APPLIED",
+    "afterExistingG1Confirmation": [
+      "Confirm authorized canonical repository selection and existing github_features evidence; use gh API to read relevant settings and actual URL HTTP 200 as in #1428. Do not supply a prospective URL.",
+      "If owner selects enabled Discussions option, supply only the approved actual DISCUSSIONS_URL value in an isolated values JSON. Keep all other tokens null/omitted; no synthetic test URL is used for execution.",
+      "If owner selects disabled option, use existing approved alternate text route only after Gemini/agy supplies reviewed revised templates; this input does not draft or rewrite any public text.",
+      "On owner-authorized private catalog checkout, read actual main HEAD and verify both target paths absent; record pre-apply HEAD and stop if conflict. Connector 404 is not evidence.",
+      "Run existing #1416 --check-templates and unit tests, then partial dry-run with only DISCUSSIONS_URL; expected exact 2 docs/2 write-slots and 0 placeholders/leaks. Existing group evidence requirements retained.",
+      "After separate execution confirmation, use existing applicator against local checkout only. Verify both EN/JA paths only, rendered bytes/SHA, no placeholders/leaks, counterpart/crosslinks per #1428. Other documents untouched. Record actual hashes only postapply."
+    ],
+    "commands": {
+      "templateCheck": "python resolve_and_apply_54_blocked_docs.py --check-templates",
+      "offlineTest": "python -B test_clean_docs_54_instant_apply_bundle.py",
+      "dryRun": "python resolve_and_apply_54_blocked_docs.py --values <approved-url-only.json> --allow-partial --destination catalog --dry-run",
+      "applyAfterConfirmation": "python resolve_and_apply_54_blocked_docs.py --values <approved-url-only.json> --allow-partial --destination catalog --apply --catalog-out <authorized-local-catalog-checkout>"
+    },
+    "rollback": [
+      "Before commit/push, stop and discard only isolated local candidate changes to the two new paths; retain recorded HEAD.",
+      "After owner-authorized commit, rollback via revert of the docs-only commit restoring both paths to absent; verify exact preimages and unchanged unrelated paths. No repository deletion, force push, visibility operation or actual rollback now."
+    ]
+  },
+  "prospectiveAfterActualResolution": {
+    "ready": "16/68",
+    "blocked": "52/68",
+    "notYetActual": true
+  },
+  "governance": {
+    "draftOnly": true,
+    "actualApply": false,
+    "ownerApproval": false,
+    "formalInclusion": false,
+    "publication": false,
+    "signing": false,
+    "merge": false,
+    "repoMutation": false,
+    "billing": false
+  },
+  "mechanicalChecks": {
+    "existing_partial_value_validation": true,
+    "eligible_two_only": true,
+    "two_template_sha_and_bytes": true,
+    "only_discussions_token": true,
+    "source_no_internal_leak": true,
+    "simulated_replacement_zero_placeholders": true,
+    "null_value_unlocks_none": true,
+    "selected2Exact": true,
+    "uniquePaths2": true,
+    "sourceCrossMatch2": true,
+    "noCollisionWith14": true,
+    "enJaPair": true,
+    "allValuesNull": true,
+    "preimageNotFabricated": true,
+    "actualUnchanged": true
+  }
+}
