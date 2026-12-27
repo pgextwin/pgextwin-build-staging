@@ -1,0 +1,181 @@
+{
+  "schema": "pgextwin.upstream_79_send_day_human_execution_checklist_en_ja_direct_input.v1",
+  "generatedAtJst": "2026-12-28T02:20:30+09:00",
+  "numerator": {
+    "name": "上流連絡79件 送信日 人間向け実行チェックリスト文案（EN/JA）直接入力",
+    "before": "0/1",
+    "after": "1/1",
+    "upstreamApprovedActual": "0/79",
+    "upstreamSentActual": "0/79",
+    "upstreamReplyMonitoringLiveActual": "0/79"
+  },
+  "referencePrs": {
+    "liveSendPack1420": {
+      "pr": 1420,
+      "head": "2c2a36abdf324e8afa4a02254cb28c8c7be9cf3c"
+    },
+    "approvalSummaryJa1505": {
+      "pr": 1505,
+      "head": "32fe2122091fb04aee6e2552fd42f645e804dddf"
+    },
+    "replyMonitoringChecklist1515": {
+      "pr": 1515,
+      "head": "bbdbee0a06f3523b14a894ec1fd13666bae6f84c"
+    },
+    "replyResponseTemplates1516": {
+      "pr": 1516,
+      "head": "7920bb99c1c3d02e23ddb0acd37f280ff0d18ef3"
+    },
+    "approvalPresentation1418": {
+      "pr": 1418,
+      "head": "460f6ecaf6b8c32b26138cff6d72290b5f67b07d"
+    }
+  },
+  "nonOverlapRationale": "#1420 (2c2a36ab) is a Japanese-only send execution plan + machine manifest, #1505 (32fe2122) is the JA owner approval summary, #1515 (bbdbee0a) is the post-send reply monitoring checklist, and #1516 (7920bb99) is the reply response templates pack. This PR fills the exact send-day chronological EN/JA human execution checklist (US-1..US-6) bridging approval to post-send monitoring.",
+  "verifiedUpstreamBreakdown": {
+    "totalItems": 79,
+    "contributionReportTrack": {
+      "total": 25,
+      "ready": 24,
+      "defer": 1
+    },
+    "permissionRequestTrack": {
+      "total": 54,
+      "watch": 6,
+      "hold": 48
+    },
+    "duplicateItems": 0,
+    "missingItems": 0
+  },
+  "counts": {
+    "stageCount": 6,
+    "nullTokenCount": 10,
+    "totalUpstreamItems": 79,
+    "duplicateItems": 0,
+    "missingItems": 0
+  },
+  "stages": [
+    {
+      "id": "US-1",
+      "titleEn": "Pre-Send Gate: Public Launch, W5 SEO & Individual Owner Approval Check",
+      "titleJa": "送信前ゲート：正式公開・W5 SEO完了・オーナー個別承認確認"
+    },
+    {
+      "id": "US-2",
+      "titleEn": "79-Item Target Filter & Hold/Defer Exclusion Guard (25 + 54 = 79)",
+      "titleJa": "79件対象フィルタ・hold48／defer1 誤送信防止ガード（25＋54＝79件）"
+    },
+    {
+      "id": "US-3",
+      "titleEn": "Per-Item Content, Live URL & Zero-PII Pre-Flight Check",
+      "titleJa": "送信直前 本文・実URL・個人情報非公開チェック"
+    },
+    {
+      "id": "US-4",
+      "titleEn": "Paced Authorized Dispatch & Anti-Spam Guard",
+      "titleJa": "承認済み案件の段階送信・スパム防止ガード"
+    },
+    {
+      "id": "US-5",
+      "titleEn": "Send Receipt Recording & Immediate Stop on Error/Mismatch",
+      "titleJa": "送信証跡記録・異常／宛先相違時の即時停止ゲート"
+    },
+    {
+      "id": "US-6",
+      "titleEn": "End-of-Day 79-Item Reconciliation & Handoff to #1515 / #1516",
+      "titleJa": "当日79件突合・#1515（返信監視）／#1516（返信テンプレート）引継ぎ"
+    }
+  ],
+  "nullTokens10": [
+    {
+      "token": "{{PUBLIC_LAUNCH_DATE}}",
+      "value": null,
+      "scope": "date",
+      "resolveEn": "Confirmed official clean cutover / public launch date (YYYY-MM-DD).",
+      "resolveJa": "確定した正式切替・公開日（YYYY-MM-DD）。"
+    },
+    {
+      "token": "{{SEO_COMPLETION_DATE}}",
+      "value": null,
+      "scope": "date",
+      "resolveEn": "Confirmed completion date of W5 SEO external 6 actions (YYYY-MM-DD).",
+      "resolveJa": "W5 SEO 外部6施策の完了確認日（YYYY-MM-DD）。"
+    },
+    {
+      "token": "{{UPSTREAM_SEND_DATE}}",
+      "value": null,
+      "scope": "date",
+      "resolveEn": "Actual date when owner-approved upstream sends are executed (YYYY-MM-DD).",
+      "resolveJa": "承認済み上流連絡の実送信日（YYYY-MM-DD）。"
+    },
+    {
+      "token": "{{OWNER_APPROVED_COUNT_FOR_BATCH}}",
+      "value": null,
+      "scope": "approval",
+      "resolveEn": "Exact count of items individually approved by the owner for today's batch.",
+      "resolveJa": "当日送信バッチでオーナーが個別承認した件数。"
+    },
+    {
+      "token": "{{APPROVED_ITEM_IDS_REF}}",
+      "value": null,
+      "scope": "approval",
+      "resolveEn": "Private reference to the owner-signed list of approved upstream item IDs.",
+      "resolveJa": "オーナー承認済み上流ID一覧の非公開参照先。"
+    },
+    {
+      "token": "{{SEND_BATCH_PACE_LIMIT}}",
+      "value": null,
+      "scope": "pacing",
+      "resolveEn": "Owner-approved maximum sends per session/hour to avoid rate-limit or spam flags.",
+      "resolveJa": "レート制限・スパム判定回避のためオーナーが定めた1回／1時間あたりの送信上限。"
+    },
+    {
+      "token": "{{SEND_RECEIPT_LEDGER_LOCATION}}",
+      "value": null,
+      "scope": "ledger",
+      "resolveEn": "Private non-public ledger location where send receipts and thread URLs are saved.",
+      "resolveJa": "送信証跡・スレッドURLを記録する非公開管理台帳の場所。"
+    },
+    {
+      "token": "{{SEND_DAY_ACTUAL_SENT_COUNT}}",
+      "value": null,
+      "scope": "result",
+      "resolveEn": "Actual verified count of messages sent on send day.",
+      "resolveJa": "送信当日に実送信完了した件数。"
+    },
+    {
+      "token": "{{SEND_DAY_STOP_REASON_OR_NONE}}",
+      "value": null,
+      "scope": "stop",
+      "resolveEn": "Exact reason if batch was paused/stopped early, or explicit NONE.",
+      "resolveJa": "途中停止した理由（正常完了時は NONE）。"
+    },
+    {
+      "token": "{{UPSTREAM_SEND_DAY_OPERATOR_SIGN_OFF}}",
+      "value": null,
+      "scope": "sign_off",
+      "resolveEn": "Operator/owner handle and UTC completion timestamp for US-1..US-6.",
+      "resolveJa": "US-1〜US-6 完了時に記録する実行者／オーナーハンドルと UTC 完了時刻。"
+    }
+  ],
+  "checklistFiles": {
+    "en": "checklists/UPSTREAM-79-SEND-DAY-HUMAN-CHECKLIST-EN.md",
+    "ja": "checklists/UPSTREAM-79-SEND-DAY-HUMAN-CHECKLIST-JA.md"
+  },
+  "governance": {
+    "stagingDraftPrOnly": true,
+    "newGateOrDenominatorAdded": false,
+    "upstreamApproved": false,
+    "upstreamSent": false,
+    "liveMonitoringStarted": false,
+    "published": false,
+    "signed": false,
+    "merged": false,
+    "dispatched": false,
+    "repoMutated": false,
+    "externalRegistered": false,
+    "featuresEnabled": false,
+    "announced": false,
+    "seoExecuted": false
+  }
+}
