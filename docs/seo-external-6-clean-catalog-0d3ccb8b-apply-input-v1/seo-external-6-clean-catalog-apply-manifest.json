@@ -1,0 +1,180 @@
+{
+  "schema": "pgextwin.seo-external-6-clean-catalog-apply-input.v1",
+  "authoredBy": "Muse",
+  "targetCleanCatalog": {
+    "repository": "pgextwin/catalog-clean-candidate",
+    "repositoryId": 1512723737,
+    "visibility": "private",
+    "branch": "main",
+    "headSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+    "measuredSiteBaseline": {
+      "existingSiteBlobCount": 5,
+      "hasRobotsTxt": false,
+      "hasSitemapXml": false,
+      "siteEnIndexHtml": {
+        "path": "site/en/index.html",
+        "gitSha": "0c74bbb33480bef176df523cbd4c6243970a19ef",
+        "sha256": "1b1f03e393563a0519a2dbcd36bb335199bcb4928d294526e28d46c7fb13f038",
+        "currentRobotsMeta": "noindex"
+      },
+      "siteJaIndexHtml": {
+        "path": "site/ja/index.html",
+        "gitSha": "f0cd3e6f4999b495b65fa2a4f817fc093f30ab22",
+        "sha256": "6a15ffa1a1607a3152c90bc7facddd97ac3de87577545d9fa6080c7c8d1607f2",
+        "currentRobotsMeta": "noindex"
+      }
+    }
+  },
+  "deduplicationReferences": {
+    "pr1093": {
+      "prNumber": 1093,
+      "branch": "muse/seo6-cutover",
+      "headSha": "f01e0a9bb603aee3a433fff3849df1dbf6087558",
+      "role": "Abstract 10-variable placeholder schema for 6 channels (CLI 1.0 / clean repos)"
+    },
+    "pr1292": {
+      "prNumber": 1292,
+      "branch": "rehearsal/seo-external-6-live-preflight-readiness-v1",
+      "headSha": "6f44459edcc1a0474254fa57486c5130f4a91944",
+      "role": "Legacy live pgextwin/catalog (69cebbe3) HTTP/XML preflight audit"
+    },
+    "thisPrScope": "Clean-catalog 0d3ccb8b directly-applicable site files (robots.txt, sitemap.xml, EN/JA head SEO snippets) + materialized external draft files + non-fabricated ID insertion slots"
+  },
+  "numeratorState": {
+    "metric": "SEO外部施策",
+    "currentSubmitted": "0/6",
+    "postApplyAndExternalExecutionExpected": "6/6",
+    "thisPrAdvancesNumerator": false,
+    "externalSubmitted": false,
+    "newGatesAdded": 0,
+    "newDenominatorsAdded": 0
+  },
+  "channels": [
+    {
+      "id": "search_console",
+      "name": "Google Search Console",
+      "readinessState": "site_input_ready_pending_verification_token_and_phase_b",
+      "externalSubmitted": false,
+      "fabricatedId": false,
+      "undeterminedFields": {
+        "GOOGLE_SITE_VERIFICATION": null,
+        "GOOGLE_VERIFICATION_HTML_FILE": null,
+        "SITE": null
+      },
+      "insertionPoints": [
+        "site-apply/robots.txt (Sitemap: {{SITE}}sitemap.xml)",
+        "site-apply/sitemap.xml (EN/JA URLs + hreflang)",
+        "site-apply/head-seo-snippet-en.html (<!-- INSERT_GOOGLE_SITE_VERIFICATION_META -->)",
+        "site-apply/head-seo-snippet-ja.html (<!-- INSERT_GOOGLE_SITE_VERIFICATION_META -->)",
+        "Optional HTML verification file at site/google<token>.html"
+      ],
+      "phaseBSteps": [
+        "Apply site-apply/robots.txt, site-apply/sitemap.xml, and EN/JA head SEO snippets to catalog-clean-candidate@0d3ccb8b",
+        "Switch robots meta from noindex to index,follow upon Phase B public cutover",
+        "Register URL-prefix property {{SITE}} in Google Search Console, insert issued verification HTML file or meta token, verify ownership, and submit {{SITE}}sitemap.xml"
+      ]
+    },
+    {
+      "id": "bing_webmaster",
+      "name": "Bing Webmaster Tools",
+      "readinessState": "site_input_ready_pending_verification_token_and_phase_b",
+      "externalSubmitted": false,
+      "fabricatedId": false,
+      "undeterminedFields": {
+        "BING_MSVALIDATE_01": null,
+        "SITE": null
+      },
+      "insertionPoints": [
+        "site-apply/head-seo-snippet-en.html (<!-- INSERT_BING_MSVALIDATE_01_META -->)",
+        "site-apply/head-seo-snippet-ja.html (<!-- INSERT_BING_MSVALIDATE_01_META -->)",
+        "Preferred path per #1093: import verified property directly from Google Search Console"
+      ],
+      "phaseBSteps": [
+        "After Google Search Console verification succeeds on {{SITE}}, import site into Bing Webmaster Tools (or inject issued msvalidate.01 token)",
+        "Confirm {{SITE}}sitemap.xml submission in Bing Webmaster Tools"
+      ]
+    },
+    {
+      "id": "winget",
+      "name": "winget (microsoft/winget-pkgs)",
+      "readinessState": "draft_ready_pending_cli_1_0_release_metadata",
+      "externalSubmitted": false,
+      "fabricatedId": false,
+      "undeterminedFields": {
+        "VERSION": null,
+        "EXE": null,
+        "SHA256": null,
+        "CATALOG_URL": null,
+        "SITE": null,
+        "LICENSE": null
+      },
+      "draftFiles": [
+        "external-drafts/winget/pgextwin.pgextwin.yaml",
+        "external-drafts/winget/pgextwin.pgextwin.installer.yaml",
+        "external-drafts/winget/pgextwin.pgextwin.locale.en-US.yaml"
+      ],
+      "phaseBSteps": [
+        "Populate {{VERSION}}, {{EXE}}, {{SHA256}}, {{CATALOG_URL}}, {{SITE}}, {{LICENSE}} from published CLI 1.0 release",
+        "Validate with winget validate and submit PR to microsoft/winget-pkgs under manifests/p/pgextwin/pgextwin/{{VERSION}}/"
+      ]
+    },
+    {
+      "id": "scoop",
+      "name": "Scoop (ScoopInstaller/Main)",
+      "readinessState": "draft_ready_pending_cli_1_0_release_metadata",
+      "externalSubmitted": false,
+      "fabricatedId": false,
+      "undeterminedFields": {
+        "VERSION": null,
+        "EXE": null,
+        "SHA256": null,
+        "CATALOG_URL": null,
+        "SITE": null,
+        "LICENSE": null
+      },
+      "draftFiles": [
+        "external-drafts/scoop/pgextwin.json"
+      ],
+      "phaseBSteps": [
+        "Populate {{VERSION}}, {{EXE}}, {{SHA256}}, {{CATALOG_URL}}, {{SITE}}, {{LICENSE}} from published CLI 1.0 release",
+        "Submit PR adding bucket/pgextwin.json to ScoopInstaller/Main with title 'pgextwin: Add version {{VERSION}}'"
+      ]
+    },
+    {
+      "id": "awesome_postgres",
+      "name": "awesome-postgres (dhamaniasad/awesome-postgres)",
+      "readinessState": "draft_ready_pending_phase_b_public_url",
+      "externalSubmitted": false,
+      "fabricatedId": false,
+      "undeterminedFields": {
+        "CATALOG_URL": null
+      },
+      "draftFiles": [
+        "external-drafts/awesome-postgres/pr-draft.md"
+      ],
+      "phaseBSteps": [
+        "Populate {{CATALOG_URL}} with public clean catalog repository URL after Phase B cutover",
+        "Submit PR to dhamaniasad/awesome-postgres adding entry under README.md -> ### CLI"
+      ]
+    },
+    {
+      "id": "analytics",
+      "name": "Analytics (GA4)",
+      "readinessState": "slot_ready_pending_measurement_id_and_phase_b",
+      "externalSubmitted": false,
+      "fabricatedId": false,
+      "undeterminedFields": {
+        "GA_ID": null,
+        "SITE": null
+      },
+      "insertionPoints": [
+        "site-apply/head-seo-snippet-en.html (<!-- INSERT_GA4_MEASUREMENT_ID_SNIPPET -->)",
+        "site-apply/head-seo-snippet-ja.html (<!-- INSERT_GA4_MEASUREMENT_ID_SNIPPET -->)"
+      ],
+      "phaseBSteps": [
+        "Create/approve production GA4 web stream for {{SITE}} and obtain official G-XXXXXXXXXX measurement ID",
+        "Uncomment GA4 snippet in site/en/index.html and site/ja/index.html with issued {{GA_ID}} and verify page_view event"
+      ]
+    }
+  ]
+}

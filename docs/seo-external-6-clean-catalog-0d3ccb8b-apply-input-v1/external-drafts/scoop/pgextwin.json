@@ -1,0 +1,27 @@
+{
+  "version": "{{VERSION}}",
+  "description": "List, download, verify and install PostgreSQL 15-19 extensions on Windows x64.",
+  "homepage": "{{SITE}}",
+  "license": "{{LICENSE}}",
+  "architecture": {
+    "64bit": {
+      "url": "{{EXE}}",
+      "hash": "{{SHA256}}"
+    }
+  },
+  "bin": "pgextwin.exe",
+  "checkver": {
+    "url": "{{CATALOG_URL}}/releases",
+    "regex": "releases/tag/cli-v([0-9]+(?:\\.[0-9]+)+)\""
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "{{CATALOG_URL}}/releases/download/cli-v$version/pgextwin.exe"
+      }
+    },
+    "hash": {
+      "url": "$baseurl/SHA256SUMS.txt"
+    }
+  }
+}
