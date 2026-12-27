@@ -1,0 +1,111 @@
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+@@ -1,3 +1,23 @@
++if (args is ["--feed-bounded-read-fixture"])
++{
++    int boundedChecks = 0;
++    try
++    {
++        await CliV1ContractTests.RunBoundedReadFixtureAsync((ok, _) =>
++        {
++            if (!ok) throw new InvalidDataException("Bounded feed fixture check failed.");
++            boundedChecks++;
++        });
++        Console.WriteLine($"PGEXTWIN_FEED_BOUNDED_READ_PASS:{boundedChecks}");
++    }
++    catch (Exception)
++    {
++        Console.Error.WriteLine("PGEXTWIN_FEED_BOUNDED_READ_FAIL");
++        Environment.ExitCode = 1;
++    }
++    return;
++}
++
+ if (args is ["--original-msi", var original, var size, var digest])
+ {
+     MsiAndArchitectureTests.VerifyPinnedUpstream(original, size, digest);
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
+@@ -118,6 +118,40 @@
+         await FixtureListDownloadVerifyCandidateTests.RunAsync(check);
+     }
+ 
++    // Existing input size limit; synthetic memory streams only, no HTTP or signature.
++    internal static async Task RunBoundedReadFixtureAsync(Action<bool,string> check)
++    {
++        var limit = V1Feed.MaxEnvelope;
++        var exact = new byte[limit];
++        exact[0] = 1; exact[65536] = 2; exact[^1] = 3;
++        using (var stream = new MemoryStream(exact, writable:false))
++        {
++            var got = await V1Feed.ReadBoundedAsync(stream, limit, CancellationToken.None);
++            check(got.AsSpan().SequenceEqual(exact), "exact envelope limit across read chunks is not truncated");
++        }
++        using (var stream = new MemoryStream(new byte[limit+1], writable:false))
++        {
++            bool rejected = false;
++            try { _ = await V1Feed.ReadBoundedAsync(stream, limit, CancellationToken.None); }
++            catch (InvalidDataException) { rejected = true; }
++            check(rejected, "one byte above existing envelope limit is refused");
++        }
++        using (var stream = new MemoryStream(Array.Empty<byte>(), writable:false))
++        {
++            var got = await V1Feed.ReadBoundedAsync(stream, limit, CancellationToken.None);
++            check(got.Length == 0, "empty stream is not expanded or fabricated");
++        }
++        using (var stream = new MemoryStream(new byte[]{ 1 }, writable:false))
++        using (var cts = new CancellationTokenSource())
++        {
++            cts.Cancel();
++            bool cancelled = false;
++            try { _ = await V1Feed.ReadBoundedAsync(stream, limit, cts.Token); }
++            catch (OperationCanceledException) { cancelled = true; }
++            check(cancelled, "pre-cancelled bounded read propagates cancellation");
++        }
++    }
++
+     internal static void TestParity(Action<bool, string> check, V1Catalog feed)
+     {
+         V1Item[] Pick(params string[] args) => V1Program.Choose(V1Program.Parse(args), feed);
+diff --git a/tools/cli-fixture/run-cli-contract-fixtures.ps1 b/tools/cli-fixture/run-cli-contract-fixtures.ps1
+--- a/tools/cli-fixture/run-cli-contract-fixtures.ps1
++++ b/tools/cli-fixture/run-cli-contract-fixtures.ps1
+@@ -168,6 +168,17 @@
+         }
+         $row.temporaryFirewallBlocked = $true
+         $row.phase = 'fixture_test'
++        # Independent synthetic bounded-read observation, not a full feed or signature pass.
++        if (-not $row.installPlan) {
++            $bounded = Invoke-Isolated -Program $exe -Argv @('--feed-bounded-read-fixture') -Work (Split-Path -Parent $exe) -LocalHome $HomeDir -TimeoutSeconds 30
++            $boundedPassLines = @([regex]::Matches($bounded.stdout,'(?m)^PGEXTWIN_FEED_BOUNDED_READ_PASS:([1-9][0-9]{0,2})\r?$'))
++            $boundedPassed = ($bounded.exit -eq 0 -and -not $bounded.timedOut -and $boundedPassLines.Count -eq 1 -and $boundedPassLines[0].Groups[1].Value -ceq '4')
++            $row.feedBoundedReadFixture = [ordered]@{
++                status=$(if ($boundedPassed) { 'pass' } else { 'fail' })
++                exitCode=$bounded.exit; timedOut=$bounded.timedOut
++                checks=$(if ($boundedPassed) { [int]$boundedPassLines[0].Groups[1].Value } else { $null })
++            }
++        }
+         # Exactly the test apphost without arguments; no restore, no production
+         # command. Its native fixture children use the same executable path.
+         $test = Invoke-Isolated -Program $exe -Argv @() -Work (Split-Path -Parent $exe) -LocalHome $HomeDir -TimeoutSeconds 240
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -56,13 +56,13 @@
+     "dotnet/src/PgExtWin.Releases/PgExtWin.Releases.csproj": "a7f6e98d192d20b9675f72cd5e8c2cf7659ef878af9d97c76813a176ada3b172",
+     "dotnet/src/PgExtWin.Releases/PinnedBrowserDownloader.cs": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64",
+     "dotnet/src/PgExtWin.Releases/ReleasePins.cs": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7",
+-    "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "07acf10c7c3dd6ec492ba81ee054c29637686a3171533b6510ee259bd61d0949",
++    "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "54271c93d3331598c88650318301124b88d84bc3ee8d53848de433079c8bef9b",
+     "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "c3c37e7c4456e57cbdb127f3d3bd8c699c69eb5bd5e0a4d726244c07fc4af632",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "0af312229d2f441d42d09db130fe27b289ebf2c8cf263925e6b2427c7d641778",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallTransactionCandidate.cs": "1641958cc044b67f2dd7cb87a649e69bde33d0e4d68076ce31b7da77634c9b02",
+     "dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs": "73f191ec46b74782494bd00fbcdae4b69bb29d08ebbb5a66d631b3f0f36694d4",
+     "dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj": "a56a3de2604cf4a4931e19454bcf9a951a31ca977d238da8981450e239342b9a",
+-    "dotnet/tests/PgExtWin.Contract.Tests/Program.cs": "a0f15cdb2ce12ab0351e2ad70829da3d5dc8897e111e0a1e3aca963b7c217e71",
++    "dotnet/tests/PgExtWin.Contract.Tests/Program.cs": "a0236c73fc8c641aa2ed01d7b62f6d3ec553b471bda84410669873c3a398e70f",
+     "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs": "181da5fe5390c70ccf9aba782f295ccb4300a0c97423c9073a2bde2891b4ac4e",
+     "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "1b62e805f3a320411f719496f642070d82b31bd254e10028bb205ef68ee9a610"
+   },
