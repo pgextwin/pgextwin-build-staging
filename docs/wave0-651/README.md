@@ -45,3 +45,90 @@ Require exit 0 and JSON schema `pgextwin.preformal.actual-package-component-revi
 * `MISSING_REQUIRED_INSTALL_MEMBER_RETURN_TO_PACKAGE_VALIDATOR` returns missing members to package validation.
 
 Retain the routing decision separately. Ordinary K4, recipe, provenance, dependencies, runtime and formal admission remain separate. Nulls mean no result supplied. Run `python3 test_offline.py` to check the packet alone.
+
+
+## Producer fix after actual full CLI results
+
+Muse has now executed the unchanged #651 CLI on all five verified Run
+51971960730 / attempt 1 packages from clean-candidate commit
+`aadcc6230ae7fe091911a60e540c5bc1b0620034`: **5/5 exit 1**, no JSON,
+`fixed plpgsql_check source notice differs: UPSTREAM-README.md`.
+The respective artifact IDs and package hashes remain the historical entries
+in manifest.json. Do not edit or repackage those originals.
+
+On all five: the README is 60,736 bytes, SHA-256
+`a298a3ed112c3adb627a80fb1c908b035abc4a0b2fd0c28c4bbb2af0b11bd0f6`.
+Its 1,257 CRLF sequences account for exactly the 1,257 additional bytes.
+Muse confirmed conversion to LF gives the already reviewed #599 original
+identity, 59,479 bytes, SHA-256
+`8ac49e77a876e331da53be488942f29dfe4aae016094cb919ff6c56bd948e112`.
+LICENSE independently matches its expected 1,333 bytes and SHA-256
+`4a809aded5299bdab8903901a1a06bf1cafc6fec8bb4cd803b0389fc8333fe1f`.
+The single MIT display line also already matches exactly. No license or
+PACKAGE-INFO correction is made here.
+
+### Narrow production change
+
+The known production entry `scripts/invoke-central-build.ps1` resolves a
+package map from the pinned checkout. `scripts/windows-package.ps1` then
+binary-copies that selected worktree file into the ZIP stage. Thus the
+worktree's CRLF bytes are faithfully copied, not introduced by ZIP compression.
+The corresponding package map designates upstream README.md as the ZIP-only
+UPSTREAM-README.md. Only for plpgsql_check at okbob/plpgsql_check commit
+`12c9e748218eac6c04a5dd57b4a6974826fbbf6d`, the corrected producer
+substitutes a scratch file from `git cat-file blob <verified commit>:README.md`
+in the existing resolved README plan row **before** the ordinary staging
+and finalizer. Python reads/writes binary bytes. The checked-out source,
+other plan rows, LICENSE, package map, adapter, SBOM/signing and full
+#651/#599 expectations are untouched. No text normalization of output or
+old ZIP, no new verification rule, acquisition, or gate.
+
+The production script preimage Git blob
+`01ddc14d89b9f075e4a063b18c46998d6cf6bab9`
+and copy helper blob `57f0b2a30e218a8c9f36986bb7a99455664497d8`
+were read independently from the public build source at
+`a58cd085a5cce82def87c232a51aadd900b5d687` and the exact #1188 staging base.
+Muse measured clean aadcc623's invoke-central-build.ps1 as a different
+blob, `e5cb0e415f3b705e3c99c65c094273fcadbefbd8` (13,691 bytes).
+That private script is not accessible to this connector; **do not replace
+the clean file with the staging file**. Transfer is a local semantic hunk,
+not a claim that the entire clean producer matches.
+
+1. On the clean candidate checkout at aadcc623, verify the actual local
+   anchor: `$tokens = Get-PackageTokens ...` binds the upstream fixed Git
+   commit, `$plan = Resolve-WindowsPackage ...` resolves the existing
+   upstream README.zip map (upstream README.md → UPSTREAM-README.md, ZIP
+   only), then `Copy-PackageFiles $plan ... install` and
+   `Write-WindowsPackageStage $plan ...` use that same plan before ordinary
+   finalization. Confirm the actual copy helper uses the plan's selected
+   file path and the manifest retains the reviewed MIT display. Leave all
+   unrelated clean-candidate logic intact. If these local contracts differ,
+   stop and provide just the corresponding actual snippets for adjustment.
+2. Transfer **only** the inserted production hunk for invoke-central-build.ps1
+   from this draft into the equivalent point after plan resolution and
+   before either copy; verify the candidate diff contains that one hunk
+   without any removal of clean-specific code. Use an ordinary local
+   `git apply --check` before `git apply` if the hunk context matches;
+   otherwise adapt the insertion to the verified local counterpart, never
+   replace the full file. No staging document/test needs to enter the clean
+   candidate. No changes to the frozen private preparation HEAD 095ebfc6.
+3. Muse alone chooses the single-slot rerun starting PG15 at the new real
+   clean HEAD. Rebuild/finalize the new ZIP and ordinary metadata/checksum/
+   SBOM normally, retain the actual original artifact, and record its new
+   Run/attempt, artifact ID/SHA and identity. Do not use Run 51971960730's
+   ZIP size/hash or build commit as the new identity.
+4. Re-run the unchanged #651 CLI with the new genuine inner ZIP bytes/SHA,
+   new actual build and packaging repository/commit, PostgreSQL version, 
+   and new Run/attempt. Require the existing expected README and LICENSE
+   byte identities, MIT display, and existing component/retest routing.
+   A successful new PG15 run is not evidence for the other four majors.
+   Review those four on their own actual new results.
+
+Offline test `python3 docs/wave0-651/test_notice_producer.py` runs the
+actual embedded blob-copy helper with synthetic Git objects, reproduces
+CRLF checkout, verifies original blob/ZIP member bytes and unchanged
+other member, and verifies missing object failure and worktree immutability.
+The PowerShell orchestration and actual Windows production artifacts have
+not been executed by Dot. The old and new fixture ZIPs are synthetic
+and are never counted as formal packages. Actual rerun 0/5, formal 0/5
+and formal 0/296 remain unchanged. No dispatch, merge, signing or publication.
