@@ -1,0 +1,2371 @@
+diff --git a/tools/cli-fixture/signed-feed-connection/feed_signature_verifier.py b/tools/cli-fixture/signed-feed-connection/feed_signature_verifier.py
+new file mode 100644
+--- /dev/null
++++ b/tools/cli-fixture/signed-feed-connection/feed_signature_verifier.py
+@@ -0,0 +1,413 @@
++"""Verify-only DSSE + Ed25519 signed feed envelope verifier proof for pgextwin CLI 1.0.
++
++Scope and security boundaries:
++- Verify-only: this module performs signature verification only and intentionally
++  contains no key generation or signing code.
++- Test vector only: designed and verified with public RFC 8032 test vectors; it
++  does not trust or embed any production keys or production signatures.
++- Proof boundary: full Sigstore verification (Fulcio certificate chain
++  validation, Rekor transparency log verification, and identity policy
++  enforcement) belongs on the V1Feed.cs side. This proof isolates only the core
++  DSSE v1 PAE + Ed25519 signature verification layer using the Python standard
++  library.
++"""
++
++from __future__ import annotations
++
++import base64
++import binascii
++import hashlib
++import hmac
++import json
++import re
++from collections.abc import Mapping
++from typing import Any
++
++EXPECTED_SCHEMA_VERSION = "pgextwin.catalog.envelope/v1"
++EXPECTED_BUNDLE_MEDIA_TYPE = "application/vnd.dev.sigstore.bundle.v0.3+json"
++EXPECTED_PAYLOAD_TYPE = "application/vnd.pgextwin.catalog.feed.v1+json"
++
++ED25519_PUBLIC_KEY_LENGTH = 32
++ED25519_SIGNATURE_LENGTH = 64
++
++_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
++
++# Ed25519 curve parameters (RFC 8032 Section 5.1).
++_P = (1 << 255) - 19
++_L = (1 << 252) + 27742317777372353535851937790883648493
++_D = (-121665 * pow(121666, -1, _P)) % _P
++_I = pow(2, (_P - 1) // 4, _P)
++_BASE_X = 15112221349535400772501151409588531511454012693041857206046113283949847762202
++_BASE_Y = (4 * pow(5, -1, _P)) % _P
++_BASE_POINT = (_BASE_X, _BASE_Y, 1, (_BASE_X * _BASE_Y) % _P)
++_NEUTRAL_POINT = (0, 1, 1, 0)
++
++_ExtendedPoint = tuple[int, int, int, int]
++
++
++class FeedSignatureVerificationError(Exception):
++    """Base exception raised when signed feed envelope verification fails."""
++
++
++class EnvelopeFormatError(FeedSignatureVerificationError):
++    """Raised when the envelope structure, types, schema, or encoding is invalid."""
++
++
++class PayloadTypeMismatchError(FeedSignatureVerificationError):
++    """Raised when dsseEnvelope.payloadType does not match the expected value."""
++
++
++class PayloadMismatchError(FeedSignatureVerificationError):
++    """Raised when feedBytesBase64 and dsseEnvelope.payload bytes differ."""
++
++
++class SignatureMissingError(FeedSignatureVerificationError):
++    """Raised when dsseEnvelope.signatures is missing, empty, or not a singleton."""
++
++
++class PublicKeyPinMismatchError(FeedSignatureVerificationError):
++    """Raised when the envelope public key does not match the pinned SHA-256."""
++
++
++class KeyIdMismatchError(FeedSignatureVerificationError):
++    """Raised when signatures[0].keyid does not match the public key SHA-256."""
++
++
++class InvalidSignatureError(FeedSignatureVerificationError):
++    """Raised when Ed25519 signature verification over the DSSE PAE fails."""
++
++
++def _point_add(p1: _ExtendedPoint, p2: _ExtendedPoint) -> _ExtendedPoint:
++    """Complete twisted Edwards point addition (RFC 8032 Section 5.1.4)."""
++    x1, y1, z1, t1 = p1
++    x2, y2, z2, t2 = p2
++    a = ((y1 - x1) * (y2 - x2)) % _P
++    b = ((y1 + x1) * (y2 + x2)) % _P
++    c = (t1 * 2 * _D * t2) % _P
++    d = (z1 * 2 * z2) % _P
++    e = (b - a) % _P
++    f = (d - c) % _P
++    g = (d + c) % _P
++    h = (b + a) % _P
++    return ((e * f) % _P, (g * h) % _P, (f * g) % _P, (e * h) % _P)
++
++
++def _point_double(p1: _ExtendedPoint) -> _ExtendedPoint:
++    """Twisted Edwards point doubling (RFC 8032 Section 5.1.4)."""
++    x1, y1, z1, _ = p1
++    a = (x1 * x1) % _P
++    b = (y1 * y1) % _P
++    c = (2 * z1 * z1) % _P
++    h = (a + b) % _P
++    e = (h - ((x1 + y1) * (x1 + y1))) % _P
++    g = (a - b) % _P
++    f = (c + g) % _P
++    return ((e * f) % _P, (g * h) % _P, (f * g) % _P, (e * h) % _P)
++
++
++def _scalar_mult(scalar: int, point: _ExtendedPoint) -> _ExtendedPoint:
++    """Multiply an Edwards curve point by a non-negative integer scalar."""
++    result = _NEUTRAL_POINT
++    addend = point
++    while scalar > 0:
++        if scalar & 1:
++            result = _point_add(result, addend)
++        addend = _point_double(addend)
++        scalar >>= 1
++    return result
++
++
++def _points_equal(p1: _ExtendedPoint, p2: _ExtendedPoint) -> bool:
++    """Check projective equality of two extended coordinates points."""
++    x1, y1, z1, _ = p1
++    x2, y2, z2, _ = p2
++    return ((x1 * z2 - x2 * z1) % _P == 0) and ((y1 * z2 - y2 * z1) % _P == 0)
++
++
++def _decode_point(encoded: bytes) -> _ExtendedPoint:
++    """Decode a 32-byte canonical Ed25519 point (RFC 8032 Section 5.1.3)."""
++    if len(encoded) != ED25519_PUBLIC_KEY_LENGTH:
++        raise ValueError("Encoded point must be exactly 32 bytes")
++
++    raw_int = int.from_bytes(encoded, "little")
++    sign = raw_int >> 255
++    y = raw_int & ((1 << 255) - 1)
++    if y >= _P:
++        raise ValueError("Non-canonical y coordinate")
++
++    u = (y * y - 1) % _P
++    v = (_D * y * y + 1) % _P
++    v3 = (v * v * v) % _P
++    v7 = (v3 * v3 * v) % _P
++    x = (u * v3 * pow((u * v7) % _P, (_P - 5) // 8, _P)) % _P
++
++    vx2 = (v * x * x) % _P
++    if vx2 == u:
++        pass
++    elif vx2 == (-u) % _P:
++        x = (x * _I) % _P
++    else:
++        raise ValueError("Decoded y coordinate does not correspond to a curve point")
++
++    if x == 0 and sign == 1:
++        raise ValueError("Non-canonical sign bit for x == 0")
++
++    if (x & 1) != sign:
++        x = (_P - x) % _P
++
++    return (x, y, 1, (x * y) % _P)
++
++
++def verify_ed25519_signature(
++    public_key: bytes, message: bytes, signature: bytes
++) -> bool:
++    """Verify an Ed25519 signature (RFC 8032 Section 5.1.7, verify-only)."""
++    if (
++        not isinstance(public_key, bytes)
++        or not isinstance(message, bytes)
++        or not isinstance(signature, bytes)
++    ):
++        return False
++
++    if len(public_key) != ED25519_PUBLIC_KEY_LENGTH:
++        return False
++    if len(signature) != ED25519_SIGNATURE_LENGTH:
++        return False
++
++    r_bytes = signature[:32]
++    s_bytes = signature[32:]
++    s = int.from_bytes(s_bytes, "little")
++    if s >= _L:
++        return False
++
++    try:
++        r_point = _decode_point(r_bytes)
++        a_point = _decode_point(public_key)
++    except ValueError:
++        return False
++
++    h_digest = hashlib.sha512(r_bytes + public_key + message).digest()
++    k = int.from_bytes(h_digest, "little") % _L
++
++    lhs = _scalar_mult(s, _BASE_POINT)
++    rhs = _point_add(r_point, _scalar_mult(k, a_point))
++    return _points_equal(lhs, rhs)
++
++
++def decode_canonical_base64(value: object, *, field_name: str) -> bytes:
++    """Decode strict canonical standard Base64 (RFC 4648 Section 3.5)."""
++    if not isinstance(value, str):
++        raise EnvelopeFormatError(f"{field_name} must be a base64 string")
++    if not value.isascii():
++        raise EnvelopeFormatError(f"{field_name} must contain only ASCII characters")
++
++    try:
++        decoded = base64.b64decode(value.encode("ascii"), validate=True)
++    except (binascii.Error, ValueError) as exc:
++        raise EnvelopeFormatError(f"{field_name} is not valid base64") from exc
++
++    canonical = base64.b64encode(decoded).decode("ascii")
++    if canonical != value:
++        raise EnvelopeFormatError(f"{field_name} is not canonical base64")
++    return decoded
++
++
++def compute_public_key_sha256(public_key: bytes) -> str:
++    """Return lowercase SHA-256 hex fingerprint of a raw 32-byte Ed25519 public key."""
++    if not isinstance(public_key, bytes) or len(public_key) != ED25519_PUBLIC_KEY_LENGTH:
++        raise EnvelopeFormatError("Public key must be exactly 32 raw bytes")
++    return hashlib.sha256(public_key).hexdigest()
++
++
++def build_dsse_pae(payload_type: str, payload: bytes) -> bytes:
++    """Build DSSE v1 Pre-Auth-Encoding (PAE) bytes."""
++    if not isinstance(payload_type, str) or not payload_type:
++        raise EnvelopeFormatError("payloadType must be a non-empty string")
++    if not isinstance(payload, bytes):
++        raise EnvelopeFormatError("payload must be bytes")
++
++    payload_type_bytes = payload_type.encode("utf-8")
++    return b" ".join(
++        (
++            b"DSSEv1",
++            str(len(payload_type_bytes)).encode("ascii"),
++            payload_type_bytes,
++            str(len(payload)).encode("ascii"),
++            payload,
++        )
++    )
++
++
++def _require_mapping(value: object, field_name: str) -> Mapping[str, Any]:
++    if not isinstance(value, Mapping):
++        raise EnvelopeFormatError(f"{field_name} must be a JSON object")
++    return value
++
++
++def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
++    obj: dict[str, Any] = {}
++    for key, val in pairs:
++        if key in obj:
++            raise EnvelopeFormatError(f"Duplicate JSON object key: {key!r}")
++        obj[key] = val
++    return obj
++
++
++def verify_signed_feed_envelope(
++    envelope: Mapping[str, Any],
++    *,
++    expected_public_key_sha256: str,
++    expected_payload_type: str = EXPECTED_PAYLOAD_TYPE,
++) -> bytes:
++    """Verify a signed pgextwin catalog feed envelope and return the feed bytes.
++
++    Checks performed (all failures raise FeedSignatureVerificationError):
++    1. Pinned public key SHA-256 parameter format check.
++    2. schemaVersion == "pgextwin.catalog.envelope/v1".
++    3. bundle.mediaType == "application/vnd.dev.sigstore.bundle.v0.3+json".
++    4. Canonical Base64 decoding of feedBytesBase64 and dsseEnvelope.payload,
++       non-empty feed bytes, and exact byte equality between both fields.
++    5. dsseEnvelope.payloadType matches expected_payload_type.
++    6. dsseEnvelope.signatures contains exactly one signature object.
++    7. Canonical Base64 decoding of verificationMaterial.publicKey.rawBytes
++       (32 bytes) and signatures[0].sig (64 bytes).
++    8. Public key SHA-256 matches caller-pinned expected_public_key_sha256.
++    9. signatures[0].keyid matches the public key SHA-256 hex digest.
++    10. Ed25519 signature verifies over DSSE v1 PAE(payloadType, payload).
++    """
++    if (
++        not isinstance(expected_public_key_sha256, str)
++        or _SHA256_HEX_RE.fullmatch(expected_public_key_sha256) is None
++    ):
++        raise EnvelopeFormatError(
++            "expected_public_key_sha256 must be a 64-character lowercase hex digest"
++        )
++    if not isinstance(expected_payload_type, str) or not expected_payload_type:
++        raise EnvelopeFormatError("expected_payload_type must be a non-empty string")
++
++    envelope_obj = _require_mapping(envelope, "envelope")
++
++    schema_version = envelope_obj.get("schemaVersion")
++    if schema_version != EXPECTED_SCHEMA_VERSION:
++        raise EnvelopeFormatError(
++            f"Unsupported schemaVersion: expected {EXPECTED_SCHEMA_VERSION!r}, "
++            f"got {schema_version!r}"
++        )
++
++    feed_bytes = decode_canonical_base64(
++        envelope_obj.get("feedBytesBase64"), field_name="feedBytesBase64"
++    )
++    if not feed_bytes:
++        raise EnvelopeFormatError("feedBytesBase64 must not decode to empty bytes")
++
++    bundle = _require_mapping(envelope_obj.get("bundle"), "bundle")
++    media_type = bundle.get("mediaType")
++    if media_type != EXPECTED_BUNDLE_MEDIA_TYPE:
++        raise EnvelopeFormatError(
++            f"Unsupported bundle.mediaType: expected {EXPECTED_BUNDLE_MEDIA_TYPE!r}, "
++            f"got {media_type!r}"
++        )
++
++    dsse_envelope = _require_mapping(bundle.get("dsseEnvelope"), "bundle.dsseEnvelope")
++
++    payload_type = dsse_envelope.get("payloadType")
++    if not isinstance(payload_type, str) or payload_type != expected_payload_type:
++        raise PayloadTypeMismatchError(
++            f"Unexpected dsseEnvelope.payloadType: expected {expected_payload_type!r}, "
++            f"got {payload_type!r}"
++        )
++
++    payload_bytes = decode_canonical_base64(
++        dsse_envelope.get("payload"), field_name="bundle.dsseEnvelope.payload"
++    )
++    if not hmac.compare_digest(feed_bytes, payload_bytes):
++        raise PayloadMismatchError(
++            "feedBytesBase64 bytes do not match bundle.dsseEnvelope.payload bytes"
++        )
++
++    signatures = dsse_envelope.get("signatures")
++    if not isinstance(signatures, list) or len(signatures) != 1:
++        raise SignatureMissingError(
++            "bundle.dsseEnvelope.signatures must be a list with exactly 1 entry"
++        )
++
++    signature_entry = _require_mapping(
++        signatures[0], "bundle.dsseEnvelope.signatures[0]"
++    )
++    keyid = signature_entry.get("keyid")
++    if not isinstance(keyid, str) or not keyid:
++        raise EnvelopeFormatError(
++            "bundle.dsseEnvelope.signatures[0].keyid must be a non-empty string"
++        )
++
++    signature_bytes = decode_canonical_base64(
++        signature_entry.get("sig"), field_name="bundle.dsseEnvelope.signatures[0].sig"
++    )
++    if len(signature_bytes) != ED25519_SIGNATURE_LENGTH:
++        raise EnvelopeFormatError(
++            f"Ed25519 signature must be {ED25519_SIGNATURE_LENGTH} bytes, "
++            f"got {len(signature_bytes)}"
++        )
++
++    verification_material = _require_mapping(
++        bundle.get("verificationMaterial"), "bundle.verificationMaterial"
++    )
++    public_key_obj = _require_mapping(
++        verification_material.get("publicKey"),
++        "bundle.verificationMaterial.publicKey",
++    )
++    public_key_bytes = decode_canonical_base64(
++        public_key_obj.get("rawBytes"),
++        field_name="bundle.verificationMaterial.publicKey.rawBytes",
++    )
++    if len(public_key_bytes) != ED25519_PUBLIC_KEY_LENGTH:
++        raise EnvelopeFormatError(
++            f"Ed25519 public key must be {ED25519_PUBLIC_KEY_LENGTH} bytes, "
++            f"got {len(public_key_bytes)}"
++        )
++
++    actual_public_key_sha256 = compute_public_key_sha256(public_key_bytes)
++    if not hmac.compare_digest(actual_public_key_sha256, expected_public_key_sha256):
++        raise PublicKeyPinMismatchError(
++            "Envelope public key fingerprint does not match pinned SHA-256"
++        )
++
++    if not hmac.compare_digest(keyid, actual_public_key_sha256):
++        raise KeyIdMismatchError(
++            "Signature keyid does not match envelope public key SHA-256"
++        )
++
++    pae = build_dsse_pae(payload_type, payload_bytes)
++    if not verify_ed25519_signature(public_key_bytes, pae, signature_bytes):
++        raise InvalidSignatureError("Ed25519 signature verification over DSSE PAE failed")
++
++    return feed_bytes
++
++
++def verify_signed_feed_envelope_json(
++    envelope_json: str | bytes,
++    *,
++    expected_public_key_sha256: str,
++    expected_payload_type: str = EXPECTED_PAYLOAD_TYPE,
++) -> bytes:
++    """Parse JSON envelope text/bytes and verify it via verify_signed_feed_envelope."""
++    if isinstance(envelope_json, bytes):
++        try:
++            text = envelope_json.decode("utf-8")
++        except UnicodeDecodeError as exc:
++            raise EnvelopeFormatError("Envelope JSON must be valid UTF-8") from exc
++    elif isinstance(envelope_json, str):
++        text = envelope_json
++    else:
++        raise EnvelopeFormatError("envelope_json must be str or bytes")
++
++    try:
++        parsed = json.loads(text, object_pairs_hook=_reject_duplicate_json_keys)
++    except json.JSONDecodeError as exc:
++        raise EnvelopeFormatError("Envelope is not valid JSON") from exc
++
++    return verify_signed_feed_envelope(
++        parsed,
++        expected_public_key_sha256=expected_public_key_sha256,
++        expected_payload_type=expected_payload_type,
++    )
+diff --git a/tools/cli-fixture/signed-feed-connection/real_feed_connector.py b/tools/cli-fixture/signed-feed-connection/real_feed_connector.py
+new file mode 100644
+--- /dev/null
++++ b/tools/cli-fixture/signed-feed-connection/real_feed_connector.py
+@@ -0,0 +1,783 @@
++#!/usr/bin/env python3
++"""Common real-feed connector for pgextwin CLI list / verify / download paths.
++
++Reads real pgextwin feed/catalog/registry schemas directly without fabricating
++missing or undetermined values (absent fields stay ``None`` / JSON ``null``):
++  - ``pgextwin-signed-catalog-feed/v4`` (pgextwin/catalog unified feed v4)
++  - ``pgextwin.catalog.feed/v1`` (pgextwin/catalog-clean-candidate feed-v1)
++  - ``pgextwin.registry-preparation/v1`` (staging registry materialization)
++  - ``pgextwin.signed-feed-candidate/v1`` (staging unsigned candidate feed)
++
++Verification scope is strictly non-signature integrity (file existence, schema
++structure, safety flags, byte size bounds, HTTPS URL format, and SHA-256 digest
++matching). Cryptographic signature verification is intentionally out of scope.
++"""
++
++from __future__ import annotations
++
++import argparse
++import hashlib
++import io
++import json
++import re
++import sys
++from contextlib import redirect_stderr
++from dataclasses import asdict, dataclass
++from pathlib import Path
++from typing import Any
++
++from candidate_feed_consumer import CandidateConsumerError, sha256_file
++from candidate_feed_downloader import (
++    DEFAULT_MAX_ASSET_BYTES,
++    DEFAULT_TIMEOUT_SECONDS,
++    CandidateDownloadError,
++    fetch_candidate_file,
++)
++
++SUPPORTED_REAL_SCHEMAS: frozenset[str] = frozenset(
++    {
++        "pgextwin-signed-catalog-feed/v4",
++        "pgextwin.catalog.feed/v1",
++        "pgextwin.registry-preparation/v1",
++        "pgextwin.signed-feed-candidate/v1",
++    }
++)
++
++_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
++_COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
++_HTTPS_RE = re.compile(r"^https://[^\s]+$")
++
++EXIT_OK = 0
++EXIT_USAGE_ERROR = 2
++EXIT_NOT_FOUND = 3
++EXIT_VERIFICATION_ERROR = 4
++EXIT_DOWNLOAD_ERROR = 5
++
++
++class RealFeedError(CandidateConsumerError):
++    """Base error for real-feed connector operations."""
++
++    def __init__(self, message: str, *, code: str, exit_code: int) -> None:
++        super().__init__(message)
++        self.code = code
++        self.exit_code = exit_code
++
++
++@dataclass(frozen=True)
++class RealFeedPackage:
++    """Normalized package record; fields absent in the source feed remain None."""
++
++    extension: str
++    pgMajor: int | None
++    version: str | None
++    releaseTag: str | None
++    assetName: str | None
++    downloadUrl: str | None
++    sha256: str | None
++    bytes: int | None
++    origin: str | None
++    zipProfile: str | None
++    license: str | None
++    repository: str | None
++
++    def to_dict(self) -> dict[str, Any]:
++        return asdict(self)
++
++
++@dataclass(frozen=True)
++class RealFeedDocument:
++    """Normalized representation of a real pgextwin feed document."""
++
++    schemaVersion: str
++    sourcePath: str
++    feedSha256: str
++    feedBytes: int
++    repository: str | None
++    catalogCommit: str | None
++    supportedPgMajors: list[int]
++    verificationLevel: str | None
++    extensionSignatureVerified: bool | None
++    publicationAuthorized: bool | None
++    installAuthorized: bool | None
++    packages: list[RealFeedPackage]
++
++
++def _validate_optional_sha256(value: Any, *, field_name: str) -> str | None:
++    if value is None:
++        return None
++    if not isinstance(value, str) or not _SHA256_RE.match(value):
++        raise RealFeedError(
++            f"invalid sha256 format in {field_name}",
++            code="INVALID_FEED_HASH",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++    return value
++
++
++def _validate_optional_https_url(value: Any, *, field_name: str) -> str | None:
++    if value is None:
++        return None
++    if not isinstance(value, str) or not _HTTPS_RE.match(value):
++        raise RealFeedError(
++            f"invalid https downloadUrl in {field_name}",
++            code="INVALID_FEED_URL",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++    return value
++
++
++def _validate_optional_bytes(value: Any, *, field_name: str) -> int | None:
++    if value is None:
++        return None
++    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
++        raise RealFeedError(
++            f"invalid byte size in {field_name}",
++            code="INVALID_FEED_SIZE",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++    return value
++
++
++def _parse_pg_major(raw: Any, *, field_name: str) -> int | None:
++    if raw is None:
++        return None
++    if isinstance(raw, bool):
++        raise RealFeedError(
++            f"invalid pgMajor in {field_name}",
++            code="INVALID_FEED_SCHEMA",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++    if isinstance(raw, int):
++        major = raw
++    elif isinstance(raw, str) and raw.isdigit():
++        major = int(raw)
++    else:
++        raise RealFeedError(
++            f"invalid pgMajor in {field_name}: {raw!r}",
++            code="INVALID_FEED_SCHEMA",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++    if major < 14 or major > 32:
++        raise RealFeedError(
++            f"out-of-range pgMajor in {field_name}: {major}",
++            code="INVALID_FEED_SCHEMA",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++    return major
++
++
++def _check_safety_flags(data: dict[str, Any], *, require_all: bool) -> tuple[bool | None, bool | None, bool | None]:
++    ext_sig = data.get("extensionSignatureVerified")
++    pub_auth = data.get("publicationAuthorized")
++    inst_auth = data.get("installAuthorized")
++    if require_all:
++        if ext_sig is not False or pub_auth is not False or inst_auth is not False:
++            raise RealFeedError(
++                "feed safety flags must be explicitly false (extensionSignatureVerified, publicationAuthorized, installAuthorized)",
++                code="UNSAFE_FEED_FLAGS",
++                exit_code=EXIT_VERIFICATION_ERROR,
++            )
++    else:
++        if pub_auth is True or inst_auth is True:
++            raise RealFeedError(
++                "feed unexpectedly claims publicationAuthorized or installAuthorized",
++                code="UNSAFE_FEED_FLAGS",
++                exit_code=EXIT_VERIFICATION_ERROR,
++            )
++    return ext_sig, pub_auth, inst_auth
++
++
++def _parse_catalog_feed_v4(data: dict[str, Any], *, feed_path: Path, feed_sha: str, feed_bytes: int) -> RealFeedDocument:
++    repo = data.get("repository")
++    commit = data.get("catalogCommit")
++    if not isinstance(repo, str) or not repo:
++        raise RealFeedError("missing repository in catalog-feed-v4", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++    if not isinstance(commit, str) or not _COMMIT_RE.match(commit):
++        raise RealFeedError("invalid catalogCommit in catalog-feed-v4", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++
++    ext_sig, pub_auth, inst_auth = _check_safety_flags(data, require_all=True)
++
++    raw_majors = data.get("postgresqlMajors")
++    if not isinstance(raw_majors, list) or not raw_majors:
++        raise RealFeedError("missing postgresqlMajors in catalog-feed-v4", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++    majors = [_parse_pg_major(m, field_name="postgresqlMajors") for m in raw_majors]
++    opt_major = _parse_pg_major(data.get("optionalPostgresqlMajor"), field_name="optionalPostgresqlMajor")
++    supported_majors = sorted({m for m in majors if m is not None} | ({opt_major} if opt_major is not None else set()))
++
++    extensions = data.get("extensions")
++    if not isinstance(extensions, list) or not extensions:
++        raise RealFeedError("missing extensions list in catalog-feed-v4", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++
++    packages: list[RealFeedPackage] = []
++    for ext_entry in extensions:
++        if not isinstance(ext_entry, dict) or not isinstance(ext_entry.get("extension"), str):
++            raise RealFeedError("malformed extension entry in catalog-feed-v4", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++        ext_name = ext_entry["extension"]
++        releases = ext_entry.get("releases")
++        if not isinstance(releases, list):
++            raise RealFeedError(f"missing releases for {ext_name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++        for rel in releases:
++            if not isinstance(rel, dict):
++                raise RealFeedError(f"malformed release entry for {ext_name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++            rel_tag = rel.get("releaseTag")
++            rel_repo = rel.get("repository")
++            rel_origin = rel.get("origin") or ext_entry.get("origin")
++            rel_pkgs = rel.get("packages")
++            if not isinstance(rel_pkgs, list):
++                raise RealFeedError(f"missing packages list for {ext_name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++            for pkg in rel_pkgs:
++                if not isinstance(pkg, dict):
++                    raise RealFeedError(f"malformed package entry for {ext_name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++                lic_obj = pkg.get("license")
++                lic_name = lic_obj.get("name") if isinstance(lic_obj, dict) else (lic_obj if isinstance(lic_obj, str) else None)
++                packages.append(
++                    RealFeedPackage(
++                        extension=ext_name,
++                        pgMajor=_parse_pg_major(pkg.get("pgMajor"), field_name=f"{ext_name}.pgMajor"),
++                        version=pkg.get("version") if isinstance(pkg.get("version"), str) else None,
++                        releaseTag=rel_tag if isinstance(rel_tag, str) else None,
++                        assetName=pkg.get("asset") if isinstance(pkg.get("asset"), str) else None,
++                        downloadUrl=_validate_optional_https_url(pkg.get("downloadUrl"), field_name=f"{ext_name}.downloadUrl"),
++                        sha256=_validate_optional_sha256(pkg.get("sha256"), field_name=f"{ext_name}.sha256"),
++                        bytes=_validate_optional_bytes(pkg.get("bytes"), field_name=f"{ext_name}.bytes"),
++                        origin=pkg.get("origin") if isinstance(pkg.get("origin"), str) else (rel_origin if isinstance(rel_origin, str) else None),
++                        zipProfile=pkg.get("zipProfile") if isinstance(pkg.get("zipProfile"), str) else None,
++                        license=lic_name,
++                        repository=rel_repo if isinstance(rel_repo, str) else None,
++                    )
++                )
++
++    return RealFeedDocument(
++        schemaVersion="pgextwin-signed-catalog-feed/v4",
++        sourcePath=str(feed_path),
++        feedSha256=feed_sha,
++        feedBytes=feed_bytes,
++        repository=repo,
++        catalogCommit=commit,
++        supportedPgMajors=supported_majors,
++        verificationLevel=data.get("verificationLevel") if isinstance(data.get("verificationLevel"), str) else None,
++        extensionSignatureVerified=ext_sig,
++        publicationAuthorized=pub_auth,
++        installAuthorized=inst_auth,
++        packages=packages,
++    )
++
++
++def _parse_catalog_feed_v1(data: dict[str, Any], *, feed_path: Path, feed_sha: str, feed_bytes: int) -> RealFeedDocument:
++    repo = data.get("repository")
++    commit = data.get("catalogCommit")
++    if repo != "pgextwin/catalog":
++        raise RealFeedError("unexpected repository in feed-v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++    if not isinstance(commit, str) or not _COMMIT_RE.match(commit):
++        raise RealFeedError("invalid catalogCommit in feed-v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++
++    ext_sig, pub_auth, inst_auth = _check_safety_flags(data, require_all=True)
++
++    raw_majors = data.get("supportedPgMajors")
++    if not isinstance(raw_majors, list) or not raw_majors:
++        raise RealFeedError("missing supportedPgMajors in feed-v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++    supported_majors = sorted({m for m in (_parse_pg_major(x, field_name="supportedPgMajors") for x in raw_majors) if m is not None})
++
++    items = data.get("items")
++    if not isinstance(items, list):
++        raise RealFeedError("missing items list in feed-v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++
++    packages: list[RealFeedPackage] = []
++    for item in items:
++        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
++            raise RealFeedError("malformed item in feed-v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++        name = item["name"]
++        packages.append(
++            RealFeedPackage(
++                extension=name,
++                pgMajor=_parse_pg_major(item.get("pgMajor"), field_name=f"{name}.pgMajor"),
++                version=item.get("version") if isinstance(item.get("version"), str) else None,
++                releaseTag=item.get("releaseTag") if isinstance(item.get("releaseTag"), str) else None,
++                assetName=item.get("assetName") if isinstance(item.get("assetName"), str) else None,
++                downloadUrl=_validate_optional_https_url(item.get("downloadUrl"), field_name=f"{name}.downloadUrl"),
++                sha256=_validate_optional_sha256(item.get("sha256"), field_name=f"{name}.sha256"),
++                bytes=_validate_optional_bytes(item.get("bytes"), field_name=f"{name}.bytes"),
++                origin=item.get("origin") if isinstance(item.get("origin"), str) else None,
++                zipProfile=item.get("zipProfile") if isinstance(item.get("zipProfile"), str) else None,
++                license=item.get("license") if isinstance(item.get("license"), str) else None,
++                repository=item.get("githubRepository") if isinstance(item.get("githubRepository"), str) else None,
++            )
++        )
++
++    return RealFeedDocument(
++        schemaVersion="pgextwin.catalog.feed/v1",
++        sourcePath=str(feed_path),
++        feedSha256=feed_sha,
++        feedBytes=feed_bytes,
++        repository=repo,
++        catalogCommit=commit,
++        supportedPgMajors=supported_majors,
++        verificationLevel=data.get("verificationLevel") if isinstance(data.get("verificationLevel"), str) else None,
++        extensionSignatureVerified=ext_sig,
++        publicationAuthorized=pub_auth,
++        installAuthorized=inst_auth,
++        packages=packages,
++    )
++
++
++def _parse_registry_preparation_v1(data: dict[str, Any], *, feed_path: Path, feed_sha: str, feed_bytes: int) -> RealFeedDocument:
++    ext_sig, pub_auth, inst_auth = _check_safety_flags(data, require_all=False)
++    raw_packages = data.get("packages")
++    if not isinstance(raw_packages, list) or not raw_packages:
++        raise RealFeedError("missing packages in registry-preparation/v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++
++    majors_seen: set[int] = set()
++    packages: list[RealFeedPackage] = []
++    for pkg in raw_packages:
++        if not isinstance(pkg, dict) or not isinstance(pkg.get("name"), str):
++            raise RealFeedError("malformed package in registry-preparation/v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++        name = pkg["name"]
++        slots = pkg.get("slots")
++        if not isinstance(slots, list):
++            raise RealFeedError(f"missing slots for {name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++        for slot in slots:
++            if not isinstance(slot, dict):
++                raise RealFeedError(f"malformed slot for {name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++            major = _parse_pg_major(slot.get("pgMajor"), field_name=f"{name}.pgMajor")
++            if major is not None:
++                majors_seen.add(major)
++            ra = slot.get("releaseAsset")
++            if ra is not None and not isinstance(ra, dict):
++                raise RealFeedError(f"malformed releaseAsset for {name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++            packages.append(
++                RealFeedPackage(
++                    extension=name,
++                    pgMajor=major,
++                    version=ra.get("version") if isinstance(ra, dict) and isinstance(ra.get("version"), str) else None,
++                    releaseTag=ra.get("releaseTag") if isinstance(ra, dict) and isinstance(ra.get("releaseTag"), str) else None,
++                    assetName=ra.get("assetName") if isinstance(ra, dict) and isinstance(ra.get("assetName"), str) else None,
++                    downloadUrl=_validate_optional_https_url(ra.get("downloadUrl") if isinstance(ra, dict) else None, field_name=f"{name}.downloadUrl"),
++                    sha256=_validate_optional_sha256(ra.get("sha256") if isinstance(ra, dict) else None, field_name=f"{name}.sha256"),
++                    bytes=_validate_optional_bytes(ra.get("bytes") if isinstance(ra, dict) else None, field_name=f"{name}.bytes"),
++                    origin="central",
++                    zipProfile=None,
++                    license=None,
++                    repository=None,
++                )
++            )
++
++    source = data.get("source")
++    build_head = source.get("buildHead") if isinstance(source, dict) and isinstance(source.get("buildHead"), str) else None
++    return RealFeedDocument(
++        schemaVersion="pgextwin.registry-preparation/v1",
++        sourcePath=str(feed_path),
++        feedSha256=feed_sha,
++        feedBytes=feed_bytes,
++        repository="pgextwin/pgextwin-build-staging",
++        catalogCommit=build_head,
++        supportedPgMajors=sorted(majors_seen),
++        verificationLevel=data.get("status") if isinstance(data.get("status"), str) else None,
++        extensionSignatureVerified=ext_sig,
++        publicationAuthorized=pub_auth,
++        installAuthorized=inst_auth,
++        packages=packages,
++    )
++
++
++def _parse_signed_feed_candidate_v1(data: dict[str, Any], *, feed_path: Path, feed_sha: str, feed_bytes: int) -> RealFeedDocument:
++    ext_sig, pub_auth, inst_auth = _check_safety_flags(data, require_all=True)
++    raw_majors = data.get("supportedPgMajors")
++    if not isinstance(raw_majors, list) or not raw_majors:
++        raise RealFeedError("missing supportedPgMajors in signed-feed-candidate/v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++    supported_majors = sorted({m for m in (_parse_pg_major(x, field_name="supportedPgMajors") for x in raw_majors) if m is not None})
++
++    entries = data.get("entries")
++    if not isinstance(entries, list) or not entries:
++        raise RealFeedError("missing entries in signed-feed-candidate/v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++
++    packages: list[RealFeedPackage] = []
++    for entry in entries:
++        if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
++            raise RealFeedError("malformed entry in signed-feed-candidate/v1", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++        name = entry["name"]
++        entry_majors = entry.get("pgMajors")
++        if not isinstance(entry_majors, list) or not entry_majors:
++            raise RealFeedError(f"missing pgMajors for {name}", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++        rel_tag = entry.get("officialReleaseTag")
++        asset_url = _validate_optional_https_url(entry.get("officialAssetUrl"), field_name=f"{name}.officialAssetUrl")
++        asset_sha = _validate_optional_sha256(entry.get("officialAssetSha256"), field_name=f"{name}.officialAssetSha256")
++        for raw_m in entry_majors:
++            major = _parse_pg_major(raw_m, field_name=f"{name}.pgMajors")
++            packages.append(
++                RealFeedPackage(
++                    extension=name,
++                    pgMajor=major,
++                    version=None,
++                    releaseTag=rel_tag if isinstance(rel_tag, str) else None,
++                    assetName=None,
++                    downloadUrl=asset_url,
++                    sha256=asset_sha,
++                    bytes=None,
++                    origin="central",
++                    zipProfile=None,
++                    license=None,
++                    repository=data.get("catalogRepository") if isinstance(data.get("catalogRepository"), str) else None,
++                )
++            )
++
++    evidence = data.get("candidateBuildEvidence")
++    src_head = evidence.get("sourceHead") if isinstance(evidence, dict) and isinstance(evidence.get("sourceHead"), str) else None
++    return RealFeedDocument(
++        schemaVersion="pgextwin.signed-feed-candidate/v1",
++        sourcePath=str(feed_path),
++        feedSha256=feed_sha,
++        feedBytes=feed_bytes,
++        repository=data.get("catalogRepository") if isinstance(data.get("catalogRepository"), str) else None,
++        catalogCommit=src_head,
++        supportedPgMajors=supported_majors,
++        verificationLevel=data.get("verificationLevel") if isinstance(data.get("verificationLevel"), str) else None,
++        extensionSignatureVerified=ext_sig,
++        publicationAuthorized=pub_auth,
++        installAuthorized=inst_auth,
++        packages=packages,
++    )
++
++
++def load_real_feed(feed_path: Path) -> RealFeedDocument:
++    """Load and structurally validate a real pgextwin feed document."""
++    if not feed_path.is_file():
++        raise RealFeedError(
++            f"feed file not found: {feed_path}",
++            code="FEED_NOT_FOUND",
++            exit_code=EXIT_NOT_FOUND,
++        )
++    raw_bytes = feed_path.read_bytes()
++    feed_sha = hashlib.sha256(raw_bytes).hexdigest()
++    feed_bytes = len(raw_bytes)
++    try:
++        data = json.loads(raw_bytes.decode("utf-8"))
++    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
++        raise RealFeedError(
++            f"failed to parse feed JSON: {exc}",
++            code="INVALID_FEED_JSON",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        ) from exc
++
++    if not isinstance(data, dict):
++        raise RealFeedError("feed root must be a JSON object", code="INVALID_FEED_SCHEMA", exit_code=EXIT_VERIFICATION_ERROR)
++
++    schema = data.get("schemaVersion")
++    if schema not in SUPPORTED_REAL_SCHEMAS:
++        raise RealFeedError(
++            f"unsupported schemaVersion: {schema!r}",
++            code="UNSUPPORTED_FEED_SCHEMA",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++
++    if schema == "pgextwin-signed-catalog-feed/v4":
++        return _parse_catalog_feed_v4(data, feed_path=feed_path, feed_sha=feed_sha, feed_bytes=feed_bytes)
++    if schema == "pgextwin.catalog.feed/v1":
++        return _parse_catalog_feed_v1(data, feed_path=feed_path, feed_sha=feed_sha, feed_bytes=feed_bytes)
++    if schema == "pgextwin.registry-preparation/v1":
++        return _parse_registry_preparation_v1(data, feed_path=feed_path, feed_sha=feed_sha, feed_bytes=feed_bytes)
++    return _parse_signed_feed_candidate_v1(data, feed_path=feed_path, feed_sha=feed_sha, feed_bytes=feed_bytes)
++
++
++def _select_package(doc: RealFeedDocument, *, extension: str, pg_major: int) -> RealFeedPackage:
++    matches = [p for p in doc.packages if p.extension == extension and p.pgMajor == pg_major]
++    if not matches:
++        raise RealFeedError(
++            f"package not found in real feed: extension={extension!r}, pgMajor={pg_major}",
++            code="PACKAGE_NOT_FOUND",
++            exit_code=EXIT_NOT_FOUND,
++        )
++    return matches[0]
++
++
++def list_real_feed(
++    feed_path: Path,
++    *,
++    extension: str | None = None,
++    pg_major: int | None = None,
++) -> dict[str, Any]:
++    """List packages from a real feed via the shared loader."""
++    doc = load_real_feed(feed_path)
++    selected = [
++        p
++        for p in doc.packages
++        if (extension is None or p.extension == extension)
++        and (pg_major is None or p.pgMajor == pg_major)
++    ]
++    selected.sort(key=lambda p: (p.extension, p.pgMajor or 0, p.releaseTag or ""))
++    unique_exts = sorted({p.extension for p in selected})
++    return {
++        "ok": True,
++        "schemaVersion": doc.schemaVersion,
++        "repository": doc.repository,
++        "catalogCommit": doc.catalogCommit,
++        "feedSha256": doc.feedSha256,
++        "feedBytes": doc.feedBytes,
++        "verificationMode": "non_signature_integrity_only",
++        "signatureVerified": False,
++        "extensionCount": len(unique_exts),
++        "packageCount": len(selected),
++        "packages": [p.to_dict() for p in selected],
++    }
++
++
++def verify_real_feed(
++    feed_path: Path,
++    *,
++    asset_path: Path | None = None,
++    extension: str | None = None,
++    pg_major: int | None = None,
++) -> dict[str, Any]:
++    """Verify real-feed non-signature integrity and optionally an asset file against it."""
++    doc = load_real_feed(feed_path)
++    unique_exts = sorted({p.extension for p in doc.packages})
++    determined_hashes = sum(1 for p in doc.packages if p.sha256 is not None)
++    determined_urls = sum(1 for p in doc.packages if p.downloadUrl is not None)
++
++    result: dict[str, Any] = {
++        "ok": True,
++        "schemaVersion": doc.schemaVersion,
++        "repository": doc.repository,
++        "catalogCommit": doc.catalogCommit,
++        "feedSha256": doc.feedSha256,
++        "feedBytes": doc.feedBytes,
++        "supportedPgMajors": doc.supportedPgMajors,
++        "verificationMode": "non_signature_integrity_only",
++        "signatureVerified": False,
++        "extensionSignatureVerified": doc.extensionSignatureVerified,
++        "publicationAuthorized": doc.publicationAuthorized,
++        "installAuthorized": doc.installAuthorized,
++        "extensionCount": len(unique_exts),
++        "packageCount": len(doc.packages),
++        "determinedHashCount": determined_hashes,
++        "determinedUrlCount": determined_urls,
++        "assetVerification": None,
++    }
++
++    if asset_path is not None:
++        if not extension or pg_major is None:
++            raise RealFeedError(
++                "asset verification requires both extension and pg_major",
++                code="USAGE_ERROR",
++                exit_code=EXIT_USAGE_ERROR,
++            )
++        pkg = _select_package(doc, extension=extension, pg_major=pg_major)
++        if not asset_path.is_file():
++            raise RealFeedError(
++                f"asset file not found: {asset_path}",
++                code="ASSET_NOT_FOUND",
++                exit_code=EXIT_NOT_FOUND,
++            )
++        if pkg.sha256 is None:
++            raise RealFeedError(
++                f"asset sha256 is undetermined (null) in feed for {extension} PG{pg_major}",
++                code="UNDETERMINED_ASSET_HASH",
++                exit_code=EXIT_VERIFICATION_ERROR,
++            )
++        actual_bytes = asset_path.stat().st_size
++        if pkg.bytes is not None and actual_bytes != pkg.bytes:
++            raise RealFeedError(
++                f"asset byte size mismatch: expected {pkg.bytes}, got {actual_bytes}",
++                code="ASSET_SIZE_MISMATCH",
++                exit_code=EXIT_VERIFICATION_ERROR,
++            )
++        actual_sha = sha256_file(asset_path)
++        if actual_sha != pkg.sha256:
++            raise RealFeedError(
++                f"asset sha256 mismatch: expected {pkg.sha256}, got {actual_sha}",
++                code="ASSET_HASH_MISMATCH",
++                exit_code=EXIT_VERIFICATION_ERROR,
++            )
++        result["assetVerification"] = {
++            "extension": extension,
++            "pgMajor": pg_major,
++            "assetPath": str(asset_path),
++            "expectedSha256": pkg.sha256,
++            "actualSha256": actual_sha,
++            "expectedBytes": pkg.bytes,
++            "actualBytes": actual_bytes,
++            "matched": True,
++        }
++
++    return result
++
++
++def download_from_real_feed(
++    feed_path: Path,
++    *,
++    extension: str,
++    pg_major: int,
++    dest_dir: Path,
++    url_override: str | None = None,
++    allowed_hosts: frozenset[str] | None = None,
++    allow_loopback_http: bool = False,
++    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
++    max_bytes: int = DEFAULT_MAX_ASSET_BYTES,
++) -> dict[str, Any]:
++    """Download an extension asset resolved from a real feed and verify size/SHA-256."""
++    doc = load_real_feed(feed_path)
++    pkg = _select_package(doc, extension=extension, pg_major=pg_major)
++
++    if pkg.downloadUrl is None or pkg.sha256 is None:
++        raise RealFeedError(
++            f"release asset downloadUrl/sha256 is undetermined (null) in feed for {extension} PG{pg_major}",
++            code="UNDETERMINED_RELEASE_ASSET",
++            exit_code=EXIT_DOWNLOAD_ERROR,
++        )
++
++    effective_url = url_override if url_override is not None else pkg.downloadUrl
++    filename = pkg.assetName or f"{extension}-pg{pg_major}-windows-x64.zip"
++    if "/" in filename or "\\" in filename or ".." in filename:
++        raise RealFeedError(
++            f"unsafe assetName in feed: {filename!r}",
++            code="UNSAFE_ASSET_NAME",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++
++    dest_dir.mkdir(parents=True, exist_ok=True)
++    dest_path = dest_dir / filename
++
++    try:
++        fetch_meta = fetch_candidate_file(
++            effective_url,
++            dest_path,
++            allowed_hosts=allowed_hosts,
++            max_bytes=max_bytes,
++            timeout_seconds=timeout_seconds,
++            allow_loopback_http=allow_loopback_http,
++        )
++    except CandidateDownloadError as exc:
++        raise RealFeedError(str(exc), code="DOWNLOAD_FAILED", exit_code=EXIT_DOWNLOAD_ERROR) from exc
++
++    actual_bytes = dest_path.stat().st_size
++    actual_sha = sha256_file(dest_path)
++
++    if pkg.bytes is not None and actual_bytes != pkg.bytes:
++        dest_path.unlink(missing_ok=True)
++        raise RealFeedError(
++            f"downloaded asset byte size mismatch: expected {pkg.bytes}, got {actual_bytes}",
++            code="ASSET_SIZE_MISMATCH",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++    if actual_sha != pkg.sha256:
++        dest_path.unlink(missing_ok=True)
++        raise RealFeedError(
++            f"downloaded asset sha256 mismatch: expected {pkg.sha256}, got {actual_sha}",
++            code="ASSET_HASH_MISMATCH",
++            exit_code=EXIT_VERIFICATION_ERROR,
++        )
++
++    return {
++        "ok": True,
++        "schemaVersion": doc.schemaVersion,
++        "verificationMode": "non_signature_integrity_only",
++        "signatureVerified": False,
++        "extension": extension,
++        "pgMajor": pg_major,
++        "releaseTag": pkg.releaseTag,
++        "assetName": filename,
++        "feedDownloadUrl": pkg.downloadUrl,
++        "fetchedUrl": fetch_meta["url"],
++        "destPath": str(dest_path),
++        "expectedBytes": pkg.bytes,
++        "actualBytes": actual_bytes,
++        "expectedSha256": pkg.sha256,
++        "actualSha256": actual_sha,
++    }
++
++
++class _NonExitingParser(argparse.ArgumentParser):
++    def error(self, message: str) -> None:
++        raise RealFeedError(message, code="USAGE_ERROR", exit_code=EXIT_USAGE_ERROR)
++
++
++def _build_parser() -> _NonExitingParser:
++    parser = _NonExitingParser(prog="pgextwin-real-feed", add_help=True)
++    parser.add_argument("--json", action="store_true", dest="json_output")
++    sub = parser.add_subparsers(dest="command")
++
++    p_list = sub.add_parser("list")
++    p_list.add_argument("--feed", required=True)
++    p_list.add_argument("--extension", default=None)
++    p_list.add_argument("--pg-major", type=int, default=None)
++    p_list.add_argument("--json", action="store_true", dest="json_output")
++
++    p_verify = sub.add_parser("verify")
++    p_verify.add_argument("--feed", required=True)
++    p_verify.add_argument("--asset", default=None)
++    p_verify.add_argument("--extension", default=None)
++    p_verify.add_argument("--pg-major", type=int, default=None)
++    p_verify.add_argument("--json", action="store_true", dest="json_output")
++
++    p_dl = sub.add_parser("download")
++    p_dl.add_argument("--feed", required=True)
++    p_dl.add_argument("--extension", required=True)
++    p_dl.add_argument("--pg-major", type=int, required=True)
++    p_dl.add_argument("--dest-dir", required=True)
++    p_dl.add_argument("--url-override", default=None)
++    p_dl.add_argument("--allow-loopback-http", action="store_true")
++    p_dl.add_argument("--json", action="store_true", dest="json_output")
++
++    return parser
++
++
++def main(argv: list[str] | None = None) -> int:
++    args_list = list(sys.argv[1:] if argv is None else argv)
++    wants_json = "--json" in args_list
++    parser = _build_parser()
++
++    try:
++        with redirect_stderr(io.StringIO()):
++            args = parser.parse_args(args_list)
++        if not args.command:
++            raise RealFeedError("missing subcommand (list, verify, download)", code="USAGE_ERROR", exit_code=EXIT_USAGE_ERROR)
++
++        if args.command == "list":
++            payload = list_real_feed(
++                Path(args.feed),
++                extension=args.extension,
++                pg_major=args.pg_major,
++            )
++        elif args.command == "verify":
++            payload = verify_real_feed(
++                Path(args.feed),
++                asset_path=Path(args.asset) if args.asset else None,
++                extension=args.extension,
++                pg_major=args.pg_major,
++            )
++        elif args.command == "download":
++            payload = download_from_real_feed(
++                Path(args.feed),
++                extension=args.extension,
++                pg_major=args.pg_major,
++                dest_dir=Path(args.dest_dir),
++                url_override=args.url_override,
++                allow_loopback_http=args.allow_loopback_http,
++            )
++        else:
++            raise RealFeedError(f"unknown command: {args.command}", code="USAGE_ERROR", exit_code=EXIT_USAGE_ERROR)
++
++        if wants_json:
++            print(json.dumps({"ok": True, "exitCode": EXIT_OK, "command": args.command, "result": payload, "error": None}, sort_keys=True))
++        else:
++            print(json.dumps(payload, indent=2, sort_keys=True))
++        return EXIT_OK
++    except RealFeedError as exc:
++        print(f"real-feed error [{exc.code}]: {exc}", file=sys.stderr)
++        if wants_json:
++            print(
++                json.dumps(
++                    {
++                        "ok": False,
++                        "exitCode": exc.exit_code,
++                        "command": args_list[0] if args_list and not args_list[0].startswith("-") else None,
++                        "result": None,
++                        "error": {"code": exc.code, "message": str(exc)},
++                    },
++                    sort_keys=True,
++                )
++            )
++        return exc.exit_code
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tools/cli-fixture/signed-feed-connection/candidate_feed_consumer.py b/tools/cli-fixture/signed-feed-connection/candidate_feed_consumer.py
+new file mode 100644
+--- /dev/null
++++ b/tools/cli-fixture/signed-feed-connection/candidate_feed_consumer.py
+@@ -0,0 +1,581 @@
++#!/usr/bin/env python3
++"""Offline consumer-side CLI & library for PR #1578 unsigned candidate feed artifacts.
++
++Subcommands:
++  - verify   : Verify unsigned candidate feed schema, hash integrity, candidate CLI SHA-256 pin,
++               and strict nullness of all official Release fields (never claims real signature verification).
++  - list     : List verified candidate feed extensions and supported PG majors (with optional filters).
++  - install  : Place a local candidate payload into a scoped temp/candidate target directory with
++               atomic backup journal and automatic rollback on failure.
++  - rollback : Explicitly restore a target directory to its exact pre-install state from journal.
++
++No network access, no real signing/signature verification claims, no system directory writes.
++"""
++
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import os
++import re
++import shutil
++import sys
++import uuid
++from pathlib import Path
++from typing import Any
++
++PACK_DIR = Path(__file__).resolve().parent
++DEFAULT_FEED = PACK_DIR / "fixtures" / "candidate-unsigned-feed.json"
++DEFAULT_ASSETS = PACK_DIR / "fixtures" / "candidate-feed-assets.json"
++EXPECTED_CANDIDATE_CLI_SHA256 = (
++    "ff25d23ee9c50babd55fe0d0e7708d4ae5368eaf77bb98711e65914764dd0863"
++)
++
++STATE_DIR_NAME = ".pgextwin-candidate-state"
++RECEIPT_FILENAME = "candidate-install-receipt.json"
++SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
++SHA1_RE = re.compile(r"^[0-9a-f]{40}$")
++SLUG_RE = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
++
++FORBIDDEN_TARGET_PREFIXES = (
++    "/etc",
++    "/usr",
++    "/bin",
++    "/sbin",
++    "/lib",
++    "/boot",
++    "/proc",
++    "/sys",
++    "/dev",
++)
++
++
++class CandidateConsumerError(ValueError):
++    """Structured error raised on candidate verification, placement, or rollback failure."""
++
++    def __init__(self, message: str, *, rolled_back: bool = False, tx_id: str | None = None) -> None:
++        super().__init__(message)
++        self.rolled_back = rolled_back
++        self.tx_id = tx_id
++
++
++def canonical_bytes(obj: Any) -> bytes:
++    return (json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
++
++
++def sha256_bytes(data: bytes) -> str:
++    return hashlib.sha256(data).hexdigest()
++
++
++def sha256_file(path: Path) -> str:
++    h = hashlib.sha256()
++    with path.open("rb") as f:
++        for chunk in iter(lambda: f.read(65536), b""):
++            h.update(chunk)
++    return h.hexdigest()
++
++
++def _validate_safe_target_dir(target_dir: Path) -> Path:
++    resolved = target_dir.resolve()
++    posix = resolved.as_posix()
++    if posix == "/" or any(posix == p or posix.startswith(p + "/") for p in FORBIDDEN_TARGET_PREFIXES):
++        raise CandidateConsumerError(f"Refusing unsafe target directory: {resolved}")
++    if ".." in target_dir.parts:
++        raise CandidateConsumerError(f"Path traversal not allowed in target directory: {target_dir}")
++    return resolved
++
++
++def verify_candidate_feed(
++    feed_path: Path,
++    assets_path: Path,
++    expected_cli_sha256: str = EXPECTED_CANDIDATE_CLI_SHA256,
++) -> dict[str, Any]:
++    """Verify unsigned candidate feed & asset manifest; raise CandidateConsumerError on any violation."""
++    if not feed_path.is_file():
++        raise CandidateConsumerError(f"Candidate feed file not found: {feed_path}")
++    if not assets_path.is_file():
++        raise CandidateConsumerError(f"Candidate assets manifest not found: {assets_path}")
++
++    feed_bytes = feed_path.read_bytes()
++    assets_bytes = assets_path.read_bytes()
++    try:
++        feed = json.loads(feed_bytes.decode("utf-8"))
++        assets = json.loads(assets_bytes.decode("utf-8"))
++    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
++        raise CandidateConsumerError(f"Invalid JSON in candidate artifacts: {exc}") from exc
++
++    # 1. Required top-level keys & strict candidate-only flags
++    required_top = {
++        "schemaVersion",
++        "isCandidateOnly",
++        "isOfficialRelease",
++        "signed",
++        "verificationLevel",
++        "extensionSignatureVerified",
++        "publicationAuthorized",
++        "installAuthorized",
++        "catalogRepository",
++        "catalogRepositoryId",
++        "buildRepositoryId",
++        "supportedPgMajors",
++        "candidateBuildEvidence",
++        "officialReleaseFields",
++        "extensionCount",
++        "slotCount",
++        "entries",
++        "integrity",
++    }
++    if not isinstance(feed, dict) or set(feed.keys()) != required_top:
++        raise CandidateConsumerError("Candidate feed top-level schema mismatch")
++
++    const_checks = {
++        "schemaVersion": "pgextwin.signed-feed-candidate/v1",
++        "isCandidateOnly": True,
++        "isOfficialRelease": False,
++        "signed": False,
++        "verificationLevel": "UNSIGNED_CANDIDATE_PRE_SIGN_ONLY",
++        "extensionSignatureVerified": False,
++        "publicationAuthorized": False,
++        "installAuthorized": False,
++        "catalogRepository": "pgextwin/catalog",
++        "catalogRepositoryId": 1512723737,
++        "buildRepositoryId": 1512723678,
++    }
++    for k, expected in const_checks.items():
++        if feed.get(k) != expected or type(feed.get(k)) is not type(expected):
++            raise CandidateConsumerError(f"Candidate feed field {k!r} must be {expected!r}")
++
++    # 2. Strict nullness of official Release fields (reject fabricated official values)
++    official_fields = feed["officialReleaseFields"]
++    req_official = {
++        "releaseTag",
++        "cliDownloadUrl",
++        "officialCliExeSha256",
++        "sigstoreBundle",
++        "signedEnvelopeSha256",
++    }
++    if not isinstance(official_fields, dict) or set(official_fields.keys()) != req_official:
++        raise CandidateConsumerError("officialReleaseFields schema mismatch")
++    for k in sorted(req_official):
++        if official_fields[k] is not None:
++            raise CandidateConsumerError(
++                f"Rejected non-null official field officialReleaseFields.{k}: must remain null in unsigned candidate"
++            )
++
++    # 3. Candidate CLI SHA-256 evidence & pin verification
++    ev = feed["candidateBuildEvidence"]
++    if not isinstance(ev, dict) or not SHA1_RE.fullmatch(str(ev.get("sourceHead", ""))):
++        raise CandidateConsumerError("Invalid candidateBuildEvidence.sourceHead")
++    feed_cli_sha = ev.get("candidateCliExeSha256")
++    integ = feed["integrity"]
++    if not isinstance(integ, dict) or integ.get("algorithm") != "sha256":
++        raise CandidateConsumerError("Invalid integrity block")
++    if feed_cli_sha != expected_cli_sha256 or integ.get("candidateCliExeSha256") != expected_cli_sha256:
++        raise CandidateConsumerError(
++            f"Candidate CLI SHA-256 mismatch: feed={feed_cli_sha!r}, expected={expected_cli_sha256!r}"
++        )
++
++    # 4. Entries validation + strict nullness of per-entry official fields
++    entries = feed["entries"]
++    if not isinstance(entries, list) or len(entries) != feed["extensionCount"]:
++        raise CandidateConsumerError("entries length does not match extensionCount")
++    seen_names: set[str] = set()
++    slot_sum = 0
++    for entry in entries:
++        if not isinstance(entry, dict):
++            raise CandidateConsumerError("Entry must be an object")
++        name = entry.get("name")
++        if not SLUG_RE.fullmatch(str(name)):
++            raise CandidateConsumerError(f"Invalid extension slug: {name!r}")
++        if name in seen_names:
++            raise CandidateConsumerError(f"Duplicate extension in candidate feed: {name!r}")
++        seen_names.add(name)
++        majors = entry.get("pgMajors")
++        if not isinstance(majors, list) or len(majors) != entry.get("slotCount"):
++            raise CandidateConsumerError(f"slotCount mismatch for {name!r}")
++        slot_sum += len(majors)
++        for null_k in ("officialReleaseTag", "officialAssetUrl", "officialAssetSha256"):
++            if entry.get(null_k) is not None:
++                raise CandidateConsumerError(
++                    f"Rejected non-null official field entry[{name}].{null_k}: must remain null"
++                )
++    if slot_sum != feed["slotCount"]:
++        raise CandidateConsumerError(f"Slot count sum mismatch: {slot_sum} != {feed['slotCount']}")
++
++    # 5. Canonical payload SHA-256 tamper check
++    payload_no_integ = {k: v for k, v in feed.items() if k != "integrity"}
++    recomputed_payload_sha = sha256_bytes(canonical_bytes(payload_no_integ))
++    if integ.get("canonicalPayloadSha256") != recomputed_payload_sha:
++        raise CandidateConsumerError(
++            "Feed tamper detected: canonicalPayloadSha256 does not match payload bytes"
++        )
++
++    # 6. Asset manifest cross-check
++    if not isinstance(assets, dict) or assets.get("schemaVersion") != "pgextwin.signed-feed-candidate-assets/v1":
++        raise CandidateConsumerError("Invalid candidate-feed-assets.json schemaVersion")
++    if assets.get("isCandidateOnly") is not True or assets.get("isOfficialRelease") is not False or assets.get("signed") is not False:
++        raise CandidateConsumerError("Asset manifest must be unsigned candidate-only")
++    asset_cli_sha = assets.get("candidateCliExePin", {}).get("sha256")
++    if asset_cli_sha != expected_cli_sha256:
++        raise CandidateConsumerError("Asset manifest candidateCliExePin.sha256 mismatch")
++    unresolved = assets.get("officialReleaseUnresolved", {})
++    for k in sorted(req_official):
++        if k not in unresolved or unresolved[k] is not None:
++            raise CandidateConsumerError(f"Asset manifest officialReleaseUnresolved.{k} must be null")
++
++    gen_assets = assets.get("generatedAssets", [])
++    if not isinstance(gen_assets, list) or len(gen_assets) != 1:
++        raise CandidateConsumerError("Asset manifest generatedAssets must have exactly 1 feed entry")
++    asset_entry = gen_assets[0]
++    actual_feed_sha = sha256_bytes(feed_bytes)
++    if asset_entry.get("sha256") != actual_feed_sha:
++        raise CandidateConsumerError(
++            f"Feed file hash tamper detected: actual={actual_feed_sha}, manifest={asset_entry.get('sha256')}"
++        )
++    if asset_entry.get("bytes") != len(feed_bytes):
++        raise CandidateConsumerError("Feed file byte length mismatch against asset manifest")
++    if asset_entry.get("canonicalPayloadSha256") != recomputed_payload_sha:
++        raise CandidateConsumerError("Asset manifest canonicalPayloadSha256 mismatch")
++
++    return {
++        "ok": True,
++        "schemaVersion": feed["schemaVersion"],
++        "isCandidateOnly": True,
++        "isOfficialRelease": False,
++        "signed": False,
++        "signatureVerificationStatus": "NOT_APPLICABLE_UNSIGNED_CANDIDATE",
++        "extensionCount": feed["extensionCount"],
++        "slotCount": feed["slotCount"],
++        "candidateCliExeSha256": feed_cli_sha,
++        "feedFileSha256": actual_feed_sha,
++        "canonicalPayloadSha256": recomputed_payload_sha,
++        "feed": feed,
++    }
++
++
++def list_candidate_entries(
++    feed_path: Path,
++    assets_path: Path,
++    *,
++    pg_major: int | None = None,
++    extension: str | None = None,
++    expected_cli_sha256: str = EXPECTED_CANDIDATE_CLI_SHA256,
++) -> dict[str, Any]:
++    """Verify candidate feed first, then list matching extensions and PG majors."""
++    verified = verify_candidate_feed(feed_path, assets_path, expected_cli_sha256)
++    entries = verified["feed"]["entries"]
++
++    filtered = []
++    matched_slots = 0
++    for entry in entries:
++        if extension is not None and entry["name"] != extension:
++            continue
++        majors = entry["pgMajors"]
++        if pg_major is not None:
++            if pg_major not in majors:
++                continue
++            majors = [pg_major]
++        filtered.append(
++            {
++                "name": entry["name"],
++                "pgMajors": majors,
++                "slotCount": len(majors),
++                "officialReleaseTag": None,
++                "officialAssetUrl": None,
++                "officialAssetSha256": None,
++            }
++        )
++        matched_slots += len(majors)
++
++    return {
++        "ok": True,
++        "isCandidateOnly": True,
++        "signed": False,
++        "signatureVerificationStatus": verified["signatureVerificationStatus"],
++        "totalFeedExtensions": verified["extensionCount"],
++        "totalFeedSlots": verified["slotCount"],
++        "matchedExtensions": len(filtered),
++        "matchedSlots": matched_slots,
++        "items": filtered,
++    }
++
++
++def _restore_from_journal(target_dir: Path, journal_path: Path) -> dict[str, Any]:
++    journal = json.loads(journal_path.read_text(encoding="utf-8"))
++    tx_dir = journal_path.parent
++    backup_root = tx_dir / "backup"
++
++    restored_files: list[str] = []
++    removed_files: list[str] = []
++
++    for rec in reversed(journal.get("touchedFiles", [])):
++        rel = rec["relativePath"]
++        dest = (target_dir / rel).resolve()
++        if not dest.is_relative_to(target_dir):
++            raise CandidateConsumerError(f"Journal path escapes target_dir: {rel}")
++
++        if rec["existedBefore"]:
++            backup_file = backup_root / rel
++            if not backup_file.is_file():
++                raise CandidateConsumerError(f"Missing backup file for rollback: {rel}")
++            dest.parent.mkdir(parents=True, exist_ok=True)
++            shutil.copy2(backup_file, dest)
++            if sha256_file(dest) != rec["preSha256"]:
++                raise CandidateConsumerError(f"Rollback integrity mismatch for restored file: {rel}")
++            restored_files.append(rel)
++        else:
++            if dest.exists():
++                dest.unlink()
++            removed_files.append(rel)
++
++    # Clean up empty directories created during install (bottom-up)
++    for rel_dir in sorted(journal.get("createdDirs", []), key=lambda s: len(Path(s).parts), reverse=True):
++        d = (target_dir / rel_dir).resolve()
++        if d.is_relative_to(target_dir) and d.is_dir():
++            try:
++                d.rmdir()
++            except OSError:
++                pass
++
++    journal["status"] = "rolled_back"
++    journal_path.write_bytes(canonical_bytes(journal))
++
++    return {
++        "ok": True,
++        "txId": journal["txId"],
++        "status": "rolled_back",
++        "restoredFiles": sorted(restored_files),
++        "removedFiles": sorted(removed_files),
++    }
++
++
++def install_local_candidate(
++    feed_path: Path,
++    assets_path: Path,
++    *,
++    extension: str,
++    pg_major: int,
++    payload_path: Path,
++    payload_sha256: str,
++    target_dir: Path,
++    expected_cli_sha256: str = EXPECTED_CANDIDATE_CLI_SHA256,
++    fail_after_write: bool = False,
++) -> dict[str, Any]:
++    """Place a local candidate payload into target_dir with atomic journal & automatic rollback on failure."""
++    verified = verify_candidate_feed(feed_path, assets_path, expected_cli_sha256)
++    safe_target = _validate_safe_target_dir(target_dir)
++
++    # Confirm (extension, pg_major) is declared in the verified 296-slot candidate feed
++    entry_map = {e["name"]: e for e in verified["feed"]["entries"]}
++    if extension not in entry_map:
++        raise CandidateConsumerError(f"Extension {extension!r} not found in candidate feed")
++    if pg_major not in entry_map[extension]["pgMajors"]:
++        raise CandidateConsumerError(
++            f"PG major {pg_major} not supported for {extension!r} in candidate feed "
++            f"(supported: {entry_map[extension]['pgMajors']})"
++        )
++
++    # Verify local candidate payload file & SHA-256 before touching target_dir
++    if not payload_path.is_file():
++        raise CandidateConsumerError(f"Local candidate payload file not found: {payload_path}")
++    if not SHA256_RE.fullmatch(payload_sha256):
++        raise CandidateConsumerError("Invalid payload_sha256 format (expected 64-char lowercase hex)")
++    actual_payload_sha = sha256_file(payload_path)
++    if actual_payload_sha != payload_sha256:
++        raise CandidateConsumerError(
++            f"Local payload SHA-256 mismatch: actual={actual_payload_sha}, expected={payload_sha256}"
++        )
++
++    safe_target.mkdir(parents=True, exist_ok=True)
++    tx_id = f"tx-{uuid.uuid4().hex[:12]}"
++    tx_dir = safe_target / STATE_DIR_NAME / tx_id
++    backup_root = tx_dir / "backup"
++    tx_dir.mkdir(parents=True, exist_ok=False)
++
++    rel_install_dir = Path(f"pg{pg_major}") / extension
++    rel_payload = rel_install_dir / payload_path.name
++    rel_receipt = rel_install_dir / RECEIPT_FILENAME
++
++    # Record which parent dirs did not exist yet
++    created_dirs: list[str] = []
++    for candidate_rel in (Path(f"pg{pg_major}"), rel_install_dir):
++        if not (safe_target / candidate_rel).exists():
++            created_dirs.append(candidate_rel.as_posix())
++
++    touched_files: list[dict[str, Any]] = []
++    for rel in (rel_payload, rel_receipt):
++        dest = safe_target / rel
++        existed = dest.is_file()
++        pre_sha = None
++        if existed:
++            pre_sha = sha256_file(dest)
++            b_dest = backup_root / rel
++            b_dest.parent.mkdir(parents=True, exist_ok=True)
++            shutil.copy2(dest, b_dest)
++        touched_files.append(
++            {
++                "relativePath": rel.as_posix(),
++                "existedBefore": existed,
++                "preSha256": pre_sha,
++            }
++        )
++
++    journal = {
++        "schemaVersion": "pgextwin.candidate-install-journal/v1",
++        "txId": tx_id,
++        "status": "in_progress",
++        "isCandidateOnly": True,
++        "signed": False,
++        "extension": extension,
++        "pgMajor": pg_major,
++        "createdDirs": created_dirs,
++        "touchedFiles": touched_files,
++    }
++    journal_path = tx_dir / "journal.json"
++    journal_path.write_bytes(canonical_bytes(journal))
++
++    try:
++        dest_dir = safe_target / rel_install_dir
++        dest_dir.mkdir(parents=True, exist_ok=True)
++
++        # Atomic-style temp copy then replace for payload
++        dest_payload = safe_target / rel_payload
++        tmp_payload = dest_dir / f".{payload_path.name}.tmp.{tx_id}"
++        shutil.copy2(payload_path, tmp_payload)
++        os.replace(tmp_payload, dest_payload)
++
++        if fail_after_write:
++            raise RuntimeError("Injected post-write placement failure for rollback verification")
++
++        # Post-write hash verification
++        if sha256_file(dest_payload) != payload_sha256:
++            raise RuntimeError("Post-write SHA-256 verification failed")
++
++        receipt = {
++            "schemaVersion": "pgextwin.candidate-install-receipt/v1",
++            "txId": tx_id,
++            "isCandidateOnly": True,
++            "isOfficialRelease": False,
++            "signed": False,
++            "signatureVerificationStatus": "NOT_APPLICABLE_UNSIGNED_CANDIDATE",
++            "extension": extension,
++            "pgMajor": pg_major,
++            "payloadFilename": payload_path.name,
++            "payloadSha256": actual_payload_sha,
++            "feedFileSha256": verified["feedFileSha256"],
++            "candidateCliExeSha256": verified["candidateCliExeSha256"],
++            "officialReleaseTag": None,
++            "officialAssetUrl": None,
++            "officialAssetSha256": None,
++        }
++        dest_receipt = safe_target / rel_receipt
++        dest_receipt.write_bytes(canonical_bytes(receipt))
++
++        journal["status"] = "committed"
++        journal_path.write_bytes(canonical_bytes(journal))
++
++        return {
++            "ok": True,
++            "txId": tx_id,
++            "status": "committed",
++            "isCandidateOnly": True,
++            "signed": False,
++            "extension": extension,
++            "pgMajor": pg_major,
++            "placedPayload": rel_payload.as_posix(),
++            "placedReceipt": rel_receipt.as_posix(),
++            "payloadSha256": actual_payload_sha,
++        }
++    except Exception as exc:
++        _restore_from_journal(safe_target, journal_path)
++        raise CandidateConsumerError(
++            f"Candidate install failed and was automatically rolled back: {exc}",
++            rolled_back=True,
++            tx_id=tx_id,
++        ) from exc
++
++
++def rollback_candidate_install(target_dir: Path, tx_id: str) -> dict[str, Any]:
++    """Explicitly roll back a committed candidate install transaction to exact pre-install state."""
++    safe_target = _validate_safe_target_dir(target_dir)
++    if not re.fullmatch(r"tx-[0-9a-f]{12}", tx_id):
++        raise CandidateConsumerError(f"Invalid txId format: {tx_id!r}")
++    journal_path = safe_target / STATE_DIR_NAME / tx_id / "journal.json"
++    if not journal_path.is_file():
++        raise CandidateConsumerError(f"Transaction journal not found for {tx_id}")
++    return _restore_from_journal(safe_target, journal_path)
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        description="Offline consumer CLI for PR #1578 unsigned candidate feed artifacts."
++    )
++    sub = parser.add_subparsers(dest="command", required=True)
++
++    p_verify = sub.add_parser("verify", help="Verify unsigned candidate feed and asset manifest.")
++    p_verify.add_argument("--feed", type=Path, default=DEFAULT_FEED)
++    p_verify.add_argument("--assets", type=Path, default=DEFAULT_ASSETS)
++    p_verify.add_argument("--expected-cli-sha256", default=EXPECTED_CANDIDATE_CLI_SHA256)
++
++    p_list = sub.add_parser("list", help="List extensions/PG majors from verified candidate feed.")
++    p_list.add_argument("--feed", type=Path, default=DEFAULT_FEED)
++    p_list.add_argument("--assets", type=Path, default=DEFAULT_ASSETS)
++    p_list.add_argument("--pg-major", type=int, default=None)
++    p_list.add_argument("--extension", default=None)
++    p_list.add_argument("--expected-cli-sha256", default=EXPECTED_CANDIDATE_CLI_SHA256)
++
++    p_install = sub.add_parser("install", help="Place local candidate payload into scoped target dir.")
++    p_install.add_argument("--feed", type=Path, default=DEFAULT_FEED)
++    p_install.add_argument("--assets", type=Path, default=DEFAULT_ASSETS)
++    p_install.add_argument("--extension", required=True)
++    p_install.add_argument("--pg-major", type=int, required=True)
++    p_install.add_argument("--payload", type=Path, required=True)
++    p_install.add_argument("--payload-sha256", required=True)
++    p_install.add_argument("--target-dir", type=Path, required=True)
++    p_install.add_argument("--expected-cli-sha256", default=EXPECTED_CANDIDATE_CLI_SHA256)
++    p_install.add_argument("--fail-after-write", action="store_true")
++
++    p_rollback = sub.add_parser("rollback", help="Explicitly roll back a candidate install transaction.")
++    p_rollback.add_argument("--target-dir", type=Path, required=True)
++    p_rollback.add_argument("--tx-id", required=True)
++
++    args = parser.parse_args(argv)
++    try:
++        if args.command == "verify":
++            res = verify_candidate_feed(args.feed, args.assets, args.expected_cli_sha256)
++            out = {k: v for k, v in res.items() if k != "feed"}
++        elif args.command == "list":
++            out = list_candidate_entries(
++                args.feed,
++                args.assets,
++                pg_major=args.pg_major,
++                extension=args.extension,
++                expected_cli_sha256=args.expected_cli_sha256,
++            )
++        elif args.command == "install":
++            out = install_local_candidate(
++                args.feed,
++                args.assets,
++                extension=args.extension,
++                pg_major=args.pg_major,
++                payload_path=args.payload,
++                payload_sha256=args.payload_sha256,
++                target_dir=args.target_dir,
++                expected_cli_sha256=args.expected_cli_sha256,
++                fail_after_write=args.fail_after_write,
++            )
++        elif args.command == "rollback":
++            out = rollback_candidate_install(args.target_dir, args.tx_id)
++        else:
++            raise CandidateConsumerError(f"Unknown command: {args.command}")
++        print(json.dumps(out, ensure_ascii=False, indent=2))
++        return 0
++    except CandidateConsumerError as exc:
++        err = {"ok": False, "error": str(exc), "rolledBack": exc.rolled_back, "txId": exc.tx_id}
++        print(json.dumps(err, ensure_ascii=False, indent=2), file=sys.stderr)
++        return 1
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/cli-fixture/signed-feed-connection/candidate_feed_downloader.py b/tools/cli-fixture/signed-feed-connection/candidate_feed_downloader.py
+new file mode 100644
+--- /dev/null
++++ b/tools/cli-fixture/signed-feed-connection/candidate_feed_downloader.py
+@@ -0,0 +1,372 @@
++#!/usr/bin/env python3
++"""Network download -> verify -> install/rollback path for PR #1578 unsigned candidate feeds.
++
++Builds directly on candidate_feed_consumer.py (PR #1579) without duplicating schema/hash
++verification or local transactional placement/rollback logic.
++
++Security guarantees:
++  - Remote URLs require HTTPS exclusively; HTTP downgrade and unexpected-host redirects are rejected.
++  - Loopback HTTP (127.0.0.1 / localhost / ::1) is permitted ONLY when allow_loopback_http=True
++    is explicitly passed for local fixture tests.
++  - Strict size limit (Content-Length + streaming byte cap) and socket timeout enforcement.
++  - Atomic write via temporary file + os.replace; automatic cleanup on any download failure.
++  - Candidate feed & assets are verified (including strict nullness of all official Release fields
++    and candidate CLI SHA-256 pin) BEFORE any placement into target_dir.
++  - Never claims real signature verification; official tags/URLs/signatures/SHAs stay null.
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import os
++import socket
++import sys
++import tempfile
++import urllib.error
++import urllib.request
++import uuid
++from pathlib import Path
++from typing import Any
++from urllib.parse import urljoin, urlsplit
++
++from candidate_feed_consumer import (
++    EXPECTED_CANDIDATE_CLI_SHA256,
++    CandidateConsumerError,
++    install_local_candidate,
++    sha256_file,
++    verify_candidate_feed,
++)
++
++LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
++DEFAULT_MAX_FEED_BYTES = 2 * 1024 * 1024
++DEFAULT_MAX_ASSET_BYTES = 16 * 1024 * 1024
++DEFAULT_TIMEOUT_SECONDS = 10.0
++DEFAULT_MAX_REDIRECTS = 3
++CHUNK_SIZE = 16384
++
++
++class CandidateDownloadError(CandidateConsumerError):
++    """Raised when candidate download transport, security policy, size, or timeout checks fail."""
++
++
++def validate_candidate_url(
++    url: str,
++    *,
++    allowed_hosts: frozenset[str] | None = None,
++    allow_loopback_http: bool = False,
++) -> tuple[str, str]:
++    """Validate URL scheme and host against HTTPS-only policy (with explicit loopback-only test exception)."""
++    parsed = urlsplit(url)
++    scheme = (parsed.scheme or "").lower()
++    host = (parsed.hostname or "").lower()
++    if not host:
++        raise CandidateDownloadError(f"URL is missing hostname: {url!r}")
++
++    if scheme == "https":
++        pass
++    elif scheme == "http":
++        if not (allow_loopback_http and host in LOOPBACK_HOSTS):
++            raise CandidateDownloadError(
++                f"Refusing insecure HTTP URL (HTTPS required for remote hosts): {url!r}"
++            )
++    else:
++        raise CandidateDownloadError(f"Unsupported URL scheme {scheme!r}: {url!r}")
++
++    if allowed_hosts is not None and host not in allowed_hosts:
++        raise CandidateDownloadError(
++            f"Refusing URL host {host!r} outside allowed hosts {sorted(allowed_hosts)}"
++        )
++    return scheme, host
++
++
++class _StrictRedirectHandler(urllib.request.HTTPRedirectHandler):
++    """Rejects HTTPS->HTTP downgrade redirects, unexpected-host redirects, and redirect loops."""
++
++    def __init__(
++        self,
++        *,
++        allowed_hosts: frozenset[str],
++        allow_loopback_http: bool,
++        max_redirects: int = DEFAULT_MAX_REDIRECTS,
++    ) -> None:
++        super().__init__()
++        self.allowed_hosts = allowed_hosts
++        self.allow_loopback_http = allow_loopback_http
++        self.max_redirects = max_redirects
++        self.redirect_count = 0
++
++    def redirect_request(self, req, fp, code, msg, headers, newurl):
++        resolved_new = urljoin(req.full_url, newurl)
++        old_scheme = (urlsplit(req.full_url).scheme or "").lower()
++        new_parsed = urlsplit(resolved_new)
++        new_scheme = (new_parsed.scheme or "").lower()
++        new_host = (new_parsed.hostname or "").lower()
++
++        if old_scheme == "https" and new_scheme == "http":
++            raise CandidateDownloadError(
++                f"Refusing HTTP downgrade redirect from {req.full_url!r} to {resolved_new!r}"
++            )
++        if new_host not in self.allowed_hosts:
++            raise CandidateDownloadError(
++                f"Refusing redirect to unexpected host {new_host!r} (allowed: {sorted(self.allowed_hosts)})"
++            )
++        validate_candidate_url(
++            resolved_new,
++            allowed_hosts=self.allowed_hosts,
++            allow_loopback_http=self.allow_loopback_http,
++        )
++
++        self.redirect_count += 1
++        if self.redirect_count > self.max_redirects:
++            raise CandidateDownloadError(f"Too many redirects (limit {self.max_redirects})")
++
++        return super().redirect_request(req, fp, code, msg, headers, resolved_new)
++
++
++def fetch_candidate_file(
++    url: str,
++    dest_path: Path,
++    *,
++    allowed_hosts: frozenset[str] | None = None,
++    max_bytes: int = DEFAULT_MAX_ASSET_BYTES,
++    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
++    allow_loopback_http: bool = False,
++) -> dict[str, Any]:
++    """Download a candidate file atomically with strict HTTPS/redirect/size/timeout enforcement."""
++    if max_bytes <= 0:
++        raise CandidateDownloadError("max_bytes must be positive")
++    if timeout_seconds <= 0:
++        raise CandidateDownloadError("timeout_seconds must be positive")
++
++    _, initial_host = validate_candidate_url(
++        url,
++        allowed_hosts=allowed_hosts,
++        allow_loopback_http=allow_loopback_http,
++    )
++    effective_hosts = allowed_hosts if allowed_hosts is not None else frozenset({initial_host})
++
++    dest_path.parent.mkdir(parents=True, exist_ok=True)
++    tmp_path = dest_path.parent / f".{dest_path.name}.dl.{uuid.uuid4().hex[:10]}.tmp"
++
++    handler = _StrictRedirectHandler(
++        allowed_hosts=effective_hosts,
++        allow_loopback_http=allow_loopback_http,
++    )
++    opener = urllib.request.build_opener(handler)
++    req = urllib.request.Request(
++        url,
++        headers={"User-Agent": "pgextwin-candidate-downloader/1.0"},
++        method="GET",
++    )
++
++    total_bytes = 0
++    try:
++        with opener.open(req, timeout=timeout_seconds) as resp:
++            final_url = resp.geturl()
++            validate_candidate_url(
++                final_url,
++                allowed_hosts=effective_hosts,
++                allow_loopback_http=allow_loopback_http,
++            )
++            content_length = resp.headers.get("Content-Length")
++            if content_length is not None:
++                try:
++                    declared = int(content_length.strip())
++                except ValueError as exc:
++                    raise CandidateDownloadError(f"Invalid Content-Length header: {content_length!r}") from exc
++                if declared > max_bytes:
++                    raise CandidateDownloadError(
++                        f"Declared Content-Length {declared} exceeds max_bytes {max_bytes}"
++                    )
++
++            with tmp_path.open("wb") as out:
++                while True:
++                    chunk = resp.read(CHUNK_SIZE)
++                    if not chunk:
++                        break
++                    total_bytes += len(chunk)
++                    if total_bytes > max_bytes:
++                        raise CandidateDownloadError(
++                            f"Downloaded size {total_bytes} exceeds max_bytes {max_bytes}"
++                        )
++                    out.write(chunk)
++                out.flush()
++
++        os.replace(tmp_path, dest_path)
++        return {
++            "url": url,
++            "finalUrl": final_url,
++            "destPath": str(dest_path),
++            "bytes": total_bytes,
++            "sha256": sha256_file(dest_path),
++        }
++    except CandidateDownloadError:
++        raise
++    except (socket.timeout, TimeoutError) as exc:
++        raise CandidateDownloadError(f"Download timed out after {timeout_seconds}s: {url!r}") from exc
++    except urllib.error.URLError as exc:
++        if isinstance(exc.reason, (socket.timeout, TimeoutError)):
++            raise CandidateDownloadError(f"Download timed out after {timeout_seconds}s: {url!r}") from exc
++        raise CandidateDownloadError(f"Download failed for {url!r}: {exc}") from exc
++    except OSError as exc:
++        raise CandidateDownloadError(f"Download I/O error for {url!r}: {exc}") from exc
++    finally:
++        if tmp_path.exists():
++            try:
++                tmp_path.unlink()
++            except OSError:
++                pass
++
++
++def _safe_asset_filename(asset_url: str) -> str:
++    raw_name = Path(urlsplit(asset_url).path).name
++    if not raw_name or raw_name in (".", "..") or "/" in raw_name or "\\" in raw_name:
++        raise CandidateDownloadError(f"Unable to derive safe asset filename from URL: {asset_url!r}")
++    return raw_name
++
++
++def download_verify_and_install(
++    *,
++    feed_url: str,
++    assets_url: str,
++    asset_url: str,
++    extension: str,
++    pg_major: int,
++    expected_asset_sha256: str,
++    target_dir: Path,
++    allowed_hosts: frozenset[str] | None = None,
++    expected_cli_sha256: str = EXPECTED_CANDIDATE_CLI_SHA256,
++    max_feed_bytes: int = DEFAULT_MAX_FEED_BYTES,
++    max_asset_bytes: int = DEFAULT_MAX_ASSET_BYTES,
++    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
++    allow_loopback_http: bool = False,
++    fail_after_write: bool = False,
++) -> dict[str, Any]:
++    """Download unsigned candidate feed/assets/payload into a temp staging dir, verify, and install."""
++    asset_filename = _safe_asset_filename(asset_url)
++
++    with tempfile.TemporaryDirectory(prefix="pgextwin-dl-stage-") as stage_str:
++        stage_dir = Path(stage_str)
++        staged_feed = stage_dir / "candidate-unsigned-feed.json"
++        staged_assets = stage_dir / "candidate-feed-assets.json"
++        staged_asset = stage_dir / asset_filename
++
++        # 1. Fetch candidate feed + asset manifest into isolated staging dir
++        feed_dl = fetch_candidate_file(
++            feed_url,
++            staged_feed,
++            allowed_hosts=allowed_hosts,
++            max_bytes=max_feed_bytes,
++            timeout_seconds=timeout_seconds,
++            allow_loopback_http=allow_loopback_http,
++        )
++        assets_dl = fetch_candidate_file(
++            assets_url,
++            staged_assets,
++            allowed_hosts=allowed_hosts,
++            max_bytes=max_feed_bytes,
++            timeout_seconds=timeout_seconds,
++            allow_loopback_http=allow_loopback_http,
++        )
++
++        # 2. Verify schema, hash integrity, candidate CLI SHA-256 pin, and null official fields BEFORE asset download
++        verified = verify_candidate_feed(
++            staged_feed,
++            staged_assets,
++            expected_cli_sha256=expected_cli_sha256,
++        )
++
++        # 3. Fetch candidate asset payload into isolated staging dir
++        asset_dl = fetch_candidate_file(
++            asset_url,
++            staged_asset,
++            allowed_hosts=allowed_hosts,
++            max_bytes=max_asset_bytes,
++            timeout_seconds=timeout_seconds,
++            allow_loopback_http=allow_loopback_http,
++        )
++
++        # 4. Transactional placement with pre-write asset SHA-256 verification and automatic rollback on failure
++        install_res = install_local_candidate(
++            staged_feed,
++            staged_assets,
++            extension=extension,
++            pg_major=pg_major,
++            payload_path=staged_asset,
++            payload_sha256=expected_asset_sha256,
++            target_dir=target_dir,
++            expected_cli_sha256=expected_cli_sha256,
++            fail_after_write=fail_after_write,
++        )
++
++        return {
++            "ok": True,
++            "isCandidateOnly": True,
++            "isOfficialRelease": False,
++            "signed": False,
++            "signatureVerificationStatus": verified["signatureVerificationStatus"],
++            "downloads": {
++                "feedBytes": feed_dl["bytes"],
++                "feedSha256": feed_dl["sha256"],
++                "assetsBytes": assets_dl["bytes"],
++                "assetsSha256": assets_dl["sha256"],
++                "assetBytes": asset_dl["bytes"],
++                "assetSha256": asset_dl["sha256"],
++            },
++            "install": install_res,
++        }
++
++
++def main(argv: list[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        description="Download -> verify -> install/rollback CLI for PR #1578 unsigned candidate feeds."
++    )
++    sub = parser.add_subparsers(dest="command", required=True)
++
++    p_dl = sub.add_parser("download-install", help="Download candidate feed/asset, verify, and install.")
++    p_dl.add_argument("--feed-url", required=True)
++    p_dl.add_argument("--assets-url", required=True)
++    p_dl.add_argument("--asset-url", required=True)
++    p_dl.add_argument("--extension", required=True)
++    p_dl.add_argument("--pg-major", type=int, required=True)
++    p_dl.add_argument("--asset-sha256", required=True)
++    p_dl.add_argument("--target-dir", type=Path, required=True)
++    p_dl.add_argument("--expected-cli-sha256", default=EXPECTED_CANDIDATE_CLI_SHA256)
++    p_dl.add_argument("--max-feed-bytes", type=int, default=DEFAULT_MAX_FEED_BYTES)
++    p_dl.add_argument("--max-asset-bytes", type=int, default=DEFAULT_MAX_ASSET_BYTES)
++    p_dl.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
++    p_dl.add_argument(
++        "--allow-loopback-http",
++        action="store_true",
++        help="Test-only flag permitting HTTP strictly on loopback hosts (127.0.0.1/localhost/::1).",
++    )
++    p_dl.add_argument("--fail-after-write", action="store_true")
++
++    args = parser.parse_args(argv)
++    try:
++        res = download_verify_and_install(
++            feed_url=args.feed_url,
++            assets_url=args.assets_url,
++            asset_url=args.asset_url,
++            extension=args.extension,
++            pg_major=args.pg_major,
++            expected_asset_sha256=args.asset_sha256,
++            target_dir=args.target_dir,
++            expected_cli_sha256=args.expected_cli_sha256,
++            max_feed_bytes=args.max_feed_bytes,
++            max_asset_bytes=args.max_asset_bytes,
++            timeout_seconds=args.timeout,
++            allow_loopback_http=args.allow_loopback_http,
++            fail_after_write=args.fail_after_write,
++        )
++        print(json.dumps(res, ensure_ascii=False, indent=2))
++        return 0
++    except CandidateConsumerError as exc:
++        err = {"ok": False, "error": str(exc), "rolledBack": exc.rolled_back, "txId": exc.tx_id}
++        print(json.dumps(err, ensure_ascii=False, indent=2), file=sys.stderr)
++        return 1
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/cli-fixture/signed-feed-connection/test_signed_feed_connection.py b/tools/cli-fixture/signed-feed-connection/test_signed_feed_connection.py
+new file mode 100644
+--- /dev/null
++++ b/tools/cli-fixture/signed-feed-connection/test_signed_feed_connection.py
+@@ -0,0 +1,181 @@
++#!/usr/bin/env python3
++"""TEST ONLY: ephemeral DSSE proof connected to closed local feed download.
++
++No production credentials, signing service, or network endpoints. The fixture
++trust lifetime belongs to the test oracle, not to a new production feed gate.
++The raw Ed25519 verifier is not a Sigstore/Fulcio/Rekor validator.
++"""
++import base64
++import copy
++import hashlib
++import io
++import json
++import tempfile
++import unittest
++import zipfile
++from datetime import datetime, timedelta, timezone
++from pathlib import Path
++from unittest.mock import patch
++
++from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
++from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
++import feed_signature_verifier as signature
++import real_feed_connector as connector
++
++URL = "https://fixture.invalid/synthetic.zip"
++ASSET = "synthetic.zip"
++NOW = datetime(2026, 1, 1, tzinfo=timezone.utc)
++
++
++def b64(data):
++    return base64.b64encode(data).decode("ascii")
++
++
++class FixtureExpired(ValueError):
++    pass
++
++
++class ClosedResponse(io.BytesIO):
++    def __init__(self, payload):
++        super().__init__(payload)
++        self.headers = {"Content-Length": str(len(payload))}
++
++    def geturl(self):
++        return URL
++
++
++class ClosedTransport:
++    """No socket is opened; real downloader reads and promotes the response."""
++    def __init__(self, data):
++        self.data = data
++        self.requests = []
++
++    def open(self, request, timeout):
++        if request.full_url != URL or request.get_method() != "GET" or timeout <= 0:
++            raise AssertionError("Unexpected fixture transport request")
++        self.requests.append(request.full_url)
++        return ClosedResponse(self.data)
++
++
++class TestSignedFeedConnection(unittest.TestCase):
++    def setUp(self):
++        self.temp = tempfile.TemporaryDirectory(prefix="signed-feed-test-only-")
++        self.addCleanup(self.temp.cleanup)
++        self.root = Path(self.temp.name)
++        stream = io.BytesIO()
++        with zipfile.ZipFile(stream, "w") as archive:
++            archive.writestr("FIXTURE-ONLY.txt", b"synthetic asset")
++        self.asset = stream.getvalue()
++        self.sha = hashlib.sha256(self.asset).hexdigest()
++        self.feed = {
++            "schemaVersion": "pgextwin.catalog.feed/v1",
++            "repository": "pgextwin/catalog",
++            "catalogCommit": "a" * 40,
++            "supportedPgMajors": [15],
++            "verificationLevel": "INTEGRITY_ONLY",
++            "extensionSignatureVerified": False,
++            "publicationAuthorized": False,
++            "installAuthorized": False,
++            "items": [{"name": "synthetic", "pgMajor": 15, "version": "1.0",
++                       "releaseTag": "synthetic/v1.0-windows.1", "assetName": ASSET,
++                       "downloadUrl": URL, "sha256": self.sha, "bytes": len(self.asset),
++                       "origin": "central", "zipProfile": "standard"}],
++        }
++        self.key = Ed25519PrivateKey.generate()  # ephemeral, in memory only
++        self.public = self.key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
++        self.pin = hashlib.sha256(self.public).hexdigest()
++        self.trusted_from = NOW - timedelta(minutes=1)
++        self.trusted_until = NOW + timedelta(minutes=1)
++        self.transport = ClosedTransport(self.asset)
++        # Nothing can leave the test through the downloader's existing opener.
++        opener = patch("candidate_feed_downloader.urllib.request.build_opener",
++                       return_value=self.transport)
++        self.addCleanup(opener.stop)
++        opener.start()
++
++    def make_envelope(self):
++        payload = json.dumps(self.feed, sort_keys=True, separators=(",", ":")).encode()
++        pae = signature.build_dsse_pae(signature.EXPECTED_PAYLOAD_TYPE, payload)
++        sig = self.key.sign(pae)
++        self.key.public_key().verify(sig, pae)  # independent library verification
++        return {"schemaVersion": signature.EXPECTED_SCHEMA_VERSION,
++                "feedBytesBase64": b64(payload),
++                "bundle": {"mediaType": signature.EXPECTED_BUNDLE_MEDIA_TYPE,
++                           "dsseEnvelope": {"payloadType": signature.EXPECTED_PAYLOAD_TYPE,
++                                            "payload": b64(payload),
++                                            "signatures": [{"keyid": self.pin, "sig": b64(sig)}]},
++                           "verificationMaterial": {"publicKey": {"rawBytes": b64(self.public)}}}}
++
++    def run_chain(self, envelope, now=NOW, pin=None):
++        # The existing raw-key verifier has no expiry check. The test-only
++        # independent ephemeral trust lifetime is evaluated at the injected clock.
++        if not self.trusted_from <= now < self.trusted_until:
++            raise FixtureExpired("ephemeral test trust expired or not yet valid")
++        payload = signature.verify_signed_feed_envelope_json(
++            json.dumps(envelope), expected_public_key_sha256=self.pin if pin is None else pin)
++        # Only the exact authenticated bytes are supplied to the common loader.
++        verified_path = self.root / "verified.json"
++        verified_path.write_bytes(payload)
++        listed = connector.list_real_feed(verified_path, extension="synthetic", pg_major=15)
++        self.assertEqual(listed["feedSha256"], hashlib.sha256(payload).hexdigest())
++        self.assertEqual(listed["packageCount"], 1)
++        self.assertEqual(listed["packages"][0]["sha256"], self.sha)
++        downloaded = connector.download_from_real_feed(
++            verified_path, extension="synthetic", pg_major=15, dest_dir=self.root / "download",
++            allowed_hosts=frozenset({"fixture.invalid"}))
++        received = Path(downloaded["destPath"])
++        verified = connector.verify_real_feed(verified_path, asset_path=received,
++                                              extension="synthetic", pg_major=15)
++        self.assertTrue(verified["assetVerification"]["matched"])
++        self.assertEqual(downloaded["actualSha256"], self.sha)
++        self.assertEqual(received.read_bytes(), self.asset)
++        self.assertFalse(verified["signatureVerified"])  # connector never claims authentication
++        self.assertFalse(verified["installAuthorized"])
++        self.assertFalse(verified["publicationAuthorized"])
++        return received
++
++    def assert_no_download(self):
++        self.assertEqual(self.transport.requests, [])
++        self.assertFalse((self.root / "download").exists())
++        self.assertFalse((self.root / "verified.json").exists())
++
++    def test_actual_ephemeral_signature_to_download_and_sha(self):
++        result = self.run_chain(self.make_envelope())
++        self.assertTrue(result.is_file())
++        self.assertEqual(self.transport.requests, [URL])
++
++    def test_tampered_signed_feed_even_if_both_payload_fields_replaced(self):
++        envelope = self.make_envelope()
++        changed = copy.deepcopy(self.feed)
++        changed["items"][0]["sha256"] = "b" * 64
++        payload = b64(json.dumps(changed).encode())
++        envelope["feedBytesBase64"] = payload
++        envelope["bundle"]["dsseEnvelope"]["payload"] = payload
++        with self.assertRaises(signature.InvalidSignatureError):
++            self.run_chain(envelope)
++        self.assert_no_download()
++
++    def test_tampered_asset_same_size_refused_and_removed(self):
++        data = bytearray(self.asset)
++        data[-1] ^= 1
++        self.transport.data = bytes(data)
++        with self.assertRaises(connector.RealFeedError) as ctx:
++            self.run_chain(self.make_envelope())
++        self.assertEqual(ctx.exception.code, "ASSET_HASH_MISMATCH")
++        self.assertEqual(self.transport.requests, [URL])
++        self.assertEqual(list((self.root / "download").iterdir()), [])
++
++    def test_expired_fixture_trust_refused_before_download(self):
++        with self.assertRaises(FixtureExpired):
++            self.run_chain(self.make_envelope(), now=self.trusted_until)
++        self.assert_no_download()
++
++    def test_wrong_independently_pinned_ephemeral_key_refused(self):
++        wrong = Ed25519PrivateKey.generate().public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
++        with self.assertRaises(signature.PublicKeyPinMismatchError):
++            self.run_chain(self.make_envelope(), pin=hashlib.sha256(wrong).hexdigest())
++        self.assert_no_download()
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -105,5 +105,12 @@
+     "tools/registry-v1/materialize_current_registry.py": "e70eb441c81759e70c6bc4259f743607761f133c4cd735a59108d3b043b41ad2",
+     "tools/registry-v1/test_materialize_current_registry.py": "b0041125aba64670631ff5d4fbcbda5f068965e0f054c9ba16ce86bdedacebd2",
+     "registry/current.pending.json": "95252966cbc4f6ffb0d9acbf44d1ac365ae1a57a9f4a6a3c6727965510a84705"
++  },
++  "signedFeedConnectionFixtureFiles": {
++    "tools/cli-fixture/signed-feed-connection/feed_signature_verifier.py": "f2752e7b5aa0a9fde8c6337e0b2ea8c0e80d6f647588f373f970cf0073bed761",
++    "tools/cli-fixture/signed-feed-connection/real_feed_connector.py": "6d2f060c66d9020bd53cc7b63991a5b26f7fcf962f43d25be279d558e75e3d68",
++    "tools/cli-fixture/signed-feed-connection/candidate_feed_consumer.py": "ec52df4a03cf8aa83feeaed9bc426e3e866f4308de73d7318fe528f4d6217814",
++    "tools/cli-fixture/signed-feed-connection/candidate_feed_downloader.py": "803b1c8f04ab11e7b1844d442bfe63329e1897660ffae06f96eed07116b2f261",
++    "tools/cli-fixture/signed-feed-connection/test_signed_feed_connection.py": "f1e29ce91e73d54bfa82a5c9c727f7dc7a0cb0539af4a60292b266a186a6e138"
+   }
+ }
