@@ -1,0 +1,120 @@
+--- a/scripts/upstream_source.py
++++ b/scripts/upstream_source.py
+@@ -22,8 +22,6 @@
+ from urllib.error import HTTPError, URLError
+ from urllib.parse import quote, urlparse
+ from urllib.request import Request, urlopen
+-
+-import github_contents
+ 
+ DEFAULT_HOST = "github.com"
+ SUPPORTED_HOSTS = ("github.com", "gitlab.com")
+@@ -272,7 +270,41 @@
+ 
+     url = f"https://api.github.com/repos/{r}/contents/{quote(path, safe='/')}?ref={sha}"
+     obj = fetch(url)
+-    return github_contents.decode_file(obj, path)
++    return _decode_github_contents_file(obj, path)
++
++
++def _decode_github_contents_file(source: Any, expected_path: str) -> bytes:
++    """Decode a GitHub Contents payload, verifying the Git blob digest."""
++    if (
++        not isinstance(source, dict)
++        or source.get("path") != expected_path
++        or source.get("encoding") != "base64"
++        or not isinstance(source.get("sha"), str)
++        or not SHA40_RE.fullmatch(source["sha"])
++        or not isinstance(source.get("content"), str)
++        or not 0 < len(source["content"]) <= 2 * 1024 * 1024
++    ):
++        raise UpstreamSourceError("invalid GitHub Contents file identity")
++    compact = source["content"].replace("\r", "").replace("\n", "")
++    try:
++        raw = base64.b64decode(compact, validate=True)
++    except ValueError as exc:
++        raise UpstreamSourceError("invalid GitHub Contents base64 bytes") from exc
++    if (
++        not 0 < len(raw) <= 1024 * 1024
++        or base64.b64encode(raw).decode("ascii") != compact
++    ):
++        raise UpstreamSourceError("invalid GitHub Contents base64 bytes")
++    if "size" in source and (
++        not isinstance(source["size"], int) or source["size"] != len(raw)
++    ):
++        raise UpstreamSourceError("GitHub Contents file size mismatch")
++    blob = hashlib.sha1(
++        b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw
++    ).hexdigest()
++    if blob != source["sha"]:
++        raise UpstreamSourceError("GitHub Contents Git blob digest mismatch")
++    return raw
+ 
+ 
+ def fetch_file_text(
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -80,6 +80,15 @@
+       fail-fast: false
+       matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
+     steps:
++      # Preserve upstream bytes exactly: the Windows git default
++      # (core.autocrlf=true) rewrites LF sources to CRLF, breaking exact
++      # patch application and SHA-256 pins over upstream files.
++      - name: Preserve exact source bytes
++        shell: pwsh
++        run: |
++          git config --global core.autocrlf false
++          git config --global core.symlinks false
++
+       - name: Check out build repository
+         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+         with:
+--- a/extensions/pg_background/adapter.ps1
++++ b/extensions/pg_background/adapter.ps1
+@@ -25,6 +25,12 @@
+ $after=Get-FileHash -LiteralPath $proc -Algorithm SHA256
+ if ($before.Hash -cne $after.Hash) {throw 'PostgreSQL header changed unexpectedly'}
+ Write-Host "STANDARD_PG_HEADERS_OK pg=$PostgreSqlMajor proc_sha=$($before.Hash.ToLowerInvariant())"
++
++$patch = Join-Path $PSScriptRoot 'patches/windows-v2.patch'
++& git -C $UpstreamDir apply --check $patch
++if ($LASTEXITCODE) { throw 'Windows portability patch does not apply exactly' }
++& git -C $UpstreamDir apply $patch
++if ($LASTEXITCODE) { throw 'Windows portability patch could not be applied' }
+ 
+ New-Item -ItemType Directory -Path $BuildOutputDir -Force | Out-Null
+ [void](Initialize-MsvcEnvironment -RequiredTools @('cl.exe','link.exe','dumpbin.exe'))
+--- a/extensions/pgsentinel/extension.json
++++ b/extensions/pgsentinel/extension.json
+@@ -9,6 +9,7 @@
+   },
+   "postgresql": {
+     "majors": [
++      15,
+       16,
+       17,
+       18,
+--- a/extensions/pgsentinel/adapter.ps1
++++ b/extensions/pgsentinel/adapter.ps1
+@@ -10,11 +10,19 @@
+ $ErrorActionPreference='Stop'
+ . (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
+ $spec=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'build-inputs.json') | ConvertFrom-Json
+-if ($PostgreSqlMajor -notin (16..19)) { throw 'PG15 was already accepted under v1; only PG16 through PG19 are allowed here' }
++if ($PostgreSqlMajor -notin (15..19)) { throw 'Only PG15 through PG19 are allowed' }
+ $pc=Join-Path $PgRoot 'bin/pg_config.exe'
+ $v = & $pc --version
+ if ($LASTEXITCODE -or $v -cnotmatch ('^PostgreSQL '+$PostgreSqlMajor+'\.[0-9]+$')) { throw "Unexpected PostgreSQL version: $v" }
+ if ((& git -C $UpstreamDir rev-parse HEAD) -cne '145e73f738821b1fe36575c728635dd7aba26a6a' -or $LASTEXITCODE) { throw 'Wrong official source checkout' }
++
++if ($PostgreSqlMajor -ge 16) {
++ $patch = Join-Path $PSScriptRoot 'patches/windows-v2.patch'
++ & git -C $UpstreamDir apply --check $patch
++ if ($LASTEXITCODE) { throw 'Windows portability patch does not apply exactly' }
++ & git -C $UpstreamDir apply $patch
++ if ($LASTEXITCODE) { throw 'Windows portability patch could not be applied' }
++}
+ 
+ New-Item -ItemType Directory -Path $BuildOutputDir -Force | Out-Null
+ [void](Initialize-MsvcEnvironment -RequiredTools @('cl.exe','link.exe','dumpbin.exe'))
