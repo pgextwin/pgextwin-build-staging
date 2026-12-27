@@ -1,0 +1,123 @@
+{
+  "schema": "pgextwin.cli-v1-protected-win32-apply-primitives/v1",
+  "prior": {
+    "pr": 1443,
+    "head": "a34a984a9bb51e6eefc5825b4c0319445e4f073b",
+    "installCommandPostimageSha256": "1a8ca10ec524cbf88ea48349d53e81e5e73fb97cefa06431ef0fc7d9705386ff",
+    "actualCleanApplied": false
+  },
+  "source": {
+    "recoveredCandidateCommit": "f672a1ba79ab6382ae07f112f2b61f31a76af0ba",
+    "tree": "0abeb7462befcb7d28b65fa5975e30fbbacde835",
+    "recordedCatalogCleanHead": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+    "preimageSource": "seed #1186 and recorded audit #1297; exact private clean cannot be directly read (404)",
+    "existingInputPreimageMatched": 1,
+    "newPathsAbsentFromRecordedSeed": 2,
+    "applyAfter1443Only": true
+  },
+  "patch": {
+    "name": "candidate.patch",
+    "sha256": "693cd92da4315045e9034060e85c5d95f3c5ba337d08772fd290f3c588497cab",
+    "bytes": 35687,
+    "paths": [
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/Program.cs",
+        "beforeSha256": "91badf680cbce0cddbbf85eba6c607db6685321cf9c322f7db780749e489ae6d",
+        "afterSha256": "a2a372d539e6f2962e500368ad31e48e67d7961fa243de6b5639b01ebc9ea57f",
+        "afterBytes": 694,
+        "lines": 28
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs",
+        "beforeSha256": null,
+        "afterSha256": "acc22b49251bda8080e7f2d37aa204071b7514fc705bc28b9d55b3bd20e2dfa4",
+        "afterBytes": 27482,
+        "lines": 488
+      },
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs",
+        "beforeSha256": null,
+        "afterSha256": "a84aa96e904a92c2b0084aa867b4c609b57a3707b1afd0bf27473924747c9406",
+        "afterBytes": 6293,
+        "lines": 93
+      }
+    ],
+    "files": 3,
+    "added": 582,
+    "removed": 0
+  },
+  "scope": {
+    "readOnlyVerifiedInputPreflight": "WindowsProtectedApplyCandidate.Prepare accepts existing VerifiedWindowsApplyInput. Holds root-to-leaf no-follow directory handles, PG executable handles, exclusive leaves; same fixed NTFS volume/file ID/link count, normalized name, default stream only, owner/DACL snapshots; PostgreSQL process refusal and Restart Manager query only; existing ownership ledger, explicit replace, generation/no-layout-removal, pending journal denial. No production invocation.",
+    "nativeStagedWrite": "fixture-only native CREATE_NEW, no-follow, exclusive, write-through, FlushToDisk, hash readback",
+    "nativeRename": "file handle, retained directory handle, FileRenameInfo, ReplaceIfExists false, exact ACL/owner and file identities",
+    "rollback": "fixture-only single-file rename plus forced interruption rollback and held IDs/bytes/ACL comparison. Successful swap retains old backup. Existing full scratch writer remains test assembly only.",
+    "notImplemented": [
+      "production-protected staged creation/owner+DACL policy for every target layout (candidate primitive exists, not reviewed in Windows)",
+      "same-grant durable native multi-file journal, ownership-ledger atomic commit and crash/power-loss recovery using protected handles (scratch implementation not a production substitute)",
+      "full production CLI route activation, actual signed authorized fixture and real Windows validation"
+    ],
+    "applyExit5Unchanged": true,
+    "productionWriterEnabled": false,
+    "nativePreflightCalledByProduction": false
+  },
+  "checks": {
+    "offlineSourceAndLocalAbi": {
+      "passed": 21,
+      "total": 21,
+      "description": "source/contract and local pointer ABI reference only; no C# execution"
+    },
+    "gitReverseApplyCheck": true,
+    "gitDiffCheck": true,
+    "exactDependencyShaMatch": true,
+    "csharpCompile": null,
+    "csharpContractRun": null,
+    "nativeWindowsFixture": null,
+    "realPostgresApply": null,
+    "realSignedFixture": null,
+    "existingHistoricalScratchTests": 41,
+    "reason": "Linux environment has no dotnet/Windows runtime; actual private clean unavailable to connector. Windows-specific C# fixtures are added, unexecuted. No actual real-postgres file or process operations."
+  },
+  "existingWindowsFixtureTests": [
+    "seven pure ownership decision checks",
+    "rename header flag and invalid path/ADS leaf checks",
+    "native written staged bytes, forced interruption, same-handle rollback, successful swap, rollback and independent readback",
+    "hardlink refusal, extra ADS refusal or explicit fixture-creation skip"
+  ],
+  "commands": {
+    "precondition": [
+      "verify #1443 patch applied in authorized isolated checkout and InstallCommand.cs exact postimage SHA; verify actual target HEAD",
+      "git apply --check candidate.patch",
+      "git apply candidate.patch",
+      "python3 -B test_candidate_static.py <catalog-checkout>"
+    ],
+    "windows": [
+      "dotnet run --project dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj -p:EnablePgExtWinInstallPlan=false",
+      "dotnet run --project dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj -p:EnablePgExtWinInstallPlan=true"
+    ],
+    "rollback": "git apply --reverse --check candidate.patch; reverse on isolated candidate only, verify original preimage and new paths absent; no production action",
+    "existingWorkflow": null
+  },
+  "references": [
+    "https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_rename_info",
+    "https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_stream_info"
+  ],
+  "numerators": {
+    "cliSignedFeedCandidate": "0/1",
+    "actualWindowsApply": false,
+    "formalProduction": "296/296",
+    "formalNoticeClosure": "83/83",
+    "G1": "0/1",
+    "docsApplied": "0/68"
+  },
+  "prohibited": {
+    "actualApply": false,
+    "merge": false,
+    "sign": false,
+    "release": false,
+    "publication": false,
+    "dispatch": false,
+    "renameRepository": false,
+    "sendUpstream": false,
+    "additionalFormalGate": false
+  }
+}
