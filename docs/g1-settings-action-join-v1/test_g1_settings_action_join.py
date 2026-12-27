@@ -38,11 +38,11 @@ class ConvergenceTests(unittest.TestCase):
         self.assertEqual(len(c),19)
         self.assertEqual(b["required_status_checks"]["baseline"]["value"],["resolver"])
         self.assertEqual(c["required_status_checks"]["baseline"]["value"],["validate"])
-        self.assertEqual(b["private_vulnerability_reporting"]["comparison"],"unknown_observation")
+        self.assertEqual(b["private_vulnerability_reporting"]["comparison"],"different")
         self.assertEqual(b["has_discussions"]["comparison"],"unknown_baseline")
         self.assertEqual(c["pages_url"]["baseline"]["value"],"https://pgextwin.github.io/catalog/")
         self.assertEqual(c["has_discussions"]["comparison"],"different")
-        self.assertEqual(c["private_vulnerability_reporting"]["comparison"],"unknown_observation")
+        self.assertEqual(c["private_vulnerability_reporting"]["comparison"],"different")
     def test_actual_observations_and_exact_plan_target_links(self):
         act=next(a for a in self.actions if a["kind"]=="pages_create")
         self.assertEqual(act["repositoryId"],1512723737)
@@ -54,7 +54,7 @@ class ConvergenceTests(unittest.TestCase):
         self.assertEqual(self.result["legacyCatalogPagesStop"]["actualStopObserved"],False)
         self.assertTrue(self.targets[1405939279]["mainProtected"])
         self.assertTrue(self.targets[1405939279]["priorBranchProtectionMain1594"]["protected"])
-        self.assertEqual(act["observedFromMuse0832"]["present"],False)
+        self.assertEqual(act["observedFromMuse0832And0841"]["present"],False)
     def test_pending_owner_inputs_remain_pending(self):
         self.assertFalse(self.result["existingPlannerSettingsReady"])
         self.assertIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
@@ -73,15 +73,18 @@ class ConvergenceTests(unittest.TestCase):
         for rid,target in self.targets.items():
             self.assertEqual(tuple(target[k]["count"] for k in ("secretNames","variableNames","environmentNames")),expected[rid])
             self.assertEqual(target["measuredActions"],{"enabled":True,"allowedActions":"all","shaPinningRequired":True})
-            self.assertIsNone(target["measuredPvr"])
+            self.assertIs(target["measuredPvr"],False)
         self.assertTrue(self.targets[1405939279]["measuredPages"]["httpsEnforced"])
         for line in self.result["newOwnerReadback"]["nameComparisons"]:
             self.assertFalse(line["targetNamesApproved"])
             self.assertTrue(all(r["sharedCount"]==0 for r in line["byKind"].values()))
     def test_actual_existing_planner_input_reduction(self):
         d=self.result["existingPlannerInputDelta"]
-        self.assertEqual((d["before"],d["after"]),(21,20))
-        self.assertEqual(d["resolved"],["clean_catalog.has_discussions"])
+        self.assertEqual((d["before"],d["after"]),(20,20))
+        self.assertEqual(d["resolved"],[])
+        self.assertEqual(d["previousResolved1617"],["clean_catalog.has_discussions"])
+        self.assertEqual((d["completeCurrentAdminRowsBefore"],d["completeCurrentAdminRowsAfter"]),(0,2))
+        self.assertEqual(d["completeCurrentAdminRepositoryIds"],[1512723678,1512723737])
         self.assertEqual(d["added"],[])
         self.assertEqual(len(self.result["existingPlannerUnsupplied"]),20)
         self.assertNotIn("clean_catalog.has_discussions",self.result["existingPlannerUnsupplied"])
@@ -89,8 +92,8 @@ class ConvergenceTests(unittest.TestCase):
         self.assertFalse(d["actualExecutionApproved"])
         for row in d["partialCurrentAdministratorReadback"].values():
             self.assertEqual(row["actions_policy"]["sha_pinning_required"],True)
-            self.assertIsNone(row["private_vulnerability_reporting"])
-            self.assertIsNone(row["workflow_permissions"])
+            self.assertIs(row["private_vulnerability_reporting"],False)
+            self.assertEqual(row["workflow_permissions"]["default_workflow_permissions"],"read")
         self.assertIsNone(d["partialCurrentAdministratorReadback"]["1405931353"]["branch_protection_observed"])
         self.assertEqual(d["partialCurrentAdministratorReadback"]["1512723678"]["branch_protection_observed"],{"protected":False})
         self.assertEqual(set(self.result["remainingExistingInputExplanations"]),set(self.result["existingPlannerUnsupplied"]))
@@ -99,9 +102,34 @@ class ConvergenceTests(unittest.TestCase):
             by={r["field"]:r for r in self.targets[rid]["goalComparisons"]}
             self.assertTrue(by["actions_sha_pinning_required"]["observed"]["value"])
             self.assertEqual(by["actions_sha_pinning_required"]["comparison"],"unknown_baseline")
-            self.assertEqual(by["default_workflow_token_permissions"]["observed"]["status"],"unknown")
-            self.assertEqual(by["private_vulnerability_reporting"]["observed"]["status"],"unknown")
+            self.assertEqual(by["default_workflow_token_permissions"]["observed"]["value"],"read")
+            self.assertEqual(by["default_workflow_token_permissions"]["comparison"],"unknown_baseline")
+            self.assertEqual(by["private_vulnerability_reporting"]["observed"]["value"],False)
+            self.assertEqual(by["private_vulnerability_reporting"]["comparison"],"different")
         self.assertIn("clean_catalog.pages",self.result["existingPlannerUnsupplied"])
+        self.assertFalse(self.result["existingPlannerSettingsReady"])
+    def test_additional_readback_exact_current_observation(self):
+        self.assertEqual(self.result["additionalOwnerReadback"]["observedAtJst"],"2026-12-28T08:41+09:00")
+        self.assertFalse(self.result["additionalOwnerReadback"]["independentlyRetrieved"])
+        expected={1405931353:True,1405939279:True,1512723678:False,1512723737:True}
+        for rid,t in self.targets.items():
+            self.assertEqual(t["measuredWorkflowPermissions"],{"defaultWorkflowPermissions":"read","canApprovePullRequestReviews":expected[rid]})
+            self.assertEqual(t["latestAdminReadback"]["observationSources"]["currentPvr"],"08:41")
+            self.assertEqual(t["latestAdminReadback"]["observationSources"]["nameInventories"],"08:32")
+            self.assertEqual(t["currentVisibility"],"public")
+        for rid,ctx in ((1405931353,"resolver"),(1405939279,"validate")):
+            b=self.targets[rid]["latestAdminReadback"]["branchProtectionLatest"]
+            self.assertTrue(b["strict"]);self.assertEqual(b["contexts"],[ctx])
+            self.assertIsNone(b["exactApprovingReviewCount"]);self.assertIsNone(b["checkAppBindings"])
+    def test_two_exact_rows_reach_existing_planner_without_approval(self):
+        for rid in (1512723678,1512723737):
+            act=next(a for a in self.actions if a["repositoryId"]==rid and a["kind"]=="enable_pvr")
+            self.assertEqual(act["existingPlannerComparison"],"difference")
+            self.assertIs(act["observedFromMuse0832And0841"]["value"],False)
+            workflow=next(a for a in self.actions if a["repositoryId"]==rid and a["kind"]=="workflow_permissions")
+            self.assertIsNone(workflow["existingPlannerConditionalPayload"])
+            self.assertEqual(workflow["existingPlannerComparison"],"pending")
+        self.assertIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
         self.assertFalse(self.result["existingPlannerSettingsReady"])
     def test_latest_owner_supply_not_double_counted_or_formal_release(self):
         d=self.result["existingCentralEvidenceDelta"]
