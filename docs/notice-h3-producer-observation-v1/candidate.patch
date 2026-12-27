@@ -1,0 +1,197 @@
+diff --git a/scripts/invoke-central-build.ps1 b/scripts/invoke-central-build.ps1
+--- a/scripts/invoke-central-build.ps1
++++ b/scripts/invoke-central-build.ps1
+@@ -173,6 +173,11 @@
+ }
+ $tokens = Get-PackageTokens $ExtensionName $UpstreamRepository $row $UpstreamDir
+ $work = [IO.Directory]::CreateTempSubdirectory('pgextwin-central-package-').FullName
++$noticeObserve = $env:PGEXTWIN_NOTICE_OBSERVE -ceq 'true' -and $BuildMode -ceq 'normal'
++if ($noticeObserve) {
++    [IO.File]::Copy($configFile, (Join-Path $work 'notice-consumed-manifest.json'), $false)
++    $MatrixJson | Set-Content -LiteralPath (Join-Path $work 'notice-consumed-matrix.json') -Encoding utf8NoBOM
++}
+ 
+ # License paths in the declaration are extension-relative. Git reads use
+ # repository-relative paths, then the placement map consumes verified bytes
+@@ -389,6 +394,24 @@
+ $asset = Get-WindowsPackageAssetName $tokens
+ & (Join-Path $infraScripts "finalize-package.ps1") @finalizer -StageDir $stage -AssetName $asset -VerifiedLicenseList $licenseList
+ 
++if ($noticeObserve) {
++    # Observation only: no change to the normal build verdict or accepted inputs.
++    try {
++        $noticePlan = [ordered]@{}
++        foreach ($item in @($plan.files | Where-Object { 'zip' -cin $_.targets -and 'install' -cnotin $_.targets })) {
++            $noticePlan[$item.destination] = (Get-FileHash -LiteralPath (Join-Path $stage $item.destination) -Algorithm SHA256).Hash.ToLowerInvariant()
++        }
++        $noticePlanPath = Join-Path $work 'notice-plan.json'
++        $noticePlan | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $noticePlanPath -Encoding utf8NoBOM
++        python (Join-Path $infraScripts 'capture-notice-producer.py') capture `
++            --plan $noticePlanPath --licenses $licenseList --zip "dist/$asset" `
++            --manifest (Join-Path $work 'notice-consumed-manifest.json') --matrix (Join-Path $work 'notice-consumed-matrix.json') `
++            --root $infraRoot --upstream $UpstreamDir --slot "$ExtensionName|$($row.major)" `
++            --out (Join-Path $env:RUNNER_TEMP 'notice-observations.json')
++        if ($LASTEXITCODE -ne 0) { Write-Warning 'NOTICE observation was not produced.' }
++    } catch { Write-Warning "NOTICE observation unavailable: $_" }
++}
++
+ if ($ExtensionName -ceq 'q3c') {
+     # Copy actual finalized outputs into the same owned context as the
+     # compiler checkpoint; compare their bytes against the installed DLL.
+diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -13,6 +13,11 @@
+         required: false
+         type: string
+         default: ""
++      notice_producer_observation:
++        description: Capture existing NOTICE producer evidence (one selected slot)
++        type: boolean
++        required: false
++        default: false
+       bridge_providers:
+         description: Reviewed same-major provider Run, artifact, HEAD and digest references for a single bridge consumer
+         type: string
+@@ -235,6 +240,7 @@
+         shell: pwsh
+         env:
+           MATRIX_ROW: ${{ toJSON(matrix) }}
++          PGEXTWIN_NOTICE_OBSERVE: ${{ inputs.notice_producer_observation && needs.matrix.outputs.extension_name == 'h3' && matrix.major == 15 }}
+           EXTENSION_NAME: ${{ needs.matrix.outputs.extension_name }}
+           UPSTREAM_REPOSITORY: ${{ needs.matrix.outputs.upstream_repository }}
+         run: |
+@@ -350,6 +356,7 @@
+           Write-Host "ZIP SHA-256: $hash  $($zip.Name)"
+ 
+       - name: Upload package artifact
++        id: package
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+         with:
+           name: ${{ needs.matrix.outputs.extension_name }}-pg${{ matrix.major }}-windows-x64
+@@ -359,6 +366,31 @@
+             dist/*.spdx.json
+           if-no-files-found: error
+ 
++      - name: Complete NOTICE producer observation
++        if: inputs.notice_producer_observation && needs.matrix.outputs.extension_name == 'h3' && matrix.major == 15
++        continue-on-error: true
++        shell: pwsh
++        env:
++          PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
++          PACKAGE_DIGEST: ${{ steps.package.outputs.artifact-digest }}
++          PACKAGE_NAME: ${{ needs.matrix.outputs.extension_name }}-pg${{ matrix.major }}-windows-x64
++        run: |
++          $zip = @(Get-ChildItem -Path "dist" -Filter "*.zip" -File)[0]
++          python scripts/capture-notice-producer.py complete --input (Join-Path $env:RUNNER_TEMP 'notice-observations.json') `
++            --zip $zip.FullName --sidecar "$($zip.FullName).sha256" --artifact-id $env:PACKAGE_ID `
++            --artifact-digest $env:PACKAGE_DIGEST --artifact-name $env:PACKAGE_NAME `
++            --out (Join-Path $env:RUNNER_TEMP 'notice-producer-observation.json')
++          if ($LASTEXITCODE -ne 0) { throw 'NOTICE observation completion failed' }
++
++      - name: Retain NOTICE producer observation separately
++        if: inputs.notice_producer_observation && needs.matrix.outputs.extension_name == 'h3' && matrix.major == 15
++        continue-on-error: true
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: notice-h3-pg15-observation-${{ github.run_attempt }}
++          path: ${{ runner.temp }}/notice-producer-observation.json
++          if-no-files-found: error
++
+       - name: Upload Q3C same-build join receipt
+         if: needs.matrix.outputs.extension_name == 'q3c'
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+diff --git a/scripts/capture-notice-producer.py b/scripts/capture-notice-producer.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/capture-notice-producer.py
+@@ -0,0 +1,89 @@
++#!/usr/bin/env python3
++"""Capture actual same-build observations for #1314; incomplete recipe remains HOLD."""
++import argparse, hashlib, json, os, re, subprocess, zipfile
++from pathlib import Path
++
++def sha(raw):
++    return hashlib.sha256(raw).hexdigest()
++
++def encode(obj):
++    return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
++
++def read(path):
++    return json.loads(Path(path).read_bytes())
++
++def git(root, *args):
++    return subprocess.check_output(["git", "-C", str(root), *args]).strip().decode()
++
++def capture(plan, license_list, archive, context, recipe_facts):
++    # Only called after the existing upstream verification, plan staging and
++    # finalizer returned successfully in the same driver process.
++    raw = archive.read_bytes()
++    with zipfile.ZipFile(archive) as z:
++        if z.testzip() is not None or len(set(z.namelist())) != len(z.namelist()):
++            raise ValueError("invalid final ZIP")
++        members = {}
++        for name, expected in plan.items():
++            actual = sha(z.read(name))
++            if actual != expected:
++                raise ValueError("staged ZIP-only member mismatch: " + name)
++            members[name] = actual
++        for item in license_list["licenses"]:
++            if sha(z.read(item["zipPath"])) != item["sha256"]:
++                raise ValueError("verified license disagrees with ZIP")
++    return {"run": context, "recipe": None, "observedRecipeFacts": recipe_facts,
++            "verification": {"context": {k:context[k] for k in ("slot","runId","attempt","job","head")},
++                "upstreamResult": "pass", "zipSha256": sha(raw),
++                "licenseSetSha256": sha(encode(members)), "memberSha256": members,
++                "verifiedLicenseList": license_list},
++            "package": None, "status": "HOLD_EFFECTIVE_RECIPE_NOT_MATERIALIZED",
++            "formalBindingCount": 0}
++
++def complete(obj, zip_path, sidecar, artifact_id, artifact_digest, artifact_name):
++    digest = sha(zip_path.read_bytes())
++    if digest != obj["verification"]["zipSha256"]:
++        raise ValueError("different observed ZIP")
++    if sidecar.read_text(encoding="ascii").split() != [digest, zip_path.name]:
++        raise ValueError("sidecar mismatch")
++    ctx = {k:obj["run"][k] for k in ("slot","runId","attempt","job","head")}
++    ext, pg = ctx["slot"].split("|")
++    if artifact_name != f"{ext}-pg{pg}-windows-x64" or artifact_id <= 0 or not re.fullmatch("[a-f0-9]{64}", artifact_digest):
++        raise ValueError("artifact identity")
++    obj["package"] = {"context":ctx,"zipSha256":digest,"artifactId":artifact_id,
++                      "artifactSha256":artifact_digest,"artifactName":artifact_name}
++    return obj
++
++def main():
++    p = argparse.ArgumentParser()
++    sub = p.add_subparsers(dest="mode", required=True)
++    c = sub.add_parser("capture")
++    for name in ("plan","licenses","zip","manifest","root","upstream","out"):
++        c.add_argument("--"+name, type=Path, required=True)
++    c.add_argument("--slot", required=True)
++    c.add_argument("--matrix", type=Path, required=True)
++    f = sub.add_parser("complete")
++    for name in ("input","zip","sidecar","out"):
++        f.add_argument("--"+name,type=Path,required=True)
++    f.add_argument("--artifact-id",type=int,required=True)
++    f.add_argument("--artifact-digest",required=True)
++    f.add_argument("--artifact-name",required=True)
++    a = p.parse_args()
++    if a.mode == "capture":
++        ctx = {"slot":a.slot,"runId":int(os.environ["GITHUB_RUN_ID"]),
++               "attempt":int(os.environ["GITHUB_RUN_ATTEMPT"]), "job":os.environ["GITHUB_JOB"],
++               "head":git(a.root,"rev-parse","HEAD"), "repository":os.environ["GITHUB_REPOSITORY"],
++               "workflow":".github/workflows/build-extension.yml",
++               "workflowSha":os.environ["GITHUB_WORKFLOW_SHA"],"mode":"normal",
++               "purpose":"production-observation"}
++        facts = {"manifestSha256":sha(a.manifest.read_bytes()),
++                 "matrixCanonicalSha256":sha(encode(read(a.matrix))),
++                 "sourceCommit":git(a.upstream,"rev-parse","HEAD"),
++                 "buildTree":git(a.root,"rev-parse","HEAD^{tree}")}
++        out = capture(read(a.plan),read(a.licenses),a.zip,ctx,facts)
++    else:
++        out = complete(read(a.input),a.zip,a.sidecar,a.artifact_id,
++                       a.artifact_digest.removeprefix("sha256:"),a.artifact_name)
++    a.out.write_bytes(encode(out)+b"\n")
++
++if __name__ == "__main__":
++    main()
