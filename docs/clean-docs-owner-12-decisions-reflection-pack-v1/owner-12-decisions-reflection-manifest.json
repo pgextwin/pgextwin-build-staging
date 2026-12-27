@@ -1,0 +1,590 @@
+{
+  "schema": "pgextwin.clean-docs-owner-12-decisions-reflection-pack/v1",
+  "generatedAtJst": "2026-12-27T21:03:00+09:00",
+  "ownerDecisionTimestampJst": "2026-12-27T20:58:00+09:00",
+  "ownerDecisionSummary": "placeholder判断12種は全て推奨案で決定済み。段階公開は行わず一括切替を正式な公開手順として採用。",
+  "rolloutPolicy": "single_shot_cutover_only_no_staged_release",
+  "newGatesAdded": 0,
+  "directInput": {
+    "before": "0/12",
+    "after": "12/12",
+    "unit": "placeholders"
+  },
+  "duplicateCheck": {
+    "checkedAtJst": "2026-12-27T21:01:40+09:00",
+    "checkedOpenPrRange": "#1407-#1436",
+    "existingDuplicatePrFound": false,
+    "note": "dotが別途処理中のcontact_emails_and_ga単独4文書解消入力は再作成せず、本パックは12種オーナー決定反映と22文書ready判定・一括切替対応表に特化する。"
+  },
+  "sourceRefs": {
+    "ownerDecisionPresentationPR": 1422,
+    "ownerDecisionPresentationHead": "c83a8e9f4c82cbb69bddcd606fa9ec3e448b33e5",
+    "blocked54ConditionPR": 1428,
+    "blocked54ConditionHead": "b64a73987bb3b572c647ebdc36db00870e9e3426",
+    "g1FinalPresentationPR": 1431,
+    "g1FinalPresentationHead": "8a312dfb9680114810ed0f4f86a303dbb6e412f5",
+    "groupGithubFeaturesPR": 1432,
+    "groupGithubFeaturesHead": "59605e41171d126b7a388cb54fa5c36c061afae9",
+    "groupDatesPolicyAltPR": 1434,
+    "groupDatesPolicyAltHead": "e2b70bcdb3c1ca83e2698f87f728f833a7d90ffd",
+    "groupDatesAndPolicyPR": 1435,
+    "groupDatesAndPolicyHead": "1fa67f53f9f41e2bfc5a955228ffe14d23005a9a",
+    "groupContactEmailsAndGaPR": 1436,
+    "groupContactEmailsAndGaHead": "9187469cc1edf0a24fac939579f181a8808c9d43",
+    "ready14ApplyBundlePR": 1415,
+    "ready14ApplyBundleHead": "23fcd6a9c112d64bd1ce3120ec86afab488a4efc",
+    "blocked54InstantApplyPR": 1416,
+    "blocked54InstantApplyHead": "975c090b377204e4c26645d96acb5638b304241b",
+    "phaseBCutoverPR": 1417,
+    "phaseBCutoverHead": "475ae9f9032964b5540cfd3f923234d614c03c70",
+    "upstreamApprovalPR": 1418,
+    "upstreamApprovalHead": "460f6ecaf6b8c32b26138cff6d72290b5f67b07d",
+    "seoExternal6PR": 1419,
+    "seoExternal6Head": "2b1e5a9c7cd247f9541d62c34d46cb666a0bc976",
+    "upstreamActualSendPR": 1420,
+    "upstreamActualSendHead": "2c2a36abdf324e8afa4a02254cb28c8c7be9cf3c",
+    "notIncluded21CatalogApplyPR": 1433,
+    "notIncluded21CatalogApplyHead": "9e062c8a686b4b0ea55643a401bfd8511413cef1"
+  },
+  "actual": {
+    "ready": "14/68",
+    "blocked": "54/68",
+    "cleanApplied": "0/68",
+    "note": "実適用は未実施のため、ready 14/68・clean本適用 0/68 を水増しせずそのまま維持する。"
+  },
+  "classificationCounts": {
+    "total": 12,
+    "decided_fixed_value": 6,
+    "cutover_runtime_value": 4,
+    "phase_b_execution_item": 2
+  },
+  "placeholders": [
+    {
+      "decisionIndex": 1,
+      "token": "{{RELEASE_DATE}}",
+      "conditionGroup": "dates_and_policy",
+      "classification": "cutover_runtime_value",
+      "ownerDecision": "正式切替日に統一（切替実行時に確定する実行時値）",
+      "fixedValueEn": null,
+      "fixedValueJa": null,
+      "runtimeValue": null,
+      "nullReason": "正式切替実行日（YYYY-MM-DD）はPhase B切替実行時に確定する実行時値であり、事前確定・捏造できないためnull維持。",
+      "injectionTiming": "Phase B正式切替実行時（Stage 2）",
+      "injectionProcedure": "切替当日のISO日付（YYYY-MM-DD）を {{EFFECTIVE_DATE}}・{{REVIEW_DATE}} と同一値で隔離 values JSON に投入し、#1416適用器で展開する。",
+      "affectedDocs": [
+        "changelog-en",
+        "changelog-ja",
+        "release-notes-en",
+        "release-notes-ja"
+      ]
+    },
+    {
+      "decisionIndex": 2,
+      "token": "{{EFFECTIVE_DATE}}",
+      "conditionGroup": "dates_and_policy",
+      "classification": "cutover_runtime_value",
+      "ownerDecision": "正式切替日に統一（切替実行時に確定する実行時値）",
+      "fixedValueEn": null,
+      "fixedValueJa": null,
+      "runtimeValue": null,
+      "nullReason": "規約・プライバシーポリシー施行日（YYYY-MM-DD）は正式切替日に統一する決定のため、Phase B切替実行時までnull維持。",
+      "injectionTiming": "Phase B正式切替実行時（Stage 2）",
+      "injectionProcedure": "切替当日のISO日付（YYYY-MM-DD）を {{RELEASE_DATE}}・{{REVIEW_DATE}} と同一値で隔離 values JSON に投入し、#1416適用器で展開する。",
+      "affectedDocs": [
+        "privacy-en",
+        "privacy-ja",
+        "terms-en",
+        "terms-ja"
+      ]
+    },
+    {
+      "decisionIndex": 3,
+      "token": "{{REVIEW_DATE}}",
+      "conditionGroup": "dates_and_policy",
+      "classification": "cutover_runtime_value",
+      "ownerDecision": "正式切替日に統一（切替実行時に確定する実行時値）",
+      "fixedValueEn": null,
+      "fixedValueJa": null,
+      "runtimeValue": null,
+      "nullReason": "Docs Hubレビュー日（YYYY-MM-DD）は正式切替日に統一する決定のため、Phase B切替実行時までnull維持。",
+      "injectionTiming": "Phase B正式切替実行時（Stage 2）",
+      "injectionProcedure": "切替当日のISO日付（YYYY-MM-DD）を {{RELEASE_DATE}}・{{EFFECTIVE_DATE}} と同一値で隔離 values JSON に投入し、#1416適用器で展開する。",
+      "affectedDocs": [
+        "docs-hub-en",
+        "docs-hub-ja"
+      ]
+    },
+    {
+      "decisionIndex": 4,
+      "token": "{{DEPRECATION_NOTICE_WINDOW}}",
+      "conditionGroup": "dates_and_policy",
+      "classification": "decided_fixed_value",
+      "ownerDecision": "廃止告知90日（セキュリティ緊急時例外）",
+      "fixedValueEn": "90 days (with exceptions for urgent security issues)",
+      "fixedValueJa": "90日（セキュリティ緊急時を除く）",
+      "runtimeValue": null,
+      "nullReason": null,
+      "injectionTiming": "候補側整備段階（Stage 1）で即時展開可能",
+      "injectionProcedure": "#1416テンプレートの {{DEPRECATION_NOTICE_WINDOW}} をEN/JA確定固定値へ厳密置換する。",
+      "affectedDocs": [
+        "deprecation-en",
+        "deprecation-ja"
+      ]
+    },
+    {
+      "decisionIndex": 5,
+      "token": "{{SECURITY_RESPONSE_SLA}}",
+      "conditionGroup": "dates_and_policy",
+      "classification": "decided_fixed_value",
+      "ownerDecision": "セキュリティ初回応答は7日以内のベストエフォート",
+      "fixedValueEn": "within 7 days (best-effort)",
+      "fixedValueJa": "7日以内（ベストエフォート）",
+      "runtimeValue": null,
+      "nullReason": null,
+      "injectionTiming": "候補側整備段階（Stage 1）で固定値確定済み（SECURITY文書全体はPhase BのPVR有効化と同時展開）",
+      "injectionProcedure": "#1416テンプレートの {{SECURITY_RESPONSE_SLA}} をEN/JA確定固定値へ厳密置換する。",
+      "affectedDocs": [
+        "security-en",
+        "security-ja"
+      ]
+    },
+    {
+      "decisionIndex": 6,
+      "token": "{{SECURITY_CONTACT_EMAIL}}",
+      "conditionGroup": "contact_emails_and_ga",
+      "classification": "decided_fixed_value",
+      "ownerDecision": "個人メール非公開、GitHub Private Vulnerability Reportingへ集約（メール値でなく集約先表記へ置換）",
+      "fixedValueEn": "GitHub Private Vulnerability Reporting (no personal email published)",
+      "fixedValueJa": "GitHub Private Vulnerability Reporting（個人メール非公開）",
+      "runtimeValue": null,
+      "nullReason": null,
+      "injectionTiming": "候補側整備段階（Stage 1）で固定値確定済み（SECURITY文書全体はPhase BのPVR有効化と同時展開）",
+      "injectionProcedure": "#1416テンプレートの {{SECURITY_CONTACT_EMAIL}} を個人メールアドレスではなく集約先表記へ厳密置換する。",
+      "affectedDocs": [
+        "security-en",
+        "security-ja"
+      ]
+    },
+    {
+      "decisionIndex": 7,
+      "token": "{{CONDUCT_CONTACT_EMAIL}}",
+      "conditionGroup": "contact_emails_and_ga",
+      "classification": "decided_fixed_value",
+      "ownerDecision": "個人メール非公開、GitHub Discussionsへ集約（メール値でなく集約先表記へ置換）",
+      "fixedValueEn": "GitHub Discussions (no personal email published)",
+      "fixedValueJa": "GitHub Discussions（個人メール非公開）",
+      "runtimeValue": null,
+      "nullReason": null,
+      "injectionTiming": "候補側整備段階（Stage 1）で即時展開可能",
+      "injectionProcedure": "#1416テンプレートの {{CONDUCT_CONTACT_EMAIL}} を個人メールアドレスではなく集約先表記へ厳密置換する。",
+      "affectedDocs": [
+        "code-of-conduct-en",
+        "code-of-conduct-ja"
+      ]
+    },
+    {
+      "decisionIndex": 8,
+      "token": "{{PRIVACY_CONTACT_EMAIL}}",
+      "conditionGroup": "contact_emails_and_ga",
+      "classification": "decided_fixed_value",
+      "ownerDecision": "個人メール非公開、GitHub Discussionsへ集約（メール値でなく集約先表記へ置換）",
+      "fixedValueEn": "GitHub Discussions (no personal email published)",
+      "fixedValueJa": "GitHub Discussions（個人メール非公開）",
+      "runtimeValue": null,
+      "nullReason": null,
+      "injectionTiming": "候補側整備段階（Stage 1）で固定値確定済み（Privacy文書全体は切替日とGA4測定IDの投入と同時展開）",
+      "injectionProcedure": "#1416テンプレートの {{PRIVACY_CONTACT_EMAIL}} を個人メールアドレスではなく集約先表記へ厳密置換する。",
+      "affectedDocs": [
+        "privacy-en",
+        "privacy-ja"
+      ]
+    },
+    {
+      "decisionIndex": 9,
+      "token": "{{ACCESSIBILITY_CONTACT_EMAIL}}",
+      "conditionGroup": "contact_emails_and_ga",
+      "classification": "decided_fixed_value",
+      "ownerDecision": "個人メール非公開、GitHub Discussionsへ集約（メール値でなく集約先表記へ置換）",
+      "fixedValueEn": "GitHub Discussions (no personal email published)",
+      "fixedValueJa": "GitHub Discussions（個人メール非公開）",
+      "runtimeValue": null,
+      "nullReason": null,
+      "injectionTiming": "候補側整備段階（Stage 1）で即時展開可能",
+      "injectionProcedure": "#1416テンプレートの {{ACCESSIBILITY_CONTACT_EMAIL}} を個人メールアドレスではなく集約先表記へ厳密置換する。",
+      "affectedDocs": [
+        "accessibility-en",
+        "accessibility-ja"
+      ]
+    },
+    {
+      "decisionIndex": 10,
+      "token": "{{GA_ID}}",
+      "conditionGroup": "contact_emails_and_ga",
+      "classification": "cutover_runtime_value",
+      "ownerDecision": "GA4有効化（測定IDはSEO工程で発行・投入する実行時値）",
+      "fixedValueEn": null,
+      "fixedValueJa": null,
+      "runtimeValue": null,
+      "nullReason": "GA4本番Webデータストリーム測定ID（G-XXXXXXXXXX）はSEO工程（#1419 Measure 6）で発行される実行時値のためnull維持。",
+      "injectionTiming": "SEO／告知工程（Stage 5、#1419 Measure 6）",
+      "injectionProcedure": "analytics.google.com で本番測定IDを発行後、隔離 values JSON へ投入し privacy-en/ja およびサイト設定へ反映する。",
+      "affectedDocs": [
+        "privacy-en",
+        "privacy-ja"
+      ]
+    },
+    {
+      "decisionIndex": 11,
+      "token": "{{DISCUSSIONS_URL}}",
+      "conditionGroup": "github_features",
+      "classification": "phase_b_execution_item",
+      "ownerDecision": "Phase B切替時にGitHub Discussionsを有効化",
+      "fixedValueEn": null,
+      "fixedValueJa": null,
+      "runtimeValue": null,
+      "nullReason": "Phase B切替時のリポ改名・Public化後に has_discussions=true を有効化し HTTP 200 を実測して確定する実行項目のため、有効化前は実測値なし（null）。",
+      "injectionTiming": "Phase B切替実行時（Stage 2、#1417・#1432連携）",
+      "injectionProcedure": "Phase B切替後に gh api で has_discussions=true と公式Discussions URLのHTTP 200を実測確認し、確定URLを投入する。",
+      "affectedDocs": [
+        "support-en",
+        "support-ja",
+        "troubleshooting-en",
+        "troubleshooting-ja"
+      ]
+    },
+    {
+      "decisionIndex": 12,
+      "token": "{{SECURITY_ADVISORY_URL}}",
+      "conditionGroup": "github_features",
+      "classification": "phase_b_execution_item",
+      "ownerDecision": "Phase B切替時にGitHub Private Vulnerability Reportingを有効化",
+      "fixedValueEn": null,
+      "fixedValueJa": null,
+      "runtimeValue": null,
+      "nullReason": "Phase B切替時のリポ改名・Public化後に Private Vulnerability Reporting を有効化し HTTP 200 を実測して確定する実行項目のため、有効化前は実測値なし（null）。",
+      "injectionTiming": "Phase B切替実行時（Stage 2、#1417連携）",
+      "injectionProcedure": "Phase B切替後に gh api で private_vulnerability_reporting 有効化と公式Advisory URLのHTTP 200を実測確認し、確定URLを投入する。",
+      "affectedDocs": [
+        "security-en",
+        "security-ja"
+      ]
+    }
+  ],
+  "affected22DocsImpact": {
+    "totalAffectedDocs": 22,
+    "readyEligibleAfterFixedDecisionsCount": 6,
+    "remainingBlockedCount": 16,
+    "actualReadyMaintained": "14/68",
+    "projectedReadyAfterFixedDecisions": "20/68",
+    "projectedDeltaAfterFixedDecisions": "+6",
+    "projectedReadyAfterAll12OwnerItemsResolved": "28/68",
+    "projectedDeltaAfterAll12OwnerItemsResolved": "+14",
+    "breakdown": {
+      "readyEligibleImmediatelyByFixedValues_6": [
+        {
+          "docId": "deprecation-en",
+          "writeSlots": 2,
+          "resolvedBy": [
+            "{{DEPRECATION_NOTICE_WINDOW}}"
+          ],
+          "remainingBlockingTokens": []
+        },
+        {
+          "docId": "deprecation-ja",
+          "writeSlots": 2,
+          "resolvedBy": [
+            "{{DEPRECATION_NOTICE_WINDOW}}"
+          ],
+          "remainingBlockingTokens": []
+        },
+        {
+          "docId": "code-of-conduct-en",
+          "writeSlots": 2,
+          "resolvedBy": [
+            "{{CONDUCT_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": []
+        },
+        {
+          "docId": "code-of-conduct-ja",
+          "writeSlots": 2,
+          "resolvedBy": [
+            "{{CONDUCT_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": []
+        },
+        {
+          "docId": "accessibility-en",
+          "writeSlots": 1,
+          "resolvedBy": [
+            "{{ACCESSIBILITY_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": []
+        },
+        {
+          "docId": "accessibility-ja",
+          "writeSlots": 1,
+          "resolvedBy": [
+            "{{ACCESSIBILITY_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": []
+        }
+      ],
+      "blockedWaitingCutoverRuntimeValuesOnly_4": [
+        {
+          "docId": "terms-en",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{EFFECTIVE_DATE}}"
+          ]
+        },
+        {
+          "docId": "terms-ja",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{EFFECTIVE_DATE}}"
+          ]
+        },
+        {
+          "docId": "privacy-en",
+          "writeSlots": 1,
+          "resolvedBy": [
+            "{{PRIVACY_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": [
+            "{{EFFECTIVE_DATE}}",
+            "{{GA_ID}}"
+          ]
+        },
+        {
+          "docId": "privacy-ja",
+          "writeSlots": 1,
+          "resolvedBy": [
+            "{{PRIVACY_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": [
+            "{{EFFECTIVE_DATE}}",
+            "{{GA_ID}}"
+          ]
+        }
+      ],
+      "blockedWaitingPhaseBExecutionItemsOnly_4": [
+        {
+          "docId": "troubleshooting-en",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{DISCUSSIONS_URL}}"
+          ]
+        },
+        {
+          "docId": "troubleshooting-ja",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{DISCUSSIONS_URL}}"
+          ]
+        },
+        {
+          "docId": "security-en",
+          "writeSlots": 1,
+          "resolvedBy": [
+            "{{SECURITY_RESPONSE_SLA}}",
+            "{{SECURITY_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": [
+            "{{SECURITY_ADVISORY_URL}}"
+          ]
+        },
+        {
+          "docId": "security-ja",
+          "writeSlots": 1,
+          "resolvedBy": [
+            "{{SECURITY_RESPONSE_SLA}}",
+            "{{SECURITY_CONTACT_EMAIL}}"
+          ],
+          "remainingBlockingTokens": [
+            "{{SECURITY_ADVISORY_URL}}"
+          ]
+        }
+      ],
+      "blockedWaitingCli10OrFeedPlusRuntimeOrPhaseB_8": [
+        {
+          "docId": "support-en",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_RELEASE_TAG}}",
+            "{{DISCUSSIONS_URL}}"
+          ]
+        },
+        {
+          "docId": "support-ja",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_RELEASE_TAG}}",
+            "{{DISCUSSIONS_URL}}"
+          ]
+        },
+        {
+          "docId": "changelog-en",
+          "writeSlots": 2,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_VERSION}}",
+            "{{RELEASE_TAG}}",
+            "{{RELEASE_DATE}}"
+          ]
+        },
+        {
+          "docId": "changelog-ja",
+          "writeSlots": 2,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_VERSION}}",
+            "{{RELEASE_TAG}}",
+            "{{RELEASE_DATE}}"
+          ]
+        },
+        {
+          "docId": "docs-hub-en",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_RELEASE_TAG}}",
+            "{{REVIEW_DATE}}"
+          ]
+        },
+        {
+          "docId": "docs-hub-ja",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_RELEASE_TAG}}",
+            "{{REVIEW_DATE}}"
+          ]
+        },
+        {
+          "docId": "release-notes-en",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_EXE_URL}}",
+            "{{CLI_RELEASE_TAG}}",
+            "{{CLI_SHA256}}",
+            "{{PUBLISHED_COMBINATION_COUNT}}",
+            "{{RELEASE_DATE}}",
+            "{{RELEASE_TAG}}",
+            "{{SIGNED_CATALOG_SHA256}}"
+          ]
+        },
+        {
+          "docId": "release-notes-ja",
+          "writeSlots": 1,
+          "resolvedBy": [],
+          "remainingBlockingTokens": [
+            "{{CLI_EXE_URL}}",
+            "{{CLI_RELEASE_TAG}}",
+            "{{CLI_SHA256}}",
+            "{{PUBLISHED_COMBINATION_COUNT}}",
+            "{{RELEASE_DATE}}",
+            "{{RELEASE_TAG}}",
+            "{{SIGNED_CATALOG_SHA256}}"
+          ]
+        }
+      ]
+    }
+  },
+  "singleShotCutoverMapping": [
+    {
+      "stage": 1,
+      "stageName": "候補側で揃える（CLI 1.0・署名フィード・68文書・非収録29件）",
+      "linkedPrs": [
+        1415,
+        1416,
+        1433
+      ],
+      "supportingPrs": [
+        1428,
+        1432,
+        1434,
+        1435,
+        1436
+      ],
+      "actions": "build-clean-candidate / catalog-clean-candidate 側で CLI 1.0・署名フィード・ready 14文書（#1415）・blocked 54文書のうち固定値6種反映済みの6文書（#1416＋本パック）・非収録29件（既表示8＋#1433未表示21）を段階公開なしで一括整列する。"
+    },
+    {
+      "stage": 2,
+      "stageName": "Phase B切替（改名・非公開化・Public化・Discussions/PVR有効化・切替日投入）",
+      "linkedPrs": [
+        1417,
+        1416
+      ],
+      "supportingPrs": [
+        1431,
+        1432
+      ],
+      "actions": "#1417 の順序で旧2リポ改名・非公開化→candidate 2リポ改名・Public化を実施し、Discussions・Private Vulnerability Reporting を有効化。切替当日の統一ISO日付（3トークン）および確定URL（2トークン）を #1416 適用器へ一括投入する。"
+    },
+    {
+      "stage": 3,
+      "stageName": "公開（一括公開完了）",
+      "linkedPrs": [
+        1415,
+        1416,
+        1417,
+        1433
+      ],
+      "supportingPrs": [],
+      "actions": "CLI 1.0・署名フィード・公開ドキュメント68文書・非収録29件・GitHub Pages を段階公開なしで同時公開状態にする。"
+    },
+    {
+      "stage": 4,
+      "stageName": "外部検証（URL・Pages・保護設定・残存placeholderゼロ確認）",
+      "linkedPrs": [
+        1417,
+        1416
+      ],
+      "supportingPrs": [
+        1425
+      ],
+      "actions": "#1417 の事後確認（リダイレクト・Pages URL・Actions・保護設定）および全公開文書の残存 {{...}} 0件・EN/JA対訳リンク・Discussions/PVR HTTP 200 を確認する。"
+    },
+    {
+      "stage": 5,
+      "stageName": "SEO／告知（6外部施策実行＋GA4測定ID発行・投入）",
+      "linkedPrs": [
+        1419,
+        1416
+      ],
+      "supportingPrs": [],
+      "actions": "#1419 の6外部施策（GSC・Bing・winget・Scoop・awesome-postgres・Analytics）を実行し、発行された本番GA4測定IDを {{GA_ID}} へ投入して privacy-en/ja を完結させる。"
+    },
+    {
+      "stage": 6,
+      "stageName": "上流連絡（79件承認提示→オーナー承認後に実送信）",
+      "linkedPrs": [
+        1418,
+        1420
+      ],
+      "supportingPrs": [],
+      "actions": "#1418 で79件を一括承認提示し、オーナー承認取得後に #1420 のバッチ順序・送信前チェックに従って実送信する。"
+    }
+  ],
+  "governance": {
+    "draftOnly": true,
+    "actualApply": false,
+    "formalInclusion": false,
+    "publication": false,
+    "signing": false,
+    "merge": false,
+    "dispatch": false,
+    "repoCreateRenamePublishDelete": false,
+    "upstreamSend": false,
+    "externalRegistration": false,
+    "newGatesAdded": false
+  }
+}
