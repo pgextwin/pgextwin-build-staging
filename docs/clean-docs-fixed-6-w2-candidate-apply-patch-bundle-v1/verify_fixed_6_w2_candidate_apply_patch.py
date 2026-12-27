@@ -156,8 +156,9 @@ def verify_post_apply(
             exp_rel = ver.get("expectedCounterpartRelLink")
             if exp_rel and exp_rel not in text:
                 errors.append(f"missing EN/JA counterpart link {exp_rel!r} in {repo_name}:{s['path']}")
-            for abs_url in ver.get("crossRepoAbsoluteUrls", []):
-                if abs_url not in text:
+            for abs_entry in ver.get("crossRepoAbsoluteUrls", []):
+                abs_url = abs_entry.get("url") or abs_entry.get("newUrl") or abs_entry.get("targetUrl") if isinstance(abs_entry, dict) else abs_entry
+                if abs_url and abs_url not in text:
                     errors.append(f"missing cross-repo absolute URL {abs_url!r} in {repo_name}:{s['path']}")
     return errors
 
