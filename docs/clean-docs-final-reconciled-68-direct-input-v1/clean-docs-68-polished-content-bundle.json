@@ -1,0 +1,1122 @@
+{
+  "schema": "pgextwin.clean_docs.polished_content_bundle/v1",
+  "file_count": 70,
+  "logical_document_count": 68,
+  "unique_write_slot_count": 84,
+  "files": {
+    "build-clean-candidate:CONTRIBUTING.md": {
+      "doc_id": "contributing-en",
+      "theme_index": 3,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "CONTRIBUTING.md",
+      "sha256": "0e4ad10bb77894e31dc3312972ddd8152e0c878c81a98dbf6898696ace36dd9d",
+      "placeholders": [
+        "{{BUILD_ISSUES_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Contributing to pgextwin build\n\n> Bilingual pair: [日本語 (`CONTRIBUTING_ja.md`)](CONTRIBUTING_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Overview\n\nThank you for your interest in contributing to `pgextwin`. This repository maintains reproducible Windows `x64` builds and smoke tests for PostgreSQL `15`–`19` extensions distributed through the signed `pgextwin.catalog.feed/v1` catalog and non-invasive `pgextwin` CLI (`list`, `download`, `verify`, `--version`, `COMMAND --help`).\n\n## 2. Mandatory Requirements for Every Contribution\n\n1. **License & Third-Party Notice Verification**:\n   - Original `pgextwin` build tooling and documentation are licensed under the PostgreSQL License ([LICENSE](LICENSE)).\n   - Every third-party extension, bundled library, or upstream-derived patch must include verified license files under `extensions/<name>/licenses/` and reflect required notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).\n   - Packages whose upstream license terms or bundled dependency notices cannot be verified cannot be included.\n2. **Explicit Upstream Pinning & Patch Transparency**:\n   - Pin exact upstream tags or commit SHAs in `extensions/<name>/extension.json`.\n   - Keep Windows `x64` / MSVC compatibility patches minimal, isolated under `extensions/<name>/patches/`, and clearly documented with their purpose and upstream relation.\n3. **Reproducible Windows x64 Build & Smoke Tests**:\n   - Provide or update `extensions/<name>/tests/smoke-test.ps1` and `test-contract.json` covering the target PostgreSQL major versions (`15`–`19`).\n   - Confirm build outputs introduce no unpinned external downloads or local/private path leakage.\n\n## 3. Pull Request Workflow\n\n1. Open an issue at `{{BUILD_ISSUES_URL}}` (public URL undetermined until release cutover) before adding a new extension or changing packaging conventions, using the Issue templates (`bug_report_en.md`, `feature_request_en.md`).\n2. Submit a focused pull request following `PULL_REQUEST_TEMPLATE_en.md`, describing the target extension, PostgreSQL major versions (`15`–`19`), license review status, and any upstream patches.\n3. Follow `CODE_OF_CONDUCT.md` in all issue, review, and discussion threads.\n\n## 4. Security and Support Boundaries\n\n- **Do not report security vulnerabilities in public issues or pull requests**: follow the private reporting instructions in `SECURITY.md`.\n- **General usage and troubleshooting questions**: see `SUPPORT.md`, `faq-en.md`, and `troubleshooting-en.md`.\n\n## 5. Related Documentation\n\n- **Repository README**: [README.md](README.md)\n- **Release Notes**: [docs/releases/release-notes-en.md](docs/releases/release-notes-en.md)\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n"
+    },
+    "build-clean-candidate:CONTRIBUTING_ja.md": {
+      "doc_id": "contributing-ja",
+      "theme_index": 3,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "CONTRIBUTING_ja.md",
+      "sha256": "b41f5147f22ef1606c061efff43ce59a8ef0168ef0e4a4cebc74b7bea90aad1b",
+      "placeholders": [
+        "{{BUILD_ISSUES_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin build への貢献ガイド\n\n> 対訳: [English (`CONTRIBUTING.md`)](CONTRIBUTING.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 概要\n\n`pgextwin` への関心をお寄せいただきありがとうございます。本リポジトリは、署名済みカタログ（`pgextwin.catalog.feed/v1`）および非侵襲 CLI（`list` / `download` / `verify` / `--version` / `COMMAND --help`）を通じて配布する Windows `x64` 向け PostgreSQL `15`–`19` 拡張機能の再現可能なビルドとスモークテストを管理します。\n\n## 2. すべての貢献における必須要件\n\n1. **ライセンスおよび第三者通知の確認**:\n   - `pgextwin` 独自のビルド用ツールおよび文書には PostgreSQL License（[LICENSE](LICENSE)）を適用します。\n   - 第三者の拡張機能・同梱ライブラリ・上流由来パッチを追加・更新する場合は、`extensions/<name>/licenses/` に検証済みライセンスファイルを配置し、必要な表示を [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) に反映してください。\n   - ライセンス条件や同梱依存物の通知を確認できないパッケージは収録できません。\n2. **上流ピンの明示と差分の透明化**:\n   - `extensions/<name>/extension.json` に対象となる上流タグまたはコミット SHA を明示してください。\n   - Windows `x64` / MSVC 互換パッチは最小限にとどめ、`extensions/<name>/patches/` 配下に分離したうえで、変更理由と上流との差分を明記してください。\n3. **再現可能な Windows x64 ビルドとスモークテスト**:\n   - 対象 PostgreSQL メジャーバージョン（`15`–`19`）に対する `extensions/<name>/tests/smoke-test.ps1` および `test-contract.json` を整備してください。\n   - 未固定の外部取得やローカル固有パスの混入がないことを確認してください。\n\n## 3. プルリクエストの流れ\n\n1. 新規拡張の追加やパッケージ規約の変更を行う前に、`{{BUILD_ISSUES_URL}}`（公開切替完了まで公開 URL 未確定）で Issue テンプレート（`bug_report_ja.md` / `feature_request_ja.md`）を用いて方針を相談してください。\n2. `PULL_REQUEST_TEMPLATE_ja.md` に沿って、対象拡張・対応 PostgreSQL バージョン（`15`–`19`）・ライセンス確認状況・上流差分の概要を明記したプルリクエストを提出してください。\n3. すべての Issue・レビュー・議論では `CODE_OF_CONDUCT_ja.md` を遵守してください。\n\n## 4. セキュリティ報告とサポートの境界\n\n- **セキュリティ脆弱性は公開 Issue やプルリクエストに投稿しないでください**: `SECURITY_ja.md` の非公開経路を利用してください。\n- **一般的な利用相談・トラブルシューティング**: `SUPPORT_ja.md`、`faq-ja.md`、`troubleshooting-ja.md` を参照してください。\n\n## 5. 関連ドキュメント\n\n- **リポジトリ README**: [README_ja.md](README_ja.md)\n- **リリースノート**: [docs/releases/release-notes-ja.md](docs/releases/release-notes-ja.md)\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n"
+    },
+    "build-clean-candidate:README.md": {
+      "doc_id": "repository-readme-en",
+      "theme_index": 1,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "README.md",
+      "sha256": "7640ca15b93209016f0133c2bb12ce1bd177c28a0bb9898c1056018eb4dea9c0",
+      "placeholders": [
+        "{{BUILD_RELEASES_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin build\n\n> Bilingual pair: [日本語 (`README_ja.md`)](README_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Overview\n\n`pgextwin` builds and verifies selected PostgreSQL `15`–`19` extensions for Windows `x64`, distributed alongside a signed `pgextwin.catalog.feed/v1` catalog and a non-invasive Windows CLI (`pgextwin`). Choose packages matching your PostgreSQL major version and verify every staged directory offline with `pgextwin verify DIR` before deploying into a PostgreSQL instance.\n\n## 2. Quick CLI Orientation (CLI 1.0)\n\n`pgextwin` is strictly non-invasive: it lists, downloads, and verifies packages into a brand-new `--output DIR` without modifying PostgreSQL installations, Windows services, the Windows Registry, external configuration files, or custom `PGEXTWIN_*` environment variables.\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_run01\npgextwin verify C:\\pgextwin-staging\\pg17_x64_run01\n```\n\nFor full command syntax, `--all` bulk flags, `standalone` tools, and `--json` usage, see `docs-hub-en.md`, `quickstart-en.md`, and `cli-reference-en.md`, or run `pgextwin COMMAND --help`.\n\n## 3. Scope and Verification Boundary\n\n- **Central build target**: Windows `x64` for PostgreSQL `15`, `16`, `17`, `18`, and `19` (CLI catalog filtering also supports `--arch x64|x86|all` and `standalone` tools when no numeric `--pg MAJOR` is selected).\n- **Atomic staging proof**: Each completed `pgextwin download` writes a completion receipt and signed `pgextwin.catalog.feed/v1` proof into `--output DIR`; `pgextwin verify DIR` validates the entire directory offline with no architecture filter.\n- **Upstream stewardship**: Upstream projects maintain the extensions themselves; `pgextwin` packages and tests Windows builds while preserving upstream licenses and third-party notices.\n\n## 4. Related Documentation\n\n- **Release Notes**: [docs/releases/release-notes-en.md](docs/releases/release-notes-en.md) (published release tag/URL undetermined: `{{BUILD_RELEASES_URL}}`)\n- **Contributing Guide**: [CONTRIBUTING.md](CONTRIBUTING.md)\n- **Security & Support Policies**: `SECURITY.md`, `SUPPORT.md`\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 5. License and Third-Party Notices\n\nOriginal `pgextwin` build tooling and documentation are licensed under the PostgreSQL License ([LICENSE](LICENSE)). Third-party extensions, bundled libraries, and upstream-derived patches retain their own license terms and required notices; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).\n"
+    },
+    "build-clean-candidate:README_ja.md": {
+      "doc_id": "repository-readme-ja",
+      "theme_index": 1,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "README_ja.md",
+      "sha256": "531278c2dac185309411a5e61866ffd9ab7f9be8c2ea74afef75e80d8a9044f4",
+      "placeholders": [
+        "{{BUILD_RELEASES_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin build\n\n> 対訳: [English (`README.md`)](README.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 概要\n\n`pgextwin` は、Windows `x64` 向けの PostgreSQL `15`–`19` 対応拡張機能をビルド・検証し、署名済みカタログ（`pgextwin.catalog.feed/v1`）と非侵襲 Windows CLI（`pgextwin`）を通じて配布するプロジェクトです。お使いの PostgreSQL メジャーバージョンに適合するパッケージを取得し、PostgreSQL 環境へ配置する前に `pgextwin verify DIR` でオフライン検証してください。\n\n## 2. クイック CLI 案内（CLI 1.0）\n\n`pgextwin` は非侵襲設計であり、PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更せず、指定した新規 `--output DIR` への一覧取得・ダウンロード・検証のみを実行します。\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_run01\npgextwin verify C:\\pgextwin-staging\\pg17_x64_run01\n```\n\nコマンド仕様の詳細、`--all` 一括取得、`standalone` ツール、`--json` 出力については `docs-hub-ja.md`・`quickstart-ja.md`・`cli-reference-ja.md` または `pgextwin COMMAND --help` を参照してください。\n\n## 3. 対象範囲と検証方針\n\n- **中央ビルド対象**: Windows `x64`（PostgreSQL `15` / `16` / `17` / `18` / `19`。CLI のカタログ絞り込みは `--arch x64|x86|all` および数値 `--pg MAJOR` 未指定時の `standalone` ツールにも対応）。\n- **自己完結型の検証証跡**: 完了した `pgextwin download` は完了レシートと署名済み `pgextwin.catalog.feed/v1` 証跡を `--output DIR` に書き出し、`pgextwin verify DIR` はアーキテクチャフィルタなしでディレクトリ全体をオフライン検証します。\n- **上流プロジェクトとの関係**: 拡張機能本体の開発・保守は各上流プロジェクトが担い、`pgextwin` は上流ライセンスおよび第三者通知を保持したまま Windows 向けビルドと検証を提供します。\n\n## 4. 関連ドキュメント\n\n- **リリースノート**: [docs/releases/release-notes-ja.md](docs/releases/release-notes-ja.md)（公開リリースタグ・URL 未確定: `{{BUILD_RELEASES_URL}}`）\n- **コントリビューションガイド**: [CONTRIBUTING_ja.md](CONTRIBUTING_ja.md)\n- **セキュリティ・サポート方針**: `SECURITY_ja.md`、`SUPPORT_ja.md`\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 5. ライセンスと第三者通知\n\n`pgextwin` 独自のビルド用ツールおよび文書には PostgreSQL License（[LICENSE](LICENSE)）を適用します。第三者の拡張機能・同梱ライブラリ・上流由来パッチにはそれぞれのライセンス条件と表示が適用されます。詳細は [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) を参照してください。\n"
+    },
+    "build-clean-candidate:SECURITY.md": {
+      "doc_id": "security-en",
+      "theme_index": 5,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "SECURITY.md",
+      "sha256": "dae641bc1f18c27911375c5da39afdf29c55ccb526b9ee748e7b6187678ece49",
+      "placeholders": [
+        "{{SECURITY_ADVISORY_URL}}",
+        "{{SECURITY_CONTACT_EMAIL}}",
+        "{{SECURITY_RESPONSE_SLA}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Security Policy — pgextwin build\n\n> Bilingual pair: [日本語 (`SECURITY_ja.md`)](SECURITY_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Reporting a Vulnerability (Private Channel Only)\n\n**Please do not report security vulnerabilities through public GitHub Issues or pull requests.**\n\nSubmit vulnerability reports privately through one of the following designated channels (undetermined until release publication):\n\n- **GitHub Private Vulnerability Reporting**: `{{SECURITY_ADVISORY_URL}}`\n- **Private Security Contact**: `{{SECURITY_CONTACT_EMAIL}}`\n\nInclude the affected extension or workflow file, PostgreSQL major version (`15`–`19`), reproduction steps, and any relevant SHA-256 checksums, `pgextwin --version`, or `pgextwin verify DIR --json` verification evidence.\n\n## 2. Scope\n\n- **In scope for `pgextwin/build`**: Windows `x64` build scripts, GitHub Actions build workflows, packaging logic, Windows compatibility patches, and checksum/provenance generation.\n- **Catalog & CLI issues**: Report issues affecting `pgextwin.exe`, the signed `pgextwin.catalog.feed/v1` feed, or website assets to `pgextwin/catalog`.\n- **Upstream extension vulnerabilities**: Vulnerabilities originating in an upstream PostgreSQL extension should also be reported directly to the upstream project maintainers.\n\n## 3. Response Process\n\nMaintainers aim to acknowledge private reports within `{{SECURITY_RESPONSE_SLA}}` (undetermined until publication) and coordinate fixes and disclosure responsibly.\n\n## 4. Related Documentation\n\n- **Support Guide**: [SUPPORT.md](SUPPORT.md)\n- **Website Overview Copy**: `website-copy-en.md`\n- **Repository README & Contributing**: [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md)\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n"
+    },
+    "build-clean-candidate:SECURITY_ja.md": {
+      "doc_id": "security-ja",
+      "theme_index": 5,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "SECURITY_ja.md",
+      "sha256": "ef9a19b56408bbf72e8994780978cb950e2dabf81cff41686e8d003e4e790c68",
+      "placeholders": [
+        "{{SECURITY_ADVISORY_URL}}",
+        "{{SECURITY_CONTACT_EMAIL}}",
+        "{{SECURITY_RESPONSE_SLA}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# セキュリティポリシー — pgextwin build\n\n> 対訳: [English (`SECURITY.md`)](SECURITY.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 脆弱性の報告方法（非公開経路のみ）\n\n**セキュリティ脆弱性を公開 GitHub Issue やプルリクエストで報告しないでください。**\n\n脆弱性を発見した場合は、正式公開後に案内される以下の非公開経路からご連絡ください（正式公開まで未確定）:\n\n- **GitHub Private Vulnerability Reporting**: `{{SECURITY_ADVISORY_URL}}`\n- **非公開セキュリティ連絡先**: `{{SECURITY_CONTACT_EMAIL}}`\n\n報告時は、対象の拡張機能またはワークフローファイル、PostgreSQL メジャーバージョン（`15`–`19`）、再現手順、関連する SHA-256 チェックサム、`pgextwin --version`、`pgextwin verify DIR --json` の検証結果を添えてください。\n\n## 2. 対象範囲\n\n- **`pgextwin/build` の対象**: Windows `x64` 向けビルドスクリプト、GitHub Actions ワークフロー、パッケージ化処理、Windows 互換パッチ、チェックサムおよび来歴生成処理。\n- **カタログ・CLI の問題**: `pgextwin.exe`、署名済み `pgextwin.catalog.feed/v1` フィード、Web サイト資産に関する問題は `pgextwin/catalog` へご報告ください。\n- **上流拡張機能本体の脆弱性**: 上流プロジェクト本体に起因する脆弱性は、各上流プロジェクトのメンテナーへも直接ご報告ください。\n\n## 3. 対応方針\n\nメンテナーは `{{SECURITY_RESPONSE_SLA}}`（公開確定まで未確定）を目安に受領確認を行い、修正と公開調整を進めます。\n\n## 4. 関連ドキュメント\n\n- **サポート案内**: [SUPPORT_ja.md](SUPPORT_ja.md)\n- **Web サイト紹介コピー**: `website-copy-ja.md`\n- **リポジトリ README・貢献ガイド**: [README_ja.md](README_ja.md)、[CONTRIBUTING_ja.md](CONTRIBUTING_ja.md)\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n"
+    },
+    "build-clean-candidate:SUPPORT.md": {
+      "doc_id": "support-en",
+      "theme_index": 6,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "SUPPORT.md",
+      "sha256": "e440a33ebd0a732928be80c9e3eb4d98bd3a957d29bca1b957432387680d66f6",
+      "placeholders": [
+        "{{BUILD_ISSUES_URL}}",
+        "{{CATALOG_ISSUES_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{DISCUSSIONS_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Support — pgextwin build\n\n> Bilingual pair: [日本語 (`SUPPORT_ja.md`)](SUPPORT_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Where to Get Help\n\n- **Documentation Hub, FAQ & Troubleshooting**: `docs-hub-en.md`, `faq-en.md`, `troubleshooting-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n- **Build & Windows x64 packaging issues**: `{{BUILD_ISSUES_URL}}` (undetermined until release publication)\n- **Questions & community discussions**: `{{DISCUSSIONS_URL}}` (undetermined until release publication)\n- **CLI & signed catalog feed (`pgextwin.catalog.feed/v1`) issues**: `{{CATALOG_ISSUES_URL}}` (undetermined until release publication)\n\n## 2. What to Include in a Support Request\n\nTo help diagnose Windows packaging or extension loading issues quickly, include:\n\n1. Windows version and architecture (`x64` or `x86`)\n2. PostgreSQL major and minor version (`15`–`19`)\n3. Extension name, package version, and package SHA-256\n4. If staged via CLI: `pgextwin --version` (`{{CLI_RELEASE_TAG}}`) and `pgextwin verify DIR --json` output (run `pgextwin COMMAND --help` to confirm flags)\n5. Exact error message or `CREATE EXTENSION` output\n\n## 3. Scope Boundaries\n\n- **Upstream extension behavior**: SQL feature questions or upstream logic bugs belong in the respective upstream extension repository.\n- **Security vulnerabilities**: Do not open a public issue; follow [SECURITY.md](SECURITY.md).\n\n## 4. Related Documentation\n\n- **Security Policy**: [SECURITY.md](SECURITY.md)\n- **Website Overview Copy**: `website-copy-en.md`\n- **Repository README & Contributing**: [README.md](README.md), [CONTRIBUTING.md](CONTRIBUTING.md)\n- **Documentation Hub**: `docs-hub-en.md`\n"
+    },
+    "build-clean-candidate:SUPPORT_ja.md": {
+      "doc_id": "support-ja",
+      "theme_index": 6,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "SUPPORT_ja.md",
+      "sha256": "1d979b79fcb0ee48491a4ff8bf0aef5812b92600c53651fde075865db5c8e94b",
+      "placeholders": [
+        "{{BUILD_ISSUES_URL}}",
+        "{{CATALOG_ISSUES_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{DISCUSSIONS_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# サポート案内 — pgextwin build\n\n> 対訳: [English (`SUPPORT.md`)](SUPPORT.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 問い合わせ先\n\n- **ドキュメントハブ・FAQ・トラブルシューティング**: `docs-hub-ja.md`、`faq-ja.md`、`troubleshooting-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n- **ビルド・Windows x64 パッケージ不具合**: `{{BUILD_ISSUES_URL}}`（正式公開まで未確定）\n- **質問・コミュニティディスカッション**: `{{DISCUSSIONS_URL}}`（正式公開まで未確定）\n- **CLI・署名済みカタログフィード（`pgextwin.catalog.feed/v1`）の問題**: `{{CATALOG_ISSUES_URL}}`（正式公開まで未確定）\n\n## 2. 問い合わせ時に添えていただきたい情報\n\nWindows 向けパッケージや読み込みエラーの調査を円滑に進めるため、以下をご記載ください:\n\n1. Windows のバージョンおよびアーキテクチャ（`x64` / `x86`）\n2. PostgreSQL のメジャー・マイナーバージョン（`15`–`19`）\n3. 拡張機能名・パッケージバージョン・パッケージの SHA-256\n4. CLI 経由でステージングした場合: `pgextwin --version`（`{{CLI_RELEASE_TAG}}`）および `pgextwin verify DIR --json` の出力（オプション確認は `pgextwin COMMAND --help`）\n5. 発生したエラーメッセージまたは `CREATE EXTENSION` の出力全文\n\n## 3. 対応範囲の境界\n\n- **上流拡張機能本体の仕様・不具合**: SQL 機能に関する質問や上流コード固有の不具合は、各上流プロジェクトのリポジトリへお問い合わせください。\n- **セキュリティ脆弱性**: 公開 Issue には投稿せず、[SECURITY_ja.md](SECURITY_ja.md) に従ってください。\n\n## 4. 関連ドキュメント\n\n- **セキュリティポリシー**: [SECURITY_ja.md](SECURITY_ja.md)\n- **Web サイト紹介コピー**: `website-copy-ja.md`\n- **リポジトリ README・貢献ガイド**: [README_ja.md](README_ja.md)、[CONTRIBUTING_ja.md](CONTRIBUTING_ja.md)\n- **ドキュメントハブ**: `docs-hub-ja.md`\n"
+    },
+    "build-clean-candidate:docs/releases/release-notes-en.md": {
+      "doc_id": "release-notes-en",
+      "theme_index": 2,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "docs/releases/release-notes-en.md",
+      "sha256": "de971ed50f3d9b97aa6dcf38b71950ef8c77c8cba8a4b9b7f20a96cb5ff48b07",
+      "placeholders": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{CLI_SHA256}}",
+        "{{PUBLISHED_COMBINATION_COUNT}}",
+        "{{RELEASE_DATE}}",
+        "{{RELEASE_TAG}}",
+        "{{SIGNED_CATALOG_SHA256}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin Release Notes (`{{RELEASE_TAG}}` — `{{RELEASE_DATE}}`)\n\n> Bilingual pair: [日本語 (`release-notes-ja.md`)](release-notes-ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Release Highlights\n\n- **PostgreSQL Windows x64 builds**: Reproducible Windows `x64` extension builds and smoke tests targeting PostgreSQL `15`, `16`, `17`, `18`, and `19`.\n- **CLI `{{CLI_RELEASE_TAG}}` (CLI 1.0 contract)**: Standalone non-invasive Windows CLI supporting `pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, and `pgextwin COMMAND --help` against the signed `pgextwin.catalog.feed/v1` catalog.\n- **Published package coverage (populate at release time)**: `{{PUBLISHED_COMBINATION_COUNT}}` verified extension/PostgreSQL combinations published in this release (undetermined until formal release cut).\n\n## 2. Verification Metadata (Populate at Release Time Only)\n\n- **Catalog Website**: `{{SITE_BASE_URL}}` (undetermined)\n- **CLI Binary URL**: `{{CLI_EXE_URL}}` (undetermined)\n- **CLI Binary SHA-256**: `{{CLI_SHA256}}` (undetermined)\n- **Signed Catalog Feed (`pgextwin.catalog.feed/v1`) SHA-256**: `{{SIGNED_CATALOG_SHA256}}` (undetermined)\n\n## 3. Quick Verification Command\n\nAfter downloading `pgextwin` and staging packages into a brand-new `--output DIR` (ASCII letters, digits, `-`, `_`; no Windows reserved device names), confirm directory integrity offline:\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64 --json\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_release --json\npgextwin verify C:\\pgextwin-staging\\pg17_x64_release --json\n```\n\n## 4. Related Documentation\n\n- **Repository README**: [README.md](../../README.md)\n- **Contributing Guide**: [CONTRIBUTING.md](../../CONTRIBUTING.md)\n- **Changelog, Versioning & Deprecation**: `CHANGELOG_en.md`, `VERSIONING_en.md`, `DEPRECATION_en.md`\n- **Offline Verification Guide**: `verify-en.md`\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 5. Licensing and Third-Party Notices\n\nOriginal `pgextwin` tooling and documentation are licensed under the PostgreSQL License ([LICENSE](../../LICENSE)). Packaged extensions, bundled libraries, and upstream patches retain their respective licenses and notices ([THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)).\n"
+    },
+    "build-clean-candidate:docs/releases/release-notes-ja.md": {
+      "doc_id": "release-notes-ja",
+      "theme_index": 2,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "destination_path": "docs/releases/release-notes-ja.md",
+      "sha256": "9203d0a2baabb9f393c77f3a74d0f5f86e41cf054d19bce4f1804974d83f5fe0",
+      "placeholders": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{CLI_SHA256}}",
+        "{{PUBLISHED_COMBINATION_COUNT}}",
+        "{{RELEASE_DATE}}",
+        "{{RELEASE_TAG}}",
+        "{{SIGNED_CATALOG_SHA256}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin リリースノート（`{{RELEASE_TAG}}` — `{{RELEASE_DATE}}`）\n\n> 対訳: [English (`release-notes-en.md`)](release-notes-en.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 主なハイライト\n\n- **PostgreSQL Windows x64 ビルド**: PostgreSQL `15` / `16` / `17` / `18` / `19` 向けの再現可能な Windows `x64` 拡張機能ビルドおよびスモークテストを提供。\n- **CLI `{{CLI_RELEASE_TAG}}`（CLI 1.0 契約）**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）に対して `pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin --version`、`pgextwin COMMAND --help` を実行できる非侵襲 Windows 単体 CLI。\n- **公開パッケージ範囲（正式リリース時に確定値を記入）**: 本リリースで公開される検証済み組み合わせ数は `{{PUBLISHED_COMBINATION_COUNT}}` です（正式リリース作成までは未確定）。\n\n## 2. 検証メタデータ（正式公開時のみ記入）\n\n- **カタログ Web サイト**: `{{SITE_BASE_URL}}`（未確定）\n- **CLI バイナリ URL**: `{{CLI_EXE_URL}}`（未確定）\n- **CLI バイナリ SHA-256**: `{{CLI_SHA256}}`（未確定）\n- **署名済みカタログフィード（`pgextwin.catalog.feed/v1`）SHA-256**: `{{SIGNED_CATALOG_SHA256}}`（未確定）\n\n## 3. クイック検証コマンド\n\n`pgextwin` を取得し、新規の `--output DIR`（ASCII 英数字、`-`、`_` のみ。Windows 予約デバイス名不可）へステージングしたうえで、オフライン整合性を確認します。\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64 --json\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_release --json\npgextwin verify C:\\pgextwin-staging\\pg17_x64_release --json\n```\n\n## 4. 関連ドキュメント\n\n- **リポジトリ README**: [README_ja.md](../../README_ja.md)\n- **コントリビューションガイド**: [CONTRIBUTING_ja.md](../../CONTRIBUTING_ja.md)\n- **変更履歴・バージョニング・非推奨化方針**: `CHANGELOG_ja.md`、`VERSIONING_ja.md`、`DEPRECATION_ja.md`\n- **オフライン検証ガイド**: `verify-ja.md`\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 5. ライセンスと第三者通知\n\n`pgextwin` 独自のツールおよび文書には PostgreSQL License（[LICENSE](../../LICENSE)）を適用します。収録拡張機能・同梱ライブラリ・上流パッチにはそれぞれのライセンスおよび第三者通知が適用されます（[THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)）。\n"
+    },
+    "catalog-clean-candidate:docs/website/website-copy-en.md": {
+      "doc_id": "website-copy-en",
+      "theme_index": 4,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "docs/website/website-copy-en.md",
+      "sha256": "3b6d1f6ca686533fd9ff5700757efbc5426cb93c6428e104bc31a1d9777dc210",
+      "placeholders": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{CLI_SHA256}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin Website Overview Copy (English)\n\n> Bilingual pair: [日本語 (`website-copy-ja.md`)](website-copy-ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Hero and Introduction\n\n- **Headline**: pgextwin — Windows PostgreSQL 15–19 Extension Catalog & Verification CLI\n- **Lead**: Discover, download, and verify PostgreSQL `15`, `16`, `17`, `18`, and `19` extensions and standalone tools on Windows using the signed `pgextwin.catalog.feed/v1` catalog and non-invasive CLI (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, `pgextwin COMMAND --help`).\n\n## 2. Key Value Points\n\n- **Transparent provenance**: Separates `central` builds, `external` packages, and `standalone` tools, with completion receipts, signed feed proofs, and third-party license notices.\n- **Non-invasive staging**: Downloads into a brand-new `--output DIR` without modifying PostgreSQL installations, Windows services, the Windows Registry, external config files, or custom `PGEXTWIN_*` environment variables.\n- **Separate non-included list**: 29 reviewed items not included in the catalog are documented separately with factual status and official upstream links.\n- **CLI release metadata (populate at release time)**: Release `{{CLI_RELEASE_TAG}}` (`{{CLI_EXE_URL}}`, SHA-256 `{{CLI_SHA256}}` — undetermined until release).\n\n## 3. Section Transition Rule\n\nWhen integrating this overview copy into `site/en/index.html`, preserve the verified `Non-included` (29 items) section directly below the overview block without altering reviewed non-included entries.\n\n## 4. Related Documentation\n\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n- **Repository README & Release Notes**: `README.md`, `release-notes-en.md`\n- **Contributing, Security & Support**: `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`\n"
+    },
+    "catalog-clean-candidate:docs/website/website-copy-ja.md": {
+      "doc_id": "website-copy-ja",
+      "theme_index": 4,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "docs/website/website-copy-ja.md",
+      "sha256": "21f36aec9962af7d84951bfa6e6304954513b6b57e65e125eadc73b5ee8a47a0",
+      "placeholders": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{CLI_SHA256}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin Web サイト紹介コピー（日本語）\n\n> 対訳: [English (`website-copy-en.md`)](website-copy-en.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. ヒーロー・導入文\n\n- **見出し**: pgextwin — Windows 向け PostgreSQL 15〜19 拡張機能カタログ & 検証 CLI\n- **リード文**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）と非侵襲 CLI（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`）により、Windows 上で PostgreSQL `15` / `16` / `17` / `18` / `19` 向け拡張機能およびスタンドアロンツールを検索・取得・オフライン検証できます。\n\n## 2. 主な特徴\n\n- **透明な来歴と検証**: `central` 中央ビルド・`external` 外部配布物・`standalone` ツールを明確に区別し、完了レシート・署名済みフィード証跡・第三者ライセンス通知を備えています。\n- **非侵襲ステージング**: PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更せず、指定した新規 `--output DIR` にのみ出力します。\n- **非収録リストの別掲**: 審査の結果、収録対象外とした29件については事実に基づく確認状況と公式リンクを別枠で公開しています。\n- **CLI リリース情報（正式公開時に確定値を記入）**: リリース `{{CLI_RELEASE_TAG}}`（`{{CLI_EXE_URL}}`、SHA-256 `{{CLI_SHA256}}` — 正式公開まで未確定）。\n\n## 3. セクション接続ルール\n\n本紹介コピーを `site/ja/index.html` へ組み込む際は、導入ブロックの直下にある検証済み「非収録」（29件）本文を改変せずにそのまま維持してください。\n\n## 4. 関連ドキュメント\n\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n- **リポジトリ README・リリースノート**: `README_ja.md`、`release-notes-ja.md`\n- **貢献・セキュリティ・サポート**: `CONTRIBUTING_ja.md`、`SECURITY_ja.md`、`SUPPORT_ja.md`\n"
+    },
+    "catalog-clean-candidate:site/en/docs/accessibility.md": {
+      "doc_id": "accessibility-en",
+      "theme_index": 15,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/accessibility.md",
+      "sha256": "fc4355f6df1a4ab1ef59997be7c85e7725ed585fbd522022776b0652d15671d6",
+      "placeholders": [
+        "{{ACCESSIBILITY_CONTACT_EMAIL}}",
+        "{{CATALOG_ISSUES_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Accessibility Statement — pgextwin Catalog Website & CLI\n\n> Bilingual pair: [日本語 (`site/ja/docs/accessibility.md`)](../../ja/docs/accessibility.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Our Commitment\n\npgextwin aims to keep its bilingual (English and Japanese) Catalog Website and command-line documentation readable, lightweight, and accessible to developers and operators using assistive technologies, keyboard-only navigation, screen readers, and terminal tools.\n\n## 2. Website Accessibility Design Practices\n\n- **Semantic HTML**: Clear heading hierarchy (`h1`–`h3`), structural landmarks, and explicit document language attributes (`lang=\"en\"` and `lang=\"ja\"`).\n- **Keyboard & Screen-Reader Friendly**: Static HTML without mandatory client-side JavaScript traps, descriptive link text, and clearly structured tables and code blocks.\n- **Visual Clarity**: High-contrast text and responsive layouts that remain legible when zoomed in modern desktop and mobile browsers.\n\n## 3. CLI Readability & Machine-Readable Output\n\nUnder the verified CLI 1.0 contract (`pgextwin.catalog.feed/v1`), `pgextwin list`, `pgextwin download`, and `pgextwin verify` provide plain-text terminal output as well as structured `--json` output, along with `pgextwin --version` and `pgextwin COMMAND --help`, so users relying on screen readers, braille displays, or custom terminal formatters can inspect results reliably without color-only indicators.\n\n## 4. Conformance Note\n\nThe static website is designed with widely recognized web accessibility guidelines (such as WCAG 2.1 Level AA principles) in mind. **No third-party formal conformance audit, certification, or completed VPAT/ACR is claimed.**\n\n## 5. Feedback & Related Documents\n\nIf you encounter an accessibility barrier on `{{SITE_BASE_URL}}` or in CLI output, please report it via `{{CATALOG_ISSUES_URL}}` (using `.github/ISSUE_TEMPLATE/bug_report_en.md`) or `{{ACCESSIBILITY_CONTACT_EMAIL}}` (undetermined until release publication) with the page path or CLI command and your browser, terminal, or assistive-technology details.\n\n- **Companion policy documents**: [privacy.md](privacy.md) | [terms.md](terms.md)\n- **Related documentation**: `docs-hub-en.md` | `SUPPORT.md` | `CODE_OF_CONDUCT.md` | `website-copy-en.md`\n"
+    },
+    "catalog-clean-candidate:site/en/docs/api-json-automation.md": {
+      "doc_id": "api-json-automation-en",
+      "theme_index": 32,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/api-json-automation.md",
+      "sha256": "b8068fa66435de7db342f8fd3949ad51a19098d62d1a05dbd2c29204dd3b5094",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{EXIT_CODE_SPEC_URL}}",
+        "{{JSON_SCHEMA_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# API Reference: JSON Output & Automation — pgextwin\n\n- Language: English | [日本語](../../ja/docs/api-json-automation.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nProgrammatic integration contract for invoking `pgextwin` CLI 1.0 (`pgextwin.catalog.feed/v1`, `{{CLI_RELEASE_VERSION}}`) from scripts, PowerShell automation, and CI/CD pipelines.\n\n> **Interface Scope:** `pgextwin` exposes its automation interface strictly via local CLI invocations with `--json`. It does not run a background daemon, uses no custom `PGEXTWIN_*` environment variables or external config files, and never modifies PostgreSQL installations, Windows Registry, or databases.\n\n## 1. JSON-Enabled Commands\n\nAll three operational commands accept `--json` for structured stdout output (inspect version and help anytime with `pgextwin --version` and `pgextwin COMMAND --help`):\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] --json\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] --json\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] --json\npgextwin verify DIR --json\n```\n\n## 2. Schema & Exit-Status Contract\n\n- **JSON payload schema**: Canonical machine-readable schema URI: `{{JSON_SCHEMA_URL}}`.\n- **Exit-status handling**: Treat exit code `0` as command success and any non-zero exit code as failure (specification: `{{EXIT_CODE_SPEC_URL}}`). Never proceed to manual server deployment if `pgextwin verify DIR --json` exits non-zero.\n- **Directory completeness guarantee**: Because the receipt and signed `pgextwin.catalog.feed/v1` proof are saved into `DIR` only when the entire `download` selection succeeds, automation can reliably treat `pgextwin verify DIR --json` as a single post-download gate covering the full directory with no architecture filter.\n\n## 3. Automation Best Practices\n\n- Always pass explicit `--origin`, `--pg`, and `--arch` values in scripts so results remain deterministic across environments.\n- Generate a brand-new ASCII `--output DIR` name per pipeline run (excluding Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`) rather than reusing an existing folder.\n\n## 4. Related Documents\n\n- Bilingual pair: [API リファレンス: JSON 出力・自動化連携 (JA)](../../ja/docs/api-json-automation.md)\n- Companion references: [Reference: Catalog & Signed Feed](reference-catalog-feed.md) | [CLI 1.0 Full Reference](cli-reference.md)\n- Related documentation: [CLI Examples](examples.md) | [Operational Recipes](recipes.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Versioning Policy](../../../docs/VERSIONING.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/architecture-overview.md": {
+      "doc_id": "architecture-overview-en",
+      "theme_index": 26,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/architecture-overview.md",
+      "sha256": "fa746260f52238d750c5fc06c23cd02f942142f54ebe78541d83964dd94e7d69",
+      "placeholders": [
+        "{{BUILD_REPO_URL}}",
+        "{{CATALOG_REPO_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Architecture Overview — pgextwin\n\n- Language: English | [日本語](../../ja/docs/architecture-overview.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\n`pgextwin` separates binary production, catalog distribution, and local client verification into three distinct layers so administrators can audit and verify every package before touching a PostgreSQL server.\n\n## 1. Three-Layer Separation\n\n1. **Build Layer** (repository: `{{BUILD_REPO_URL}}`):\n   - Produces Windows binaries per supported PostgreSQL major version (`15`–`19`) and target architecture (`x64` / `x86`).\n2. **Catalog & Signed Feed Layer** (repository: `{{CATALOG_REPO_URL}}`, site: `{{SITE_BASE_URL}}`):\n   - Publishes package metadata across origins (`central`, `external`, `standalone`) and categories (`extensions`, `spatial`, `tools`, `drivers`), backed by the signed feed contract `pgextwin.catalog.feed/v1`.\n3. **Local CLI Layer (`pgextwin`)** (`{{CLI_RELEASE_VERSION}}`):\n   - Runs locally on Windows with a minimal, auditable CLI 1.0 command surface:\n     - `pgextwin list` — queries catalog metadata (`--query`, `--origin`, `--pg`, `--arch`, `--category`, `--json`)\n     - `pgextwin download` — fetches a single package (`NAME`) or bulk selection (`--all`), rechecking original bytes\n     - `pgextwin verify DIR` — verifies the entire output directory with no architecture filter against the saved receipt and signed feed proof\n     - `pgextwin COMMAND --help` / `pgextwin --version`\n\n## 2. End-to-End Verification Flow\n\n1. Administrator queries available slots via `pgextwin list`.\n2. `pgextwin download` transfers and rechecks original file bytes into a brand-new `--output DIR` folder.\n3. Only if the entire selection succeeds does `pgextwin` write the receipt and signed `pgextwin.catalog.feed/v1` proof into `DIR`.\n4. `pgextwin verify DIR [--json]` can be re-run offline or in CI at any time to confirm directory integrity before deployment.\n\n## 3. Operational Boundary (What pgextwin Does Not Touch)\n\n`pgextwin` stops at a verified local directory. It never modifies `postgresql.conf`, `shared_preload_libraries`, PostgreSQL service state, installation directories, Windows Registry, external config files, or database schemas. Manual file placement ([Install Guide](install.md)) and SQL lifecycle operations (`ALTER EXTENSION` / `DROP EXTENSION`, see [Upgrade & Uninstall Guide](upgrade-uninstall.md)) remain explicitly controlled by the database administrator.\n\n## 4. Related Documents\n\n- Bilingual pair: [アーキテクチャ概要 (JA)](../../ja/docs/architecture-overview.md)\n- Companion conceptual guides: [Core Concepts](concepts.md) | [Glossary](glossary.md)\n- Related documentation: [README](../../../README.md) | [Getting Started](getting-started.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md) | Security Policy (`SECURITY.md`)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/cli-quick-reference.md": {
+      "doc_id": "cli-quick-reference-en",
+      "theme_index": 24,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/cli-quick-reference.md",
+      "sha256": "1462da574852e7b977f021fdf8b173eba4e287217198deddf203c681c0398c37",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# CLI Quick Reference & First-Run Checklist — pgextwin\n\n- Language: English | [日本語](../../ja/docs/cli-quick-reference.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nCompact reference for the verified `pgextwin` CLI 1.0 contract (`pgextwin.catalog.feed/v1`) and pre-deployment checks.\n\n## 1. Command Synopsis\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]\npgextwin verify DIR [--json]\npgextwin COMMAND --help\npgextwin --version\n```\n\n## 2. Option Reference\n\n| Option | Allowed Values | Notes |\n| --- | --- | --- |\n| `--origin` | `central`, `external`, `standalone`, `all` | Required explicitly for `download --all`. |\n| `--category` | `extensions`, `spatial`, `tools`, `drivers` | Optional filter for `list` and `download --all`. |\n| `--pg` | `15`–`19`, `all` | Numeric `--pg MAJOR` required for single PG-bound `download NAME`; `standalone` tools included only when no numeric major is selected. |\n| `--arch` | `x64`, `x86`, `all` | Required explicitly for `download --all`. |\n| `--output DIR` | Brand-new folder name | ASCII letters/digits, `-`, `_` only inside an existing parent directory; no Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`). |\n| `--json` | Flag | Machine-readable JSON output for automation. |\n\n## 3. First-Run Checklist\n\n- [ ] Confirmed `pgextwin --version` matches expected release (`{{CLI_RELEASE_VERSION}}`).\n- [ ] Confirmed target PostgreSQL major version (`15`–`19`) and architecture (`x64` / `x86`) before running `pgextwin download`.\n- [ ] Used a brand-new `--output DIR` folder name obeying ASCII naming rules.\n- [ ] Ran `pgextwin verify DIR` (checks entire directory with no architecture filter) and confirmed verification succeeded.\n- [ ] Reviewed [Install Guide](install.md) before manually copying files into PostgreSQL (`pgextwin` never installs, upgrades, or uninstalls software or alters databases, Registry, or external config files).\n\n## 4. Related Documents\n\n- Bilingual pair: [CLI クイックリファレンス (JA)](../../ja/docs/cli-quick-reference.md)\n- Companion onboarding guides: [Getting Started](getting-started.md) | [Quickstart Guide](quickstart.md)\n- Related documentation: [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md) | [Versioning Policy](../../../docs/VERSIONING.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/cli-reference.md": {
+      "doc_id": "cli-reference-en",
+      "theme_index": 33,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/cli-reference.md",
+      "sha256": "2048c86b2842572e095fb8964b5ca9a0ae11eb3639c8321bf05c244bf82dd2cd",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# CLI 1.0 Full Reference — pgextwin\n\n- Language: English | [日本語](../../ja/docs/cli-reference.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nComplete command-line specification for `pgextwin` CLI 1.0 (`pgextwin.catalog.feed/v1`, `{{CLI_RELEASE_VERSION}}`). For a compact newcomer checklist, see [Getting Started](getting-started.md) and [CLI Quick Reference](cli-quick-reference.md).\n\n> **Non-Invasive Guarantee:** No `pgextwin` command installs, upgrades, or uninstalls software, modifies PostgreSQL servers, Windows Registry, or databases, or reads external config files / custom `PGEXTWIN_*` environment variables.\n\n## 1. `pgextwin list`\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]\n```\n\n- Lists packages from `pgextwin.catalog.feed/v1` matching the specified filters.\n- `ORIGIN`: `central` | `external` | `standalone` | `all`\n- `CATEGORY`: `extensions` | `spatial` | `tools` | `drivers`\n- `--pg MAJOR|all`: Numeric major (`15`–`19`) or `all`. `standalone` tools are included only when no numeric major is selected.\n\n## 2. `pgextwin download` (Single Package)\n\n```powershell\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]\n```\n\n- Downloads a single named package and rechecks original bytes.\n- A single PostgreSQL-bound package requires a numeric `--pg MAJOR` (`15`–`19`).\n- `--output DIR` must be a brand-new ASCII folder name (letters, digits, `-`, `_`; no Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`) inside an existing parent directory.\n- Receipt and signed `pgextwin.catalog.feed/v1` proof are saved into `DIR` only when the full selection succeeds.\n\n## 3. `pgextwin download --all` (Bulk Download)\n\n```powershell\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]\n```\n\n- Downloads every package matching the filter.\n- Explicit `--origin` and `--arch` (`x64` | `x86` | `all`) are required.\n\n## 4. `pgextwin verify`\n\n```powershell\npgextwin verify DIR [--json]\n```\n\n- Verifies the entire output directory `DIR` with **no architecture filter** against its saved receipt, signed `pgextwin.catalog.feed/v1` proof, and original file bytes.\n\n## 5. Help & Version\n\n```powershell\npgextwin COMMAND --help\npgextwin --version\n```\n\n## 6. Related Documents\n\n- Bilingual pair: [CLI 1.0 完全リファレンス (JA)](../../ja/docs/cli-reference.md)\n- Companion references: [Reference: Catalog & Signed Feed](reference-catalog-feed.md) | [API Reference: JSON Output & Automation](api-json-automation.md)\n- Related documentation: [Getting Started](getting-started.md) | [CLI Quick Reference](cli-quick-reference.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Versioning Policy](../../../docs/VERSIONING.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/concepts.md": {
+      "doc_id": "concepts-en",
+      "theme_index": 25,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/concepts.md",
+      "sha256": "6b10ad4e8e9750c8990714cb4fd1825c0c58ab348c639d1646328972d06a45c6",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Core Concepts — pgextwin\n\n- Language: English | [日本語](../../ja/docs/concepts.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nThis page explains the core concepts behind `pgextwin` so you can browse `pgextwin.catalog.feed/v1`, download packages, and verify artifacts accurately.\n\n## 1. Packages and Slots\n\nPostgreSQL extensions on Windows are compiled against a specific PostgreSQL major version and CPU architecture. In `pgextwin`, a **slot** represents a concrete combination of:\n\n- **Package name** (for example, an extension or driver)\n- **PostgreSQL major version** (`--pg MAJOR`: supported majors `15` through `19` for PostgreSQL-bound packages)\n- **Architecture** (`--arch`: `x64` or `x86`)\n\nBy contrast, **standalone** tools are not bound to a single PostgreSQL major version and are included in `pgextwin list` / `pgextwin download` only when no numeric `--pg MAJOR` filter is specified.\n\n## 2. Origins and Categories\n\nEvery catalog entry is classified along two axes:\n\n- **Origin (`--origin`)**:\n  - `central`: Packages distributed through the central `pgextwin` distribution pipeline\n  - `external`: Packages referencing external upstream distribution entries tracked in the catalog\n  - `standalone`: Standalone utilities not tied to a numeric PostgreSQL major version\n  - `all`: Wildcard selector across origins\n- **Category (`--category`)**: `extensions`, `spatial`, `tools`, or `drivers`\n\n## 3. Catalog and Signed Feed (`pgextwin.catalog.feed/v1`)\n\nThe **catalog** is the structured index queried by `pgextwin list` and `pgextwin download`. Integrity is anchored by the signed feed contract `pgextwin.catalog.feed/v1`.\n\n## 4. Output Folder, Receipt, and Signed Feed Proof\n\nWhen you run `pgextwin download` with `--output DIR`:\n- `DIR` must be a **brand-new folder name** inside an existing parent directory using only ASCII letters/digits, hyphens (`-`), and underscores (`_`) (no Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`).\n- Every download transfers and rechecks original file bytes.\n- The **receipt** and **signed feed proof** are written into `DIR` **only when the entire requested selection succeeds**.\n- Running `pgextwin verify DIR` later validates the entire directory with **no architecture filter**.\n\n## 5. Non-Invasive Design Boundary & Related Documents\n\n`pgextwin` intentionally separates artifact acquisition from server administration. Under the verified CLI 1.0 contract (`list`, `download`, `verify`, `--version`, `COMMAND --help`), no `pgextwin` command installs, upgrades, or uninstalls software or modifies PostgreSQL files, Windows Registry, or databases.\n\n- Bilingual pair: [基本概念 (JA)](../../ja/docs/concepts.md)\n- Companion conceptual guides: [Architecture Overview](architecture-overview.md) | [Glossary](glossary.md)\n- Related documentation: [Getting Started](getting-started.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [Versioning Policy](../../../docs/VERSIONING.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/download.md": {
+      "doc_id": "download-en",
+      "theme_index": 19,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/download.md",
+      "sha256": "b8444745bfbe6639013b8902f995e6531db5fd101997357bea8e9c41cea27363",
+      "placeholders": [
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Download Guide — pgextwin\n\n- Language: English | [日本語](../../ja/docs/download.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\n> **Non-Invasive Guarantee:** `pgextwin` only downloads and verifies files from `pgextwin.catalog.feed/v1`. No command installs, upgrades, or uninstalls software, nor does it modify PostgreSQL installations, databases, Windows Registry entries, or external configuration files.\n\n## 1. Prerequisites & CLI Version Check\n\n- `pgextwin` CLI binary (release version: `{{CLI_RELEASE_VERSION}}`, download URL: `{{CLI_RELEASE_DOWNLOAD_URL}}`)\n- Verify your CLI version and inspect command help at any time:\n\n```powershell\npgextwin --version\npgextwin download --help\n```\n\n## 2. Discover Available Packages (`pgextwin list`)\n\nBefore downloading, inspect available packages, supported PostgreSQL major versions (`15`–`19`), architectures (`x64` / `x86`), origins, and categories:\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]\n```\n\n- `--origin ORIGIN`: `central`, `external`, `standalone`, or `all`\n- `--category CATEGORY`: `extensions`, `spatial`, `tools`, or `drivers`\n- `--pg MAJOR|all`: Supported PostgreSQL major versions (`15`–`19`) or `all`\n- `--arch x64|x86|all`: Target architecture\n- `--json`: Machine-readable JSON output for scripts and CI pipelines\n\n`standalone` tools are included only when no numeric `--pg MAJOR` filter is specified.\n\n## 3. Download a Single Package\n\nUse `pgextwin download NAME` to fetch a single package into a staging folder:\n\n```powershell\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]\n```\n\n- A single PostgreSQL-bound package requires an explicit numeric `--pg MAJOR` (for example, `--pg 17`).\n- Add `--json` when capturing structured download results in automation.\n\n## 4. Bulk Download (`--all`)\n\nTo download all packages matching a filter in one run:\n\n```powershell\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]\n```\n\n- Bulk `--all` downloads require explicit `--origin` and `--arch` values (`x64`, `x86`, or `all`).\n\n## 5. Output Folder (`--output DIR`) Rules & Integrity\n\nWhen specifying `--output DIR`:\n- `DIR` must be a **brand-new folder name** inside an existing parent directory.\n- Allowed characters are ASCII letters and digits, hyphens (`-`), and underscores (`_`).\n- Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`) are prohibited.\n\nEvery download transfers and rechecks original file bytes. The download receipt and signed `pgextwin.catalog.feed/v1` proof are written into `DIR` **only when the entire requested selection succeeds**.\n\n## 6. Next Steps & Related Documents\n\n- Bilingual pair: [ダウンロードガイド (JA)](../../ja/docs/download.md)\n- Companion workflow guides: [Verify Guide](verify.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md)\n- Related documentation: [Install Guide](install.md) | [FAQ](faq.md) | [Troubleshooting](troubleshooting.md) | [Terms of Use](terms.md) | [Versioning Policy](../../../docs/VERSIONING.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/examples.md": {
+      "doc_id": "examples-en",
+      "theme_index": 29,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/examples.md",
+      "sha256": "909f9bed56051d02142bf30caf53c9d1d7dbc6458ad3790c0484baba1fb7d27a",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# CLI Examples — pgextwin\n\n- Language: English | [日本語](../../ja/docs/examples.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nPractical command examples aligned with the verified `pgextwin` CLI 1.0 contract (`pgextwin.catalog.feed/v1`, `{{CLI_RELEASE_VERSION}}`). Replace `NAME` with an actual package name returned by `pgextwin list` (inspect options anytime with `pgextwin --version` and `pgextwin COMMAND --help`).\n\n## 1. Filter Packages by Category, Major Version, and Architecture\n\n```powershell\npgextwin list --category spatial --pg 17 --arch x64\n```\n\n## 2. Export Catalog Metadata as JSON\n\n```powershell\npgextwin list --origin central --pg 17 --arch x64 --json\n```\n\n## 3. Download a Single PostgreSQL-Bound Package\n\nA single PostgreSQL-bound package requires a numeric `--pg MAJOR` (`15`–`19`) and a brand-new ASCII `--output DIR` folder name inside an existing parent directory:\n\n```powershell\npgextwin download NAME --pg 17 --arch x64 --output ext_pg17_x64\n```\n\n## 4. Bulk Download Central Extensions for PG 17 x64\n\nBulk `--all` downloads require explicit `--origin` and `--arch` options:\n\n```powershell\npgextwin download --all --origin central --pg 17 --arch x64 --category extensions --output bulk_pg17_x64\n```\n\n## 5. List and Download Standalone Tools\n\n`standalone` tools are included only when no numeric `--pg MAJOR` filter is specified:\n\n```powershell\npgextwin list --origin standalone --arch x64\npgextwin download --all --origin standalone --pg all --arch x64 --output tools_x64\n```\n\n## 6. Verify a Downloaded Folder (Human-Readable & JSON)\n\n`pgextwin verify DIR` checks the entire directory with no architecture filter:\n\n```powershell\npgextwin verify bulk_pg17_x64\npgextwin verify bulk_pg17_x64 --json\n```\n\n## 7. Related Documents\n\n- Bilingual pair: [CLI コマンド例 (JA)](../../ja/docs/examples.md)\n- Companion practical guides: [Use Cases](use-cases.md) | [Operational Recipes](recipes.md)\n- Related documentation: [Download Guide](download.md) | [Verify Guide](verify.md) | [CLI Quick Reference](cli-quick-reference.md) | [Quickstart Guide](quickstart.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/faq.md": {
+      "doc_id": "faq-en",
+      "theme_index": 8,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/faq.md",
+      "sha256": "2f9fdc2341ab0658c24cf9210d396157800919ed9dae19ec6a053d813f3ec918",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Frequently Asked Questions (FAQ) — pgextwin\n\n> Bilingual pair: [日本語 (`site/ja/docs/faq.md`)](../../ja/docs/faq.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. General Questions\n\n### What is pgextwin?\n`pgextwin` is an unofficial Windows PostgreSQL extension catalog, build pipeline (`pgextwin/build`), and non-invasive standalone CLI (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, `pgextwin COMMAND --help`) backed by the signed `pgextwin.catalog.feed/v1` feed.\n\n### Which PostgreSQL versions are supported?\nPostgreSQL **15, 16, 17, 18, and 19** on Windows (`x64` for central builds; CLI catalog filtering also supports `--arch x86|all` and `standalone` tools). Because PostgreSQL extension binaries are major-version-specific, always match `--pg MAJOR` to your server.\n\n### Does `pgextwin` modify my PostgreSQL installation or database?\nNo. By design, no `pgextwin` command writes into `Program Files`, edits the Windows Registry, reads external config files or custom `PGEXTWIN_*` environment variables, or alters any database. It stages and verifies files into a brand-new `--output DIR` so you keep full deployment control.\n\n## 2. Packages and Origins\n\n### What is the difference between `central`, `external`, and `standalone` origins?\n- **`central`**: Windows `x64` extension packages built and smoke-tested in `pgextwin/build`.\n- **`external`**: Original archives supplied by external upstream providers, indexed and integrity-checked via `pgextwin.catalog.feed/v1`.\n- **`standalone`**: Standalone tools not bound to a single PostgreSQL major version (included only when no numeric `--pg MAJOR` is specified).\n\n### Why are 29 well-known extensions listed under \"Non-included\"?\n29 reviewed items are documented separately under **Non-included** (see `website-copy-en.md`) with factual status and official upstream links when redistribution licenses, bundled dependency notices, or Windows binary terms cannot be established cleanly.\n\n## 3. Licensing and Verification\n\n### How are licenses handled?\nOriginal `pgextwin` tooling and documentation use the PostgreSQL License (`LICENSE`). Packaged extensions, bundled libraries, and upstream-derived patches retain their own licenses and third-party notices inside the archive (`THIRD-PARTY-NOTICES.md`).\n\n### How do I confirm a staged directory has not been tampered with?\nRun `pgextwin verify DIR --json`. It checks the entire directory offline with no architecture filter against the completion receipt and signed `pgextwin.catalog.feed/v1` proof.\n\n## 4. Related Documentation\n\n- **Installation & Troubleshooting**: [install.md](install.md), [troubleshooting.md](troubleshooting.md)\n- **Overview, Security & Support**: `README.md`, `website-copy-en.md`, `SECURITY.md`, `SUPPORT.md`\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/getting-started.md": {
+      "doc_id": "getting-started-en",
+      "theme_index": 22,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/getting-started.md",
+      "sha256": "1cb75194e3ba0a61861f6d672d5cc74f155fd6ef334a954133b320e054122a5e",
+      "placeholders": [
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Getting Started with pgextwin\n\n- Language: English | [日本語](../../ja/docs/getting-started.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\n`pgextwin` helps Windows PostgreSQL administrators discover, download, and verify extension binaries and related tools from a signed catalog feed (`pgextwin.catalog.feed/v1`).\n\n> **Scope & Safety Boundary:** Under the verified CLI 1.0 contract (`list`, `download`, `verify`, `--version`, `COMMAND --help`), `pgextwin` is strictly a download and verification tool. No `pgextwin` command installs, upgrades, or uninstalls software, and no command modifies your PostgreSQL installation, configuration files, Windows Registry, or databases.\n\n## 1. What You Need Before Starting\n\n- **Operating System**: Windows (matching your PostgreSQL architecture: `x64` or `x86`)\n- **PostgreSQL Major Version**: Supported majors `15` through `19` (for PostgreSQL-bound packages)\n- **`pgextwin` CLI binary**: Release `{{CLI_RELEASE_VERSION}}` (download URL: `{{CLI_RELEASE_DOWNLOAD_URL}}`)\n\n## 2. How pgextwin Organizes Packages\n\nWhen browsing `pgextwin.catalog.feed/v1` with `pgextwin list`, packages are grouped by:\n\n- **Origin (`--origin`)**: `central`, `external`, `standalone`, or `all`\n- **Category (`--category`)**: `extensions`, `spatial`, `tools`, or `drivers`\n- **PostgreSQL Major (`--pg`)**: Numeric major (`15`–`19`) or `all` (`standalone` tools appear only when no numeric `--pg MAJOR` filter is selected)\n- **Architecture (`--arch`)**: `x64`, `x86`, or `all`\n\n## 3. Recommended Workflow\n\n1. **Follow the [Quickstart Guide](quickstart.md)** to run your first `list` → `download` → `verify` sequence.\n2. **Keep the [CLI Quick Reference](cli-quick-reference.md)** handy for command syntax, `--output DIR` rules, and the first-run checklist.\n3. **Use the [Download Guide](download.md) and [Verify Guide](verify.md)** for single-package and bulk (`--all`) options, receipt verification, and failure recovery.\n4. **Deploy manually** using the [Install Guide](install.md), and consult the [Upgrade & Uninstall Guide](upgrade-uninstall.md) when updating or removing extensions later.\n\n## 4. Related Documents\n\n- Bilingual pair: [はじめに (JA)](../../ja/docs/getting-started.md)\n- Companion onboarding guides: [Quickstart Guide](quickstart.md) | [CLI Quick Reference](cli-quick-reference.md)\n- Related documentation: [README](../../../README.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md) | [FAQ](faq.md) | [Troubleshooting](troubleshooting.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/glossary.md": {
+      "doc_id": "glossary-en",
+      "theme_index": 27,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/glossary.md",
+      "sha256": "528b94a0cd59539b7812151be1db51ab4fe08e6d4b9f560d3d25ba6d45009ab2",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Glossary — pgextwin\n\n- Language: English | [日本語](../../ja/docs/glossary.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nDefinitions of core terms used across the `pgextwin` documentation, `pgextwin.catalog.feed/v1`, and CLI 1.0 (`{{CLI_RELEASE_VERSION}}`).\n\n## 1. Core Terms\n\n- **Catalog**: The structured package index (`pgextwin.catalog.feed/v1`) queried by `pgextwin list` and `pgextwin download`.\n- **Category (`--category`)**: Functional grouping of packages in the catalog: `extensions`, `spatial`, `tools`, or `drivers`.\n- **CLI (`pgextwin`)**: The local Windows command-line client providing `list`, `download`, `verify`, `COMMAND --help`, and `--version`.\n- **Non-Invasive Boundary**: The design guarantee that no `pgextwin` command installs, upgrades, or uninstalls software or modifies PostgreSQL files, Windows Registry, external config files, or databases.\n- **Origin (`--origin`)**: Package distribution channel classification: `central`, `external`, `standalone`, or `all`.\n- **Output Folder (`--output DIR`)**: A brand-new destination folder created inside an existing parent directory using only ASCII letters/digits, hyphens (`-`), and underscores (`_`), excluding Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`).\n- **PostgreSQL Major Version (`--pg MAJOR`)**: Supported PostgreSQL major release line (`15`–`19`) required when downloading a single PostgreSQL-bound package.\n- **Receipt**: The completion record written into `DIR` alongside the signed feed proof only when the entire `pgextwin download` selection succeeds.\n- **Signed Feed Proof**: The cryptographic feed proof (`pgextwin.catalog.feed/v1`) saved into `DIR` on a completed download and rechecked by `pgextwin verify DIR`.\n- **Slot**: A specific build/distribution unit defined by package name, PostgreSQL major version (`15`–`19`), and target architecture (`x64` or `x86`).\n- **Standalone Tool**: A utility package not tied to a numeric PostgreSQL major version; included only when no numeric `--pg MAJOR` filter is specified.\n- **Verification (`pgextwin verify DIR`)**: Read-only validation of an entire downloaded output folder (with no architecture filter) against its receipt, signed feed proof, and original file bytes.\n\n## 2. Related Documents\n\n- Bilingual pair: [用語集 (JA)](../../ja/docs/glossary.md)\n- Companion conceptual guides: [Core Concepts](concepts.md) | [Architecture Overview](architecture-overview.md)\n- Related documentation: [Getting Started](getting-started.md) | [CLI Quick Reference](cli-quick-reference.md) | [FAQ](faq.md) | [Versioning Policy](../../../docs/VERSIONING.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/index.md": {
+      "doc_id": "docs-hub-en",
+      "theme_index": 34,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/index.md",
+      "sha256": "a47eb0aa77d25d06fbeba3f65c3bd13ecc016c09709cd548b9d1917514a4d468",
+      "placeholders": [
+        "{{CLI_RELEASE_TAG}}",
+        "{{REVIEW_DATE}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin Documentation Hub\n\n- Language: English | [日本語](../../ja/docs/index.md)\n- Documentation Site: `{{SITE_BASE_URL}}` | CLI Release: `{{CLI_RELEASE_TAG}}` | Last Reviewed: `{{REVIEW_DATE}}`\n\n## 1. Welcome to pgextwin Documentation\n\n`pgextwin` is a non-invasive Windows CLI for listing, downloading, and verifying PostgreSQL extension packages and standalone tools from the signed `pgextwin.catalog.feed/v1` catalog. It stages files into a brand-new `--output DIR` without modifying PostgreSQL installations, Windows services, the Windows Registry, external configuration files, or custom `PGEXTWIN_*` environment variables.\n\nThis Documentation Hub is the canonical entry point and master table of contents for all **34 required public documentation themes** (English and Japanese, 68 documents total).\n\n## 2. Quick Command Orientation (CLI 1.0)\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_run01\npgextwin verify C:\\pgextwin-staging\\pg17_x64_run01\npgextwin download --help\n```\n\nSupported origins: `central`, `external`, `standalone`, `all`. Supported categories: `extensions`, `spatial`, `tools`, `drivers`. Supported PostgreSQL majors: `15`–`19` (or `all`; `standalone` tools appear only when no numeric `--pg MAJOR` is selected). Supported architectures: `x64`, `x86` (`--all` requires explicit `--origin` and `--arch`). For complete command syntax, see [CLI 1.0 Full Reference](cli-reference.md); for compact day-to-day commands, see [CLI Quick Reference](cli-quick-reference.md).\n\n## 3. Start Here & Core Setup (Themes 1–10)\n\n| # | Theme | Location / Document |\n| --- | --- | --- |\n| 1 | Documentation Hub (This Page) | [Documentation Hub](index.md) |\n| 2 | Website Overview | [Website Home](../index.html) (`website-copy.md`) |\n| 3 | Getting Started | [Getting Started](getting-started.md) |\n| 4 | Quickstart | [Quickstart Guide](quickstart.md) |\n| 5 | Install Guide | [Install Guide](install.md) |\n| 6 | Download Guide | [Download Guide](download.md) |\n| 7 | Offline Verification Guide | [Verify Guide](verify.md) |\n| 8 | Upgrade & Uninstall Guide | [Upgrade & Uninstall Guide](upgrade-uninstall.md) |\n| 9 | Frequently Asked Questions (FAQ) | [FAQ](faq.md) |\n| 10 | Troubleshooting | [Troubleshooting](troubleshooting.md) |\n\n## 4. Concepts, Reference & Practical Guides (Themes 11–20)\n\n| # | Theme | Location / Document |\n| --- | --- | --- |\n| 11 | CLI Quick Reference | [CLI Quick Reference](cli-quick-reference.md) |\n| 12 | CLI 1.0 Full Reference | [CLI 1.0 Full Reference](cli-reference.md) |\n| 13 | Catalog Feed Reference (`pgextwin.catalog.feed/v1`) | [Reference: Catalog & Signed Feed](reference-catalog-feed.md) |\n| 14 | JSON Output & Automation Reference | [API Reference: JSON Output & Automation](api-json-automation.md) |\n| 15 | Core Concepts | [Core Concepts](concepts.md) |\n| 16 | Architecture Overview | [Architecture Overview](architecture-overview.md) |\n| 17 | Glossary | [Glossary](glossary.md) |\n| 18 | Use Cases | [Use Cases](use-cases.md) |\n| 19 | CLI Examples | [CLI Examples](examples.md) |\n| 20 | Operational Recipes | [Operational Recipes](recipes.md) |\n\n## 5. Releases, Lifecycle & Repository Standards (Themes 21–31)\n\n| # | Theme | Location / Document |\n| --- | --- | --- |\n| 21 | Repository README | [README](../../../README.md) |\n| 22 | Release Notes | Release Notes (`docs/RELEASE_NOTES.md` in build repository) |\n| 23 | Changelog | [CHANGELOG](../../../CHANGELOG.md) |\n| 24 | Versioning Policy | [Versioning Policy](../../../docs/VERSIONING.md) |\n| 25 | Deprecation Policy | [Deprecation Policy](../../../docs/DEPRECATION.md) |\n| 26 | Contributing Guide | Contributing Guide (`CONTRIBUTING.md` in build repository) |\n| 27 | Security Policy | Security Policy (`SECURITY.md` in build repository) |\n| 28 | Support Policy | Support Policy (`SUPPORT.md` in build repository) |\n| 29 | Code of Conduct | [Code of Conduct](../../../CODE_OF_CONDUCT.md) |\n| 30 | Issue Templates (Bug Report / Feature Request) | `.github/ISSUE_TEMPLATE/bug_report.md`, `.github/ISSUE_TEMPLATE/feature_request.md` |\n| 31 | Pull Request Template | `.github/pull_request_template.md` |\n\n## 6. Legal, Privacy, Accessibility & Offline Help (Themes 32–34)\n\n| # | Theme | Location / Document |\n| --- | --- | --- |\n| 32 | Privacy Notice | [Privacy Policy](privacy.md) |\n| 33 | Terms of Use | [Terms of Use](terms.md) |\n| 34 | Accessibility Statement | [Accessibility Statement](accessibility.md) |\n\n- **Bilingual Edition**: Switch to [日本語ドキュメントハブ (JA)](../../ja/docs/index.md) for the Japanese Documentation Hub covering the same 34 required themes.\n- **Additional Operational Guides**: Specialized operational guides (covering migration, CI/CD, air-gapped transfers, Windows permissions, and audit workflows) are published under `{{SITE_BASE_URL}}` separately from the 34 core themes.\n- **Offline Help**: Run `pgextwin COMMAND --help` at any time on Windows to confirm supported flags locally.\n"
+    },
+    "catalog-clean-candidate:site/en/docs/install.md": {
+      "doc_id": "install-en",
+      "theme_index": 7,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/install.md",
+      "sha256": "64ba3aabf4e41b1a673bc0e4712de2d33f7851dcc239738fb6fc41d6a7b336a4",
+      "placeholders": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{CLI_SHA256}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Installation Guide — pgextwin (Windows)\n\n> Bilingual pair: [日本語 (`site/ja/docs/install.md`)](../../ja/docs/install.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Prerequisites\n\n- **OS**: Windows (`x64` for central PostgreSQL extension builds; CLI also supports `--arch x86|all` filtering)\n- **PostgreSQL**: Installed PostgreSQL `15`, `16`, `17`, `18`, or `19`\n- **CLI**: `pgextwin.exe` (`{{CLI_RELEASE_TAG}}`) obtained from `{{CLI_EXE_URL}}` and verified against SHA-256 `{{CLI_SHA256}}` (all undetermined until release). Confirm locally with `pgextwin --version`.\n\n## 2. Step 1: Discover Matching Packages\n\nList extensions for your PostgreSQL major version (for example, PostgreSQL `17`):\n\n```powershell\npgextwin list --pg 17 --arch x64\n```\n\nYou can filter by `--query TEXT`, `--origin central|external|standalone|all`, `--category extensions|spatial|tools|drivers`, or output JSON with `--json`. Run `pgextwin list --help` to confirm all supported flags.\n\n## 3. Step 2: Download Verified Archives\n\nDownload a single PostgreSQL-bound extension into a **brand-new folder name** inside an existing parent directory (ASCII letters, digits, `-`, `_` only; avoid Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`):\n\n```powershell\npgextwin download postgis --pg 17 --arch x64 --output .\\pgextwin_pg17\n```\n\nOr download a bulk selection (bulk `--all` requires explicit `--origin` and `--arch`; `standalone` tools are included only when no numeric `--pg MAJOR` is selected):\n\n```powershell\npgextwin download --all --origin central --pg 17 --arch x64 --output .\\pgextwin_central_pg17\n```\n\n`pgextwin` is strictly non-invasive: it never modifies your PostgreSQL installation, Windows services, the Windows Registry, external configuration files, or custom `PGEXTWIN_*` environment variables. It writes the completion receipt and signed `pgextwin.catalog.feed/v1` proof into `--output DIR` only when the entire selection succeeds.\n\n## 4. Step 3: Verify the Staged Directory Offline\n\nVerify all downloaded files, receipts, and signed feed proofs before copying anything into PostgreSQL:\n\n```powershell\npgextwin verify .\\pgextwin_pg17 --json\n```\n\n`pgextwin verify DIR` validates the entire directory with no architecture filter and requires no network connection.\n\n## 5. Step 4: Deploy to PostgreSQL and Enable\n\n1. Review the package's README, license files, and third-party notices inside the verified archive.\n2. Copy the extension files (`lib\\`, `share\\extension\\`, etc.) into your matching PostgreSQL installation directory (restart PostgreSQL if the extension requires `shared_preload_libraries`).\n3. Connect with `psql` and run `CREATE EXTENSION <extension_name>;`.\n\n## 6. Related Documentation\n\n- **FAQ & Troubleshooting**: [faq.md](faq.md), [troubleshooting.md](troubleshooting.md)\n- **Detailed CLI Guides**: `download-en.md`, `verify-en.md`, `upgrade-uninstall-en.md`, `quickstart-en.md`, `cli-reference-en.md`\n- **Repository & Support**: `README.md`, `website-copy-en.md`, `SUPPORT.md`, `docs-hub-en.md`\n"
+    },
+    "catalog-clean-candidate:site/en/docs/privacy.md": {
+      "doc_id": "privacy-en",
+      "theme_index": 13,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/privacy.md",
+      "sha256": "da23ffcf0cc8412a4eb1dba8f44a71a4bdc825adeeb37f48a260e28c6966fcd2",
+      "placeholders": [
+        "{{EFFECTIVE_DATE}}",
+        "{{GA_ID}}",
+        "{{PRIVACY_CONTACT_EMAIL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Privacy Policy — pgextwin Catalog Website & CLI\n\n> Bilingual pair: [日本語 (`site/ja/docs/privacy.md`)](../../ja/docs/privacy.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`) | Effective Date: `{{EFFECTIVE_DATE}}` (undetermined)\n\n## 1. Static Website & Minimal Data Collection\n\nThe pgextwin Catalog Website is designed as a static documentation and catalog site hosted on GitHub Pages. It does not offer user accounts, sign-in sessions, or interactive comment forms, and it does not request or store personal profile data.\n\n## 2. Hosting Provider Access Logs\n\nBecause the static website is served through GitHub Pages, standard web server access logs (such as IP address, browser user agent, referrer, and requested path) are processed by GitHub under GitHub's own Privacy Statement. pgextwin maintainers do not operate a separate application server or store raw visitor IP logs.\n\n## 3. Optional Web Analytics\n\nIf aggregate web analytics (`{{GA_ID}}`) is explicitly enabled upon or after public release, only aggregate `page_view` metrics may be collected to understand documentation usage. pgextwin static pages do not intentionally transmit personally identifiable information. Until enabled, analytics remains disabled and `{{GA_ID}}` is undetermined.\n\n## 4. `pgextwin` CLI Privacy & Non-Invasive Scope\n\nUnder the verified CLI 1.0 contract (`pgextwin.catalog.feed/v1`), the `pgextwin` CLI supports only `pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, and `pgextwin COMMAND --help`:\n\n- **No telemetry**: The CLI does not send usage telemetry, crash reports, host inventories, or PostgreSQL database contents.\n- **Public HTTPS retrieval only**: `list` and `download` retrieve public catalog feed metadata (`pgextwin.catalog.feed/v1`) and extension archives over HTTPS, and `verify` checks SHA-256 digests and signatures locally against the downloaded staging directory.\n- **No local system mutation**: The CLI does not modify PostgreSQL server installations, database catalogs, Windows Registry entries, or external configuration files, and defines no custom `PGEXTWIN_*` environment variables.\n\n## 5. External Links & Third-Party Policies\n\nLinks from the catalog or documentation to upstream extension repositories, third-party download mirrors, or external project sites are governed by each third party's own privacy policy. pgextwin does not control external websites or their data collection practices.\n\n## 6. Privacy Inquiries & Related Documents\n\nFor privacy inquiries, contact `{{PRIVACY_CONTACT_EMAIL}}` (undetermined until release publication). Do not submit security vulnerabilities or sensitive personal data in public issues; follow the private reporting guidance in `SECURITY.md`.\n\n- **Companion policy documents**: [terms.md](terms.md) | [accessibility.md](accessibility.md)\n- **Related documentation**: [faq.md](faq.md) | `docs-hub-en.md` | `README.md` | `website-copy-en.md` | `SECURITY.md` | `SUPPORT.md` | `CODE_OF_CONDUCT.md`\n"
+    },
+    "catalog-clean-candidate:site/en/docs/quickstart.md": {
+      "doc_id": "quickstart-en",
+      "theme_index": 23,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/quickstart.md",
+      "sha256": "d24292890fda65b50fc93f824927fe2571907ab14b01049bccfacc1a550b4a54",
+      "placeholders": [
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Quickstart Guide — pgextwin\n\n- Language: English | [日本語](../../ja/docs/quickstart.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nGo from zero to a verified local package folder in four steps using the `pgextwin` CLI and `pgextwin.catalog.feed/v1`.\n\n> **Reminder:** `pgextwin` only downloads and verifies files into your chosen folder. It never modifies PostgreSQL, Windows Registry, or your databases.\n\n## 1. Confirm the CLI Binary\n\nPlace the `pgextwin` executable (`{{CLI_RELEASE_VERSION}}`, download URL: `{{CLI_RELEASE_DOWNLOAD_URL}}`) in a folder on your `PATH` (or run it directly) and confirm it responds:\n\n```powershell\npgextwin --version\npgextwin list --help\n```\n\n## 2. Find a Package for Your PostgreSQL Major Version\n\nList available packages matching your PostgreSQL major version (for example, `17`) and architecture (`x64`):\n\n```powershell\npgextwin list --pg 17 --arch x64\n```\n\nNarrow results as needed with `--query TEXT`, `--origin central|external|standalone|all`, or `--category extensions|spatial|tools|drivers`.\n\n## 3. Download Into a New Output Folder\n\nDownload a single PostgreSQL-bound package by specifying its name, numeric `--pg MAJOR`, and a **brand-new** `--output DIR` folder name inside an existing parent directory:\n\n```powershell\npgextwin download NAME --pg 17 --arch x64 --output my_ext_pg17\n```\n\n- `my_ext_pg17` must not already exist and may use only ASCII letters/digits, hyphens (`-`), and underscores (`_`) (no Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`).\n- During download, `pgextwin` transfers and rechecks original bytes and writes the receipt and signed `pgextwin.catalog.feed/v1` proof into `my_ext_pg17` only when the full selection succeeds.\n\n## 4. Verify the Downloaded Folder\n\nVerify the entire output folder (no architecture filter) before deploying any files:\n\n```powershell\npgextwin verify my_ext_pg17\n```\n\nAdd `--json` to `list`, `download`, or `verify` for machine-readable output in scripts or CI pipelines.\n\n## 5. Next Steps & Related Documents\n\n- Bilingual pair: [クイックスタートガイド (JA)](../../ja/docs/quickstart.md)\n- Companion onboarding guides: [Getting Started](getting-started.md) | [CLI Quick Reference](cli-quick-reference.md)\n- Related documentation: [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [FAQ](faq.md) | [Troubleshooting](troubleshooting.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/recipes.md": {
+      "doc_id": "recipes-en",
+      "theme_index": 30,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/recipes.md",
+      "sha256": "6b8f5ef20fd4170801074503e915fe7101a04ca5883dbbfc92bb5a9c5ac57188",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Operational Recipes — pgextwin\n\n- Language: English | [日本語](../../ja/docs/recipes.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nRepeatable end-to-end recipes combining the verified `pgextwin` CLI 1.0 contract (`pgextwin.catalog.feed/v1`, `{{CLI_RELEASE_VERSION}}`) with safe Windows PostgreSQL administration practices.\n\n## 1. Recipe 1: Air-Gapped Transfer Bundle\n\n1. On a connected workstation, download and verify into a brand-new ASCII folder:\n   ```powershell\n   pgextwin download --all --origin central --pg 17 --arch x64 --output bundle_pg17_x64\n   pgextwin verify bundle_pg17_x64 --json\n   ```\n2. Copy the entire `bundle_pg17_x64` directory (including its receipt and signed `pgextwin.catalog.feed/v1` proof) to the offline Windows host.\n3. On the offline host, re-run `pgextwin verify bundle_pg17_x64` to confirm no transfer corruption occurred.\n4. Deploy verified files manually following the [Install Guide](install.md).\n\n## 2. Recipe 2: Pre-Staging Binaries Before a PostgreSQL Major Upgrade (PG 15–19)\n\n1. Identify all extensions currently installed in your source cluster (`SELECT extname, extversion FROM pg_extension;`).\n2. Stage target-major binaries in a dedicated new folder (for example, upgrading to PG 18):\n   ```powershell\n   pgextwin download NAME --pg 18 --arch x64 --output stage_pg18_x64\n   pgextwin verify stage_pg18_x64\n   ```\n3. Complete file placement and SQL upgrade steps per the [Upgrade & Uninstall Guide](upgrade-uninstall.md).\n\n## 3. Recipe 3: PowerShell Verification Gate in CI\n\n```powershell\n$verifyJson = pgextwin verify bundle_pg17_x64 --json\nif ($LASTEXITCODE -ne 0) {\n    Write-Error \"pgextwin verify failed; aborting deployment.\"\n    exit 1\n}\n$verifyJson | Out-File -Encoding utf8 verify-result.json\n```\n\n## 4. Recipe 4: Recovering Safely From an Interrupted Download\n\nBecause `pgextwin` writes the receipt and signed feed proof into `DIR` only when the full selection succeeds, never deploy from a directory where `pgextwin verify DIR` fails or was interrupted. Choose a brand-new `--output NEW_DIR` folder name (ASCII letters/digits, `-`, `_`; no Windows reserved device names `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`), re-run `pgextwin download`, and confirm `pgextwin verify NEW_DIR` succeeds.\n\n## 5. Related Documents\n\n- Bilingual pair: [運用レシピ (JA)](../../ja/docs/recipes.md)\n- Companion practical guides: [Use Cases](use-cases.md) | [CLI Examples](examples.md)\n- Related documentation: [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md) | [Troubleshooting](troubleshooting.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/reference-catalog-feed.md": {
+      "doc_id": "reference-catalog-feed-en",
+      "theme_index": 31,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/reference-catalog-feed.md",
+      "sha256": "03969095c1547645ec27c172a1eeba7a85fe3656845ed67cd1a4b2f3a594c73c",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SIGNED_FEED_ENDPOINT_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Reference: Catalog & Signed Feed — pgextwin\n\n- Language: English | [日本語](../../ja/docs/reference-catalog-feed.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nTechnical reference for the `pgextwin` catalog classification axes, output folder artifacts, and signed feed proof contract (`pgextwin.catalog.feed/v1`, CLI `{{CLI_RELEASE_VERSION}}`).\n\n## 1. Catalog Classification Dimensions\n\n| Dimension | Flag | Valid Values | Rules |\n| --- | --- | --- | --- |\n| Origin | `--origin` | `central`, `external`, `standalone`, `all` | Explicit `--origin` is required for `pgextwin download --all`. |\n| Category | `--category` | `extensions`, `spatial`, `tools`, `drivers` | Optional filter on `pgextwin list` and `pgextwin download --all`. |\n| PostgreSQL Major | `--pg` | `15`, `16`, `17`, `18`, `19`, `all` | Numeric `--pg MAJOR` is required for single PG-bound `download NAME`; `standalone` tools are included only when no numeric major is selected. |\n| Architecture | `--arch` | `x64`, `x86`, `all` | Explicit `--arch` is required for `pgextwin download --all`. |\n\n## 2. Output Folder (`--output DIR`) Contract\n\n- `DIR` must be a **brand-new folder name** inside an existing parent directory.\n- Permitted characters: ASCII letters (`A–Z`, `a–z`), ASCII digits (`0–9`), hyphens (`-`), and underscores (`_`).\n- Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`) are rejected.\n\n## 3. Download Receipt & Signed Feed Proof (`pgextwin.catalog.feed/v1`)\n\n- Every download transfers and rechecks original file bytes.\n- Both the **download receipt** and the **signed feed proof** are written into `DIR` **only when the entire requested selection succeeds**.\n- Verified catalog feed format identifier: `pgextwin.catalog.feed/v1` (public endpoint URL: `{{SIGNED_FEED_ENDPOINT_URL}}`).\n- `pgextwin verify DIR` verifies the entire output directory with **no architecture filter**.\n\n## 4. Non-Invasive Contract & Related Documents\n\nUnder the verified CLI 1.0 contract (`list`, `download`, `verify`, `--version`, `COMMAND --help`), no `pgextwin` operation installs, upgrades, or uninstalls software, modifies PostgreSQL files, Windows Registry, or databases, or defines external config files / custom `PGEXTWIN_*` environment variables.\n\n- Bilingual pair: [リファレンス: カタログ・署名付きフィード (JA)](../../ja/docs/reference-catalog-feed.md)\n- Companion references: [API Reference: JSON Output & Automation](api-json-automation.md) | [CLI 1.0 Full Reference](cli-reference.md)\n- Related documentation: [Core Concepts](concepts.md) | [Architecture Overview](architecture-overview.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Versioning Policy](../../../docs/VERSIONING.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/terms.md": {
+      "doc_id": "terms-en",
+      "theme_index": 14,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/terms.md",
+      "sha256": "337014d24926bfd74ae8ee034eb1154dc95411a08c2ead588810347245d57d17",
+      "placeholders": [
+        "{{EFFECTIVE_DATE}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Terms of Use — pgextwin\n\n> Bilingual pair: [日本語 (`site/ja/docs/terms.md`)](../../ja/docs/terms.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`) | Effective Date: `{{EFFECTIVE_DATE}}` (undetermined)\n\n## 1. Unofficial Community Project & Scope\n\npgextwin is an unofficial open-source project providing Windows builds, a signed catalog feed (`pgextwin.catalog.feed/v1`), and a verification CLI for PostgreSQL 15–19 extensions across origins (`central`, `external`, `standalone`) and categories (`extensions`, `spatial`, `tools`, `drivers`). It is not affiliated with, sponsored by, or endorsed by the PostgreSQL Global Development Group or any upstream extension vendor.\n\n## 2. Licensing & Third-Party Rights\n\n- Original pgextwin tooling, build definitions, and documentation are licensed under the **PostgreSQL License**.\n- Third-party extensions, bundled libraries, and upstream-derived patches remain subject to their respective upstream licenses and third-party notices bundled inside each package.\n- Users are solely responsible for reviewing and complying with all applicable third-party licenses and attribution requirements before deployment.\n\n## 3. Verification Responsibility, Non-Invasive CLI & No Warranty\n\nAll archives, scripts, CLI binaries, and catalog entries are provided **\"AS IS\"** without warranty of any kind, express or implied.\n\n- The verified CLI 1.0 contract (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, `pgextwin COMMAND --help`) downloads and verifies files into a staging directory only and does not automatically modify PostgreSQL installations or databases.\n- Before copying any verified files into a PostgreSQL server, users must run `pgextwin verify DIR` (optionally with `--json`) and validate compatibility and licensing in a non-production environment.\n\n## 4. Non-Included Items & External Links\n\nThe catalog documents 29 reviewed non-included items with factual status notes and official upstream references for informational clarity only (see `website-copy-en.md`). pgextwin does not control, host, or guarantee the availability, security, or accuracy of external sites or third-party binaries.\n\n## 5. Changes to These Terms & Related Documents\n\nThese Terms of Use may be updated as the project evolves; the effective date (`{{EFFECTIVE_DATE}}`) will be finalized upon publication.\n\n- **Companion policy documents**: [privacy.md](privacy.md) | [accessibility.md](accessibility.md)\n- **Related documentation**: [install.md](install.md) | `docs-hub-en.md` | `README.md` | `CONTRIBUTING.md` | `website-copy-en.md` | `SECURITY.md` | `SUPPORT.md` | `CODE_OF_CONDUCT.md`\n"
+    },
+    "catalog-clean-candidate:site/en/docs/troubleshooting.md": {
+      "doc_id": "troubleshooting-en",
+      "theme_index": 9,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/troubleshooting.md",
+      "sha256": "e480ca706b436213b6c33ef5fc60acf213b4c8bfc2180d577424ed7fbe72a7c6",
+      "placeholders": [
+        "{{BUILD_ISSUES_URL}}",
+        "{{CATALOG_ISSUES_URL}}",
+        "{{DISCUSSIONS_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Troubleshooting — pgextwin (Windows)\n\n> Bilingual pair: [日本語 (`site/ja/docs/troubleshooting.md`)](../../ja/docs/troubleshooting.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. CLI Download and Verification Issues\n\n### Output folder rejected by `pgextwin download`\n- `--output DIR` must point to a **brand-new folder name** inside an **existing parent directory**.\n- Use only ASCII letters, digits, hyphens (`-`), and underscores (`_`), and avoid Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`).\n\n### Package not found or selector error (`--pg`, `--arch`, `--origin`)\n- A single PostgreSQL-bound extension requires a numeric `--pg MAJOR` (`15`–`19`); `standalone` tools are included only when no numeric `--pg MAJOR` is selected.\n- Bulk downloads (`pgextwin download --all`) require explicit `--origin` (`central|external|standalone|all`) and `--arch` (`x64|x86|all`).\n- Run `pgextwin list --query <name> --json` or `pgextwin COMMAND --help` to confirm exact package names, origins, and flags.\n\n### `pgextwin verify DIR` fails\n- Re-run `pgextwin download` into a **brand-new** output directory; aborted or partial downloads do not write the completion receipt or signed `pgextwin.catalog.feed/v1` proof.\n- Confirm that antivirus software or manual edits did not quarantine or modify files inside `DIR`.\n- Remember `pgextwin verify DIR` checks the entire directory with no architecture filter.\n\n## 2. PostgreSQL Loading Issues\n\n### `ERROR: could not load library ...` or missing DLL\n- Confirm the downloaded package matches your exact PostgreSQL major version (`15`–`19`) and architecture (`x64`).\n- Confirm all bundled dependency DLLs from the verified archive were copied alongside the extension DLL.\n- Check whether the extension requires adding its library name to `shared_preload_libraries` in `postgresql.conf` followed by a PostgreSQL service restart.\n\n## 3. Escalation and Support Channels\n\nBefore opening an issue, collect `pgextwin --version` and `pgextwin verify DIR --json` output as described in `SUPPORT.md`:\n\n- **CLI / Catalog issues**: `{{CATALOG_ISSUES_URL}}` (undetermined until release publication)\n- **Build / Packaging issues**: `{{BUILD_ISSUES_URL}}` (undetermined until release publication)\n- **Community Q&A**: `{{DISCUSSIONS_URL}}` (undetermined until release publication)\n- **Security vulnerabilities**: Never post in public issues; follow `SECURITY.md`.\n\n## 4. Related Documentation\n\n- **Installation & FAQ**: [install.md](install.md), [faq.md](faq.md)\n- **Repository, Security & Support**: `README.md`, `SECURITY.md`, `SUPPORT.md`\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/upgrade-uninstall.md": {
+      "doc_id": "upgrade-uninstall-en",
+      "theme_index": 21,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/upgrade-uninstall.md",
+      "sha256": "4007a5e2e326d56e0a4c2ee2861adf5d1a6405c2c4a6cb68b510b024eb5a6293",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Upgrade & Uninstall Guide — pgextwin\n\n- Language: English | [日本語](../../ja/docs/upgrade-uninstall.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\n> **Important:** Under the verified CLI 1.0 contract (`pgextwin.catalog.feed/v1`), `pgextwin` CLI commands (`list`, `download`, `verify`, `--version`, `COMMAND --help`) never install, upgrade, or uninstall software and never modify your PostgreSQL server or databases. All deployment, SQL migration, and file removal steps below are performed manually by the administrator.\n\n## 1. Upgrading an Extension (Same PostgreSQL Major Version)\n\n1. **Back up your databases** and record currently installed extension versions:\n   ```sql\n   SELECT extname, extversion FROM pg_extension ORDER BY extname;\n   ```\n2. **Download and verify** the updated package into a brand-new output folder (see [Download Guide](download.md) and [Verify Guide](verify.md)):\n   ```powershell\n   pgextwin download NAME --pg MAJOR --arch x64 --output NEW_DIR\n   pgextwin verify NEW_DIR\n   ```\n3. **Stop PostgreSQL if DLL files are locked**, replace the extension's DLL, `.control`, and `.sql` files in your PostgreSQL installation directory with the verified files from `NEW_DIR`, and restart the PostgreSQL service.\n4. **Apply the SQL upgrade** in each database where the extension is installed:\n   ```sql\n   ALTER EXTENSION <extension_name> UPDATE;\n   ```\n   (Use `ALTER EXTENSION <extension_name> UPDATE TO '<target_version>';` when an explicit target version is required by the extension.)\n5. **Confirm the upgraded version** with `SELECT extname, extversion FROM pg_extension;`.\n\n## 2. Upgrading Across PostgreSQL Major Versions (PG 15–19)\n\nExtension binaries are built per PostgreSQL major version (`15`–`19`; see [Versioning Policy](../../../docs/VERSIONING.md) and [Deprecation Policy](../../../docs/DEPRECATION.md)). When migrating to a newer PostgreSQL major version:\n- Download packages matching the **target** `--pg MAJOR` and verify the folder with `pgextwin verify DIR`.\n- Deploy the verified target-version binaries into the new PostgreSQL major version directory before running `pg_upgrade` or restoring a logical backup (`pg_dump` / `pg_restore`).\n\n## 3. Uninstalling an Extension\n\n1. **Drop the extension** in every database where it is installed:\n   ```sql\n   DROP EXTENSION <extension_name>;\n   ```\n   Inspect dependent database objects carefully before considering `CASCADE`.\n2. **Clean up `postgresql.conf` if needed**: If the extension was listed in `shared_preload_libraries`, remove its entry and restart the PostgreSQL service so the DLL is no longer loaded.\n3. **Remove deployed files**: Manually delete the extension's DLL, `.control`, and `.sql` files from your PostgreSQL installation directory (`lib` and `share\\extension`), along with any local staging folders you no longer need.\n\n## 4. Related Documents\n\n- Bilingual pair: [アップグレード・アンインストールガイド (JA)](../../ja/docs/upgrade-uninstall.md)\n- Companion workflow guides: [Download Guide](download.md) | [Verify Guide](verify.md)\n- Related documentation: [Install Guide](install.md) | [FAQ](faq.md) | [Troubleshooting](troubleshooting.md) | [Terms of Use](terms.md) | [Versioning Policy](../../../docs/VERSIONING.md) | [Deprecation Policy](../../../docs/DEPRECATION.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/use-cases.md": {
+      "doc_id": "use-cases-en",
+      "theme_index": 28,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/use-cases.md",
+      "sha256": "d9b3c851e2dd5b18a0ea1ec4e692eef2a08a07a6505159cae29c6cbe8d91eff3",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Use Cases — pgextwin\n\n- Language: English | [日本語](../../ja/docs/use-cases.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\nCommon operational scenarios where teams use `pgextwin` (`{{CLI_RELEASE_VERSION}}`) and `pgextwin.catalog.feed/v1` to acquire and verify Windows PostgreSQL extension packages.\n\n> **Operational Boundary:** Across all scenarios below, `pgextwin` (`list`, `download`, `verify`, `--version`, `COMMAND --help`) only downloads and verifies files into a local directory. It never installs, upgrades, or uninstalls software or alters PostgreSQL servers, Windows Registry, or databases.\n\n## 1. Offline & Air-Gapped Server Staging\n\nDatabase servers in restricted networks often have no direct internet access. Teams run `pgextwin download` and `pgextwin verify DIR` on a connected staging workstation, transfer the verified folder to the target Windows server, and re-run `pgextwin verify DIR` offline before manual deployment ([Install Guide](install.md)).\n\n## 2. CI/CD Artifact Pre-Verification\n\nInfrastructure pipelines use `pgextwin list --json`, `pgextwin download ... --json`, and `pgextwin verify DIR --json` to record machine-readable manifests and verification results before bundling verified binaries into internal server images or release artifacts.\n\n## 3. Multi-Version PostgreSQL Fleet Preparation (PG 15–19)\n\nOrganizations operating multiple PostgreSQL major versions (`15`–`19`) stage separate verified output directories per major version and architecture (`x64` / `x86`) so administrators can prepare major-version migrations ([Upgrade & Uninstall Guide](upgrade-uninstall.md)) without altering running instances.\n\n## 4. Standalone Windows Tool Acquisition\n\nWhen teams need standalone utilities (`--origin standalone`) that are not bound to a single PostgreSQL major version, they query and download them without specifying a numeric `--pg MAJOR` filter.\n\n## 5. Related Documents\n\n- Bilingual pair: [ユースケース (JA)](../../ja/docs/use-cases.md)\n- Companion practical guides: [CLI Examples](examples.md) | [Operational Recipes](recipes.md)\n- Related documentation: [Getting Started](getting-started.md) | [Download Guide](download.md) | [Verify Guide](verify.md) | [Install Guide](install.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md) | [Architecture Overview](architecture-overview.md)\n"
+    },
+    "catalog-clean-candidate:site/en/docs/verify.md": {
+      "doc_id": "verify-en",
+      "theme_index": 20,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/en/docs/verify.md",
+      "sha256": "6866637cf2c34f283dc6ce7fdfd7962b9ff6d181fb136b876ab096b577899a4f",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Verify Guide — pgextwin\n\n- Language: English | [日本語](../../ja/docs/verify.md)\n- Documentation Site: `{{SITE_BASE_URL}}`\n\n> **Read-Only Guarantee:** `pgextwin verify` inspects local files only. It never modifies downloaded files, PostgreSQL binaries, configuration files, Windows Registry entries, or databases.\n\n## 1. Run Directory Verification\n\nPass the output folder created by a completed `pgextwin download` run to `pgextwin verify` (check command syntax anytime with `pgextwin verify --help` and `pgextwin --version`):\n\n```powershell\npgextwin verify DIR [--json]\n```\n\n- `DIR`: Output directory produced by a completed `pgextwin download` run.\n- `--json`: Emits structured verification results suitable for CI/CD logs and automated checks.\n- `pgextwin verify DIR` validates the **entire directory** with **no architecture filter**.\n\n## 2. What Is Verified\n\nWhen a `pgextwin download` selection succeeds completely, `pgextwin` saves both a receipt and a signed `pgextwin.catalog.feed/v1` proof into `DIR`. Running `pgextwin verify DIR` validates:\n\n1. **Signed feed proof**: Confirms the saved catalog proof against the signed `pgextwin.catalog.feed/v1` contract.\n2. **Receipt integrity**: Confirms every expected package file recorded in the receipt is present.\n3. **Original file bytes**: Rechecks every downloaded file's bytes against the verified SHA-256 metadata so corruption, truncation, or tampering is detected before manual deployment.\n\n## 3. Handling Verification Failures\n\nIf `pgextwin verify DIR` reports any failure (such as a missing receipt from an interrupted download, a modified file, or a hash/signature mismatch):\n\n1. **Do not deploy** files from that directory into your PostgreSQL installation.\n2. Re-run `pgextwin download` into a **brand-new** output folder (`--output NEW_DIR`) following the `--output DIR` rules in [Download Guide](download.md).\n3. Run `pgextwin verify NEW_DIR` again and confirm it succeeds before proceeding to manual deployment ([Install Guide](install.md)).\n\n## 4. Related Documents\n\n- Bilingual pair: [検証（Verify）ガイド (JA)](../../ja/docs/verify.md)\n- Companion workflow guides: [Download Guide](download.md) | [Upgrade & Uninstall Guide](upgrade-uninstall.md)\n- Related documentation: [Install Guide](install.md) | [FAQ](faq.md) | [Troubleshooting](troubleshooting.md) | [Terms of Use](terms.md) | Security Policy (`SECURITY.md`)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/accessibility.md": {
+      "doc_id": "accessibility-ja",
+      "theme_index": 15,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/accessibility.md",
+      "sha256": "e7eaed8cc235e1dda26deb3a6e44fd5ef2e4aa95f879be4d37a11126b8aa66f8",
+      "placeholders": [
+        "{{ACCESSIBILITY_CONTACT_EMAIL}}",
+        "{{CATALOG_ISSUES_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# アクセシビリティ声明 — pgextwin カタログ Web サイトおよび CLI\n\n> 対訳: [English (`site/en/docs/accessibility.md`)](../../en/docs/accessibility.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 基本方針\n\npgextwin は、日英バイリンガルのカタログ Web サイトおよびコマンドライン向けドキュメントを軽量かつ読みやすく保ち、支援技術、キーボード単独操作、スクリーンリーダー、および端末ツールを利用する開発者・運用者にとって使いやすい公開面を目指しています。\n\n## 2. Web サイトのアクセシビリティ配慮事項\n\n- **セマンティック HTML**: 適切な見出し階層（`h1`〜`h3`）、ランドマーク構造、および明示的な言語属性（`lang=\"ja\"` / `lang=\"en\"`）の付与。\n- **キーボード・支援技術対応**: 必須クライアント側 JavaScript 依存を避けた静的 HTML 構成、文脈が伝わるリンク文言、構造化された表とコードブロック。\n- **視認性**: 十分なコントラスト比と、デスクトップ・モバイル双方のブラウザ拡大表示時にも崩れにくいレスポンシブレイアウト。\n\n## 3. CLI の可読性と機械可読出力\n\n検証済み CLI 1.0 契約（`pgextwin.catalog.feed/v1`）に基づき、`pgextwin list`、`pgextwin download`、`pgextwin verify` はプレーンテキスト出力に加えて構造化された `--json` 出力をサポートし、`pgextwin --version` および `pgextwin COMMAND --help` を提供します。スクリーンリーダー、点字ディスプレイ、またはカスタム端末フォーマッタを利用する環境でも、色情報のみに依存せず結果を確認できます。\n\n## 4. 適合性に関する注記\n\n本静的サイトは WCAG 2.1 レベル AA 等の一般的なウェブアクセシビリティ原則を意識して設計しています。**第三者機関による公式適合監査、認証取得、または VPAT/ACR の完了を主張するものではありません。**\n\n## 5. フィードバック窓口および関連文書\n\n`{{SITE_BASE_URL}}` 上または CLI 出力においてアクセシビリティ上の課題を発見された場合は、該当ページパスまたは実行コマンド、ご利用環境（ブラウザ・端末・支援技術）を添えて `{{CATALOG_ISSUES_URL}}`（`.github/ISSUE_TEMPLATE/bug_report_ja.md` を利用可能）または `{{ACCESSIBILITY_CONTACT_EMAIL}}`（正式公開まで未確定）までお知らせください。\n\n- **関連ポリシー文書**: [privacy.md](privacy.md) | [terms.md](terms.md)\n- **関連ドキュメント**: `docs-hub-ja.md` | `SUPPORT_ja.md` | `CODE_OF_CONDUCT_ja.md` | `website-copy-ja.md`\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/api-json-automation.md": {
+      "doc_id": "api-json-automation-ja",
+      "theme_index": 32,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/api-json-automation.md",
+      "sha256": "9988892e70780bd9cf481b4434e25509887cc5bde0105b8ec5a7bf2858bd0b99",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{EXIT_CODE_SPEC_URL}}",
+        "{{JSON_SCHEMA_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# API リファレンス: JSON 出力・自動化連携 — pgextwin\n\n- 言語: [English](../../en/docs/api-json-automation.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\nスクリプト、PowerShell 自動化、および CI/CD パイプラインから `pgextwin` CLI 1.0（`pgextwin.catalog.feed/v1`、`{{CLI_RELEASE_VERSION}}`）をプログラム連携するための仕様です。\n\n> **インターフェース範囲:** `pgextwin` の自動化インターフェースは `--json` を指定したローカル CLI 呼び出しのみで提供されます。常駐デーモンは動作せず、独自の `PGEXTWIN_*` 環境変数や外部設定ファイルを持たず、PostgreSQL 本体・Windows レジストリ・データベースを変更しません。\n\n## 1. JSON 出力対応コマンド\n\n主要な 3 つの実行コマンドすべてで `--json` を指定し、構造化された標準出力を取得できます（版数・ヘルプは `pgextwin --version`・`pgextwin COMMAND --help` で確認できます）。\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] --json\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] --json\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] --json\npgextwin verify DIR --json\n```\n\n## 2. スキーマおよび終了コード契約\n\n- **JSON スキーマ**: 正式なスキーマ URI: `{{JSON_SCHEMA_URL}}`。\n- **終了コード判定**: 終了コード `0` を正常完了、非ゼロを失敗として扱います（詳細仕様: `{{EXIT_CODE_SPEC_URL}}`）。`pgextwin verify DIR --json` が非ゼロ終了した場合は、手動配置へ進まないでください。\n- **フォルダ完全性の保証**: 受領記録と署名付き `pgextwin.catalog.feed/v1` 証明は `download` で指定した全対象の取得が成功した場合にのみ `DIR` へ保存されるため、自動化では `pgextwin verify DIR --json` をアーキテクチャフィルタなしの単一ゲートとして利用できます。\n\n## 3. 自動化での推奨事項\n\n- 環境間で再現性を保つため、スクリプト内では `--origin`・`--pg`・`--arch` を明示指定してください。\n- パイプライン実行ごとに既存フォルダを再利用せず、ASCII 規則（Windows 予約デバイス名 `CON`/`PRN`/`AUX`/`NUL`/`COM1`〜`COM9`/`LPT1`〜`LPT9` 不可）に従う新規 `--output DIR` 名を生成してください。\n\n## 4. 関連文書\n\n- 対訳: [API Reference: JSON Output & Automation (EN)](../../en/docs/api-json-automation.md)\n- 関連リファレンス: [リファレンス: カタログ・署名付きフィード](reference-catalog-feed.md) | [CLI 1.0 完全リファレンス](cli-reference.md)\n- 関連文書: [CLI コマンド例](examples.md) | [運用レシピ](recipes.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/architecture-overview.md": {
+      "doc_id": "architecture-overview-ja",
+      "theme_index": 26,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/architecture-overview.md",
+      "sha256": "125db12cf9cd47d88827020cb3df9ab8a986fb6b7c7a04c323404b4f9743a476",
+      "placeholders": [
+        "{{BUILD_REPO_URL}}",
+        "{{CATALOG_REPO_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# アーキテクチャ概要（Architecture Overview）— pgextwin\n\n- 言語: [English](../../en/docs/architecture-overview.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n`pgextwin` は、バイナリ生成・カタログ配布・ローカル検証を 3 つの層に明確に分離し、管理者が PostgreSQL サーバーへ手を加える前に全パッケージを監査・検証できる構成を採用しています。\n\n## 1. 3 層分離の構成\n\n1. **ビルド層**（リポジトリ: `{{BUILD_REPO_URL}}`）:\n   - 対応する PostgreSQL メジャーバージョン（`15`〜`19`）および対象アーキテクチャ（`x64` / `x86`）ごとに Windows 向けバイナリを生成します。\n2. **カタログ・署名付きフィード層**（リポジトリ: `{{CATALOG_REPO_URL}}`、サイト: `{{SITE_BASE_URL}}`）:\n   - 配布元（`central` / `external` / `standalone`）およびカテゴリ（`extensions` / `spatial` / `tools` / `drivers`）ごとのメタデータを、署名付きフィード契約 `pgextwin.catalog.feed/v1` とともに提供します。\n3. **ローカル CLI 層（`pgextwin`）**（`{{CLI_RELEASE_VERSION}}`）:\n   - Windows 上でローカル実行される最小限の CLI 1.0 コマンド群を提供します。\n     - `pgextwin list` — カタログメタデータの検索（`--query`、`--origin`、`--pg`、`--arch`、`--category`、`--json`）\n     - `pgextwin download` — 単体（`NAME`）または一括（`--all`）で取得し、元バイト列を再検証\n     - `pgextwin verify DIR` — アーキテクチャフィルタなしで出力フォルダ全体を、保存済みの受領記録と署名付きフィード証明に対して検証\n     - `pgextwin COMMAND --help` / `pgextwin --version`\n\n## 2. 検証までのデータフロー\n\n1. 管理者が `pgextwin list` で対象枠（Slot）を確認する。\n2. `pgextwin download` が新規フォルダ（`--output DIR`）へ元バイト列を転送・再検証する。\n3. 指定した全対象の取得が成功した場合にのみ、`DIR` 内へ受領記録（receipt）と署名付き `pgextwin.catalog.feed/v1` 証明が書き込まれる。\n4. 配置前や CI 上でいつでも `pgextwin verify DIR [--json]` を実行し、フォルダ全体の整合性を再確認できる。\n\n## 3. 運用境界（pgextwin が変更しない範囲）\n\n`pgextwin` の責務は検証済みローカルフォルダの作成までです。`postgresql.conf`、`shared_preload_libraries`、PostgreSQL サービス状態、インストールディレクトリ、Windows レジストリ、外部設定ファイル、データベーススキーマには一切触れません。手動配置（[インストールガイド](install.md)）および SQL によるライフサイクル操作（`ALTER EXTENSION` / `DROP EXTENSION`、[アップグレード・アンインストールガイド](upgrade-uninstall.md) 参照）は管理者が明示的に実行します。\n\n## 4. 関連文書\n\n- 対訳: [Architecture Overview (EN)](../../en/docs/architecture-overview.md)\n- 関連概念ガイド: [基本概念](concepts.md) | [用語集](glossary.md)\n- 関連文書: [README](../../../README_ja.md) | [はじめに](getting-started.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md) | セキュリティポリシー（`SECURITY_ja.md`）\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/cli-quick-reference.md": {
+      "doc_id": "cli-quick-reference-ja",
+      "theme_index": 24,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/cli-quick-reference.md",
+      "sha256": "ebfb314bd570b80630e552bfd9e40dd62ffa2d73fd27e83cd391845a9a548497",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# CLI クイックリファレンス・初回チェックリスト — pgextwin\n\n- 言語: [English](../../en/docs/cli-quick-reference.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n検証済み `pgextwin` CLI 1.0 契約（`pgextwin.catalog.feed/v1`）の早見表と、初回配置前の確認チェックリストです。\n\n## 1. コマンド一覧\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]\npgextwin verify DIR [--json]\npgextwin COMMAND --help\npgextwin --version\n```\n\n## 2. オプション早見表\n\n| オプション | 指定可能な値 | 補足 |\n| --- | --- | --- |\n| `--origin` | `central` / `external` / `standalone` / `all` | `download --all` では明示指定が必須。 |\n| `--category` | `extensions` / `spatial` / `tools` / `drivers` | `list` および `download --all` の任意フィルタ。 |\n| `--pg` | `15`〜`19` / `all` | 単体 PG 紐づきパッケージの `download NAME` では数値指定が必須。`standalone` ツールは数値メジャー未指定時のみ対象。 |\n| `--arch` | `x64` / `x86` / `all` | `download --all` では明示指定が必須。 |\n| `--output DIR` | 新規フォルダ名 | 既存の親ディレクトリ配下に半角英数字・`-`・`_` のみで指定（Windows 予約デバイス名 `CON`/`PRN`/`AUX`/`NUL`/`COM1`〜`COM9`/`LPT1`〜`LPT9` は不可）。 |\n| `--json` | フラグ | 自動化・CI 向けの JSON 形式出力。 |\n\n## 3. 初回チェックリスト\n\n- [ ] `pgextwin --version` が想定リリース（`{{CLI_RELEASE_VERSION}}`）と一致することを確認した。\n- [ ] `pgextwin download` 実行前に、対象 PostgreSQL メジャーバージョン（`15`〜`19`）とアーキテクチャ（`x64` / `x86`）を確認した。\n- [ ] ASCII 命名規則を満たす新規の `--output DIR` フォルダ名を指定した。\n- [ ] `pgextwin verify DIR`（アーキテクチャフィルタなしでフォルダ全体を検証）を実行し、検証成功を確認した。\n- [ ] 手動配置の前に [インストールガイド](install.md) を確認した（`pgextwin` はインストール・アップグレード・アンインストールや DB・レジストリ・外部設定変更を行いません）。\n\n## 4. 関連文書\n\n- 対訳: [CLI Quick Reference & First-Run Checklist (EN)](../../en/docs/cli-quick-reference.md)\n- 関連オンボーディング文書: [はじめに](getting-started.md) | [クイックスタートガイド](quickstart.md)\n- 関連文書: [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/cli-reference.md": {
+      "doc_id": "cli-reference-ja",
+      "theme_index": 33,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/cli-reference.md",
+      "sha256": "23be953513755cae36beced29649ea4dff30e038de45b290f43855231d87f079",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# CLI 1.0 完全リファレンス — pgextwin\n\n- 言語: [English](../../en/docs/cli-reference.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n`pgextwin` CLI 1.0（`pgextwin.catalog.feed/v1`、`{{CLI_RELEASE_VERSION}}`）のコマンドライン完全仕様です。初回利用者向けの簡易チェックリストは [はじめに](getting-started.md) および [CLI クイックリファレンス](cli-quick-reference.md) を参照してください。\n\n> **非侵襲保証:** いずれの `pgextwin` コマンドもインストール・アップグレード・アンインストールを行わず、PostgreSQL サーバー・Windows レジストリ・データベースを変更せず、外部設定ファイルや独自の `PGEXTWIN_*` 環境変数も読み込みません。\n\n## 1. `pgextwin list`\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]\n```\n\n- 指定条件に一致するパッケージを `pgextwin.catalog.feed/v1` から一覧表示します。\n- `ORIGIN`: `central` / `external` / `standalone` / `all`\n- `CATEGORY`: `extensions` / `spatial` / `tools` / `drivers`\n- `--pg MAJOR|all`: 数値のメジャーバージョン（`15`〜`19`）または `all`。`standalone` ツールは数値メジャーを指定しない場合のみ対象に含まれます。\n\n## 2. `pgextwin download`（単体取得）\n\n```powershell\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]\n```\n\n- 指定した単体パッケージを取得し、元バイト列を再検証します。\n- 単体の PostgreSQL 紐づきパッケージでは数値の `--pg MAJOR`（`15`〜`19`）指定が必須です。\n- `--output DIR` は既存の親ディレクトリ配下に作成する新規 ASCII フォルダ名（英数字・`-`・`_`、Windows 予約デバイス名 `CON`/`PRN`/`AUX`/`NUL`/`COM1`〜`COM9`/`LPT1`〜`LPT9` 不可）である必要があります。\n- 受領記録（receipt）および署名付き `pgextwin.catalog.feed/v1` 証明は、全対象の取得が成功した場合にのみ `DIR` 内へ保存されます。\n\n## 3. `pgextwin download --all`（一括取得）\n\n```powershell\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]\n```\n\n- 条件に一致する全パッケージを一括取得します。\n- `--origin` および `--arch`（`x64` / `x86` / `all`）の明示指定が必須です。\n\n## 4. `pgextwin verify`\n\n```powershell\npgextwin verify DIR [--json]\n```\n\n- **アーキテクチャフィルタなし** で出力フォルダ `DIR` 全体を、保存済み受領記録・署名付き `pgextwin.catalog.feed/v1` 証明・元ファイルバイト列に対して検証します。\n\n## 5. ヘルプ・バージョン確認\n\n```powershell\npgextwin COMMAND --help\npgextwin --version\n```\n\n## 6. 関連文書\n\n- 対訳: [CLI 1.0 Full Reference (EN)](../../en/docs/cli-reference.md)\n- 関連リファレンス: [リファレンス: カタログ・署名付きフィード](reference-catalog-feed.md) | [API リファレンス: JSON 出力・自動化連携](api-json-automation.md)\n- 関連文書: [はじめに](getting-started.md) | [CLI クイックリファレンス](cli-quick-reference.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/concepts.md": {
+      "doc_id": "concepts-ja",
+      "theme_index": 25,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/concepts.md",
+      "sha256": "e265e9474d1654c389cd9f0dc70ce3b13bc06f991c4a766a1d371e20ccdd33da",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 基本概念（Concepts）— pgextwin\n\n- 言語: [English](../../en/docs/concepts.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\nこのページでは、`pgextwin` のカタログ（`pgextwin.catalog.feed/v1`）検索・ダウンロード・検証を正しく理解するための基本概念を説明します。\n\n## 1. パッケージと枠（Slot）\n\nWindows 向け PostgreSQL 拡張機能は、特定の PostgreSQL メジャーバージョンおよび CPU アーキテクチャごとにビルドされます。`pgextwin` における **枠（Slot）** は、次の具体的な組み合わせを指します。\n\n- **パッケージ名**（拡張機能やドライバ等）\n- **PostgreSQL メジャーバージョン**（`--pg MAJOR`: PostgreSQL 紐づきパッケージの対応メジャーは `15`〜`19`）\n- **アーキテクチャ**（`--arch`: `x64` または `x86`）\n\n一方、**standalone** ツールは特定の PostgreSQL メジャーバージョンに紐づかず、`pgextwin list` / `pgextwin download` で数値の `--pg MAJOR` を指定しない場合のみ対象に含まれます。\n\n## 2. 配布元（Origin）とカテゴリ（Category）\n\nカタログ内の各項目は 2 つの軸で分類されます。\n\n- **配布元（`--origin`）**:\n  - `central`: `pgextwin` の中央配布経路で提供されるパッケージ\n  - `external`: カタログ上で外部配布元として管理されるパッケージ\n  - `standalone`: 数値の PostgreSQL メジャーバージョンに依存しない単体ツール\n  - `all`: 全配布元を対象とする指定\n- **カテゴリ（`--category`）**: `extensions` / `spatial` / `tools` / `drivers`\n\n## 3. カタログと署名付きフィード（`pgextwin.catalog.feed/v1`）\n\n**カタログ**は、`pgextwin list` および `pgextwin download` が参照する構造化インデックスです。整合性は署名付きフィード契約 `pgextwin.catalog.feed/v1` によって担保されます。\n\n## 4. 出力フォルダ・受領記録（Receipt）・署名付きフィード証明\n\n`pgextwin download` で `--output DIR` を指定すると、次の規則で動作します。\n- `DIR` は既存の親ディレクトリ配下に作成する **新規フォルダ名** とし、半角英数字・ハイフン（`-`）・アンダースコア（`_`）のみ使用できます（Windows 予約デバイス名 `CON` / `PRN` / `AUX` / `NUL` / `COM1`〜`COM9` / `LPT1`〜`LPT9` は不可）。\n- 各ダウンロードで元ファイルのバイト列を転送・再検証します。\n- **受領記録（receipt）** と **署名付きフィード証明** は、**指定した全対象の取得が成功した場合にのみ** `DIR` 内に保存されます。\n- 後から `pgextwin verify DIR` を実行すると、**アーキテクチャフィルタなしでフォルダ全体** を検証できます。\n\n## 5. 非侵襲の設計境界および関連文書\n\n`pgextwin` はバイナリ取得・検証とサーバー運用を意図的に分離しています。検証済み CLI 1.0 契約（`list` / `download` / `verify` / `--version` / `COMMAND --help`）の下、いずれのコマンドもインストール・アップグレード・アンインストールや PostgreSQL ファイル・Windows レジストリ・データベースの変更を行いません。\n\n- 対訳: [Core Concepts (EN)](../../en/docs/concepts.md)\n- 関連概念ガイド: [アーキテクチャ概要](architecture-overview.md) | [用語集](glossary.md)\n- 関連文書: [はじめに](getting-started.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/download.md": {
+      "doc_id": "download-ja",
+      "theme_index": 19,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/download.md",
+      "sha256": "d1071bfb90a34d2297a32c36698fcc5c498b2c52c5c3684e3755550517f87a27",
+      "placeholders": [
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# ダウンロードガイド — pgextwin\n\n- 言語: [English](../../en/docs/download.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n> **非侵襲保証:** `pgextwin` は `pgextwin.catalog.feed/v1` に基づきファイルのダウンロードと検証のみを行います。いずれのコマンドもインストール・アップグレード・アンインストールや、PostgreSQL 本体・データベース・Windows レジストリ・外部設定ファイルの変更は行いません。\n\n## 1. 前提条件と CLI バージョン確認\n\n- `pgextwin` CLI バイナリ（リリース版: `{{CLI_RELEASE_VERSION}}`、配布 URL: `{{CLI_RELEASE_DOWNLOAD_URL}}`）\n- CLI のバージョン確認およびヘルプ表示:\n\n```powershell\npgextwin --version\npgextwin download --help\n```\n\n## 2. 配布パッケージの一覧確認（`pgextwin list`）\n\nダウンロード前に、対象パッケージ・対応 PostgreSQL メジャーバージョン（`15`〜`19`）・アーキテクチャ（`x64` / `x86`）・配布元（origin）・カテゴリを確認します。\n\n```powershell\npgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]\n```\n\n- `--origin ORIGIN`: `central` / `external` / `standalone` / `all`\n- `--category CATEGORY`: `extensions` / `spatial` / `tools` / `drivers`\n- `--pg MAJOR|all`: 対応する PostgreSQL メジャーバージョン（`15`〜`19`）または `all`\n- `--arch x64|x86|all`: 対象アーキテクチャ\n- `--json`: スクリプトや CI 向けの JSON 形式出力\n\n`standalone` ツールは、数値の `--pg MAJOR` を指定しない場合のみ一覧・対象に含まれます。\n\n## 3. 単体パッケージのダウンロード\n\n特定のパッケージをステージングフォルダへ取得する場合は `pgextwin download NAME` を実行します。\n\n```powershell\npgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]\n```\n\n- PostgreSQL バージョンに紐づく単体パッケージでは、数値の `--pg MAJOR`（例: `--pg 17`）の明示指定が必要です。\n- 自動化スクリプトで構造化結果を受け取る場合は `--json` を併用できます。\n\n## 4. 一括ダウンロード（`--all`）\n\n条件に一致するパッケージをまとめて取得する場合は `--all` を使用します。\n\n```powershell\npgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]\n```\n\n- `--all` による一括ダウンロードでは、`--origin` と `--arch`（`x64` / `x86` / `all`）の明示指定が必須です。\n\n## 5. 出力先フォルダ（`--output DIR`）規則と整合性\n\n`--output DIR` を指定する際は、以下の条件を満たす必要があります。\n- 既存の親ディレクトリ配下に作成する **新規フォルダ名** であること。\n- 使用できる文字は半角英数字、ハイフン（`-`）、アンダースコア（`_`）のみ。\n- Windows の予約デバイス名（`CON`、`PRN`、`AUX`、`NUL`、`COM1`〜`COM9`、`LPT1`〜`LPT9`）は使用不可。\n\n各ダウンロードでは元のバイト列を転送・再検証します。受領記録（receipt）および署名付き `pgextwin.catalog.feed/v1` 証明は、**指定した全対象の取得が成功した場合にのみ** `DIR` 内に保存されます。\n\n## 6. 次の手順および関連文書\n\n- 対訳: [Download Guide (EN)](../../en/docs/download.md)\n- 関連ワークフローガイド: [検証（Verify）ガイド](verify.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md)\n- 関連文書: [インストールガイド](install.md) | [FAQ](faq.md) | [トラブルシューティング](troubleshooting.md) | [利用規約](terms.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/examples.md": {
+      "doc_id": "examples-ja",
+      "theme_index": 29,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/examples.md",
+      "sha256": "038451ebd06abfa3715ea990a0baee3ef41059f2b68d5f742e1617bee1320863",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# CLI コマンド例（Examples）— pgextwin\n\n- 言語: [English](../../en/docs/examples.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n検証済み `pgextwin` CLI 1.0 契約（`pgextwin.catalog.feed/v1`、`{{CLI_RELEASE_VERSION}}`）に準拠した具体的な実行例です。`NAME` は `pgextwin list` で確認した実際のパッケージ名に置き換えてください（版数・ヘルプは `pgextwin --version`・`pgextwin COMMAND --help` で確認できます）。\n\n## 1. カテゴリ・メジャーバージョン・アーキテクチャで絞り込む\n\n```powershell\npgextwin list --category spatial --pg 17 --arch x64\n```\n\n## 2. カタログ一覧を JSON 形式で取得する\n\n```powershell\npgextwin list --origin central --pg 17 --arch x64 --json\n```\n\n## 3. 単体の PostgreSQL 紐づきパッケージをダウンロードする\n\n単体の PostgreSQL 紐づきパッケージでは、数値の `--pg MAJOR`（`15`〜`19`）と、既存親ディレクトリ配下の新規 ASCII フォルダ名（`--output DIR`）を指定します。\n\n```powershell\npgextwin download NAME --pg 17 --arch x64 --output ext_pg17_x64\n```\n\n## 4. PG 17 x64 向け central 拡張を一括ダウンロードする\n\n`--all` による一括取得では、`--origin` と `--arch` の明示指定が必須です。\n\n```powershell\npgextwin download --all --origin central --pg 17 --arch x64 --category extensions --output bulk_pg17_x64\n```\n\n## 5. Standalone ツールを一覧確認・一括取得する\n\n`standalone` ツールは、数値の `--pg MAJOR` を指定しない場合のみ対象に含まれます。\n\n```powershell\npgextwin list --origin standalone --arch x64\npgextwin download --all --origin standalone --pg all --arch x64 --output tools_x64\n```\n\n## 6. ダウンロード済みフォルダを検証する（通常出力・JSON 出力）\n\n`pgextwin verify DIR` はアーキテクチャフィルタなしでフォルダ全体を検証します。\n\n```powershell\npgextwin verify bulk_pg17_x64\npgextwin verify bulk_pg17_x64 --json\n```\n\n## 7. 関連文書\n\n- 対訳: [CLI Examples (EN)](../../en/docs/examples.md)\n- 関連実践ガイド: [ユースケース](use-cases.md) | [運用レシピ](recipes.md)\n- 関連文書: [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [CLI クイックリファレンス](cli-quick-reference.md) | [クイックスタートガイド](quickstart.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/faq.md": {
+      "doc_id": "faq-ja",
+      "theme_index": 8,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/faq.md",
+      "sha256": "fbe16b1fa6149555a8a73feafb2f162b499abbd35fe06c9cbd2f36fce5e6c58f",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# よくある質問（FAQ）— pgextwin\n\n> 対訳: [English (`site/en/docs/faq.md`)](../../en/docs/faq.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 全般\n\n### pgextwin とは何ですか？\n`pgextwin` は、署名済みカタログ（`pgextwin.catalog.feed/v1`）を基盤とする非公式の Windows 版 PostgreSQL 拡張機能カタログ、ビルドパイプライン（`pgextwin/build`）、および非侵襲単体 CLI（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`）です。\n\n### 対応している PostgreSQL バージョンは？\nWindows 向け PostgreSQL **15 / 16 / 17 / 18 / 19** です（中央ビルドは `x64`。CLI フィルタは `--arch x86|all` および `standalone` ツールにも対応）。拡張機能バイナリはメジャーバージョン固有のため、必ず `--pg MAJOR` を対象サーバーに一致させてください。\n\n### `pgextwin` は PostgreSQL 本体やデータベースを書き換えますか？\nいいえ。設計上、`pgextwin` は `Program Files` への書き込み、Windows レジストリ変更、外部設定ファイルや独自の `PGEXTWIN_*` 環境変数の参照、データベース変更を一切行いません。新規 `--output DIR` への取得と検証のみを行うため、配備タイミングは利用者が完全に制御できます。\n\n## 2. パッケージと origin 区分\n\n### `central`・`external`・`standalone` の違いは何ですか？\n- **`central`**: `pgextwin/build` でビルド・スモークテストされた Windows `x64` 拡張機能パッケージ。\n- **`external`**: 外部提供元のオリジナルアーカイブを `pgextwin.catalog.feed/v1` で索引化・整合性検証対象としたもの。\n- **`standalone`**: 特定の PostgreSQL メジャーバージョンに紐づかない単体ツール（数値の `--pg MAJOR` を指定しない場合のみ対象）。\n\n### なぜ 29 件の拡張機能が「非収録」として別掲されているのですか？\n再配布ライセンス、同梱依存物の通知、または Windows バイナリ条件を明確に確定できない 29 件については、事実に基づく確認状況と公式リンクを「非収録」欄に別掲しています（詳細は `website-copy-ja.md`）。\n\n## 3. ライセンスと整合性検証\n\n### ライセンスはどのように扱われますか？\n`pgextwin` 独自のツールおよび文書には PostgreSQL License（`LICENSE`）を適用します。収録拡張機能・同梱ライブラリ・上流由来パッチは各自のライセンスと第三者通知をアーカイブ内に保持します（`THIRD-PARTY-NOTICES.md`）。\n\n### ステージング済みディレクトリが改ざんされていないか確認するには？\n`pgextwin verify DIR --json` を実行します。アーキテクチャフィルタなしでディレクトリ全体をオフライン検証し、完了レシートと署名済み `pgextwin.catalog.feed/v1` 証跡との一致を確認します。\n\n## 4. 関連ドキュメント\n\n- **インストール・トラブルシューティング**: [install.md](install.md)、[troubleshooting.md](troubleshooting.md)\n- **概要・セキュリティ・サポート**: `README_ja.md`、`website-copy-ja.md`、`SECURITY_ja.md`、`SUPPORT_ja.md`\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/getting-started.md": {
+      "doc_id": "getting-started-ja",
+      "theme_index": 22,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/getting-started.md",
+      "sha256": "8f0b8a85a0f89b9dc6990e9701961a3c1bc9abd097cb4af0e3db3e3b449d1058",
+      "placeholders": [
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin はじめに（Getting Started）\n\n- 言語: [English](../../en/docs/getting-started.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n`pgextwin` は、Windows 版 PostgreSQL 向けの拡張機能バイナリおよび関連ツールを、署名付きカタログフィード（`pgextwin.catalog.feed/v1`）から検索・ダウンロード・検証するためのツールです。\n\n> **動作範囲と安全境界:** 検証済み CLI 1.0 契約（`list` / `download` / `verify` / `--version` / `COMMAND --help`）に基づき、`pgextwin` はダウンロードと検証のみを行います。いずれのコマンドもインストール・アップグレード・アンインストールを行わず、PostgreSQL 本体・設定ファイル・Windows レジストリ・データベースを一切変更しません。\n\n## 1. 開始前の前提条件\n\n- **OS**: Windows（ご利用の PostgreSQL に合わせた `x64` または `x86`）\n- **PostgreSQL メジャーバージョン**: 対応メジャー `15`〜`19`（PostgreSQL 紐づきパッケージの場合）\n- **`pgextwin` CLI バイナリ**: リリース版 `{{CLI_RELEASE_VERSION}}`（配布 URL: `{{CLI_RELEASE_DOWNLOAD_URL}}`）\n\n## 2. カタログの分類軸\n\n`pgextwin list` で `pgextwin.catalog.feed/v1` を検索する際は、次の軸で絞り込みできます。\n\n- **配布元（`--origin`）**: `central` / `external` / `standalone` / `all`\n- **カテゴリ（`--category`）**: `extensions` / `spatial` / `tools` / `drivers`\n- **PostgreSQL メジャー（`--pg`）**: 数値のメジャーバージョン（`15`〜`19`）または `all`（`standalone` ツールは数値の `--pg MAJOR` を指定しない場合のみ対象）\n- **アーキテクチャ（`--arch`）**: `x64` / `x86` / `all`\n\n## 3. 基本的な利用フロー\n\n1. **[クイックスタートガイド](quickstart.md)** で、最初の `list` → `download` → `verify` の一連手順を試す。\n2. **[CLI クイックリファレンス](cli-quick-reference.md)** でコマンド構文、`--output DIR` 規則、初回チェックリストを確認する。\n3. **[ダウンロードガイド](download.md) および [検証（Verify）ガイド](verify.md)** で単体・一括（`--all`）取得オプション、受領記録検証、失敗時の対処を確認する。\n4. **手動配置**は [インストールガイド](install.md) を参照し、将来の更新・削除時は [アップグレード・アンインストールガイド](upgrade-uninstall.md) を参照する。\n\n## 4. 関連文書\n\n- 対訳: [Getting Started (EN)](../../en/docs/getting-started.md)\n- 関連オンボーディング文書: [クイックスタートガイド](quickstart.md) | [CLI クイックリファレンス](cli-quick-reference.md)\n- 関連文書: [README](../../../README_ja.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md) | [FAQ](faq.md) | [トラブルシューティング](troubleshooting.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/glossary.md": {
+      "doc_id": "glossary-ja",
+      "theme_index": 27,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/glossary.md",
+      "sha256": "e17489922aa4fa4cfaac5be6026e1a0551ec4bb370e304c3d9d8a59ccfd558b4",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 用語集（Glossary）— pgextwin\n\n- 言語: [English](../../en/docs/glossary.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n`pgextwin` のドキュメント、`pgextwin.catalog.feed/v1`、および CLI 1.0（`{{CLI_RELEASE_VERSION}}`）で使用される主要用語の定義です。\n\n## 1. 主要用語\n\n- **カタログ（Catalog）**: `pgextwin list` および `pgextwin download` が参照する構造化パッケージ一覧（`pgextwin.catalog.feed/v1`）。\n- **カテゴリ（Category / `--category`）**: パッケージの用途別分類（`extensions` / `spatial` / `tools` / `drivers`）。\n- **CLI（`pgextwin`）**: `list`、`download`、`verify`、`COMMAND --help`、`--version` を提供するローカル Windows コマンドラインツール。\n- **非侵襲境界（Non-Invasive Boundary）**: いずれの `pgextwin` コマンドもインストール・アップグレード・アンインストールや PostgreSQL ファイル・Windows レジストリ・外部設定ファイル・データベースの変更を行わないという設計保証。\n- **配布元（Origin / `--origin`）**: パッケージの配布経路分類（`central` / `external` / `standalone` / `all`）。\n- **出力フォルダ（Output Folder / `--output DIR`）**: 既存の親ディレクトリ配下に作成する新規フォルダ。半角英数字・ハイフン（`-`）・アンダースコア（`_`）のみ使用可能で、Windows 予約デバイス名（`CON`/`PRN`/`AUX`/`NUL`/`COM1`〜`COM9`/`LPT1`〜`LPT9`）は不可。\n- **PostgreSQL メジャーバージョン（`--pg MAJOR`）**: 対応する PostgreSQL メジャー系統（`15`〜`19`）。単体の PostgreSQL 紐づきパッケージ取得時は数値指定が必須。\n- **受領記録（Receipt）**: `pgextwin download` で指定した全対象の取得が成功した場合にのみ、署名付きフィード証明とともに `DIR` 内へ保存される完了記録。\n- **署名付きフィード証明（Signed Feed Proof）**: ダウンロード成功時に `DIR` 内へ保存され、`pgextwin verify DIR` で再検証されるカタログ署名証明（`pgextwin.catalog.feed/v1`）。\n- **枠（Slot）**: パッケージ名・PostgreSQL メジャーバージョン（`15`〜`19`）・アーキテクチャ（`x64` / `x86`）の具体的な組み合わせ単位。\n- **Standalone ツール（Standalone Tool）**: 特定の PostgreSQL メジャーバージョンに紐づかない単体ツール。数値の `--pg MAJOR` を指定しない場合のみ対象に含まれる。\n- **検証（Verification / `pgextwin verify DIR`）**: 出力フォルダ全体を対象に（アーキテクチャフィルタなし）、受領記録・署名付きフィード証明・元ファイルバイト列を読み取り専用で再確認する処理。\n\n## 2. 関連文書\n\n- 対訳: [Glossary (EN)](../../en/docs/glossary.md)\n- 関連概念ガイド: [基本概念](concepts.md) | [アーキテクチャ概要](architecture-overview.md)\n- 関連文書: [はじめに](getting-started.md) | [CLI クイックリファレンス](cli-quick-reference.md) | [FAQ](faq.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/index.md": {
+      "doc_id": "docs-hub-ja",
+      "theme_index": 34,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/index.md",
+      "sha256": "48e3ba7b1821a9c49719995d6448a0f1de53dd99dcee87a44411c57a38f709f7",
+      "placeholders": [
+        "{{CLI_RELEASE_TAG}}",
+        "{{REVIEW_DATE}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# pgextwin ドキュメントハブ\n\n- 言語: [English](../../en/docs/index.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}` | CLI リリース: `{{CLI_RELEASE_TAG}}` | 最終確認日: `{{REVIEW_DATE}}`\n\n## 1. pgextwin ドキュメントへようこそ\n\n`pgextwin` は、署名済みカタログ（`pgextwin.catalog.feed/v1`）から Windows 版 PostgreSQL 拡張機能パッケージおよびスタンドアロンツールを一覧表示・ダウンロード・オフライン検証するための非侵襲 CLI です。PostgreSQL 本体、Windows サービス、Windows レジストリ、外部設定ファイル、独自の `PGEXTWIN_*` 環境変数に依存せず、指定した新規 `--output DIR` にのみファイルを出力します。\n\n本ドキュメントハブは、**必須公開ドキュメント 34 テーマ（EN/JA 計 68 文書）**の正本入口・総目次です。\n\n## 2. クイックコマンド確認（CLI 1.0）\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_run01\npgextwin verify C:\\pgextwin-staging\\pg17_x64_run01\npgextwin download --help\n```\n\n対応 `--origin`: `central` / `external` / `standalone` / `all`。対応 `--category`: `extensions` / `spatial` / `tools` / `drivers`。対応 PostgreSQL メジャーバージョン: `15`–`19`（または `all`。`standalone` ツールは数値の `--pg MAJOR` を指定しない場合にのみ含まれます）。対応アーキテクチャ: `x64` / `x86`（`--all` 指定時は `--origin` と `--arch` の明示が必須）。コマンド全仕様は [CLI 1.0 完全リファレンス](cli-reference.md)、日常の早見表は [CLI クイックリファレンス](cli-quick-reference.md) を参照してください。\n\n## 3. はじめに・導入と基本操作（テーマ 1–10）\n\n| # | テーマ | 配置先 / ドキュメント |\n| --- | --- | --- |\n| 1 | ドキュメントハブ（本ページ） | [ドキュメントハブ](index.md) |\n| 2 | Web サイト紹介コピー | [Web サイトトップ](../index.html)（`website-copy.md`） |\n| 3 | Getting Started（導入ガイド） | [はじめに](getting-started.md) |\n| 4 | クイックスタート | [クイックスタートガイド](quickstart.md) |\n| 5 | インストールガイド | [インストールガイド](install.md) |\n| 6 | ダウンロードガイド | [ダウンロードガイド](download.md) |\n| 7 | オフライン検証ガイド | [検証（Verify）ガイド](verify.md) |\n| 8 | アップグレード・アンインストールガイド | [アップグレード・アンインストールガイド](upgrade-uninstall.md) |\n| 9 | よくある質問（FAQ） | [FAQ](faq.md) |\n| 10 | トラブルシューティング | [トラブルシューティング](troubleshooting.md) |\n\n## 4. 概念・リファレンス・実践レシピ（テーマ 11–20）\n\n| # | テーマ | 配置先 / ドキュメント |\n| --- | --- | --- |\n| 11 | CLI クイックリファレンス | [CLI クイックリファレンス](cli-quick-reference.md) |\n| 12 | CLI 1.0 完全リファレンス | [CLI 1.0 完全リファレンス](cli-reference.md) |\n| 13 | カタログフィードリファレンス（`pgextwin.catalog.feed/v1`） | [リファレンス: カタログ・署名付きフィード](reference-catalog-feed.md) |\n| 14 | JSON 出力・自動化リファレンス | [API リファレンス: JSON 出力・自動化連携](api-json-automation.md) |\n| 15 | 基本概念（Concepts） | [基本概念](concepts.md) |\n| 16 | アーキテクチャ概要 | [アーキテクチャ概要](architecture-overview.md) |\n| 17 | 用語集（Glossary） | [用語集](glossary.md) |\n| 18 | ユースケース | [ユースケース](use-cases.md) |\n| 19 | 実行例（Examples） | [CLI コマンド例](examples.md) |\n| 20 | 実践レシピ（Recipes） | [運用レシピ](recipes.md) |\n\n## 5. リリース・ライフサイクル・リポジトリ規約（テーマ 21–31）\n\n| # | テーマ | 配置先 / ドキュメント |\n| --- | --- | --- |\n| 21 | リポジトリ README | [README](../../../README_ja.md) |\n| 22 | リリースノート | リリースノート（ビルド側リポジトリ `docs/RELEASE_NOTES_ja.md`） |\n| 23 | 変更履歴（Changelog） | [CHANGELOG](../../../CHANGELOG_ja.md) |\n| 24 | バージョニング方針 | [バージョニング方針](../../../docs/VERSIONING_ja.md) |\n| 25 | 非推奨化（Deprecation）方針 | [非推奨化方針](../../../docs/DEPRECATION_ja.md) |\n| 26 | コントリビューションガイド | コントリビューションガイド（ビルド側リポジトリ `CONTRIBUTING_ja.md`） |\n| 27 | セキュリティポリシー | セキュリティポリシー（ビルド側リポジトリ `SECURITY_ja.md`） |\n| 28 | サポートポリシー | サポートポリシー（ビルド側リポジトリ `SUPPORT_ja.md`） |\n| 29 | 行動規範（Code of Conduct） | [行動規範](../../../CODE_OF_CONDUCT_ja.md) |\n| 30 | Issue テンプレート（バグ報告／機能要望） | `.github/ISSUE_TEMPLATE/bug_report_ja.md`、`.github/ISSUE_TEMPLATE/feature_request_ja.md` |\n| 31 | Pull Request テンプレート | `.github/PULL_REQUEST_TEMPLATE_ja.md` |\n\n## 6. 法務・プライバシー・アクセシビリティおよびオフラインヘルプ（テーマ 32–34）\n\n| # | テーマ | 配置先 / ドキュメント |\n| --- | --- | --- |\n| 32 | プライバシー方針 | [プライバシー方針](privacy.md) |\n| 33 | 利用規約 | [利用規約](terms.md) |\n| 34 | アクセシビリティ方針 | [アクセシビリティ方針](accessibility.md) |\n\n- **対訳版**: 同一の必須 34 テーマを収録する英語版ドキュメントハブは [Documentation Hub (EN)](../../en/docs/index.md) を参照してください。\n- **追加運用ガイド**: 移行・CI/CD・エアギャップ搬送・Windows 権限・監査運用などの追加運用ガイドは、必須 34 テーマとは別枠で `{{SITE_BASE_URL}}` 配下に公開されます。\n- **オフラインヘルプ**: ローカル環境でオプションを確認したい場合は、いつでも `pgextwin COMMAND --help` を実行できます。\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/install.md": {
+      "doc_id": "install-ja",
+      "theme_index": 7,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/install.md",
+      "sha256": "a642b07725be62265e823164bb931d2c6af2fd73e6fccfbf94571e4347908137",
+      "placeholders": [
+        "{{CLI_EXE_URL}}",
+        "{{CLI_RELEASE_TAG}}",
+        "{{CLI_SHA256}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# インストールガイド — pgextwin（Windows）\n\n> 対訳: [English (`site/en/docs/install.md`)](../../en/docs/install.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 前提条件\n\n- **OS**: Windows（中央ビルド拡張機能は `x64`。CLI のフィルタは `--arch x86|all` にも対応）\n- **PostgreSQL**: 導入済みの PostgreSQL `15` / `16` / `17` / `18` / `19`\n- **CLI**: `{{CLI_EXE_URL}}` から取得し、SHA-256 `{{CLI_SHA256}}` を確認した `pgextwin.exe`（`{{CLI_RELEASE_TAG}}`、いずれも公開確定まで未確定）。ローカルで `pgextwin --version` を確認します。\n\n## 2. ステップ 1: 適合パッケージの確認\n\n対象 PostgreSQL メジャーバージョン（例: PostgreSQL `17`）のパッケージ一覧を確認します。\n\n```powershell\npgextwin list --pg 17 --arch x64\n```\n\n`--query TEXT`、`--origin central|external|standalone|all`、`--category extensions|spatial|tools|drivers` での絞り込みや `--json` 出力にも対応しています。詳細は `pgextwin list --help` で確認できます。\n\n## 3. ステップ 2: 検証済みアーカイブのダウンロード\n\n既存の親ディレクトリ配下に**新規フォルダ名**を指定して単体パッケージを取得します（ASCII 英数字、`-`、`_` のみ。`CON`、`PRN`、`AUX`、`NUL`、`COM1`–`COM9`、`LPT1`–`LPT9` の予約デバイス名は不可）。\n\n```powershell\npgextwin download postgis --pg 17 --arch x64 --output .\\pgextwin_pg17\n```\n\n一括取得する場合は `--origin` と `--arch` を明示します（`standalone` ツールは数値の `--pg MAJOR` を指定しない場合にのみ含まれます）。\n\n```powershell\npgextwin download --all --origin central --pg 17 --arch x64 --output .\\pgextwin_central_pg17\n```\n\n`pgextwin` は非侵襲であり、PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更しません。選択対象すべてが成功した場合にのみ、完了レシートと署名済み `pgextwin.catalog.feed/v1` 証跡を `--output DIR` に書き出します。\n\n## 4. ステップ 3: ステージングディレクトリのオフライン検証\n\nPostgreSQL へコピーする前に、取得ファイル・レシート・署名済みフィード証跡を検証します。\n\n```powershell\npgextwin verify .\\pgextwin_pg17 --json\n```\n\n`pgextwin verify DIR` はアーキテクチャフィルタなしでディレクトリ全体をオフライン検証します。\n\n## 5. ステップ 4: PostgreSQL への配置と有効化\n\n1. 検証済みアーカイブ内の README、ライセンスファイル、第三者通知を確認します。\n2. 拡張機能ファイル（`lib\\`、`share\\extension\\` など）を対応する PostgreSQL インストール先へコピーします（`shared_preload_libraries` が必要な拡張では PostgreSQL サービスを再起動します）。\n3. `psql` で接続し、`CREATE EXTENSION <extension_name>;` を実行します。\n\n## 6. 関連ドキュメント\n\n- **FAQ・トラブルシューティング**: [faq.md](faq.md)、[troubleshooting.md](troubleshooting.md)\n- **詳細 CLI ガイド**: `download-ja.md`、`verify-ja.md`、`upgrade-uninstall-ja.md`、`quickstart-ja.md`、`cli-reference-ja.md`\n- **リポジトリ・サポート**: `README_ja.md`、`website-copy-ja.md`、`SUPPORT_ja.md`、`docs-hub-ja.md`\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/privacy.md": {
+      "doc_id": "privacy-ja",
+      "theme_index": 13,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/privacy.md",
+      "sha256": "f9d7c2b8daa2857cbed3860040e12bf41da051aca08bb72c05c87075f8f82bcd",
+      "placeholders": [
+        "{{EFFECTIVE_DATE}}",
+        "{{GA_ID}}",
+        "{{PRIVACY_CONTACT_EMAIL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# プライバシーポリシー — pgextwin カタログ Web サイトおよび CLI\n\n> 対訳: [English (`site/en/docs/privacy.md`)](../../en/docs/privacy.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`） | 発効日: `{{EFFECTIVE_DATE}}`（未確定）\n\n## 1. 静的サイトおよびデータ収集の最小化\n\npgextwin カタログ Web サイトは、GitHub Pages 上で配信する静的ドキュメントおよびカタログサイトとして設計しています。ユーザーアカウント登録、ログインセッション、コメント入力欄は設けず、利用者の個人プロフィール情報を直接収集・保存しません。\n\n## 2. ホスティング事業者のアクセスログ\n\n本静的サイトは GitHub Pages 経由で配信されるため、標準的なサーバーアクセスログ（IP アドレス、ブラウザのユーザーエージェント、リファラ、アクセスパス等）は GitHub のプライバシー声明に従って取り扱われます。pgextwin メンテナ側で独自のアプリケーションサーバーを運用したり、生の IP ログを保存したりすることはありません。\n\n## 3. 任意のアクセス解析\n\n正式公開時または公開後に集計的なウェブ解析（`{{GA_ID}}`）が明示的に有効化された場合、ドキュメントの利用状況を把握する目的のみで集計的な `page_view` 指標を取得することがあります。pgextwin の静的ページから個人を特定する情報を意図的に送信することはありません。有効化されるまでアクセス解析は無効であり、`{{GA_ID}}` は未確定です。\n\n## 4. `pgextwin` CLI のプライバシーと非侵襲スコープ\n\n検証済み CLI 1.0 契約（`pgextwin.catalog.feed/v1`）に基づき、`pgextwin` CLI が提供するコマンドは `pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin --version`、`pgextwin COMMAND --help` のみです。\n\n- **テレメトリ非送信**: CLI は利用状況テレメトリ、クラッシュレポート、ホスト構成情報、PostgreSQL データベース内容を外部送信しません。\n- **公開 HTTPS 取得のみ**: `list` および `download` は公開カタログフィード（`pgextwin.catalog.feed/v1`）と拡張アーカイブを HTTPS 経由で取得し、`verify` は取得済みステージングディレクトリに対してローカルで SHA-256 および署名を検証します。\n- **ローカル環境非改変**: CLI は PostgreSQL サーバー本体、データベースカタログ、Windows レジストリ、外部設定ファイルを変更せず、独自の `PGEXTWIN_*` 環境変数も定義しません。\n\n## 5. 外部リンクおよび第三者のポリシー\n\nカタログやドキュメントからリンクしている上流拡張リポジトリ、外部配布ミラー、その他外部サイトにおけるデータ取り扱いは、各提供元のプライバシーポリシーに従います。pgextwin は外部サイトの運用やデータ収集を管理しません。\n\n## 6. プライバシーに関するお問い合わせ・関連文書\n\nプライバシーに関するお問い合わせは `{{PRIVACY_CONTACT_EMAIL}}`（正式公開まで未確定）までご連絡ください。セキュリティ脆弱性や機微な個人情報を公開 Issue に投稿せず、`SECURITY_ja.md` の非公開報告手順に従ってください。\n\n- **関連ポリシー文書**: [terms.md](terms.md) | [accessibility.md](accessibility.md)\n- **関連ドキュメント**: [faq.md](faq.md) | `docs-hub-ja.md` | `README_ja.md` | `website-copy-ja.md` | `SECURITY_ja.md` | `SUPPORT_ja.md` | `CODE_OF_CONDUCT_ja.md`\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/quickstart.md": {
+      "doc_id": "quickstart-ja",
+      "theme_index": 23,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/quickstart.md",
+      "sha256": "b295624355e49e60836b08f9c5556bacfb82c6b6542dd0c2731a4c2ebf45c9fb",
+      "placeholders": [
+        "{{CLI_RELEASE_DOWNLOAD_URL}}",
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# クイックスタートガイド — pgextwin\n\n- 言語: [English](../../en/docs/quickstart.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n`pgextwin` CLI と `pgextwin.catalog.feed/v1` を使い、4 ステップで検証済みのローカルパッケージフォルダを作成する最短手順です。\n\n> **注意:** `pgextwin` は指定フォルダへのダウンロードと検証のみを行います。PostgreSQL 本体、Windows レジストリ、データベースは変更しません。\n\n## 1. CLI バイナリの動作確認\n\n`pgextwin` 実行ファイル（`{{CLI_RELEASE_VERSION}}`、配布 URL: `{{CLI_RELEASE_DOWNLOAD_URL}}`）を `PATH` の通ったフォルダへ配置（または直接実行）し、応答を確認します。\n\n```powershell\npgextwin --version\npgextwin list --help\n```\n\n## 2. 利用中の PostgreSQL メジャー向けパッケージを検索\n\nご利用の PostgreSQL メジャーバージョン（例: `17`）とアーキテクチャ（`x64`）に一致するパッケージを一覧表示します。\n\n```powershell\npgextwin list --pg 17 --arch x64\n```\n\n必要に応じて `--query TEXT`、`--origin central|external|standalone|all`、`--category extensions|spatial|tools|drivers` で絞り込めます。\n\n## 3. 新規出力フォルダへダウンロード\n\n単体の PostgreSQL 紐づきパッケージを取得する場合は、パッケージ名・数値の `--pg MAJOR`・既存の親ディレクトリ配下の **新規フォルダ名**（`--output DIR`）を指定します。\n\n```powershell\npgextwin download NAME --pg 17 --arch x64 --output my_ext_pg17\n```\n\n- `my_ext_pg17` は未作成のフォルダ名である必要があり、半角英数字・ハイフン（`-`）・アンダースコア（`_`）のみ使用できます（Windows 予約デバイス名 `CON` / `PRN` / `AUX` / `NUL` / `COM1`〜`COM9` / `LPT1`〜`LPT9` は不可）。\n- ダウンロード時に元バイト列を転送・再検証し、指定した全対象の取得が成功した場合にのみ受領記録（receipt）と署名付き `pgextwin.catalog.feed/v1` 証明が `my_ext_pg17` 内に保存されます。\n\n## 4. 出力フォルダの検証\n\nファイルを配置する前に、出力フォルダ全体（アーキテクチャフィルタなし）を検証します。\n\n```powershell\npgextwin verify my_ext_pg17\n```\n\n`list` / `download` / `verify` はいずれも `--json` を付けることで、スクリプトや CI パイプライン向けの JSON 出力を取得できます。\n\n## 5. 次のステップおよび関連文書\n\n- 対訳: [Quickstart Guide (EN)](../../en/docs/quickstart.md)\n- 関連オンボーディング文書: [はじめに](getting-started.md) | [CLI クイックリファレンス](cli-quick-reference.md)\n- 関連文書: [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [FAQ](faq.md) | [トラブルシューティング](troubleshooting.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/recipes.md": {
+      "doc_id": "recipes-ja",
+      "theme_index": 30,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/recipes.md",
+      "sha256": "cfdadbebe55f9102f963fdc5a0df73af1696d4456dec37dd97cbe8a7da07ac12",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 運用レシピ（Recipes）— pgextwin\n\n- 言語: [English](../../en/docs/recipes.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n検証済み `pgextwin` CLI 1.0 契約（`pgextwin.catalog.feed/v1`、`{{CLI_RELEASE_VERSION}}`）と安全な Windows PostgreSQL 運用手順を組み合わせた定型レシピ集です。\n\n## 1. レシピ 1: オフライン環境への持ち込みバンドル作成\n\n1. インターネット接続可能な作業端末で新規 ASCII フォルダへダウンロード・検証します。\n   ```powershell\n   pgextwin download --all --origin central --pg 17 --arch x64 --output bundle_pg17_x64\n   pgextwin verify bundle_pg17_x64 --json\n   ```\n2. `bundle_pg17_x64` フォルダ全体（受領記録および署名付き `pgextwin.catalog.feed/v1` 証明を含む）をオフラインの Windows サーバーへコピーします。\n3. 持ち込み先サーバー上で `pgextwin verify bundle_pg17_x64` を再実行し、転送中の破損がないことを確認します。\n4. [インストールガイド](install.md) に従って手動配置します。\n\n## 2. レシピ 2: PostgreSQL メジャーバージョン更新（PG 15〜19）前の事前準備\n\n1. 移行元クラスタで導入済み拡張を確認します（`SELECT extname, extversion FROM pg_extension;`）。\n2. 移行先メジャーバージョン向けのバイナリを専用の新規フォルダへ取得・検証します（例: PG 18 への移行）。\n   ```powershell\n   pgextwin download NAME --pg 18 --arch x64 --output stage_pg18_x64\n   pgextwin verify stage_pg18_x64\n   ```\n3. 配置および SQL アップグレード手順は [アップグレード・アンインストールガイド](upgrade-uninstall.md) に従って実施します。\n\n## 3. レシピ 3: CI での PowerShell 検証ゲート\n\n```powershell\n$verifyJson = pgextwin verify bundle_pg17_x64 --json\nif ($LASTEXITCODE -ne 0) {\n    Write-Error \"pgextwin verify failed; aborting deployment.\"\n    exit 1\n}\n$verifyJson | Out-File -Encoding utf8 verify-result.json\n```\n\n## 4. レシピ 4: ダウンロード中断時の安全なやり直し\n\n受領記録（receipt）および署名付きフィード証明は、指定した全対象の取得が成功した場合にのみ `DIR` 内へ保存されます。中断や `pgextwin verify DIR` の失敗が起きたフォルダは配置に使用せず、ASCII 命名規則（半角英数字・`-`・`_`、Windows 予約デバイス名 `CON`/`PRN`/`AUX`/`NUL`/`COM1`〜`COM9`/`LPT1`〜`LPT9` 不可）を満たす新規の `--output NEW_DIR` を指定して `pgextwin download` と `pgextwin verify NEW_DIR` をやり直してください。\n\n## 5. 関連文書\n\n- 対訳: [Operational Recipes (EN)](../../en/docs/recipes.md)\n- 関連実践ガイド: [ユースケース](use-cases.md) | [CLI コマンド例](examples.md)\n- 関連文書: [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md) | [トラブルシューティング](troubleshooting.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/reference-catalog-feed.md": {
+      "doc_id": "reference-catalog-feed-ja",
+      "theme_index": 31,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/reference-catalog-feed.md",
+      "sha256": "2a47cbaceef0fbbfb6735c1a3a9746ae27ee2f38cfac84d53caeedab3fffd538",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SIGNED_FEED_ENDPOINT_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# リファレンス: カタログ・署名付きフィード — pgextwin\n\n- 言語: [English](../../en/docs/reference-catalog-feed.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n`pgextwin` のカタログ分類軸、出力フォルダ生成物、および署名付きフィード証明仕様（`pgextwin.catalog.feed/v1`、CLI `{{CLI_RELEASE_VERSION}}`）の技術リファレンスです。\n\n## 1. カタログ分類軸\n\n| 分類軸 | オプション | 指定可能な値 | 規則 |\n| --- | --- | --- | --- |\n| 配布元（Origin） | `--origin` | `central`, `external`, `standalone`, `all` | `pgextwin download --all` では明示指定が必須。 |\n| カテゴリ（Category） | `--category` | `extensions`, `spatial`, `tools`, `drivers` | `pgextwin list` および `pgextwin download --all` の任意フィルタ。 |\n| PostgreSQL メジャー | `--pg` | `15`, `16`, `17`, `18`, `19`, `all` | 単体 PG 紐づきパッケージの `download NAME` では数値指定が必須。`standalone` ツールは数値メジャー未指定時のみ対象。 |\n| アーキテクチャ | `--arch` | `x64`, `x86`, `all` | `pgextwin download --all` では明示指定が必須。 |\n\n## 2. 出力フォルダ（`--output DIR`）仕様\n\n- `DIR` は既存の親ディレクトリ配下に作成する **新規フォルダ名** であること。\n- 使用可能文字は半角英字（`A–Z`, `a–z`）、半角数字（`0–9`）、ハイフン（`-`）、アンダースコア（`_`）のみ。\n- Windows 予約デバイス名（`CON`, `PRN`, `AUX`, `NUL`, `COM1`〜`COM9`, `LPT1`〜`LPT9`）は不可。\n\n## 3. 受領記録（Receipt）と署名付きフィード証明（`pgextwin.catalog.feed/v1`）\n\n- 各ダウンロードは元ファイルのバイト列を転送・再検証します。\n- **受領記録（receipt）** および **署名付きフィード証明** は、**指定した全対象の取得が成功した場合にのみ** `DIR` 内に保存されます。\n- 検証済みカタログフィード形式識別子は `pgextwin.catalog.feed/v1` です（公開エンドポイント URL: `{{SIGNED_FEED_ENDPOINT_URL}}`）。\n- `pgextwin verify DIR` は **アーキテクチャフィルタなし** で出力フォルダ全体を検証します。\n\n## 4. 非侵襲契約および関連文書\n\n検証済み CLI 1.0 契約（`list` / `download` / `verify` / `--version` / `COMMAND --help`）の下、`pgextwin` のいずれの操作もインストール・アップグレード・アンインストールや PostgreSQL ファイル・Windows レジストリ・データベースの変更を行わず、外部設定ファイルや独自の `PGEXTWIN_*` 環境変数も定義しません。\n\n- 対訳: [Reference: Catalog & Signed Feed (EN)](../../en/docs/reference-catalog-feed.md)\n- 関連リファレンス: [API リファレンス: JSON 出力・自動化連携](api-json-automation.md) | [CLI 1.0 完全リファレンス](cli-reference.md)\n- 関連文書: [基本概念](concepts.md) | [アーキテクチャ概要](architecture-overview.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/terms.md": {
+      "doc_id": "terms-ja",
+      "theme_index": 14,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/terms.md",
+      "sha256": "8961c7450b5b9dc29867a077076e6cc737a9314caeedb6d6777cad7f66f704e9",
+      "placeholders": [
+        "{{EFFECTIVE_DATE}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 利用規約（Terms of Use）— pgextwin\n\n> 対訳: [English (`site/en/docs/terms.md`)](../../en/docs/terms.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`） | 発効日: `{{EFFECTIVE_DATE}}`（未確定）\n\n## 1. 非公式コミュニティプロジェクトおよび対象範囲\n\npgextwin は、PostgreSQL 15〜19 拡張機能向けの Windows ビルド、署名付きカタログフィード（`pgextwin.catalog.feed/v1`）、および検証 CLI を提供する非公式オープンソースプロジェクトです（対象 origin: `central` / `external` / `standalone`、対象 category: `extensions` / `spatial` / `tools` / `drivers`）。PostgreSQL Global Development Group や各上流拡張開発元による公式提供・支援・推奨ではありません。\n\n## 2. ライセンスおよび第三者の権利\n\n- pgextwin 独自のツール、ビルド定義、およびドキュメントには **PostgreSQL License** を適用します。\n- 各拡張機能、同梱ライブラリ、上流由来パッチには、各パッケージに同梱された上流ライセンスおよび第三者通知の条件がそのまま適用されます。\n- 利用者は導入前に、該当するすべての第三者ライセンスおよび帰属表示要件を確認・遵守する責任を負います。\n\n## 3. 検証責任・非侵襲 CLI および無保証\n\nすべてのアーカイブ、スクリプト、CLI バイナリ、およびカタログ情報は明示・黙示を問わずいかなる保証もなく**現状有姿（AS IS）**で提供されます。\n\n- 検証済み CLI 1.0 契約（`pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin --version`、`pgextwin COMMAND --help`）はステージングディレクトリへの取得と検証のみを行い、PostgreSQL 本体やデータベースを自動改変しません。\n- 検証済みファイルを PostgreSQL サーバーへ配置する前に、利用者は `pgextwin verify DIR`（必要に応じて `--json`）を実行し、非本番環境で互換性とライセンスを確認してください。\n\n## 4. 非収録項目と外部リンク\n\nカタログ内の「非収録」一覧（審査済み 29 件）は情報提供を目的として確認状況と公式参照先を掲載するものです（詳細は `website-copy-ja.md` を参照）。pgextwin は外部サイトや第三者バイナリの可用性、安全性、正確性を管理・保証しません。\n\n## 5. 本規約の変更および関連文書\n\n本利用規約はプロジェクトの更新に伴い改定されることがあります。発効日（`{{EFFECTIVE_DATE}}`）は公開時に確定します。\n\n- **関連ポリシー文書**: [privacy.md](privacy.md) | [accessibility.md](accessibility.md)\n- **関連ドキュメント**: [install.md](install.md) | `docs-hub-ja.md` | `README_ja.md` | `CONTRIBUTING_ja.md` | `website-copy-ja.md` | `SECURITY_ja.md` | `SUPPORT_ja.md` | `CODE_OF_CONDUCT_ja.md`\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/troubleshooting.md": {
+      "doc_id": "troubleshooting-ja",
+      "theme_index": 9,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/troubleshooting.md",
+      "sha256": "ee9e41341ffc2810f2eb83ed614e98c854923931aca5d43d8a953cf800b83732",
+      "placeholders": [
+        "{{BUILD_ISSUES_URL}}",
+        "{{CATALOG_ISSUES_URL}}",
+        "{{DISCUSSIONS_URL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# トラブルシューティング — pgextwin（Windows）\n\n> 対訳: [English (`site/en/docs/troubleshooting.md`)](../../en/docs/troubleshooting.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. CLI ダウンロード・検証時の問題\n\n### `pgextwin download` で出力先フォルダが拒否される\n- `--output DIR` は**既存の親ディレクトリ配下の新規フォルダ名**である必要があります。\n- 使用可能文字は ASCII 英数字、ハイフン（`-`）、アンダースコア（`_`）のみで、Windows 予約デバイス名（`CON`、`PRN`、`AUX`、`NUL`、`COM1`–`COM9`、`LPT1`–`LPT9`）は使用できません。\n\n### パッケージが見つからない／セレクタ指定エラー（`--pg`・`--arch`・`--origin`）\n- PostgreSQL 依存の単体拡張には数値の `--pg MAJOR`（`15`–`19`）が必要です。`standalone` ツールは数値の `--pg MAJOR` を指定しない場合のみ対象に含まれます。\n- 一括取得（`pgextwin download --all`）では `--origin`（`central|external|standalone|all`）と `--arch`（`x64|x86|all`）の明示が必要です。\n- 正確なパッケージ名・origin・オプション確認には `pgextwin list --query <name> --json` または `pgextwin COMMAND --help` を実行してください。\n\n### `pgextwin verify DIR` が失敗する\n- **新しい**出力フォルダ名を指定して `pgextwin download` をやり直してください。途中中断したダウンロードでは完了レシートや署名済み `pgextwin.catalog.feed/v1` 証跡は生成されません。\n- ウイルス対策ソフトによる隔離や手動編集が `DIR` 内で発生していないか確認してください。\n- `pgextwin verify DIR` はアーキテクチャフィルタなしでディレクトリ全体を検証します。\n\n## 2. PostgreSQL 読み込み時の問題\n\n### `ERROR: could not load library ...` または DLL 不足\n- 取得パッケージが対象 PostgreSQL メジャーバージョン（`15`–`19`）およびアーキテクチャ（`x64`）と一致しているか確認してください。\n- 検証済みアーカイブに含まれる依存 DLL がすべて拡張 DLL とあわせて配置されているか確認してください。\n- 拡張機能が `postgresql.conf` の `shared_preload_libraries` 設定と PostgreSQL サービス再起動を必要とするか確認してください。\n\n## 3. 解決しない場合の問い合わせ先\n\nIssue 起票前に、`SUPPORT_ja.md` の案内に従い `pgextwin --version` および `pgextwin verify DIR --json` の出力を控えてください。\n\n- **CLI・カタログの不具合**: `{{CATALOG_ISSUES_URL}}`（正式公開まで未確定）\n- **ビルド・パッケージの不具合**: `{{BUILD_ISSUES_URL}}`（正式公開まで未確定）\n- **コミュニティ Q&A**: `{{DISCUSSIONS_URL}}`（正式公開まで未確定）\n- **セキュリティ脆弱性**: 公開 Issue には投稿せず、`SECURITY_ja.md` に従ってください。\n\n## 4. 関連ドキュメント\n\n- **インストール・FAQ**: [install.md](install.md)、[faq.md](faq.md)\n- **リポジトリ・セキュリティ・サポート**: `README_ja.md`、`SECURITY_ja.md`、`SUPPORT_ja.md`\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/upgrade-uninstall.md": {
+      "doc_id": "upgrade-uninstall-ja",
+      "theme_index": 21,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/upgrade-uninstall.md",
+      "sha256": "fae59726804705507b1e1f74be3efa9ef402f1ead98a89779d3f5c72e62dfd56",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# アップグレード・アンインストールガイド — pgextwin\n\n- 言語: [English](../../en/docs/upgrade-uninstall.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n> **重要:** 検証済み CLI 1.0 契約（`pgextwin.catalog.feed/v1`）に基づき、`pgextwin` CLI コマンド（`list` / `download` / `verify` / `--version` / `COMMAND --help`）はソフトウェアのインストール・アップグレード・アンインストールや、PostgreSQL サーバー・データベースの自動変更を行いません。以下の配置・SQL 適用・削除手順は管理者が手動で実施します。\n\n## 1. 拡張機能のアップグレード（同一 PostgreSQL メジャーバージョン内）\n\n1. **データベースのバックアップを取得**し、現在導入されている拡張バージョンを記録します。\n   ```sql\n   SELECT extname, extversion FROM pg_extension ORDER BY extname;\n   ```\n2. **新パッケージのダウンロードと検証**を新しい出力フォルダに対して実行します（[ダウンロードガイド](download.md) および [検証（Verify）ガイド](verify.md) を参照）。\n   ```powershell\n   pgextwin download NAME --pg MAJOR --arch x64 --output NEW_DIR\n   pgextwin verify NEW_DIR\n   ```\n3. **DLL がロックされている場合は PostgreSQL サービスを停止**し、`NEW_DIR` 内の検証済み DLL・`.control`・`.sql` ファイルを PostgreSQL インストールディレクトリへ上書き配置した後、サービスを再起動します。\n4. 拡張機能を導入している **各データベースで SQL アップグレードを実行**します。\n   ```sql\n   ALTER EXTENSION <extension_name> UPDATE;\n   ```\n   （拡張機能側の要件によりバージョン指定が必要な場合は `ALTER EXTENSION <extension_name> UPDATE TO '<target_version>';` を使用します。）\n5. `SELECT extname, extversion FROM pg_extension;` で更新後のバージョンを確認します。\n\n## 2. PostgreSQL メジャーバージョン更新時（PG 15〜19）の注意\n\n拡張機能バイナリは PostgreSQL メジャーバージョン（`15`〜`19`、[バージョニング方針](../../../docs/VERSIONING_ja.md) および [非推奨化方針](../../../docs/DEPRECATION_ja.md) 参照）ごとにビルドされています。新しいメジャーバージョンへ移行する場合は以下を実施してください。\n- 移行先の `--pg MAJOR` に一致するパッケージを `pgextwin download` で取得し、`pgextwin verify DIR` で検証する。\n- `pg_upgrade` や論理バックアップ復元（`pg_dump` / `pg_restore`）の前に、検証済みバイナリを移行先 PostgreSQL のディレクトリへ配置する。\n\n## 3. 拡張機能のアンインストール\n\n1. 拡張機能を導入している **すべてのデータベースで拡張を削除**します。\n   ```sql\n   DROP EXTENSION <extension_name>;\n   ```\n   依存オブジェクトがある場合は、`CASCADE` を使う前に影響範囲を必ず確認してください。\n2. **`postgresql.conf` の設定解除（該当する場合）**: `shared_preload_libraries` に当該拡張を記載している場合は記述を削除し、PostgreSQL サービスを再起動して DLL の読み込みを解除します。\n3. **配置済みファイルの手動削除**: PostgreSQL インストールディレクトリ（`lib` および `share\\extension`）から当該拡張の DLL・`.control`・`.sql` ファイルを手動で削除し、不要になった作業用ダウンロードフォルダも整理します。\n\n## 4. 関連文書\n\n- 対訳: [Upgrade & Uninstall Guide (EN)](../../en/docs/upgrade-uninstall.md)\n- 関連ワークフローガイド: [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md)\n- 関連文書: [インストールガイド](install.md) | [FAQ](faq.md) | [トラブルシューティング](troubleshooting.md) | [利用規約](terms.md) | [バージョニング方針](../../../docs/VERSIONING_ja.md) | [非推奨化方針](../../../docs/DEPRECATION_ja.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/use-cases.md": {
+      "doc_id": "use-cases-ja",
+      "theme_index": 28,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/use-cases.md",
+      "sha256": "17bf0dd49a79374bf25b14bb9d0a851db7ca4f246661addcc33b5bfd9f9802eb",
+      "placeholders": [
+        "{{CLI_RELEASE_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# ユースケース（Use Cases）— pgextwin\n\n- 言語: [English](../../en/docs/use-cases.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\nWindows 環境の PostgreSQL 運用チームが `pgextwin`（`{{CLI_RELEASE_VERSION}}`）と `pgextwin.catalog.feed/v1` を使って拡張機能パッケージを取得・検証する代表的な利用シーンです。\n\n> **運用境界:** いずれの利用シーンでも、`pgextwin`（`list` / `download` / `verify` / `--version` / `COMMAND --help`）はローカルフォルダへのダウンロードと検証のみを行います。インストール・アップグレード・アンインストールや、PostgreSQL サーバー・Windows レジストリ・データベースの変更は行いません。\n\n## 1. オフライン・閉域網サーバーへの事前ステージング\n\n外部ネットワークに接続できない DB サーバー向けに、インターネット接続可能な作業端末で `pgextwin download` と `pgextwin verify DIR` を実行し、検証済みフォルダを閉域網へ持ち込んでからオフラインで再度 `pgextwin verify DIR` を実行し、手動配置（[インストールガイド](install.md)）を行います。\n\n## 2. CI/CD パイプラインでの事前検証と監査ログ取得\n\nインフラ自動化パイプラインから `pgextwin list --json`、`pgextwin download ... --json`、`pgextwin verify DIR --json` を実行し、機械可読な検証ログを残したうえで社内イメージや配布アーカイブへ組み込みます。\n\n## 3. 複数 PostgreSQL メジャーバージョン環境（PG 15〜19）の準備\n\n複数の PostgreSQL メジャーバージョン（`15`〜`19`）を並行運用する組織では、メジャーバージョン・アーキテクチャ（`x64` / `x86`）ごとに別の出力フォルダを作成して事前検証することで、稼働中インスタンスへ影響を与えずに移行準備（[アップグレード・アンインストールガイド](upgrade-uninstall.md)）を進められます。\n\n## 4. Standalone ツールの単独取得\n\n特定の PostgreSQL メジャーバージョンに依存しない単体ツール（`--origin standalone`）が必要な場合は、数値の `--pg MAJOR` を指定せずに検索・取得して利用します。\n\n## 5. 関連文書\n\n- 対訳: [Use Cases (EN)](../../en/docs/use-cases.md)\n- 関連実践ガイド: [CLI コマンド例](examples.md) | [運用レシピ](recipes.md)\n- 関連文書: [はじめに](getting-started.md) | [ダウンロードガイド](download.md) | [検証（Verify）ガイド](verify.md) | [インストールガイド](install.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md) | [アーキテクチャ概要](architecture-overview.md)\n"
+    },
+    "catalog-clean-candidate:site/ja/docs/verify.md": {
+      "doc_id": "verify-ja",
+      "theme_index": 20,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "site/ja/docs/verify.md",
+      "sha256": "6779943f310c232de248c20bb8dd1ad91eb7c203a0e709677463c9142025de58",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 検証（Verify）ガイド — pgextwin\n\n- 言語: [English](../../en/docs/verify.md) | 日本語\n- ドキュメントサイト: `{{SITE_BASE_URL}}`\n\n> **読み取り専用保証:** `pgextwin verify` はローカルファイルの検証のみを行います。ダウンロード済みファイル、PostgreSQL バイナリ、設定ファイル、Windows レジストリ、データベースを一切変更しません。\n\n## 1. フォルダ検証の実行\n\n正常完了した `pgextwin download` で作成された出力フォルダを指定して `pgextwin verify` を実行します（ヘルプおよび版数は `pgextwin verify --help`・`pgextwin --version` で確認できます）。\n\n```powershell\npgextwin verify DIR [--json]\n```\n\n- `DIR`: 正常完了した `pgextwin download` によって作成された出力フォルダ。\n- `--json`: CI/CD ログや自動化チェックで扱いやすい JSON 形式で検証結果を出力します。\n- `pgextwin verify DIR` はアーキテクチャによる絞り込みを行わず、**フォルダ全体**を検証対象とします。\n\n## 2. 検証される内容\n\n`pgextwin download` が全対象の取得に成功すると、`DIR` 内に受領記録（receipt）と署名付き `pgextwin.catalog.feed/v1` 証明が保存されます。`pgextwin verify DIR` は以下を確認します。\n\n1. **署名付きフィード証明**: 保存されたカタログ証明が署名付き `pgextwin.catalog.feed/v1` 契約に適合していること。\n2. **受領記録（receipt）の整合性**: 受領記録に記載された対象ファイルが欠損なく揃っていること。\n3. **元ファイルバイト列の一致**: ダウンロード済み各ファイルのバイト列を検証済み SHA-256 メタデータと照合し、破損・途中切断・改ざんがないこと。\n\n## 3. 検証が失敗した場合の対処\n\n中断されたダウンロードによる受領記録の欠落、ファイル改変、ハッシュ／署名不一致などで `pgextwin verify DIR` が失敗した場合は、以下を実施してください。\n\n1. そのフォルダ内のファイルは **PostgreSQL へ配置しない** でください。\n2. [ダウンロードガイド](download.md) の `--output DIR` 規則に従った **新しい** 出力フォルダ（`--output NEW_DIR`）を指定し、`pgextwin download` を再実行します。\n3. `pgextwin verify NEW_DIR` を再実行し、検証成功を確認してから手動配置（[インストールガイド](install.md)）へ進んでください。\n\n## 4. 関連文書\n\n- 対訳: [Verify Guide (EN)](../../en/docs/verify.md)\n- 関連ワークフローガイド: [ダウンロードガイド](download.md) | [アップグレード・アンインストールガイド](upgrade-uninstall.md)\n- 関連文書: [インストールガイド](install.md) | [FAQ](faq.md) | [トラブルシューティング](troubleshooting.md) | [利用規約](terms.md) | セキュリティポリシー（`SECURITY_ja.md`）\n"
+    },
+    "shared-2repo:.github/ISSUE_TEMPLATE/bug_report_en.md": {
+      "doc_id": "issue-templates-en",
+      "theme_index": 11,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": ".github/ISSUE_TEMPLATE/bug_report_en.md",
+      "sha256": "82a3199e75da44370485cfaefd8a1f8aa8170ca7b8a5fba9d4e54062e7ddb4a7",
+      "placeholders": [
+        "{{CLI_RELEASE_TAG}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Bug Report — pgextwin\n\n> Bilingual pair: [日本語 (`bug_report_ja.md`)](bug_report_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)  \n> **Security notice**: Do NOT report security vulnerabilities here. Follow `SECURITY.md`. Before filing, review `troubleshooting-en.md` and `SUPPORT.md`.\n\n## 1. Summary\n\nConcise description of the build, packaging, CLI, or `pgextwin.catalog.feed/v1` catalog issue.\n\n## 2. Environment\n\n- Windows version and architecture (`x64` / `x86`)\n- PostgreSQL major and minor version (`15` / `16` / `17` / `18` / `19`)\n- `pgextwin --version` (`{{CLI_RELEASE_TAG}}`, if applicable)\n- Extension name, version, and package origin (`central` / `external` / `standalone`)\n\n## 3. Reproduction Steps & Verification Status\n\n1. Exact command run (`pgextwin list` / `pgextwin download` / `pgextwin verify` / `CREATE EXTENSION ...`)\n2. Observed error output and exit code\n3. Expected behavior\n4. Did `pgextwin verify DIR --json` pass? (`Yes` / `No` / `N/A`)\n\n## 4. Related Documentation\n\n- **Feature Request & PR Template**: [feature_request_en.md](feature_request_en.md), [../PULL_REQUEST_TEMPLATE.md](../PULL_REQUEST_TEMPLATE.md)\n- **Code of Conduct & Support**: [../../CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md), `SUPPORT.md`, `SECURITY.md`\n"
+    },
+    "shared-2repo:.github/ISSUE_TEMPLATE/bug_report_ja.md": {
+      "doc_id": "issue-templates-ja",
+      "theme_index": 11,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": ".github/ISSUE_TEMPLATE/bug_report_ja.md",
+      "sha256": "bc1109eb76aaa0d9810ad93f65d283407abf4aef50008b6d079d0f2b8454ab08",
+      "placeholders": [
+        "{{CLI_RELEASE_TAG}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# バグ報告 — pgextwin\n\n> 対訳: [English (`bug_report_en.md`)](bug_report_en.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）  \n> **セキュリティ注意**: セキュリティ脆弱性はここへ投稿せず、`SECURITY_ja.md` に従ってください。起票前に `troubleshooting-ja.md` および `SUPPORT_ja.md` をご確認ください。\n\n## 1. 概要\n\nビルド・パッケージ・CLI・`pgextwin.catalog.feed/v1` カタログに関する不具合の要約。\n\n## 2. 環境\n\n- Windows のバージョンおよびアーキテクチャ（`x64` / `x86`）\n- PostgreSQL のメジャー・マイナーバージョン（`15` / `16` / `17` / `18` / `19`）\n- `pgextwin --version`（`{{CLI_RELEASE_TAG}}`、該当する場合）\n- 拡張機能名・バージョン・origin（`central` / `external` / `standalone`）\n\n## 3. 再現手順・検証状況\n\n1. 実行した正確なコマンド（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `CREATE EXTENSION ...`）\n2. 発生したエラー出力と終了コード\n3. 期待した動作\n4. `pgextwin verify DIR --json` は通過しましたか？（`はい` / `いいえ` / `該当なし`）\n\n## 4. 関連ドキュメント\n\n- **機能要望・PR テンプレート**: [feature_request_ja.md](feature_request_ja.md)、[../PULL_REQUEST_TEMPLATE_ja.md](../PULL_REQUEST_TEMPLATE_ja.md)\n- **行動規範・サポート**: [../../CODE_OF_CONDUCT_ja.md](../../CODE_OF_CONDUCT_ja.md)、`SUPPORT_ja.md`、`SECURITY_ja.md`\n"
+    },
+    "shared-2repo:.github/ISSUE_TEMPLATE/feature_request_en.md": {
+      "doc_id": "issue-templates-en",
+      "theme_index": 11,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": ".github/ISSUE_TEMPLATE/feature_request_en.md",
+      "sha256": "67923a348f03b12e672ba60ec7fe7c4045bbca1b5b48d376e9941081fbc4ca96",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Feature / Extension Request — pgextwin\n\n> Bilingual pair: [日本語 (`feature_request_ja.md`)](feature_request_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Pre-Check\n\n- [ ] I checked the catalog's **Non-included** list (29 reviewed items; see `website-copy-en.md`) to confirm this item is not already documented as excluded.\n\n## 2. Summary\n\nDescribe the requested extension, CLI (`pgextwin.catalog.feed/v1`) capability, or catalog improvement.\n\n## 3. Upstream & License Details (for Extension Requests)\n\n- Upstream repository / official URL\n- Upstream license (SPDX identifier and license file path)\n- Target PostgreSQL major versions (`15` / `16` / `17` / `18` / `19`)\n- Known Windows `x64` / MSVC build requirements or bundled dependencies\n\n## 4. Motivation & Related Documentation\n\n- Explain why this addition helps Windows PostgreSQL users.\n- **Bug Report & PR Template**: [bug_report_en.md](bug_report_en.md), [../PULL_REQUEST_TEMPLATE.md](../PULL_REQUEST_TEMPLATE.md)\n- **Code of Conduct & Contributing**: [../../CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md), `CONTRIBUTING.md`\n"
+    },
+    "shared-2repo:.github/ISSUE_TEMPLATE/feature_request_ja.md": {
+      "doc_id": "issue-templates-ja",
+      "theme_index": 11,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": ".github/ISSUE_TEMPLATE/feature_request_ja.md",
+      "sha256": "f00eec8219d3437ed23c6a60386dfba2f170f3558f84e14bf480e61ea3572833",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 機能・拡張機能追加要望 — pgextwin\n\n> 対訳: [English (`feature_request_en.md`)](feature_request_en.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 事前確認\n\n- [ ] カタログの**非収録**リスト（審査済み29件、`website-copy-ja.md` 参照）を確認し、すでに非収録対象として記載されていないことを確認しました。\n\n## 2. 概要\n\n要望する拡張機能・CLI（`pgextwin.catalog.feed/v1`）機能・カタログ改善の内容。\n\n## 3. 上流・ライセンス情報（拡張機能追加要望の場合）\n\n- 上流リポジトリ／公式 URL\n- 上流ライセンス（SPDX 識別子およびライセンスファイル所在）\n- 対象 PostgreSQL メジャーバージョン（`15` / `16` / `17` / `18` / `19`）\n- 既知の Windows `x64` / MSVC ビルド要件や同梱依存ライブラリ\n\n## 4. 背景・目的および関連ドキュメント\n\n- Windows 版 PostgreSQL 利用者にとっての有用性を記載してください。\n- **バグ報告・PR テンプレート**: [bug_report_ja.md](bug_report_ja.md)、[../PULL_REQUEST_TEMPLATE_ja.md](../PULL_REQUEST_TEMPLATE_ja.md)\n- **行動規範・貢献ガイド**: [../../CODE_OF_CONDUCT_ja.md](../../CODE_OF_CONDUCT_ja.md)、`CONTRIBUTING_ja.md`\n"
+    },
+    "shared-2repo:.github/PULL_REQUEST_TEMPLATE.md": {
+      "doc_id": "pr-template-en",
+      "theme_index": 12,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": ".github/PULL_REQUEST_TEMPLATE.md",
+      "sha256": "8ff03a68e07382ec573ce145829fe121e21c21c892defa71e4a40524eed58702",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Pull Request Template — English\n\n> Bilingual pair: [日本語 (`PULL_REQUEST_TEMPLATE_ja.md`)](PULL_REQUEST_TEMPLATE_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Summary\n\nBriefly describe the change and link any related issue (see [ISSUE_TEMPLATE/bug_report_en.md](ISSUE_TEMPLATE/bug_report_en.md) and [ISSUE_TEMPLATE/feature_request_en.md](ISSUE_TEMPLATE/feature_request_en.md)).\n\n## 2. Target Scope\n\n- [ ] `pgextwin/build` (extension recipe / Windows `x64` patch / workflow / smoke test)\n- [ ] `pgextwin/catalog` (CLI 1.0 / signed `pgextwin.catalog.feed/v1` tooling / bilingual website / docs)\n\n## 3. Mandatory Checklist\n\n- [ ] License files and third-party notices are verified and included (PostgreSQL License for original `pgextwin` files; upstream terms preserved per `CONTRIBUTING.md`).\n- [ ] Upstream tag or commit pins and Windows `x64` compatibility patches are explicitly documented.\n- [ ] Local unit tests or smoke tests pass for the affected PostgreSQL major versions (`15`–`19`) or CLI 1.0 commands (`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`).\n- [ ] No fabricated URLs, SHA-256 hashes, credentials, or private local paths are introduced.\n- [ ] Security vulnerabilities are NOT disclosed in this PR (follow `SECURITY.md`).\n- [ ] Participation follows [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md).\n\n## 4. Related Documentation\n\n- **Code of Conduct & Issue Templates**: [../CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [ISSUE_TEMPLATE/bug_report_en.md](ISSUE_TEMPLATE/bug_report_en.md), [ISSUE_TEMPLATE/feature_request_en.md](ISSUE_TEMPLATE/feature_request_en.md)\n- **Repository README & Contributing**: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n"
+    },
+    "shared-2repo:.github/PULL_REQUEST_TEMPLATE_ja.md": {
+      "doc_id": "pr-template-ja",
+      "theme_index": 12,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": ".github/PULL_REQUEST_TEMPLATE_ja.md",
+      "sha256": "2ba2f6e21415101d45272b2e9c96a6f0e8f6c8e2860b84ba008a307a5f42cd1e",
+      "placeholders": [
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Pull Request テンプレート — 日本語\n\n> 対訳: [English (`PULL_REQUEST_TEMPLATE.md`)](PULL_REQUEST_TEMPLATE.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 変更概要\n\n変更内容を簡潔に記述し、関連する Issue（[ISSUE_TEMPLATE/bug_report_ja.md](ISSUE_TEMPLATE/bug_report_ja.md)・[ISSUE_TEMPLATE/feature_request_ja.md](ISSUE_TEMPLATE/feature_request_ja.md) 参照）をリンクしてください。\n\n## 2. 対象範囲\n\n- [ ] `pgextwin/build`（拡張機能レシピ／Windows `x64` パッチ／ワークフロー／スモークテスト）\n- [ ] `pgextwin/catalog`（CLI 1.0／署名済み `pgextwin.catalog.feed/v1` ツール／日英 Web サイト／ドキュメント）\n\n## 3. 必須チェックリスト\n\n- [ ] ライセンスファイルと第三者通知を確認・同梱している（`pgextwin` 独自ファイルは PostgreSQL License、上流条件を保持。詳細は `CONTRIBUTING_ja.md`）。\n- [ ] 上流タグ／コミットピンおよび Windows `x64` 互換パッチを明示している。\n- [ ] 影響する PostgreSQL メジャーバージョン（`15`–`19`）または CLI 1.0 コマンド（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`）のローカルテスト／スモークテストが通過している。\n- [ ] 未確認の URL・SHA-256 ハッシュ・認証情報・ローカル固有パスを混入させていない。\n- [ ] セキュリティ脆弱性を本 PR に含めていない（`SECURITY_ja.md` に従うこと）。\n- [ ] [../CODE_OF_CONDUCT_ja.md](../CODE_OF_CONDUCT_ja.md) を遵守している。\n\n## 4. 関連ドキュメント\n\n- **行動規範・Issue テンプレート**: [../CODE_OF_CONDUCT_ja.md](../CODE_OF_CONDUCT_ja.md)、[ISSUE_TEMPLATE/bug_report_ja.md](ISSUE_TEMPLATE/bug_report_ja.md)、[ISSUE_TEMPLATE/feature_request_ja.md](ISSUE_TEMPLATE/feature_request_ja.md)\n- **リポジトリ README・貢献ガイド**: `README_ja.md`、`CONTRIBUTING_ja.md`、`SECURITY_ja.md`\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n"
+    },
+    "shared-2repo:CHANGELOG.md": {
+      "doc_id": "changelog-en",
+      "theme_index": 16,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "CHANGELOG.md",
+      "sha256": "fb39626884ec71db5395791da7ddf96ddd980fe04640a034342fb61e6c141dbb",
+      "placeholders": [
+        "{{CLI_VERSION}}",
+        "{{RELEASE_DATE}}",
+        "{{RELEASE_TAG}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Changelog — pgextwin\n\n> Bilingual pair: [日本語 (`CHANGELOG_ja.md`)](CHANGELOG_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Format & Scope\n\nAll notable changes to the `pgextwin` repositories (`pgextwin/build` and `pgextwin/catalog`) are recorded in this changelog. Entries follow the Keep a Changelog 1.1.0 convention and the [Versioning Policy](docs/VERSIONING.md); deprecation announcements follow the [Deprecation & End-of-Life Policy](docs/DEPRECATION.md).\n\n## 2. [Unreleased]\n\n### Added\n- Clean 2-repository structure for `pgextwin/build` (Windows PostgreSQL 15–19 extension recipes, adapters, smoke tests, and upstream license/third-party notices) and `pgextwin/catalog` (signed catalog tooling for `pgextwin.catalog.feed/v1`, verified CLI 1.0 contract, and bilingual documentation).\n- Transparent documentation of 29 reviewed non-included items with factual status notes and official upstream references (see `website-copy-en.md`).\n\n## 3. [`{{RELEASE_TAG}}`] — `{{RELEASE_DATE}}`\n\n### Added\n- Initial public release of the `pgextwin/build` and `pgextwin/catalog` repositories.\n- Standalone Windows CLI `{{CLI_VERSION}}` implementing the verified CLI 1.0 contract (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, `pgextwin COMMAND --help`) with signed `pgextwin.catalog.feed/v1` proof and local SHA-256 verification.\n- Bilingual English/Japanese Catalog Website at `{{SITE_BASE_URL}}` (final URL and locale slugs undetermined until release publication).\n\n## 4. Related Documents\n\n- **Companion lifecycle documents**: [docs/VERSIONING.md](docs/VERSIONING.md) | [docs/DEPRECATION.md](docs/DEPRECATION.md)\n- **Repository & policy docs**: [README.md](README.md) | [docs/releases/release-notes-en.md](docs/releases/release-notes-en.md) | [CONTRIBUTING.md](CONTRIBUTING.md) | [SECURITY.md](SECURITY.md) | [SUPPORT.md](SUPPORT.md) | `docs-hub-en.md` | `website-copy-en.md` | `terms.md`\n"
+    },
+    "shared-2repo:CHANGELOG_ja.md": {
+      "doc_id": "changelog-ja",
+      "theme_index": 16,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "CHANGELOG_ja.md",
+      "sha256": "6764fa1ecc3d921b27c3c72e65b83f7138010efdf9c5685e5e2264f4603fba94",
+      "placeholders": [
+        "{{CLI_VERSION}}",
+        "{{RELEASE_DATE}}",
+        "{{RELEASE_TAG}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 変更履歴（Changelog）— pgextwin\n\n> 対訳: [English (`CHANGELOG.md`)](CHANGELOG.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 記載形式および対象範囲\n\n`pgextwin` リポジトリ（`pgextwin/build` および `pgextwin/catalog`）における主な変更を本変更履歴に記録します。記載形式は Keep a Changelog 1.1.0 規約および [バージョニング方針](docs/VERSIONING_ja.md) に準拠し、非推奨化告知は [非推奨・サポート終了方針](docs/DEPRECATION_ja.md) に従います。\n\n## 2. [Unreleased]\n\n### Added\n- `pgextwin/build`（Windows 向け PostgreSQL 15〜19 拡張レシピ・アダプタ・スモークテスト・上流ライセンスおよび第三者通知）および `pgextwin/catalog`（`pgextwin.catalog.feed/v1` 向け署名付きカタログツール・検証済み CLI 1.0 契約・日英ドキュメント）の 2 リポジトリ構成。\n- 審査済み非収録 29 件の確認状況と公式参照先の別掲ドキュメント（詳細は `website-copy-ja.md` を参照）。\n\n## 3. [`{{RELEASE_TAG}}`] — `{{RELEASE_DATE}}`\n\n### Added\n- `pgextwin/build` および `pgextwin/catalog` リポジトリの初回公開リリース。\n- 検証済み CLI 1.0 契約（`pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin --version`、`pgextwin COMMAND --help`）と署名付き `pgextwin.catalog.feed/v1` 証明・ローカル SHA-256 検証を備えた単体 Windows CLI `{{CLI_VERSION}}`。\n- 日英バイリンガルカタログ Web サイト（`{{SITE_BASE_URL}}`、最終 URL および言語別スラッグは正式公開まで未確定）。\n\n## 4. 関連文書\n\n- **関連ライフサイクル文書**: [docs/VERSIONING_ja.md](docs/VERSIONING_ja.md) | [docs/DEPRECATION_ja.md](docs/DEPRECATION_ja.md)\n- **リポジトリ・ポリシー文書**: [README_ja.md](README_ja.md) | [docs/releases/release-notes-ja.md](docs/releases/release-notes-ja.md) | [CONTRIBUTING_ja.md](CONTRIBUTING_ja.md) | [SECURITY_ja.md](SECURITY_ja.md) | [SUPPORT_ja.md](SUPPORT_ja.md) | `docs-hub-ja.md` | `website-copy-ja.md` | `terms.md`\n"
+    },
+    "shared-2repo:CODE_OF_CONDUCT.md": {
+      "doc_id": "code-of-conduct-en",
+      "theme_index": 10,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "CODE_OF_CONDUCT.md",
+      "sha256": "596f1e7740001d101739a7136e68733fad9fed6c6d17e162ee5f633f1dfd81fd",
+      "placeholders": [
+        "{{CONDUCT_CONTACT_EMAIL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Code of Conduct — pgextwin\n\n> Bilingual pair: [日本語 (`CODE_OF_CONDUCT_ja.md`)](CODE_OF_CONDUCT_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. Our Pledge\n\nWe are committed to providing a respectful, welcoming, and harassment-free experience for everyone participating in `pgextwin` (`pgextwin/build` and `pgextwin/catalog`), regardless of experience level, background, or identity.\n\n## 2. Expected Behavior\n\n- Communicate constructively and focus criticism on technical merit, packaging accuracy, CLI 1.0 contract fidelity (`pgextwin.catalog.feed/v1`), and verifiable facts.\n- Respect upstream extension maintainers and their licensing and third-party notice terms.\n- Provide reproducible details when opening issues (`.github/ISSUE_TEMPLATE/bug_report_en.md`, `.github/ISSUE_TEMPLATE/feature_request_en.md`) or reviewing pull requests ([.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)).\n\n## 3. Unacceptable Behavior\n\n- Harassment, personal attacks, discriminatory language, or intimidation.\n- Publishing others' private information without explicit permission.\n- Disclosing unpatched security vulnerabilities in public issues or pull requests (use `SECURITY.md` instead).\n\n## 4. Enforcement and Reporting\n\nInstances of abusive or unacceptable behavior may be reported privately to the project maintainers at `{{CONDUCT_CONTACT_EMAIL}}` (undetermined until release publication). All reports are reviewed fairly and confidentially.\n\n## 5. Related Documentation\n\n- **Issue & Pull Request Templates**: [.github/ISSUE_TEMPLATE/bug_report_en.md](.github/ISSUE_TEMPLATE/bug_report_en.md), [.github/ISSUE_TEMPLATE/feature_request_en.md](.github/ISSUE_TEMPLATE/feature_request_en.md), [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md)\n- **Contributing, Security & Support**: `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`\n- **Documentation Hub**: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n"
+    },
+    "shared-2repo:CODE_OF_CONDUCT_ja.md": {
+      "doc_id": "code-of-conduct-ja",
+      "theme_index": 10,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "CODE_OF_CONDUCT_ja.md",
+      "sha256": "381e75588de26d0b862969f05e8b90ee9e744844edd9407e6c9f3396a94e04b3",
+      "placeholders": [
+        "{{CONDUCT_CONTACT_EMAIL}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 行動規範（Code of Conduct）— pgextwin\n\n> 対訳: [English (`CODE_OF_CONDUCT.md`)](CODE_OF_CONDUCT.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. 基本方針\n\n私たちは、経験・背景・属性にかかわらず、`pgextwin`（`pgextwin/build` および `pgextwin/catalog`）に参加するすべての人が互いに敬意を払い、安心して協働できる環境を維持します。\n\n## 2. 推奨される行動\n\n- 建設的に対話し、議論は技術的妥当性・パッケージ品質・CLI 1.0 契約（`pgextwin.catalog.feed/v1`）への整合性・検証可能な事実に焦点を当てること。\n- 上流拡張機能のメンテナーおよびそのライセンス・第三者通知条件を尊重すること。\n- Issue 起票（`.github/ISSUE_TEMPLATE/bug_report_ja.md`・`.github/ISSUE_TEMPLATE/feature_request_ja.md`）やプルリクエストレビュー（[.github/PULL_REQUEST_TEMPLATE_ja.md](.github/PULL_REQUEST_TEMPLATE_ja.md)）において再現可能な事実情報を添えること。\n\n## 3. 許容されない行動\n\n- ハラスメント、個人攻撃、差別的表現、威圧行為。\n- 明示的な許可なく他者の個人情報を公開する行為。\n- 未修正のセキュリティ脆弱性を公開 Issue やプルリクエストへ投稿する行為（`SECURITY_ja.md` に従ってください）。\n\n## 4. 報告と対応\n\n不適切な言動や違反行為を確認した場合は、非公開連絡先 `{{CONDUCT_CONTACT_EMAIL}}`（正式公開まで未確定）へご報告ください。すべての報告は公正かつ秘密厳守で対応します。\n\n## 5. 関連ドキュメント\n\n- **Issue・Pull Request テンプレート**: [.github/ISSUE_TEMPLATE/bug_report_ja.md](.github/ISSUE_TEMPLATE/bug_report_ja.md)、[.github/ISSUE_TEMPLATE/feature_request_ja.md](.github/ISSUE_TEMPLATE/feature_request_ja.md)、[.github/PULL_REQUEST_TEMPLATE_ja.md](.github/PULL_REQUEST_TEMPLATE_ja.md)\n- **貢献・セキュリティ・サポート**: `CONTRIBUTING_ja.md`、`SECURITY_ja.md`、`SUPPORT_ja.md`\n- **ドキュメントハブ**: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n"
+    },
+    "shared-2repo:docs/DEPRECATION.md": {
+      "doc_id": "deprecation-en",
+      "theme_index": 18,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "docs/DEPRECATION.md",
+      "sha256": "72a2ebc4c04d5fc5d6b4b1fafe4aaae256d9c7a7a6dbb5f149615bfc2abeb910",
+      "placeholders": [
+        "{{DEPRECATION_NOTICE_WINDOW}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Deprecation & End-of-Life Policy — pgextwin\n\n> Bilingual pair: [日本語 (`DEPRECATION_ja.md`)](DEPRECATION_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. PostgreSQL Major Version Lifecycle\n\n- `pgextwin` builds and verifies Windows extension packages for supported PostgreSQL major versions (`15`, `16`, `17`, `18`, `19`) under the `pgextwin.catalog.feed/v1` contract.\n- When a PostgreSQL major version reaches upstream PostgreSQL Global Development Group End-of-Life (EOL), new builds for that major version will be deprecated and discontinued after an advance notice period (`{{DEPRECATION_NOTICE_WINDOW}}`, undetermined until release publication).\n\n## 2. Upstream Extension Discontinuation or License Changes\n\n- If an upstream extension is discontinued, archived, or changes its license or redistribution terms so that clean Windows binary distribution can no longer be verified, it is removed from active inclusion and documented transparently in the catalog's **Non-included** list (see `website-copy-en.md`) with factual reasons and official upstream references.\n\n## 3. CLI Flag & Feed Format Deprecation\n\n- Deprecated CLI flags (within the verified `pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help` surface) or catalog feed schema versions (`pgextwin.catalog.feed/v1`) are announced in [../CHANGELOG.md](../CHANGELOG.md) and [releases/release-notes-en.md](releases/release-notes-en.md) at least `{{DEPRECATION_NOTICE_WINDOW}}` before removal in a subsequent major release per [VERSIONING.md](VERSIONING.md).\n\n## 4. Published Archive Integrity & Emergency Withdrawal\n\n- Previously published SHA-256 digests and release records are never silently altered.\n- If an emergency withdrawal is required due to a verified security vulnerability (handled under [../SECURITY.md](../SECURITY.md)) or licensing defect, the withdrawal and its factual rationale are recorded explicitly in [../CHANGELOG.md](../CHANGELOG.md) and catalog metadata.\n\n## 5. Related Documents\n\n- **Companion lifecycle documents**: [../CHANGELOG.md](../CHANGELOG.md) | [VERSIONING.md](VERSIONING.md)\n- **Repository & policy docs**: [../README.md](../README.md) | [releases/release-notes-en.md](releases/release-notes-en.md) | [../SECURITY.md](../SECURITY.md) | [../SUPPORT.md](../SUPPORT.md) | `docs-hub-en.md` | `website-copy-en.md` | `terms.md`\n"
+    },
+    "shared-2repo:docs/DEPRECATION_ja.md": {
+      "doc_id": "deprecation-ja",
+      "theme_index": 18,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "docs/DEPRECATION_ja.md",
+      "sha256": "9a3c7efbc637a86b78fe3b4e553e49afeef13338417a767d66a4764305a8c864",
+      "placeholders": [
+        "{{DEPRECATION_NOTICE_WINDOW}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# 非推奨・サポート終了方針（Deprecation Policy）— pgextwin\n\n> 対訳: [English (`DEPRECATION.md`)](DEPRECATION.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. PostgreSQL メジャーバージョンのライフサイクル\n\n- `pgextwin` は `pgextwin.catalog.feed/v1` 契約のもと、対応中の PostgreSQL メジャーバージョン（`15` / `16` / `17` / `18` / `19`）向けに Windows 拡張パッケージをビルド・検証します。\n- 上流 PostgreSQL Global Development Group のサポート終了（EOL）を迎えたメジャーバージョンについては、事前告知期間（`{{DEPRECATION_NOTICE_WINDOW}}`、正式公開まで未確定）を経て新規ビルドの提供を終了します。\n\n## 2. 上流拡張機能の廃止・ライセンス変更時の扱い\n\n- 上流プロジェクトが廃止・アーカイブされた場合や、ライセンス／再配布条件の変更によりクリーンな Windows バイナリ配布の根拠を維持できなくなった場合は、収録対象から外し、事実に基づく理由と公式参照先をカタログ内の「非収録」一覧（`website-copy-ja.md` 参照）へ明記します。\n\n## 3. CLI オプション・フィード形式の非推奨化\n\n- 非推奨となる CLI オプション（検証済みコマンド面 `pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help` の範囲）やカタログフィードスキーマ版（`pgextwin.catalog.feed/v1`）は、[VERSIONING_ja.md](VERSIONING_ja.md) に従い次期メジャー版で削除する前に少なくとも `{{DEPRECATION_NOTICE_WINDOW}}` 前に [../CHANGELOG_ja.md](../CHANGELOG_ja.md) および [releases/release-notes-ja.md](releases/release-notes-ja.md) で告知します。\n\n## 4. 公開済みアーカイブの保全と緊急取り下げ\n\n- 公開済みの SHA-256 ダイジェストやリリース記録を無断で書き換えることはしません。\n- 確認済みのセキュリティ脆弱性（[../SECURITY_ja.md](../SECURITY_ja.md) に基づく対応）またはライセンス上の不備により緊急取り下げが必要な場合は、取り下げの事実と根拠を [../CHANGELOG_ja.md](../CHANGELOG_ja.md) およびカタログメタデータに明示的に記録します。\n\n## 5. 関連文書\n\n- **関連ライフサイクル文書**: [../CHANGELOG_ja.md](../CHANGELOG_ja.md) | [VERSIONING_ja.md](VERSIONING_ja.md)\n- **リポジトリ・ポリシー文書**: [../README_ja.md](../README_ja.md) | [releases/release-notes-ja.md](releases/release-notes-ja.md) | [../SECURITY_ja.md](../SECURITY_ja.md) | [../SUPPORT_ja.md](../SUPPORT_ja.md) | `docs-hub-ja.md` | `website-copy-ja.md` | `terms.md`\n"
+    },
+    "shared-2repo:docs/VERSIONING.md": {
+      "doc_id": "versioning-en",
+      "theme_index": 17,
+      "lang": "en",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "docs/VERSIONING.md",
+      "sha256": "1111555de482c3ac6c88820b1dc7b4bec0fd59172968df6759d337e24ba483e2",
+      "placeholders": [
+        "{{CLI_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# Versioning Policy — pgextwin\n\n> Bilingual pair: [日本語 (`VERSIONING_ja.md`)](VERSIONING_ja.md) | Docs Hub: `docs-hub-en.md` (public URL undetermined: `{{SITE_BASE_URL}}`)\n\n## 1. CLI Versioning (`pgextwin.exe`)\n\n- The standalone Windows CLI follows Semantic Versioning (`MAJOR.MINOR.PATCH`) and is tagged as `cli-v<MAJOR>.<MINOR>.<PATCH>` (initial public tag `{{CLI_VERSION}}`, undetermined until release publication).\n- **MAJOR**: Breaking changes to CLI subcommands (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, `pgextwin COMMAND --help`), flags, `--json` output schema, or exit codes defined under the CLI 1.0 contract.\n- **MINOR**: Backward-compatible additions such as new filters, options, or optional `--json` fields that preserve existing CLI 1.0 behavior.\n- **PATCH**: Bug fixes, verification hardening, and documentation updates without altering the CLI contract.\n\n## 2. Extension Packages (`pgextwin/build`)\n\n- Each extension package preserves the exact upstream version/tag and binds explicitly to a single PostgreSQL major version (`15`, `16`, `17`, `18`, or `19`) and target architecture (`x64` or `x86` per CLI 1.0 contract, with current build focus on Windows x64).\n- Rebuild revisions for the same upstream version and PostgreSQL major are distinguished through package metadata, SHA-256 digests, and release provenance rather than mutating previously published archives in place.\n\n## 3. Signed Catalog Feed Schema (`pgextwin.catalog.feed/v1`)\n\n- The current verified catalog feed format is `pgextwin.catalog.feed/v1` covering origins (`central`, `external`, `standalone`) and categories (`extensions`, `spatial`, `tools`, `drivers`).\n- Feed schema versions are incremented only when required fields or signature verification proofs change in a non-backward-compatible manner, allowing existing CLI versions to detect incompatible feeds cleanly.\n\n## 4. Related Documents\n\n- **Companion lifecycle documents**: [../CHANGELOG.md](../CHANGELOG.md) | [DEPRECATION.md](DEPRECATION.md)\n- **Repository & policy docs**: [../README.md](../README.md) | [releases/release-notes-en.md](releases/release-notes-en.md) | [../CONTRIBUTING.md](../CONTRIBUTING.md) | [../SECURITY.md](../SECURITY.md) | [../SUPPORT.md](../SUPPORT.md) | `docs-hub-en.md` | `terms.md`\n"
+    },
+    "shared-2repo:docs/VERSIONING_ja.md": {
+      "doc_id": "versioning-ja",
+      "theme_index": 17,
+      "lang": "ja",
+      "target_repos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "destination_path": "docs/VERSIONING_ja.md",
+      "sha256": "9a83b05cd00d76f9fda15b19e47c2d816839a34680fb0981640fef14e6083690",
+      "placeholders": [
+        "{{CLI_VERSION}}",
+        "{{SITE_BASE_URL}}"
+      ],
+      "content": "# バージョニング方針（Versioning Policy）— pgextwin\n\n> 対訳: [English (`VERSIONING.md`)](VERSIONING.md) | ドキュメントハブ: `docs-hub-ja.md`（公開 URL 未確定: `{{SITE_BASE_URL}}`）\n\n## 1. CLI のバージョニング（`pgextwin.exe`）\n\n- 単体 Windows CLI はセマンティックバージョニング（`MAJOR.MINOR.PATCH`）を採用し、`cli-v<MAJOR>.<MINOR>.<PATCH>` 形式でタグ付けします（初回公開タグ `{{CLI_VERSION}}` は正式公開まで未確定）。\n- **MAJOR**: CLI 1.0 契約に定める CLI サブコマンド（`pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin --version`、`pgextwin COMMAND --help`）、オプション、`--json` 出力スキーマ、または終了コードの非互換変更。\n- **MINOR**: 既存の CLI 1.0 契約を維持した後方互換なフィルタ・オプション・任意 `--json` フィールドの追加。\n- **PATCH**: CLI 契約を変えない不具合修正・検証強化・ドキュメント更新。\n\n## 2. 拡張パッケージ（`pgextwin/build`）\n\n- 各拡張パッケージは上流の版・タグをそのまま保持し、単一の PostgreSQL メジャーバージョン（`15` / `16` / `17` / `18` / `19`）および対象アーキテクチャ（CLI 1.0 契約上 `x64` / `x86`、現行ビルド対象は Windows x64 中心）へ明示的に紐づけます。\n- 同一の上流版・PostgreSQL メジャーに対する再ビルドは、公開済みアーカイブの無断上書きではなく、パッケージメタデータ・SHA-256 ダイジェスト・リリース来歴によって区別します。\n\n## 3. 署名付きカタログフィードスキーマ（`pgextwin.catalog.feed/v1`）\n\n- 現在の検証済みカタログフィード形式は `pgextwin.catalog.feed/v1` であり、対象 origin（`central` / `external` / `standalone`）および category（`extensions` / `spatial` / `tools` / `drivers`）を扱います。\n- 必須フィールドや署名検証証明に非互換変更が生じる場合のみフィードスキーマ版を更新し、既存の CLI バージョンが非互換フィードを安全に検知できるようにします。\n\n## 4. 関連文書\n\n- **関連ライフサイクル文書**: [../CHANGELOG_ja.md](../CHANGELOG_ja.md) | [DEPRECATION_ja.md](DEPRECATION_ja.md)\n- **リポジトリ・ポリシー文書**: [../README_ja.md](../README_ja.md) | [releases/release-notes-ja.md](releases/release-notes-ja.md) | [../CONTRIBUTING_ja.md](../CONTRIBUTING_ja.md) | [../SECURITY_ja.md](../SECURITY_ja.md) | [../SUPPORT_ja.md](../SUPPORT_ja.md) | `docs-hub-ja.md` | `terms.md`\n"
+    }
+  }
+}
