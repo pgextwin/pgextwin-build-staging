@@ -1,0 +1,794 @@
+{
+  "schema": "pgextwin.clean-docs-ready-14-preflight-direct-input-pack.v1",
+  "generatedAtUtc": "2026-12-27T11:04:00Z",
+  "purpose": "Pre-execution preflight direct-input pack for the 14 ready public documents (16 write-slots = 2 overwrite + 14 create) so clean application can execute immediately after NOTICE 83/83 formal closure, without duplicating #1415 bundle files or touching excluded blocked 54 documents.",
+  "numeratorImpact": {
+    "metric": "ready-14 clean-apply preflight direct input",
+    "before": "0/14",
+    "after": "14/14",
+    "delta": 14,
+    "cleanAppliedActual": "0/68",
+    "excludedBlockedDocuments": "54/68"
+  },
+  "reusedCanonicalPrs": {
+    "pr1413FinalReconciled68": "df7e60aa11728517bea389bf0d23a64e0954ce72",
+    "pr1414PlaceholderFactCheck30": "1678440a826703d2bd5d0962016d5205454134be",
+    "pr1415Ready14ApplyBundle": "23fcd6a9c112d64bd1ce3120ec86afab488a4efc",
+    "pr1416Blocked54InstantBundle": "975c090b377204e4c26645d96acb5638b304241b",
+    "pr1422Owner12PlaceholderDecisionPack": "c83a8e9f4c82cbb69bddcd606fa9ec3e448b33e5"
+  },
+  "summaryCounts": {
+    "readyDocumentsCount": 14,
+    "readyEnDocumentsCount": 7,
+    "readyJaDocumentsCount": 7,
+    "totalWriteSlots": 16,
+    "overwriteWriteSlots": 2,
+    "createWriteSlots": 14,
+    "excludedBlockedDocumentsCount": 54,
+    "duplicateDocIdCount": 0,
+    "duplicateSlotIdCount": 0,
+    "missingRequiredFieldCount": 0,
+    "appliedDocumentsActualCount": 0
+  },
+  "excludedScope": {
+    "blockedDocumentsCount": 54,
+    "referencePrs": [
+      "#1416",
+      "#1422"
+    ],
+    "policy": "blocked 54/68文書は本preflightパックの対象外。未確定placeholder値の推測・確定・適用は一切行わない。"
+  },
+  "executionChecklistStages": [
+    {
+      "stage": 1,
+      "stageId": "NOTICE_83_CONFIRMED",
+      "title": "NOTICE正式閉包 83/83 確定確認（dot検収完了）",
+      "steps": [
+        "dot担当の残り10枠（roaringbitmap 5枠・set_user 5枠）の検収完了とNOTICE 83/83正式閉包を確認する",
+        "オーナー最終確認（G1 #1421）のGo承認が記録されていることを確認する"
+      ]
+    },
+    {
+      "stage": 2,
+      "stageId": "PREFLIGHT_RECHECK",
+      "title": "適用直前 preflight 再確認（非破壊・読み取り専用）",
+      "steps": [
+        "対象2リポ（pgextwin/build-clean-candidate, pgextwin/catalog-clean-candidate）の現在HEADが `#1415` preimageスナップショット（`7c0402135dfc` / `0d3ccb8b4a25`）と一致しているか確認する",
+        "`apply_14_finalized_docs.py --check-only` および `test_clean_docs_14_apply_bundle.py`（8/8 PASS）を再実行する",
+        "blocked 54文書（#1416）が適用対象に1件も混入していないことを確認する"
+      ]
+    },
+    {
+      "stage": 3,
+      "stageId": "APPLY_READY_14_DOCS",
+      "title": "ready 14文書（16書込枠）の段階適用",
+      "steps": [
+        "適用順 1〜6（build-clean-candidate 6枠: README EN/JA, CONTRIBUTING EN/JA, PRテンプレート EN/JA）を適用する",
+        "適用順 5〜6の共有PRテンプレート（catalog-clean-candidate 2枠）および適用順 7〜14（catalog Website 8枠: FAQ / Verify / Upgrade-Uninstall / Concepts 各EN/JA）を適用する",
+        "各リポで `git status` と `git diff --stat` を確認し、予定16書込枠（上書2・新規14）以外の変更が0件であることを確認する"
+      ]
+    },
+    {
+      "stage": 4,
+      "stageId": "POST_APPLY_VERIFICATION",
+      "title": "適用後検証（placeholder 0・SHA-256・対訳/相互リンク・テスト）",
+      "steps": [
+        "全16書込枠のSHA-256が `#1415` と完全一致し、`{{...}}` 未解決placeholderが0件であることを機械検証する",
+        "7テーマ×EN/JA対訳リンクおよび文書間相互リンクの整合を確認する",
+        "問題が1件でもあれば即座に切り戻し手順へ移行する"
+      ]
+    }
+  ],
+  "abortConditions": [
+    "NOTICE正式閉包が83/83未達（roaringbitmap / set_user 残り10枠のdot検収未了）の場合",
+    "オーナー最終確認（G1）が未承認の場合",
+    "対象2リポの現在HEADが `#1415` preimage基準（`7c0402135dfc` / `0d3ccb8b4a25`）から予期せずドリフトし、上書2枠または新規14枠に競合が生じた場合",
+    "`apply_14_finalized_docs.py --check-only` または `test_clean_docs_14_apply_bundle.py` が1件でもFAILした場合",
+    "適用対象ファイルに未解決placeholder（`{{` / `}}`）またはSHA-256不一致が1件でも検出された場合",
+    "EN/JA対訳リンクまたは相互リンクの破損、あるいはblocked 54文書（#1416）の誤混入が検知された場合"
+  ],
+  "governance": {
+    "draftPrOnly": true,
+    "reusedPr1415WithoutDuplicatingRenderedFiles": true,
+    "cleanRepoAppliedActualCount": 0,
+    "blocked54ExcludedAndUntouched": true,
+    "formalCatalogInclusion": false,
+    "publication": false,
+    "signing": false,
+    "merging": false,
+    "workflowDispatched": false,
+    "repositoryMutations": false,
+    "upstreamSendPerformed": false,
+    "externalRegistrationOrSubmission": false
+  },
+  "documents": [
+    {
+      "applyOrder": 1,
+      "docId": "repository-readme-en",
+      "themeIndex": 1,
+      "themeId": "repository-readme",
+      "lang": "en",
+      "counterpartDocId": "repository-readme-ja",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "overwrite"
+      ],
+      "targetRepos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/build-clean-candidate:README.md (overwrite)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/build-clean-candidate:README.md",
+          "destinationBucket": "build",
+          "destinationRepo": "pgextwin/build-clean-candidate",
+          "destinationPath": "README.md",
+          "applyAction": "overwrite",
+          "expectedSha256": "0955d10042186e13ab5cbd8d9ea31bb6237824fb58abb36acc9c71cb0ff6e2cb",
+          "lines": 37,
+          "bytes": 2769,
+          "preimageSnapshotSha": "7c0402135dfc4930f88bd1c49566ca4c1f482d02",
+          "preimageVerificationRef": "#1415 (bundles/build/README.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `repository-readme-ja` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/build-clean-candidate:README.md`: preimageスナップショット `7c0402135dfc`（または適用直前コミット）から `git checkout <pre_apply_sha> -- README.md` で原状復帰し、差分ゼロを確認する"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 2,
+      "docId": "repository-readme-ja",
+      "themeIndex": 1,
+      "themeId": "repository-readme",
+      "lang": "ja",
+      "counterpartDocId": "repository-readme-en",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "overwrite"
+      ],
+      "targetRepos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/build-clean-candidate:README_ja.md (overwrite)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/build-clean-candidate:README_ja.md",
+          "destinationBucket": "build",
+          "destinationRepo": "pgextwin/build-clean-candidate",
+          "destinationPath": "README_ja.md",
+          "applyAction": "overwrite",
+          "expectedSha256": "9c0f4d746deda549104b6332d7aa5eef63130418d0a4b1a576a2adad4181d72d",
+          "lines": 37,
+          "bytes": 3220,
+          "preimageSnapshotSha": "7c0402135dfc4930f88bd1c49566ca4c1f482d02",
+          "preimageVerificationRef": "#1415 (bundles/build/README_ja.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `repository-readme-en` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/build-clean-candidate:README_ja.md`: preimageスナップショット `7c0402135dfc`（または適用直前コミット）から `git checkout <pre_apply_sha> -- README_ja.md` で原状復帰し、差分ゼロを確認する"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 3,
+      "docId": "contributing-en",
+      "themeIndex": 3,
+      "themeId": "contributing",
+      "lang": "en",
+      "counterpartDocId": "contributing-ja",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/build-clean-candidate:CONTRIBUTING.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/build-clean-candidate:CONTRIBUTING.md",
+          "destinationBucket": "build",
+          "destinationRepo": "pgextwin/build-clean-candidate",
+          "destinationPath": "CONTRIBUTING.md",
+          "applyAction": "create",
+          "expectedSha256": "e9f25c3e65486edd42b5c71ee9cd5f87860b7fa7b2766c4e6856ec10287eb7e5",
+          "lines": 37,
+          "bytes": 2851,
+          "preimageSnapshotSha": "7c0402135dfc4930f88bd1c49566ca4c1f482d02",
+          "preimageVerificationRef": "#1415 (bundles/build/CONTRIBUTING.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `contributing-ja` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/build-clean-candidate:CONTRIBUTING.md`: 新規作成ファイルのため `git rm CONTRIBUTING.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 4,
+      "docId": "contributing-ja",
+      "themeIndex": 3,
+      "themeId": "contributing",
+      "lang": "ja",
+      "counterpartDocId": "contributing-en",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/build-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/build-clean-candidate:CONTRIBUTING_ja.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/build-clean-candidate:CONTRIBUTING_ja.md",
+          "destinationBucket": "build",
+          "destinationRepo": "pgextwin/build-clean-candidate",
+          "destinationPath": "CONTRIBUTING_ja.md",
+          "applyAction": "create",
+          "expectedSha256": "c07f61c0efca5f0f6d887f2e2f04338683af8147c212cd99b81919ab97830eb0",
+          "lines": 37,
+          "bytes": 3383,
+          "preimageSnapshotSha": "7c0402135dfc4930f88bd1c49566ca4c1f482d02",
+          "preimageVerificationRef": "#1415 (bundles/build/CONTRIBUTING_ja.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `contributing-en` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/build-clean-candidate:CONTRIBUTING_ja.md`: 新規作成ファイルのため `git rm CONTRIBUTING_ja.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 5,
+      "docId": "pr-template-en",
+      "themeIndex": 12,
+      "themeId": "pr-template",
+      "lang": "en",
+      "counterpartDocId": "pr-template-ja",
+      "writeSlotCount": 2,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/build-clean-candidate:.github/PULL_REQUEST_TEMPLATE.md (create)",
+        "pgextwin/catalog-clean-candidate:.github/PULL_REQUEST_TEMPLATE.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/build-clean-candidate:.github/PULL_REQUEST_TEMPLATE.md",
+          "destinationBucket": "build",
+          "destinationRepo": "pgextwin/build-clean-candidate",
+          "destinationPath": ".github/PULL_REQUEST_TEMPLATE.md",
+          "applyAction": "create",
+          "expectedSha256": "2e48ae8db7be5ea59d630843b0831c3c9614115133bfb2bab5ef4e5b2cd7d736",
+          "lines": 27,
+          "bytes": 1903,
+          "preimageSnapshotSha": "7c0402135dfc4930f88bd1c49566ca4c1f482d02",
+          "preimageVerificationRef": "#1415 (bundles/build/.github/PULL_REQUEST_TEMPLATE.md, preimage 16/16 verified)"
+        },
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:.github/PULL_REQUEST_TEMPLATE.md",
+          "destinationBucket": "catalog_repo",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": ".github/PULL_REQUEST_TEMPLATE.md",
+          "applyAction": "create",
+          "expectedSha256": "2e48ae8db7be5ea59d630843b0831c3c9614115133bfb2bab5ef4e5b2cd7d736",
+          "lines": 27,
+          "bytes": 1903,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/.github/PULL_REQUEST_TEMPLATE.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `pr-template-ja` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/build-clean-candidate:.github/PULL_REQUEST_TEMPLATE.md`: 新規作成ファイルのため `git rm .github/PULL_REQUEST_TEMPLATE.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す",
+        "`pgextwin/catalog-clean-candidate:.github/PULL_REQUEST_TEMPLATE.md`: 新規作成ファイルのため `git rm .github/PULL_REQUEST_TEMPLATE.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 6,
+      "docId": "pr-template-ja",
+      "themeIndex": 12,
+      "themeId": "pr-template",
+      "lang": "ja",
+      "counterpartDocId": "pr-template-en",
+      "writeSlotCount": 2,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/build-clean-candidate",
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/build-clean-candidate:.github/PULL_REQUEST_TEMPLATE_ja.md (create)",
+        "pgextwin/catalog-clean-candidate:.github/PULL_REQUEST_TEMPLATE_ja.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/build-clean-candidate:.github/PULL_REQUEST_TEMPLATE_ja.md",
+          "destinationBucket": "build",
+          "destinationRepo": "pgextwin/build-clean-candidate",
+          "destinationPath": ".github/PULL_REQUEST_TEMPLATE_ja.md",
+          "applyAction": "create",
+          "expectedSha256": "cf6053c7dbd8759b7c27c1d8ca7357eaadad3beee6955f174a5b72647dcc3543",
+          "lines": 27,
+          "bytes": 2212,
+          "preimageSnapshotSha": "7c0402135dfc4930f88bd1c49566ca4c1f482d02",
+          "preimageVerificationRef": "#1415 (bundles/build/.github/PULL_REQUEST_TEMPLATE_ja.md, preimage 16/16 verified)"
+        },
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:.github/PULL_REQUEST_TEMPLATE_ja.md",
+          "destinationBucket": "catalog_repo",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": ".github/PULL_REQUEST_TEMPLATE_ja.md",
+          "applyAction": "create",
+          "expectedSha256": "cf6053c7dbd8759b7c27c1d8ca7357eaadad3beee6955f174a5b72647dcc3543",
+          "lines": 27,
+          "bytes": 2212,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/.github/PULL_REQUEST_TEMPLATE_ja.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `pr-template-en` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/build-clean-candidate:.github/PULL_REQUEST_TEMPLATE_ja.md`: 新規作成ファイルのため `git rm .github/PULL_REQUEST_TEMPLATE_ja.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す",
+        "`pgextwin/catalog-clean-candidate:.github/PULL_REQUEST_TEMPLATE_ja.md`: 新規作成ファイルのため `git rm .github/PULL_REQUEST_TEMPLATE_ja.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 7,
+      "docId": "faq-en",
+      "themeIndex": 8,
+      "themeId": "faq",
+      "lang": "en",
+      "counterpartDocId": "faq-ja",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/en/docs/faq.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/en/docs/faq.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/en/docs/faq.md",
+          "applyAction": "create",
+          "expectedSha256": "0ca16dd0014eecf394759ecf820049b6581806960d3dcb9ff19cd02fc5ccb1f3",
+          "lines": 38,
+          "bytes": 2940,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/en/docs/faq.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `faq-ja` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/en/docs/faq.md`: 新規作成ファイルのため `git rm site/en/docs/faq.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 8,
+      "docId": "faq-ja",
+      "themeIndex": 8,
+      "themeId": "faq",
+      "lang": "ja",
+      "counterpartDocId": "faq-en",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/ja/docs/faq.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/ja/docs/faq.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/ja/docs/faq.md",
+          "applyAction": "create",
+          "expectedSha256": "29cb94107aa1fb3f495b4701aecf247b11f8ebeff6ef086fb4fc4e78f0a1be9e",
+          "lines": 38,
+          "bytes": 3532,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/ja/docs/faq.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `faq-en` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/ja/docs/faq.md`: 新規作成ファイルのため `git rm site/ja/docs/faq.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 9,
+      "docId": "verify-en",
+      "themeIndex": 20,
+      "themeId": "verify",
+      "lang": "en",
+      "counterpartDocId": "verify-ja",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/en/docs/verify.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/en/docs/verify.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/en/docs/verify.md",
+          "applyAction": "create",
+          "expectedSha256": "79afddb1ba6a876fb810e047f12f10f1fe5c0236a7c7bc117053653f0b7cd13f",
+          "lines": 40,
+          "bytes": 2420,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/en/docs/verify.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `verify-ja` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/en/docs/verify.md`: 新規作成ファイルのため `git rm site/en/docs/verify.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 10,
+      "docId": "verify-ja",
+      "themeIndex": 20,
+      "themeId": "verify",
+      "lang": "ja",
+      "counterpartDocId": "verify-en",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/ja/docs/verify.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/ja/docs/verify.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/ja/docs/verify.md",
+          "applyAction": "create",
+          "expectedSha256": "4b25cb55bcdac86f37b02cb4f9cae7a131400cf7a7b7044cdd6bab76fb81787d",
+          "lines": 40,
+          "bytes": 3032,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/ja/docs/verify.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `verify-en` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/ja/docs/verify.md`: 新規作成ファイルのため `git rm site/ja/docs/verify.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 11,
+      "docId": "upgrade-uninstall-en",
+      "themeIndex": 21,
+      "themeId": "upgrade-uninstall",
+      "lang": "en",
+      "counterpartDocId": "upgrade-uninstall-ja",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/en/docs/upgrade-uninstall.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/en/docs/upgrade-uninstall.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/en/docs/upgrade-uninstall.md",
+          "applyAction": "create",
+          "expectedSha256": "fde9d9aa870a4524705db07252e07101914e89bf1aeb0e8aa52301ece49ffe7c",
+          "lines": 47,
+          "bytes": 3330,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/en/docs/upgrade-uninstall.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `upgrade-uninstall-ja` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/en/docs/upgrade-uninstall.md`: 新規作成ファイルのため `git rm site/en/docs/upgrade-uninstall.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 12,
+      "docId": "upgrade-uninstall-ja",
+      "themeIndex": 21,
+      "themeId": "upgrade-uninstall",
+      "lang": "ja",
+      "counterpartDocId": "upgrade-uninstall-en",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/ja/docs/upgrade-uninstall.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/ja/docs/upgrade-uninstall.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/ja/docs/upgrade-uninstall.md",
+          "applyAction": "create",
+          "expectedSha256": "54ade79626abaebd6c7f1ebb54efa2bb9c9e14b5b30468a064d6ac64b82ba3c6",
+          "lines": 47,
+          "bytes": 4151,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/ja/docs/upgrade-uninstall.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `upgrade-uninstall-en` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/ja/docs/upgrade-uninstall.md`: 新規作成ファイルのため `git rm site/ja/docs/upgrade-uninstall.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 13,
+      "docId": "concepts-en",
+      "themeIndex": 25,
+      "themeId": "concepts",
+      "lang": "en",
+      "counterpartDocId": "concepts-ja",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/en/docs/concepts.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/en/docs/concepts.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/en/docs/concepts.md",
+          "applyAction": "create",
+          "expectedSha256": "553b182b7000196572f48fc457080b033c9d504231a33ac39fa85b20c4a4d9cc",
+          "lines": 47,
+          "bytes": 3042,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/en/docs/concepts.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `concepts-ja` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/en/docs/concepts.md`: 新規作成ファイルのため `git rm site/en/docs/concepts.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    },
+    {
+      "applyOrder": 14,
+      "docId": "concepts-ja",
+      "themeIndex": 25,
+      "themeId": "concepts",
+      "lang": "ja",
+      "counterpartDocId": "concepts-en",
+      "writeSlotCount": 1,
+      "applyActionsPresent": [
+        "create"
+      ],
+      "targetRepos": [
+        "pgextwin/catalog-clean-candidate"
+      ],
+      "targetPathsSummary": [
+        "pgextwin/catalog-clean-candidate:site/ja/docs/concepts.md (create)"
+      ],
+      "writeSlots": [
+        {
+          "slotId": "pgextwin/catalog-clean-candidate:site/ja/docs/concepts.md",
+          "destinationBucket": "catalog_website",
+          "destinationRepo": "pgextwin/catalog-clean-candidate",
+          "destinationPath": "site/ja/docs/concepts.md",
+          "applyAction": "create",
+          "expectedSha256": "2bf4f6e78fefad809179337512b381b0a957324f645bf65da5727aa6ea897875",
+          "lines": 47,
+          "bytes": 3786,
+          "preimageSnapshotSha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7",
+          "preimageVerificationRef": "#1415 (bundles/catalog/site/ja/docs/concepts.md, preimage 16/16 verified)"
+        }
+      ],
+      "postApplyVerification": {
+        "placeholderZeroCheck": "適用先ファイル内に `{{` または `}}` の未解決placeholderが0件であることを正規表現検査で確認する",
+        "sha256MatchCheck": "適用先ファイルのSHA-256が `#1415` マニフェストの `expectedSha256` と完全一致することを確認する",
+        "enJaCounterpartLinkCheck": "対訳相手 `concepts-en` へのEN/JA切替リンクが正しく記述され、相対/公開パス切れがないことを確認する",
+        "crossLinkCheck": "文書内の相互リンク（README/CONTRIBUTING/FAQ/Verify/Upgrade/Concepts等）が壊れていないことを確認する",
+        "verificationCommands": [
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/apply_14_finalized_docs.py --check-only",
+          "PYTHONDONTWRITEBYTECODE=1 python3 docs/clean-docs-14-finalized-apply-bundle-v1/test_clean_docs_14_apply_bundle.py"
+        ]
+      },
+      "rollbackSteps": [
+        "`pgextwin/catalog-clean-candidate:site/ja/docs/concepts.md`: 新規作成ファイルのため `git rm site/ja/docs/concepts.md`（未コミット時は削除）で撤去し、作業ツリーを適用前状態へ戻す"
+      ],
+      "appliedActual": false,
+      "preflightStatus": "READY_PREFLIGHT_NOT_APPLIED"
+    }
+  ]
+}
