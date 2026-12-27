@@ -1,0 +1,143 @@
+{
+  "schema": "pgextwin.phase-b-2repo-clean-cutover-direct-input.v1",
+  "authored_by": "Muse",
+  "switch_reason": {
+    "requested_primary": "plpgsql_check formal 5-slot (PG15-19) direct-input ready",
+    "duplicate_prs_found": [
+      "#651 (f5fdd6ea)",
+      "#723 (a43b9254)",
+      "#802 (b3e1f145)",
+      "#880 (ea34571c)",
+      "#931-#936 (candidate #930 bound)",
+      "#1075 (d753b276)"
+    ],
+    "switched_to": "Phase B 2-repo clean cutover direct-input pack (executable immediately after G1 final confirmation)",
+    "duplicate_phase_b_prs_found": 0
+  },
+  "g1_precondition": {
+    "required": true,
+    "status": "PENDING_G1_FINAL_CONFIRMATION",
+    "g1_confirmed_in_this_pr": false,
+    "operator_approval_required": true
+  },
+  "numerator_projection": {
+    "metric": "clean切替 Phase B 2リポ",
+    "current": "0/2",
+    "after_g1_and_muse_execution": "2/2",
+    "delta": "+2",
+    "this_pr_numerator_delta": 0,
+    "executed_in_this_pr": false
+  },
+  "measured_live_repositories": {
+    "old_build": {
+      "full_name": "pgextwin/build",
+      "id": 1405931353,
+      "visibility": "public",
+      "private": false,
+      "default_branch": "main",
+      "head_sha": "854efcd52d2b10c0478fd1290a7a6b87874f744a"
+    },
+    "old_catalog": {
+      "full_name": "pgextwin/catalog",
+      "id": 1405939279,
+      "visibility": "public",
+      "private": false,
+      "default_branch": "main",
+      "head_sha": "69cebbe314d2f0ae44406d215c6184c30ded020b"
+    },
+    "clean_build_candidate": {
+      "full_name": "pgextwin/build-clean-candidate",
+      "id": 1512723678,
+      "visibility": "public",
+      "private": false,
+      "default_branch": "main",
+      "head_sha": "f285ef1c57b9bc5035a545d015216cee22e2f301",
+      "note": "Live API measured visibility=public already; still verify public after rename to pgextwin/build"
+    },
+    "clean_catalog_candidate": {
+      "full_name": "pgextwin/catalog-clean-candidate",
+      "id": 1512723737,
+      "visibility": "private",
+      "private": true,
+      "default_branch": "main",
+      "head_sha": "0d3ccb8b4a25d1570df64ccdd1477a4a6690c2e7"
+    },
+    "name_collision_check": {
+      "pgextwin/build-dev_exists": false,
+      "pgextwin/catalog-dev_exists": false
+    }
+  },
+  "cutover_units": [
+    {
+      "unit_index": 1,
+      "unit_id": "build_pair_cutover",
+      "steps": [
+        {
+          "order": 1,
+          "action": "rename_and_privatize_old_build",
+          "target_repo_id": 1405931353,
+          "from_name": "pgextwin/build",
+          "to_name": "pgextwin/build-dev",
+          "target_visibility": "private"
+        },
+        {
+          "order": 2,
+          "action": "rename_and_confirm_public_clean_build",
+          "target_repo_id": 1512723678,
+          "from_name": "pgextwin/build-clean-candidate",
+          "to_name": "pgextwin/build",
+          "target_visibility": "public"
+        }
+      ],
+      "post_verification": [
+        "Confirm pgextwin/build-dev id == 1405931353 and private == true",
+        "Confirm pgextwin/build id == 1512723678 and private == false and visibility == public"
+      ]
+    },
+    {
+      "unit_index": 2,
+      "unit_id": "catalog_pair_cutover",
+      "steps": [
+        {
+          "order": 3,
+          "action": "rename_and_privatize_old_catalog",
+          "target_repo_id": 1405939279,
+          "from_name": "pgextwin/catalog",
+          "to_name": "pgextwin/catalog-dev",
+          "target_visibility": "private"
+        },
+        {
+          "order": 4,
+          "action": "rename_and_publicize_clean_catalog",
+          "target_repo_id": 1512723737,
+          "from_name": "pgextwin/catalog-clean-candidate",
+          "to_name": "pgextwin/catalog",
+          "target_visibility": "public"
+        }
+      ],
+      "post_verification": [
+        "Confirm pgextwin/catalog-dev id == 1405939279 and private == true",
+        "Confirm pgextwin/catalog id == 1512723737 and private == false and visibility == public",
+        "Verify GitHub Pages & non-included 29/29 live display; hand off to SEO #1307 for noindex -> index,follow cutover"
+      ]
+    }
+  ],
+  "related_references": {
+    "clean_pair_seed_pr_1186": "21ed25cd",
+    "clean_catalog_seed_audit_pr_1297": "b15e75647ee091b3a8450f40a1454eafd80c5303",
+    "seo_6_clean_catalog_pr_1307": "c02ecf5700eecbda7d34978b0214eac6b60976c2"
+  },
+  "governance": {
+    "draft_pr_only": true,
+    "repo_create_rename_publicize_delete_executed": false,
+    "formal_inclusion": false,
+    "public_release": false,
+    "signing": false,
+    "merge": false,
+    "mark_ready": false,
+    "workflow_dispatch": false,
+    "external_or_upstream_submission": false,
+    "new_gates_added": 0,
+    "new_denominators_added": 0
+  }
+}
