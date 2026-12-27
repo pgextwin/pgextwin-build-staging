@@ -1,0 +1,52 @@
+{
+  "schema": "pgextwin.wave1-3-bridge-runtime-deps-gap-audit.v1",
+  "authoredBy": "Muse",
+  "reviewedAt": "2026-12-27",
+  "numeratorTransition": {
+    "metric": "Wave 1-3 gap resolution (step 4)",
+    "before": "2/6",
+    "after": "3/6",
+    "delta": 1,
+    "item": "bridge runtime dependency gap resolution (3 extensions, 12 slots, 20 provider edges)"
+  },
+  "observedGaps": [
+    {
+      "id": "BRIDGE-GAP-01",
+      "surface": "extensions/{pgfr_record,pgfr_analyze,timeseries}/tests/smoke-test.ps1",
+      "finding": "Smoke tests hardcode direct downloads from github.com/pgextwin/build/releases/download/{pg_cron/v1.6.8-windows.1,pg_partman/v5.5.1-windows.1} with static SHA-256 tables, lacking a local/bridge artifact injection path for fresh Wave 1-3 builds.",
+      "affectedSlots": 12,
+      "affectedEdges": 16
+    },
+    {
+      "id": "BRIDGE-GAP-02",
+      "surface": "extensions/{pgfr_record,pgfr_analyze,timeseries}/extension.json & pgextwin/catalog/packages/{pgfr_record,pgfr_analyze,timeseries}.json",
+      "finding": "Runtime extension dependencies (pg_cron, pg_partman, pgfr_record) appear only as free-form text in packaging.packageInfo; machine-readable dependency declarations are absent and catalog runtime.sharedPreloadLibraries is [] with preload='none'.",
+      "affectedSlots": 12,
+      "affectedEdges": 20
+    },
+    {
+      "id": "BRIDGE-GAP-03",
+      "surface": "extensions/{pgfr_record,pgfr_analyze,timeseries}/tests/test-contract.json",
+      "finding": "testSetup.settings passes shared_preload_libraries (pg_cron / pg_cron,pg_stat_statements) and cron.use_background_workers=on required by the runtime dependency, while testSetup.preload='none' and testSetup.backgroundWorker=false reflect only the sql-only consumer itself.",
+      "affectedSlots": 12,
+      "affectedEdges": 20
+    }
+  ],
+  "duplicationCheck": {
+    "checkedRepo": "pgextwin/pgextwin-build-staging (400 open PRs through #1292)",
+    "relatedHistoricalPrs": [
+      "#1082 (frozen 095ebfc6 bridge 28-edge formal binding direct input)",
+      "#1086 (execution sequence manual handoff and bridge mode mapping)"
+    ],
+    "duplicateWave1To3ResolutionFound": false
+  },
+  "governance": {
+    "formalInclusionExecuted": false,
+    "publicationExecuted": false,
+    "signingExecuted": false,
+    "mergeExecuted": false,
+    "dispatchExecuted": false,
+    "upstreamSent": false,
+    "pr930Restarted": false
+  }
+}

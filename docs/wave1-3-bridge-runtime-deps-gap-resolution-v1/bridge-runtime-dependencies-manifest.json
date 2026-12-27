@@ -1,0 +1,258 @@
+{
+  "schema": "pgextwin.wave1-3-bridge-runtime-dependencies-manifest.v1",
+  "authoredBy": "Muse",
+  "reviewedAt": "2026-12-27",
+  "consumerExtensionCount": 3,
+  "consumerSlotCount": 12,
+  "providerEdgeCount": 20,
+  "consumers": [
+    {
+      "extension": "pgfr_record",
+      "version": "2.32.1",
+      "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+      "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "sharedPreloadLibrariesRequired": [
+        "pg_cron",
+        "pg_stat_statements"
+      ],
+      "backgroundWorkerRequiredByDependency": true,
+      "createExtensionOrder": [
+        "pg_cron",
+        "pg_stat_statements",
+        "pgfr_record"
+      ],
+      "runtimeDependencies": [
+        {
+          "provider": "pg_cron",
+          "version": "1.6.8",
+          "releaseTag": "pg_cron/v1.6.8-windows.1",
+          "currentSmokeSource": "hardcoded_github_release_download",
+          "requiredArtifacts": [
+            "lib/pg_cron.dll",
+            "share/extension/pg_cron.control",
+            "share/extension/pg_cron--*.sql"
+          ]
+        }
+      ]
+    },
+    {
+      "extension": "pgfr_analyze",
+      "version": "2.32.1",
+      "upstreamRepository": "neptunestation-com/pg_flight_recorder",
+      "upstreamCommit": "9510407846835cf38152fc5abc93485c006aeb9d",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "sharedPreloadLibrariesRequired": [
+        "pg_cron",
+        "pg_stat_statements"
+      ],
+      "backgroundWorkerRequiredByDependency": true,
+      "createExtensionOrder": [
+        "pg_cron",
+        "pg_stat_statements",
+        "pgfr_record",
+        "pgfr_analyze"
+      ],
+      "runtimeDependencies": [
+        {
+          "provider": "pg_cron",
+          "version": "1.6.8",
+          "releaseTag": "pg_cron/v1.6.8-windows.1",
+          "currentSmokeSource": "hardcoded_github_release_download",
+          "requiredArtifacts": [
+            "lib/pg_cron.dll",
+            "share/extension/pg_cron.control",
+            "share/extension/pg_cron--*.sql"
+          ]
+        },
+        {
+          "provider": "pgfr_record",
+          "version": "2.32.1",
+          "releaseTag": null,
+          "currentSmokeSource": "same_upstream_checkout_staging",
+          "requiredArtifacts": [
+            "share/extension/pgfr_record.control",
+            "share/extension/pgfr_record--2.32.1.sql"
+          ]
+        }
+      ]
+    },
+    {
+      "extension": "timeseries",
+      "version": "0.2.1",
+      "upstreamRepository": "ChuckHend/pg_timeseries",
+      "upstreamCommit": "b2ea4cf7289b39df1874cc13a671eb7e0c7e4f1b",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "sharedPreloadLibrariesRequired": [
+        "pg_cron"
+      ],
+      "backgroundWorkerRequiredByDependency": true,
+      "createExtensionOrder": [
+        "pg_partman",
+        "pg_cron",
+        "timeseries"
+      ],
+      "runtimeDependencies": [
+        {
+          "provider": "pg_cron",
+          "version": "1.6.8",
+          "releaseTag": "pg_cron/v1.6.8-windows.1",
+          "currentSmokeSource": "hardcoded_github_release_download",
+          "requiredArtifacts": [
+            "lib/pg_cron.dll",
+            "share/extension/pg_cron.control",
+            "share/extension/pg_cron--*.sql"
+          ]
+        },
+        {
+          "provider": "pg_partman",
+          "version": "5.5.1",
+          "releaseTag": "pg_partman/v5.5.1-windows.1",
+          "currentSmokeSource": "hardcoded_github_release_download",
+          "requiredArtifacts": [
+            "lib/pg_partman_bgw.dll",
+            "share/extension/pg_partman.control",
+            "share/extension/pg_partman--*.sql"
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "consumerSlot": "pgfr_record|15",
+      "providerSlot": "pg_cron|15",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_record|16",
+      "providerSlot": "pg_cron|16",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_record|17",
+      "providerSlot": "pg_cron|17",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_record|18",
+      "providerSlot": "pg_cron|18",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|15",
+      "providerSlot": "pg_cron|15",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|15",
+      "providerSlot": "pgfr_record|15",
+      "providerVersion": "2.32.1",
+      "currentSmokeSource": "same_upstream_checkout_staging"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|16",
+      "providerSlot": "pg_cron|16",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|16",
+      "providerSlot": "pgfr_record|16",
+      "providerVersion": "2.32.1",
+      "currentSmokeSource": "same_upstream_checkout_staging"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|17",
+      "providerSlot": "pg_cron|17",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|17",
+      "providerSlot": "pgfr_record|17",
+      "providerVersion": "2.32.1",
+      "currentSmokeSource": "same_upstream_checkout_staging"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|18",
+      "providerSlot": "pg_cron|18",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "pgfr_analyze|18",
+      "providerSlot": "pgfr_record|18",
+      "providerVersion": "2.32.1",
+      "currentSmokeSource": "same_upstream_checkout_staging"
+    },
+    {
+      "consumerSlot": "timeseries|15",
+      "providerSlot": "pg_cron|15",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "timeseries|15",
+      "providerSlot": "pg_partman|15",
+      "providerVersion": "5.5.1",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "timeseries|16",
+      "providerSlot": "pg_cron|16",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "timeseries|16",
+      "providerSlot": "pg_partman|16",
+      "providerVersion": "5.5.1",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "timeseries|17",
+      "providerSlot": "pg_cron|17",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "timeseries|17",
+      "providerSlot": "pg_partman|17",
+      "providerVersion": "5.5.1",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "timeseries|18",
+      "providerSlot": "pg_cron|18",
+      "providerVersion": "1.6.8",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    },
+    {
+      "consumerSlot": "timeseries|18",
+      "providerSlot": "pg_partman|18",
+      "providerVersion": "5.5.1",
+      "currentSmokeSource": "hardcoded_github_release_download"
+    }
+  ]
+}
