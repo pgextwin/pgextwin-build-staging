@@ -1,0 +1,427 @@
+diff --git a/.github/workflows/cli-presign-build.yml b/.github/workflows/cli-presign-build.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/cli-presign-build.yml
+@@ -0,0 +1,137 @@
++name: CLI unsigned pre-sign build (candidate only)
++on:
++  workflow_dispatch:
++    inputs:
++      expected_commit:
++        description: Exact reviewed candidate checkout SHA
++        required: true
++        type: string
++      mode:
++        description: Generate unsigned feed, Windows CLI, or both
++        required: true
++        type: choice
++        options: [feed, cli, both]
++      catalog_commit:
++        description: Reviewed catalog commit for feed (required for feed/both)
++        required: false
++        type: string
++      catalog_repository_id:
++        description: Reviewed final Catalog numeric repository ID
++        required: true
++        type: string
++      build_repository_id:
++        description: Reviewed final Build numeric repository ID
++        required: true
++        type: string
++      registry_path:
++        description: Reviewed non-secret registry file in exact checkout (feed/both)
++        required: false
++        type: string
++      offline_root_path:
++        description: Reviewed non-secret offline root file in exact checkout (cli/both)
++        required: false
++        type: string
++      offline_root_sha256:
++        description: Independently reviewed offline root digest (cli/both)
++        required: false
++        type: string
++      install_policy_path:
++        description: Optional reviewed non-secret JSON install policy pins in checkout
++        required: false
++        type: string
++      dry_run:
++        description: Validate inputs and plan without generation
++        required: true
++        type: boolean
++        default: true
++permissions:
++  contents: read
++concurrency:
++  group: cli-unsigned-presign-build
++  cancel-in-progress: false
++jobs:
++  prepare:
++    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'pgextwin/catalog-clean-candidate' && github.repository_id == '1512723737' && github.run_attempt == 1 && github.sha == inputs.expected_commit }}
++    runs-on: windows-2022
++    timeout-minutes: 35
++    env:
++      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
++      MODE: ${{ inputs.mode }}
++      CATALOG_COMMIT: ${{ inputs.catalog_commit }}
++      CATALOG_ID: ${{ inputs.catalog_repository_id }}
++      BUILD_ID: ${{ inputs.build_repository_id }}
++      REGISTRY_PATH: ${{ inputs.registry_path }}
++      OFFLINE_ROOT_PATH: ${{ inputs.offline_root_path }}
++      OFFLINE_ROOT_SHA256: ${{ inputs.offline_root_sha256 }}
++      INSTALL_POLICY_PATH: ${{ inputs.install_policy_path }}
++      DRY_RUN: ${{ inputs.dry_run }}
++      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
++      DOTNET_NOLOGO: '1'
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
++        with:
++          ref: ${{ github.sha }}
++          fetch-depth: 1
++          persist-credentials: false
++          submodules: false
++          lfs: false
++      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
++        if: ${{ inputs.mode != 'feed' && !inputs.dry_run }}
++        with:
++          dotnet-version: '11.0.100'
++          cache: false
++      - name: Existing compiler and unsigned generator tests
++        shell: pwsh
++        run: |
++          python -B tools/registry-v1/test_contract.py
++          if ($LASTEXITCODE -ne 0) { throw 'Existing compiler tests failed' }
++          python -B tools/registry-v1/test_prepare_cli_presign.py
++          if ($LASTEXITCODE -ne 0) { throw 'Unsigned generator tests failed' }
++      - name: Generate unsigned candidate only
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = 'Stop'
++          function Get-ReviewedFile([string] $relative) {
++            if ($relative -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._/-]*$' -or ($relative -split '/') -contains '..') {
++              throw 'Expected a tracked relative file path'
++            }
++            $stage = git ls-files --stage -- $relative
++            if ($LASTEXITCODE -ne 0 -or @($stage).Count -ne 1 -or $stage -cnotmatch '^100(644|755) ') {
++              throw 'Expected one tracked regular file'
++            }
++            $full = [IO.Path]::GetFullPath((Join-Path $env:GITHUB_WORKSPACE $relative))
++            $base = [IO.Path]::GetFullPath($env:GITHUB_WORKSPACE).TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
++            if (!$full.StartsWith($base,[StringComparison]::OrdinalIgnoreCase) -or !(Test-Path -LiteralPath $full -PathType Leaf)) {
++              throw 'Reviewed file must be in checkout'
++            }
++            return $full
++          }
++          $argv = @('-B','tools/registry-v1/prepare_cli_presign.py','--mode',$env:MODE,
++            '--source-commit',$env:EXPECTED_COMMIT,'--catalog-repository-id',$env:CATALOG_ID,
++            '--build-repository-id',$env:BUILD_ID,'--output',(Join-Path $env:RUNNER_TEMP 'cli-presign-output'))
++          if ($env:MODE -ne 'cli') {
++            $argv += @('--catalog-commit',$env:CATALOG_COMMIT,'--registry',(Get-ReviewedFile $env:REGISTRY_PATH))
++          }
++          if ($env:MODE -ne 'feed') {
++            $argv += @('--offline-root',(Get-ReviewedFile $env:OFFLINE_ROOT_PATH),'--offline-root-sha256',$env:OFFLINE_ROOT_SHA256)
++            if ($env:INSTALL_POLICY_PATH) {
++              $policy = Get-Content -Raw -LiteralPath (Get-ReviewedFile $env:INSTALL_POLICY_PATH) | ConvertFrom-Json
++              $argv += @('--install-approval-workflow',[string]$policy.InstallApprovalWorkflow,
++                '--install-build-workflow',[string]$policy.InstallBuildWorkflow,'--install-sequence-floor',[string]$policy.InstallSequenceFloor)
++            }
++          }
++          if ($env:DRY_RUN -eq 'true') { $argv += '--dry-run' }
++          python @argv
++          if ($LASTEXITCODE -ne 0) { throw 'Unsigned generation failed' }
++      - name: Retain unsigned candidate files only in a private repository
++        if: ${{ success() && github.event.repository.private && !inputs.dry_run }}
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: cli-presign-unsigned-${{ github.run_id }}-a${{ github.run_attempt }}
++          path: |
++            ${{ runner.temp }}/cli-presign-output/catalog-latest.json
++            ${{ runner.temp }}/cli-presign-output/cli/pgextwin.exe
++            ${{ runner.temp }}/cli-presign-output/presign-build-receipt.json
++          if-no-files-found: error
++          retention-days: 7
++          include-hidden-files: false
+diff --git a/tools/registry-v1/prepare_cli_presign.py b/tools/registry-v1/prepare_cli_presign.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/prepare_cli_presign.py
+@@ -0,0 +1,168 @@
++"""Generate unsigned pre-sign feed/CLI assets in an owned new output directory.
++No signing, release, deployment, asset fetch, or PostgreSQL operation."""
++import argparse
++import hashlib
++import json
++import re
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[1]
++FEED_NAME = "catalog-latest.json"
++CLI_NAME = "pgextwin.exe"
++RECEIPT_NAME = "presign-build-receipt.json"
++
++def digest(path):
++    with path.open("rb") as f:
++        return hashlib.file_digest(f, "sha256").hexdigest()
++
++class InputError(ValueError):
++    """Known non-secret input validation message."""
++
++
++def value(condition, message):
++    if not condition:
++        raise InputError(message)
++
++def run(argv, cwd):
++    subprocess.run([str(x) for x in argv], cwd=cwd, check=True)
++
++def head(root):
++    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
++
++def verify_inputs(a, root):
++    value(re.fullmatch(r"[0-9a-f]{40}", a.source_commit) and head(root) == a.source_commit,
++          "source commit differs from reviewed checkout")
++    value(0 < a.catalog_repository_id <= 2**63 - 1 and
++          0 < a.build_repository_id <= 2**63 - 1 and a.catalog_repository_id != a.build_repository_id,
++          "distinct positive repository IDs required")
++    if a.mode in ("feed", "both"):
++        value(a.registry is not None and a.registry.is_file() and
++              re.fullmatch(r"[0-9a-f]{40}", a.catalog_commit or ""),
++              "provide reviewed registry and exact catalog commit")
++    if a.mode in ("cli", "both"):
++        value(a.offline_root is not None and a.offline_root.is_file() and
++              re.fullmatch(r"[0-9a-f]{64}", a.offline_root_sha256 or ""),
++              "provide independently pinned offline trust root and SHA-256")
++        value(digest(a.offline_root) == a.offline_root_sha256, "offline trust root digest mismatch")
++        policy = (a.install_approval_workflow, a.install_build_workflow, a.install_sequence_floor)
++        value(all(v is None for v in policy) or
++              (all(v is not None for v in policy) and 0 < a.install_sequence_floor <= 2**63 - 1),
++              "provide all existing install policy pins or none")
++        for item in policy[:2]:
++            if item is not None:
++                value(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.ya?ml", item), "workflow filename required")
++    value(not a.output.exists() and not a.output.is_symlink(), "output exists; never overwrite")
++
++def commands(a, root, out):
++    cmds = []
++    if a.mode in ("feed", "both"):
++        cmds.append([sys.executable, root / "tools/registry-v1/compile_feed.py",
++                     "--registry", a.registry.resolve(), "--catalog-commit", a.catalog_commit,
++                     "--catalog-repository-id", a.catalog_repository_id,
++                     "--build-repository-id", a.build_repository_id,
++                     "--output", out / FEED_NAME])
++    if a.mode in ("cli", "both"):
++        cmd = ["dotnet", "publish", root / "dotnet/src/PgExtWin.Cli/PgExtWin.Cli.csproj",
++               "-c", "Release", "-r", "win-x64", "--self-contained", "true",
++               "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
++               "-p:DebugType=None", "-p:DebugSymbols=false",
++               "-p:EnablePgExtWinInstallPlan=true",
++               f"-p:CatalogRepositoryId={a.catalog_repository_id}",
++               f"-p:BuildRepositoryId={a.build_repository_id}",
++               f"-p:OfflineTrustRootPath={a.offline_root.resolve()}",
++               f"-p:OfflineTrustRootSha256={a.offline_root_sha256}",
++               "--output", out / "publish"]
++        if a.install_approval_workflow is not None:
++            cmd += [f"-p:InstallApprovalWorkflow={a.install_approval_workflow}",
++                    f"-p:InstallBuildWorkflow={a.install_build_workflow}",
++                    f"-p:InstallSequenceFloor={a.install_sequence_floor}"]
++        cmds.append(cmd)
++        cmds.append([sys.executable, root / "tools/registry-v1/smoke_cli.py", out / "cli" / CLI_NAME])
++    return cmds
++
++def prepare(a, root=ROOT):
++    verify_inputs(a, root)
++    out = a.output.absolute()
++    cmds = commands(a, root, out)
++    if a.dry_run:
++        # No output or command invocation; avoid displaying private input paths.
++        return {"status": "dry-run", "mode": a.mode, "steps": len(cmds),
++                "unsigned": True, "realSignature": False, "release": False}
++    out.mkdir(exist_ok=False)
++    for cmd in cmds:
++        if a.mode != "feed" and cmd is cmds[-1]:
++            # Smoke the exact standalone file offered as the pre-sign asset, with no publish companions.
++            built = out / "publish" / CLI_NAME
++            value(built.is_file() and built.stat().st_size > 2, "missing published executable")
++            (out / "cli").mkdir(exist_ok=False)
++            with built.open("rb") as source, (out / "cli" / CLI_NAME).open("xb") as target:
++                shutil.copyfileobj(source, target)
++            run(cmd, out / "cli")
++        else:
++            run(cmd, root)
++    assets = []
++    if a.mode in ("feed", "both"):
++        path = out / FEED_NAME
++        doc = json.loads(path.read_bytes())
++        value(doc.get("catalogCommit") == a.catalog_commit and
++              doc.get("catalogRepositoryId") == a.catalog_repository_id and
++              doc.get("buildRepositoryId") == a.build_repository_id and
++              doc.get("publicationAuthorized") is False and
++              doc.get("installAuthorized") is False and
++              doc.get("extensionSignatureVerified") is False,
++              "compiled feed identity or unsigned authority boundary mismatch")
++        assets.append(path)
++    if a.mode in ("cli", "both"):
++        path = out / "cli" / CLI_NAME
++        value(path.is_file() and path.stat().st_size > 2, "missing published Windows executable")
++        with path.open("rb") as f:
++            value(f.read(2) == b"MZ", "not a Windows executable")
++        assets.append(path)
++    receipt = {"schema": "pgextwin.cli-presign-build/v1", "status": "generated-unsigned",
++               "sourceCommit": a.source_commit, "mode": a.mode,
++               "catalogCommit": a.catalog_commit if a.mode != "cli" else None,
++               "catalogRepositoryId": a.catalog_repository_id, "buildRepositoryId": a.build_repository_id,
++               "offlineTrustRootSha256": a.offline_root_sha256 if a.mode != "feed" else None,
++               "installPolicyPinsSupplied": a.install_approval_workflow is not None,
++               "assets": [{"name": p.relative_to(out).as_posix(), "bytes": p.stat().st_size,
++                           "sha256": digest(p)} for p in assets],
++               "cliSmoke": "pass" if a.mode != "feed" else None,
++               "unsigned": True, "realSignature": False, "release": False,
++               "publicationAuthorized": False, "realPgApply": False, "formalBindingCount": 0}
++    with (out / RECEIPT_NAME).open("x", encoding="utf-8", newline="\n") as f:
++        json.dump(receipt, f, indent=2, sort_keys=True)
++        f.write("\n")
++    return receipt
++
++def parser():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--mode", choices=("feed", "cli", "both"), required=True)
++    p.add_argument("--source-commit", required=True)
++    p.add_argument("--catalog-commit")
++    p.add_argument("--catalog-repository-id", type=int, required=True)
++    p.add_argument("--build-repository-id", type=int, required=True)
++    p.add_argument("--registry", type=Path)
++    p.add_argument("--offline-root", type=Path)
++    p.add_argument("--offline-root-sha256")
++    p.add_argument("--install-approval-workflow")
++    p.add_argument("--install-build-workflow")
++    p.add_argument("--install-sequence-floor", type=int)
++    p.add_argument("--output", type=Path, required=True)
++    p.add_argument("--dry-run", action="store_true")
++    return p
++
++if __name__ == "__main__":
++    try:
++        result = prepare(parser().parse_args())
++        # Public workflow logs only status; receipt and generated bytes stay in owned output.
++        print(result["status"])
++    except InputError as exc:
++        print("presign generation denied: " + str(exc), file=sys.stderr)
++        sys.exit(1)
++    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
++        print("presign generation failed: " + type(exc).__name__, file=sys.stderr)
++        sys.exit(1)
+diff --git a/tools/registry-v1/test_prepare_cli_presign.py b/tools/registry-v1/test_prepare_cli_presign.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_prepare_cli_presign.py
+@@ -0,0 +1,107 @@
++"""Tests of unsigned generation; real existing compiler, simulated dotnet only."""
++import json
++import tempfile
++import unittest
++from pathlib import Path
++from unittest.mock import patch
++
++import prepare_cli_presign as p
++from test_contract import fixture, COMMIT, CATALOG_ID, BUILD_ID
++
++class PrepareTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.d = Path(self.tmp.name)
++        self.registry = self.d / "registry.json"
++        self.registry.write_text(json.dumps(fixture()), encoding="utf-8")
++        self.rootfile = self.d / "offline-root.json"
++        self.rootfile.write_text("test-only root placeholder", encoding="utf-8")
++        self.out = self.d / "new-output"
++        self.mock_head = patch.object(p, "head", return_value=COMMIT)
++        self.mock_head.start()
++        self.addCleanup(self.mock_head.stop)
++        self.addCleanup(self.tmp.cleanup)
++
++    def args(self, mode="feed", extra=()):
++        return p.parser().parse_args(["--mode", mode, "--source-commit", COMMIT,
++            "--catalog-commit", COMMIT, "--catalog-repository-id", str(CATALOG_ID),
++            "--build-repository-id", str(BUILD_ID), "--registry", str(self.registry),
++            "--offline-root", str(self.rootfile), "--offline-root-sha256", p.digest(self.rootfile),
++            "--output", str(self.out), *extra])
++
++    def test_real_compiler_and_receipt(self):
++        r = p.prepare(self.args())
++        feed = self.out / p.FEED_NAME
++        self.assertTrue(feed.is_file())
++        self.assertEqual(r["assets"], [{"name": p.FEED_NAME,
++            "bytes": feed.stat().st_size, "sha256": p.digest(feed)}])
++        self.assertEqual(json.loads((self.out / p.RECEIPT_NAME).read_text()), r)
++        self.assertFalse(r["realSignature"])
++        self.assertFalse(r["publicationAuthorized"])
++
++    def test_no_clobber(self):
++        p.prepare(self.args())
++        original = (self.out / p.FEED_NAME).read_bytes()
++        with self.assertRaises(ValueError):
++            p.prepare(self.args())
++        self.assertEqual((self.out / p.FEED_NAME).read_bytes(), original)
++
++    def test_dry_run_no_output_or_subprocess(self):
++        with patch.object(p, "run") as invoke:
++            r = p.prepare(self.args("both", ["--dry-run"]))
++        self.assertEqual(r["status"], "dry-run")
++        self.assertEqual(r["steps"], 3)
++        invoke.assert_not_called()
++        self.assertFalse(self.out.exists())
++
++    def test_wrong_commit_denied(self):
++        with patch.object(p, "head", return_value="9"*40), self.assertRaises(ValueError):
++            p.prepare(self.args())
++        self.assertFalse(self.out.exists())
++
++    def test_wrong_trust_digest_denied(self):
++        a = self.args("cli")
++        a.offline_root_sha256 = "0"*64
++        with self.assertRaises(ValueError):
++            p.prepare(a)
++        self.assertFalse(self.out.exists())
++
++    def test_invalid_registry_no_success_receipt(self):
++        bad = fixture()
++        bad["packages"][0]["routes"][0]["release"]["assets"][0]["sha256"] = "9"*64
++        self.registry.write_text(json.dumps(bad), encoding="utf-8")
++        with self.assertRaises(p.subprocess.CalledProcessError):
++            p.prepare(self.args())
++        self.assertFalse((self.out / p.RECEIPT_NAME).exists())
++
++    def test_partial_policy_denied(self):
++        with self.assertRaises(ValueError):
++            p.prepare(self.args("cli", ["--install-approval-workflow", "review.yml"]))
++        self.assertFalse(self.out.exists())
++
++    def test_cli_command_and_receipt_simulated_not_native(self):
++        a = self.args("cli", ["--install-approval-workflow", "review.yml",
++            "--install-build-workflow", "build.yml", "--install-sequence-floor", "7"])
++        calls = []
++        def fake_run(cmd, root):
++            calls.append([str(x) for x in cmd])
++            if cmd[0] == "dotnet":
++                (self.out / "publish").mkdir()
++                (self.out / "publish" / p.CLI_NAME).write_bytes(b"MZtest-only")
++                (self.out / "publish" / "companion.dll").write_bytes(b"not included")
++            else:
++                self.assertEqual(root, self.out / "cli")
++                self.assertEqual([q.name for q in root.iterdir()], [p.CLI_NAME])
++        with patch.object(p, "run", side_effect=fake_run):
++            r = p.prepare(a)
++        self.assertEqual(calls[0][:2], ["dotnet", "publish"])
++        self.assertIn("win-x64", calls[0])
++        self.assertIn("-p:EnablePgExtWinInstallPlan=true", calls[0])
++        self.assertIn("-p:InstallSequenceFloor=7", calls[0])
++        self.assertIn("-p:OfflineTrustRootSha256="+p.digest(self.rootfile), calls[0])
++        self.assertTrue(calls[1][-2].endswith("smoke_cli.py"))
++        self.assertEqual(r["assets"][0]["sha256"], p.digest(self.out / "cli" / p.CLI_NAME))
++        self.assertFalse(r["realPgApply"])
++
++if __name__ == "__main__":
++    unittest.main()
