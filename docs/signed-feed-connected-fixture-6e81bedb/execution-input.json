@@ -1,0 +1,72 @@
+{
+  "schema": "pgextwin.test-candidate-input/v1",
+  "targetRepo": "pgextwin/catalog-clean-candidate",
+  "targetBranch": "cli-v1-integrated-candidate",
+  "base": "6e81bedbb974eccd4b265c66c996e3415e9a8fb9",
+  "source": {
+    "verifyOnly": {
+      "pr": 1589,
+      "head": "934fc697b6167eb9e13e8509ea55ee740ce42ec7"
+    },
+    "connector": {
+      "pr": 1592,
+      "head": "06c9a29929aa99d0e14cf8cf20abd95ef69b402c"
+    },
+    "sourceModulesCopiedUnmodified": 4
+  },
+  "patchSha256": "1ed4c3ff8f186bbe01878b824f02caecbc3445d0649c6b53dff32b14bbe8f842",
+  "patchBytes": 101057,
+  "files": [
+    {
+      "path": "tools/cli-fixture/signed-feed-connection/feed_signature_verifier.py",
+      "preSha256": null,
+      "postSha256": "f2752e7b5aa0a9fde8c6337e0b2ea8c0e80d6f647588f373f970cf0073bed761"
+    },
+    {
+      "path": "tools/cli-fixture/signed-feed-connection/real_feed_connector.py",
+      "preSha256": null,
+      "postSha256": "6d2f060c66d9020bd53cc7b63991a5b26f7fcf962f43d25be279d558e75e3d68"
+    },
+    {
+      "path": "tools/cli-fixture/signed-feed-connection/candidate_feed_consumer.py",
+      "preSha256": null,
+      "postSha256": "ec52df4a03cf8aa83feeaed9bc426e3e866f4308de73d7318fe528f4d6217814"
+    },
+    {
+      "path": "tools/cli-fixture/signed-feed-connection/candidate_feed_downloader.py",
+      "preSha256": null,
+      "postSha256": "803b1c8f04ab11e7b1844d442bfe63329e1897660ffae06f96eed07116b2f261"
+    },
+    {
+      "path": "tools/cli-fixture/signed-feed-connection/test_signed_feed_connection.py",
+      "preSha256": null,
+      "postSha256": "f1e29ce91e73d54bfa82a5c9c727f7dc7a0cb0539af4a60292b266a186a6e138"
+    },
+    {
+      "path": "tools/cli-fixture/source-pins.json",
+      "preSha256": "13685e68fcf9b3433341bdb5f4679ea4cf0b9524e78f3b22bcb2b8f7a24ea3eb",
+      "postSha256": "d8a25f1bacf90b8690b44c7be17b3ec6f3879b95cfaca0f9ae31c80077cc0c67"
+    }
+  ],
+  "testCommand": "cd tools/cli-fixture/signed-feed-connection && python -m unittest -v test_signed_feed_connection",
+  "localDependency": "cryptography (tested available 50.0.0)",
+  "actualTests": {
+    "passed": 5,
+    "total": 5,
+    "output": "test_actual_ephemeral_signature_to_download_and_sha (test_signed_feed_connection.TestSignedFeedConnection.test_actual_ephemeral_signature_to_download_and_sha) ... ok\ntest_expired_fixture_trust_refused_before_download (test_signed_feed_connection.TestSignedFeedConnection.test_expired_fixture_trust_refused_before_download) ... ok\ntest_tampered_asset_same_size_refused_and_removed (test_signed_feed_connection.TestSignedFeedConnection.test_tampered_asset_same_size_refused_and_removed) ... ok\ntest_tampered_signed_feed_even_if_both_payload_fields_replaced (test_signed_feed_connection.TestSignedFeedConnection.test_tampered_signed_feed_even_if_both_payload_fields_replaced) ... ok\ntest_wrong_independently_pinned_ephemeral_key_refused (test_signed_feed_connection.TestSignedFeedConnection.test_wrong_independently_pinned_ephemeral_key_refused) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.018s\n\nOK\n",
+    "patchApplyCheck": true,
+    "reverseCheck": true,
+    "postimageMatch": 6
+  },
+  "scope": {
+    "realEphemeralFixtureSignature": true,
+    "rawKeyVerifyOnly": true,
+    "expiry": "test-only independent fixture key lifetime, not a new production expiry gate or Sigstore certificate check",
+    "download": "closed local in-memory transport; real existing downloader writes and verifies bytes; no sockets",
+    "realProductionSignature": false,
+    "realRelease": false,
+    "realAsset": false,
+    "productionCodeChanges": 0,
+    "dispatchRequired": false
+  }
+}
