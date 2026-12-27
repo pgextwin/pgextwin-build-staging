@@ -1,0 +1,872 @@
+{
+  "schema": "pgextwin.g1-owner-final-confirmation-final-input/v1",
+  "directInput": {
+    "before": "0/1",
+    "after": "1/1",
+    "g1OwnerConfirmed": "0/1"
+  },
+  "base": {
+    "pr": 1421,
+    "head": "515fc26b5f28c1faa5e46967ee42426d59bbb4b4",
+    "deltaPR": 1424,
+    "rendererPR": 1427
+  },
+  "sourceReferences": [
+    {
+      "pr": 1412,
+      "head": "62e276921e963f03b38ce3160e256f737526f454"
+    },
+    {
+      "pr": 1413,
+      "head": "df7e60aa11728517bea389bf0d23a64e0954ce72"
+    },
+    {
+      "pr": 1414,
+      "head": "1678440a826703d2bd5d0962016d5205454134be"
+    },
+    {
+      "pr": 1415,
+      "head": "23fcd6a9c112d64bd1ce3120ec86afab488a4efc"
+    },
+    {
+      "pr": 1416,
+      "head": "975c090b377204e4c26645d96acb5638b304241b"
+    },
+    {
+      "pr": 1417,
+      "head": "475ae9f9032964b5540cfd3f923234d614c03c70"
+    },
+    {
+      "pr": 1418,
+      "head": "460f6ecaf6b8c32b26138cff6d72290b5f67b07d"
+    },
+    {
+      "pr": 1419,
+      "head": "2b1e5a9c7cd247f9541d62c34d46cb666a0bc976"
+    },
+    {
+      "pr": 1420,
+      "head": "2c2a36abdf324e8afa4a02254cb28c8c7be9cf3c"
+    },
+    {
+      "pr": 1421,
+      "head": "515fc26b5f28c1faa5e46967ee42426d59bbb4b4"
+    },
+    {
+      "pr": 1422,
+      "head": "c83a8e9f4c82cbb69bddcd606fa9ec3e448b33e5"
+    },
+    {
+      "pr": 1423,
+      "head": "05dd3958595245031c60c5355b0e925bbf5511d0"
+    },
+    {
+      "pr": 1424,
+      "head": "400ad58cd5209a3c42910f5f7c53665f9fb4ee3a"
+    },
+    {
+      "pr": 1426,
+      "head": "6f35394f8626fc47e8d0f59d905782cc80522b8c"
+    },
+    {
+      "pr": 1427,
+      "head": "621db96341b4fabc3dac074a50ad9739294c9c13"
+    },
+    {
+      "pr": 1428,
+      "head": "b64a73987bb3b572c647ebdc36db00870e9e3426"
+    },
+    {
+      "pr": 1429,
+      "head": "c8ca9a103403e55e769333c13bb48bb86c21a645"
+    }
+  ],
+  "completeW1": {
+    "id": "W1_NOTICE_FORMAL_CLOSURE",
+    "formalNoticeClosure": "83/83",
+    "pending": 0,
+    "formalProduction": "296/296",
+    "indexPR": 1423,
+    "indexHead": "05dd3958595245031c60c5355b0e925bbf5511d0",
+    "candidateHead": "7c0402135dfc4930f88bd1c49566ca4c1f482d02"
+  },
+  "remainingWorkItems": [
+    {
+      "order": 2,
+      "id": "W2_PUBLIC_DOCS_68",
+      "name": "公開ドキュメント clean本適用",
+      "currentState": "実適用 0/68文書（直接入力 68/68整備済み: ready 14文書/16スロット、blocked 54文書/68スロット、未確定placeholder 24種）",
+      "directInputState": "68/68文書 整備済み（#1413, #1414, #1415, #1416）",
+      "sourcePRs": [
+        1413,
+        1414,
+        1415,
+        1416
+      ],
+      "existingDecisionPoints": [
+        "ready 14文書（#1415）をclean候補リポへ先行適用してよいか。",
+        "blocked 54文書（#1416）の未確定placeholder 24種（Phase Bエンドポイント、CLI 1.0値、署名フィード、日付/ポリシー、連絡先メール/GA_ID、GitHub機能）について、各確定値の投入可否と公開タイミングを判断する。"
+      ],
+      "existingOperationAfterConfirmation": [
+        "ready 14文書（16書込スロット）をcleanリポの対象パスへ適用する。",
+        "Phase B・CLI 1.0・オーナー確定値が揃った条件群から、blocked 54文書（68書込スロット）の未確定placeholderを実値置換して適用する。"
+      ],
+      "existingNotPerformed": [
+        "未確定placeholderの推測・捏造による穴埋め、承認前のcleanリポ直接push・本適用・公開は行わない。"
+      ],
+      "decision": null
+    },
+    {
+      "order": 3,
+      "id": "W3_PHASE_B_CLEAN_CUTOVER",
+      "name": "clean切替 Phase B",
+      "currentState": "実切替 0/2リポ（対象: build-clean-candidate ID 1512723678 / catalog-clean-candidate ID 1512723737）",
+      "directInputState": "2/2リポ 整備済み（#1417）",
+      "sourcePRs": [
+        1417
+      ],
+      "existingDecisionPoints": [
+        "旧build/catalogの改名・非公開化およびclean候補2リポのPublic化・正式名改名を実行する最終Go/No-Goを判断する。",
+        "切替時のGitHub Pages URL、Actions有効状態、ブランチ保護、Secret/Variable（名前のみ確認済み）の引継ぎ計画と切り戻し手順を承認する。"
+      ],
+      "existingOperationAfterConfirmation": [
+        "#1417のリポ別チェックリスト順に従い、事前確認→旧リポ退避/非公開化→clean候補2リポの改名・Public化→事後確認（リダイレクト・Pages HTTP 200・Actions・保護設定）を実行する。",
+        "異常検知時は#1417記載の切り戻し手順へ即時移行する。"
+      ],
+      "existingNotPerformed": [
+        "G1オーナー最終確認前のリポジトリ作成・改名・可視性変更・削除・設定変更・ワークフローdispatch・Secret値の取得/出力は一切行わない。"
+      ],
+      "decision": null
+    },
+    {
+      "order": 4,
+      "id": "W4_NON_INCLUDED_29",
+      "name": "非収録実表示",
+      "currentState": "実表示 8/29件（残り未表示21件のEN/JA切替直接入力 21/21件整備済み）",
+      "directInputState": "21/21件 整備済み（#1412）",
+      "sourcePRs": [
+        1412
+      ],
+      "existingDecisionPoints": [
+        "clean切替後に未表示21件のEN/JA表示入力（#1412）を適用し、実表示を8/29件→29/29件（+21件）へ切り替えてよいか判断する。"
+      ],
+      "existingOperationAfterConfirmation": [
+        "clean切替・公開ドキュメント適用と連動して、#1412の最小差分入力を適用し、非収録ページEN/JAの29/29件表示と未ログインHTTP 200を確認する。"
+      ],
+      "existingNotPerformed": [
+        "私的マスタの転記・捏造、および承認前の現行公開ページ書き換え・正式収録は行わない。"
+      ],
+      "decision": null
+    },
+    {
+      "order": 5,
+      "id": "W5_SEO_EXTERNAL_6",
+      "name": "SEO外部施策",
+      "currentState": "実施策 0/6件（対象: Google Search Console / Bing Webmaster Tools / Analytics / winget / Scoop / awesome-postgres）",
+      "directInputState": "6/6件 整備済み（#1419）",
+      "sourcePRs": [
+        1419
+      ],
+      "existingDecisionPoints": [
+        "正式公開（HTTP 200）およびCLI 1.0公開後に、#1419の1→6実行順で外部6施策を実行してよいか判断する。",
+        "Analytics（GA4）の有効化とプライバシー開示文言、およびScoopの公開経路（Main基準未達時の自前BucketTemplate経路）を承認する。"
+      ],
+      "existingOperationAfterConfirmation": [
+        "正式公開後に#1419の厳格順序（1. Google Search Console → 2. Bing Webmaster Tools → 3. Analytics(GA4) → 4. winget → 5. Scoop → 6. awesome-postgres）で登録・提出し、各検証ステップを確認する。"
+      ],
+      "existingNotPerformed": [
+        "正式公開・オーナー確認前のSearch Console/Bing登録、GA4プロパティ作成/タグ設置、winget/Scoop提出、awesome-postgres PR作成、課金操作は一切行わない。"
+      ],
+      "decision": null
+    },
+    {
+      "order": 6,
+      "id": "W6_UPSTREAM_APPROVAL_79",
+      "name": "上流連絡の承認",
+      "currentState": "オーナー承認 0/79件（貢献・報告型 25件[ready 24 + defer 1] ＋ 許可取得型 54件[watch 6(既投稿公開watch 4件枠+非公開2件) + hold 48]）",
+      "directInputState": "79/79件 提示整備済み（#1418）",
+      "sourcePRs": [
+        1418
+      ],
+      "existingDecisionPoints": [
+        "正式公開およびSEO外部施策6/6完了後、#1418の承認提示シートに基づき、送信可能候補24件（#1092重複警告22件の私的正本照合を含む）の承認可否を判断する。",
+        "defer 1件（CONTRIBUTION-04）、watch 6件（新規送信禁止）、hold 48件（私的正本での宛先・権限・重複照合待ち）の扱いを確認する。"
+      ],
+      "existingOperationAfterConfirmation": [
+        "オーナーが明示承認した行のみを承認済み（APPROVED）として非公開台帳に記録し、実送信工程（#1420）へ引き渡す。"
+      ],
+      "existingNotPerformed": [
+        "承認前の自動承認、私的正本の公開stagingへの転記、既投稿watch 4件枠の匿名ID推測紐付け、未承認行の送信対象化は行わない。"
+      ],
+      "decision": null
+    },
+    {
+      "order": 7,
+      "id": "W7_UPSTREAM_ACTUAL_SEND_79",
+      "name": "上流連絡の実送信",
+      "currentState": "実送信 0/79件（送信可能 24件 / defer 1件 / watch 6件 / hold 48件、水増しなし）",
+      "directInputState": "79/79件 実行入力整備済み（#1420）",
+      "sourcePRs": [
+        1420
+      ],
+      "existingDecisionPoints": [
+        "正式公開 → SEO外部施策 6/6 → オーナー個別承認の順序完了後に、#1420のバッチ計画（A1, B1–B7, C1／全チャネル合算24時間上限3件・60分以上間隔・バッチ間24時間以上）と返信監視・停止条件で実送信を開始してよいか判断する。"
+      ],
+      "existingOperationAfterConfirmation": [
+        "オーナー承認済みの行のみを送信前重複チェック（既投稿watch照合含む）のうえで送信し、送信証跡（日時・URL/ID・返信監視開始）を記録して7日間毎日・以降週1回の返信監視を実施する。",
+        "拒否・重複疑い・宛先変更・誤記・レート制限時は自動再試行せず即時停止する。"
+      ],
+      "existingNotPerformed": [
+        "承認前の上流への実送信、defer 1 / watch 6 / hold 48 の送信対象への水増し、無回答への自動催促、エラー時の自動再試行は一切行わない。"
+      ],
+      "decision": null
+    }
+  ],
+  "breakdown": {
+    "docs": {
+      "ready": "14/68",
+      "blocked": "54/68",
+      "actual": "0/68",
+      "readyWriteSlots": 16,
+      "blockedWriteSlots": 68,
+      "readyHandoffPR": 1429,
+      "blockedConditionInputPR": 1428,
+      "blockedConditionInput": "54/54",
+      "blockedByExclusiveGroup": {
+        "cli_1_0_release_only": 28,
+        "dates_and_policy_only": 4,
+        "contact_emails_and_ga_only": 4,
+        "github_features_only": 2,
+        "multi_group": 16
+      },
+      "unknownTokens": 24,
+      "ownerDecisionTokens": 12,
+      "derivedTokens": 12,
+      "owner12ProjectedReady": "28/68 (+14) only after actual confirmation/resolution"
+    },
+    "phaseB": {
+      "prepared": "2/2",
+      "actual": "0/2",
+      "targets": [
+        {
+          "old": {
+            "repo": "pgextwin/build",
+            "id": 1405931353,
+            "fromVisibility": "public",
+            "toRepo": "pgextwin/build-dev",
+            "toVisibility": "private"
+          },
+          "clean": {
+            "repo": "pgextwin/build-clean-candidate",
+            "id": 1512723678,
+            "fromVisibility": "public",
+            "toRepo": "pgextwin/build",
+            "toVisibility": "public"
+          },
+          "steps": [
+            "B-1",
+            "B-2",
+            "B-3",
+            "B-4",
+            "B-5",
+            "B-6",
+            "B-7"
+          ],
+          "rollbackSteps": [
+            "BR-1",
+            "BR-2",
+            "BR-3",
+            "BR-4",
+            "BR-5"
+          ]
+        },
+        {
+          "old": {
+            "repo": "pgextwin/catalog",
+            "id": 1405939279,
+            "fromVisibility": "public",
+            "toRepo": "pgextwin/catalog-dev",
+            "toVisibility": "private"
+          },
+          "clean": {
+            "repo": "pgextwin/catalog-clean-candidate",
+            "id": 1512723737,
+            "fromVisibility": "private",
+            "toRepo": "pgextwin/catalog",
+            "toVisibility": "public"
+          },
+          "steps": [
+            "C-1",
+            "C-2",
+            "C-3",
+            "C-4",
+            "C-5",
+            "C-6",
+            "C-7",
+            "C-8"
+          ],
+          "rollbackSteps": [
+            "CR-1",
+            "CR-2",
+            "CR-3",
+            "CR-4",
+            "CR-5",
+            "CR-6"
+          ]
+        }
+      ],
+      "headEvidence": "Three public main heads independently read back unchanged; private catalog HEAD #1417 recorded; Muse private tree evidence #1429, connector access unavailable."
+    },
+    "notIncluded": {
+      "actual": "8/29",
+      "remaining": 21,
+      "inputs": "21/21"
+    },
+    "seo": {
+      "actual": "0/6",
+      "inputs": "6/6",
+      "order": [
+        "Google Search Console",
+        "Bing Webmaster Tools",
+        "Analytics (GA4)",
+        "winget",
+        "Scoop",
+        "awesome-postgres"
+      ]
+    },
+    "upstream": {
+      "approval": "0/79",
+      "sent": "0/79",
+      "input": "79/79",
+      "contribution": {
+        "total": 25,
+        "ready": 24,
+        "defer": 1
+      },
+      "permission": {
+        "total": 54,
+        "watch": 6,
+        "hold": 48,
+        "watchPublic": 4,
+        "watchPrivate": 2
+      },
+      "individualOnly": true
+    }
+  },
+  "numberedDecisionMenu": [
+    {
+      "menuId": "W2",
+      "item": "W2_PUBLIC_DOCS_68",
+      "scope": "確定14文書（16配置、#1429）実適用",
+      "options": [
+        {
+          "choice": 1,
+          "label": "承認：確定14文書のみ、既存適用手順で実適用を許可"
+        },
+        {
+          "choice": 2,
+          "label": "保留：実適用0/68維持"
+        }
+      ],
+      "placeholderDecisionRef": 1422,
+      "selected": null
+    },
+    {
+      "menuId": "W3",
+      "item": "W3_PHASE_B_CLEAN_CUTOVER",
+      "scope": "#1417の正確な2リポPhase B切替・切り戻し",
+      "options": [
+        {
+          "choice": 1,
+          "label": "承認：記載4リポIDと2系統切替・設定引継ぎ・切り戻しの対象範囲を許可（正式収録・公開・署名は別確認）"
+        },
+        {
+          "choice": 2,
+          "label": "保留：実切替0/2維持"
+        }
+      ],
+      "targets": [
+        {
+          "old": {
+            "repo": "pgextwin/build",
+            "id": 1405931353,
+            "fromVisibility": "public",
+            "toRepo": "pgextwin/build-dev",
+            "toVisibility": "private"
+          },
+          "clean": {
+            "repo": "pgextwin/build-clean-candidate",
+            "id": 1512723678,
+            "fromVisibility": "public",
+            "toRepo": "pgextwin/build",
+            "toVisibility": "public"
+          },
+          "steps": [
+            "B-1",
+            "B-2",
+            "B-3",
+            "B-4",
+            "B-5",
+            "B-6",
+            "B-7"
+          ],
+          "rollbackSteps": [
+            "BR-1",
+            "BR-2",
+            "BR-3",
+            "BR-4",
+            "BR-5"
+          ]
+        },
+        {
+          "old": {
+            "repo": "pgextwin/catalog",
+            "id": 1405939279,
+            "fromVisibility": "public",
+            "toRepo": "pgextwin/catalog-dev",
+            "toVisibility": "private"
+          },
+          "clean": {
+            "repo": "pgextwin/catalog-clean-candidate",
+            "id": 1512723737,
+            "fromVisibility": "private",
+            "toRepo": "pgextwin/catalog",
+            "toVisibility": "public"
+          },
+          "steps": [
+            "C-1",
+            "C-2",
+            "C-3",
+            "C-4",
+            "C-5",
+            "C-6",
+            "C-7",
+            "C-8"
+          ],
+          "rollbackSteps": [
+            "CR-1",
+            "CR-2",
+            "CR-3",
+            "CR-4",
+            "CR-5",
+            "CR-6"
+          ]
+        }
+      ],
+      "selected": null
+    },
+    {
+      "menuId": "W4",
+      "item": "W4_NON_INCLUDED_29",
+      "scope": "#1412未表示21件、8/29→29/29",
+      "options": [
+        {
+          "choice": 1,
+          "label": "承認：既存切替後に21件適用・EN/JA実表示確認を許可"
+        },
+        {
+          "choice": 2,
+          "label": "保留：実表示8/29維持"
+        }
+      ],
+      "selected": null
+    },
+    {
+      "menuId": "W5",
+      "item": "W5_SEO_EXTERNAL_6",
+      "scope": "#1419外部6施策、既存順序",
+      "options": [
+        {
+          "choice": 1,
+          "label": "承認：正式公開・CLI1.0公開後、既存6施策を個別に実施（GA4方針も必要）"
+        },
+        {
+          "choice": 2,
+          "label": "保留：SEO0/6維持"
+        }
+      ],
+      "selected": null
+    },
+    {
+      "menuId": "W6",
+      "item": "W6_UPSTREAM_APPROVAL_79",
+      "scope": "#1418上流連絡79件の個別承認候補",
+      "options": [
+        {
+          "choice": 1,
+          "label": "承認対象を個別指定：ready24候補のみから選択、重複照合後に承認記録"
+        },
+        {
+          "choice": 2,
+          "label": "保留：承認0/79維持。defer/watch/holdは新規承認済みにしない"
+        }
+      ],
+      "selected": null
+    },
+    {
+      "menuId": "W7",
+      "item": "W7_UPSTREAM_ACTUAL_SEND_79",
+      "scope": "#1420上流実送信、個別承認済みのみ",
+      "options": [
+        {
+          "choice": 1,
+          "label": "承認：個別承認後、既存バッチ順序・間隔・監視・停止条件を適用"
+        },
+        {
+          "choice": 2,
+          "label": "保留：実送信0/79維持"
+        }
+      ],
+      "selected": null
+    }
+  ],
+  "ownerPlaceholderChoices": {
+    "sourcePR": 1422,
+    "sourceHead": "c83a8e9f4c82cbb69bddcd606fa9ec3e448b33e5",
+    "tokens": [
+      {
+        "decisionIndex": 1,
+        "token": "{{RELEASE_DATE}}",
+        "conditionGroup": "dates_and_policy",
+        "currentValue": null,
+        "affectedDocCount": 4,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: 正式公開（Phase B切替・CLI 1.0公開）当日の日付（YYYY-MM-DD）を確定値として採用する"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 事前承認済みの別の日付（YYYY-MM-DD）を指定する"
+          }
+        ],
+        "existingRecommendation": "選択肢A（正式公開当日の日付 YYYY-MM-DD を確定時に一括投入）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 0
+      },
+      {
+        "decisionIndex": 2,
+        "token": "{{EFFECTIVE_DATE}}",
+        "conditionGroup": "dates_and_policy",
+        "currentValue": null,
+        "affectedDocCount": 4,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: 正式公開当日の日付（YYYY-MM-DD）をPrivacy PolicyおよびTerms of Useの施行日として統一採用する"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 正式公開日とは別の施行日（YYYY-MM-DD）をオーナーが指定する"
+          }
+        ],
+        "existingRecommendation": "選択肢A（正式公開当日を施行日として統一指定）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 2
+      },
+      {
+        "decisionIndex": 3,
+        "token": "{{REVIEW_DATE}}",
+        "conditionGroup": "dates_and_policy",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: Docs Hub最終レビュー実施日（正式公開切替直前のYYYY-MM-DD）を指定する"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 正式公開当日（{{RELEASE_DATE}}と同一日）に統一する"
+          }
+        ],
+        "existingRecommendation": "選択肢B（正式公開当日に統一）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 0
+      },
+      {
+        "decisionIndex": 4,
+        "token": "{{DEPRECATION_NOTICE_WINDOW}}",
+        "conditionGroup": "dates_and_policy",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: 個人メンテナの運用負荷に合わせ、標準的な事前告知期間（例: 30日／90日など、オーナーが実運用可能な日数を指定）を定める"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: セキュリティ緊急対応時の例外条項を含めた独自期間をオーナーが指定する"
+          }
+        ],
+        "existingRecommendation": "選択肢A（無理のない固定期間＋緊急時例外をオーナーが明示指定）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 2
+      },
+      {
+        "decisionIndex": 5,
+        "token": "{{SECURITY_RESPONSE_SLA}}",
+        "conditionGroup": "dates_and_policy",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: ベストエフォートの初回応答目安（例: オーナーが継続的に守れる営業日数／日数を指定）を定める"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 厳格な時間約束を避け、ベストエフォート方針の明示表現をオーナーが指定する"
+          }
+        ],
+        "existingRecommendation": "選択肢AまたはB（個人開発の持続可能性を優先し、過剰な約束を避けた初回応答目安をオーナーが指定）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 0
+      },
+      {
+        "decisionIndex": 6,
+        "token": "{{SECURITY_CONTACT_EMAIL}}",
+        "conditionGroup": "contact_emails_and_ga",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: オーナーが用意・確認した公開用セキュリティ連絡先メールアドレスを指定する（未作成・非公開のため候補値は捏造しない）"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 公開メールアドレスを置かず、GitHub Private Vulnerability Reporting専用へ一本化するようSECURITY文書を改訂する"
+          }
+        ],
+        "existingRecommendation": "選択肢B（GitHub Private Vulnerability Reporting一本化）または選択肢A（専用エイリアスをオーナー指定）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 0
+      },
+      {
+        "decisionIndex": 7,
+        "token": "{{CONDUCT_CONTACT_EMAIL}}",
+        "conditionGroup": "contact_emails_and_ga",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: オーナーが用意・確認した公開用Code of Conduct連絡先メールアドレスを指定する（候補値は捏造しない）"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 既設の公開用窓口エイリアスを共用する（オーナーが実アドレスを指定）"
+          }
+        ],
+        "existingRecommendation": "選択肢AまたはB（オーナーが管理する公開用プロジェクトエイリアスを指定）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 2
+      },
+      {
+        "decisionIndex": 8,
+        "token": "{{PRIVACY_CONTACT_EMAIL}}",
+        "conditionGroup": "contact_emails_and_ga",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: オーナーが用意・確認した公開用プライバシー問い合わせメールアドレスを指定する（候補値は捏造しない）"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 既設の公開用プロジェクト連絡先エイリアスを共用する（オーナーが実アドレスを指定）"
+          }
+        ],
+        "existingRecommendation": "選択肢B（公開用プロジェクト連絡先エイリアスへ集約・オーナー指定）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 0
+      },
+      {
+        "decisionIndex": 9,
+        "token": "{{ACCESSIBILITY_CONTACT_EMAIL}}",
+        "conditionGroup": "contact_emails_and_ga",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: オーナーが用意・確認した公開用アクセシビリティ連絡先メールアドレスを指定する（候補値は捏造しない）"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー指定待ち）: 公開用プロジェクト連絡先エイリアスを共用する（オーナーが実アドレスを指定）"
+          }
+        ],
+        "existingRecommendation": "選択肢B（公開用プロジェクト連絡先エイリアスへ集約・オーナー指定）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 2
+      },
+      {
+        "decisionIndex": 10,
+        "token": "{{GA_ID}}",
+        "conditionGroup": "contact_emails_and_ga",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（オーナー指定待ち）: Google Analytics 4（GA4）を有効化し、オーナーがanalytics.google.comで発行した本番Webデータストリーム測定IDを指定する（#1419 Measure 3と連動；値は捏造しない）"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（オーナー判断）: 初期公開時はGA4を導入しない（無効化）と決定し、Privacy Policy（EN/JA）からGA4記載を削除する"
+          }
+        ],
+        "existingRecommendation": "選択肢A（SEO #1419の6施策と整合させる場合は正式公開時にオーナー発行の測定IDを指定）または選択肢B（計測不要なら無効化してPrivacy文書を即時軽量化）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 0
+      },
+      {
+        "decisionIndex": 11,
+        "token": "{{DISCUSSIONS_URL}}",
+        "conditionGroup": "github_features",
+        "currentValue": null,
+        "affectedDocCount": 4,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（公開情報ベース・有効化前提）: clean切替後にpgextwin/catalog（またはpgextwin/build）でGitHub Discussionsを有効化し、公式URL（https://github.com/pgextwin/catalog/discussions 等）をオーナーが指定する"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（機能無効維持）: GitHub Discussionsは無効（has_discussions=false）のまま維持し、SUPPORT/Troubleshooting文書をGitHub Issues誘導へ書き換える"
+          }
+        ],
+        "existingRecommendation": "選択肢A（pgextwin/catalog側でDiscussionsを有効化してQ&A窓口を集約）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 2
+      },
+      {
+        "decisionIndex": 12,
+        "token": "{{SECURITY_ADVISORY_URL}}",
+        "conditionGroup": "github_features",
+        "currentValue": null,
+        "affectedDocCount": 2,
+        "options": [
+          {
+            "choice": 1,
+            "label": "選択肢A（公開情報ベース・有効化前提）: clean切替後にpgextwin/build（またはpgextwin/catalog）でGitHub Private Vulnerability Reportingを有効化し、公式Advisory URL（https://github.com/pgextwin/build/security/advisories/new 等）をオーナーが指定する"
+          },
+          {
+            "choice": 2,
+            "label": "選択肢B（機能無効維持）: Private Vulnerability Reportingを有効化せず、オーナー指定のセキュリティ連絡先メールのみで受領するようSECURITY文書を改訂する"
+          }
+        ],
+        "existingRecommendation": "選択肢A（GitHub Private Vulnerability Reportingを有効化）",
+        "ownerDecision": null,
+        "projectedReadyIfResolvedAloneCount": 0
+      }
+    ],
+    "affectedUniqueDocs": 22,
+    "projectedAdditionalReady": 14,
+    "remainingNonOwnerBlockedAmongAffected": 8,
+    "other12TokensRemainDerived": {
+      "cli_1_0_release": {
+        "tokenCount": 7,
+        "reason": "CLI 1.0正式リリース生成物により別途解消（本パック対象外）"
+      },
+      "phase_b_endpoints": {
+        "tokenCount": 3,
+        "reason": "clean切替Phase B（#1417）により別途解消（本パック対象外）"
+      },
+      "signed_feed_v1": {
+        "tokenCount": 2,
+        "reason": "正式署名カタログ生成により別途解消（本パック対象外）"
+      }
+    }
+  },
+  "formalOperationChoices": [
+    {
+      "choiceNumber": 1,
+      "operation": "正式収録",
+      "options": [
+        {
+          "choice": 1,
+          "label": "別確認で個別に明示承認する（この提示自体は未承認）"
+        },
+        {
+          "choice": 2,
+          "label": "保留する（実行しない）"
+        }
+      ],
+      "selected": null,
+      "currentPerformed": false
+    },
+    {
+      "choiceNumber": 2,
+      "operation": "公開",
+      "options": [
+        {
+          "choice": 1,
+          "label": "別確認で個別に明示承認する（この提示自体は未承認）"
+        },
+        {
+          "choice": 2,
+          "label": "保留する（実行しない）"
+        }
+      ],
+      "selected": null,
+      "currentPerformed": false
+    },
+    {
+      "choiceNumber": 3,
+      "operation": "署名",
+      "options": [
+        {
+          "choice": 1,
+          "label": "別確認で個別に明示承認する（この提示自体は未承認）"
+        },
+        {
+          "choice": 2,
+          "label": "保留する（実行しない）"
+        }
+      ],
+      "selected": null,
+      "currentPerformed": false
+    }
+  ],
+  "governance": {
+    "draftPrOnly": true,
+    "g1OwnerConfirmedCount": 0,
+    "formalCatalogInclusion": false,
+    "publication": false,
+    "signing": false,
+    "merging": false,
+    "workflowDispatched": false,
+    "repositoryMutations": false,
+    "upstreamSendPerformed": false,
+    "externalRegistrationOrSubmission": false,
+    "rebuiltExistingPrs1412To1420": false,
+    "touchedDotNoticeRemaining10Slots": false
+  },
+  "note": "Numbered choices are presentation indexes only, not additional work items/gates or authority. All actual owner decisions remain null.",
+  "mechanicalChecks": {
+    "existingSevenIdentity": true,
+    "remainingSixUnique": true,
+    "remainingStatesExact": true,
+    "notice83Actual": true,
+    "doc14And54": true,
+    "blocked54Unique": true,
+    "blockedGroupsExact": true,
+    "owner12Unique": true,
+    "owner12Null": true,
+    "ownerGroupCounts": true,
+    "owner12FromCanonical": true,
+    "ownerImpact22And14": true,
+    "phaseExactIds": true,
+    "noDuplicateRefs": true,
+    "upstream79": true,
+    "numberedMenuSix": true,
+    "formalThreeUnperformed": true,
+    "g1Unapproved": true,
+    "prohibitedFalse": true
+  }
+}
