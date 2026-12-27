@@ -1,0 +1,257 @@
+diff --git a/.github/workflows/cli-contract-fixtures.yml b/.github/workflows/cli-contract-fixtures.yml
+--- a/.github/workflows/cli-contract-fixtures.yml
++++ b/.github/workflows/cli-contract-fixtures.yml
+@@ -38,6 +38,11 @@
+         with:
+           dotnet-version: '11.0.100'
+           cache: false
++      - name: Verify actual candidate inventory and pinned Build/NOTICE roster
++        shell: pwsh
++        run: |
++          python -B tools/registry-v1/test_inventory_consistency.py --root .
++          if ($LASTEXITCODE -ne 0) { throw 'Candidate inventory consistency test failed.' }
+       - name: Restore existing public build dependencies and run both isolated fixtures
+         shell: pwsh
+         run: ./tools/cli-fixture/run-cli-contract-fixtures.ps1
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -96,5 +96,9 @@
+     "head": "753c676fa201deba6952af174edd97f1ada66f86",
+     "sha256": "9e7a13f984bcfa2c4b8d3c5edaa4d8184acc5f43aab418b9cc85f06cb26ef574",
+     "bytes": 114283
++  },
++  "inventoryVerificationFiles": {
++    "tools/registry-v1/test_inventory_consistency.py": "f766749bf9b636f426b4417284fe4ec30d39057aa61efbb9a69ee69d2e36968a",
++    "tools/registry-v1/inventory-review-baseline.json": "bb8fffca4efb7241e96181f8701e6348aadea23fd59e7799e28bb2c509e6714b"
+   }
+ }
+diff --git a/tools/registry-v1/test_inventory_consistency.py b/tools/registry-v1/test_inventory_consistency.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_inventory_consistency.py
+@@ -0,0 +1,218 @@
++"""Check the existing central/NOTICE/non-included inventory against real pinned records.
++No asset retrieval, signatures, production publication or scope changes."""
++from __future__ import annotations
++
++import argparse
++import copy
++import hashlib
++import html
++import json
++import re
++from pathlib import Path
++
++DATA = "tools/registry-v1/inventory-review-baseline.json"
++TEST = "tools/registry-v1/test_inventory_consistency.py"
++PINS = "tools/cli-fixture/source-pins.json"
++SURFACES = {
++    "README.md": ("## Central candidates", "## Non-included"),
++    "README_ja.md": ("## 中央ビルド候補", "## 非収録"),
++    "site/en/index.html": ("## Central candidates", "## Non-included"),
++    "site/ja/index.html": ("## 中央ビルド候補", "## 非収録"),
++}
++CENTRAL = re.compile(r"^- ([A-Za-z0-9_]+) · PG ([0-9]+(?:, [0-9]+)*)$")
++NON_INCLUDED = re.compile(r"^- .+ \(([A-Za-z0-9_]+)\) — .+$")
++NAME = re.compile(r"^[A-Za-z0-9_]+$")
++MAJORS = {15,16,17,18,19}
++
++class InventoryError(ValueError):
++    pass
++
++def require(ok, message):
++    if not ok:
++        raise InventoryError(message)
++
++def strict_json(path):
++    def object_pairs(pairs):
++        obj={}
++        for key,value in pairs:
++            require(key not in obj, "duplicate JSON key")
++            obj[key]=value
++        return obj
++    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=object_pairs)
++
++def exact(rows, expected, count, label):
++    require(len(rows)==count and len(set(rows))==count, f"{label}: count or duplicate mismatch")
++    require(set(rows)==set(expected), f"{label}: missing or extra inventory row")
++
++def slot(name, major):
++    require(isinstance(name,str) and NAME.fullmatch(name) and type(major) is int and major in MAJORS,
++            "invalid extension or PostgreSQL major")
++    return f"{name}|{major}"
++
++def verify_baseline(doc):
++    require(doc.get("schema")=="pgextwin.candidate-inventory-fixture/v1", "inventory fixture schema")
++    manifests=doc["buildManifests"]
++    names=[]; build_slots=[]
++    for row in manifests:
++        name=row["name"]
++        require(name==row["manifestName"] and re.fullmatch(r"[0-9a-f]{40}",row["blob"]),
++                "Build manifest identity mismatch")
++        names.append(name)
++        build_slots.extend(slot(name,m) for m in row["pgMajors"])
++    require(len(names)==63 and len(set(names))==63, "Build extension count or duplicate")
++    matrix=doc["matrixRows"]
++    canonical=[row[0] for row in matrix]
++    exact(build_slots,canonical,296,"Build manifests vs frozen matrix")
++    exact(canonical,build_slots,296,"frozen matrix uniqueness")
++    cohort=[row[0] for row in matrix if row[1]=="NOTICE_MATERIALIZED_83"]
++    notice=[]
++    for row in doc["noticeRows"]:
++        require(row[0]==slot(row[1],row[2]) and row[3]=="PASS_INDEPENDENT_ROUTE_A",
++                "NOTICE existing final receipt identity or verdict")
++        notice.append(row[0])
++    exact(notice,cohort,83,"NOTICE final index vs frozen cohort")
++    exact(cohort,notice,83,"NOTICE cohort uniqueness")
++    excludes=doc["nonIncludedIds"]
++    require(all(isinstance(x,str) and NAME.fullmatch(x) for x in excludes) and
++            len(excludes)==29 and len(set(excludes))==29, "non-included canonical IDs")
++    require(not set(excludes).intersection(names), "non-included overlaps central inventory")
++    return (set(names),set(build_slots),set(notice),set(excludes))
++
++def section(text, heading, is_html):
++    if is_html:
++        text=html.unescape(text)
++    lines=text.splitlines()
++    headings=[i for i,line in enumerate(lines) if line.strip()==heading]
++    require(len(headings)==1,f"missing or duplicate section: {heading}")
++    start=headings[0]+1
++    end=next((i for i in range(start,len(lines)) if lines[i].strip().startswith("## ")),len(lines))
++    return [line.strip() for line in lines[start:end] if line.strip().startswith("- ")]
++
++def verify_surface(text, path, inventory):
++    names,slots,notice,excluded=inventory
++    central_heading, non_heading=SURFACES[path]
++    central=section(text,central_heading,path.endswith(".html"))
++    actual_names=[]; actual_slots=[]
++    for row in central:
++        match=CENTRAL.fullmatch(row)
++        require(match is not None,f"{path}: malformed central inventory row")
++        name,majors=match.groups()
++        actual_names.append(name)
++        actual_slots.extend(slot(name,int(m)) for m in majors.split(", "))
++    exact(actual_names,names,63,path+" central names")
++    exact(actual_slots,slots,296,path+" central slots")
++    require(notice.issubset(actual_slots),path+" NOTICE slot missing")
++    actual_excluded=[]
++    for row in section(text,non_heading,path.endswith(".html")):
++        match=NON_INCLUDED.fullmatch(row)
++        require(match is not None,f"{path}: malformed non-included row")
++        actual_excluded.append(match.group(1))
++    exact(actual_excluded,excluded,29,path+" non-included IDs")
++
++def verify_registry(doc, inventory):
++    """Inventory only; existing compiler/verifier still owns genuine authorization."""
++    names,slots,notice,excludes=inventory
++    check_names=[];check_slots=[]
++    require(doc.get("schemaVersion")=="pgextwin.registry/v1","expected existing v1 registry")
++    providers=doc["providers"]
++    provider_ids=[r["id"] for r in providers]
++    require(len(set(provider_ids))==len(provider_ids),"duplicate provider IDs")
++    central={r["id"] for r in providers if r["origin"]=="central"}
++    require(bool(central),"central provider absent")
++    packages=doc["packages"]
++    all_names=[p["name"] for p in packages]
++    require(len(set(all_names))==len(all_names),"duplicate registry package names")
++    for pkg in packages:
++        routes=[r for r in pkg["routes"] if r["providerId"] in central]
++        if not routes:
++            continue
++        name=pkg["name"];check_names.append(name)
++        for route in routes:
++            route_slots=[slot(name,m) for m in route["pgMajors"]]
++            assets=route["release"]["assets"]
++            require(all(a["architecture"]=="x64" and a["assetKind"]=="zip" for a in assets),
++                    "central asset outside existing Windows x64 ZIP scope")
++            asset_slots=[slot(name,a["pgMajor"]) for a in assets]
++            exact(asset_slots,route_slots,len(route_slots),"central route vs assets")
++            check_slots.extend(asset_slots)
++    exact(check_names,names,63,"registry central extensions")
++    exact(check_slots,slots,296,"registry central asset slots")
++    require(notice.issubset(check_slots) and not excludes.intersection(check_names),"registry inventory overlap/missing NOTICE")
++
++def verify_pins(root):
++    p=strict_json(root/PINS)["inventoryVerificationFiles"]
++    require(set(p)=={TEST,DATA},"inventory test pin roster")
++    for path,digest in p.items():
++        require(hashlib.sha256((root/path).read_bytes()).hexdigest()==digest,"inventory test/data pin mismatch")
++
++def expect_failure(f,label):
++    try:
++        f()
++    except InventoryError:
++        return
++    raise InventoryError("negative case unexpectedly accepted: "+label)
++
++def negative_tests(doc, actual_en, inventory):
++    # Mutations operate only on copies and exact existing candidate text, never files.
++    central=section(actual_en,SURFACES["README.md"][0],False)
++    excludes=section(actual_en,SURFACES["README.md"][1],False)
++    cases=[
++        (lambda:verify_surface(actual_en.replace(central[0],central[1],1),"README.md",inventory),"duplicate central row"),
++        (lambda:verify_surface(actual_en.replace(central[0],"",1),"README.md",inventory),"missing central row"),
++        (lambda:verify_surface(actual_en.replace(central[0],central[0].replace(CENTRAL.fullmatch(central[0]).group(1),"not_a_real_candidate",1),1),"README.md",inventory),"same-count substitution"),
++        (lambda:verify_surface(actual_en.replace(excludes[0],excludes[1],1),"README.md",inventory),"duplicate non-included ID"),
++        (lambda:verify_surface(actual_en.replace(excludes[0],"",1),"README.md",inventory),"missing non-included ID"),
++    ]
++    def altered(key, mutation):
++        q=copy.deepcopy(doc);mutation(q[key]);verify_baseline(q)
++    cases.extend([
++        (lambda:altered("matrixRows",lambda r:r.__setitem__(0,r[1])),"duplicate frozen slot"),
++        (lambda:altered("buildManifests",lambda r:r.pop()),"missing actual Build manifest"),
++        (lambda:altered("noticeRows",lambda r:r.__setitem__(0,r[1])),"duplicate NOTICE slot"),
++        (lambda:altered("noticeRows",lambda r:r.pop()),"missing NOTICE slot"),
++        (lambda:altered("nonIncludedIds",lambda r:r.__setitem__(0,r[1])),"duplicate canonical non-included ID"),
++    ])
++    for f,label in cases:
++        expect_failure(f,label)
++    return len(cases)
++
++def main():
++    parser=argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--root",type=Path,required=True)
++    parser.add_argument("--registry",type=Path,help="explicit actual registry path; absent explicit input fails")
++    args=parser.parse_args()
++    root=args.root.resolve()
++    verify_pins(root)
++    baseline=strict_json(root/DATA)
++    inventory=verify_baseline(baseline)
++    for path in SURFACES:
++        verify_surface((root/path).read_text(encoding="utf-8"),path,inventory)
++    registry=args.registry if args.registry is not None else root/"registry/current.json"
++    registry_checked=registry.is_file()
++    if args.registry is not None:
++        require(registry_checked,"explicit registry input absent")
++    if registry_checked:
++        verify_registry(strict_json(registry),inventory)
++    negatives=negative_tests(baseline,(root/"README.md").read_text(encoding="utf-8"),inventory)
++    # Unit-only structural projection, not a registry candidate and no asset IDs,
++    # hashes, approvals or genuine feed. It exercises the optional registry reader.
++    projection={"schemaVersion":"pgextwin.registry/v1",
++        "providers":[{"id":"test-central","origin":"central"}],
++        "packages":[{"name":r["name"],"routes":[{"providerId":"test-central",
++            "pgMajors":r["pgMajors"],"release":{"assets":[{"pgMajor":m,"architecture":"x64","assetKind":"zip"}
++                for m in r["pgMajors"]]}}]} for r in baseline["buildManifests"]]}
++    verify_registry(projection,inventory)
++    def mutate_registry(change):
++        clone=copy.deepcopy(projection);change(clone);verify_registry(clone,inventory)
++    expect_failure(lambda:mutate_registry(lambda r:r["packages"].pop()),"registry projection missing package")
++    expect_failure(lambda:mutate_registry(lambda r:r["packages"].__setitem__(0,r["packages"][1])),"registry projection same-count duplicate")
++    expect_failure(lambda:mutate_registry(lambda r:r["packages"][0]["routes"][0]["release"]["assets"].pop()),"registry projection missing asset")
++    expect_failure(lambda:mutate_registry(lambda r:r["packages"][0]["routes"][0]["release"]["assets"].append(
++        r["packages"][0]["routes"][0]["release"]["assets"][0])),"registry projection duplicate asset")
++    print(json.dumps({"status":"pass","centralExtensions":63,"centralSlots":296,"noticeSlots":83,
++          "nonIncluded":29,"actualCandidateSurfaces":4,"negativeTests":negatives,"registryProjectionUnitTests":5,
++          "registryChecked":registry_checked,"registryStatus":"checked" if registry_checked else "not-supplied",
++          "productionAuthorization":False},sort_keys=True))
++
++if __name__=="__main__":
++    main()
+diff --git a/tools/registry-v1/inventory-review-baseline.json b/tools/registry-v1/inventory-review-baseline.json
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/inventory-review-baseline.json
+@@ -0,0 +1,1 @@
++{"schema":"pgextwin.candidate-inventory-fixture/v1","source":{"buildHead":"7c0402135dfc4930f88bd1c49566ca4c1f482d02","matrix":{"pr":1096,"head":"44dff3a5b97662e5d8b92af5d6e0ff4e1422ddc8","blob":"082d02161ebafb44b5c2883196c16fd7aea73460"},"notice":{"pr":1423,"head":"05dd3958595245031c60c5355b0e925bbf5511d0","blob":"285a89c32004ef6239ecc47018fac374a9d4d56e"},"nonIncluded":{"pr":1500,"head":"4d6a25a100666ab10c6b48197f818bdf22b19de1","blob":"ed9db8559d89c8f2e1f0302acc5845003410b092"}},"buildManifests":[{"name":"anon","manifestName":"anon","pgMajors":[15,16,17,18,19],"blob":"276b0728b50e88821fb857853332cdb744358e24"},{"name":"credcheck","manifestName":"credcheck","pgMajors":[15,16,17,18,19],"blob":"dc9ea22c1c734c570a95ef45ca5da7dcacef4bae"},{"name":"duckdb_fdw","manifestName":"duckdb_fdw","pgMajors":[15,16,17,18,19],"blob":"5515c7dbe026e6b8e1c291b4411e948b0d2b4dd4"},{"name":"h3","manifestName":"h3","pgMajors":[15,16,17,18,19],"blob":"17439c806fa08e90d7ee99f14dc620f7440a34a8"},{"name":"http","manifestName":"http","pgMajors":[15,16,17,18,19],"blob":"f97a9679492c304597ced972fc42acecabecb9e8"},{"name":"hypopg","manifestName":"hypopg","pgMajors":[15,16,17,18,19],"blob":"b9fb329790bd630f1cbcaeb3f0021cd07caf2017"},{"name":"index_advisor","manifestName":"index_advisor","pgMajors":[15,16,17,18,19],"blob":"a292fdaf2339628c47aaa502b2aaaded9a310010"},{"name":"ip4r","manifestName":"ip4r","pgMajors":[15,16,17,18,19],"blob":"1dc56bd1bb19dab4af10b31d7a8d21023fff42a5"},{"name":"odbc_fdw","manifestName":"odbc_fdw","pgMajors":[15,16,17,18,19],"blob":"a1158134a93bc7d571c3ba26b58f13adce888d56"},{"name":"orafce","manifestName":"orafce","pgMajors":[15,16,17,18,19],"blob":"9a8ff31fa1a2088e5ddaa9fc37f4e23e17a7907a"},{"name":"pg_background","manifestName":"pg_background","pgMajors":[15,16,17,18,19],"blob":"029dc219f70cccb6d3e0d37345d99d6302b0d690"},{"name":"pg_bigm","manifestName":"pg_bigm","pgMajors":[15,16,17,18,19],"blob":"1b52f4c814fdb6ad26d86f2cfa45c88eee829897"},{"name":"pg_bulkload","manifestName":"pg_bulkload","pgMajors":[18],"blob":"0e06c7b1e50afdabd9681d5f9306fdc652b6899d"},{"name":"pg_cron","manifestName":"pg_cron","pgMajors":[15,16,17,18,19],"blob":"53a384daf7818b1d56186f266b2112742e21395c"},{"name":"pg_dbms_metadata","manifestName":"pg_dbms_metadata","pgMajors":[15,16,17,18,19],"blob":"f6c479c538187db978d4788337f409b8d1a239cc"},{"name":"pg_failover_slots","manifestName":"pg_failover_slots","pgMajors":[15,16,17,18],"blob":"a95acf567050d0580dadfbc2c9ce29279a1d9527"},{"name":"pg_hint_plan","manifestName":"pg_hint_plan","pgMajors":[15,16,17,18,19],"blob":"7944b5deb99a522fcdd3dd03c84fecaf4d53405e"},{"name":"pg_incremental","manifestName":"pg_incremental","pgMajors":[15,16,17,18,19],"blob":"8ff3598922b2b1a4f935e0a11d23014962da0c86"},{"name":"pg_ivm","manifestName":"pg_ivm","pgMajors":[15,16,17,18,19],"blob":"8de4e9e317d4c4c3ca3b7b3c205c11121ba785d5"},{"name":"pg_jobmon","manifestName":"pg_jobmon","pgMajors":[15,16,17,18,19],"blob":"1723713d19c9d1b8319d3bd6e616bd6937080883"},{"name":"pg_partman","manifestName":"pg_partman","pgMajors":[15,16,17,18,19],"blob":"525616e7ac65319e3ea03fa8375e52e6dc25aef0"},{"name":"pg_permissions","manifestName":"pg_permissions","pgMajors":[15,16,17,18,19],"blob":"d506bb778dcc39bd253d7cd1a43e9a15d8e011f2"},{"name":"pg_profile","manifestName":"pg_profile","pgMajors":[15,16,17,18,19],"blob":"05b4651b498679117ce0bac26f088324d66abbf6"},{"name":"pg_qualstats","manifestName":"pg_qualstats","pgMajors":[15,16,17,18,19],"blob":"bc442774ae8de7dd73b3332b820664d293565da2"},{"name":"pg_repack","manifestName":"pg_repack","pgMajors":[15,16,17,18,19],"blob":"8990947f0643b610177490367a17c2879b30e698"},{"name":"pg_show_plans","manifestName":"pg_show_plans","pgMajors":[15,16,17,18,19],"blob":"c73cb6620c474cb37ecd7bc0e79d6ae36976465a"},{"name":"pg_squeeze","manifestName":"pg_squeeze","pgMajors":[15,16,17,18,19],"blob":"d5e93500c8e0f784383b9aefe6d606e33c239d7b"},{"name":"pg_stat_monitor","manifestName":"pg_stat_monitor","pgMajors":[15,16,17,18,19],"blob":"f3cf0f12c753d4e7655634570dfaec10747ee615"},{"name":"pg_statviz","manifestName":"pg_statviz","pgMajors":[15,16,17,18,19],"blob":"96f8fb4b20668e365e110cb6e340240dab2f566e"},{"name":"pg_store_plans","manifestName":"pg_store_plans","pgMajors":[15,16,17,18],"blob":"c2322d96a3333f783b1651454f40a1dfddc05bee"},{"name":"pg_textsearch","manifestName":"pg_textsearch","pgMajors":[17,18,19],"blob":"c3c234c3305811dfa95b241e8e7be5098f716d92"},{"name":"pg_tle","manifestName":"pg_tle","pgMajors":[15,16,17,18,19],"blob":"aa849616d2961ab02f11ddd24339b106faa59d47"},{"name":"pg_track_settings","manifestName":"pg_track_settings","pgMajors":[15,16,17,18,19],"blob":"59d3fda7ab6a8617504c3c2f638bba50a7dd8930"},{"name":"pg_variables","manifestName":"pg_variables","pgMajors":[15,16,17,18],"blob":"3f7b5a5b08e300d2bb56a03ccd36f296888a1094"},{"name":"pg_wait_sampling","manifestName":"pg_wait_sampling","pgMajors":[15,16,17,18,19],"blob":"3adc1b2ba614d0d2f9b87fc635c71053fab5d94b"},{"name":"pgaudit","manifestName":"pgaudit","pgMajors":[15,16,17,18,19],"blob":"87790d281c392a97d407c139adb184141e5d1b06"},{"name":"pgbouncer_fdw","manifestName":"pgbouncer_fdw","pgMajors":[15,16,17,18,19],"blob":"c366aa21d43dc202bd27847c71e14742bbb94b9d"},{"name":"pgfaceting","manifestName":"pgfaceting","pgMajors":[15,16,17,18,19],"blob":"c0f5f756bca244252c9479ea2d59f042a5a4b81a"},{"name":"pgfr_analyze","manifestName":"pgfr_analyze","pgMajors":[15,16,17,18],"blob":"582c46a5750b28c9c951acc9446e446793f0bcc7"},{"name":"pgfr_record","manifestName":"pgfr_record","pgMajors":[15,16,17,18],"blob":"c30d1f4163aae622e18c2843d93adbceda3f8dc6"},{"name":"pglogical","manifestName":"pglogical","pgMajors":[15,16,17,18,19],"blob":"e505d623e4358a4b18a364e37dbd234ec5b93964"},{"name":"pgmq","manifestName":"pgmq","pgMajors":[15,16,17,18,19],"blob":"43123420e473adcdf0dee7756c877d9b01af06ab"},{"name":"pgq","manifestName":"pgq","pgMajors":[15,16,17,18,19],"blob":"698ea624f7023e8d00101f4dc494750adcd8165a"},{"name":"pgsentinel","manifestName":"pgsentinel","pgMajors":[15,16,17,18,19],"blob":"26252316fe452790cd9cac91e3a444f06682b639"},{"name":"pgtap","manifestName":"pgtap","pgMajors":[15,16,17,18,19],"blob":"78a44d86c0f74861f14d1925a1d240d5edfbd057"},{"name":"pgtt","manifestName":"pgtt","pgMajors":[15,16,17,18,19],"blob":"eca58006cc59fdb7428deeac8019e9163a77511b"},{"name":"pguint","manifestName":"pguint","pgMajors":[15,16,17,18,19],"blob":"d8b6a2757a27d88b70cf0a7ba8ddd9b99d5f197d"},{"name":"plan_filter","manifestName":"plan_filter","pgMajors":[15,16,17,18],"blob":"597c46594aba9cd7440b2090c91e77f1a5bf747b"},{"name":"pldebugger","manifestName":"pldebugger","pgMajors":[15,16,17,18,19],"blob":"47750c5c34f8ccee4b964840a166515cd219ac9c"},{"name":"pllua","manifestName":"pllua","pgMajors":[16],"blob":"d2345755a145856c66cca2219c4bbdcc39342d74"},{"name":"plpgsql_check","manifestName":"plpgsql_check","pgMajors":[15,16,17,18,19],"blob":"25d69afff3260d24c3b686c47808bbc33f3b1b13"},{"name":"powa","manifestName":"powa","pgMajors":[15,16,17,18,19],"blob":"3127a0e347ac081152f37c08f462062eff05680a"},{"name":"q3c","manifestName":"q3c","pgMajors":[15,16,17,18,19],"blob":"27686afe4c60ad9280d991eed098424b5f968cac"},{"name":"roaringbitmap","manifestName":"roaringbitmap","pgMajors":[15,16,17,18,19],"blob":"bc2f8e1a8a4bed7853d7a4dab84a730f01ecfdcc"},{"name":"rum","manifestName":"rum","pgMajors":[15,16,17,18,19],"blob":"103241347d9528541d8b35ef891c98bed2dab3e2"},{"name":"safeupdate","manifestName":"safeupdate","pgMajors":[15,16,17,18,19],"blob":"c254c6255357bdd54eff834c0983bbfb825f44c4"},{"name":"set_user","manifestName":"set_user","pgMajors":[15,16,17,18,19],"blob":"f0854b145d90a486593cf45053cbe840bbd0ecab"},{"name":"system_stats","manifestName":"system_stats","pgMajors":[15,16,17,18,19],"blob":"3913219b18a5acd58d132c3dcdbc2e187806bf3d"},{"name":"tdigest","manifestName":"tdigest","pgMajors":[15,16,17,18,19],"blob":"4c88362843b64de3acee66fc5591d68975a02afd"},{"name":"timescaledb","manifestName":"timescaledb","pgMajors":[16,17,18],"blob":"f3467c30bc1be6090aed9139db5e3329a0c79957"},{"name":"timeseries","manifestName":"timeseries","pgMajors":[15,16,17,18],"blob":"5804debb6fe60cda9fc0ab9f192750731ac0c8f6"},{"name":"vector","manifestName":"vector","pgMajors":[15,16,17,18,19],"blob":"cfbb22d2b78837f351291671c296ab9e632a24fe"},{"name":"wal2json","manifestName":"wal2json","pgMajors":[15,16,17,18,19],"blob":"bc42278fd34c4de53f11e38589933430aa38f6fb"}],"matrixRows":[["pg_tle|17","NOTICE_MATERIALIZED_83"],["rum|16","REMAINING_28_PRIORITY23_Q3C5"],["pg_tle|19","NOTICE_MATERIALIZED_83"],["rum|19","REMAINING_28_PRIORITY23_Q3C5"],["pg_tle|15","NOTICE_MATERIALIZED_83"],["pg_tle|16","NOTICE_MATERIALIZED_83"],["pg_tle|18","NOTICE_MATERIALIZED_83"],["rum|15","REMAINING_28_PRIORITY23_Q3C5"],["rum|17","REMAINING_28_PRIORITY23_Q3C5"],["rum|18","REMAINING_28_PRIORITY23_Q3C5"],["pg_cron|16","NOTICE_MATERIALIZED_83"],["pg_cron|15","NOTICE_MATERIALIZED_83"],["pg_cron|17","NOTICE_MATERIALIZED_83"],["pg_cron|18","NOTICE_MATERIALIZED_83"],["pg_partman|16","REMAINING_28_PRIORITY23_Q3C5"],["pg_partman|15","REMAINING_28_PRIORITY23_Q3C5"],["pg_partman|17","REMAINING_28_PRIORITY23_Q3C5"],["pg_partman|18","REMAINING_28_PRIORITY23_Q3C5"],["pg_partman|19","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_record|16","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_record|15","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_record|17","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_record|18","REMAINING_28_PRIORITY23_Q3C5"],["roaringbitmap|16","NOTICE_MATERIALIZED_83"],["roaringbitmap|15","NOTICE_MATERIALIZED_83"],["roaringbitmap|17","NOTICE_MATERIALIZED_83"],["roaringbitmap|18","NOTICE_MATERIALIZED_83"],["roaringbitmap|19","NOTICE_MATERIALIZED_83"],["http|16","NOTICE_MATERIALIZED_83"],["http|15","NOTICE_MATERIALIZED_83"],["http|17","NOTICE_MATERIALIZED_83"],["http|18","NOTICE_MATERIALIZED_83"],["http|19","NOTICE_MATERIALIZED_83"],["pg_hint_plan|17","NOTICE_MATERIALIZED_83"],["pg_hint_plan|18","NOTICE_MATERIALIZED_83"],["pg_hint_plan|19","NOTICE_MATERIALIZED_83"],["pg_bigm|15","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_analyze|16","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_analyze|15","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_analyze|17","REMAINING_28_PRIORITY23_Q3C5"],["pgfr_analyze|18","REMAINING_28_PRIORITY23_Q3C5"],["timeseries|16","REMAINING_28_PRIORITY23_Q3C5"],["timeseries|15","REMAINING_28_PRIORITY23_Q3C5"],["timeseries|17","REMAINING_28_PRIORITY23_Q3C5"],["timeseries|18","REMAINING_28_PRIORITY23_Q3C5"],["anon|15","ORDINARY_NON_NOTICE_180"],["anon|16","ORDINARY_NON_NOTICE_180"],["anon|17","ORDINARY_NON_NOTICE_180"],["anon|18","ORDINARY_NON_NOTICE_180"],["anon|19","ORDINARY_NON_NOTICE_180"],["credcheck|15","ORDINARY_NON_NOTICE_180"],["credcheck|16","ORDINARY_NON_NOTICE_180"],["credcheck|17","ORDINARY_NON_NOTICE_180"],["credcheck|18","ORDINARY_NON_NOTICE_180"],["credcheck|19","ORDINARY_NON_NOTICE_180"],["duckdb_fdw|15","ORDINARY_NON_NOTICE_180"],["duckdb_fdw|16","ORDINARY_NON_NOTICE_180"],["duckdb_fdw|17","ORDINARY_NON_NOTICE_180"],["duckdb_fdw|18","ORDINARY_NON_NOTICE_180"],["duckdb_fdw|19","ORDINARY_NON_NOTICE_180"],["h3|15","NOTICE_MATERIALIZED_83"],["h3|16","NOTICE_MATERIALIZED_83"],["h3|17","NOTICE_MATERIALIZED_83"],["h3|18","NOTICE_MATERIALIZED_83"],["h3|19","NOTICE_MATERIALIZED_83"],["hypopg|15","NOTICE_MATERIALIZED_83"],["hypopg|16","NOTICE_MATERIALIZED_83"],["hypopg|17","NOTICE_MATERIALIZED_83"],["hypopg|18","NOTICE_MATERIALIZED_83"],["hypopg|19","NOTICE_MATERIALIZED_83"],["index_advisor|15","ORDINARY_NON_NOTICE_180"],["index_advisor|16","ORDINARY_NON_NOTICE_180"],["index_advisor|17","ORDINARY_NON_NOTICE_180"],["index_advisor|18","ORDINARY_NON_NOTICE_180"],["index_advisor|19","ORDINARY_NON_NOTICE_180"],["ip4r|15","ORDINARY_NON_NOTICE_180"],["ip4r|16","ORDINARY_NON_NOTICE_180"],["ip4r|17","ORDINARY_NON_NOTICE_180"],["ip4r|18","ORDINARY_NON_NOTICE_180"],["ip4r|19","ORDINARY_NON_NOTICE_180"],["odbc_fdw|15","NOTICE_MATERIALIZED_83"],["odbc_fdw|16","NOTICE_MATERIALIZED_83"],["odbc_fdw|17","NOTICE_MATERIALIZED_83"],["odbc_fdw|18","NOTICE_MATERIALIZED_83"],["odbc_fdw|19","NOTICE_MATERIALIZED_83"],["orafce|15","NOTICE_MATERIALIZED_83"],["orafce|16","NOTICE_MATERIALIZED_83"],["orafce|17","NOTICE_MATERIALIZED_83"],["orafce|18","NOTICE_MATERIALIZED_83"],["orafce|19","NOTICE_MATERIALIZED_83"],["pg_background|15","ORDINARY_NON_NOTICE_180"],["pg_background|16","ORDINARY_NON_NOTICE_180"],["pg_background|17","ORDINARY_NON_NOTICE_180"],["pg_background|18","ORDINARY_NON_NOTICE_180"],["pg_background|19","ORDINARY_NON_NOTICE_180"],["pg_bigm|16","ORDINARY_NON_NOTICE_180"],["pg_bigm|17","ORDINARY_NON_NOTICE_180"],["pg_bigm|18","ORDINARY_NON_NOTICE_180"],["pg_bigm|19","ORDINARY_NON_NOTICE_180"],["pg_cron|19","NOTICE_MATERIALIZED_83"],["pg_dbms_metadata|15","ORDINARY_NON_NOTICE_180"],["pg_dbms_metadata|16","ORDINARY_NON_NOTICE_180"],["pg_dbms_metadata|17","ORDINARY_NON_NOTICE_180"],["pg_dbms_metadata|18","ORDINARY_NON_NOTICE_180"],["pg_dbms_metadata|19","ORDINARY_NON_NOTICE_180"],["pg_failover_slots|15","ORDINARY_NON_NOTICE_180"],["pg_failover_slots|16","ORDINARY_NON_NOTICE_180"],["pg_failover_slots|17","ORDINARY_NON_NOTICE_180"],["pg_failover_slots|18","ORDINARY_NON_NOTICE_180"],["pg_hint_plan|15","ORDINARY_NON_NOTICE_180"],["pg_hint_plan|16","ORDINARY_NON_NOTICE_180"],["pg_incremental|15","ORDINARY_NON_NOTICE_180"],["pg_incremental|16","ORDINARY_NON_NOTICE_180"],["pg_incremental|17","ORDINARY_NON_NOTICE_180"],["pg_incremental|18","ORDINARY_NON_NOTICE_180"],["pg_incremental|19","ORDINARY_NON_NOTICE_180"],["pg_ivm|15","ORDINARY_NON_NOTICE_180"],["pg_ivm|16","ORDINARY_NON_NOTICE_180"],["pg_ivm|17","ORDINARY_NON_NOTICE_180"],["pg_ivm|18","ORDINARY_NON_NOTICE_180"],["pg_ivm|19","ORDINARY_NON_NOTICE_180"],["pg_jobmon|15","ORDINARY_NON_NOTICE_180"],["pg_jobmon|16","ORDINARY_NON_NOTICE_180"],["pg_jobmon|17","ORDINARY_NON_NOTICE_180"],["pg_jobmon|18","ORDINARY_NON_NOTICE_180"],["pg_jobmon|19","ORDINARY_NON_NOTICE_180"],["pg_permissions|15","ORDINARY_NON_NOTICE_180"],["pg_permissions|16","ORDINARY_NON_NOTICE_180"],["pg_permissions|17","ORDINARY_NON_NOTICE_180"],["pg_permissions|18","ORDINARY_NON_NOTICE_180"],["pg_permissions|19","ORDINARY_NON_NOTICE_180"],["pg_profile|15","ORDINARY_NON_NOTICE_180"],["pg_profile|16","ORDINARY_NON_NOTICE_180"],["pg_profile|17","ORDINARY_NON_NOTICE_180"],["pg_profile|18","ORDINARY_NON_NOTICE_180"],["pg_profile|19","ORDINARY_NON_NOTICE_180"],["pg_qualstats|15","ORDINARY_NON_NOTICE_180"],["pg_qualstats|16","ORDINARY_NON_NOTICE_180"],["pg_qualstats|17","ORDINARY_NON_NOTICE_180"],["pg_qualstats|18","ORDINARY_NON_NOTICE_180"],["pg_qualstats|19","ORDINARY_NON_NOTICE_180"],["pg_repack|15","ORDINARY_NON_NOTICE_180"],["pg_repack|16","ORDINARY_NON_NOTICE_180"],["pg_repack|17","ORDINARY_NON_NOTICE_180"],["pg_repack|18","ORDINARY_NON_NOTICE_180"],["pg_repack|19","ORDINARY_NON_NOTICE_180"],["pg_show_plans|15","NOTICE_MATERIALIZED_83"],["pg_show_plans|16","NOTICE_MATERIALIZED_83"],["pg_show_plans|17","NOTICE_MATERIALIZED_83"],["pg_show_plans|18","NOTICE_MATERIALIZED_83"],["pg_show_plans|19","NOTICE_MATERIALIZED_83"],["pg_squeeze|15","NOTICE_MATERIALIZED_83"],["pg_squeeze|16","NOTICE_MATERIALIZED_83"],["pg_squeeze|17","NOTICE_MATERIALIZED_83"],["pg_squeeze|18","NOTICE_MATERIALIZED_83"],["pg_squeeze|19","NOTICE_MATERIALIZED_83"],["pg_stat_monitor|15","NOTICE_MATERIALIZED_83"],["pg_stat_monitor|16","NOTICE_MATERIALIZED_83"],["pg_stat_monitor|17","NOTICE_MATERIALIZED_83"],["pg_stat_monitor|18","NOTICE_MATERIALIZED_83"],["pg_stat_monitor|19","NOTICE_MATERIALIZED_83"],["pg_statviz|15","ORDINARY_NON_NOTICE_180"],["pg_statviz|16","ORDINARY_NON_NOTICE_180"],["pg_statviz|17","ORDINARY_NON_NOTICE_180"],["pg_statviz|18","ORDINARY_NON_NOTICE_180"],["pg_statviz|19","ORDINARY_NON_NOTICE_180"],["pg_store_plans|15","ORDINARY_NON_NOTICE_180"],["pg_store_plans|16","ORDINARY_NON_NOTICE_180"],["pg_store_plans|17","ORDINARY_NON_NOTICE_180"],["pg_store_plans|18","ORDINARY_NON_NOTICE_180"],["pg_textsearch|17","ORDINARY_NON_NOTICE_180"],["pg_textsearch|18","ORDINARY_NON_NOTICE_180"],["pg_textsearch|19","ORDINARY_NON_NOTICE_180"],["pg_track_settings|15","ORDINARY_NON_NOTICE_180"],["pg_track_settings|16","ORDINARY_NON_NOTICE_180"],["pg_track_settings|17","ORDINARY_NON_NOTICE_180"],["pg_track_settings|18","ORDINARY_NON_NOTICE_180"],["pg_track_settings|19","ORDINARY_NON_NOTICE_180"],["pg_variables|15","ORDINARY_NON_NOTICE_180"],["pg_variables|16","ORDINARY_NON_NOTICE_180"],["pg_variables|17","ORDINARY_NON_NOTICE_180"],["pg_variables|18","ORDINARY_NON_NOTICE_180"],["pg_wait_sampling|15","ORDINARY_NON_NOTICE_180"],["pg_wait_sampling|16","ORDINARY_NON_NOTICE_180"],["pg_wait_sampling|17","ORDINARY_NON_NOTICE_180"],["pg_wait_sampling|18","ORDINARY_NON_NOTICE_180"],["pg_wait_sampling|19","ORDINARY_NON_NOTICE_180"],["pgaudit|15","ORDINARY_NON_NOTICE_180"],["pgaudit|16","ORDINARY_NON_NOTICE_180"],["pgaudit|17","ORDINARY_NON_NOTICE_180"],["pgaudit|18","ORDINARY_NON_NOTICE_180"],["pgaudit|19","ORDINARY_NON_NOTICE_180"],["pgbouncer_fdw|15","ORDINARY_NON_NOTICE_180"],["pgbouncer_fdw|16","ORDINARY_NON_NOTICE_180"],["pgbouncer_fdw|17","ORDINARY_NON_NOTICE_180"],["pgbouncer_fdw|18","ORDINARY_NON_NOTICE_180"],["pgbouncer_fdw|19","ORDINARY_NON_NOTICE_180"],["pgfaceting|15","ORDINARY_NON_NOTICE_180"],["pgfaceting|16","ORDINARY_NON_NOTICE_180"],["pgfaceting|17","ORDINARY_NON_NOTICE_180"],["pgfaceting|18","ORDINARY_NON_NOTICE_180"],["pgfaceting|19","ORDINARY_NON_NOTICE_180"],["pglogical|15","NOTICE_MATERIALIZED_83"],["pglogical|16","NOTICE_MATERIALIZED_83"],["pglogical|17","NOTICE_MATERIALIZED_83"],["pglogical|18","NOTICE_MATERIALIZED_83"],["pglogical|19","NOTICE_MATERIALIZED_83"],["pgmq|15","NOTICE_MATERIALIZED_83"],["pgmq|16","NOTICE_MATERIALIZED_83"],["pgmq|17","NOTICE_MATERIALIZED_83"],["pgmq|18","NOTICE_MATERIALIZED_83"],["pgmq|19","NOTICE_MATERIALIZED_83"],["pgq|15","NOTICE_MATERIALIZED_83"],["pgq|16","NOTICE_MATERIALIZED_83"],["pgq|17","NOTICE_MATERIALIZED_83"],["pgq|18","NOTICE_MATERIALIZED_83"],["pgq|19","NOTICE_MATERIALIZED_83"],["pgsentinel|15","ORDINARY_NON_NOTICE_180"],["pgsentinel|16","ORDINARY_NON_NOTICE_180"],["pgsentinel|17","ORDINARY_NON_NOTICE_180"],["pgsentinel|18","ORDINARY_NON_NOTICE_180"],["pgsentinel|19","ORDINARY_NON_NOTICE_180"],["pgtap|15","ORDINARY_NON_NOTICE_180"],["pgtap|16","ORDINARY_NON_NOTICE_180"],["pgtap|17","ORDINARY_NON_NOTICE_180"],["pgtap|18","ORDINARY_NON_NOTICE_180"],["pgtap|19","ORDINARY_NON_NOTICE_180"],["pgtt|15","ORDINARY_NON_NOTICE_180"],["pgtt|16","ORDINARY_NON_NOTICE_180"],["pgtt|17","ORDINARY_NON_NOTICE_180"],["pgtt|18","ORDINARY_NON_NOTICE_180"],["pgtt|19","ORDINARY_NON_NOTICE_180"],["pguint|15","ORDINARY_NON_NOTICE_180"],["pguint|16","ORDINARY_NON_NOTICE_180"],["pguint|17","ORDINARY_NON_NOTICE_180"],["pguint|18","ORDINARY_NON_NOTICE_180"],["pguint|19","ORDINARY_NON_NOTICE_180"],["plan_filter|15","ORDINARY_NON_NOTICE_180"],["plan_filter|16","ORDINARY_NON_NOTICE_180"],["plan_filter|17","ORDINARY_NON_NOTICE_180"],["plan_filter|18","ORDINARY_NON_NOTICE_180"],["pldebugger|15","NOTICE_MATERIALIZED_83"],["pldebugger|16","NOTICE_MATERIALIZED_83"],["pldebugger|17","NOTICE_MATERIALIZED_83"],["pldebugger|18","NOTICE_MATERIALIZED_83"],["pldebugger|19","NOTICE_MATERIALIZED_83"],["plpgsql_check|15","PLPGSQL_CHECK_5"],["plpgsql_check|16","PLPGSQL_CHECK_5"],["plpgsql_check|17","PLPGSQL_CHECK_5"],["plpgsql_check|18","PLPGSQL_CHECK_5"],["plpgsql_check|19","PLPGSQL_CHECK_5"],["powa|15","ORDINARY_NON_NOTICE_180"],["powa|16","ORDINARY_NON_NOTICE_180"],["powa|17","ORDINARY_NON_NOTICE_180"],["powa|18","ORDINARY_NON_NOTICE_180"],["powa|19","ORDINARY_NON_NOTICE_180"],["safeupdate|15","ORDINARY_NON_NOTICE_180"],["safeupdate|16","ORDINARY_NON_NOTICE_180"],["safeupdate|17","ORDINARY_NON_NOTICE_180"],["safeupdate|18","ORDINARY_NON_NOTICE_180"],["safeupdate|19","ORDINARY_NON_NOTICE_180"],["set_user|15","NOTICE_MATERIALIZED_83"],["set_user|16","NOTICE_MATERIALIZED_83"],["set_user|17","NOTICE_MATERIALIZED_83"],["set_user|18","NOTICE_MATERIALIZED_83"],["set_user|19","NOTICE_MATERIALIZED_83"],["system_stats|15","ORDINARY_NON_NOTICE_180"],["system_stats|16","ORDINARY_NON_NOTICE_180"],["system_stats|17","ORDINARY_NON_NOTICE_180"],["system_stats|18","ORDINARY_NON_NOTICE_180"],["system_stats|19","ORDINARY_NON_NOTICE_180"],["tdigest|15","ORDINARY_NON_NOTICE_180"],["tdigest|16","ORDINARY_NON_NOTICE_180"],["tdigest|17","ORDINARY_NON_NOTICE_180"],["tdigest|18","ORDINARY_NON_NOTICE_180"],["tdigest|19","ORDINARY_NON_NOTICE_180"],["timescaledb|16","ORDINARY_NON_NOTICE_180"],["timescaledb|17","ORDINARY_NON_NOTICE_180"],["timescaledb|18","ORDINARY_NON_NOTICE_180"],["vector|15","ORDINARY_NON_NOTICE_180"],["vector|16","ORDINARY_NON_NOTICE_180"],["vector|17","ORDINARY_NON_NOTICE_180"],["vector|18","ORDINARY_NON_NOTICE_180"],["vector|19","ORDINARY_NON_NOTICE_180"],["wal2json|15","ORDINARY_NON_NOTICE_180"],["wal2json|16","ORDINARY_NON_NOTICE_180"],["wal2json|17","ORDINARY_NON_NOTICE_180"],["wal2json|18","ORDINARY_NON_NOTICE_180"],["wal2json|19","ORDINARY_NON_NOTICE_180"],["q3c|15","REMAINING_28_PRIORITY23_Q3C5"],["q3c|16","REMAINING_28_PRIORITY23_Q3C5"],["q3c|17","REMAINING_28_PRIORITY23_Q3C5"],["q3c|18","REMAINING_28_PRIORITY23_Q3C5"],["q3c|19","REMAINING_28_PRIORITY23_Q3C5"],["pllua|16","ORDINARY_NON_NOTICE_180"],["pg_bulkload|18","ORDINARY_NON_NOTICE_180"]],"noticeRows":[["h3|15","h3",15,"PASS_INDEPENDENT_ROUTE_A"],["h3|16","h3",16,"PASS_INDEPENDENT_ROUTE_A"],["h3|17","h3",17,"PASS_INDEPENDENT_ROUTE_A"],["h3|18","h3",18,"PASS_INDEPENDENT_ROUTE_A"],["h3|19","h3",19,"PASS_INDEPENDENT_ROUTE_A"],["http|15","http",15,"PASS_INDEPENDENT_ROUTE_A"],["http|16","http",16,"PASS_INDEPENDENT_ROUTE_A"],["http|17","http",17,"PASS_INDEPENDENT_ROUTE_A"],["http|18","http",18,"PASS_INDEPENDENT_ROUTE_A"],["http|19","http",19,"PASS_INDEPENDENT_ROUTE_A"],["hypopg|15","hypopg",15,"PASS_INDEPENDENT_ROUTE_A"],["hypopg|16","hypopg",16,"PASS_INDEPENDENT_ROUTE_A"],["hypopg|17","hypopg",17,"PASS_INDEPENDENT_ROUTE_A"],["hypopg|18","hypopg",18,"PASS_INDEPENDENT_ROUTE_A"],["hypopg|19","hypopg",19,"PASS_INDEPENDENT_ROUTE_A"],["odbc_fdw|15","odbc_fdw",15,"PASS_INDEPENDENT_ROUTE_A"],["odbc_fdw|16","odbc_fdw",16,"PASS_INDEPENDENT_ROUTE_A"],["odbc_fdw|17","odbc_fdw",17,"PASS_INDEPENDENT_ROUTE_A"],["odbc_fdw|18","odbc_fdw",18,"PASS_INDEPENDENT_ROUTE_A"],["odbc_fdw|19","odbc_fdw",19,"PASS_INDEPENDENT_ROUTE_A"],["orafce|15","orafce",15,"PASS_INDEPENDENT_ROUTE_A"],["orafce|16","orafce",16,"PASS_INDEPENDENT_ROUTE_A"],["orafce|17","orafce",17,"PASS_INDEPENDENT_ROUTE_A"],["orafce|18","orafce",18,"PASS_INDEPENDENT_ROUTE_A"],["orafce|19","orafce",19,"PASS_INDEPENDENT_ROUTE_A"],["pg_cron|15","pg_cron",15,"PASS_INDEPENDENT_ROUTE_A"],["pg_cron|16","pg_cron",16,"PASS_INDEPENDENT_ROUTE_A"],["pg_cron|17","pg_cron",17,"PASS_INDEPENDENT_ROUTE_A"],["pg_cron|18","pg_cron",18,"PASS_INDEPENDENT_ROUTE_A"],["pg_cron|19","pg_cron",19,"PASS_INDEPENDENT_ROUTE_A"],["pg_hint_plan|17","pg_hint_plan",17,"PASS_INDEPENDENT_ROUTE_A"],["pg_hint_plan|18","pg_hint_plan",18,"PASS_INDEPENDENT_ROUTE_A"],["pg_hint_plan|19","pg_hint_plan",19,"PASS_INDEPENDENT_ROUTE_A"],["pg_show_plans|15","pg_show_plans",15,"PASS_INDEPENDENT_ROUTE_A"],["pg_show_plans|16","pg_show_plans",16,"PASS_INDEPENDENT_ROUTE_A"],["pg_show_plans|17","pg_show_plans",17,"PASS_INDEPENDENT_ROUTE_A"],["pg_show_plans|18","pg_show_plans",18,"PASS_INDEPENDENT_ROUTE_A"],["pg_show_plans|19","pg_show_plans",19,"PASS_INDEPENDENT_ROUTE_A"],["pg_squeeze|15","pg_squeeze",15,"PASS_INDEPENDENT_ROUTE_A"],["pg_squeeze|16","pg_squeeze",16,"PASS_INDEPENDENT_ROUTE_A"],["pg_squeeze|17","pg_squeeze",17,"PASS_INDEPENDENT_ROUTE_A"],["pg_squeeze|18","pg_squeeze",18,"PASS_INDEPENDENT_ROUTE_A"],["pg_squeeze|19","pg_squeeze",19,"PASS_INDEPENDENT_ROUTE_A"],["pg_stat_monitor|15","pg_stat_monitor",15,"PASS_INDEPENDENT_ROUTE_A"],["pg_stat_monitor|16","pg_stat_monitor",16,"PASS_INDEPENDENT_ROUTE_A"],["pg_stat_monitor|17","pg_stat_monitor",17,"PASS_INDEPENDENT_ROUTE_A"],["pg_stat_monitor|18","pg_stat_monitor",18,"PASS_INDEPENDENT_ROUTE_A"],["pg_stat_monitor|19","pg_stat_monitor",19,"PASS_INDEPENDENT_ROUTE_A"],["pg_tle|15","pg_tle",15,"PASS_INDEPENDENT_ROUTE_A"],["pg_tle|16","pg_tle",16,"PASS_INDEPENDENT_ROUTE_A"],["pg_tle|17","pg_tle",17,"PASS_INDEPENDENT_ROUTE_A"],["pg_tle|18","pg_tle",18,"PASS_INDEPENDENT_ROUTE_A"],["pg_tle|19","pg_tle",19,"PASS_INDEPENDENT_ROUTE_A"],["pglogical|15","pglogical",15,"PASS_INDEPENDENT_ROUTE_A"],["pglogical|16","pglogical",16,"PASS_INDEPENDENT_ROUTE_A"],["pglogical|17","pglogical",17,"PASS_INDEPENDENT_ROUTE_A"],["pglogical|18","pglogical",18,"PASS_INDEPENDENT_ROUTE_A"],["pglogical|19","pglogical",19,"PASS_INDEPENDENT_ROUTE_A"],["pgmq|15","pgmq",15,"PASS_INDEPENDENT_ROUTE_A"],["pgmq|16","pgmq",16,"PASS_INDEPENDENT_ROUTE_A"],["pgmq|17","pgmq",17,"PASS_INDEPENDENT_ROUTE_A"],["pgmq|18","pgmq",18,"PASS_INDEPENDENT_ROUTE_A"],["pgmq|19","pgmq",19,"PASS_INDEPENDENT_ROUTE_A"],["pgq|15","pgq",15,"PASS_INDEPENDENT_ROUTE_A"],["pgq|16","pgq",16,"PASS_INDEPENDENT_ROUTE_A"],["pgq|17","pgq",17,"PASS_INDEPENDENT_ROUTE_A"],["pgq|18","pgq",18,"PASS_INDEPENDENT_ROUTE_A"],["pgq|19","pgq",19,"PASS_INDEPENDENT_ROUTE_A"],["pldebugger|15","pldebugger",15,"PASS_INDEPENDENT_ROUTE_A"],["pldebugger|16","pldebugger",16,"PASS_INDEPENDENT_ROUTE_A"],["pldebugger|17","pldebugger",17,"PASS_INDEPENDENT_ROUTE_A"],["pldebugger|18","pldebugger",18,"PASS_INDEPENDENT_ROUTE_A"],["pldebugger|19","pldebugger",19,"PASS_INDEPENDENT_ROUTE_A"],["roaringbitmap|15","roaringbitmap",15,"PASS_INDEPENDENT_ROUTE_A"],["roaringbitmap|16","roaringbitmap",16,"PASS_INDEPENDENT_ROUTE_A"],["roaringbitmap|17","roaringbitmap",17,"PASS_INDEPENDENT_ROUTE_A"],["roaringbitmap|18","roaringbitmap",18,"PASS_INDEPENDENT_ROUTE_A"],["roaringbitmap|19","roaringbitmap",19,"PASS_INDEPENDENT_ROUTE_A"],["set_user|15","set_user",15,"PASS_INDEPENDENT_ROUTE_A"],["set_user|16","set_user",16,"PASS_INDEPENDENT_ROUTE_A"],["set_user|17","set_user",17,"PASS_INDEPENDENT_ROUTE_A"],["set_user|18","set_user",18,"PASS_INDEPENDENT_ROUTE_A"],["set_user|19","set_user",19,"PASS_INDEPENDENT_ROUTE_A"]],"nonIncludedIds":["pgroonga","pg_lockout","pg_prohibit_commands","pgagent","edb_language_pack","asp_bluefin","postgresql_minor_updates","edb_commercial_tools","semver","pg_uuidv7","hll","pg_jsonschema","periods","sqlite_fdw","icu_ext","pg_hashids","sslutils","file_textarray_fdw","pldotnet","timescaledb_toolkit","plpgsql_sec","pg_statsinfo","documentdb","citus","pg_similarity","pg_mooncake","pgsodium","vectors","pg_net"]}
