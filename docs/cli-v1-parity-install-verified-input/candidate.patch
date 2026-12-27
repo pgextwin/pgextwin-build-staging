@@ -1,0 +1,979 @@
+diff --git a/dotnet/src/PgExtWin.Cli/InstallCommand.cs b/dotnet/src/PgExtWin.Cli/InstallCommand.cs
+index 2cd9cb0ec941468bc4ec4cd2bfde0ac83f773ad2..5e51e0c4950d7239f051ca578d7b7e207f5e757b 100644
+--- a/dotnet/src/PgExtWin.Cli/InstallCommand.cs
++++ b/dotnet/src/PgExtWin.Cli/InstallCommand.cs
+@@ -45,7 +45,8 @@ internal static partial class V1Program
+                 throw new V1Error(5,"install_asset_too_large","Asset exceeds the first install manifest profile.");
+             var bytes=await InstallCandidate.ReadFileBounded(assetPath,checked((int)item.Bytes),token);
+             var grant=await InstallTrust.VerifyAsync(request.ProofDirectory,catalog,item,bytes,DateTimeOffset.UtcNow,token);
+-            var plan=InstallCandidate.BuildPlan(bytes,item,grant);
++            var verified=VerifiedWindowsApplyInput.Prepare(target,item,grant,bytes);
++            var plan=verified.Files;
+             if(request.Json)
+                 Print(InstallPlanResult.Encode(target.Major, target.Architecture, item.Name, item.Version,
+                     item.PackagingRevision, item.Sha256, catalog.Sha256,
+@@ -63,3 +64,23 @@ internal static partial class V1Program
+         }
+     }
+ }
++
++// The existing signed-plan path hands one typed, verified input to a future protected
++// Windows backend. No scratch writer is linked into the executable, and --apply
++// remains unavailable until the already-defined NTFS adapter/Windows acceptance.
++internal sealed class VerifiedWindowsApplyInput
++{
++    internal TargetIdentity Target { get; }
++    internal InstallGrant Grant { get; }
++    internal InstallFile[] Files { get; }
++    private VerifiedWindowsApplyInput(TargetIdentity target, InstallGrant grant, InstallFile[] files)
++        => (Target, Grant, Files) = (target, grant, files);
++
++    // Called only after InstallTrust.VerifyAsync in the CLI. This method writes nothing.
++    internal static VerifiedWindowsApplyInput Prepare(TargetIdentity target, V1Item item, InstallGrant grant, byte[] original)
++    {
++        if (item.PgMajor != target.Major || item.Architecture != target.Architecture)
++            throw new InvalidDataException("Verified install plan does not match the identified PostgreSQL target.");
++        return new(target, grant, InstallCandidate.BuildPlan(original, item, grant));
++    }
++}
+diff --git a/dotnet/src/PgExtWin.Cli/Program.cs b/dotnet/src/PgExtWin.Cli/Program.cs
+index 839fc67f99af87ecc0178f655b0d4b205ba02065..46c3ca371df9fd14c3c3418b31a8bf642767ef74 100644
+--- a/dotnet/src/PgExtWin.Cli/Program.cs
++++ b/dotnet/src/PgExtWin.Cli/Program.cs
+@@ -14,7 +14,7 @@ internal sealed class V1Error(int exit, string code, string message) : Exception
+ internal sealed record V1Args(string Verb, string? Target = null, bool Bulk = false, bool Json = false,
+     bool Verbose = false, string? Origin = null, int? Major = null, bool AllMajors = false,
+     string? Arch = null,
+-    string? Category = null, string? Query = null, string? Output = null
++    string? Category = null, string? Query = null, string? Output = null, string[]? ParityFilter = null
+ #if PGEXTWIN_INSTALL_PLAN
+     , string? Cache = null
+ #endif
+@@ -169,6 +169,11 @@ internal static partial class V1Program
+                         result = result with { Major = major };
+                     else throw Usage("Use a supported PostgreSQL major, or all for list/bulk download.");
+                     break;
++                case "--parity" when result.Verb is "list" or "download":
++                    if (!V1Parity.TryParseSelector(ReadValue(), out var parity))
++                        throw Usage("Use --parity all or distinct comma-separated values: upstream, noted, custom-port, limited.");
++                    result = result with { ParityFilter = parity };
++                    break;
+                 case "--category" when result.Verb != "verify":
+                     var category = ReadValue();
+                     if (!V1Feed.Categories.Contains(category))
+@@ -235,11 +240,19 @@ internal static partial class V1Program
+             result = result.Where(x => IsNamed(x, id));
+         if (options.Major is int pg)
+             result = result.Where(x => x.PgMajor == pg);
++        if (options.Verb == "download" && !options.Bulk && options.Major is null &&
++            result.Any(x => x.PgMajor is not null))
++            throw Usage("A PostgreSQL package requires --pg MAJOR.");
++        if (options.ParityFilter is { Length: > 0 } parity)
++        {
++            var eligible = result.ToArray();
++            if (eligible.Any(x => x.Compatibility is null))
++                throw new V1Error(5, "parity_not_available", "The signed Catalog has unclassified matching slots; no compatibility value was inferred.");
++            result = eligible.Where(x => parity.Contains(x.Compatibility!.Parity, StringComparer.Ordinal));
++        }
+         var rows = result.ToArray();
+         if (options.Verb == "download" && !options.Bulk)
+         {
+-            if (options.Major is null && rows.Any(x => x.PgMajor is not null))
+-                throw Usage("A PostgreSQL package requires --pg MAJOR.");
+             if (rows.Length > 1)
+                 throw new V1Error(2, "ambiguous_target", "Choose --origin and/or --arch for one of: " +
+                     string.Join(", ", rows.Select(row => row.Origin + "/" + row.Architecture)
+@@ -334,9 +347,7 @@ internal static partial class V1Program
+         {
+             var relative = V1Feed.ReadString(received, "relativePath", 256);
+             var pinned = FindReceiptAsset(relative, expected, manifest);
+-            using var reference = StrictJson.Parse(Object(writer => WriteItem(writer, pinned, true)));
+-            if (!JsonElement.DeepEquals(reference.RootElement, received))
+-                throw new InvalidDataException("Receipt asset fields do not match the signed Catalog.");
++            VerifyReceiptRow(received, pinned);
+             var folder = Path.Combine(dir, pinned.Slot, pinned.Architecture, pinned.Name);
+             RequireDirectoryPath(folder);
+             await CheckAssetAsync(Path.Combine(folder, pinned.AssetName), pinned, token);
+@@ -360,6 +371,13 @@ internal static partial class V1Program
+             .ThenBy(row => row.AssetName, StringComparer.Ordinal).ToArray());
+     }
+ 
++    internal static void VerifyReceiptRow(JsonElement received, V1Item pinned)
++    {
++        using var reference = StrictJson.Parse(Object(writer => WriteItem(writer, pinned, true)));
++        if (!JsonElement.DeepEquals(reference.RootElement, received))
++            throw new InvalidDataException("Receipt asset fields do not match the signed Catalog.");
++    }
++
+     internal static V1Item FindReceiptAsset(string relative,
+         IReadOnlyDictionary<string, V1Item> expected, HashSet<string> manifest)
+     {
+@@ -439,7 +457,7 @@ internal static partial class V1Program
+             throw new V1Error(6, "output_exists", "Output already exists; pgextwin never overwrites a download.");
+     }
+ 
+-    private static byte[] WriteReceipt(V1Catalog catalog, V1Item[] rows, string? requested) => Object(writer =>
++    internal static byte[] WriteReceipt(V1Catalog catalog, V1Item[] rows, string? requested) => Object(writer =>
+     {
+         writer.WriteStartObject();
+         writer.WriteString("schemaVersion", ReceiptSchema);
+@@ -467,6 +485,7 @@ internal static partial class V1Program
+         writer.WriteString("name", row.Name);
+         writer.WriteString("origin", row.Origin);
+         writer.WriteString("category", row.Category);
++        row.Compatibility?.Write(writer);
+         if (row.PgMajor is int major) writer.WriteNumber("pgMajor", major);
+         else writer.WriteNull("pgMajor");
+         writer.WriteString("architecture", row.Architecture);
+@@ -504,7 +523,15 @@ internal static partial class V1Program
+         if (!a.Json)
+         {
+             if (directory is not null)
++            {
+                 Console.WriteLine($"{a.Verb}: {rows.Length} original file(s), checked against the signed Catalog. {directory}");
++                if (a.Verb == "download" && !a.Bulk && rows.Length == 1)
++                {
++                    var c = rows[0].Compatibility;
++                    if (c is not null && c.Parity != "upstream")
++                        Console.WriteLine($"Compatibility: {c.Parity} ({string.Join(", ", c.Reasons)}). See the extension's Catalog notes.");
++                }
++            }
+             else if (rows.Length == 0)
+                 Console.WriteLine("No matching packages.");
+             else foreach (var row in rows)
+@@ -577,15 +604,15 @@ internal static partial class V1Program
+     private static void Help(string? command)
+     {
+         if (command is null or "list")
+-            Console.WriteLine("pgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--json]");
++            Console.WriteLine("pgextwin list [--query TEXT] [--origin ORIGIN] [--pg MAJOR|all] [--arch x64|x86|all] [--category CATEGORY] [--parity PARITY] [--json]");
+         if (command is null or "download")
+         {
+ #if PGEXTWIN_INSTALL_PLAN
+-            Console.WriteLine("pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR | --cache DIR] [--json]");
+-            Console.WriteLine("pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR | --cache DIR] [--json]");
++            Console.WriteLine("pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR | --cache DIR] [--parity PARITY] [--json]");
++            Console.WriteLine("pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR | --cache DIR] [--parity PARITY] [--json]");
+ #else
+-            Console.WriteLine("pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--json]");
+-            Console.WriteLine("pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--json]");
++            Console.WriteLine("pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--parity PARITY] [--json]");
++            Console.WriteLine("pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--parity PARITY] [--json]");
+ #endif
+         }
+         if (command is null or "verify")
+diff --git a/dotnet/src/PgExtWin.Cli/V1Feed.cs b/dotnet/src/PgExtWin.Cli/V1Feed.cs
+index a920ca8fd8b872e857a51d8fe9b3522a52b71c00..7094b3fb6a1729184c8a6950f7684281cdea20d9 100644
+--- a/dotnet/src/PgExtWin.Cli/V1Feed.cs
++++ b/dotnet/src/PgExtWin.Cli/V1Feed.cs
+@@ -17,7 +17,7 @@ internal sealed record V1Catalog(string Commit, string Tag, string Sha256, int[]
+ internal sealed record V1Item(string Name, string DisplayName, string Summary, string Category,
+     string Origin, int? PgMajor, string Architecture, string AssetKind, string ProviderId, V1Alias[] Aliases, string Version, int PackagingRevision, string ReleaseTag,
+     string AssetName, long Bytes, string Sha256, string DownloadUrl, string License,
+-    string? ZipProfile, string? Repository, long? RepositoryId, long? ReleaseId, long? AssetId)
++    string? ZipProfile, string? Repository, long? RepositoryId, long? ReleaseId, long? AssetId, V1Parity? Compatibility = null)
+ {
+     public string Slot => PgMajor is int major ? "pg" + major.ToString(CultureInfo.InvariantCulture) : "standalone";
+     public string RelativePath => Slot + "/" + Architecture + "/" + Name + "/" + AssetName;
+@@ -235,9 +235,11 @@ internal static class V1Feed
+ 
+     private static V1Item ParseItem(JsonElement row, int[] majors, long buildId)
+     {
+-        CheckFields(row, "name", "displayName", "summary", "origin", "providerId", "category", "pgMajor", "architecture", "assetKind", "aliases",
++        string[] fields = ["name", "displayName", "summary", "origin", "providerId", "category", "pgMajor", "architecture", "assetKind", "aliases",
+             "version", "packagingRevision", "releaseTag", "assetName", "bytes", "sha256", "downloadUrl", "license",
+-            "zipProfile", "githubRepository", "repositoryId", "releaseId", "assetId", "evidenceRefs");
++            "zipProfile", "githubRepository", "repositoryId", "releaseId", "assetId", "evidenceRefs"];
++        var compatibility = V1Parity.Read(row);
++        CheckFields(row, compatibility is null ? fields : [.. fields, "parity", "sourcePatch", "parityReasons"]);
+         var name = ReadString(row, "name", 64);
+         var assetName = ReadString(row, "assetName", 164);
+         var version = ReadString(row, "version", 128);
+@@ -331,7 +333,7 @@ internal static class V1Feed
+             throw new InvalidDataException("Duplicate component alias.");
+         return new V1Item(name, ReadString(row, "displayName", 256), ReadString(row, "summary", 1024),
+             category, origin, (int?)pg, arch, kind, ReadString(row, "providerId", 64), aliases, version, (int)revision, tag, assetName, bytes, digest, url,
+-            ReadString(row, "license", 256), profile, repo, repoId, releaseId, assetId);
++            ReadString(row, "license", 256), profile, repo, repoId, releaseId, assetId, compatibility);
+     }
+ 
+     internal static void CheckFields(JsonElement node, params string[] fields)
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
+index af8a5cc0608f57729bc9faa582b846976071933c..e53ab88068d344f3b0ff17e20b3656dbcd39f5f9 100644
+--- a/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs
+@@ -1,20 +1,38 @@
+ using System.Text;
++using System.Text.Json;
++using System.Text.Json.Nodes;
+ using PgExtWin.Cli;
+ 
+ internal static class CliV1ContractTests
+ {
++    internal static V1Parity Classification(string parity, string patch, params string[] reasons)
++    {
++        using var doc = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(new
++        {
++            parity, sourcePatch = patch, parityReasons = reasons
++        }));
++        return V1Parity.Read(doc.RootElement)!;
++    }
++
+     public static async Task RunAsync(Action<bool, string> check)
+     {
+         static V1Item Item(string name, string origin, int? major, string version = "1.0") =>
+             new(name, name.ToUpperInvariant(), "summary " + name, "extensions", origin, major, "x64", "zip", "test-provider", [],
+                 version, 1, "v" + version, name + ".zip", 123, new string('a', 64),
+                 "https://github.com/example/project/releases/download/v1.0/" + name + ".zip",
+-                "PostgreSQL", "standard", "example/project", 1, 2, 3);
++                "PostgreSQL", "standard", "example/project", 1, 2, 3, Classification("upstream", "none"));
+ 
+         var fixtures = new V1Catalog(new string('c', 40), "catalog-feed-fixture", new string('b', 64),
+             [15, 16, 17, 18, 19],
+             [Item("sample", "external", 18), Item("sample", "central", 19, "2.0"),
+              Item("tool", "standalone", null)], []);
++        var parityFixtures = fixtures with { Items = [
++            fixtures.Items[0],
++            fixtures.Items[1] with { Compatibility = Classification("noted", "runtime_patch",
++                "build_option", "runtime_patch_unverified") },
++            fixtures.Items[2] with { Compatibility = Classification("custom-port", "custom_port", "custom_port") }
++        ] };
++        TestParity(check, parityFixtures);
+         var list = V1Program.Parse(["list", "--query", "SAMPLE", "--pg", "18", "--json"]);
+         check(list.Json && V1Program.Choose(list, fixtures).Single().Origin == "external",
+             "list applies literal ordinal substring and exact major");
+@@ -98,4 +116,91 @@ internal static class CliV1ContractTests
+         }
+         catch (InvalidDataException) { check(true, "empty feed rejected"); }
+     }
++
++    internal static void TestParity(Action<bool, string> check, V1Catalog feed)
++    {
++        V1Item[] Pick(params string[] args) => V1Program.Choose(V1Program.Parse(args), feed);
++        check(Pick("list").SequenceEqual(Pick("list", "--parity", "all")), "parity omitted is all");
++        using var empty = JsonDocument.Parse("{}");
++        check(V1Parity.Read(empty.RootElement) is null, "unclassified signed v1 row remains unclassified");
++        var unclassified = feed with { Items = [feed.Items[0] with { Compatibility = null }, .. feed.Items.Skip(1)] };
++        check(V1Program.Choose(V1Program.Parse(["list", "--parity", "all"]), unclassified).Length == feed.Items.Length,
++            "unfiltered old signed rows remain available");
++        var unavailable = false;
++        try { _ = V1Program.Choose(V1Program.Parse(["list", "--parity", "upstream"]), unclassified); }
++        catch (V1Error e) when (e.Exit == 5 && e.Code == "parity_not_available") { unavailable = true; }
++        check(unavailable, "unclassified rows cannot be mistaken for no matches");
++        var oldReceipt = JsonNode.Parse(V1Program.WriteReceipt(unclassified, [unclassified.Items[0]], "sample"))!["packages"]![0]!;
++        check(oldReceipt["parity"] is null && oldReceipt["sourcePatch"] is null && oldReceipt["parityReasons"] is null,
++            "unclassified receipt retains existing wire shape");
++        check(Pick("list", "--parity", "upstream,noted").Length == 2, "list parity union excludes custom ports");
++        check(Pick("list", "--origin", "central", "--parity", "upstream,noted").Single().PgMajor == 19,
++            "parity selection is applied to the signed route and ANDs with origin");
++        check(Pick("download", "sample", "--pg", "19", "--parity", "upstream").Length == 0,
++            "single incompatible selection is empty");
++        check(Pick("download", "--all", "--origin", "all", "--pg", "all", "--arch", "all", "--parity", "noted").Single().PgMajor == 19,
++            "bulk parity restricts slots without broadening origin, major or architecture");
++        check(Pick("list", "--parity", "limited").Length == 0, "a reserved parity value can match no signed rows");
++        foreach (var invalid in new[]
++        {
++            new[] { "list", "--parity", "upstream,upstream" }, ["list", "--parity", "all,noted"],
++            ["list", "--parity", "upstream,,limited"], ["list", "--parity", ",noted"], ["list", "--parity", "noted,"],
++            ["list", "--parity", "noted, upstream"], ["list", "--parity", "NOTED"],
++            ["list", "--parity", "unknown"], ["list", "--parity", "upstream", "--parity", "noted"],
++            ["verify", "downloads", "--parity", "all"], ["list", "--source-patch", "none"]
++        })
++        {
++            try { _ = V1Program.Parse(invalid); }
++            catch (V1Error e) when (e.Exit == 2 && e.Code == "invalid_argument")
++            { check(true, "invalid parity option: " + string.Join(' ', invalid)); continue; }
++            check(false, "invalid parity option unexpectedly accepted");
++        }
++        var rejectsMissingMajor = false;
++        try { _ = Pick("download", "sample", "--parity", "limited"); }
++        catch (V1Error e) when (e.Exit == 2 && e.Code == "invalid_argument") { rejectsMissingMajor = true; }
++        check(rejectsMissingMajor, "parity cannot bypass the required major");
++        var pinned = feed.Items[1];
++        var receipt = JsonNode.Parse(V1Program.WriteReceipt(feed, [pinned], "sample"))!;
++        var row = receipt["packages"]![0]!;
++        JsonElement Element(JsonNode node)
++        {
++            using var doc = JsonDocument.Parse(node.ToJsonString());
++            return doc.RootElement.Clone();
++        }
++        V1Program.VerifyReceiptRow(Element(row), pinned);
++        check(row["parity"]!.GetValue<string>() == "noted" &&
++              row["sourcePatch"]!.GetValue<string>() == "runtime_patch" &&
++              row["parityReasons"]![1]!.GetValue<string>() == "runtime_patch_unverified",
++              "receipt projects both axes and preserves signed reason order");
++        foreach (var alter in new Action<JsonObject>[]
++        {
++            x => x["parity"] = "custom-port", x => x["sourcePatch"] = "none",
++            x => x["parityReasons"] = new JsonArray("runtime_patch_unverified", "build_option"),
++            x => x.Remove("parityReasons"), x => x["extra"] = "not-in-signed-row"
++        })
++        {
++            var changed = (JsonObject)row.DeepClone();
++            alter(changed);
++            try { V1Program.VerifyReceiptRow(Element(changed), pinned); }
++            catch (InvalidDataException)
++            { check(true, "altered receipt row denied"); continue; }
++            check(false, "altered receipt row unexpectedly verified");
++        }
++        foreach (var bad in new[] {
++            """{"sourcePatch":"none","parityReasons":[]}""",
++            """{"parity":"upstream","sourcePatch":"none","parityReasons":["os_behavior"]}""",
++            """{"parity":"noted","sourcePatch":"none","parityReasons":[]}""",
++            """{"parity":"limited","sourcePatch":"none","parityReasons":["other"]}""",
++            """{"parity":"noted","sourcePatch":"build-compat","parityReasons":["os_behavior"]}""",
++            """{"parity":"noted","sourcePatch":"none","parityReasons":["os_behavior","os_behavior"]}""",
++            """{"parity":"unknown","sourcePatch":"none","parityReasons":[]}"""
++        })
++        {
++            using var doc = JsonDocument.Parse(bad);
++            try { _ = V1Parity.Read(doc.RootElement); }
++            catch (InvalidDataException)
++            { check(true, "invalid signed-field shape denied"); continue; }
++            check(false, "invalid signed-field shape unexpectedly accepted");
++        }
++    }
+ }
+diff --git a/tools/registry-v1/compile_feed.py b/tools/registry-v1/compile_feed.py
+index f350741cce83d8389073afc22ad86479e3124282..9d0827a52d61c466fd6d93f48e631cbd38c46ed6 100644
+--- a/tools/registry-v1/compile_feed.py
++++ b/tools/registry-v1/compile_feed.py
+@@ -211,7 +211,19 @@ def compile_feed(registry, *, catalog_commit, catalog_repository_id, build_repos
+                    f"{name}: one asset per PG/architecture slot required")
+             seen_slots = set()
+             for a in assets:
+-                strict(a, "pgMajor architecture assetKind aliases releaseTag assetName downloadUrl sha256 bytes zipProfile repositoryId releaseId assetId")
++                axes = {"parity", "sourcePatch", "parityReasons"}
++                has_axes = isinstance(a, dict) and bool(axes & set(a))
++                strict(a, "pgMajor architecture assetKind aliases releaseTag assetName downloadUrl sha256 bytes zipProfile repositoryId releaseId assetId" +
++                       (" parity sourcePatch parityReasons" if has_axes else ""))
++                if has_axes:
++                    demand(a["parity"] in ("upstream", "noted", "custom-port", "limited") and
++                           a["sourcePatch"] in ("none", "build_compat", "runtime_patch", "custom_port") and
++                           isinstance(a["parityReasons"], list) and len(a["parityReasons"]) <= 8 and
++                           all(isinstance(x, str) and x in ("os_behavior", "edition_scope", "build_option", "package_scope",
++                               "external_dependency", "runtime_patch_unverified", "custom_port", "feature_limited") for x in a["parityReasons"]) and
++                           len(set(a["parityReasons"])) == len(a["parityReasons"]) and
++                           (a["parity"] == "upstream") == (len(a["parityReasons"]) == 0),
++                           f"{name}: invalid explicit signed compatibility axes")
+                 pg, arch, kind = a["pgMajor"], a["architecture"], a["assetKind"]
+                 demand((pg is None or major(pg)) and pg in majors and arch in ARCHITECTURES and
+                        (pg, arch) not in seen_slots and (origin == "standalone" or (arch == "x64" and kind == "zip")),
+diff --git a/tools/registry-v1/schema/cli-result-v1.schema.json b/tools/registry-v1/schema/cli-result-v1.schema.json
+index 29d5c70c57e02e612206a781b2b723f1f246c83a..5a9ecf1bd1f0fd1d9edc778d92d7def2a2cbaa1c 100644
+--- a/tools/registry-v1/schema/cli-result-v1.schema.json
++++ b/tools/registry-v1/schema/cli-result-v1.schema.json
+@@ -211,6 +211,39 @@
+               "providerId": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9_-]{0,63}$"
++              },
++              "parity": {
++                "enum": [
++                  "upstream",
++                  "noted",
++                  "custom-port",
++                  "limited"
++                ]
++              },
++              "sourcePatch": {
++                "enum": [
++                  "none",
++                  "build_compat",
++                  "runtime_patch",
++                  "custom_port"
++                ]
++              },
++              "parityReasons": {
++                "type": "array",
++                "uniqueItems": true,
++                "maxItems": 8,
++                "items": {
++                  "enum": [
++                    "os_behavior",
++                    "edition_scope",
++                    "build_option",
++                    "package_scope",
++                    "external_dependency",
++                    "runtime_patch_unverified",
++                    "custom_port",
++                    "feature_limited"
++                  ]
++                }
+               }
+             },
+             "required": [
+@@ -275,6 +308,55 @@
+                     }
+                   }
+                 }
++              },
++              {
++                "if": {
++                  "anyOf": [
++                    {
++                      "required": [
++                        "parity"
++                      ]
++                    },
++                    {
++                      "required": [
++                        "sourcePatch"
++                      ]
++                    },
++                    {
++                      "required": [
++                        "parityReasons"
++                      ]
++                    }
++                  ]
++                },
++                "then": {
++                  "required": [
++                    "parity",
++                    "sourcePatch",
++                    "parityReasons"
++                  ],
++                  "if": {
++                    "properties": {
++                      "parity": {
++                        "const": "upstream"
++                      }
++                    }
++                  },
++                  "then": {
++                    "properties": {
++                      "parityReasons": {
++                        "maxItems": 0
++                      }
++                    }
++                  },
++                  "else": {
++                    "properties": {
++                      "parityReasons": {
++                        "minItems": 1
++                      }
++                    }
++                  }
++                }
+               }
+             ]
+           },
+@@ -518,6 +600,39 @@
+               "providerId": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9_-]{0,63}$"
++              },
++              "parity": {
++                "enum": [
++                  "upstream",
++                  "noted",
++                  "custom-port",
++                  "limited"
++                ]
++              },
++              "sourcePatch": {
++                "enum": [
++                  "none",
++                  "build_compat",
++                  "runtime_patch",
++                  "custom_port"
++                ]
++              },
++              "parityReasons": {
++                "type": "array",
++                "uniqueItems": true,
++                "maxItems": 8,
++                "items": {
++                  "enum": [
++                    "os_behavior",
++                    "edition_scope",
++                    "build_option",
++                    "package_scope",
++                    "external_dependency",
++                    "runtime_patch_unverified",
++                    "custom_port",
++                    "feature_limited"
++                  ]
++                }
+               }
+             },
+             "required": [
+@@ -583,6 +698,55 @@
+                     }
+                   }
+                 }
++              },
++              {
++                "if": {
++                  "anyOf": [
++                    {
++                      "required": [
++                        "parity"
++                      ]
++                    },
++                    {
++                      "required": [
++                        "sourcePatch"
++                      ]
++                    },
++                    {
++                      "required": [
++                        "parityReasons"
++                      ]
++                    }
++                  ]
++                },
++                "then": {
++                  "required": [
++                    "parity",
++                    "sourcePatch",
++                    "parityReasons"
++                  ],
++                  "if": {
++                    "properties": {
++                      "parity": {
++                        "const": "upstream"
++                      }
++                    }
++                  },
++                  "then": {
++                    "properties": {
++                      "parityReasons": {
++                        "maxItems": 0
++                      }
++                    }
++                  },
++                  "else": {
++                    "properties": {
++                      "parityReasons": {
++                        "minItems": 1
++                      }
++                    }
++                  }
++                }
+               }
+             ]
+           },
+diff --git a/tools/registry-v1/schema/feed-v1.schema.json b/tools/registry-v1/schema/feed-v1.schema.json
+index 23d4fd4d10c013218f614d2645d5d8088480dc35..001582bcdcae49f35a1590d9b875a3e6a6dcc8b7 100644
+--- a/tools/registry-v1/schema/feed-v1.schema.json
++++ b/tools/registry-v1/schema/feed-v1.schema.json
+@@ -278,6 +278,39 @@
+                 }
+               }
+             }
++          },
++          "parity": {
++            "enum": [
++              "upstream",
++              "noted",
++              "custom-port",
++              "limited"
++            ]
++          },
++          "sourcePatch": {
++            "enum": [
++              "none",
++              "build_compat",
++              "runtime_patch",
++              "custom_port"
++            ]
++          },
++          "parityReasons": {
++            "type": "array",
++            "uniqueItems": true,
++            "maxItems": 8,
++            "items": {
++              "enum": [
++                "os_behavior",
++                "edition_scope",
++                "build_option",
++                "package_scope",
++                "external_dependency",
++                "runtime_patch_unverified",
++                "custom_port",
++                "feature_limited"
++              ]
++            }
+           }
+         },
+         "required": [
+@@ -356,6 +389,55 @@
+                 }
+               }
+             }
++          },
++          {
++            "if": {
++              "anyOf": [
++                {
++                  "required": [
++                    "parity"
++                  ]
++                },
++                {
++                  "required": [
++                    "sourcePatch"
++                  ]
++                },
++                {
++                  "required": [
++                    "parityReasons"
++                  ]
++                }
++              ]
++            },
++            "then": {
++              "required": [
++                "parity",
++                "sourcePatch",
++                "parityReasons"
++              ],
++              "if": {
++                "properties": {
++                  "parity": {
++                    "const": "upstream"
++                  }
++                }
++              },
++              "then": {
++                "properties": {
++                  "parityReasons": {
++                    "maxItems": 0
++                  }
++                }
++              },
++              "else": {
++                "properties": {
++                  "parityReasons": {
++                    "minItems": 1
++                  }
++                }
++              }
++            }
+           }
+         ]
+       },
+diff --git a/tools/registry-v1/schema/receipt-v1.schema.json b/tools/registry-v1/schema/receipt-v1.schema.json
+index 4acbc96348b87338a1d9fc48259d5785bb4f05a5..2fcce7716676475ed5e47aa824cbe02f17adfbd0 100644
+--- a/tools/registry-v1/schema/receipt-v1.schema.json
++++ b/tools/registry-v1/schema/receipt-v1.schema.json
+@@ -201,6 +201,39 @@
+           "providerId": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9_-]{0,63}$"
++          },
++          "parity": {
++            "enum": [
++              "upstream",
++              "noted",
++              "custom-port",
++              "limited"
++            ]
++          },
++          "sourcePatch": {
++            "enum": [
++              "none",
++              "build_compat",
++              "runtime_patch",
++              "custom_port"
++            ]
++          },
++          "parityReasons": {
++            "type": "array",
++            "uniqueItems": true,
++            "maxItems": 8,
++            "items": {
++              "enum": [
++                "os_behavior",
++                "edition_scope",
++                "build_option",
++                "package_scope",
++                "external_dependency",
++                "runtime_patch_unverified",
++                "custom_port",
++                "feature_limited"
++              ]
++            }
+           }
+         },
+         "required": [
+@@ -266,6 +299,55 @@
+                 }
+               }
+             }
++          },
++          {
++            "if": {
++              "anyOf": [
++                {
++                  "required": [
++                    "parity"
++                  ]
++                },
++                {
++                  "required": [
++                    "sourcePatch"
++                  ]
++                },
++                {
++                  "required": [
++                    "parityReasons"
++                  ]
++                }
++              ]
++            },
++            "then": {
++              "required": [
++                "parity",
++                "sourcePatch",
++                "parityReasons"
++              ],
++              "if": {
++                "properties": {
++                  "parity": {
++                    "const": "upstream"
++                  }
++                }
++              },
++              "then": {
++                "properties": {
++                  "parityReasons": {
++                    "maxItems": 0
++                  }
++                }
++              },
++              "else": {
++                "properties": {
++                  "parityReasons": {
++                    "minItems": 1
++                  }
++                }
++              }
++            }
+           }
+         ]
+       },
+diff --git a/tools/registry-v1/schema/registry-v1.schema.json b/tools/registry-v1/schema/registry-v1.schema.json
+index b850eef16beb8834878304cac9b23f5888a26898..6f35bd6449f223d6b95f996fcfc765dcec5a495d 100644
+--- a/tools/registry-v1/schema/registry-v1.schema.json
++++ b/tools/registry-v1/schema/registry-v1.schema.json
+@@ -387,6 +387,39 @@
+                                 }
+                               }
+                             }
++                          },
++                          "parity": {
++                            "enum": [
++                              "upstream",
++                              "noted",
++                              "custom-port",
++                              "limited"
++                            ]
++                          },
++                          "sourcePatch": {
++                            "enum": [
++                              "none",
++                              "build_compat",
++                              "runtime_patch",
++                              "custom_port"
++                            ]
++                          },
++                          "parityReasons": {
++                            "type": "array",
++                            "uniqueItems": true,
++                            "maxItems": 8,
++                            "items": {
++                              "enum": [
++                                "os_behavior",
++                                "edition_scope",
++                                "build_option",
++                                "package_scope",
++                                "external_dependency",
++                                "runtime_patch_unverified",
++                                "custom_port",
++                                "feature_limited"
++                              ]
++                            }
+                           }
+                         },
+                         "required": [
+@@ -454,6 +487,55 @@
+                                 }
+                               }
+                             }
++                          },
++                          {
++                            "if": {
++                              "anyOf": [
++                                {
++                                  "required": [
++                                    "parity"
++                                  ]
++                                },
++                                {
++                                  "required": [
++                                    "sourcePatch"
++                                  ]
++                                },
++                                {
++                                  "required": [
++                                    "parityReasons"
++                                  ]
++                                }
++                              ]
++                            },
++                            "then": {
++                              "required": [
++                                "parity",
++                                "sourcePatch",
++                                "parityReasons"
++                              ],
++                              "if": {
++                                "properties": {
++                                  "parity": {
++                                    "const": "upstream"
++                                  }
++                                }
++                              },
++                              "then": {
++                                "properties": {
++                                  "parityReasons": {
++                                    "maxItems": 0
++                                  }
++                                }
++                              },
++                              "else": {
++                                "properties": {
++                                  "parityReasons": {
++                                    "minItems": 1
++                                  }
++                                }
++                              }
++                            }
+                           }
+                         ]
+                       },
+diff --git a/dotnet/src/PgExtWin.Cli/V1Parity.cs b/dotnet/src/PgExtWin.Cli/V1Parity.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..acf1a585b4ed974521c5056f2134b11422e3d236
+--- /dev/null
++++ b/dotnet/src/PgExtWin.Cli/V1Parity.cs
+@@ -0,0 +1,86 @@
++using System;
++using System.Collections.Generic;
++using System.IO;
++using System.Text.Json;
++
++namespace PgExtWin.Cli;
++
++// Slot metadata, not an authorization or a report of actual Windows execution.
++internal sealed class V1Parity
++{
++    private static readonly HashSet<string> Parities = new(StringComparer.Ordinal)
++        { "upstream", "noted", "custom-port", "limited" };
++    private static readonly HashSet<string> SourcePatches = new(StringComparer.Ordinal)
++        { "none", "build_compat", "runtime_patch", "custom_port" };
++    private static readonly HashSet<string> ReasonCodes = new(StringComparer.Ordinal)
++        { "os_behavior", "edition_scope", "build_option", "package_scope", "external_dependency",
++          "runtime_patch_unverified", "custom_port", "feature_limited" };
++
++    private V1Parity(string parity, string sourcePatch, string[] reasons)
++    {
++        Parity = parity;
++        SourcePatch = sourcePatch;
++        Reasons = Array.AsReadOnly(reasons);
++    }
++
++    public string Parity { get; }
++    public string SourcePatch { get; }
++    public IReadOnlyList<string> Reasons { get; }
++
++    // In the CLI, only the signed-feed reader constructs these for real slots.
++    internal static V1Parity? Read(JsonElement row)
++    {
++        if (row.ValueKind == JsonValueKind.Object && !row.TryGetProperty("parity", out _) &&
++            !row.TryGetProperty("sourcePatch", out _) && !row.TryGetProperty("parityReasons", out _))
++            return null; // existing signed v1 rows remain valid and unclassified
++        if (row.ValueKind != JsonValueKind.Object ||
++            !row.TryGetProperty("parity", out var parityNode) || parityNode.ValueKind != JsonValueKind.String ||
++            !row.TryGetProperty("sourcePatch", out var patchNode) || patchNode.ValueKind != JsonValueKind.String ||
++            !row.TryGetProperty("parityReasons", out var reasonNode) || reasonNode.ValueKind != JsonValueKind.Array)
++            throw new InvalidDataException("Signed slot lacks compatibility fields.");
++        var parity = parityNode.GetString()!;
++        var patch = patchNode.GetString()!;
++        var count = reasonNode.GetArrayLength();
++        if (!Parities.Contains(parity) || !SourcePatches.Contains(patch) ||
++            count > ReasonCodes.Count || (parity == "upstream" ? count != 0 : count == 0))
++            throw new InvalidDataException("Invalid signed slot compatibility classification.");
++        var reasons = new string[count];
++        var seen = new HashSet<string>(StringComparer.Ordinal);
++        var i = 0;
++        foreach (var item in reasonNode.EnumerateArray())
++        {
++            if (item.ValueKind != JsonValueKind.String || item.GetString() is not string code ||
++                !ReasonCodes.Contains(code) || !seen.Add(code))
++                throw new InvalidDataException("Invalid or repeated signed slot compatibility reason.");
++            reasons[i++] = code;
++        }
++        return new(parity, patch, reasons);
++    }
++
++    internal static bool TryParseSelector(string text, out string[] selection)
++    {
++        // Only the literal "all" represents no filter; whitespace itself is not syntax.
++        selection = [];
++        if (text == "all")
++            return true;
++        var values = text.Split(',', StringSplitOptions.None);
++        if (values.Length > Parities.Count)
++            return false;
++        var seen = new HashSet<string>(StringComparer.Ordinal);
++        foreach (var value in values)
++            if (!Parities.Contains(value) || !seen.Add(value))
++                return false;
++        selection = values;
++        return true;
++    }
++
++    internal void Write(Utf8JsonWriter writer)
++    {
++        writer.WriteString("parity", Parity);
++        writer.WriteString("sourcePatch", SourcePatch);
++        writer.WriteStartArray("parityReasons");
++        foreach (var reason in Reasons)
++            writer.WriteStringValue(reason);
++        writer.WriteEndArray();
++    }
++}
+diff --git a/tools/registry-v1/test_optional_parity_candidate.py b/tools/registry-v1/test_optional_parity_candidate.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..329b09933d66f46fa4dd146f18e3ece27ed156da
+--- /dev/null
++++ b/tools/registry-v1/test_optional_parity_candidate.py
+@@ -0,0 +1,24 @@
++import copy, json, pathlib, unittest
++import jsonschema
++from test_contract import fixture, seal, compile_sample
++from compile_feed import InvalidRegistry
++
++class Candidate(unittest.TestCase):
++    def test_legacy_unchanged(self):
++        rows=compile_sample(fixture())["items"]
++        self.assertTrue(all("parity" not in x for x in rows))
++    def test_explicit_and_bound(self):
++        r=fixture(); route=r["packages"][0]["routes"][1]; a=route["release"]["assets"][0]
++        a.update(parity="noted",sourcePatch="runtime_patch",parityReasons=["os_behavior"])
++        with self.assertRaises(InvalidRegistry): compile_sample(r)
++        seal(route,r["providers"][1],r["packages"][0]["name"])
++        feed=compile_sample(r); row=next(x for x in feed["items"] if x["pgMajor"]==15)
++        self.assertEqual((row["parity"],row["sourcePatch"],row["parityReasons"]),("noted","runtime_patch",["os_behavior"]))
++        self.assertEqual(sum("parity" in x for x in feed["items"]),1)
++        schemas=pathlib.Path(__file__).resolve().parent/"schema"
++        for obj,name in [(r,"registry-v1"),(feed,"feed-v1")]: jsonschema.validate(obj,json.loads((schemas/(name+".schema.json")).read_text()))
++    def test_partial_unknown_duplicate_rejected(self):
++        for axes in [dict(parity="noted"),dict(parity="pending",sourcePatch="none",parityReasons=[]),dict(parity="noted",sourcePatch="none",parityReasons=["os_behavior","os_behavior"]),dict(parity="upstream",sourcePatch="none",parityReasons=["os_behavior"])]:
++            r=fixture(); route=r["packages"][0]["routes"][1]; route["release"]["assets"][0].update(axes)
++            seal(route,r["providers"][1],r["packages"][0]["name"])
++            with self.subTest(axes=axes),self.assertRaises(InvalidRegistry): compile_sample(r)
