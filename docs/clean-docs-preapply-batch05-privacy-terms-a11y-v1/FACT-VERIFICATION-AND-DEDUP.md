@@ -1,0 +1,32 @@
+# Fact-Verification Table, Duplicate Absorption Map & Cross-Link Matrix (Batch 05: Privacy / Terms / Accessibility)
+
+## 1. Fact-Verification Table（事実照合表）
+
+| Doc ID(s) | Claim / Field Checked | Source Evidence | Verification Status | Pre-Apply Action Taken |
+| --- | --- | --- | --- | --- |
+| `privacy-en`, `privacy-ja` | Static GitHub Pages hosting, no user accounts/logins/comments, CLI 1.0 non-invasive scope (`list`, `download`, `verify`, `--version`, `COMMAND --help`, `pgextwin.catalog.feed/v1`), zero telemetry, no custom `PGEXTWIN_*` env vars | PR `#1322` (`24f02d6a4896837b47d606140575ad9cde220025`), `tools/registry-v1/README.md` (`74edabec2c13`) | **Verified** | Preserved static-site and zero-telemetry claims; expanded CLI Privacy section to cite exact verified CLI 1.0 contract and non-invasive boundaries. |
+| `privacy-en`, `privacy-ja` | Optional web analytics (`{{GA_ID}}`, referenced in `#1307`) | PR `#1322`, staging rehearsal `#1307` | **Undetermined (Post-Phase B)** | Clarified analytics remains disabled until Phase B approval; kept `{{GA_ID}}` strictly `null` in apply index. |
+| `terms-en`, `terms-ja` | Unofficial community project status, PostgreSQL License for original pgextwin tooling/docs, upstream third-party licenses/notices per package, AS-IS warranty disclaimer, `pgextwin verify DIR`, 29 reviewed non-included items, PG `15`–`19`, origins (`central`/`external`/`standalone`), categories (`extensions`/`spatial`/`tools`/`drivers`) | PR `#1322`, `tools/registry-v1/README.md` (`74edabec2c13`), Batch 02 `#1378` (`website-copy-en/ja.md`), Batch 01 `#1375` (`CONTRIBUTING.md`) | **Verified (Refined)** | Clarified current clean candidate repo names (`pgextwin/build-clean-candidate`, `pgextwin/catalog-clean-candidate`) before Phase B cutover and aligned CLI/catalog scope with verified CLI 1.0 contract. |
+| `accessibility-en`, `accessibility-ja` | Semantic HTML (`h1`–`h3`, `lang="en"`/`lang="ja"`), static HTML without mandatory JS traps, WCAG 2.1 Level AA design intent with explicit non-claim of third-party audit/VPAT/ACR, CLI `--json` and plain-text output | PR `#1322`, `tools/registry-v1/README.md` (`74edabec2c13`) | **Verified** | Preserved explicit non-claim of third-party audit/VPAT/ACR; added verified CLI `--json` / `--help` readability note. |
+| All 6 docs | Assumed web URL slugs (`{{SITE}}en/privacy/`, `{{SITE}}ja/privacy/`, `{{SITE}}en/terms/`, `{{SITE}}ja/terms/`, `{{SITE}}en/accessibility/`, `{{SITE}}ja/accessibility/`), effective date, contact emails, catalog issues URL, `{{GA_ID}}` | PR `#1322`, Phase B `0/2` (not yet published) | **Undetermined (Corrected)** | Replaced assumed web slugs with `{{SITE_BASE_URL}}` and marked `target_web_slug: null`; kept `site_base_url`, `effective_date`, `ga_id`, `privacy_contact_email`, `accessibility_contact_email`, and `catalog_issues_url` strictly `null` in apply index. |
+
+## 2. Duplicate Absorption Map（重複吸収表）
+
+| Overlapping Topic | Canonical Owner (正本側) | Duplicate / Secondary Side (重複側の扱い) | Resolution Applied in Batch 05 |
+| --- | --- | --- | --- |
+| Public privacy notice vs. operational retention/audit runbooks | `privacy-en/ja.md` (Batch 05 public website & CLI privacy policy) | `#1352` (Part 28: Data Retention & Privacy Ops / Audit Logging / Compliance Mapping) | `privacy-en/ja.md` remains the concise public-facing privacy notice; operational retention/audit checklists stay in `#1352`. |
+| Licensing & third-party notices summary vs. detailed attribution workflows | `terms-en/ja.md` (Batch 05 public Terms of Use) & `CONTRIBUTING.md` (`#1375`) | `#1340` (Part 17: Licensing / Attribution / Third-party Notices) | `terms-en/ja.md` states binding user license responsibility concisely and avoids duplicating detailed attribution/NOTICE workflows covered in `#1340` and `CONTRIBUTING.md`. |
+| 29 reviewed non-included items | `website-copy-en/ja.md` (`#1378`) | `terms-en/ja.md` (`#1322`) | `terms-en/ja.md` keeps a 1-sentence disclaimer and links directly to `website-copy-en/ja.md` (`#1378`). |
+| Security vulnerability disclosure | `SECURITY.md` / `SECURITY_ja.md` (`#1378`) | `privacy-en/ja.md`, `terms-en/ja.md` | Privacy and Terms explicitly direct vulnerability reports to `SECURITY.md` / `SECURITY_ja.md` (`#1378`). |
+| Accessibility issue submission templates | `issue-templates-en/ja.md` (`#1382`) & `SUPPORT.md` (`#1378`) | `accessibility-en/ja.md` (`#1322`) | `accessibility-en/ja.md` links directly to `issue-templates-en/ja.md` (`#1382`) and `SUPPORT.md` / `SUPPORT_ja.md` (`#1378`) instead of duplicating bug-report fields. |
+
+## 3. Cross-Link & EN↔JA Bilingual Link Matrix（相互リンク・対訳リンク表）
+
+| Document | EN↔JA Bilingual Pair Link | Batch 05 Cross-Links | Batch 01–04 & Docs Hub Links (Verified Filenames) |
+| --- | --- | --- | --- |
+| `drafts/website/privacy-en.md` | `privacy-ja.md` | `terms-en.md`, `accessibility-en.md` | `docs-hub-en.md` (`#1374`), `README.md` (`#1375`), `website-copy-en.md` (`#1378`), `SECURITY.md` (`#1378`), `SUPPORT.md` (`#1378`), `faq-en.md` (`#1380`), `CODE_OF_CONDUCT.md` (`#1382`) |
+| `drafts/website/privacy-ja.md` | `privacy-en.md` | `terms-ja.md`, `accessibility-ja.md` | `docs-hub-ja.md` (`#1374`), `README_ja.md` (`#1375`), `website-copy-ja.md` (`#1378`), `SECURITY_ja.md` (`#1378`), `SUPPORT_ja.md` (`#1378`), `faq-ja.md` (`#1380`), `CODE_OF_CONDUCT_ja.md` (`#1382`) |
+| `drafts/website/terms-en.md` | `terms-ja.md` | `privacy-en.md`, `accessibility-en.md` | `docs-hub-en.md` (`#1374`), `README.md` (`#1375`), `CONTRIBUTING.md` (`#1375`), `website-copy-en.md` (`#1378`), `SECURITY.md` (`#1378`), `SUPPORT.md` (`#1378`), `install-en.md` (`#1380`), `CODE_OF_CONDUCT.md` (`#1382`) |
+| `drafts/website/terms-ja.md` | `terms-en.md` | `privacy-ja.md`, `accessibility-ja.md` | `docs-hub-ja.md` (`#1374`), `README_ja.md` (`#1375`), `CONTRIBUTING_ja.md` (`#1375`), `website-copy-ja.md` (`#1378`), `SECURITY_ja.md` (`#1378`), `SUPPORT_ja.md` (`#1378`), `install-ja.md` (`#1380`), `CODE_OF_CONDUCT_ja.md` (`#1382`) |
+| `drafts/website/accessibility-en.md` | `accessibility-ja.md` | `privacy-en.md`, `terms-en.md` | `docs-hub-en.md` (`#1374`), `SUPPORT.md` (`#1378`), `CODE_OF_CONDUCT.md` (`#1382`), `issue-templates-en.md` (`#1382`), `website-copy-en.md` (`#1378`) |
+| `drafts/website/accessibility-ja.md` | `accessibility-en.md` | `privacy-ja.md`, `terms-ja.md` | `docs-hub-ja.md` (`#1374`), `SUPPORT_ja.md` (`#1378`), `CODE_OF_CONDUCT_ja.md` (`#1382`), `issue-templates-ja.md` (`#1382`), `website-copy-ja.md` (`#1378`) |
