@@ -1,0 +1,113 @@
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+@@ -276,6 +276,60 @@
+         catch (IOException) { check(true,name);return; }
+         check(false,name);
+     }
++
++
++#if PGEXTWIN_INSTALL_PLAN
++    // TEST ONLY: the existing closed post-authentication fixture path now supplies
++    // the exact bytes consumed by the separately guarded Windows native executor.
++    // This is not the signed production CLI path; no trust policy is replaced.
++    internal static async Task<VerifiedWindowsApplyInput> DownloadForNativeFixtureAsync(
++        TargetIdentity target, V1Item item, InstallGrant syntheticGrant, byte[] fixtureZip,
++        Action<bool,string> check)
++    {
++        var marker = Encoding.UTF8.GetBytes("""{"fixtureOnly":"NOT AN AUTHENTICATED CATALOG"}""");
++        var commit = new string('b',40);
++        var catalog = new V1Catalog(commit,"catalog-feed-"+commit,Digest(marker),[15,16,17,18,19],[item],marker);
++        V1Feed.CheckCanonicalMappings(catalog.Items);
++        var listed=V1Program.Choose(V1Program.Parse(["list","--pg","15","--origin","central"]),catalog);
++        var selected=V1Program.Choose(V1Program.Parse(["download",item.Name,"--pg","15"]),catalog);
++        check(listed.SequenceEqual([item]) && selected.SequenceEqual(listed),
++            "connected native fixture synthetic inventory list and download select identical release asset");
++        bool markerDenied=false;
++        try { _=await V1Feed.VerifyEnvelopeAsync(marker,(FixtureCatalogId,FixtureBuildId),CancellationToken.None,offline:true); }
++        catch(InvalidDataException) { markerDenied=true; }
++        catch(V1Error e) when(e.Exit==5) { markerDenied=true; }
++        check(markerDenied,"connected native fixture still rejected by production envelope authentication");
++        var parent=Directory.CreateTempSubdirectory("pgextwin-native-download-fixture-").FullName;
++        try
++        {
++            var transport=new FixtureTransport(new Dictionary<string,byte[]>(StringComparer.Ordinal)
++                { [item.DownloadUrl]=fixtureZip });
++            var bundle=await StageFixtureAsync(parent,"original",catalog,selected,transport,item.Name,check);
++            check(transport.Requests.SequenceEqual([item.DownloadUrl]),
++                "connected native fixture uses exactly one local closed download transport response");
++            var verified=CheckSavedFixtureComponents(bundle,catalog,check);
++            string[] installArgs=["install",item.Name,"--version",item.Version,
++                "--revision",item.PackagingRevision.ToString(CultureInfo.InvariantCulture),
++                "--pg-config",Path.Combine(target.Root,"bin","pg_config.exe"),"--bundle",bundle,
++                "--offline","--apply","--json"];
++            if(item.PackagingRevision>1) installArgs=[..installArgs,"--replace"];
++            var args=InstallCandidate.Parse(installArgs);
++            var installItem=InstallCandidate.Choose(args,target,verified);
++            check(args.Apply && args.Offline && args.Replace==(item.PackagingRevision>1) && installItem==item,
++                "connected native fixture install parser binds the exact verified download row");
++            var originalPath=Path.Combine(bundle,installItem.Slot,installItem.Architecture,installItem.Name,installItem.AssetName);
++            var original=await InstallCandidate.ReadFileBounded(originalPath,checked((int)item.Bytes),CancellationToken.None);
++            HttpsPinVerifier.VerifyBytes(original,item.Bytes,item.Sha256,item.AssetName,item.ZipProfile);
++            check(original.SequenceEqual(fixtureZip),"connected native fixture actual final local ZIP bytes match inventory SHA and size");
++            return VerifiedWindowsApplyInput.Prepare(target,installItem,syntheticGrant,original);
++        }
++        finally
++        {
++            AtomicStageGuard.RestoreWritablePermissions(parent,writableFiles:true);
++            Directory.Delete(parent,recursive:true);
++        }
++    }
++#endif
+ 
+     public static async Task RunAsync(Action<bool,string> check)
+     {
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
+@@ -129,9 +129,9 @@
+         finally { Directory.Delete(root,recursive:true); }
+     }
+ 
+-    // This test consumes only an in-memory ZIP and synthetic grant through the
+-    // existing VerifiedWindowsApplyInput/BuildPlan entry point, not a signed CLI
+-    // invocation. No test path is passed to the production command line.
++    // The synthetic inventory, closed download transport, saved receipt and SHA
++    // verification now precede the same native execution of each downloaded ZIP.
++    // This uses only test-supplied grants, never a signed CLI invocation.
+     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+     private static void RunNativeExecute(Action<bool,string> check)
+     {
+@@ -181,8 +181,9 @@
+                 var item=new V1Item("vector","Vector","Synthetic","extensions","central",15,"x64","zip","build",
+                     [],"1.2.3",revision,tag,assetName,original.LongLength,asset,
+                     "https://github.com/pgextwin/build/releases/download/"+tag+"/"+assetName,"PostgreSQL",
+-                    "standard","pgextwin/build",4242424242,50,60);
+-                return VerifiedWindowsApplyInput.Prepare(target,item,grant,original);
++                    "standard","pgextwin/build",102,50,60);
++                return FixtureListDownloadVerifyCandidateTests.DownloadForNativeFixtureAsync(target,item,grant,original,check)
++                    .GetAwaiter().GetResult();
+             }
+             bool Matches(VerifiedWindowsApplyInput input) => input.Files.All(f=>
+                 File.Exists(PathFor(f.RelativePath))&&StrictJson.Sha256(File.ReadAllBytes(PathFor(f.RelativePath)))==f.Sha256);
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -57,7 +57,7 @@
+     "dotnet/src/PgExtWin.Releases/PinnedBrowserDownloader.cs": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64",
+     "dotnet/src/PgExtWin.Releases/ReleasePins.cs": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7",
+     "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "4408e65378bd2184d9f259b59dde79d06090a90cd30663e1aef8df4c699b4185",
+-    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "fd24558ed74950b5804b7cadf6babea5e75d8625085ae286ed6cf28fcea4dae3",
++    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "e90f8491d513051012238540a45bfda76fdee99f16921786cddf539be3c27792",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "0af312229d2f441d42d09db130fe27b289ebf2c8cf263925e6b2427c7d641778",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallTransactionCandidate.cs": "1641958cc044b67f2dd7cb87a649e69bde33d0e4d68076ce31b7da77634c9b02",
+     "dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs": "73f191ec46b74782494bd00fbcdae4b69bb29d08ebbb5a66d631b3f0f36694d4",
+@@ -73,7 +73,7 @@
+     "dotnet/src/PgExtWin.Cli/Program.cs": "5ef555e8d58e27347464854ba200fe7cee0aaa49cd04577215f2f70a43c78132",
+     "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs": "8285427dbf6e2cd9abf645235dad86f0b9778362519c31c88a15dfa36bb10694",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "47e12c4083132a08e44dfe96c3da96a156ddb67eff57aec1db86866bd16cf1c2",
+-    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "4f44d7a6549e5a68f21563ebec7f1d328e9472e5e23bb9bc7f61950dc73fcc5e"
++    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "b49c0e5fa30fe3838521d7b1b86a114e4d7cc94b03714424b86e8af2b2c66826"
+   },
+   "sdkVersion": "11.0.100",
+   "source": "https://api.nuget.org/v3/index.json",
