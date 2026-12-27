@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for G1 exact target owner presentation pack v3."""
+"""Regression tests for G1 exact target owner presentation pack v3 (with dot #1615 join)."""
 
 from __future__ import annotations
 
@@ -40,6 +40,14 @@ class G1OwnerPresentationPackTests(unittest.TestCase):
         self.assertEqual(facts["cliEvidenceClosure"]["totalSlots"], 296)
         self.assertEqual(facts["cliEvidenceClosure"]["uncoveredSlotsRemaining"], 0)
         self.assertEqual(facts["cliEvidenceClosure"]["shaMismatchSlotsRemaining"], 0)
+        self.assertEqual(
+            facts["cliEvidenceClosure"]["reconciliationReferences"],
+            [
+                "pgextwin/pgextwin-build-staging#1604",
+                "pgextwin/pgextwin-build-staging#1606",
+                "pgextwin/pgextwin-build-staging#1607",
+            ],
+        )
 
         docs = facts["publicDocuments"]
         self.assertEqual(docs["candidateAppliedDocuments"], 60)
@@ -59,17 +67,29 @@ class G1OwnerPresentationPackTests(unittest.TestCase):
         self.assertEqual(num["phaseBActualCutover"], "0/2")
         self.assertEqual(num["newGatesOrDenominatorsAdded"], 0)
 
-    def test_unconfirmed_values_remain_null_and_dot_connection_noted(self) -> None:
+    def test_unconfirmed_values_remain_null_and_dot_1615_connected(self) -> None:
         for k, v in self.data["pendingGenuineValues"].items():
             self.assertIsNone(v, f"{k} must remain null")
         for d in self.data["ownerDecisions"]:
             self.assertIsNone(d["ownerSelection"])
             self.assertEqual(sum(1 for o in d["options"] if o["recommended"]), 1)
+
+        dot_conn = self.data["parallelWorkConnections"]["dotPhaseBSettingsDiff"]
+        self.assertEqual(dot_conn["status"], "connected_verified")
+        self.assertEqual(dot_conn["joinedPrNumber"], 1615)
         self.assertEqual(
-            self.data["parallelWorkConnections"]["dotPhaseBSettingsDiff"]["status"],
-            "pending_join",
+            dot_conn["joinedPrHeadRefOid"], "1d137e3f93f370aca040d531824eb5ac6df30669"
         )
-        self.assertIn("確定次第この提示へ接続", self.md)
+        self.assertEqual(
+            dot_conn["joinedJsonSha256"],
+            "f9f4b95102c30ff3536a6c4bf15008870d946241ebc1389e728bc1909c7c6136",
+        )
+        self.assertTrue(dot_conn["exact31RepoIdsVerifiedMatch"])
+        self.assertEqual(dot_conn["actionReadbackRecords"]["total"], 23)
+        self.assertEqual(dot_conn["existingPlannerUnsuppliedCount"], 21)
+        self.assertFalse(dot_conn["existingPlannerSettingsReady"])
+        self.assertIn("接続確認済み", self.md)
+        self.assertIn("1d137e3f93f370aca040d531824eb5ac6df30669", self.md)
 
     def test_onepager_contains_nine_steps_and_numbered_owner_decisions(self) -> None:
         self.assertEqual(len(self.data["executionOrder"]), 9)
