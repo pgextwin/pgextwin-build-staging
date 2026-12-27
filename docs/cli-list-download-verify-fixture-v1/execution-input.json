@@ -1,0 +1,374 @@
+{
+  "schema": "pgextwin.cli-list-download-verify-connected-fixture-input/v1",
+  "status": {
+    "testOnlyConnectionImplemented": true,
+    "existingCliSignedFeedMechanicalInput": "1/1",
+    "cliSignedFeedActualCandidateComplete": "0/1",
+    "actualCliListDownloadVerify": null,
+    "actualProductionSigstoreVerified": null,
+    "actualWindowsE2E": null,
+    "formalProduction": "296/296",
+    "noticeClosure": "83/83",
+    "readyDocs": "14/68",
+    "blockedDocs": "54/68",
+    "cleanApplied": "0/68",
+    "g1OwnerConfirmed": "0/1",
+    "newFormalCounter": null
+  },
+  "source": {
+    "stagingBasePr": 1446,
+    "stagingBaseHead": "fbfc106015d64c1eb359f9947613fe5b06d010ef",
+    "fixtureHarnessPath": "docs/cli1-signed-feed-fixture-v1/fixture_harness.py",
+    "fixtureHarnessGitBlob": "adc257dcbd54e207519996873ee18ec2da42fe67",
+    "fixtureHarnessExactReadback": true,
+    "priorSourceCandidatePr": 1443,
+    "priorSourceCandidateHead": "a34a984a9bb51e6eefc5825b4c0319445e4f073b",
+    "currentActualCleanCatalogConnector": "HTTP_404_NOT_FOUND",
+    "currentActualCleanCatalogHead": null,
+    "sourceVariants": [
+      "1186_seed",
+      "1443_candidate_postimage"
+    ],
+    "productionReadbackComponents": [
+      {
+        "path": "dotnet/src/PgExtWin.Cli/Program.cs",
+        "sha": "b20f146825613adf243a0a1ace82f370b745a3475aae9e82cbdf29f639fbdbed",
+        "expected": "b20f146825613adf243a0a1ace82f370b745a3475aae9e82cbdf29f639fbdbed"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Cli/V1Feed.cs",
+        "sha": "880017a49ad4a3143291ee75514b9f0a697686eff4f50fdf5bad24d7170c117b",
+        "expected": "880017a49ad4a3143291ee75514b9f0a697686eff4f50fdf5bad24d7170c117b"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Releases/PinnedBrowserDownloader.cs",
+        "sha": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64",
+        "expected": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Releases/HttpsPinVerifier.cs",
+        "sha": "2942cf9126b1927b6a185d67b54ffc27f0e4e1c7fee7823e3eba75646f0ede3a",
+        "expected": "2942cf9126b1927b6a185d67b54ffc27f0e4e1c7fee7823e3eba75646f0ede3a"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Releases/AtomicOriginalBatchDirectory.cs",
+        "sha": "fcb88b396a67c371ed5dc84f0eb5cd86cd7df63c4a24874901837e6fe9b25bb7",
+        "expected": "fcb88b396a67c371ed5dc84f0eb5cd86cd7df63c4a24874901837e6fe9b25bb7"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Releases/AtomicStageGuard.cs",
+        "sha": "742d4705788da58490d047325241b9e928f62870a83c666da13ecb4ba056944d",
+        "expected": "742d4705788da58490d047325241b9e928f62870a83c666da13ecb4ba056944d"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Releases/ExternalOriginalZipIntegrity.cs",
+        "sha": "3e34beb3654649b79809a1f88a79acfd2e600c8b7e7e5e3b40ae9ab4a6ac0932",
+        "expected": "3e34beb3654649b79809a1f88a79acfd2e600c8b7e7e5e3b40ae9ab4a6ac0932"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Releases/ReleasePins.cs",
+        "sha": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7",
+        "expected": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7"
+      },
+      {
+        "path": "dotnet/src/PgExtWin.Releases/DownloadReceipt.cs",
+        "sha": "9e2e8113b2abfd80d039f146c9a2029e89ee8bb29a0abe43bfe6b7efb9eaa35d",
+        "expected": "9e2e8113b2abfd80d039f146c9a2029e89ee8bb29a0abe43bfe6b7efb9eaa35d"
+      }
+    ],
+    "note": "Reused the existing exact retained candidate compiler/packer/source. No production source file was changed. No private original embedded; new source is fixture-only."
+  },
+  "fixedExistingContract": {
+    "sourceEndpoint": "https://pgextwin.github.io/catalog/feed/v1/current.json",
+    "sourceEndpointLiveVerified": false,
+    "actualAuthentication": "V1Feed.FetchAsync fixed endpoint/no redirect then VerifyEnvelopeAsync existing Sigstore verification before selection; offline verify reauthenticates saved envelope before receipt or assets.",
+    "actualDownload": "V1Program.StageAsync using existing PinnedBrowserDownloader and CheckAssetAsync before atomic commit.",
+    "actualVerify": "V1Program.VerifyAsync existing offline authenticated envelope, exact receipt-row/asset pin and no-extras, integrity only.",
+    "integrityNotAuthorization": true,
+    "productionSourceStaticChecks": {
+      "production_main_fetch_before_choose_before_stage": true,
+      "production_fetch_reads_then_authenticates": true,
+      "production_actual_sigstore_then_parse": true,
+      "production_stage_actual_download_before_asset_check_before_commit": true,
+      "production_verify_auth_before_receipt_and_asset": true,
+      "production_verify_no_network_in_method": true,
+      "production_verify_exact_tree": true,
+      "production_fixture_flag_absent": true,
+      "existing_scope_claim_only": true
+    },
+    "productionSourceChanged": false,
+    "productionFixtureSwitchAdded": false
+  },
+  "fixtureConnection": {
+    "scriptPath": "docs/cli-list-download-verify-fixture-v1/ldv_fixture_harness.py",
+    "argv": [
+      "python3",
+      "-B",
+      "docs/cli-list-download-verify-fixture-v1/ldv_fixture_harness.py",
+      "--catalog-root",
+      "<authorized exact local seed or #1443 catalog checkout>"
+    ],
+    "priorHarnessOptionalArg": [
+      "--prior-harness",
+      "<exact #1446 fixture_harness.py>"
+    ],
+    "closedFixtureTransport": true,
+    "fixtureSynthetics": {
+      "catalogId": 101,
+      "buildId": 102,
+      "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "selectedRows": 6,
+      "assetTypes": [
+        "synthetic harmless ZIPs"
+      ],
+      "oracle": "#1446 exact test-only X.509/DSSE independent test root, certificate valid at witnessed fixture time; not production Sigstore, no real key or feed"
+    },
+    "observed": [
+      {
+        "actualCLIListDownloadVerify": null,
+        "actualInstall": false,
+        "actualProductionSigstoreVerified": null,
+        "actualSignedFeedGenerated": false,
+        "authenticatedFixtureFeedRows": 6,
+        "bulkFixtureDownloadsVerified": 6,
+        "checks": {
+          "all flow tests preserve original successful batch": true,
+          "bad proof never requests asset or creates output": true,
+          "bulk corrupted fixture byte denied": true,
+          "bulk download reads exactly 6 selected fixture originals": true,
+          "bulk failure removes stage and never promotes partial output": true,
+          "bulk verify all original bytes and exact rows": true,
+          "download refuses missing explicit major": true,
+          "download refuses occupied output": true,
+          "download rejects tampered feed proof": true,
+          "download saved byte-identical fixture envelope": true,
+          "existing fixture source and pins unchanged": true,
+          "existing output unchanged on refusal": true,
+          "fixture fixed feed -> auth -> list external PG18": true,
+          "fixture list all 6 signed selected rows": true,
+          "fixture list central PG19 exact": true,
+          "fixture list expired cert at verified fixture time rejected": true,
+          "fixture list no matching query": true,
+          "fixture list rejects wrong proof before selection": true,
+          "fixture list standalone excludes PG18": true,
+          "fixture list wrong independent trust rejected": true,
+          "fixture transport asset ID mismatch denied": true,
+          "list obtains one fixture envelope and no assets": true,
+          "original bytes and receipt pin preserved": true,
+          "receipt scope remains fixture integrity only, no install/publication/asset signature": true,
+          "saved envelope independently reauthenticated then verify": true,
+          "single download exactly signed selected central ZIP": true,
+          "verify independently pinned wrong root rejects saved batch": true,
+          "verify is offline and read-only": true,
+          "verify-altered-local-original": true,
+          "verify-altered-receipt-catalog": true,
+          "verify-altered-receipt-id": true,
+          "verify-altered-receipt-sha": true,
+          "verify-duplicate-path": true,
+          "verify-expired-fixture-proof": true,
+          "verify-missing-original": true,
+          "verify-tampered-envelope": true,
+          "verify-unlisted-directory": true,
+          "verify-unlisted-file": true,
+          "verify-wrong-request-target": true,
+          "wrong proof hit only fixture feed": true
+        },
+        "checksPassed": 40,
+        "exact1446FixtureBlob": "adc257dcbd54e207519996873ee18ec2da42fe67",
+        "fixtureArchivesOrFeedPublished": false,
+        "fixtureCertificateTestOnly": true,
+        "fixtureKeysPersisted": false,
+        "fixtureTransportOnly": true,
+        "networkRequests": 0,
+        "realArtifactGets": 0,
+        "realKeyAccessed": false,
+        "realSignatureGenerated": false,
+        "schema": "pgextwin.ldv-connected-test-fixture-observation/v1",
+        "singleFixtureDownloadsVerified": 1,
+        "sourcePinsMatched": 8,
+        "sourceVariant": "1186_seed"
+      },
+      {
+        "actualCLIListDownloadVerify": null,
+        "actualInstall": false,
+        "actualProductionSigstoreVerified": null,
+        "actualSignedFeedGenerated": false,
+        "authenticatedFixtureFeedRows": 6,
+        "bulkFixtureDownloadsVerified": 6,
+        "checks": {
+          "all flow tests preserve original successful batch": true,
+          "bad proof never requests asset or creates output": true,
+          "bulk corrupted fixture byte denied": true,
+          "bulk download reads exactly 6 selected fixture originals": true,
+          "bulk failure removes stage and never promotes partial output": true,
+          "bulk verify all original bytes and exact rows": true,
+          "download refuses missing explicit major": true,
+          "download refuses occupied output": true,
+          "download rejects tampered feed proof": true,
+          "download saved byte-identical fixture envelope": true,
+          "existing fixture source and pins unchanged": true,
+          "existing output unchanged on refusal": true,
+          "fixture fixed feed -> auth -> list external PG18": true,
+          "fixture list all 6 signed selected rows": true,
+          "fixture list central PG19 exact": true,
+          "fixture list expired cert at verified fixture time rejected": true,
+          "fixture list no matching query": true,
+          "fixture list rejects wrong proof before selection": true,
+          "fixture list standalone excludes PG18": true,
+          "fixture list wrong independent trust rejected": true,
+          "fixture transport asset ID mismatch denied": true,
+          "list obtains one fixture envelope and no assets": true,
+          "original bytes and receipt pin preserved": true,
+          "receipt scope remains fixture integrity only, no install/publication/asset signature": true,
+          "saved envelope independently reauthenticated then verify": true,
+          "single download exactly signed selected central ZIP": true,
+          "verify independently pinned wrong root rejects saved batch": true,
+          "verify is offline and read-only": true,
+          "verify-altered-local-original": true,
+          "verify-altered-receipt-catalog": true,
+          "verify-altered-receipt-id": true,
+          "verify-altered-receipt-sha": true,
+          "verify-duplicate-path": true,
+          "verify-expired-fixture-proof": true,
+          "verify-missing-original": true,
+          "verify-tampered-envelope": true,
+          "verify-unlisted-directory": true,
+          "verify-unlisted-file": true,
+          "verify-wrong-request-target": true,
+          "wrong proof hit only fixture feed": true
+        },
+        "checksPassed": 40,
+        "exact1446FixtureBlob": "adc257dcbd54e207519996873ee18ec2da42fe67",
+        "fixtureArchivesOrFeedPublished": false,
+        "fixtureCertificateTestOnly": true,
+        "fixtureKeysPersisted": false,
+        "fixtureTransportOnly": true,
+        "networkRequests": 0,
+        "realArtifactGets": 0,
+        "realKeyAccessed": false,
+        "realSignatureGenerated": false,
+        "schema": "pgextwin.ldv-connected-test-fixture-observation/v1",
+        "singleFixtureDownloadsVerified": 1,
+        "sourcePinsMatched": 8,
+        "sourceVariant": "1443_candidate_postimage"
+      }
+    ],
+    "areas": [
+      {
+        "command": "list",
+        "fixtureResult": "fixed fixture URL -> oracle authentication -> selected central/external/standalone rows; no asset request",
+        "actualCliExecution": null
+      },
+      {
+        "command": "download",
+        "fixtureResult": "auth then selected original bytes/URL/repo-release-asset ID/SHA/CRC, exact fixture receipt and envelope, atomic temporary batch promotion; single1 and bulk6, partial/corrupt/no-overwrite refusal",
+        "actualCliExecution": null
+      },
+      {
+        "command": "verify",
+        "fixtureResult": "saved exact fixture envelope reauthenticated with independent fixture root, verify receipt exact signed projection and original SHA/CRC, no extra files, no fixture transport requests, output rehash unchanged; tamper/expired/root/receipt/missing/extra refused",
+        "actualCliExecution": null
+      }
+    ],
+    "boundary": "Python executable is the connected fixture model using actual compiler/packer and previous fixture crypto; it does not execute actual .NET CLI or act as a substitute verifier. All outputs are temporary synthetic test files only. Existing test-only verification is separate from real feed auth."
+  },
+  "csharpCandidate": {
+    "patchPath": "docs/cli-list-download-verify-fixture-v1/candidate.patch",
+    "patchSha256": "8e4adad5a84ec6c6d3263c999f2ab3e1d417d2b92d6d87ed46d620dc1f934a08",
+    "patchBytes": 15269,
+    "files": [
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs",
+        "preimageSha256": "cd5bac68123ab623b77901d95f8656a9cb44223a45eb6410f5b24f3fb010f7a5",
+        "postimageSha256": "07acf10c7c3dd6ec492ba81ee054c29637686a3171533b6510ee259bd61d0949",
+        "actualPrivatePreimageRead": false
+      },
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs",
+        "preimageSha256": null,
+        "postimageSha256": "c3c37e7c4456e57cbdb127f3d3bd8c699c69eb5bd5e0a4d726244c07fc4af632",
+        "actualPrivatePreimageRead": false
+      }
+    ],
+    "scope": "Only contract-test source: add FixtureListDownloadVerifyCandidateTests and one existing RunAsync call. Existing production Program.cs/V1Feed/StageAsync/VerifyAsync unchanged; no new production flag or verifier/injection mechanism.",
+    "actualComponentTestsDesigned": [
+      "V1Program.Parse/Choose list/single/bulk",
+      "PinnedBrowserDownloader existing HttpMessageHandler fixture constructor and actual signed-pin-shaped downloader with synthetic typed values",
+      "AtomicOriginalBatchDirectory and AtomicStageGuard ownership fixture",
+      "actual WriteReceipt, FindReceiptAsset and VerifyReceiptRow and HttpsPinVerifier byte/ZIP validation",
+      "fixture-only marker refused by actual V1Feed.VerifyEnvelopeAsync; no synthetic positive production signature",
+      "bad copied original/receipt IDs/path/duplicate/partial batch/no-overwrite tests"
+    ],
+    "patchRoundTrip": true,
+    "gitDiffCheck": true,
+    "actualCSharpBuild": null,
+    "actualCSharpTests": null,
+    "actualWindowsE2E": null,
+    "reason": ".NET SDK/csc absent in attached environment; no restore/SDK acquisition authorized. Success and denial of actual C# fixture tests are unmeasured, no fake .NET pass.",
+    "applicationInstruction": "Muse in separately authorized offline disposable current Catalog source checkout: read actual private candidate preimages and ensure #1443 localized test candidate context and no competing changes. Check patch SHA and exact test preimage, git apply --check; apply only to test checkout. Do not copy whole source or modify production. B targets different test runner/journal fixture files.",
+    "candidateTestArgv": [
+      "dotnet",
+      "run",
+      "--no-restore",
+      "--project",
+      "dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj",
+      "-p:EnablePgExtWinInstallPlan=false"
+    ],
+    "candidateTestRequires": "Existing .NET 11 SDK and already-restored dependencies in approved isolated test machine. No network restore or production trust necessary for invalid fixture marker. No dispatch requested. Not an actual current candidate acceptance."
+  },
+  "countsOldInputsUnchanged": {
+    "fixtureCandidateNewCoverage": "list/download/verify connected synthetic path, existing 0/1 real candidate not incremented",
+    "testBaselineExistingFixturePr": 1446,
+    "existingFormalProduction": "296/296",
+    "existingFormalNotice": "83/83",
+    "publicTokensResolved": 0
+  },
+  "stillUnprovided": [
+    "Actual private clean Catalog HEAD/approved source incl current changed csproj/CLI IDs and root settings readback; connector 404.",
+    "Actual .NET11 / Sigstore consumer runtime, Windows E2E and full actual path; current fixture-only model is not end-to-end production output.",
+    "Actual approved registry and original published assets IDs/size/SHA/route approvals, official signed feed bytes/proof and independently verified trust root, actual CLI Release EXE identity, live endpoint publication; not acquired."
+  ],
+  "mechanicalChecks": {
+    "exact1446Readback": true,
+    "bothKnownSourceVariants": true,
+    "fixture40Each": true,
+    "fixtureSingleAndBulkVerified": true,
+    "fixtureNoLiveNetwork": true,
+    "fixtureProofNotProduction": true,
+    "nineProductionComponentPins": true,
+    "productionAuthAndIntegrityOrder": true,
+    "testOnlyPatch": true,
+    "patchApplyRoundtrip": true,
+    "actualSourceNotEdited": true,
+    "actualCsharpUnrun": true,
+    "oldCountersUntouched": true
+  },
+  "governance": {
+    "draftOnly": true,
+    "realFeedGet": false,
+    "realAssetGet": false,
+    "realKeyAccess": false,
+    "realSigning": false,
+    "actualRelease": false,
+    "actualCliExecution": false,
+    "actualWindowsApply": false,
+    "actualCandidateApplication": false,
+    "productionCodeChanges": 0,
+    "formalInclusion": false,
+    "publication": false,
+    "merge": false,
+    "workflowDispatch": false,
+    "repoMutation": false,
+    "upstreamSend": false,
+    "externalRegistration": false,
+    "featureEnablement": false,
+    "newFormalGate": false,
+    "newDenominator": false,
+    "newOpenItem": false,
+    "phaseBAdvance": false,
+    "nonIncludedActualAdvance": false,
+    "seoAdvance": false,
+    "announcementAdvance": false,
+    "noticeRestarted": false
+  }
+}
