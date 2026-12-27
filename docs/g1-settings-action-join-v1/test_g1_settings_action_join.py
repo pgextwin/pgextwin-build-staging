@@ -38,11 +38,11 @@ class ConvergenceTests(unittest.TestCase):
         self.assertEqual(len(c),19)
         self.assertEqual(b["required_status_checks"]["baseline"]["value"],["resolver"])
         self.assertEqual(c["required_status_checks"]["baseline"]["value"],["validate"])
-        self.assertEqual(b["private_vulnerability_reporting"]["comparison"],"different")
+        self.assertEqual(b["private_vulnerability_reporting"]["comparison"],"unknown_observation")
         self.assertEqual(b["has_discussions"]["comparison"],"unknown_baseline")
         self.assertEqual(c["pages_url"]["baseline"]["value"],"https://pgextwin.github.io/catalog/")
         self.assertEqual(c["has_discussions"]["comparison"],"different")
-        self.assertEqual(c["private_vulnerability_reporting"]["comparison"],"different")
+        self.assertEqual(c["private_vulnerability_reporting"]["comparison"],"unknown_observation")
     def test_actual_observations_and_exact_plan_target_links(self):
         act=next(a for a in self.actions if a["kind"]=="pages_create")
         self.assertEqual(act["repositoryId"],1512723737)
@@ -52,16 +52,57 @@ class ConvergenceTests(unittest.TestCase):
         self.assertIn("pages_build_type",act["goalComparisonFieldRefs"])
         self.assertEqual(self.result["legacyCatalogPagesStop"]["observedEnabled"],True)
         self.assertEqual(self.result["legacyCatalogPagesStop"]["actualStopObserved"],False)
-        self.assertTrue(self.targets[1405939279]["measuredBranchProtectionMain"]["protected"])
+        self.assertTrue(self.targets[1405939279]["mainProtected"])
+        self.assertTrue(self.targets[1405939279]["priorBranchProtectionMain1594"]["protected"])
+        self.assertEqual(act["observedFromMuse0832"]["present"],False)
     def test_pending_owner_inputs_remain_pending(self):
         self.assertFalse(self.result["existingPlannerSettingsReady"])
         self.assertIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
         self.assertIn("clean_catalog.pages",self.result["existingPlannerUnsupplied"])
         self.assertIn("namespace.pgextwin/catalog-dev",self.result["existingPlannerUnsupplied"])
         for x in self.targets.values():
-            for k in ("secretNames","variableNames"):
-                self.assertEqual(x[k],{"status":"not_supplied","value":None})
+            for k in ("secretNames","variableNames","environmentNames"):
+                self.assertTrue(x[k]["observed"])
+                self.assertIsNone(x[k]["names"])
+                self.assertEqual(x[k]["count"],x[k]["uniqueCount"])
         self.assertFalse(self.result["secretValuesRead"])
+    def test_new_owner_readback_exact_and_safe(self):
+        self.assertEqual(self.result["newOwnerReadback"]["observedAtJst"],"2026-12-28T08:32+09:00")
+        self.assertFalse(self.result["newOwnerReadback"]["independentlyRetrieved"])
+        expected={1405931353:(1,2,5),1405939279:(1,3,2),1512723678:(4,0,0),1512723737:(0,0,0)}
+        for rid,target in self.targets.items():
+            self.assertEqual(tuple(target[k]["count"] for k in ("secretNames","variableNames","environmentNames")),expected[rid])
+            self.assertEqual(target["measuredActions"],{"enabled":True,"allowedActions":"all","shaPinningRequired":True})
+            self.assertIsNone(target["measuredPvr"])
+        self.assertTrue(self.targets[1405939279]["measuredPages"]["httpsEnforced"])
+        for line in self.result["newOwnerReadback"]["nameComparisons"]:
+            self.assertFalse(line["targetNamesApproved"])
+            self.assertTrue(all(r["sharedCount"]==0 for r in line["byKind"].values()))
+    def test_actual_existing_planner_input_reduction(self):
+        d=self.result["existingPlannerInputDelta"]
+        self.assertEqual((d["before"],d["after"]),(21,20))
+        self.assertEqual(d["resolved"],["clean_catalog.has_discussions"])
+        self.assertEqual(d["added"],[])
+        self.assertEqual(len(self.result["existingPlannerUnsupplied"]),20)
+        self.assertNotIn("clean_catalog.has_discussions",self.result["existingPlannerUnsupplied"])
+        self.assertFalse(d["approvedCompleteAdminReadback"])
+        self.assertFalse(d["actualExecutionApproved"])
+        for row in d["partialCurrentAdministratorReadback"].values():
+            self.assertEqual(row["actions_policy"]["sha_pinning_required"],True)
+            self.assertIsNone(row["private_vulnerability_reporting"])
+            self.assertIsNone(row["workflow_permissions"])
+        self.assertIsNone(d["partialCurrentAdministratorReadback"]["1405931353"]["branch_protection_observed"])
+        self.assertEqual(d["partialCurrentAdministratorReadback"]["1512723678"]["branch_protection_observed"],{"protected":False})
+        self.assertEqual(set(self.result["remainingExistingInputExplanations"]),set(self.result["existingPlannerUnsupplied"]))
+    def test_new_observations_not_substituted_for_owner_goals(self):
+        for rid in (1512723678,1512723737):
+            by={r["field"]:r for r in self.targets[rid]["goalComparisons"]}
+            self.assertTrue(by["actions_sha_pinning_required"]["observed"]["value"])
+            self.assertEqual(by["actions_sha_pinning_required"]["comparison"],"unknown_baseline")
+            self.assertEqual(by["default_workflow_token_permissions"]["observed"]["status"],"unknown")
+            self.assertEqual(by["private_vulnerability_reporting"]["observed"]["status"],"unknown")
+        self.assertIn("clean_catalog.pages",self.result["existingPlannerUnsupplied"])
+        self.assertFalse(self.result["existingPlannerSettingsReady"])
     def test_latest_owner_supply_not_double_counted_or_formal_release(self):
         d=self.result["existingCentralEvidenceDelta"]
         self.assertEqual((d["beforeCovered"],d["afterCovered"],d["total"]),(250,296,296))
