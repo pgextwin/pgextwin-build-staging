@@ -1,0 +1,478 @@
+{
+  "schema": "pgextwin.phase_b_pre_execution_runbook_final_direct_input.v1",
+  "generatedAtJst": "2026-12-28 00:58:51 JST",
+  "ownerDecisionTimestampJst": "2026-12-27T20:58:00+09:00",
+  "remainingOrderTimestampJst": "2026-12-27T21:09:00+09:00",
+  "rolloutPolicy": "single_shot_cutover_only_no_staged_release",
+  "noNewFormalGateOrDenominatorAdded": true,
+  "numerator": {
+    "phaseBPreExecutionRunbookDirectInput": {
+      "before": 0,
+      "after": 1,
+      "denominator": 1
+    },
+    "phaseBCutoverActual": {
+      "actual": 0,
+      "denominator": 2,
+      "inflated": false
+    },
+    "g1OwnerFinalConfirmationActual": {
+      "actual": 0,
+      "denominator": 1
+    },
+    "cleanProductionAppliedDocs": {
+      "actual": 0,
+      "denominator": 68
+    },
+    "preCutoverInspectionActual": {
+      "actual": 0,
+      "denominator": 1
+    }
+  },
+  "sourceReferencesAndDeltaFrom1417": {
+    "basePhaseBDirectInputPR": {
+      "pr": 1417,
+      "head": "475ae9f9032964b5540cfd3f923234d614c03c70",
+      "role": "Phase B 実行直接入力パック v2（B-1..B-7 / C-1..C-8 / BR-1..BR-5 / CR-1..CR-6 ベース・作り直さず参照）"
+    },
+    "preCutoverChecklistPR": {
+      "pr": 1495,
+      "head": "edc3ec1eb3bcf35a78dde9f1c7d5cc560c50819b",
+      "role": "切替前点検 人間向け統合チェックリスト＋null台帳"
+    },
+    "g1FinalUpdatePR": {
+      "pr": 1497,
+      "head": "cd2804ee12d71c0269824f25460e598d78cda029",
+      "role": "G1 exact target 最終確認提示パック最終更新版"
+    },
+    "publicDocs68IntegratedPR": {
+      "pr": 1493,
+      "head": "5b112a0fe68fd54e3f02feb3266956dd1423e952",
+      "role": "公開ドキュメント68文書・84配置統合束"
+    },
+    "postPublicExternalVerifyPR": {
+      "pr": 1494,
+      "head": "e3cd4d131fd6e31e38c39da1bf6298f5c9ba4ce6",
+      "role": "公開直後外部検証 直接入力束"
+    },
+    "launchAnnouncementsPR": {
+      "pr": 1496,
+      "head": "c4bae7618b943a444eab315f57cad7ea892b2651",
+      "role": "正式公開後の告知文案 直接入力束"
+    },
+    "deltaSummaryOver1417": [
+      "placeholder判断12種の決定済み方針（Discussions / Private Vulnerability Reporting 有効化、個人メール非公開、一括切替のみ）を実行直前手順へ統合（再質問なし）。",
+      "未実測のID・HEAD・URL・日付・GA測定ID等を確定値として書かず、実行直前再実測項目＋null維持台帳（文書18種＋管理者未実測5項目）へ統一。",
+      "アーカイブ27件の対象外保護ガード、#1495 切替前点検・#1493 68文書統合・#1494 公開直後外部検証への接続および失敗時停止条件・実行後readbackを1冊の人間向け最終runbookへ統合。"
+    ]
+  },
+  "placeholder12AlreadyDecidedNoRequestion": {
+    "reQuestioningForbidden": true,
+    "decidedAtJst": "2026-12-27T20:58:00+09:00"
+  },
+  "coverageSummary": {
+    "lineCount": 2,
+    "lineIds": [
+      "BUILD_LINE",
+      "CATALOG_LINE"
+    ],
+    "duplicateLineCount": 0,
+    "missingLineCount": 0,
+    "archive27Protected": true,
+    "documentNullTokens18Count": 18,
+    "adminPreflightNullObservations5Count": 5,
+    "mailtoOccurrences": 0
+  },
+  "lines": [
+    {
+      "order": 1,
+      "id": "BUILD_LINE",
+      "name": "build 系統（pgextwin/build / pgextwin/build-clean-candidate）",
+      "preExecutionReverification": [
+        "旧 pgextwin/build および clean候補 pgextwin/build-clean-candidate の最新 repository_id・default branch HEAD SHA・visibility をオーナー権限で再実測する（未実測値を確定値扱いしない）。",
+        "#1495 切替前点検（ライセンス・NOTICE 83/83、秘密情報・旧履歴、管理者5項目 read-only）が全項目 PASS であることを確認する。",
+        "アーカイブ27件が改名・非公開化・削除対象に含まれていないことを再確認する。"
+      ],
+      "cutoverOrderSteps": [
+        {
+          "step": "B-1",
+          "action": "切替直前スナップショット（両リポID・HEAD・branch protection・Actions権限）をローカル非公開ログへ記録する。"
+        },
+        {
+          "step": "B-2",
+          "action": "旧 pgextwin/build の公開停止・Actions不要実行停止を確認したうえで、pgextwin/build-dev へ改名し private 化する。"
+        },
+        {
+          "step": "B-3",
+          "action": "pgextwin/build-clean-candidate を pgextwin/build へ改名し、public 状態であることを確認する。"
+        },
+        {
+          "step": "B-4",
+          "action": "pgextwin/build の main branch protection・required checks・Actions 最小権限を設定・確認する。"
+        },
+        {
+          "step": "B-5",
+          "action": "placeholder12種決定方針に従い、GitHub Private Vulnerability Reporting（および必要に応じ Discussions 連携）を有効化する（個人メール非公開）。"
+        },
+        {
+          "step": "B-6",
+          "action": "未確定だった phase_b_endpoints / 公開URL・日付等の実測値を記録し、W2 68文書統合束（#1493）の最終確認へ引き渡す。"
+        },
+        {
+          "step": "B-7",
+          "action": "build 系統の実行後 readback を実施し、全項目 PASS を確認してから catalog 系統または次工程へ進む。"
+        }
+      ],
+      "settingsVerification": [
+        "Actions: 最小権限（workflow permissions）・必要Secrets/Variables名前一致（値は非保存）",
+        "branch protection: main 保護有効・required checks 一致・bypass actors 確認",
+        "Private Vulnerability Reporting: 有効化確認（{{SECURITY_ADVISORY_URL}} の実URL取得）",
+        "Pages: build 系統は Pages 未使用（hasPages=false）維持"
+      ],
+      "stopConditions": [
+        "実行直前再実測で予期しない HEAD 変更・ID不一致・機密/個人メール混入が見つかった場合は B-2 に進まず即時停止。",
+        "改名・非公開化・Public化・branch protection 適用のいずれかでエラーまたは権限異常が出た場合は即時停止し、オーナー判断で切り戻しへ移行。"
+      ],
+      "rollbackSteps": [
+        {
+          "step": "BR-1",
+          "action": "異常発生時刻と影響範囲を記録し、後続（catalog系統・外部検証・SEO・告知）を即時凍結する。"
+        },
+        {
+          "step": "BR-2",
+          "action": "新 pgextwin/build を private 化または pgextwin/build-clean-candidate へ名称復元する。"
+        },
+        {
+          "step": "BR-3",
+          "action": "旧 pgextwin/build-dev を必要に応じ元の公開状態または維持状態へ戻す（オーナー指示に従う）。"
+        },
+        {
+          "step": "BR-4",
+          "action": "ドキュメント適用済みの場合は #1493 の git apply -R で原状復帰する。"
+        },
+        {
+          "step": "BR-5",
+          "action": "切り戻し後の両リポID・HEAD・visibility を readback 確認し、アーカイブ27件が無傷であることを確認する。"
+        }
+      ],
+      "postExecutionReadback": [
+        "匿名（未ログイン）で https://github.com/pgextwin/build が HTTP 200 で閲覧可能、旧 pgextwin/build-dev が匿名404（private）であること。",
+        "main branch protection=true、Actions権限・Private Vulnerability Reporting が意図通り有効であること。"
+      ]
+    },
+    {
+      "order": 2,
+      "id": "CATALOG_LINE",
+      "name": "catalog 系統（pgextwin/catalog / pgextwin/catalog-clean-candidate）",
+      "preExecutionReverification": [
+        "旧 pgextwin/catalog および clean候補 pgextwin/catalog-clean-candidate の最新 repository_id・default branch HEAD SHA・visibility・Pages配信ソースをオーナー権限で再実測する。",
+        "W2 68文書統合束（#1493）および非収録21件候補反映（#1468/#1474）の適用前提が満たされていることを確認する。",
+        "アーカイブ27件が対象外として保護されていることを再確認する。"
+      ],
+      "cutoverOrderSteps": [
+        {
+          "step": "C-1",
+          "action": "切替直前スナップショット（両リポID・HEAD・Pages設定・Actions権限・branch protection）を記録する。"
+        },
+        {
+          "step": "C-2",
+          "action": "旧 pgextwin/catalog の GitHub Pages 配信を停止し、pgextwin/catalog-dev へ改名して private 化する。"
+        },
+        {
+          "step": "C-3",
+          "action": "pgextwin/catalog-clean-candidate を pgextwin/catalog へ改名し、public 化する。"
+        },
+        {
+          "step": "C-4",
+          "action": "pgextwin/catalog の GitHub Pages 配信ソースを設定し、https://pgextwin.github.io/catalog/ の配信開始を確認する。"
+        },
+        {
+          "step": "C-5",
+          "action": "pgextwin/catalog の main branch protection・required checks・Actions 最小権限を設定・確認する。"
+        },
+        {
+          "step": "C-6",
+          "action": "placeholder12種決定方針に従い、GitHub Discussions および Private Vulnerability Reporting を有効化する（{{DISCUSSIONS_URL}} / {{SECURITY_ADVISORY_URL}} 実URL確認）。"
+        },
+        {
+          "step": "C-7",
+          "action": "非収録29件ページ（#1468/#1474）および公開ドキュメント68文書（#1493/#1466）の反映状態を確認する。"
+        },
+        {
+          "step": "C-8",
+          "action": "catalog 系統の実行後 readback を完了し、公開直後外部検証（#1494）へ引き継ぐ。"
+        }
+      ],
+      "settingsVerification": [
+        "Pages: https://pgextwin.github.io/catalog/ が匿名 HTTP 200 で配信され、旧 catalog-dev からの配信衝突がないこと",
+        "Actions: 最小権限・Pagesビルド/検証ワークフロー正常性確認",
+        "branch protection: main 保護有効・required checks 一致・bypass actors 確認",
+        "Discussions: 有効化確認（{{DISCUSSIONS_URL}} 匿名 HTTP 200）",
+        "Private Vulnerability Reporting: 有効化確認（{{SECURITY_ADVISORY_URL}} 確認）"
+      ],
+      "stopConditions": [
+        "Pages 配信衝突・404継続・機密/個人メール/未置換 {{...}} トークン露出・branch protection 適用失敗が1件でも発生した場合は即時停止。",
+        "後続の公開直後外部検証（#1494）・SEO外部6施策（#1419）・告知投稿（#1496）・上流連絡はすべて凍結する。"
+      ],
+      "rollbackSteps": [
+        {
+          "step": "CR-1",
+          "action": "異常発生時刻と影響範囲を記録し、外部検証・SEO・告知・上流連絡を即時凍結する。"
+        },
+        {
+          "step": "CR-2",
+          "action": "新 pgextwin/catalog の GitHub Pages 配信を停止し、private 化または pgextwin/catalog-clean-candidate へ名称復元する。"
+        },
+        {
+          "step": "CR-3",
+          "action": "旧 pgextwin/catalog-dev をオーナー判断に従い復元（または非公開維持）する。"
+        },
+        {
+          "step": "CR-4",
+          "action": "ドキュメントパッチ適用済みの場合は #1493 の git apply -R で原状復帰する。"
+        },
+        {
+          "step": "CR-5",
+          "action": "有効化した Discussions / PVR 等の設定状態を記録・必要に応じ戻す。"
+        },
+        {
+          "step": "CR-6",
+          "action": "切り戻し後の両リポID・HEAD・visibility・Pages状態を readback 確認し、アーカイブ27件が無傷であることを確認する。"
+        }
+      ],
+      "postExecutionReadback": [
+        "匿名（未ログイン）で https://github.com/pgextwin/catalog および https://pgextwin.github.io/catalog/ が HTTP 200、旧 pgextwin/catalog-dev が匿名404（private）であること。",
+        "Pages / Actions / branch protection / Discussions / Private Vulnerability Reporting がすべて意図通り有効であり、#1494 公開直後外部検証の開始条件を満たしていること。"
+      ]
+    }
+  ],
+  "archive27Protection": {
+    "count": 27,
+    "disposition": "EXCLUDED_FROM_PHASE_B_MUTATIONS",
+    "guard": "アーカイブ27件は Phase B 切替の対象外として現行保持。改名・非公開化・公開化・削除を一切行わない。"
+  },
+  "nullTokensPreservation": {
+    "documentNullTokens18Count": 18,
+    "adminPreflightNullObservations5Count": 5,
+    "allValuesStrictlyNull": true,
+    "documentNullTokens18": {
+      "{{CLI_EXE_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "cli_1_0_release",
+        "affectedDocCount": 6,
+        "affectedSlotCount": 6,
+        "resolutionCondition": "CLI 1.0 正式ビルド完了・公開バイナリ pgextwin.exe の匿名 HTTP 200 実URL確定後に投入（現在null維持）",
+        "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+      },
+      "{{CLI_RELEASE_DOWNLOAD_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "cli_1_0_release",
+        "affectedDocCount": 6,
+        "affectedSlotCount": 6,
+        "resolutionCondition": "CLI 1.0 正式 GitHub Release ダウンロードURL確定後に投入（現在null維持）",
+        "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+      },
+      "{{CLI_RELEASE_TAG}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "cli_1_0_release",
+        "affectedDocCount": 12,
+        "affectedSlotCount": 14,
+        "resolutionCondition": "CLI 1.0 正式 GitHub Release タグ（cli-vX.Y.Z）確定後に投入（現在null維持）",
+        "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+      },
+      "{{CLI_RELEASE_VERSION}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "cli_1_0_release",
+        "affectedDocCount": 24,
+        "affectedSlotCount": 24,
+        "resolutionCondition": "CLI 1.0 正式セマンティックバージョン（X.Y.Z）確定後に投入（現在null維持）",
+        "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+      },
+      "{{CLI_SHA256}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "cli_1_0_release",
+        "affectedDocCount": 6,
+        "affectedSlotCount": 6,
+        "resolutionCondition": "CLI 1.0 正式配布バイナリ pgextwin.exe の実測 SHA-256（64桁小文字hex）確定後に投入（現在null維持）",
+        "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+      },
+      "{{CLI_VERSION}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "cli_1_0_release",
+        "affectedDocCount": 4,
+        "affectedSlotCount": 8,
+        "resolutionCondition": "CLI 1.0 正式バージョン表記（X.Y.Z）確定後に投入（現在null維持）",
+        "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+      },
+      "{{DISCUSSIONS_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "github_features",
+        "affectedDocCount": 4,
+        "affectedSlotCount": 4,
+        "resolutionCondition": "正式切替（Phase B）時に GitHub Discussions を有効化し、実URLの匿名 HTTP 200 を確認して投入（現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B GitHub機能有効化時（owner / release）"
+      },
+      "{{EFFECTIVE_DATE}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "dates_and_policy",
+        "affectedDocCount": 4,
+        "affectedSlotCount": 4,
+        "resolutionCondition": "一括正式切替実行時に確定する正式切替日へ統一（YYYY-MM-DD、実行時値として現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B 正式一括切替実行時（owner / release）"
+      },
+      "{{EXIT_CODE_SPEC_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "phase_b_endpoints",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "clean切替 Phase B（#1417）完了後に正式公開終了コード仕様 URL の匿名 HTTP 200 を実測確認して投入（現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B 正式公開URL HTTP 200確定時（owner / release）"
+      },
+      "{{GA_ID}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "contact_emails_and_ga",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "GA4有効化方針に基づきSEO工程で発行される測定ID（G-XXXXXXXXXX）を確定して投入（現在null維持）",
+        "resolutionStage": "残工程#8: W5 SEO外部6施策（GA4測定ID発行・投入）"
+      },
+      "{{JSON_SCHEMA_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "phase_b_endpoints",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "clean切替 Phase B（#1417）完了後に正式公開 JSON スキーマ URL の匿名 HTTP 200 を実測確認して投入（現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B 正式公開URL HTTP 200確定時（owner / release）"
+      },
+      "{{PUBLISHED_COMBINATION_COUNT}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "signed_feed_v1",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "署名カタログフィード v1 正式生成後の実公開組合せ件数を実測確定して投入（現在null維持）",
+        "resolutionStage": "残工程#1: 署名カタログフィード v1 確定（dot / release）"
+      },
+      "{{RELEASE_DATE}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "dates_and_policy",
+        "affectedDocCount": 4,
+        "affectedSlotCount": 6,
+        "resolutionCondition": "一括正式切替実行時に確定する正式切替日（YYYY-MM-DD、実行時値として現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B 正式一括切替実行時（owner / release）"
+      },
+      "{{RELEASE_TAG}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "cli_1_0_release",
+        "affectedDocCount": 4,
+        "affectedSlotCount": 6,
+        "resolutionCondition": "初回公開リリース正式タグ（cli-vX.Y.Z）確定後に投入（現在null維持）",
+        "resolutionStage": "残工程#1: CLI 1.0 正式ビルド・リリース確定（dot / release）"
+      },
+      "{{REVIEW_DATE}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "dates_and_policy",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "一括正式切替実行時に確定する正式切替日へ統一（YYYY-MM-DD、実行時値として現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B 正式一括切替実行時（owner / release）"
+      },
+      "{{SECURITY_ADVISORY_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "github_features",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "正式切替（Phase B）時に GitHub Private Vulnerability Reporting を有効化し、実URLを確認して投入（現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B GitHub機能有効化時（owner / release）"
+      },
+      "{{SIGNED_CATALOG_SHA256}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "signed_feed_v1",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "署名カタログフィード v1 正式生成物の実測 SHA-256 を確定して投入（現在null維持）",
+        "resolutionStage": "残工程#1: 署名カタログフィード v1 確定（dot / release）"
+      },
+      "{{SIGNED_FEED_ENDPOINT_URL}}": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "conditionGroup": "phase_b_endpoints",
+        "affectedDocCount": 2,
+        "affectedSlotCount": 2,
+        "resolutionCondition": "clean切替 Phase B（#1417）完了後に正式公開署名フィードURLの匿名 HTTP 200 を実測確認して投入（現在null維持）",
+        "resolutionStage": "残工程#6: W3 Phase B 正式公開URL HTTP 200確定時（owner / release）"
+      }
+    },
+    "adminPreflightNullObservations5": {
+      "liveSecretPresenceOrNames": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "affectedDocCount": 0,
+        "resolutionCondition": "オーナー権限で名前・件数のみ read-only 確認（値は保存しない）",
+        "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+      },
+      "liveVariablePresenceOrNames": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "affectedDocCount": 0,
+        "resolutionCondition": "オーナー権限で名前・件数のみ read-only 確認（値は保存しない）",
+        "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+      },
+      "liveWebhookOrEnvironmentSettingReadback": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "affectedDocCount": 0,
+        "resolutionCondition": "オーナー権限で設定有無・引継ぎ要否を read-only 確認",
+        "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+      },
+      "liveOrgAppAssignmentMembership": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "affectedDocCount": 0,
+        "resolutionCondition": "オーナー権限でGitHub App割当範囲を read-only 確認",
+        "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+      },
+      "currentRuleBypassActors": {
+        "value": null,
+        "status": "UNINJECTED_NULL",
+        "affectedDocCount": 0,
+        "resolutionCondition": "オーナー権限でbranch protection / ruleset のバイパス権限者を read-only 確認",
+        "resolutionStage": "残工程#2: 切替直前 管理者read-only点検（owner）"
+      }
+    }
+  },
+  "nonOverlapWithDotLane": {
+    "dotLaneCliWorkDuplicated": false,
+    "note": "dot が処理中の CLI 1.0・署名フィード機械作業（#1441〜#1492 等）とは一切重複しません。"
+  },
+  "governance": {
+    "liveCutoverExecuted": false,
+    "liveApplyExecuted": false,
+    "mergeExecuted": false,
+    "formalInclusionExecuted": false,
+    "publicationExecuted": false,
+    "signingExecuted": false,
+    "workflowDispatchExecuted": false,
+    "repoAdminOperationExecuted": false,
+    "upstreamSubmissionExecuted": false,
+    "externalRegistrationExecuted": false,
+    "githubFeatureToggleExecuted": false,
+    "actualAnnouncementPosted": false
+  }
+}
