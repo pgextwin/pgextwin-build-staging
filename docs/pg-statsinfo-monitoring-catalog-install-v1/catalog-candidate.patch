@@ -1,0 +1,855 @@
+diff --git a/.github/workflows/cli-contract-fixtures.yml b/.github/workflows/cli-contract-fixtures.yml
+index 6adb560..a435716 100644
+--- a/.github/workflows/cli-contract-fixtures.yml
++++ b/.github/workflows/cli-contract-fixtures.yml
+@@ -13,7 +13,7 @@ concurrency:
+   cancel-in-progress: false
+ jobs:
+   fixture:
+-    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'pgextwin/catalog-clean-candidate' && github.repository_id == '1512723737' && github.run_attempt == 1 && github.sha == inputs.expected_commit }}
++    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' && github.run_attempt == 1 && github.sha == inputs.expected_commit }}
+     runs-on: windows-2022
+     timeout-minutes: 35
+     env:
+@@ -45,6 +45,8 @@ jobs:
+           if ($LASTEXITCODE -ne 0) { throw 'Candidate inventory consistency test failed.' }
+           python -B tools/registry-v1/test_materialize_current_registry.py
+           if ($LASTEXITCODE -ne 0) { throw 'Registry preparation test failed.' }
++          python -B tools/registry-v1/test_build_install_grant.py
++          if ($LASTEXITCODE -ne 0) { throw 'Install grant path fixture failed.' }
+       - name: Restore existing public build dependencies and run both isolated fixtures
+         shell: pwsh
+         run: ./tools/cli-fixture/run-cli-contract-fixtures.ps1
+diff --git a/dotnet/src/PgExtWin.Cli/InstallCandidate.cs b/dotnet/src/PgExtWin.Cli/InstallCandidate.cs
+index e6809dc..79c2800 100644
+--- a/dotnet/src/PgExtWin.Cli/InstallCandidate.cs
++++ b/dotnet/src/PgExtWin.Cli/InstallCandidate.cs
+@@ -139,29 +139,56 @@ internal static class InstallCandidate
+         };
+     }
+ 
+-    internal static string ReadDllArchitecture(ReadOnlySpan<byte> payload)
++    internal static string ReadDllArchitecture(ReadOnlySpan<byte> payload) => ReadNativeArchitecture(payload,true);
++
++    internal static string ReadExeArchitecture(ReadOnlySpan<byte> payload) => ReadNativeArchitecture(payload,false);
++
++    private static string ReadNativeArchitecture(ReadOnlySpan<byte> payload,bool mustBeDll)
+     {
+         if(payload.Length<512 || payload[0]!=0x4d || payload[1]!=0x5a)
+             throw new InvalidDataException("Invalid native extension.");
+         var offset=BinaryPrimitives.ReadInt32LittleEndian(payload[60..]);
+         if(offset<64 || offset>payload.Length-26) throw new InvalidDataException("Invalid native extension header.");
+-        return ReadPeHeader(payload[offset..],mustBeDll:true);
++        return ReadPeHeader(payload[offset..],mustBeDll);
+     }
+ 
+     internal static bool SafePart(string s) => Component.IsMatch(s) &&
+         !s.EndsWith('.') && !Device.IsMatch(s.Split('.')[0]);
+ 
+-    internal static bool InstallPath(string p)
++    private static readonly HashSet<string> StatsinfoPaths = new(StringComparer.Ordinal)
++    {
++        "lib/pg_statsinfo.dll", "bin/pg_statsinfod.exe", "bin/pg_statsinfo.exe",
++        "share/contrib/pg_statsinfo.sql", "share/contrib/pg_statsrepo.sql",
++        "share/contrib/pg_statsrepo_alert.sql"
++    };
++    internal static bool IsStatsinfo(string name) => name == "pg_statsinfo";
++    internal static bool IsStatsinfoReservedPath(string p) => StatsinfoPaths.Contains(p,StringComparer.OrdinalIgnoreCase);
++
++    // Retain the existing general layout policy. The monitoring set has no
++    // extension control/extension SQL install route, only these six exact paths.
++    internal static bool InstallPath(string p) => InstallPath("",p);
++
++    internal static bool InstallPath(string name,string p)
+     {
+         if(p.Length>220) return false;
+         var c=p.Split('/');
+         if(c.Any(s=>!SafePart(s))) return false;
++        if(IsStatsinfo(name)) return StatsinfoPaths.Contains(p);
++        if(IsStatsinfoReservedPath(p)) return false;
+         return c is ["lib",_] && c[^1].EndsWith(".dll",StringComparison.Ordinal) ||
+             c is ["share","extension",_] &&
+             (c[^1].EndsWith(".control",StringComparison.Ordinal)||c[^1].EndsWith(".sql",StringComparison.Ordinal)) ||
+             c is ["share","extension",_,_] && c[^1].EndsWith(".csv",StringComparison.Ordinal);
+     }
+ 
++    internal static void RequireStatsinfoLayout(string name,IEnumerable<string> paths)
++    {
++        if(!IsStatsinfo(name)) return;
++        var actual=paths.ToArray();
++        if(actual.Length!=StatsinfoPaths.Count || !StatsinfoPaths.SetEquals(actual))
++            throw new InvalidDataException("pg_statsinfo requires exactly six monitoring-set paths.");
++    }
++
+     public static V1Item Choose(InstallArguments a,TargetIdentity target,IEnumerable<V1Item> entries)
+     {
+         var matches=entries.Where(x=>(x.Name==a.Name||x.Aliases.Any(y=>y.Name==a.Name)) &&
+@@ -188,6 +215,7 @@ internal static class InstallCandidate
+         // itself is the placement authority.
+         if(grant.Files.Count is <1 or >768)
+             throw new InvalidDataException("Signed installation manifest size is outside the approved profile.");
++        RequireStatsinfoLayout(grant.Name,grant.Files.Keys);
+         using var z=new ZipArchive(new MemoryStream(bytes,false),ZipArchiveMode.Read);
+         var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+         var result=new List<InstallFile>();
+@@ -202,12 +230,15 @@ internal static class InstallCandidate
+             {
+                 // Existing integrity verifier still checks the complete original ZIP.
+                 // Do not place excluded documentation, metadata or vendor binaries.
+-                if(InstallPath(p) || p.StartsWith("lib/",StringComparison.OrdinalIgnoreCase) ||
+-                    p.StartsWith("share/extension/",StringComparison.OrdinalIgnoreCase) && !p.EndsWith('/'))
++                if(IsStatsinfoReservedPath(p) || InstallPath(grant.Name,p) ||
++                    p.StartsWith("lib/",StringComparison.OrdinalIgnoreCase) ||
++                    p.StartsWith("share/extension/",StringComparison.OrdinalIgnoreCase) && !p.EndsWith('/') ||
++                    IsStatsinfo(grant.Name) && !p.EndsWith('/') &&
++                    (p.StartsWith("bin/",StringComparison.OrdinalIgnoreCase) || p.StartsWith("share/",StringComparison.OrdinalIgnoreCase)))
+                     throw new InvalidDataException("Unexpected file under a target install directory.");
+                 continue;
+             }
+-            if(!InstallPath(p) || e.Length is <0 or >MaxSingleFile ||
++            if(!InstallPath(grant.Name,p) || e.Length is <0 or >MaxSingleFile ||
+                 (expanded+=e.Length)>MaxExpandedInstall || !V1Feed.Hex64.IsMatch(pin))
+                 throw new InvalidDataException("File is outside the approved installation layout or bounds.");
+             using var s=e.Open();var data=new byte[checked((int)e.Length)];s.ReadExactly(data);
+@@ -215,10 +246,14 @@ internal static class InstallCandidate
+                 throw new InvalidDataException("Installed member does not match signed SHA-256.");
+             if(p.StartsWith("lib/",StringComparison.Ordinal) && ReadDllArchitecture(data)!=target.Architecture)
+                 throw new InvalidDataException("Native extension architecture does not match the PostgreSQL server.");
++            if(IsStatsinfo(grant.Name) && p.StartsWith("bin/",StringComparison.Ordinal) &&
++                ReadExeArchitecture(data)!=target.Architecture)
++                throw new InvalidDataException("Monitoring executable architecture does not match the PostgreSQL server.");
+             result.Add(new(p,pin,data));
+         }
+         if(result.Count!=grant.Files.Count || !seen.All(x=>!x.Contains('\\') && !x.StartsWith('/')))
+             throw new InvalidDataException("Incomplete manifest or unsupported archive structure.");
++        RequireStatsinfoLayout(grant.Name,result.Select(x=>x.RelativePath));
+         return [.. result.OrderBy(x=>x.RelativePath,StringComparer.Ordinal)];
+     }
+ 
+diff --git a/dotnet/src/PgExtWin.Cli/InstallTrust.cs b/dotnet/src/PgExtWin.Cli/InstallTrust.cs
+index e6326cb..02f08fe 100644
+--- a/dotnet/src/PgExtWin.Cli/InstallTrust.cs
++++ b/dotnet/src/PgExtWin.Cli/InstallTrust.cs
+@@ -236,10 +236,11 @@ internal static class InstallTrust
+                 V1Feed.CheckFields(f, "path", "sha256");
+                 var p = S(f, "path", 220);
+                 var h = S(f, "sha256", 64);
+-                if (!InstallCandidate.InstallPath(p) || !V1Feed.Hex64.IsMatch(h) || !names.Add(p))
++                if (!InstallCandidate.InstallPath(asset.Name,p) || !V1Feed.Hex64.IsMatch(h) || !names.Add(p))
+                     throw new InvalidDataException("Invalid/duplicate signed installation member.");
+                 map.Add(p, h);
+             }
++            InstallCandidate.RequireStatsinfoLayout(asset.Name,map.Keys);
+             match = new GrantEntry(
+                 new InstallGrant(asset.Name, asset.Version, asset.PackagingRevision, asset.Sha256, sequence, map),
+                 kind, proofUrl, proofSha);
+diff --git a/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs b/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs
+index 1d3b5fe..b4d4705 100644
+--- a/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs
++++ b/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs
+@@ -51,12 +51,14 @@ internal static class ProtectedApplyLedger
+             string path = V1Feed.ReadString(x, "path", 220), extension = V1Feed.ReadString(x, "extension", 64),
+                 hash = V1Feed.ReadString(x, "hash", 64), asset = V1Feed.ReadString(x, "assetSha256", 64);
+             long generation = V1Feed.ReadLong(x, "sequence");
+-            if (!InstallCandidate.InstallPath(path) || !V1Feed.NamePattern.IsMatch(extension) ||
++            if (!InstallCandidate.InstallPath(extension,path) || !V1Feed.NamePattern.IsMatch(extension) ||
+                 !V1Feed.Hex64.IsMatch(hash) || !V1Feed.Hex64.IsMatch(asset) || generation < 1 || generation > sequence ||
+                 !owners.TryAdd(path, new(extension, hash, generation, asset)))
+                 throw new InvalidDataException("Invalid existing ownership record.");
+         }
+         if (sequence < 1) throw new InvalidDataException("Invalid authorization watermark.");
++        var monitoring = owners.Where(kv=>InstallCandidate.IsStatsinfo(kv.Value.Extension)).Select(kv=>kv.Key).ToArray();
++        if(monitoring.Length!=0) InstallCandidate.RequireStatsinfoLayout("pg_statsinfo",monitoring);
+         return new(sequence, V1Feed.ReadString(row, "lastGrant", 130), owners);
+     }
+ 
+@@ -65,9 +67,17 @@ internal static class ProtectedApplyLedger
+         if (grant.Sequence < prior.Sequence ||
+             prior.Owners.Values.Any(x => x.Extension == grant.Name && x.Sequence == grant.Sequence && x.Asset != grant.AssetSha256))
+             throw new InvalidDataException("Previous authorization watermark cannot be replayed.");
++        InstallCandidate.RequireStatsinfoLayout(grant.Name,grant.Files.Keys);
++        InstallCandidate.RequireStatsinfoLayout(grant.Name,files.Select(f=>f.RelativePath));
+         var next = new Dictionary<string, Owned>(prior.Owners, StringComparer.OrdinalIgnoreCase);
+         foreach (var f in files)
++        {
++            if(!InstallCandidate.InstallPath(grant.Name,f.RelativePath) ||
++                !grant.Files.TryGetValue(f.RelativePath,out var pin) || pin!=f.Sha256 ||
++                (next.TryGetValue(f.RelativePath,out var owner) && owner.Extension!=grant.Name))
++                throw new InvalidDataException("Ownership record is outside the grant's package/path binding.");
+             next[f.RelativePath] = new(grant.Name, f.Sha256, grant.Sequence, grant.AssetSha256);
++        }
+         using var memory = new MemoryStream();
+         using (var w = new Utf8JsonWriter(memory))
+         {
+@@ -138,6 +148,19 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+         finally { foreach (var p in processes) p.Dispose(); }
+     }
+ 
++    private static void RequireInstallServicesStopped(string name)
++    {
++        RequirePostgresStopped();
++        if(!InstallCandidate.IsStatsinfo(name)) return;
++        var daemons=Process.GetProcessesByName("pg_statsinfod");
++        try
++        {
++            if(daemons.Length!=0)
++                throw new InvalidDataException("pg_statsinfod must be stopped by the operator.");
++        }
++        finally { foreach(var daemon in daemons) daemon.Dispose(); }
++    }
++
+     // Read-only candidate connection after the EXISTING signed grant + ZIP BuildPlan.
+     // No ledger mutation, state provisioning, PG shutdown, write, rename or deletion.
+     internal static WindowsProtectedApplyCandidate Prepare(VerifiedWindowsApplyInput input, bool replace)
+@@ -145,7 +168,9 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+         var result = new WindowsProtectedApplyCandidate();
+         try
+         {
+-            RequirePostgresStopped();
++            RequireInstallServicesStopped(input.Grant.Name);
++            InstallCandidate.RequireStatsinfoLayout(input.Grant.Name,input.Grant.Files.Keys);
++            InstallCandidate.RequireStatsinfoLayout(input.Grant.Name,input.Files.Select(f=>f.RelativePath));
+             var target = input.Target;
+             var root = result.PinDirectory(target.Root);
+             var bin = result.PinDirectory(System.IO.Path.Combine(target.Root, "bin"));
+@@ -163,6 +188,8 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+                 throw new InvalidDataException("PostgreSQL identity changed after signed planning.");
+             result.PinDirectory(System.IO.Path.Combine(target.Root, "lib"));
+             result.PinDirectory(System.IO.Path.Combine(target.Root, "share", "extension"));
++            if(InstallCandidate.IsStatsinfo(input.Grant.Name))
++                result.PinDirectory(System.IO.Path.Combine(target.Root,"share","contrib"));
+             var state = System.IO.Path.Combine(target.Root, ".pgextwin-install");
+             var ownership = ProtectedApplyLedger.Empty;
+             if (EntryExists(state))
+@@ -184,15 +211,21 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+             foreach (var f in input.Files)
+             {
+-                if (!InstallCandidate.InstallPath(f.RelativePath) || !seen.Add(f.RelativePath) ||
++                if (!InstallCandidate.InstallPath(input.Grant.Name,f.RelativePath) || !seen.Add(f.RelativePath) ||
+                     !input.Grant.Files.TryGetValue(f.RelativePath, out var pin) || pin != f.Sha256 ||
+                     StrictJson.Sha256(f.Bytes) != pin)
+                     throw new InvalidDataException("Pinned input changed after signed planning.");
++                if(InstallCandidate.IsStatsinfo(input.Grant.Name) &&
++                    f.RelativePath.StartsWith("bin/",StringComparison.Ordinal) &&
++                    InstallCandidate.ReadExeArchitecture(f.Bytes)!=target.Architecture)
++                    throw new InvalidDataException("Monitoring executable architecture changed after signed planning.");
+                 var path = System.IO.Path.Combine(target.Root, f.RelativePath.Replace('/', System.IO.Path.DirectorySeparatorChar));
+                 var parent = result.PinDirectory(System.IO.Path.GetDirectoryName(path)!);
+                 if (parent.Id.Volume != root.Id.Volume)
+                     throw new InvalidDataException("Installation directory crossed NTFS volume.");
+-                if (f.RelativePath.EndsWith(".dll", StringComparison.Ordinal) && File.Exists(path))
++                if ((f.RelativePath.EndsWith(".dll", StringComparison.Ordinal) ||
++                    InstallCandidate.IsStatsinfo(input.Grant.Name) && f.RelativePath.StartsWith("bin/",StringComparison.Ordinal)) &&
++                    File.Exists(path))
+                     RequireNoRegisteredUsers(path);
+                 var destination = result.PinFile(path, optional: true);
+                 if (destination is not null && destination.Id.Volume != root.Id.Volume)
+@@ -207,7 +240,7 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+                 throw new InvalidDataException("Retired layout is not silently removed.");
+             if (seen.Count != input.Grant.Files.Count)
+                 throw new InvalidDataException("Incomplete verified input.");
+-            RequirePostgresStopped();
++            RequireInstallServicesStopped(input.Grant.Name);
+             result.CheckRetained();
+             return result;
+         }
+@@ -251,6 +284,29 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+         var cleanupPaths = new List<string>();
+         bool ledgerCommitted = false;
+         int appliedCount;
++        bool monitoring = InstallCandidate.IsStatsinfo(input.Grant.Name);
++        WindowsProtectedApplyCandidate? contribGuard = null;
++        Held? createdContrib = null;
++        try
++        {
++        // Validate the name/path roster before directory creation.
++        InstallCandidate.RequireStatsinfoLayout(input.Grant.Name,input.Grant.Files.Keys);
++        InstallCandidate.RequireStatsinfoLayout(input.Grant.Name,input.Files.Select(f=>f.RelativePath));
++        if(input.Files.Any(f=>!InstallCandidate.InstallPath(input.Grant.Name,f.RelativePath)))
++            throw new InvalidDataException("Placement is outside the package-specific grant.");
++        if(monitoring)
++        {
++            RequireInstallServicesStopped(input.Grant.Name);
++            var sharePath=System.IO.Path.Combine(input.Target.Root,"share");
++            AtomicStageGuard.RequireNoReparsePointsInAncestors(sharePath);
++            contribGuard=new WindowsProtectedApplyCandidate();
++            var share=contribGuard.PinDirectory(sharePath);
++            var contrib=System.IO.Path.Combine(share.Path,"contrib");
++            if(EntryExists(contrib))
++                contribGuard.PinDirectory(contrib); // reject a file or reparse point, never adopt
++            else
++                createdContrib=CreateContribDirectory(share);
++        }
+ 
+         // Signed placement may include one data subdirectory under
+         // share/extension (anon CSV). Create exactly those directories;
+@@ -344,7 +400,7 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+                 var journalBytes = SerializeApplyJournal(token, input.Grant, stagedRows, tx.ledgerHandle, ledgerStaged, ledgerStageLeaf, ledgerBackupLeaf);
+                 journalHandle = tx.CreateFixtureStaged(tx.stateDirectory, "JOURNAL.json", journalBytes, StrictJson.Sha256(journalBytes));
+ 
+-                RequirePostgresStopped();
++                RequireInstallServicesStopped(input.Grant.Name);
+                 tx.CheckRetained();
+ 
+                 int payloadCount = 0;
+@@ -418,15 +474,97 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+             }
+         }
+ 
+-        // Handles are disposed; delete only verified temporary/backup/journal files.
+-        foreach (var path in cleanupPaths)
++        }
++        finally
+         {
+-            try { if (File.Exists(path)) File.Delete(path); }
+-            catch { /* Best-effort cleanup of temp/backup files after committed or rolled-back transaction. */ }
++            // Handles are disposed; only the transaction's verified temporary
++            // files are eligible. For the monitoring set the same cleanup must
++            // run after verified rollback before an empty new contrib may be removed.
++            if(ledgerCommitted || monitoring)
++                foreach (var path in cleanupPaths)
++                {
++                    try { if (File.Exists(path)) File.Delete(path); }
++                    catch { /* Best-effort cleanup of verified temporary files. */ }
++                }
++            try
++            {
++                if(createdContrib is not null)
++                {
++                    if(!ledgerCommitted) RemoveCreatedEmptyContrib(createdContrib);
++                    else createdContrib.Dispose();
++                }
++            }
++            finally { contribGuard?.Dispose(); }
+         }
+         return appliedCount;
+     }
+ 
++    private static Held CreateContribDirectory(Held share)
++    {
++        CheckPath(share.Handle,share.Path);
++        if(!share.Directory || GetIdentity(share.Handle,true)!=share.Id)
++            throw new InvalidDataException("The retained share directory changed.");
++        const string leaf="contrib";
++        string path=System.IO.Path.Combine(share.Path,leaf);
++        var text=Marshal.StringToHGlobalUni(leaf);
++        var namePtr=Marshal.AllocHGlobal(Marshal.SizeOf<NativeUnicodeString>());
++        try
++        {
++            var name=new NativeUnicodeString { Length=(ushort)(leaf.Length*2),
++                MaximumLength=(ushort)((leaf.Length+1)*2), Buffer=text };
++            Marshal.StructureToPtr(name,namePtr,false);
++            var attributes=new NativeObjectAttributes
++            {
++                Length=(uint)Marshal.SizeOf<NativeObjectAttributes>(),
++                RootDirectory=share.Handle.DangerousGetHandle(),ObjectName=namePtr,
++                Attributes=0x1000, // OBJ_DONT_REPARSE; never resolve an existing junction
++                SecurityDescriptor=IntPtr.Zero,SecurityQualityOfService=IntPtr.Zero
++            };
++            // FILE_CREATE (2), FILE_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT.
++            // The returned identity proves the directory was created by this call.
++            int status=NtCreateFile(out var h,ReadControl|ReadAttributes|0x00100000u,
++                ref attributes,out var io,IntPtr.Zero,0,ShareRead|ShareWrite,2,0x21,IntPtr.Zero,0);
++            if(status!=0 || h.IsInvalid)
++            {
++                h?.Dispose();
++                throw new Win32Exception(unchecked((int)RtlNtStatusToDosError(status)),"Protected contrib CREATE_NEW failed.");
++            }
++            try
++            {
++                if(io.Information.ToUInt64()!=2) throw new InvalidDataException("Contrib was not newly created.");
++                CheckPath(h,path);
++                var id=GetIdentity(h,true);
++                if(id.Volume!=share.Id.Volume) throw new InvalidDataException("Contrib crossed volume.");
++                return new Held(h,path,id,ReadOwnerDacl(h),true);
++            }
++            catch { h.Dispose(); throw; }
++        }
++        finally { Marshal.FreeHGlobal(namePtr); Marshal.FreeHGlobal(text); }
++    }
++
++    private static void RemoveCreatedEmptyContrib(Held created)
++    {
++        var path=created.Path;var id=created.Id;var acl=created.OwnerDacl;
++        created.Dispose(); // all payload/transaction handles have already closed
++        try
++        {
++            // Reopen the exact object with DELETE, never a reparse target. Only
++            // native empty-directory disposition can remove it; no recursive deletion.
++            using var h=CreateFileW(path,DeleteAccess|ReadControl|ReadAttributes,ShareRead|ShareWrite,
++                IntPtr.Zero,OpenExisting,OpenReparsePoint|BackupSemantics,IntPtr.Zero);
++            if(h.IsInvalid) return;
++            CheckPath(h,path);
++            if(GetIdentity(h,true)!=id || ReadOwnerDacl(h)!=acl) return;
++            int delete=1;
++            // The kernel refuses nonempty directory disposition even if another
++            // process creates a child between the rollback and this call.
++            _=SetFileInformationByHandle(h,4,ref delete,sizeof(int));
++        }
++        catch(InvalidDataException) { /* retain an unverified directory */ }
++        catch(IOException) { /* retain an unavailable or changed directory */ }
++        catch(Win32Exception) { /* retain an unavailable directory */ }
++    }
++
+     private static byte[] SerializeApplyJournal(string token, InstallGrant grant, List<StagedEntry> rows,
+         Held? ledgerOriginal, Held ledgerStaged, string ledgerStageLeaf, string ledgerBackupLeaf)
+     {
+@@ -782,6 +920,21 @@ internal sealed class WindowsProtectedApplyCandidate : IDisposable
+     [return: MarshalAs(UnmanagedType.Bool)]
+     private static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int cls, [Out] byte[] data, uint len);
+     [StructLayout(LayoutKind.Sequential)]
++    private struct NativeUnicodeString { public ushort Length,MaximumLength; public IntPtr Buffer; }
++    [StructLayout(LayoutKind.Sequential)]
++    private struct NativeObjectAttributes
++    {
++        public uint Length; public IntPtr RootDirectory,ObjectName; public uint Attributes;
++        public IntPtr SecurityDescriptor,SecurityQualityOfService;
++    }
++    [DllImport("ntdll.dll",ExactSpelling=true)]
++    private static extern int NtCreateFile(out SafeFileHandle h,uint access,ref NativeObjectAttributes attributes,
++        out IoStatusBlock ioStatus,IntPtr allocationSize,uint fileAttributes,uint share,uint disposition,
++        uint options,IntPtr eaBuffer,uint eaLength);
++    [DllImport("kernel32.dll",SetLastError=true)]
++    [return:MarshalAs(UnmanagedType.Bool)]
++    private static extern bool SetFileInformationByHandle(SafeFileHandle h,int cls,ref int data,uint size);
++    [StructLayout(LayoutKind.Sequential)]
+     private struct IoStatusBlock { public IntPtr Status; public UIntPtr Information; }
+     [DllImport("ntdll.dll", ExactSpelling=true)]
+     private static extern int NtSetInformationFile(SafeFileHandle h, out IoStatusBlock ioStatus,
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs
+index 9edfdbd..6cee233 100644
+--- a/dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs
+@@ -1,5 +1,6 @@
+ using System.Buffers.Binary;
+ using System.Diagnostics;
++using System.IO.Compression;
+ using System.Reflection;
+ using System.Text;
+ using System.Text.Json;
+@@ -66,6 +67,7 @@ internal static class InstallCandidateTests
+                 check,"expired local approval denied");
+             CheckReject<InvalidDataException>(()=>InstallTrust.ParseGrant(valid.RootElement,feed,item with {PgMajor=17},1,now,out _),
+                 check,"authorization cannot cross PG major");
++            RunStatsinfoLayout(check,now);
+             var old=Fixture(30,"old");var newer=Fixture(31,"new");
+             var root=NewRoot(d,"normal");
+             check(InstallTransactionCandidate.ApplyToProtectedScratch(root,old.Grant,old.Files,false,default)==2,
+@@ -147,7 +149,8 @@ internal static class InstallCandidateTests
+ 
+     // Test-only payload contract fixtures are not signed approvals and do not
+     // enter the production Sigstore proof path or any real PostgreSQL prefix.
+-    private static JsonDocument Manifest(V1Catalog c,V1Item i,long sequence,DateTimeOffset from,DateTimeOffset to)
++    private static JsonDocument Manifest(V1Catalog c,V1Item i,long sequence,DateTimeOffset from,DateTimeOffset to,
++        IReadOnlyDictionary<string,string>? files=null)
+     {
+         var x=new Dictionary<string,object?>
+         {
+@@ -165,15 +168,88 @@ internal static class InstallCandidateTests
+                 ["provenance"]=new Dictionary<string,object?>
+                 {
+                     ["kind"]="legacy-slsa",
+-                    ["proofUrl"]="https://github.com/pgextwin/build/releases/download/vector/1.2.3/vector.slsa.sigstore.json",
++                    ["proofUrl"]=i.DownloadUrl[..^4]+".slsa.sigstore.json",
+                     ["proofSha256"]=new string('3',64)
+                 },
+-                ["files"]=new[] {new{path="lib/vector.dll",sha256=new string('1',64)},
+-                    new{path="share/extension/vector.control",sha256=new string('2',64)}}
++                ["files"]=(files??new Dictionary<string,string> { ["lib/vector.dll"]=new string('1',64),
++                    ["share/extension/vector.control"]=new string('2',64) }).Select(f=>new {path=f.Key,sha256=f.Value}).ToArray()
+             }}
+         };
+         return JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(x));
+     }
++    // Test-only synthetic PE members; they are never executed or signed.
++    internal static Dictionary<string,byte[]> StatsinfoPayloads(string label)
++    {
++        byte[] Pe(bool dll,bool x64=true)
++        {
++            var b=new byte[512]; b[0]=0x4d; b[1]=0x5a;
++            BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(60),64);
++            "PE\0\0"u8.CopyTo(b.AsSpan(64));
++            BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(68),x64?(ushort)0x8664:(ushort)0x14c);
++            BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(86),dll?(ushort)0x2002:(ushort)2);
++            BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(88),x64?(ushort)0x20b:(ushort)0x10b);
++            Encoding.UTF8.GetBytes(label).CopyTo(b,256);
++            return b;
++        }
++        return new(StringComparer.Ordinal)
++        {
++            ["lib/pg_statsinfo.dll"]=Pe(true), ["bin/pg_statsinfod.exe"]=Pe(false),
++            ["bin/pg_statsinfo.exe"]=Pe(false), ["share/contrib/pg_statsinfo.sql"]=Encoding.UTF8.GetBytes(label+"1"),
++            ["share/contrib/pg_statsrepo.sql"]=Encoding.UTF8.GetBytes(label+"2"),
++            ["share/contrib/pg_statsrepo_alert.sql"]=Encoding.UTF8.GetBytes(label+"3")
++        };
++    }
++    internal static (V1Item Item,InstallGrant Grant,byte[] Zip) StatsinfoAsset(int revision,Dictionary<string,byte[]> members,
++        string name="pg_statsinfo",Dictionary<string,string>? files=null)
++    {
++        using var mem=new MemoryStream();
++        using(var zip=new ZipArchive(mem,ZipArchiveMode.Create,true))
++            foreach(var (path,data) in members) { using var stream=zip.CreateEntry(path).Open();stream.Write(data); }
++        var bytes=mem.ToArray();var sha=StrictJson.Sha256(bytes);
++        var tag=name+"/v1.2.3-windows."+revision.ToString(System.Globalization.CultureInfo.InvariantCulture);
++        var leaf=name+"-v1.2.3-pg15-windows-x64.zip";
++        var item=new V1Item(name,name,"Synthetic","extensions","central",15,"x64","zip","build",[],
++            "1.2.3",revision,tag,leaf,bytes.LongLength,sha,"https://github.com/pgextwin/build/releases/download/"+tag+"/"+leaf,
++            "PostgreSQL","standard","pgextwin/build",102,50,60);
++        return (item,new InstallGrant(name,"1.2.3",revision,sha,revision,
++            files??members.ToDictionary(kv=>kv.Key,kv=>StrictJson.Sha256(kv.Value),StringComparer.Ordinal)),bytes);
++    }
++    private static void RunStatsinfoLayout(Action<bool,string> check,DateTimeOffset now)
++    {
++        var payload=StatsinfoPayloads("first");var a=StatsinfoAsset(1,payload);
++        var plan=InstallCandidate.BuildPlan(a.Zip,a.Item,a.Grant);
++        check(plan.Length==6 && plan.All(f=>a.Grant.Files[f.RelativePath]==f.Sha256),"monitoring set exact six signed files");
++        var feed=new V1Catalog(new string('b',40),"catalog-feed-"+new string('b',40),new string('c',64),[15],[a.Item],[]);
++        using var manifest=Manifest(feed,a.Item,10,now.AddDays(-1),now.AddDays(1),a.Grant.Files);
++        check(InstallTrust.ParseGrant(manifest.RootElement,feed,a.Item,1,now,out _).Grant.Files.Count==6,
++            "monitoring grant exact package bound six SHA members");
++        foreach(var path in payload.Keys)
++        {
++            check(!InstallCandidate.InstallPath("vector",path),"other package cannot claim reserved monitoring path: "+path);
++            var foreign=StatsinfoAsset(1,new Dictionary<string,byte[]> {[path]=payload[path]},"vector");
++            CheckReject<InvalidDataException>(()=>InstallCandidate.BuildPlan(foreign.Zip,foreign.Item,foreign.Grant),check,"foreign package plan denied: "+path);
++            var foreignFeed=new V1Catalog(new string('b',40),"catalog-feed-"+new string('b',40),new string('c',64),[15],[foreign.Item],[]);
++            using var otherManifest=Manifest(foreignFeed,foreign.Item,10,now.AddDays(-1),now.AddDays(1),foreign.Grant.Files);
++            CheckReject<InvalidDataException>(()=>InstallTrust.ParseGrant(otherManifest.RootElement,foreignFeed,foreign.Item,1,now,out _),check,"foreign package grant denied: "+path);
++            var missing=payload.Where(kv=>kv.Key!=path).ToDictionary(kv=>kv.Key,kv=>kv.Value,StringComparer.Ordinal);
++            var bad=StatsinfoAsset(1,missing);
++            CheckReject<InvalidDataException>(()=>InstallCandidate.BuildPlan(bad.Zip,bad.Item,bad.Grant),check,"monitoring member missing: "+path);
++        }
++        foreach(var extra in new[]{"bin/extra.exe","share/contrib/extra.sql","lib/extra.dll","share/extension/extra.control"})
++        {
++            var more=StatsinfoPayloads("extra");more.Add(extra,new byte[1]);var bad=StatsinfoAsset(1,more);
++            CheckReject<InvalidDataException>(()=>InstallCandidate.BuildPlan(bad.Zip,bad.Item,bad.Grant),check,"monitoring grant rejects extra member: "+extra);
++            var ungranted=StatsinfoAsset(1,more,files:more.Where(kv=>kv.Key!=extra).ToDictionary(kv=>kv.Key,kv=>StrictJson.Sha256(kv.Value),StringComparer.Ordinal));
++            CheckReject<InvalidDataException>(()=>InstallCandidate.BuildPlan(ungranted.Zip,ungranted.Item,ungranted.Grant),check,"monitoring ZIP rejects ungranted install member: "+extra);
++        }
++        var x86=StatsinfoPayloads("x86");var pe=x86["bin/pg_statsinfod.exe"];
++        BinaryPrimitives.WriteUInt16LittleEndian(pe.AsSpan(68),0x14c);BinaryPrimitives.WriteUInt16LittleEndian(pe.AsSpan(88),0x10b);
++        var wrong=StatsinfoAsset(1,x86);
++        CheckReject<InvalidDataException>(()=>InstallCandidate.BuildPlan(wrong.Zip,wrong.Item,wrong.Grant),check,"monitoring executable architecture denied");
++        x86=StatsinfoPayloads("dll");BinaryPrimitives.WriteUInt16LittleEndian(x86["bin/pg_statsinfod.exe"].AsSpan(86),0x2002);
++        wrong=StatsinfoAsset(1,x86);
++        CheckReject<InvalidDataException>(()=>InstallCandidate.BuildPlan(wrong.Zip,wrong.Item,wrong.Grant),check,"DLL masquerading as monitoring executable denied");
++    }
+     private static (InstallGrant Grant,InstallFile[] Files) Fixture(long n,string label)
+     {
+         var f=new[]{"lib/vector.dll","share/extension/vector.control"}.Select(p=>{
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
+index 956ceda..ba1694a 100644
+--- a/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs
+@@ -1,5 +1,7 @@
+ #if PGEXTWIN_INSTALL_PLAN
+ using System.Text;
++using System.Diagnostics;
++using System.Text.Json;
+ using System.IO.Compression;
+ using System.Reflection;
+ using PgExtWin.Releases;
+@@ -53,6 +55,7 @@ internal static class WindowsProtectedApplyCandidateTests
+         }
+         RunWindows(check);
+         RunNativeExecute(check);
++        RunNativeStatsinfo(check);
+     }
+     private static void Reject(Action f,Action<bool,string> check,string name)
+     {
+@@ -234,6 +237,128 @@ internal static class WindowsProtectedApplyCandidateTests
+         }
+     }
+ 
++    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
++    private static void RunNativeStatsinfo(Action<bool,string> check)
++    {
++        var scratch=Directory.CreateTempSubdirectory("pgextwin-native-execute-fixture-").FullName;
++        var targets=new List<string>();
++        try
++        {
++            AtomicStageGuard.InitializeStageDirectory(scratch);
++            var apphost=Path.ChangeExtension(Assembly.GetExecutingAssembly().Location,".exe")
++                ?? throw new InvalidDataException("Missing test apphost.");
++            TargetIdentity MakeTarget(string leaf)
++            {
++                var root=Directory.CreateTempSubdirectory("pgextwin-native-execute-fixture-"+leaf+"-").FullName;
++                targets.Add(root);AtomicStageGuard.InitializeStageDirectory(root);var bin=Path.Combine(root,"bin");
++                Directory.CreateDirectory(bin);Directory.CreateDirectory(Path.Combine(root,"lib"));
++                Directory.CreateDirectory(Path.Combine(root,"share","extension"));
++                var config=Path.Combine(bin,"pg_config.exe");File.Copy(apphost,config);
++                File.Copy(apphost,Path.Combine(bin,"postgres.exe"));
++                return InstallCandidate.ReadWindowsTarget(config);
++            }
++            VerifiedWindowsApplyInput Make(TargetIdentity target,int revision,string label)
++            {
++                var a=InstallCandidateTests.StatsinfoAsset(revision,InstallCandidateTests.StatsinfoPayloads(label));
++                return new VerifiedWindowsApplyInput(target,a.Grant,InstallCandidate.BuildPlan(a.Zip,a.Item,a.Grant));
++            }
++            static string PathFor(TargetIdentity target,string relative)=>Path.Combine(target.Root,relative.Replace('/',Path.DirectorySeparatorChar));
++            static string Ledger(TargetIdentity target)=>Path.Combine(target.Root,".pgextwin-install","OWNERS.json");
++            static bool Matches(VerifiedWindowsApplyInput input)=>input.Files.All(f=>File.Exists(PathFor(input.Target,f.RelativePath))&&
++                StrictJson.Sha256(File.ReadAllBytes(PathFor(input.Target,f.RelativePath)))==f.Sha256);
++            static bool LedgerMatches(VerifiedWindowsApplyInput input)
++            {
++                var ledger=ProtectedApplyLedger.Parse(File.ReadAllBytes(Ledger(input.Target)));
++                return ledger.Owners.Count==6 && ledger.Sequence==input.Grant.Sequence &&
++                    ledger.LastGrant==ProtectedApplyLedger.GrantKey(input.Grant) && input.Files.All(f=>
++                    ledger.Owners.TryGetValue(f.RelativePath,out var owner) && owner.Extension=="pg_statsinfo" &&
++                    owner.Sequence==input.Grant.Sequence && owner.Asset==input.Grant.AssetSha256 && owner.Hash==f.Sha256);
++            }
++            var target=MakeTarget("normal");var contrib=PathFor(target,"share/contrib");var first=Make(target,1,"first");
++            check(!Directory.Exists(contrib),"monitoring initially lacks share/contrib");
++            check(WindowsProtectedApplyCandidate.Execute(first,false)==6 && Matches(first) && Directory.Exists(contrib),
++                "native monitoring apply creates six signed files and missing contrib");
++            check(LedgerMatches(first),"native monitoring OWNERS exact name/path/hash six records");
++            var previous=File.ReadAllBytes(Ledger(target));
++            check(WindowsProtectedApplyCandidate.Execute(first,false)==0 && File.ReadAllBytes(Ledger(target)).SequenceEqual(previous),
++                "native monitoring apply is idempotent");
++            var next=Make(target,2,"second");
++            Reject(()=>WindowsProtectedApplyCandidate.Execute(next,false),check,"native monitoring refuses implicit replacement");
++            check(Matches(first)&&File.ReadAllBytes(Ledger(target)).SequenceEqual(previous),"monitoring refusal preserves prior bytes/ledger");
++            check(WindowsProtectedApplyCandidate.Execute(next,true)==6 && Matches(next)&&LedgerMatches(next),"native monitoring explicit replace six");
++            previous=File.ReadAllBytes(Ledger(target));var broken=Make(target,3,"interrupted");
++            bool Interrupt(VerifiedWindowsApplyInput input,bool replace)
++            {
++                bool hit=false;
++                try { WindowsProtectedApplyCandidate.ExecuteFixtureOnly(input,replace,n=>{if(n==4){hit=true;throw new IOException("monitoring synthetic interruption");}}); }
++                catch(IOException e) when(e.Message=="monitoring synthetic interruption") { }
++                return hit;
++            }
++            check(Interrupt(broken,true)&&Matches(next)&&!Matches(broken)&&LedgerMatches(next)&&
++                File.ReadAllBytes(Ledger(target)).SequenceEqual(previous)&&Directory.Exists(contrib),
++                "monitoring rollback restores all prior bytes and ledger; existing contrib retained");
++            foreach(bool priorDirectory in new[]{false,true})
++            {
++                var fresh=MakeTarget(priorDirectory?"existing":"absent");var freshContrib=PathFor(fresh,"share/contrib");
++                if(priorDirectory)Directory.CreateDirectory(freshContrib);
++                var plan=Make(fresh,1,"fresh");
++                check(Interrupt(plan,false)&&plan.Files.All(f=>!File.Exists(PathFor(fresh,f.RelativePath)))&&
++                    !File.Exists(Ledger(fresh))&&Directory.Exists(freshContrib)==priorDirectory,
++                    "monitoring initial rollback removes only newly created empty contrib: "+priorDirectory);
++            }
++            var dirty=MakeTarget("dirty");var dirtyPath=PathFor(dirty,"bin/pg_statsinfo.exe");
++            File.WriteAllText(dirtyPath,"unowned fixture");
++            Reject(()=>WindowsProtectedApplyCandidate.Execute(Make(dirty,1,"dirty"),true),check,"unowned monitoring EXE collision denied");
++            check(File.ReadAllText(dirtyPath)=="unowned fixture"&&!Directory.Exists(PathFor(dirty,"share/contrib"))&&!File.Exists(Ledger(dirty)),
++                "monitoring collision preserves unowned file and removes only newly created contrib");
++            var occupied=MakeTarget("occupied");File.WriteAllText(PathFor(occupied,"share/contrib"),"unowned file");
++            Reject(()=>WindowsProtectedApplyCandidate.Execute(Make(occupied,1,"file"),false),check,"monitoring rejects existing contrib file");
++            check(File.ReadAllText(PathFor(occupied,"share/contrib"))=="unowned file","monitoring preserves occupied contrib file");
++            var linked=MakeTarget("linked");var outside=Path.Combine(scratch,"unrelated");Directory.CreateDirectory(outside);
++            var linkPath=PathFor(linked,"share/contrib");Directory.CreateSymbolicLink(linkPath,outside);
++            try
++            {
++                Reject(()=>WindowsProtectedApplyCandidate.Execute(Make(linked,1,"link"),false),check,"monitoring rejects contrib reparse point");
++                check(!Directory.EnumerateFileSystemEntries(outside).Any(),"monitoring reparse target untouched");
++            }
++            finally { Directory.Delete(linkPath); }
++            var daemonTarget=MakeTarget("running-daemon");
++            var daemonPath=Path.Combine(scratch,"pg_statsinfod.exe");
++            File.Copy(Path.Combine(Environment.SystemDirectory,"cmd.exe"),daemonPath);
++            using(var daemon=Process.Start(new ProcessStartInfo(daemonPath){UseShellExecute=false,RedirectStandardInput=true,
++                RedirectStandardOutput=true,CreateNoWindow=true,Arguments="/d /c pause"})??throw new InvalidDataException("Daemon fixture launch failed."))
++            {
++                try
++                {
++                    check(!daemon.HasExited,"isolated process with monitoring daemon filename running");
++                    Reject(()=>WindowsProtectedApplyCandidate.Execute(Make(daemonTarget,1,"running"),false),check,"running pg_statsinfod process rejected");
++                    check(!Directory.Exists(PathFor(daemonTarget,"share/contrib")),"running daemon refusal creates no contrib");
++                }
++                finally { if(!daemon.HasExited){daemon.Kill();daemon.WaitForExit();} }
++            }
++            // Ledger parser and serializer enforce the same bound paths, independently of BuildPlan.
++            foreach(var file in first.Files)
++            {
++                var alien=first.Grant with {Name="vector"};
++                Reject(()=>ProtectedApplyLedger.BuildNextBytes(ProtectedApplyLedger.Empty,alien,[file]),check,
++                    "OWNERS serialization rejects other package on reserved path: "+file.RelativePath);
++                var forged=JsonSerializer.SerializeToUtf8Bytes(new {sequence=1,lastGrant="vector:"+first.Grant.AssetSha256,
++                    owners=new[]{new {path=file.RelativePath,extension="vector",hash=file.Sha256,sequence=1,assetSha256=first.Grant.AssetSha256}}});
++                Reject(()=>ProtectedApplyLedger.Parse(forged),check,"OWNERS parse rejects other package on reserved path: "+file.RelativePath);
++            }
++        }
++        finally
++        {
++            foreach(var root in targets)
++            {
++                AtomicStageGuard.RestoreWritablePermissions(root,writableFiles:true);
++                Directory.Delete(root,recursive:true);
++            }
++            AtomicStageGuard.RestoreWritablePermissions(scratch,writableFiles:true);
++            Directory.Delete(scratch,recursive:true);
++        }
++    }
++
+     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode,
+         ExactSpelling=true, SetLastError=true)]
+     [return:System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+diff --git a/tools/cli-fixture/run-cli-contract-fixtures.ps1 b/tools/cli-fixture/run-cli-contract-fixtures.ps1
+index ecc8c2c..471329d 100644
+--- a/tools/cli-fixture/run-cli-contract-fixtures.ps1
++++ b/tools/cli-fixture/run-cli-contract-fixtures.ps1
+@@ -317,7 +317,7 @@ function Invoke-ContractMode([string] $Mode, [string] $Source, [string] $HomeDir
+ try {
+     if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_OS -cne 'Windows' -or
+         $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+-        $env:GITHUB_REPOSITORY -cne 'pgextwin/catalog-clean-candidate' -or
++        $env:GITHUB_REPOSITORY -cne 'pgextwin/catalog' -or
+         $env:GITHUB_REPOSITORY_ID -cne '1512723737' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or
+         $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or
+         $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT) { throw 'Invalid manual fixture target.' }
+diff --git a/tools/cli-fixture/run-signed-feed-connection.ps1 b/tools/cli-fixture/run-signed-feed-connection.ps1
+index eaee4a6..875f05c 100644
+--- a/tools/cli-fixture/run-signed-feed-connection.ps1
++++ b/tools/cli-fixture/run-signed-feed-connection.ps1
+@@ -48,7 +48,7 @@ function Invoke-SignedFixtureIsolated([string] $Program, [string[]] $Argv, [stri
+ try {
+     if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_OS -cne 'Windows' -or
+         $env:RUNNER_ARCH -cne 'X64' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
+-        $env:GITHUB_REPOSITORY -cne 'pgextwin/catalog-clean-candidate' -or
++        $env:GITHUB_REPOSITORY -cne 'pgextwin/catalog' -or
+         $env:GITHUB_REPOSITORY_ID -cne '1512723737' -or $env:GITHUB_RUN_ATTEMPT -cne '1' -or
+         $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or
+         $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $receipt.commit -cne $env:EXPECTED_COMMIT -or
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+index 8fc8e88..c550ce7 100644
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -36,13 +36,13 @@
+     "global.json": "6a3d981e1b7093ddcf10633b1f07866efa4fc66806108331f28d9212e9c4e4f6",
+     "dotnet/PgExtWin.slnx": "553e89de9e6772101a2ffab3e53ec307ea82d74234fa819d84f84fabe69bdb89",
+     "dotnet/global.json": "6a3d981e1b7093ddcf10633b1f07866efa4fc66806108331f28d9212e9c4e4f6",
+-    "dotnet/src/PgExtWin.Cli/InstallCandidate.cs": "084e4204930d554b4f4c8be07ea37d53e72d964a6b3e886226227216dfddcb4a",
++    "dotnet/src/PgExtWin.Cli/InstallCandidate.cs": "7dfabf7277cbda3fe45d1a5fbada7452c0706aabefc074a25743f3670e75613b",
+     "dotnet/src/PgExtWin.Cli/InstallCommand.cs": "1a8ca10ec524cbf88ea48349d53e81e5e73fb97cefa06431ef0fc7d9705386ff",
+     "dotnet/src/PgExtWin.Cli/InstallPlanResult.cs": "60335cdb8c36c846b459ebbdbf6278ed8936773fad93a958563d4831642d42da",
+-    "dotnet/src/PgExtWin.Cli/InstallTrust.cs": "cbc068e769a626097b1276cf2d7af0519d998199a9f978a611d81e7b0a3e3b7e",
++    "dotnet/src/PgExtWin.Cli/InstallTrust.cs": "56be45d176e257d5b91b1513a804b77c1171cbb1465258843f417a7a8492ac6f",
+     "dotnet/src/PgExtWin.Cli/PgExtWin.Cli.csproj": "1fd6fef95b34d9bc00808914c49d936925e97fa3070bed776432f070ab8c8e0a",
+     "dotnet/src/PgExtWin.Cli/Program.cs": "b20f146825613adf243a0a1ace82f370b745a3475aae9e82cbdf29f639fbdbed",
+-    "dotnet/src/PgExtWin.Cli/V1Feed.cs": "880017a49ad4a3143291ee75514b9f0a697686eff4f50fdf5bad24d7170c117b",
++    "dotnet/src/PgExtWin.Cli/V1Feed.cs": "24641bfe3e776480906643e1b1249a320f39d64d4a3ec7847134319e77c30aca",
+     "dotnet/src/PgExtWin.Cli/V1Parity.cs": "73f9ec8dbaf312c2f15d2ed15baecf6fd5b7b6afe9ef41fd05c76090bb1d9c11",
+     "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs": "d12ea7323e2a23f15bcaaf7cadd0754c5b1555d20601e64bf0756a6690f5cf38",
+     "dotnet/src/PgExtWin.Core/PgExtWin.Core.csproj": "ab455f1ad4432ea9123b6522c1d1e92516d7e57694f0a437a9806b665f0714b8",
+@@ -68,13 +68,13 @@
+     "dotnet/tests/PgExtWin.Contract.Tests/FullRosterNativeBridgeTests.cs": "32651a40b6b2ffdb7800ad3fb0686f7df12992ff029a0a1f9cff3bdd5e953861"
+   },
+   "privateCleanRecordedOverrides": {
+-    "dotnet/src/PgExtWin.Cli/InstallCommand.cs": "b1b5937bebb69e2b6e6941cac2a3cebec2aa840139254893b3e6dadf3c1a3695",
++    "dotnet/src/PgExtWin.Cli/InstallCommand.cs": "2f41cb2cd05e8983e2349f1e63e72a469845f3e3ccc4adac41d87dda16e21144",
+     "dotnet/src/PgExtWin.Cli/InstallPlanResult.cs": "3c2a923402b00c0ba69d00f1a91369761009b3da87a76115866241d66aae1bff",
+     "dotnet/src/PgExtWin.Cli/PgExtWin.Cli.csproj": "a0ed848f78023b7dcafd90038f31c7e74ff29990b745dedea0fef75e08eec289",
+-    "dotnet/src/PgExtWin.Cli/Program.cs": "5ef555e8d58e27347464854ba200fe7cee0aaa49cd04577215f2f70a43c78132",
+-    "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs": "8285427dbf6e2cd9abf645235dad86f0b9778362519c31c88a15dfa36bb10694",
+-    "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "47e12c4083132a08e44dfe96c3da96a156ddb67eff57aec1db86866bd16cf1c2",
+-    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "b49c0e5fa30fe3838521d7b1b86a114e4d7cc94b03714424b86e8af2b2c66826"
++    "dotnet/src/PgExtWin.Cli/Program.cs": "39bb95e833525659f84d583351cd323ae66568e21f2d316e401995f16d6003a9",
++    "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs": "8a7b338e14ea698ba50640a163168e1844b261885cbe284f58f1e5287584d6bd",
++    "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "ea2cf38b6feb6a30476cf60856b978254a39f25677a1d8b054aa24a14c09e440",
++    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "b6225b4d8e212b14c1a7bf48e562a3419c98f12289009cceeacaee37017f98d4"
+   },
+   "sdkVersion": "11.0.100",
+   "source": "https://api.nuget.org/v3/index.json",
+@@ -125,7 +125,7 @@
+       "pycparser": "3.0"
+     },
+     "dependencySource": "https://pypi.org/simple",
+-    "runnerSha256": "458caf030bd7c061b31c424eb7940295ebf9fe181ad67d07ed29dcebc05292a3",
++    "runnerSha256": "896b01e36947317cc97ff1fea8b3b6ab5f0a62dd925d38624fc42b7680046663",
+     "fixtureOnly": true
+   },
+   "fullRosterNativeBridgeFiles": {
+diff --git a/tools/registry-v1/build_install_grant.py b/tools/registry-v1/build_install_grant.py
+index 21ae4a7..9a310ca 100644
+--- a/tools/registry-v1/build_install_grant.py
++++ b/tools/registry-v1/build_install_grant.py
+@@ -49,10 +49,24 @@ def safe_part(s: str) -> bool:
+     return PART.fullmatch(s) is not None and not s.endswith(".") and DEVICE.fullmatch(s.split(".")[0]) is None
+ 
+ 
+-def install_path(p: str) -> bool:
++# Approved monitoring set only. Other package placement policies are unchanged.
++STATSINFO_NAME = "pg_statsinfo"
++STATSINFO_PATHS = frozenset({
++    "lib/pg_statsinfo.dll", "bin/pg_statsinfod.exe", "bin/pg_statsinfo.exe",
++    "share/contrib/pg_statsinfo.sql", "share/contrib/pg_statsrepo.sql",
++    "share/contrib/pg_statsrepo_alert.sql",
++})
++STATSINFO_RESERVED = frozenset(p.casefold() for p in STATSINFO_PATHS)
++
++
++def install_path(p: str, name=None) -> bool:
+     c = p.split("/")
+     if len(p) > 220 or not all(safe_part(x) for x in c):
+         return False
++    if name == STATSINFO_NAME:
++        return p in STATSINFO_PATHS
++    if p.casefold() in STATSINFO_RESERVED:
++        return False
+     return (len(c) == 2 and c[0] == "lib" and c[-1].endswith(".dll")) or (
+         len(c) == 3 and c[:2] == ["share", "extension"] and c[-1].endswith((".sql", ".control"))) or (
+         len(c) == 4 and c[:2] == ["share", "extension"] and c[-1].endswith(".csv"))
+@@ -61,6 +75,7 @@ def install_path(p: str) -> bool:
+ def placement_files(raw: bytes, asset: dict) -> list[dict]:
+     demand(len(raw) == asset["bytes"] and sha(raw) == asset["sha256"],
+            "ZIP differs from exact registry pin: " + asset["assetName"])
++    name = asset.get("name")
+     files = {}
+     seen = set()
+     with zipfile.ZipFile(io.BytesIO(raw)) as z:
+@@ -75,12 +90,16 @@ def placement_files(raw: bytes, asset: dict) -> list[dict]:
+             seen.add(p.casefold())
+             if p.endswith("/"):
+                 continue
+-            if install_path(p):
++            if install_path(p, name):
+                 demand(item.file_size <= 96 * 1024 * 1024, "placement member too large: " + p)
+                 files[p] = sha(z.read(item))
+             else:
+-                demand(not p.lower().startswith(("lib/", "share/")),
++                demand(p.casefold() not in STATSINFO_RESERVED and
++                       not p.lower().startswith(("lib/", "share/")) and
++                       (name != STATSINFO_NAME or not p.lower().startswith("bin/")),
+                        "unapproved file under install directory: " + p)
++    if name == STATSINFO_NAME:
++        demand(set(files) == STATSINFO_PATHS, "pg_statsinfo requires exactly six monitoring-set paths")
+     demand(1 <= len(files) <= 768, "placement file count outside approved profile: " + asset["assetName"])
+     return [{"path": p, "sha256": files[p]} for p in sorted(files)]
+ 
+diff --git a/tools/registry-v1/test_build_install_grant.py b/tools/registry-v1/test_build_install_grant.py
+index 598cb8c..b87cba7 100644
+--- a/tools/registry-v1/test_build_install_grant.py
++++ b/tools/registry-v1/test_build_install_grant.py
+@@ -57,6 +57,29 @@ class GrantTests(unittest.TestCase):
+         with self.assertRaises(Exception):
+             g.placement_files(raw, {**asset, "sha256": "0" * 64})
+ 
++    def test_statsinfo_exact_monitoring_set(self):
++        members = {path: path.encode() for path in g.STATSINFO_PATHS}
++        def placement(rows, name):
++            raw = make_zip(rows)
++            return g.placement_files(raw, {"assetName": "fixture.zip", "name": name,
++                "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
++        actual = placement({**members, "README.md": b"fixture"}, g.STATSINFO_NAME)
++        self.assertEqual({f["path"]: f["sha256"] for f in actual},
++                         {p: hashlib.sha256(b).hexdigest() for p,b in members.items()})
++        for path in members:
++            with self.subTest(path=path):
++                self.assertFalse(g.install_path(path, "vector"))
++                with self.assertRaises(Exception):
++                    placement({path: members[path], "lib/vector.dll": b"dll"}, "vector")
++                with self.assertRaises(Exception):
++                    placement({p: b for p,b in members.items() if p != path}, g.STATSINFO_NAME)
++        for extra in ("bin/extra.exe", "share/contrib/extra.sql", "lib/extra.dll", "share/extension/x.control"):
++            with self.subTest(extra=extra), self.assertRaises(Exception):
++                placement({**members, extra: b"fixture"}, g.STATSINFO_NAME)
++        for extra in ("bin/PG_STATSINFO.EXE", "share/contrib/PG_STATSINFO.SQL", "lib/PG_STATSINFO.DLL"):
++            self.assertFalse(g.install_path(extra, "vector"))
++            self.assertFalse(g.install_path(extra, g.STATSINFO_NAME))
++
+     def test_observed_pin(self):
+         with self.assertRaises(Exception):
+             g.observed_records(b"{}")
