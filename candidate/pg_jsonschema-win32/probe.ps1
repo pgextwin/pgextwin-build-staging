@@ -66,7 +66,7 @@ try {
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
  if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
  $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
- N cargo @('fetch','--locked','--target',$c.target)
+ N cargo @('fetch','--locked')
  $env:CARGO_NET_OFFLINE='true'
  $r.stage='build';$out=Join-Path $root 'packages'
  New-Item -ItemType Directory -Path $out | Out-Null
