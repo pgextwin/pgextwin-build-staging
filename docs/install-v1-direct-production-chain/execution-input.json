@@ -1,0 +1,151 @@
+{
+  "schema": "pgextwin.install-v1-direct-production-candidate/v1",
+  "targets": [
+    {
+      "repository": "pgextwin/build",
+      "repositoryId": 1512723678,
+      "head": "755d5b2ef1052c5af974ebf691e3894c61b4590a",
+      "patch": "build-candidate.patch",
+      "sha256": "fd000f45666515376272efd840d0898ee7e1abd21417d38145e0ed43520dedcd",
+      "bytes": 9622,
+      "files": {
+        ".github/workflows/build-extension.yml": {
+          "preSha256": "7648c610e16bbda870120229801c21b913bf62435688204e14437062e4396e51",
+          "postSha256": "e6ec1431aa9e6a91749af7a726e33badf2849045cd367e7925eeb01ec4c8d4e5"
+        },
+        ".github/workflows/install-artifact-provenance.yml": {
+          "preSha256": null,
+          "postSha256": "772a19381688bc7c8e56f41bcc4754be9aa96afc9ad06dde77ba95a3e834079c"
+        },
+        "scripts/install-provenance-subject.py": {
+          "preSha256": null,
+          "postSha256": "aba7afd3fd2183eb8509bace1e99814272d1691af172e23875154b0b79414259"
+        },
+        "scripts/test-install-provenance-subject.py": {
+          "preSha256": null,
+          "postSha256": "775df55f57ca8c308e9d8bf78354a70c69eed7d1039211cdc92f74f40a904eac"
+        }
+      }
+    },
+    {
+      "repository": "pgextwin/catalog",
+      "repositoryId": 1512723737,
+      "head": "3adcf64ee8f2e768021e8dee6084c8288e77c1c2",
+      "patch": "catalog-candidate.patch",
+      "sha256": "2de4871b38843ee682b1e9c67fe4096d40427d2459db754375e7fb4fe10bbf36",
+      "bytes": 33856,
+      "files": {
+        ".github/workflows/cli-release.yml": {
+          "preSha256": "58c8b85a424d8e7f2eb1ca7e70d4e30c9b98fb71ac7cf6af6311b55b489bb999",
+          "postSha256": "dcc11ec1067195c19ffe1e30859e17fa533a5f58e20547bdbcc575367a1438f8"
+        },
+        ".github/workflows/cli-install-authorization.yml": {
+          "preSha256": null,
+          "postSha256": "e8f80ce28db910a8eba50902e5f6264b4efb2cbaab1a00e9b419f234b6a4e4b7"
+        },
+        ".github/workflows/cli-public-install-e2e.yml": {
+          "preSha256": null,
+          "postSha256": "5859874c2e0a01201a12c54f3bf858c5cf0c97fc768f7906628ccaed9bb5ba51"
+        },
+        "tools/registry-v1/prepare_install_authorization.py": {
+          "preSha256": null,
+          "postSha256": "3461d8e001a8ca2c15a3f3a71b33103fd18fb6f483a6074459e8d5f17c1c2fa4"
+        },
+        "tools/registry-v1/test_prepare_install_authorization_public.py": {
+          "preSha256": null,
+          "postSha256": "b9dd9c2bc36d42eb7850613a9f4fcb1bfc7b53d8485082a0a3cfbac2e0daa670"
+        }
+      }
+    }
+  ],
+  "priorPatchesRequired": [],
+  "fixedPins": {
+    "InstallBuildWorkflow": "install-artifact-provenance.yml",
+    "InstallApprovalWorkflow": "cli-install-authorization.yml",
+    "InstallSequenceFloor": 1
+  },
+  "observed": {
+    "actualPublicFeed": {
+      "commit": "7c9700b8f5ebfc5bcb5d81ef0c7a822760211bbd",
+      "payloadSha256": "dfafe08bd54ad2a9d782521d86d7ad0b3bbb094d83b6b2386874c40b05e89fda",
+      "envelopeSha256": "f887ec27d5080432125db6311b227439c3fae522080116127c90ebc1ae3fa09b"
+    },
+    "oldPublicAsset": {
+      "releaseId": 500332675,
+      "assetId": 956100272,
+      "bytes": 40012,
+      "sha256": "cfb66736520f6f8df2446d3e6bc4eda92e52771a03c460f07df08b1026ee447d",
+      "proofAssetId": 956100121,
+      "proofSha256": "1796d66c81ffdaacf6d478ed0d339267622bc2ffc79a753c86db3e6f48f5ed1a",
+      "proofRepoId": 1405931353,
+      "proofRef": "refs/heads/main",
+      "eligibleForCurrentInstall": false
+    },
+    "currentExe": {
+      "releaseRun": 52225407171,
+      "sha256": "c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233",
+      "installEnabled": false,
+      "rootSha256": "5c2561eca7f9788cc64936d823f42674c793ffabd41a345ef78dfad111881940"
+    },
+    "pgSdk": {
+      "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
+      "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+      "officialChecksum": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip.sha256",
+      "bytesNotDownloaded": true
+    }
+  },
+  "executionOrder": [
+    {
+      "step": "Apply independently reviewed target patches; new Build tag ref must already be separately authorized",
+      "newBuildTag": null,
+      "newBuildCommit": null
+    },
+    {
+      "step": "Muse only: dispatch same-tag actual producer/signature",
+      "command": "gh workflow run install-artifact-provenance.yml --repo pgextwin/build --ref \"$REVIEWED_NEW_BUILD_TAG\" -f extension=hypopg -f pg_major=18 -f expected_commit=\"$NEW_BUILD_COMMIT\"",
+      "signingAuthorizedByMuseOnly": true
+    },
+    {
+      "step": "Read back actual Build run candidate",
+      "command": "gh run watch \"$BUILD_RUN\" --repo pgextwin/build --exit-status && gh run download \"$BUILD_RUN\" --repo pgextwin/build --name \"install-provenance-hypopg-pg18-$BUILD_RUN\" --dir \"$APPROVED_PACKAGE_DIR\""
+    },
+    {
+      "step": "Muse only: publish separately approved new Build tag asset set, no old-tag movement",
+      "command": "gh release create \"$REVIEWED_NEW_BUILD_TAG\" --repo pgextwin/build --verify-tag --draft --title \"$APPROVED_RELEASE_TITLE\" --notes-file \"$APPROVED_RELEASE_NOTES\" \"$APPROVED_PACKAGE_DIR\"/*.zip \"$APPROVED_PACKAGE_DIR\"/*.zip.sha256 \"$APPROVED_PACKAGE_DIR\"/*.spdx.json \"$APPROVED_PACKAGE_DIR\"/*.slsa.sigstore.json",
+      "publishCommand": "gh release edit \"$REVIEWED_NEW_BUILD_TAG\" --repo pgextwin/build --draft=false --latest=false",
+      "note": "Existing registry reviewed route/asset coverage must be maintained; if same extension route requires other PG versions, use same single-slot workflow for each existing PG slot, no new formal denominator."
+    },
+    {
+      "step": "Muse approved existing registry update; actual feed signing runs on registry main push, not manual dry-run. Confirm Pages exact feed commit/hash and release asset."
+    },
+    {
+      "step": "Muse only: dispatch exact independent Catalog approval signature",
+      "command": "gh workflow run cli-install-authorization.yml --repo pgextwin/catalog --ref main -f extension=hypopg -f pg_major=18 -f expected_commit=\"$NEW_CATALOG_COMMIT\" -f expected_feed_sha256=\"$NEW_FEED_PAYLOAD_SHA\" -f expected_asset_sha256=\"$NEW_PUBLIC_ZIP_SHA\" -f expected_build_commit=\"$NEW_BUILD_COMMIT\" -f sequence=\"$REVIEWED_SEQUENCE\" -f not_before=\"$REVIEWED_NOT_BEFORE_UTC\" -f not_after=\"$REVIEWED_NOT_AFTER_UTC\""
+    },
+    {
+      "step": "Build install-enabled EXE without modifying existing CLI Release; actual public replacement is a separate Muse formal Release action",
+      "command": "gh workflow run cli-release.yml --repo pgextwin/catalog --ref main -f build_only=true",
+      "downloadCommand": "gh run download \"$CLI_BUILD_RUN\" --repo pgextwin/catalog --name \"cli-v1.0.0-install-enabled-$CLI_BUILD_RUN\" --dir \"$APPROVED_CLI_ASSETS\"",
+      "note": "Existing cli-v1.0.0 release is already present; existing publication step refuses overwriting it. Retain this protection; Muse/owner must separately choose the authorized same-version replacement procedure and verify new public EXE bytes/tag/source."
+    },
+    {
+      "step": "Muse only: actual published EXE original install",
+      "command": "gh workflow run cli-public-install-e2e.yml --repo pgextwin/catalog --ref main -f expected_commit=\"$NEW_CATALOG_COMMIT\" -f expected_exe_sha256=\"$NEW_PUBLIC_CLI_SHA\" -f approval_run_id=\"$APPROVAL_RUN\"",
+      "note": "Workflow directly fetches the signed same-commit approval Run, not an operator-built input artifact. Existing fixture-only replacement/rollback verdict retained."
+    }
+  ],
+  "tests": {
+    "actualPublicInputs": "feed+ZIP+proof+official PG checksum re-fetched exact",
+    "build": "old producer rejection 1/1",
+    "catalog": "7/7 actual public inputs including old proof rejection",
+    "yaml": "5 workflows PASS",
+    "actionPins": "PASS",
+    "fixedPins": "PASS",
+    "applyReverse": "both PASS",
+    "windows": "not executed",
+    "signature": "not executed",
+    "release": "not executed"
+  },
+  "currentFormal": "5/6 supplied by Muse; install0/1 unchanged",
+  "remainingActual": "New current tag-produced Build attestation, new reviewed published asset/registry feed and same-commit Catalog approval, separately authorized same-version CLI release; all are user/Muse execution, no values invented."
+}
