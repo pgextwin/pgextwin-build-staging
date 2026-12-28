@@ -1,0 +1,110 @@
+diff --git a/tools/registry-v1/prepare_install_policy_review.py b/tools/registry-v1/prepare_install_policy_review.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/prepare_install_policy_review.py
+@@ -0,0 +1,64 @@
++"""Prepare review input from current exact Build-tag handoff and published bytes.
++
++Does not approve, attest, sign, publish or install. The separately reviewed
++policy is still a required input to prepare_install_authorization.py --mode grant.
++"""
++import argparse
++import tempfile
++from pathlib import Path
++from prepare_install_authorization import (read,strict,sha,require,feed_parts,select,
++    inspect_members,producer_identity,observed_proof,require_identity,gh_verify,
++    canonical,output,BUILD_ID,CATALOG_ID,MAX_ASSET,WORKFLOW)
++
++def bind_subject(descriptor,asset,raw,info):
++    require(descriptor["schema"]=="pgextwin.unsigned-producer-subject/v1" and
++            descriptor["signature"] is False and descriptor["authorization"] is False and
++            descriptor["releaseAsset"] is None,"not an unsigned producer handoff")
++    require(descriptor["repositoryId"]==BUILD_ID and descriptor["ref"]=="refs/tags/"+asset["releaseTag"] and
++            descriptor["slot"]=={"extension":asset["name"],"pgMajor":asset["pgMajor"]} and
++            descriptor["subject"]=={"name":asset["assetName"],"sha256":asset["sha256"],"bytes":asset["bytes"]} and
++            sha(raw)==asset["sha256"],"producer bytes differ from reviewed public Release pin")
++    producer_identity(info,asset,descriptor["commit"])
++    run=info["workflowRun"]
++    require(run["id"]==descriptor["runId"] and run["attempt"]==descriptor["runAttempt"] and
++            info["buildInfrastructure"]["workflow"]==descriptor["workflow"],"package/producer run differs")
++    # Actions artifact IDs are observations, never Release IDs.
++    return descriptor["commit"]
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for arg in ("envelope","zip","proof","producer-subject","output"):
++        p.add_argument("--"+arg,required=True,type=Path)
++    p.add_argument("--name",required=True);p.add_argument("--pg",required=True,type=int)
++    p.add_argument("--reviewed-build-workflow",required=True)
++    a=p.parse_args()
++    require(WORKFLOW.fullmatch(a.reviewed_build_workflow),"independent workflow pin required")
++    require(a.output.name=="UNAPPROVED-INSTALL-POLICY-INPUT.json","review input only")
++    feed,payload,bundle=feed_parts(read(a.envelope,4*1024*1024))
++    asset=select(feed,a.name,a.pg)
++    raw=read(a.zip,MAX_ASSET)
++    files,info=inspect_members(raw,asset)
++    subject=strict(read(a.producer_subject,1024*1024))
++    commit=bind_subject(subject,asset,raw,info)
++    require(subject["workflow"]==".github/workflows/"+a.reviewed_build_workflow,"independent workflow identity differs")
++    proof=strict(read(a.proof,4*1024*1024))
++    require_identity(observed_proof(proof,raw,asset["assetName"]),"pgextwin/build",BUILD_ID,
++        a.reviewed_build_workflow,"refs/tags/"+asset["releaseTag"],commit)
++    require_identity(observed_proof(strict(bundle),payload,"catalog-latest.json"),"pgextwin/catalog",CATALOG_ID,
++        "cli-signed-catalog-feed.yml","refs/heads/main",feed["catalogCommit"])
++    with tempfile.TemporaryDirectory(prefix="pgextwin-policy-review-") as d:
++        cp=Path(d)/"catalog-latest.json";cp.write_bytes(payload)
++        cb=Path(d)/"catalog-latest.sigstore.json";cb.write_bytes(bundle)
++        z=Path(d)/asset["assetName"];z.write_bytes(raw)
++        gh_verify(cp,cb,"pgextwin/catalog","cli-signed-catalog-feed.yml","refs/heads/main",feed["catalogCommit"])
++        gh_verify(z,a.proof,"pgextwin/build",a.reviewed_build_workflow,"refs/tags/"+asset["releaseTag"],commit)
++    # Do not produce an accepted policy: even verified public bytes cannot supply
++    # consent, independently enrolled approval workflow, sequence or validity.
++    result={"schema":"pgextwin.unapproved-install-policy-input/v1","authorization":False,"signature":False,
++        "observed":{"catalogCommit":feed["catalogCommit"],"catalogDigest":sha(payload),"buildCommit":commit,
++            "buildWorkflow":a.reviewed_build_workflow,"repositoryId":asset["repositoryId"],"releaseId":asset["releaseId"],
++            "assetId":asset["assetId"],"assetSha256":asset["sha256"],"memberHashesForReview":files},
++        "independentPolicy":{"catalogApprovalWorkflow":None,"sequenceFloor":None,"sequence":None,
++            "notBefore":None,"notAfter":None,"approvedMembers":None}}
++    output(a.output,canonical(result))
++if __name__=="__main__":main()
+diff --git a/tools/registry-v1/test_prepare_install_policy_review.py b/tools/registry-v1/test_prepare_install_policy_review.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_prepare_install_policy_review.py
+@@ -0,0 +1,36 @@
++"""Use the actual public hypopg PG18 feed and ZIP for rejection checks."""
++import argparse
++import copy
++import unittest
++from pathlib import Path
++from prepare_install_authorization import feed_parts,select,inspect_members
++from prepare_install_policy_review import bind_subject
++
++class Tests(unittest.TestCase):
++    def test_actual_public_pins(self):
++        self.assertEqual(asset["repositoryId"],1512723678)
++        self.assertEqual(asset["assetId"],956100272)
++        self.assertEqual(len(files),17)
++    def test_actual_old_zip_cannot_join_new_tag(self):
++        with self.assertRaisesRegex(ValueError,"not the exact current Build-tag producer"):
++            bind_subject(candidate,asset,raw,info)
++    def test_subject_different_bytes(self):
++        c=copy.deepcopy(candidate);c["subject"]["sha256"]="0"*64
++        with self.assertRaisesRegex(ValueError,"differ from reviewed public Release pin"):
++            bind_subject(c,asset,raw,info)
++    def test_falsely_signed_handoff_denied(self):
++        c=copy.deepcopy(candidate);c["signature"]=True
++        with self.assertRaises(ValueError):bind_subject(c,asset,raw,info)
++    def test_artifact_id_not_release_id(self):
++        c=copy.deepcopy(candidate);c["releaseAsset"]={"id":1}
++        with self.assertRaises(ValueError):bind_subject(c,asset,raw,info)
++if __name__=="__main__":
++    a=argparse.ArgumentParser();a.add_argument("--envelope",type=Path,required=True);a.add_argument("--old-zip",type=Path,required=True);args=a.parse_args()
++    feed,payload,bundle=feed_parts(args.envelope.read_bytes());asset=select(feed,"hypopg",18);raw=args.old_zip.read_bytes()
++    files,info=inspect_members(raw,asset)
++    # Test-only in-memory claim; never emitted or treated as a real descriptor.
++    candidate={"schema":"pgextwin.unsigned-producer-subject/v1","signature":False,"authorization":False,"releaseAsset":None,
++        "repositoryId":1512723678,"ref":"refs/tags/"+asset["releaseTag"],"slot":{"extension":"hypopg","pgMajor":18},
++        "subject":{"name":asset["assetName"],"sha256":asset["sha256"],"bytes":asset["bytes"]},
++        "commit":"f1917184938a4721825950c89cc1eaf385719c77"}
++    unittest.main(argv=["test"],verbosity=2)
