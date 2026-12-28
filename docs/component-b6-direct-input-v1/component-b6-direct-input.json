@@ -1,0 +1,81 @@
+{
+  "bundle": "component-b6-direct-input-v1",
+  "measured_date": "2026-12-28",
+  "progress_label": "B直接入力 22/26 -> 26/26 (B6: 0/4 -> 4/4)",
+  "flags": {
+    "sent": false,
+    "approved": false,
+    "published": false,
+    "dispatched": false
+  },
+  "group_counts": {
+    "A": 8,
+    "B": 26,
+    "C": 12,
+    "D": 2,
+    "total": 48
+  },
+  "extensions": [
+    {
+      "name": "pgsodium",
+      "repo": "michelp/pgsodium",
+      "url": "https://github.com/michelp/pgsodium",
+      "pinned_tag": "v3.1.11",
+      "pinned_commit": "a8b8a2739bab1f7a07445b1c911e2bd1abf67784",
+      "license": "PostgreSQL",
+      "dependencies": ["libsodium (ISC)"],
+      "link_mode": "static recommended (or dynamic libsodium.dll bundled)",
+      "notice_required": "PostgreSQL License (pgsodium) + ISC (libsodium)",
+      "posix_porting_scope": "small",
+      "first_dispatch_slot": "PG 17 x64",
+      "dispatch_ready": true,
+      "owner_decision_needed": false
+    },
+    {
+      "name": "pg_net",
+      "repo": "supabase/pg_net",
+      "url": "https://github.com/supabase/pg_net",
+      "pinned_tag": "v0.20.5",
+      "pinned_commit": "a8299b11182ea5c974f5e89ae83e70e9e44e9e8f",
+      "license": "Apache-2.0",
+      "dependencies": ["libcurl (Schannel TLS preferred)", "epoll/timerfd or kqueue"],
+      "link_mode": "static libcurl (Schannel) recommended after event-loop port",
+      "notice_required": "Apache-2.0 (pg_net) + curl license/NOTICE",
+      "posix_porting_scope": "medium-large (src/event.c uses epoll/timerfd or kqueue)",
+      "first_dispatch_slot": "not immediately dispatchable (requires Windows event-loop backend)",
+      "dispatch_ready": false,
+      "owner_decision_needed": true
+    },
+    {
+      "name": "citus",
+      "repo": "citusdata/citus",
+      "url": "https://github.com/citusdata/citus",
+      "pinned_tag": "v15.0.0",
+      "pinned_commit": "28beb93f45d7d4df0853ef84dd54bb6805b122ac",
+      "license": "AGPL-3.0",
+      "dependencies": ["lz4", "zstd", "libpq/OpenSSL (EDB-bundled dynamic preferred)"],
+      "link_mode": "composite (dynamic EDB OpenSSL/libpq + lz4/zstd)",
+      "notice_required": "AGPL-3.0 LICENSE/NOTICE + corresponding source offer + BSD notices (lz4/zstd)",
+      "posix_porting_scope": "large (autotools/PGXS distributed engine)",
+      "first_dispatch_slot": "not immediately dispatchable (requires AGPL-3.0 policy and build-system decision)",
+      "dispatch_ready": false,
+      "owner_decision_needed": true
+    },
+    {
+      "name": "documentdb",
+      "repo": "documentdb/documentdb",
+      "url": "https://github.com/documentdb/documentdb",
+      "redirected_from": "microsoft/documentdb",
+      "pinned_tag": "v1.3-0",
+      "pinned_commit": "b8a87824538f5b3892d2ca4098fbf013f99a1e07",
+      "license": "MIT",
+      "dependencies": ["multi-extension composite build", "bash version generators", "libbson/PCRE2 etc."],
+      "link_mode": "composite multi-DLL (dynamic external dependencies recommended)",
+      "notice_required": "MIT LICENSE/NOTICE + THIRD_PARTY_NOTICES for external dependencies",
+      "posix_porting_scope": "very-large (Linux PGXS Makefiles + bash scripts)",
+      "first_dispatch_slot": "not immediately dispatchable (requires composite Windows port plan)",
+      "dispatch_ready": false,
+      "owner_decision_needed": true
+    }
+  ]
+}
