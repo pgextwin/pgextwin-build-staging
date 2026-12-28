@@ -8,15 +8,15 @@ on:
       - "extensions/pg_tokenizer/**"
 permissions:
   contents: read
-concurrency:
-  group: pg_tokenizer-candidate-${{ github.ref }}-${{ matrix.pg }}
-  cancel-in-progress: false
 jobs:
   windows:
     name: Windows PG${{ matrix.pg }} candidate
     if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
     runs-on: windows-2022
     timeout-minutes: 90
+    concurrency:
+      group: pg_tokenizer-candidate-${{ github.ref }}-${{ matrix.pg }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:
