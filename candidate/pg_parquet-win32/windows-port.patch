@@ -136,3 +136,30 @@ diff --git a/src/parquet_copy_hook/parallel_copy_from.rs b/src/parquet_copy_hook
  
  // the shared memory queue one worker hands its rows to the leader through. It only has to
  // cover what a worker encodes between two of the leader's visits to it, since the leader
+diff --git a/src/parquet_copy_hook/copy_from_stdin.rs b/src/parquet_copy_hook/copy_from_stdin.rs
+--- a/src/parquet_copy_hook/copy_from_stdin.rs
++++ b/src/parquet_copy_hook/copy_from_stdin.rs
+@@ -91,6 +91,11 @@
+     }
+ 
+     pq_endmessage(buf);
++    // PGDLLIMPORT is a DATA import on MSVC. The IAT entry points at the
++    // exported pointer variable, not directly at the communication vtable.
++    #[cfg(all(windows, target_env = "msvc"))]
++    ((**PqCommMethodsImport).flush)();
++    #[cfg(not(all(windows, target_env = "msvc")))]
+     ((*PqCommMethods).flush)();
+ }
+ 
+@@ -206,5 +211,10 @@
+     fn pq_getmessage(s: StringInfo, maxlen: i32) -> i32;
+     fn pq_getbyte() -> i32;
+ 
++    #[cfg(not(all(windows, target_env = "msvc")))]
+     static PqCommMethods: *mut PQcommMethods;
+-}
++
++    #[cfg(all(windows, target_env = "msvc"))]
++    #[link_name = "__imp_PqCommMethods"]
++    static PqCommMethodsImport: *const *const PQcommMethods;
++}
