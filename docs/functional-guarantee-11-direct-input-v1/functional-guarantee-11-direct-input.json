@@ -1,0 +1,232 @@
+{
+  "bundleId": "functional-guarantee-11-direct-input-v1",
+  "sourceDecisionTablePr": {
+    "number": 1866,
+    "branch": "rehearsal/formal-inclusion-decision-table-16-direct-input-v1",
+    "headSha": "e240040e97c991710b1c727b538eafd533c10b84"
+  },
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "functionalGuaranteeDirectInputBefore": "0/11",
+    "functionalGuaranteeDirectInputAfter": "11/11",
+    "decisionTableTotalItems": 16,
+    "excludedNonIncludedItemsCount": 5,
+    "formalInclusionCountUnchanged": 0
+  },
+  "excludedNonIncludedIds": ["pg_mooncake", "zombodb", "citus", "documentdb", "pg_net"],
+  "excludedPriorities": ["group-a", "odbc_fdw"],
+  "safetyGuards": {
+    "draftOnly": true,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "billed": false,
+    "noNewDenominatorsOrGates": true,
+    "publicSafeOnly": true
+  },
+  "items": [
+    {
+      "id": "parquet_fdw",
+      "group": "B3",
+      "sourcePr": 1861,
+      "upstreamPin": "adjust/parquet_fdw@086e567bdb0f2ce33602e9d290172c93e5053988",
+      "uncoveredUpstreamTests": [
+        "ローカル Parquet 読み取り・型変換・述語プッシュダウン・マルチファイル FOREIGN TABLE テスト（候補プローブ 0/5 未実施）"
+      ],
+      "windowsSpecificChecks": [
+        "MSVC x64 ビルド定義（.def / export）",
+        "vcpkg 動的 Apache Arrow / Parquet DLL 解決",
+        "Windows パス区切り文字・ドライブレターでのローカル Parquet 読み取り"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE.md (PostgreSQL License)",
+        "THIRD-PARTY-NOTICES.md (同梱 Apache Arrow / Parquet DLL)"
+      ]
+    },
+    {
+      "id": "parquet_s3_fdw",
+      "group": "B3",
+      "sourcePr": 1861,
+      "upstreamPin": "pgspider/parquet_s3_fdw@73c5ae540910b1d85378aad4e7133d568648653c",
+      "uncoveredUpstreamTests": [
+        "expected/13.12/parquet_s3_fdw_local.out・parquet_s3_fdw_modify_local.out・import_local.out 相当のローカル経路",
+        "expected/13.12/parquet_s3_fdw_post_server.out 相当の S3 経路（または制限注記）"
+      ],
+      "windowsSpecificChecks": [
+        "MSVC C++17 ビルドおよび Arrow / Parquet / AWS SDK DLL 解決",
+        "WinHTTP / Schannel TLS バックエンド動作",
+        "Windows パスでのローカル Parquet 読み書き"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE.md (Toshiba + adjust PostgreSQL-equivalent)",
+        "THIRD-PARTY-NOTICES.md (Arrow / Parquet / AWS SDK)"
+      ]
+    },
+    {
+      "id": "pg_parquet",
+      "group": "B3",
+      "sourcePr": 1861,
+      "upstreamPin": "CrunchyData/pg_parquet@65c5cef62a63c67a0852352f6cf78a9837320ea3",
+      "uncoveredUpstreamTests": [
+        "PG 15 候補プローブ（#1822）完走",
+        "sql/bootstrap.sql および sql/pg_parquet--*.sql アップグレード経路",
+        "オブジェクトストレージ（S3/Azure/GCS）経路検証または制限注記判断"
+      ],
+      "windowsSpecificChecks": [
+        "Windows パスでの COPY TO/FROM Parquet 圧縮オプション・Unicode パス",
+        "並列ワーカー動作および hasPatches: true 適用差分の再現確認"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (PostgreSQL License)",
+        "THIRD-PARTY-NOTICES.md (静的リンク Rust クレート閉包)"
+      ]
+    },
+    {
+      "id": "pg_graphql",
+      "group": "B4",
+      "sourcePr": 1862,
+      "upstreamPin": "supabase/pg_graphql@b0f17eb181ada671a6902a429796a7cee5c49d1d",
+      "uncoveredUpstreamTests": [
+        "sql/directives.sql・sql/resolve.sql・sql/raise_exception.sql",
+        "test/expected/aggregate.out 等の GraphQL リゾルバ／ディレクティブ／例外系回帰"
+      ],
+      "windowsSpecificChecks": [
+        "Windows x64 cdylib での graphql.resolve() 連続実行・UTF-8 クエリ処理",
+        "PG 19 非対応時の明示表記確認"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (Apache-2.0)",
+        "THIRD-PARTY-NOTICES.md (#1784 282 crates からの Windows 配布閉包・OR 選択確認)"
+      ]
+    },
+    {
+      "id": "pg_jsonschema",
+      "group": "B4",
+      "sourcePr": 1862,
+      "upstreamPin": "supabase/pg_jsonschema@cbe74b570d38aa0c4d42914e7a118bcb3adaee7a",
+      "uncoveredUpstreamTests": [
+        "JSON Schema draft バリデーション・CHECK 制約連携・不正スキーマエラー処理の拡充"
+      ],
+      "windowsSpecificChecks": [
+        "Windows x64 cdylib での大容量 JSONB バリデーション",
+        "PG 19 非対応表記および site/data/not-included.json 同時削除確認"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (Apache-2.0)",
+        "THIRD-PARTY-NOTICES.md (#1784 269 crates からの Windows 配布閉包確認)"
+      ]
+    },
+    {
+      "id": "vectorscale",
+      "group": "B4",
+      "sourcePr": 1862,
+      "upstreamPin": "timescale/pgvectorscale@9d9851ce9966f01cdbbdc80e510d4938e3cd26bf",
+      "uncoveredUpstreamTests": [
+        "pgvector 併用での diskann インデックス作成・検索・更新",
+        "pgvectorscale/sql/vectorscale--*.sql アップグレード経路"
+      ],
+      "windowsSpecificChecks": [
+        "固定生成 Cargo.lock（SHA-256 d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e）の再現ビルド",
+        "SIMD 命令セット実行時安全性および pgvector 未導入時エラー挙動"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (PostgreSQL License)",
+        "NOTICE",
+        "THIRD-PARTY-NOTICES.md (#1859 306 crates からの Windows 配布閉包確認)"
+      ]
+    },
+    {
+      "id": "wrappers",
+      "group": "B4",
+      "sourcePr": 1862,
+      "upstreamPin": "supabase/wrappers@1f5b3f6905bd5b2c5d0299957c374994297cf373",
+      "uncoveredUpstreamTests": [
+        "PG 15 (#1852) / PG 16 (#1851) cancelled プローブ再実行",
+        "確定 FDW feature 群ごとの wrappers/sql/bootstrap.sql・finalize.sql およびエラー処理確認"
+      ],
+      "windowsSpecificChecks": [
+        "採用 FDW feature 集合での Windows x64 ビルド時間・バイナリサイズ・TLS 動作",
+        "実験的 PG 19 (#1854) 採否確認"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (Apache-2.0)",
+        "supabase-wrappers/LICENSE",
+        "supabase-wrappers-macros/LICENSE",
+        "THIRD-PARTY-NOTICES.md (採用 FDW 閉包の Rust クレート棚卸し)"
+      ]
+    },
+    {
+      "id": "pg_jieba",
+      "group": "C1",
+      "sourcePr": 1864,
+      "upstreamPin": "jaiminpan/pg_jieba@8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b",
+      "uncoveredUpstreamTests": [
+        "jiebacfg / jiebaqry / jiebahmm / jiebamp 各設定・カスタム辞書ロード",
+        "0001-fix-jieba_lextype-palloc-size.patch 適用箇所の境界テスト"
+      ],
+      "windowsSpecificChecks": [
+        "Windows 既定ロケール環境下の UTF-8 DB における share/tsearch_data/ 辞書読み込み",
+        "複数バックエンド同時検索時の安定性"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (BSD-3-Clause)",
+        "THIRD-PARTY-NOTICES.md (cppjieba v5.0.0 MIT・limonp MIT・同梱 UTF-8 辞書来歴)"
+      ]
+    },
+    {
+      "id": "pg_tokenizer",
+      "group": "C1",
+      "sourcePr": 1864,
+      "upstreamPin": "supervc-stack/pg_tokenizer.rs@2a3afc523353eff623b56aa8f911637476eabaf9",
+      "uncoveredUpstreamTests": [
+        "tests/init.sql・tests/sqllogictest/test.sh のうち bert_base_uncased / llmlingua2 対象分",
+        "tokenizer_catalog.create_huggingface_model カスタムモデル登録確認"
+      ],
+      "windowsSpecificChecks": [
+        "shared_preload_libraries = 'pg_tokenizer' 必須動作および Windows EXEC_BACKEND バックエンド単位ロード再現性",
+        "PG 19 非対応・gemma2b/wiki_tocken 除外の package-limitations.json 整合確認"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (Apache-2.0)",
+        "THIRD-PARTY-NOTICES.md (静的リンク Rust クレート閉包)"
+      ]
+    },
+    {
+      "id": "zhparser",
+      "group": "C1",
+      "sourcePr": 1864,
+      "upstreamPin": "amutu/zhparser@dd292fd591edbcb7ebee79d3c3cdc969e9cddced",
+      "uncoveredUpstreamTests": [
+        "sql/zhparser.sql (expected/zhparser-debian.out 照合)",
+        "各種 GUC（zhparser.multi_short / punctuation_ignore 等）および PG 19 shim 挙動確認"
+      ],
+      "windowsSpecificChecks": [
+        "静的リンク libscws.lib（追加実行時 DLL なし）の依存検証",
+        "share/tsearch_data/dict.utf8.xdb・rules.utf8.ini のバイナリ読み込みと Windows パス解決"
+      ],
+      "licenseAndNoticeFiles": [
+        "COPYRIGHT (PostgreSQL License)",
+        "THIRD-PARTY-NOTICES.md (SCWS 1.2.3 BSD-3-Clause・PHP-3.01 / UW 通知・辞書来歴)"
+      ]
+    },
+    {
+      "id": "pg_statsinfo",
+      "group": "pg_statsinfo",
+      "sourcePr": 1865,
+      "upstreamPin": "ossc-db/pg_statsinfo@add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7",
+      "uncoveredUpstreamTests": [
+        "test/expected/function-snapshot.out・function-report.out・function-command_option.out・function-maintenance.out・function-alert.out の Windows 対象範囲と非対象境界の明文化"
+      ],
+      "windowsSpecificChecks": [
+        "#1857 Catalog/CLI 6 ペイロード導入契約の cli-contract-fixtures.yml（windows-2022, .NET SDK 11.0.100）実測",
+        "デーモン停止チェック・share/contrib 保護ロールバック・ループバック conninfo・not-included.json 同時削除確認"
+      ],
+      "licenseAndNoticeFiles": [
+        "LICENSE (ossc-db/pg_statsinfo ライセンスハッシュ固定済み)",
+        "THIRD-PARTY-NOTICES.md (最終配布 ZIP 6 ペイロード照合)"
+      ]
+    }
+  ]
+}
