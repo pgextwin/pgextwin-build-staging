@@ -51,12 +51,12 @@ under `compat/`:
   already uses `pqsignal`.
 - Compression libraries: upstream links zlib, LZ4 and Zstandard
   (`-lz -llz4 -lzstd`). The EDB PostgreSQL Windows install bundles
-  all three DLLs in its `bin` directory, so this candidate does not
-  redistribute them: `build-candidate.ps1` downloads the pinned
-  single headers (zlib 1.3.1, LZ4 1.10.0, Zstandard 1.5.7;
-  SHA-256 pinned), generates import libraries from the exports of
-  the PostgreSQL-bundled DLLs, and verifies with
-  `dumpbin /dependents` that `pgauditlogtofile.dll` resolves to
+  all three DLLs in its `bin` directory, their headers in `include`
+  and import libraries (`zlib.lib`, `liblz4.lib`, `libzstd.lib`) in
+  `lib`, so this candidate does not redistribute them:
+  `build-candidate.ps1` probes the bundled DLL exports for the
+  required symbols, links the bundled import libraries, and verifies
+  with `dumpbin /dependents` that `pgauditlogtofile.dll` resolves to
   those bundled copies at runtime. If the bundled Zstandard DLL
   does not export `ZSTD_createCCtx_advanced`, the build falls back
   to `ZSTD_createCCtx()` (default allocator instead of the
@@ -85,7 +85,7 @@ pgAudit loaded ahead of pgauditlogtofile, PG15-17/PG19 frames, the
 usual formal-inclusion review, and owner approval. Nothing here is
 published or announced.
 
-`build-candidate.ps1` performs the pinned-identity check, header
-download, import-library generation, MSVC build, export/dependent
-verification, disposable-cluster smoke (`tests/smoke.sql`) and
-packaging, and asserts the ZIP membership.
+`build-candidate.ps1` performs the pinned-identity check, bundled
+DLL export probe, MSVC build, export/dependent verification,
+disposable-cluster smoke (`tests/smoke.sql`) and packaging, and
+asserts the ZIP membership.

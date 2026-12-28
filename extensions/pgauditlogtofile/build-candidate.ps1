@@ -15,20 +15,11 @@ $Version        = '1.8.7'
 $ControlVersion = '1.8'
 $AllVersions    = @('1.0', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8')
 
-# Compression-library headers, pinned by SHA-256. Only headers are
-# downloaded; the libraries themselves are the PostgreSQL-bundled
-# DLLs in the PostgreSQL bin directory (import libraries are
-# generated from their exports below). Nothing is redistributed.
-$HeaderPins = @(
-    @{ Name = 'zlib.h';     Url = 'https://raw.githubusercontent.com/madler/zlib/v1.3.1/zlib.h';
-       Sha256 = '8a5579af72ea4f427ff00a4150f0ccb3fc5c1e4379f726e101133b1ab9fc600c' },
-    @{ Name = 'zconf.h';    Url = 'https://raw.githubusercontent.com/madler/zlib/v1.3.1/zconf.h';
-       Sha256 = 'f5134250a67d57459234b63858f0d9d3ef8dcc48e9e1028d3f4fdcf6eae677ae' },
-    @{ Name = 'lz4frame.h'; Url = 'https://raw.githubusercontent.com/lz4/lz4/v1.10.0/lib/lz4frame.h';
-       Sha256 = 'b845db4b7ee1bfa64b8f641a94f62e7f636a8b5d673cc61766413782283aaad1' },
-    @{ Name = 'zstd.h';     Url = 'https://raw.githubusercontent.com/facebook/zstd/v1.5.7/lib/zstd.h';
-       Sha256 = '9b4bc8245565c98ccfc61c07749928b57e7c0f6fddb0530c4f6aa1971893d88b' }
-)
+# Compression libraries: the EDB PostgreSQL Windows install bundles
+# zlib/LZ4/Zstandard DLLs in bin, their headers in include, and
+# import libraries in lib. This candidate uses those bundled copies
+# and redistributes none of them; the export probe below verifies
+# the required symbols (incl. ZSTD_createCCtx_advanced) are present.
 
 function Assert-LastExit([string]$What) {
     if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
@@ -111,18 +102,20 @@ if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -For
 [void][IO.Directory]::CreateDirectory($work)
 [void][IO.Directory]::CreateDirectory($DistDir)
 
-# ---- pinned compression headers (build time only) ------------------------
-$headerDir = Join-Path $work 'headers'
-[void][IO.Directory]::CreateDirectory($headerDir)
-foreach ($pin in $HeaderPins) {
-    $dest = Join-Path $headerDir $pin.Name
-    Invoke-WebRequest -Uri $pin.Url -OutFile $dest -UseBasicParsing
-    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dest).Hash.ToLowerInvariant()
-    if ($hash -cne $pin.Sha256) {
-        throw "Header $($pin.Name) SHA-256 mismatch: $hash expected $($pin.Sha256)"
+# ---- bundled compression headers / import libraries ----------------------
+foreach ($header in @('zlib.h', 'lz4frame.h', 'zstd.h')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $includedir $header))) {
+        throw "PostgreSQL-bundled header not found: $includedir\$header"
     }
 }
-Write-Host 'Compression headers downloaded and SHA-256 verified (4/4)'
+$bundledImportLibs = @('zlib.lib', 'liblz4.lib', 'libzstd.lib') |
+    ForEach-Object { Join-Path $libdir $_ }
+foreach ($lib in $bundledImportLibs) {
+    if (-not (Test-Path -LiteralPath $lib)) {
+        throw "PostgreSQL-bundled import library not found: $lib"
+    }
+}
+Write-Host "Bundled compression headers/import libraries present: $($bundledImportLibs -join ', ')"
 
 # ---- MSVC environment ------------------------------------------------------
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -144,13 +137,13 @@ function Invoke-VsCmd([string[]]$Lines, [string]$Name) {
     return @{ Output = $output; ExitCode = $exit }
 }
 
-# ---- import libraries generated from the bundled DLL exports -------------
+# ---- export probe of the bundled DLLs -----------------------------------
 $requiredSymbols = @{
     $zlibDll = @('compressBound', 'deflateInit2_', 'deflate', 'deflateEnd', 'deflateReset')
     $lz4Dll  = @('LZ4F_compressFrame', 'LZ4F_compressFrameBound', 'LZ4F_isError', 'LZ4F_getErrorName')
     $zstdDll = @('ZSTD_compressBound', 'ZSTD_compressCCtx', 'ZSTD_isError', 'ZSTD_getErrorName')
 }
-$importLibs = @()
+$importLibs = $bundledImportLibs
 $zstdAdvancedExported = $false
 foreach ($dllName in @($zlibDll, $lz4Dll, $zstdDll)) {
     $exportsFile = Join-Path $work "$dllName.exports.txt"
@@ -179,22 +172,8 @@ foreach ($dllName in @($zlibDll, $lz4Dll, $zstdDll)) {
         }
         Write-Host "ZSTD_createCCtx_advanced exported by bundled $zstdDll : $zstdAdvancedExported"
     }
-    $baseName = [IO.Path]::GetFileNameWithoutExtension($dllName)
-    $defPath = Join-Path $work "$baseName.def"
-    [IO.File]::WriteAllLines($defPath,
-        [string[]](@("LIBRARY $baseName", 'EXPORTS') + @($symbols | ForEach-Object { "    $_" })),
-        [Text.Encoding]::ASCII)
-    $libPath = Join-Path $work "$baseName.lib"
-    $libRun = Invoke-VsCmd @(
-        ('lib /nologo /def:"{0}" /machine:x64 /out:"{1}"' -f $defPath, $libPath),
-        'if errorlevel 1 exit /b %errorlevel%'
-    ) "lib-$baseName"
-    if ($libRun.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $libPath)) {
-        throw "Import library generation failed for $dllName"
-    }
-    $importLibs += $libPath
 }
-Write-Host "Import libraries generated from bundled DLL exports: $($importLibs -join ', ')"
+Write-Host "Bundled DLL export probe passed; linking bundled import libraries: $($importLibs -join ', ')"
 
 # ---- MSVC build of the unmodified upstream sources -----------------------
 # Source list from the upstream Makefile OBJS, plus the pgextwin
@@ -224,7 +203,6 @@ $defPath = Join-Path $work 'pgauditlogtofile.def'
 $dll = Join-Path $work 'pgauditlogtofile.dll'
 $includeFlags = @(
     $compatDir,
-    $headerDir,
     (Join-Path $includedirServer 'port\win32_msvc'),
     (Join-Path $includedirServer 'port\win32'),
     $includedirServer,
@@ -435,19 +413,22 @@ Third-party notices for the pgauditlogtofile $Version Windows x64 candidate
    Global Development Group, the Regents of the University of
    California, and 2ndQuadrant Ltd. for the pglog-derived parts).
 
-2. zlib 1.3.1 (header used at build time; runtime library is the
-   PostgreSQL-bundled $zlibDll, not redistributed here)
+2. zlib (PostgreSQL-bundled header/import library used at build
+   time; runtime library is the PostgreSQL-bundled $zlibDll,
+   not redistributed here)
    Copyright (c) 1995-2022 Jean-loup Gailly and Mark Adler.
    License text: licenses/ZLIB-LICENSE.txt.
 
-3. LZ4 1.10.0 (lz4frame.h used at build time; runtime library is
-   the PostgreSQL-bundled $lz4Dll, not redistributed here)
+3. LZ4 (PostgreSQL-bundled lz4frame.h/import library used at
+   build time; runtime library is the PostgreSQL-bundled
+   $lz4Dll, not redistributed here)
    Copyright (c) 2011-2020 Yann Collet. BSD 2-Clause license for
    the library. License texts: licenses/LZ4-LICENSE.txt and
    licenses/LZ4-LIB-LICENSE.txt.
 
-4. Zstandard 1.5.7 (zstd.h used at build time; runtime library is
-   the PostgreSQL-bundled $zstdDll, not redistributed here)
+4. Zstandard (PostgreSQL-bundled zstd.h/import library used at
+   build time; runtime library is the PostgreSQL-bundled
+   $zstdDll, not redistributed here)
    Copyright (c) Meta Platforms, Inc. and affiliates. BSD license.
    License text: licenses/ZSTD-LICENSE.txt.
 
