@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "packId": "catalog-pr32-pr33-step6-apply-order-direct-input-v1",
+  "title": "Catalog PR #32/#33 and Step 6 Patch #1853 Conflict & Apply-Order Direct Input",
+  "progressDelta": {
+    "before": "0/1",
+    "after": "1/1"
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "published": false,
+    "merged": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "sendUpstream": false,
+    "containsPrivateMaster": false
+  },
+  "verifiedBase": {
+    "repo": "pgextwin/catalog",
+    "branch": "main",
+    "headSha": "75b7d405f459c2a9afac62feb8b08974f950b27c"
+  },
+  "targetPrs": {
+    "catalogPr32": {
+      "repo": "pgextwin/catalog",
+      "number": 32,
+      "state": "OPEN",
+      "isDraft": true,
+      "branch": "feat/catalog-summaries-categories-119-v1",
+      "headSha": "cbfd729ddde26f28519a395092b076c4dea29903",
+      "changedFiles": 8,
+      "additions": 1603,
+      "deletions": 405,
+      "files": [
+        "site/assets/filter.js",
+        "site/data/catalog-categories-v2.json",
+        "site/data/catalog-summaries.json",
+        "site/data/catalog-ui-copy.json",
+        "site/en/index.html",
+        "site/ja/index.html",
+        "tools/site/build_site.py",
+        "tools/site/test_catalog_summaries_v2.py"
+      ]
+    },
+    "catalogPr33": {
+      "repo": "pgextwin/catalog",
+      "number": 33,
+      "state": "OPEN",
+      "isDraft": true,
+      "branch": "feat/in-progress-list-page-candidate-v1",
+      "headSha": "5343284d8fe2379ce7a172a24da6fd3e92e2069f",
+      "changedFiles": 10,
+      "additions": 679,
+      "deletions": 120,
+      "files": [
+        "docs/website/in-progress-candidate/en/in-progress.html",
+        "docs/website/in-progress-candidate/ja/in-progress.html",
+        "site/data/in-progress-candidate.json",
+        "site/data/not-included.json",
+        "site/en/not-included.html",
+        "site/ja/not-included.html",
+        "tools/site/build_site.py",
+        "tools/site/render_in_progress_candidate.py",
+        "tools/site/test_in_progress_candidate.py",
+        "tools/site/test_not_included_classification.py"
+      ]
+    },
+    "stagingPr1853": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "number": 1853,
+      "state": "OPEN",
+      "isDraft": true,
+      "branch": "rehearsal/step6-catalog-apply-patch-direct-input-v1",
+      "headSha": "70baddd62a743b2fa87ab5fdc8f738eeae898a07",
+      "patchPath": "docs/step6-catalog-apply-patch-direct-input-v1/catalog-pr33-step6.patch",
+      "patchSha256": "593b77a2ee2baf2d79144206224bc64ac955638c74816de4ca031844cade5bd1",
+      "mutuallyExclusiveWith": "pgextwin/catalog#33"
+    }
+  },
+  "conflictAnalysis": {
+    "overlappingFilesBetweenPr32AndPr33": [
+      "tools/site/build_site.py"
+    ],
+    "overlapCount": 1,
+    "doubleApplyWarning": "staging PR #1853 embeds the exact unified diff of catalog PR #33. Apply EITHER catalog PR #33 OR staging PR #1853 patch, never both.",
+    "dryRunOrders": {
+      "orderA_32_then_33": {
+        "order": ["pgextwin/catalog#32", "pgextwin/catalog#33 (or staging#1853 patch)"],
+        "applyCheckPr32": "PASS",
+        "applyCheckPr33": "PASS",
+        "conflictCount": 0,
+        "buildSiteCheck": "PASS (files=53)",
+        "unitTests": "PASS (12/12 tests OK)"
+      },
+      "orderB_33_then_32": {
+        "order": ["pgextwin/catalog#33 (or staging#1853 patch)", "pgextwin/catalog#32"],
+        "applyCheckPr33": "PASS",
+        "applyCheckPr32": "PASS",
+        "conflictCount": 0
+      }
+    }
+  },
+  "recommendedApplyOrder": [
+    {
+      "step": 1,
+      "target": "pgextwin/catalog#32",
+      "reason": "Establishes 119 normalized catalog summaries, 20 categories, UI copy, filter.js, and baseline index.html rendering."
+    },
+    {
+      "step": 2,
+      "target": "pgextwin/catalog#33 (exclusive alternative: apply catalog-pr33-step6.patch from staging#1853)",
+      "reason": "Layers Step 6 non-included 4-category grouping (30 items: 10/7/5/8) and in-progress 10-item candidate pages with 0 verified conflicts."
+    }
+  ],
+  "conflictResolutionRunbook": [
+    "If tools/site/build_site.py conflicts after future main updates, keep BOTH PR #32 index/category/UI-copy loaders and PR #33 4-category not-included rendering.",
+    "Never hand-merge generated HTML (site/{en,ja}/index.html, site/{en,ja}/not-included.html, docs/website/in-progress-candidate/{en,ja}/in-progress.html); regenerate via python3 tools/site/build_site.py and python3 tools/site/render_in_progress_candidate.py.",
+    "Re-run python3 tools/site/build_site.py --check, python3 tools/site/render_in_progress_candidate.py --check, and python3 -m unittest discover -s tools/site -p 'test_*.py' -v."
+  ],
+  "postApplyChecklist": [
+    "Verify PR #33 and staging #1853 patch were NOT double-applied.",
+    "Run python3 tools/site/build_site.py --check (PASS).",
+    "Run python3 tools/site/render_in_progress_candidate.py --check (PASS).",
+    "Run python3 -m unittest discover -s tools/site -p 'test_*.py' -v (12/12 PASS baseline).",
+    "Verify site/{en,ja}/not-included.html groups 30 items into 10/7/5/8 matching staging PR #1850.",
+    "Run internal and external link checks from staging PR #1853 Section 6 before live publication."
+  ],
+  "unverifiedItems": [
+    "実マージ時点の pgextwin/catalog main 最新化差分（本ドライランは main@75b7d405f459c2a9afac62feb8b08974f950b27c 時点で検証済み）。",
+    "catalog PR #33 直接マージか staging PR #1853 パッチ適用かの最終経路選択（排他選択）。",
+    "対応中一覧の本番URL（site/{en,ja}/in-progress.html）昇格および共通ナビゲーション組み込みは後続作業であり未実施。",
+    "pgagent の分類再確認および外部公式リンク（29固有URL / 30件）の公開直前 HTTP 到達確認は未実施。",
+    "実マージ・実公開・正式収録・署名・上流送信はすべて未実施（オーナー承認待ち）。"
+  ]
+}
