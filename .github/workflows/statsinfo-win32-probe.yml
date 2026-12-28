@@ -177,5 +177,8 @@ jobs:
             Write-Host 'PROBE_OK'
           } finally {
             Get-ChildItem "$data\log" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 60 } -ErrorAction SilentlyContinue | Out-Host
+            Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
             & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop | Out-Host
+            Stop-Process -Name postgres -Force -ErrorAction SilentlyContinue
+            Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
           }
