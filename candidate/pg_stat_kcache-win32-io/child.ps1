@@ -51,8 +51,8 @@ function Start-Server([string[]]$extraConf) {
   Log "start conf: $($extraConf -join '; ')"
   return Invoke-PgCtl 'start' @('-D', $data, '-l', "$stage\pg.log", '-w', '-t', '60', 'start')
 }
-function Stop-Server {
-  [void](Invoke-PgCtl 'stop' @('-D', $data, '-m', 'immediate', '-t', '30', '-w', 'stop'))
+function Stop-Server([string]$mode = 'immediate') {
+  [void](Invoke-PgCtl 'stop' @('-D', $data, '-m', $mode, '-t', '60', '-w', 'stop'))
   Start-Sleep -Seconds 2
 }
 try {
@@ -73,6 +73,12 @@ log_connections = on
                             "pg_stat_kcache.track_planning = off"))) { throw 'start A failed' }
   $pingA = Ping 'ping-a-patched-noplan'
   if ($pingA) {
+    $phase1Ok = Run-Psql 'phase1' 120 @('-w','-a','-h','127.0.0.1','-p','55432','-U','postgres',
+                                       '-d','postgres','-v','ON_ERROR_STOP=1','-f',"$stage\phase1.sql")
+    if (-not $phase1Ok) { Stop-Server; throw 'phase1 failed' }
+    Stop-Server 'fast'
+    if (-not (Start-Server @("shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'",
+                              "pg_stat_kcache.track_planning = off"))) { throw 'restart A failed' }
     $probeOk = Run-Psql 'probe' 180 @('-w','-a','-h','127.0.0.1','-p','55432','-U','postgres',
                                        '-d','postgres','-v','ON_ERROR_STOP=1','-f',"$stage\test.sql")
     Stop-Server
