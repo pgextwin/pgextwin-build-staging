@@ -1,5 +1,5 @@
-name: pg_hashids PG18 Windows candidate
-run-name: "pg_hashids candidate PG18 / ${{ github.ref_name }}"
+name: pg_hashids PG15-19 Windows candidate
+run-name: "pg_hashids candidate PG15-19 / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
   pull_request:
@@ -12,11 +12,25 @@ concurrency:
   group: pg_hashids-candidate-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  windows-pg18:
-    name: Windows PG18 candidate
+  windows:
+    name: Windows PG${{ matrix.major }} candidate
     if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
     runs-on: windows-2022
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - major: 15
+            choco_version: 15.20.4
+          - major: 16
+            choco_version: 16.16.4
+          - major: 17
+            choco_version: 17.12.4
+          - major: 18
+            choco_version: 18.7.1
+          - major: 19
+            choco_version: 19.0.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,13 +46,32 @@ jobs:
           ref: 16907249ccbc300b31c89c3eccd6042c5674505f
           path: upstream
           persist-credentials: false
-      - name: Install PostgreSQL 18.7 (Chocolatey 18.7.1)
+      - name: Install PostgreSQL ${{ matrix.major }} (Chocolatey)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          choco install postgresql18 --version=18.7.1 -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
-          $pgConfig = 'C:\Program Files\PostgreSQL\18\bin\pg_config.exe'
+          $major = ${{ matrix.major }}
+          $pkg = "postgresql$major"
+          $version = '${{ matrix.choco_version }}'
+          if (-not $version) {
+            $found = @(choco search $pkg --exact --limit-output)
+            if ($LASTEXITCODE -ne 0 -or $found.Count -ne 1) {
+              throw "choco search $pkg failed: $($found -join '; ')"
+            }
+            $version = ($found[0] -split '\|')[1]
+            Write-Host "Measured Chocolatey package: $pkg $version"
+          }
+          $installed = $false
+          foreach ($attempt in 1..3) {
+            $force = @()
+            if ($attempt -gt 1) { $force = @('--force') }
+            choco install $pkg --version=$version -y --no-progress @force
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+            Write-Host "choco install attempt $attempt failed: $LASTEXITCODE"
+            if ($attempt -lt 3) { Start-Sleep -Seconds 20 }
+          }
+          if (-not $installed) { throw "choco install failed after 3 attempts" }
+          $pgConfig = "C:\Program Files\PostgreSQL\$major\bin\pg_config.exe"
           if (-not (Test-Path -LiteralPath $pgConfig)) {
             $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
             if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
@@ -55,7 +88,7 @@ jobs:
             -PgRoot $env:PG_ROOT `
             -UpstreamDir (Join-Path $PWD 'upstream') `
             -DistDir (Join-Path $PWD 'dist') `
-            -PgMajor 18
+            -PgMajor ${{ matrix.major }}
       - name: Show candidate outputs
         shell: pwsh
         run: |
@@ -64,7 +97,7 @@ jobs:
           Get-Content -LiteralPath dist/smoke-output.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pg_hashids-1.2.1-pg18-windows-x64-candidate
+          name: pg_hashids-1.2.1-pg${{ matrix.major }}-windows-x64-candidate
           path: |
             dist/*.zip
             dist/SHA256SUMS.txt

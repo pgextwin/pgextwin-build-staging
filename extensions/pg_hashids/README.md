@@ -1,8 +1,8 @@
-# pg_hashids candidate (PG18, Windows x64)
+# pg_hashids candidate (PG15-19, Windows x64)
 
 Candidate-only staging build of pg_hashids 1.2.1 (iCyberon/pg_hashids,
 tag v1.2.1, commit 16907249ccbc300b31c89c3eccd6042c5674505f) for
-PostgreSQL 18 on Windows x64. This is not a formal pgextwin inclusion,
+PostgreSQL 15-19 on Windows x64. This is not a formal pgextwin inclusion,
 not an official upstream release, and not published anywhere; the CI
 artifact is the only output.
 
@@ -21,7 +21,7 @@ artifact is the only output.
   typedef; MSVC C2375/C2065 otherwise) and a generated .def export list.
 - Build/smoke/package: `build-candidate.ps1`, driven by
   `.github/workflows/pg_hashids-candidate.yml` (windows-2022, Chocolatey
-  postgresql18 18.7.1, MSVC). Smoke: `tests/smoke.sql` against a
+  postgresql<major> pinned 15.20.4/16.16.4/17.12.4/18.7.1/19.0.1, MSVC). Smoke: `tests/smoke.sql` against a
   disposable cluster (CREATE EXTENSION, encode/decode vectors).
-- Remaining conditions before any formal inclusion: PG15-17/PG19 frames,
+- Remaining conditions before any formal inclusion:
   catalog/registry integration, signing and publication decisions.
