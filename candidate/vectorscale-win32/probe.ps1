@@ -48,6 +48,18 @@ try {
  Blob $c.manifestPath $c.manifestGitBlob
  Blob $c.licensePath $c.licenseGitBlob
  Blob $c.controlPath $c.controlGitBlob
+ # Windows PG17 pgrx bindgen relopt_kind::Type (i32) differs from bits32 (u32).
+ # Only the six add_*_reloption kinds arguments observed in Run 52311425142 need conversion.
+ $optionsRel='pgvectorscale/src/access_method/options.rs'
+ Blob $optionsRel '9a23c392bb70b177393b80ef559aa3f12a154223'
+ $optionsPath=Join-Path $src $optionsRel
+ $options=[System.IO.File]::ReadAllText($optionsPath)
+ $pattern='(pg_sys::add_(?:string|int|real)_reloption\(\r?\n[ \t]*)RELOPT_KIND_TSV,'
+ if ([regex]::Matches($options,$pattern).Count -ne 6) { throw 'fixed reloption preimage mismatch' }
+ $patchedOptions=[regex]::Replace($options,$pattern,'$1RELOPT_KIND_TSV as pg_sys::bits32,')
+ if ($patchedOptions.Replace('RELOPT_KIND_TSV as pg_sys::bits32,','RELOPT_KIND_TSV,') -cne $options) { throw 'reloption patch inverse mismatch' }
+ [System.IO.File]::WriteAllText($optionsPath,$patchedOptions,[System.Text.UTF8Encoding]::new($false))
+ $r.windowsReloptionPatch=@{sourceBlob='9a23c392bb70b177393b80ef559aa3f12a154223';arguments=6;sha256=(Get-ProbeSha256 $optionsPath);sourceRun=52311425142}
  if ($c.lockMode -eq 'upstream-lock') { Blob 'Cargo.lock' $c.lockGitBlob }
  elseif (Test-Path Cargo.lock) { throw 'unexpected upstream lock' }
  $r.stage='toolchain'
