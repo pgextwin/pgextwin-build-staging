@@ -21,10 +21,15 @@ not a publication, and not an official upstream release.
 
 ## Windows build approach
 
-Upstream source (`pgextwlist.c`, `utils.c`) is compiled unmodified with
-MSVC. The single addition is `compat/unistd.h`, found through an extra
-include directory, supplying `access()`/`F_OK`/`R_OK`/`X_OK`/`S_ISDIR`
-for MSVC, which has no `<unistd.h>`.
+Upstream source (`pgextwlist.c`, `utils.c`) is compiled with MSVC.
+Additions: `compat/unistd.h`, found through an extra include
+directory, supplying `access()`/`F_OK`/`R_OK`/`X_OK`/`S_ISDIR` for
+MSVC, which has no `<unistd.h>`. The only source modification is
+`patches/windows-stat-include.patch`: upstream includes
+`<sys/stat.h>` before `postgres.h`, which redefines `struct stat`
+against PostgreSQL's `port/win32_port.h` under MSVC, so the patch
+removes that include (PostgreSQL's headers provide `stat`) and is
+applied at build time to a copy of the pinned tree.
 
 The candidate ZIP embeds `source/pgextwlist-1.20-source.zip` (complete
 upstream tree at the pinned commit plus the pgextwin additions) and

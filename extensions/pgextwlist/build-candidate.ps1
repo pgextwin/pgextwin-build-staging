@@ -69,17 +69,28 @@ Assert-Pinned $ExpectedCommit $ExpectedTree @{
 $work = Join-Path $env:RUNNER_TEMP 'pgextwlist-candidate-work'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 [void][IO.Directory]::CreateDirectory($work); [void][IO.Directory]::CreateDirectory($DistDir)
+# Windows candidate patch: upstream includes <sys/stat.h> before
+# postgres.h, which redefines struct stat against PostgreSQL's
+# port/win32_port.h under MSVC. Applied to a copy; the pinned
+# upstream checkout stays byte-exact.
+$srcCopy = Join-Path $work 'src'
+[void][IO.Directory]::CreateDirectory($srcCopy)
+Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.git' } |
+    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $srcCopy -Recurse -Force }
+& git -C $srcCopy apply --whitespace=nowarn (Join-Path $PSScriptRoot 'patches\windows-stat-include.patch')
+Assert-LastExit 'git apply windows-stat-include.patch'
+Write-Host 'Windows stat-include patch applied to source copy'
 $exports = @('Pg_magic_func', '_PG_init', '_PG_fini')
 $defPath = Join-Path $work 'pgextwlist.def'
 [IO.File]::WriteAllLines($defPath, [string[]](@('LIBRARY pgextwlist', 'EXPORTS') + @($exports | ForEach-Object { "    $_" })), [Text.Encoding]::ASCII)
 $dll = Join-Path $work 'pgextwlist.dll'
 $compat = Join-Path $PSScriptRoot 'compat'
-$incs = @($compat, (Join-Path $includedirServer 'port\win32_msvc'), (Join-Path $includedirServer 'port\win32'), $includedirServer, $includedir, $UpstreamDir) |
+$incs = @($compat, $srcCopy, (Join-Path $includedirServer 'port\win32_msvc'), (Join-Path $includedirServer 'port\win32'), $includedirServer, $includedir, $UpstreamDir) |
     ForEach-Object { '/I"{0}"' -f $_ }
 $lines = @('cl 2>&1 | findstr /C:"Version"')
 foreach ($src in @('pgextwlist.c', 'utils.c')) {
     $obj = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
-    $lines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f ($incs -join ' '), (Join-Path $UpstreamDir $src), $obj)
+    $lines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f ($incs -join ' '), (Join-Path $srcCopy $src), $obj)
     $lines += 'if errorlevel 1 exit /b %errorlevel%'
 }
 $lines += ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}" "{4}"' -f $dll, $defPath, (Join-Path $work 'pgextwlist.obj'), (Join-Path $work 'utils.obj'), (Join-Path $libdir 'postgres.lib'))
@@ -130,8 +141,11 @@ Upstream tree: $ExpectedTree
 PostgreSQL: $pgVersion (major 18), Windows x64
 License: PostgreSQL Licence (declared in upstream README.md and source
 headers; Copyright Dimitri Fontaine, 2011-2013). See LICENSE.
-Upstream source files are unmodified; the only addition is
-compat/unistd.h, an MSVC shim found via an extra include directory.
+The only source modification is patches/windows-stat-include.patch
+(removing the pre-postgres.h <sys/stat.h> include that redefines
+struct stat under MSVC), applied at build time to a copy and included
+in the embedded source ZIP under pgextwin/patches/. compat/unistd.h
+is an added MSVC shim found via an extra include directory.
 Corresponding source: source/pgextwlist-$Version-source.zip in this ZIP.
 Install: copy lib/plugins/pgextwlist.dll into the PostgreSQL lib/plugins
 directory, set local_preload_libraries (or session_preload_libraries)
@@ -145,6 +159,8 @@ Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.g
 $addDir = Join-Path $srcRoot 'pgextwin'; [void][IO.Directory]::CreateDirectory((Join-Path $addDir 'compat'))
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'compat\unistd.h') -Destination (Join-Path $addDir 'compat') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-candidate.ps1') -Destination $addDir -Force
+[void][IO.Directory]::CreateDirectory((Join-Path $addDir 'patches'))
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\windows-stat-include.patch') -Destination (Join-Path $addDir 'patches') -Force
 [IO.File]::WriteAllText((Join-Path $addDir 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
 $pkgStage = Join-Path $work 'pkg-stage'
 foreach ($d in @('lib\plugins', 'source')) { [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d)) }
@@ -164,7 +180,7 @@ foreach ($required in @('lib/plugins/pgextwlist.dll', 'LICENSE', 'THIRD-PARTY-NO
 }
 $sourceEntries = Get-ZipEntries $sourceZipInPkg
 foreach ($required in @("pgextwlist-$Version/pgextwlist.c", "pgextwlist-$Version/utils.c", "pgextwlist-$Version/README.md",
-                        "pgextwlist-$Version/pgextwin/compat/unistd.h", "pgextwlist-$Version/pgextwin/build-candidate.ps1")) {
+                        "pgextwlist-$Version/pgextwin/compat/unistd.h", "pgextwlist-$Version/pgextwin/build-candidate.ps1", "pgextwlist-$Version/pgextwin/patches/windows-stat-include.patch")) {
     if ($sourceEntries -notcontains $required) { throw "Source ZIP missing entry: $required" }
 }
 $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()

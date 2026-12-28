@@ -1,0 +1,26 @@
+--- a/pgextwlist.c
++++ b/pgextwlist.c
+@@ -10,7 +10,9 @@
+  */
+ 
+ #include <stdio.h>
+-#include <sys/stat.h>
++/* pgextwin Windows candidate: <sys/stat.h> removed; PostgreSQL's
++ * port/win32_port.h provides struct stat/stat() for MSVC and the CRT
++ * header before postgres.h causes a struct stat redefinition. */
+ #include <unistd.h>
+ #include <errno.h>
+ #include "postgres.h"
+--- a/utils.c
++++ b/utils.c
+@@ -18,7 +18,9 @@
+  */
+ 
+ #include <sys/types.h>
+-#include <sys/stat.h>
++/* pgextwin Windows candidate: <sys/stat.h> removed; PostgreSQL's
++ * port/win32_port.h provides struct stat/stat() for MSVC and the CRT
++ * header before postgres.h causes a struct stat redefinition. */
+ #include <unistd.h>
+ #include "postgres.h"
+ 

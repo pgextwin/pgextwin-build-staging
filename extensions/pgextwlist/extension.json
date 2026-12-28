@@ -1,11 +1,12 @@
 {
   "build": {
     "additions": [
-      "compat/unistd.h (extra include directory; MSVC access()/F_OK/R_OK/X_OK/S_ISDIR shim)"
+      "compat/unistd.h (extra include directory; MSVC access()/F_OK/R_OK/X_OK/S_ISDIR shim)",
+      "patches/windows-stat-include.patch (remove pre-postgres.h <sys/stat.h> include; MSVC struct stat redefinition), applied to a copy at build time"
     ],
     "distribution": "preload-plugin-dll",
     "note": "No .control/SQL: pgextwlist is a session/local preload plugin, not a CREATE EXTENSION extension. DLL installs to lib/plugins/.",
-    "upstreamSourceModified": false
+    "upstreamSourceModified": true
   },
   "candidateOnly": true,
   "license": {
