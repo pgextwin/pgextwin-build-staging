@@ -19,12 +19,14 @@ function Apply-ExactProbeCasts([string]$Rel,[string]$ExpectedBlob,[object[]]$Edi
  $before=[IO.File]::ReadAllText($full)
  $after=$before
  foreach ($edit in $Edits) {
-  if ([regex]::Matches($after,[regex]::Escape($edit.before)).Count -ne 1) { throw 'logged source preimage mismatch' }
+  $beforeCount=[regex]::Matches($after,[regex]::Escape($edit.before)).Count
+  if ($beforeCount -ne 1) { throw "logged source preimage mismatch: $Rel (matches=$beforeCount)" }
   $after=$after.Replace($edit.before,$edit.after)
  }
  $inverse=$after
  for ($i=$Edits.Count-1;$i -ge 0;$i--) {
-  if ([regex]::Matches($inverse,[regex]::Escape($Edits[$i].after)).Count -ne 1) { throw 'source edit postimage mismatch' }
+  $postCount=[regex]::Matches($inverse,[regex]::Escape($Edits[$i].after)).Count
+  if ($postCount -ne 1) { throw "source edit postimage mismatch: $Rel (matches=$postCount)" }
   $inverse=$inverse.Replace($Edits[$i].after,$Edits[$i].before)
  }
  if ($inverse -cne $before) { throw 'source edit inverse mismatch' }
@@ -79,6 +81,8 @@ try {
  # Independent PG19 experiment: upstream v0.6.4 advertises through PG18 only.
  # Fixed pgrx 0.19.2 declares pg19. PG19.0 pathnode/PathKey declarations and assigned FDW callback signatures match the relevant PG18 forms; no dependency bump.
  # Extend only exact feature selectors; keep previously measured import enum casts; sort normalizes its small comparison enum to u32 on PG19.
+ # Run 52377508858 failed an exact source preimage check before compilation. Use explicit LF for multi-line edits,
+ # independent of the Windows checkout line endings of this probe script; source blob/inverse checks stay strict.
  $r.windowsTypeCasts=@{sourceRun=52362891302;sourceFiles=@(
  (Apply-ExactProbeCasts 'supabase-wrappers/src/import_foreign_schema.rs' 'a3f7b31a538b11c8d9d12ffe06a6fb39a012596b' @(
   @{before='    FdwImportSchemaAll = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_ALL,';after='    FdwImportSchemaAll = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_ALL as u32,'},
@@ -88,24 +92,16 @@ try {
  )}
  $r.pg19Compatibility=@{upstreamPg19Declared=$false;experimental=$true;sourceFiles=@(
  (Apply-ExactProbeCasts 'wrappers/Cargo.toml' '1416362ae7142ca22b4de586c96d2552f88c0e44' @(
-  @{before='pg18 = ["pgrx/pg18", "pgrx-tests/pg18", "supabase-wrappers/pg18"]';after='pg18 = ["pgrx/pg18", "pgrx-tests/pg18", "supabase-wrappers/pg18"]
-pg19 = ["pgrx/pg19", "pgrx-tests/pg19", "supabase-wrappers/pg19"]'}
+  @{before='pg18 = ["pgrx/pg18", "pgrx-tests/pg18", "supabase-wrappers/pg18"]';after=('pg18 = ["pgrx/pg18", "pgrx-tests/pg18", "supabase-wrappers/pg18"]' + [char]10 + 'pg19 = ["pgrx/pg19", "pgrx-tests/pg19", "supabase-wrappers/pg19"]')}
  ))
  (Apply-ExactProbeCasts 'supabase-wrappers/Cargo.toml' 'f12b11966a2561725b0f125aa964a0261199b310' @(
-  @{before='pg18 = ["pgrx/pg18"]';after='pg18 = ["pgrx/pg18"]
-pg19 = ["pgrx/pg19"]'}
+  @{before='pg18 = ["pgrx/pg18"]';after=('pg18 = ["pgrx/pg18"]' + [char]10 + 'pg19 = ["pgrx/pg19"]')}
  ))
  (Apply-ExactProbeCasts 'supabase-wrappers/src/interface.rs' '13f8ab05684972521199e26cda4624eeba47d296' @(
-  @{before='                feature = "pg18"
-';after='                feature = "pg18",
-                feature = "pg19"
-'}
+  @{before=('                feature = "pg18"' + [char]10 + '');after=('                feature = "pg18",' + [char]10 + '                feature = "pg19"' + [char]10 + '')}
  ))
  (Apply-ExactProbeCasts 'supabase-wrappers/src/lib.rs' '0fc483d58d7756ac2ec7cf2037062a6c088b5e7a' @(
-  @{before='    feature = "pg18"
-';after='    feature = "pg18",
-    feature = "pg19"
-'}
+  @{before=('    feature = "pg18"' + [char]10 + '');after=('    feature = "pg18",' + [char]10 + '    feature = "pg19"' + [char]10 + '')}
  ))
  (Apply-ExactProbeCasts 'supabase-wrappers/src/scan.rs' '2aacb2457d6759a680f3a7498e2baee645385195' @(
   @{before='#[cfg(feature = "pg18")]';after='#[cfg(any(feature = "pg18", feature = "pg19"))]'},
