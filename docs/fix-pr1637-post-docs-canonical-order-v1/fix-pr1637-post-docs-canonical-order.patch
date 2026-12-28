@@ -1,0 +1,38 @@
+--- a/docs/not-included-29-live-display-owner-approval-pack-v1/NOT-INCLUDED-29-LIVE-DISPLAY-OWNER-APPROVAL-ONEPAGER.md
++++ b/docs/not-included-29-live-display-owner-approval-pack-v1/NOT-INCLUDED-29-LIVE-DISPLAY-OWNER-APPROVAL-ONEPAGER.md
+@@ -17,7 +17,7 @@
+ | 項目 | 内容 | 出所・注意 |
+ |---|---|---|
+ | 21件直接適用パッチ | `catalog-live-not-included.patch`（全21件の `id`・`displayName`・`officialUrl`・`officialLabel`・`reason`・`lastReviewedOn: 2026-12-21`） | 準備済み（PR `#1625` `e1be9660`） |
+-| **切替順序制約（`sslutils`）** | 現行本番 `pgextwin/catalog:index.json` に `sslutils` が残存しているため、**Phase B の `index.json` 切替（`sslutils` 除外）と同時適用**が必須 | 他20件は現行 `index.json` と重複 `0` 件 |
++| **切替順序制約（`sslutils`・正本順）** | 現行本番 `pgextwin/catalog:index.json` に `sslutils` が残存しているため、Phase B（`#1574`/`#1639`）で `index.json` から `sslutils` 除外済みであること、かつ **2026-12-28 10:14 JST 正本順（`#1632`→`#1633`→`#1634`→`#1636`/`#1641` clean本適用 Wave A 完了後・`#1629`/`#1642` 外部検証前）** で適用することが必須 | 他20件は現行 `index.json` と重複 `0` 件 |
+ | 候補側 EN↔JA リンク修正 | `site/{en,ja}/index.html` の相互 `<nav>` リンク修正2件 | 準備済み（PR `#1621` `ee8d9a3a`） |
+ 
+ ---
+@@ -26,7 +26,7 @@
+ 
+ | 順 | ステップ | 所要目安 | 実施内容 | 合格条件 |
+ |---:|---|---:|---|---|
+-| **1** | **正本 JSON パッチ適用** | 約2分 | Phase B `index.json` 切替と同時に `site/data/not-included.json` へ `#1625` パッチを適用 | `git apply` 成功・`cli-unsupported` が `8 → 29` 件・`sslutils` 重複 `0` |
++| **1** | **正本 JSON パッチ適用** | 約2分 | 公開ドキュメント clean本適用 Wave A（`#1636`/`#1641`）完了後（Phase B で `index.json` から `sslutils` 除外済みの状態）に `site/data/not-included.json` へ `#1625` パッチを適用 | `git apply` 成功・`cli-unsupported` が `8 → 29` 件・`sslutils` 重複 `0` |
+ | **2** | **4面自動生成・同期** | 約3分 | `scripts/build_pages.py` および `scripts/sync_not_included_readme.py --write` を実行 | `site/{en,ja}/index.html`・`README.md`・`README_ja.md` の4面同期完了 |
+ | **3** | **契約・回帰テスト** | 約3〜5分 | `tests/test_not_included.py`（`notIncludedCliUnsupported` 期待値 `8 → 29` 更新）を実行 | `validate_not_included_config`・README同期検証・全テスト PASS |
+ | **4** | **公開後4面照合** | 約2〜5分 | 未ログイン状態で EN/JA 29/29件表示・公式HTTPSリンク・非露出項目を確認（`#1629` `S1-3` 連動） | EN/JA とも `29/29` 件表示・重複 `0`・私的メモ/`pg_stat_kcache` 露出 `0` |
+@@ -45,14 +45,14 @@
+ 
+ ## 5. オーナー承認チェック（2点）
+ 
+-- [ ] **非収録21件の本番切替承認**: Phase B `index.json` 切替と同時に `#1625` パッチを適用し、4面を `8/29 → 29/29件` へ切り替えてよい。
++- [ ] **非収録21件の本番切替承認**: 2026-12-28 10:14 JST 正本順に従い、Phase B（`sslutils` 除外）→ `registry`（`#1632`）→ 署名feed（`#1633`）→ CLI本番6件（`#1634`）→ 公開ドキュメント clean本適用 Wave A（`#1636`/`#1641`）完了後に `#1625` パッチを適用し、4面を `8/29 → 29/29件` へ切り替えてよい。
+ - [ ] **フェイルクローズ承認**: テスト失敗・`sslutils` 順序不整合・件数欠落・非公開情報の露出が出た場合は即停止し、是正まで公開告知・SEOへ進まない。
+ 
+ ---
+ 
+ ## 6. 参照する既存PR（重複なし）
+ 
+-- **(1) 公開ドキュメント68文書 承認提示（重複回避）**: PR `#1636`（`8d9b368927c479d72f4246d2f115961ea8fdc401`）
++- **(1) 公開ドキュメント68文書 承認提示（重複回避・直前前提）**: PR `#1636`（`8d9b368927c479d72f4246d2f115961ea8fdc401`、順序整合パッチ `#1641` / `df9debce8682303cd56bed9c3408785649ff096f`）
+ - **非収録21件 直接適用入力＆本番パッチ**: PR `#1625`（`e1be9660124bf17e35986b1a54a162ac35dd2d8c`）
+ - **非収録21件 候補EN/JA確認＆リンク修正**: PR `#1621`（`ee8d9a3af00ba1ef30e28575ea68e86b551d1f5d`）
+-- **連動承認提示パック**: `#1629`（外部検証 `S1-3`）、`#1630`（G1最終統合）
++- **連動承認提示パック（2026-12-28 10:14 JST 正本順）**: `#1630`/`#1647`（G1最終統合）、`#1574`/`#1639`（Phase B）、`#1632`（registry）、`#1633`（署名feed）、`#1634`（CLI本番6件）、`#1636`/`#1641`（公開ドキュメント68文書）、`#1629`/`#1642`（外部検証 `S1-3`・直後工程）
