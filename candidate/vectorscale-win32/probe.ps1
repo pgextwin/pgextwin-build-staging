@@ -110,12 +110,30 @@ try {
   if ((Get-ProbeSha256 $targetLicense) -cne $rootLicenseSha) { throw 'crate license byte mismatch' }
  }
  $r.localCrateLicenseBinding=@{sourceGitBlob='96649f79774026ea468940e6957955db7ab97c82';sha256=$rootLicenseSha;copies=2;sourceRun=52317457628}
+ # The fixed root terms and #1763 classify these two local crates as PostgreSQL.
+ # cargo-about's text-only matcher incorrectly returned Cornell-Lossless-JPEG (Run 52320315867).
+ # Connect authoritative SPDX metadata without changing dependency sections or the frozen lock.
+ foreach ($manifestRel in @('pgvectorscale/Cargo.toml','pgvectorscale/pgvectorscale_derive/Cargo.toml')) {
+  $manifestPath=Join-Path $src $manifestRel
+  $manifestText=[System.IO.File]::ReadAllText($manifestPath)
+  $manifestPattern='(?m)^\[package\](\r?\n)'
+  if ([regex]::Matches($manifestText,$manifestPattern).Count -ne 1 -or $manifestText -match '(?m)^license\s*=') { throw 'local manifest metadata preimage mismatch' }
+  $metaPatched=[regex]::Replace($manifestText,$manifestPattern,'[package]$1license = "PostgreSQL"$1')
+  if ([regex]::Replace($metaPatched,'(?m)^license = "PostgreSQL"\r?\n','') -cne $manifestText) { throw 'manifest metadata inverse mismatch' }
+  [System.IO.File]::WriteAllText($manifestPath,$metaPatched,[System.Text.UTF8Encoding]::new($false))
+ }
+ if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'local license metadata changed the lock' }
+ $r.localCrateLicenseBinding.clarificationSourceRun=52320315867
  Copy-Item -LiteralPath $c.licensePath -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
  foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
  $accept=@('MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','Unicode-3.0','Unicode-DFS-2016','BSL-1.0','CC0-1.0','Unlicense','0BSD','MPL-2.0','PostgreSQL','OpenSSL','NCSA')
  $quoted=($accept | ForEach-Object { '"'+$_+'"' }) -join ', '
  $aboutCfg=Join-Path $root 'about.toml'
  ('accepted = ['+$quoted+"]") | Set-Content -LiteralPath $aboutCfg -Encoding utf8
+ # cargo-about clarification is limited to exact copied license bytes and the two pinned local crates.
+ foreach ($crate in @('vectorscale','pgvectorscale_derive')) {
+  @("[$crate.clarify]",'license = "PostgreSQL"',"[[crate.clarify.files]]",'path = "LICENSE"',('checksum = "'+$rootLicenseSha+'"')) | Add-Content -LiteralPath $aboutCfg -Encoding utf8
+ }
  $denyCfg=Join-Path $root 'deny.toml'
  ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
  $aboutJson=Join-Path $root 'about.json'
