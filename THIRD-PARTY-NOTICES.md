@@ -29,6 +29,7 @@ The files below carry the applicable texts, copyright holders and disclaimers. F
 | pg_repack | [COPYRIGHT](extensions/pg_repack/licenses/COPYRIGHT) |
 | pg_show_plans | [LICENSE](extensions/pg_show_plans/licenses/LICENSE) |
 | pg_squeeze | [LICENSE](extensions/pg_squeeze/licenses/LICENSE) |
+| pg_stat_kcache | [LICENSE](extensions/pg_stat_kcache/licenses/LICENSE), [NOTICE](extensions/pg_stat_kcache/NOTICE) |
 | pg_stat_monitor | [LICENSE](extensions/pg_stat_monitor/licenses/LICENSE) |
 | pg_statviz | [LICENSE](extensions/pg_statviz/licenses/LICENSE) |
 | pg_store_plans | [LICENSE](extensions/pg_store_plans/licenses/LICENSE) |

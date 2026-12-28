@@ -1,4 +1,4 @@
-name: pg_stat_kcache Windows I/O counters candidate (PG18)
+name: pg_stat_kcache Windows I/O counters candidate (PG15-19)
 on:
   workflow_dispatch:
   push:
@@ -6,128 +6,187 @@ on:
     paths:
       - '.github/workflows/kcache-win32-io-candidate.yml'
       - 'candidate/pg_stat_kcache-win32-io/**'
+      - 'extensions/pg_stat_kcache/**'
+      - 'THIRD-PARTY-NOTICES.md'
 permissions:
   contents: read
 jobs:
   candidate:
+    name: pg_stat_kcache 2.3.2 / PostgreSQL ${{ matrix.major }} / Windows x64
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - major: 15
+            minor: '15.20'
+            chocolateyPackage: postgresql15
+            chocolateyVersion: '15.20.1'
+          - major: 16
+            minor: '16.16'
+            chocolateyPackage: postgresql16
+            chocolateyVersion: '16.16.1'
+          - major: 17
+            minor: '17.12'
+            chocolateyPackage: postgresql17
+            chocolateyVersion: '17.12.1'
+          - major: 18
+            minor: '18.7'
+            chocolateyPackage: postgresql18
+            chocolateyVersion: '18.7.1'
+          - major: 19
+            minor: '19.0'
+            chocolateyPackage: postgresql19
+            chocolateyVersion: '19.0.1'
     steps:
+      - name: Preserve exact source bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.symlinks false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Download pinned EDB PostgreSQL 18.7 Windows binaries
+        with:
+          persist-credentials: false
+      - name: Validate extension.json / test-contract / NOTICE inputs
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $file = 'postgresql-18.7-4-windows-x64-binaries.zip'
-          $sha  = 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'
-          Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 300
-          $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($got -cne $sha) { throw "EDB ZIP SHA-256 mismatch: $got" }
-          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\$file" -DestinationPath "$env:RUNNER_TEMP\edb"
-          & "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version
-      - name: Clone pinned upstream pg_stat_kcache 2.3.2
+          $cfg = Get-Content extensions/pg_stat_kcache/extension.json -Raw | ConvertFrom-Json
+          if ($cfg.name -cne 'pg_stat_kcache' -or $cfg.upstream.version -cne '2.3.2' -or
+              $cfg.upstream.ref -cne 'REL2_3_2' -or
+              $cfg.upstream.commit -cne '1e39814453ab747a3817cfdf4f6f6bd5c0fb9507') { throw 'extension.json pin mismatch' }
+          if (@($cfg.postgresql.majors) -join ',' -cne '15,16,17,18,19') { throw 'majors mismatch' }
+          $contract = Get-Content extensions/pg_stat_kcache/tests/test-contract.json -Raw | ConvertFrom-Json
+          if ($contract.extension -cne 'pg_stat_kcache') { throw 'contract mismatch' }
+          foreach ($f in @('extensions/pg_stat_kcache/adapter.ps1',
+                           'extensions/pg_stat_kcache/licenses/LICENSE',
+                           'extensions/pg_stat_kcache/NOTICE',
+                           'extensions/pg_stat_kcache/README.md',
+                           'extensions/pg_stat_kcache/patches/pg_stat_kcache-win32-io.patch',
+                           'extensions/pg_stat_kcache/tests/smoke-test.ps1')) {
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "missing $f" }
+          }
+          $notice = Get-Content extensions/pg_stat_kcache/NOTICE -Raw
+          foreach ($needle in @('GetProcessIoCounters','OS cache','io_method=worker','minflts','nivcsws','REL2_3_2')) {
+            if (-not $notice.Contains($needle)) { throw "NOTICE missing: $needle" }
+          }
+          $patchA = (Get-FileHash extensions/pg_stat_kcache/patches/pg_stat_kcache-win32-io.patch -Algorithm SHA256).Hash
+          $patchB = (Get-FileHash candidate/pg_stat_kcache-win32-io/pg_stat_kcache-win32-io.patch -Algorithm SHA256).Hash
+          if ($patchA -cne $patchB) { throw 'candidate patch and extension patch differ' }
+          Write-Host "INPUTS_OK patch_sha256=$($patchA.ToLowerInvariant())"
+      - name: Install PostgreSQL ${{ matrix.major }}
+        shell: pwsh
+        run: |
+          & "./scripts/install-postgresql.ps1" `
+            -Major ([int]"${{ matrix.major }}") `
+            -ChocolateyPackage "${{ matrix.chocolateyPackage }}" `
+            -ChocolateyVersion "${{ matrix.chocolateyVersion }}" `
+            -TestPort 55432
+      - name: Clone pinned upstream pg_stat_kcache 2.3.2 and verify LICENSE bytes
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           git clone --quiet https://github.com/powa-team/pg_stat_kcache.git "$env:RUNNER_TEMP\upstream"
           git -C "$env:RUNNER_TEMP\upstream" checkout --quiet 1e39814453ab747a3817cfdf4f6f6bd5c0fb9507
-          git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
-      - name: Build unpatched (capture C4273), then patched DLL with MSVC
+          $head = (git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD).Trim()
+          if ($head -cne '1e39814453ab747a3817cfdf4f6f6bd5c0fb9507') { throw "upstream HEAD $head" }
+          $licUp = (Get-FileHash "$env:RUNNER_TEMP\upstream\LICENSE" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $licRepo = (Get-FileHash extensions/pg_stat_kcache/licenses/LICENSE -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "LICENSE upstream_sha256=$licUp repo_sha256=$licRepo"
+          if ($licUp -cne $licRepo) { throw 'LICENSE bytes differ from upstream' }
+          $sql = @(Get-ChildItem "$env:RUNNER_TEMP\upstream\pg_stat_kcache--*.sql")
+          Write-Host "SQL_FILES count=$($sql.Count) names=$($sql.Name -join ',')"
+          if ($sql.Count -ne 21) { throw "expected 21 SQL files, got $($sql.Count)" }
+      - name: Build DLL via extensions/pg_stat_kcache/adapter.ps1
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw 'MSVC toolchain not found' }
-          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
-          foreach ($line in $envDump) {
-            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
+          & "./extensions/pg_stat_kcache/adapter.ps1" `
+            -PgRoot $env:PGROOT `
+            -UpstreamDir "$env:RUNNER_TEMP\upstream" `
+            -BuildOutputDir "$env:RUNNER_TEMP\build" `
+            -PostgreSqlMajor ([int]"${{ matrix.major }}")
+      - name: Package candidate ZIP and install into PostgreSQL tree
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $major = "${{ matrix.major }}"
+          $up = "$env:RUNNER_TEMP\upstream"
+          $stage = "$env:RUNNER_TEMP\package"
+          foreach ($d in @("$stage\lib", "$stage\share\extension")) {
+            New-Item -ItemType Directory -Path $d -Force | Out-Null
           }
-          $pg  = "$env:RUNNER_TEMP\edb\pgsql"
-          $up  = "$env:RUNNER_TEMP\upstream"
-          $out = "$env:RUNNER_TEMP\build"
-          New-Item -ItemType Directory -Path $out -Force | Out-Null
-          $incs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
-                  ForEach-Object { '/I' + (Join-Path $pg $_) }
-          function Invoke-Compile([string]$obj, [string]$log) {
-            $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W3 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS @incs /c "$up\pg_stat_kcache.c" "/Fo$obj" 2>&1 | Out-String
-            Write-Host $text
-            [IO.File]::WriteAllText($log, $text)
-            if ($LASTEXITCODE -ne 0) { throw "cl.exe failed ($LASTEXITCODE)" }
-            return $text
-          }
-          Write-Host '=== unpatched compile (expect C4273) ==='
-          $before = Invoke-Compile "$out\before.obj" "$out\before.log"
-          if ($before -match 'C4273') { Write-Host 'C4273_REPRODUCED unpatched=true' }
-          else { Write-Host 'C4273_NOT_SEEN unpatched=true' }
-          $exportsBase = @('Pg_magic_func','_PG_init','pg_stat_kcache_reset','pg_stat_kcache',
-                       'pg_stat_kcache_2_1','pg_stat_kcache_2_2','pg_stat_kcache_2_3',
-                       'pg_finfo_pg_stat_kcache_reset','pg_finfo_pg_stat_kcache',
-                       'pg_finfo_pg_stat_kcache_2_1','pg_finfo_pg_stat_kcache_2_2',
-                       'pg_finfo_pg_stat_kcache_2_3')
-          @('LIBRARY pg_stat_kcache','EXPORTS') + @($exportsBase | ForEach-Object { "  $_" }) |
-            Set-Content -LiteralPath "$out\unpatched.def" -Encoding ascii
-          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\unpatched.def" `
-              "/OUT:$out\pg_stat_kcache-unpatched.dll" "$out\before.obj" "$pg\lib\postgres.lib"
-          if ($LASTEXITCODE -ne 0) { throw "unpatched link failed ($LASTEXITCODE)" }
-          Copy-Item "$out\pg_stat_kcache-unpatched.dll" "$pg\lib\pg_stat_kcache-unpatched.dll"
-          git -C $up apply --check "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\pg_stat_kcache-win32-io.patch"
-          if ($LASTEXITCODE -ne 0) { throw 'patch does not apply cleanly' }
-          git -C $up apply "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\pg_stat_kcache-win32-io.patch"
-          if ($LASTEXITCODE -ne 0) { throw 'patch apply failed' }
-          Write-Host '=== patched compile (expect no C4273) ==='
-          $after = Invoke-Compile "$out\pg_stat_kcache.obj" "$out\after.log"
-          if ($after -match 'C4273') { throw 'C4273 still present after patch' }
-          Write-Host 'C4273_FIXED patched=true'
-          $exports = @('Pg_magic_func','_PG_init','pg_stat_kcache_reset','pg_stat_kcache',
-                       'pg_stat_kcache_2_1','pg_stat_kcache_2_2','pg_stat_kcache_2_3',
-                       'pg_finfo_pg_stat_kcache_reset','pg_finfo_pg_stat_kcache',
-                       'pg_finfo_pg_stat_kcache_2_1','pg_finfo_pg_stat_kcache_2_2',
-                       'pg_finfo_pg_stat_kcache_2_3','pgsk_counters_hook')
-          @('LIBRARY pg_stat_kcache','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
-            Set-Content -LiteralPath "$out\pg_stat_kcache.def" -Encoding ascii
-          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\pg_stat_kcache.def" `
-              "/OUT:$out\pg_stat_kcache.dll" "$out\pg_stat_kcache.obj" "$pg\lib\postgres.lib"
-          if ($LASTEXITCODE -ne 0) { throw "link.exe failed ($LASTEXITCODE)" }
-          $dump = & dumpbin.exe /nologo /exports "$out\pg_stat_kcache.dll" | Out-String
-          Write-Host $dump
-          foreach ($n in $exports) {
-            if ($dump -notmatch "(?m)\s$([regex]::Escape($n))\s*$") { throw "missing export: $n" }
-          }
-          $imports = & dumpbin.exe /nologo /imports "$out\pg_stat_kcache.dll" | Out-String
-          if ($imports -match 'GetProcessIoCounters') { Write-Host 'IMPORT_OK GetProcessIoCounters' }
-          else { Write-Host $imports; throw 'GetProcessIoCounters not imported' }
-          Copy-Item "$out\pg_stat_kcache.dll" "$pg\lib\pg_stat_kcache.dll"
-          Copy-Item "$up\pg_stat_kcache.control" "$pg\share\extension\"
-          Copy-Item "$up\pg_stat_kcache--2.3.2.sql" "$pg\share\extension\"
+          Copy-Item "$env:RUNNER_TEMP\build\pg_stat_kcache.dll" "$stage\lib\"
+          Copy-Item "$up\pg_stat_kcache.control" "$stage\share\extension\"
+          Copy-Item "$up\pg_stat_kcache--*.sql" "$stage\share\extension\"
+          Copy-Item extensions/pg_stat_kcache/licenses/LICENSE "$stage\LICENSE"
+          Copy-Item extensions/pg_stat_kcache/NOTICE "$stage\NOTICE"
+          Copy-Item extensions/pg_stat_kcache/README.md "$stage\PGEXTWIN-README.md"
+          Copy-Item "$up\README.rst" "$stage\UPSTREAM-README.rst"
+          $info = @(
+            'pg_stat_kcache Windows binary package',
+            '=====================================',
+            '',
+            'Upstream repository: powa-team/pg_stat_kcache',
+            'Upstream ref:        REL2_3_2',
+            'Upstream commit:     1e39814453ab747a3817cfdf4f6f6bd5c0fb9507',
+            'pg_stat_kcache version:2.3.2',
+            "PostgreSQL major:    $major",
+            "PostgreSQL tested:   ${{ matrix.minor }}",
+            'Architecture:        x64',
+            'Compiler:            MSVC',
+            'License:             PostgreSQL-style; see LICENSE and NOTICE',
+            '',
+            'Candidate package only: not a formal pgextwin release.',
+            'Windows limitation: plan/exec reads/writes are process I/O transfer bytes including OS-cache reads, not Linux physical block I/O; minflts/majflts/nswaps/msgsnds/msgrcvs/nsignals/nvcsws/nivcsws are NULL on Windows. See NOTICE.'
+          )
+          [IO.File]::WriteAllLines("$stage\PACKAGE-INFO.txt", [string[]]$info, [Text.UTF8Encoding]::new($false))
+          $files = @(Get-ChildItem $stage -Recurse -File | ForEach-Object {
+            $_.FullName.Substring($stage.Length + 1).Replace('\','/')
+          } | Sort-Object)
+          Write-Host "ZIP_FILES count=$($files.Count)"
+          $files | ForEach-Object { Write-Host "  $_" }
+          # lib dll + control + 21 sql + LICENSE + NOTICE + 2 readme + PACKAGE-INFO
+          if ($files.Count -ne 28) { throw "expected 28 package files, got $($files.Count)" }
+          $zipName = "pg_stat_kcache-2.3.2-pg$major-windows-x64.zip"
+          $outDir = "$env:RUNNER_TEMP\out"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          Compress-Archive -Path "$stage\*" -DestinationPath "$outDir\$zipName" -CompressionLevel Optimal
+          $zip = Get-Item "$outDir\$zipName"
+          $sha = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sha  $zipName" | Set-Content "$outDir\SHA256SUMS.txt" -Encoding ascii
+          Write-Host "CANDIDATE_ZIP name=$zipName bytes=$($zip.Length) sha256=$sha"
+          # Install the same bytes into the PostgreSQL tree for the probe.
+          Copy-Item "$stage\lib\pg_stat_kcache.dll" "$env:PGROOT\lib\" -Force
+          Copy-Item "$stage\share\extension\*" "$env:PGROOT\share\extension\" -Force
       - name: Run PostgreSQL and I/O probe SQL as LocalService
-        timeout-minutes: 10
+        timeout-minutes: 12
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $pg = "$env:RUNNER_TEMP\edb\pgsql"
-          $stage = Join-Path $env:ProgramData "kcache-io-$env:GITHUB_RUN_ID"
+          $stage = Join-Path $env:ProgramData "kcache-io-$env:GITHUB_RUN_ID-pg${{ matrix.major }}"
           if (Test-Path -LiteralPath $stage) { throw 'stage already exists' }
           New-Item -ItemType Directory -Path $stage | Out-Null
-          Copy-Item -LiteralPath $pg -Destination "$stage\pgsql" -Recurse
-          Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql" "$stage\test.sql"
-          Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\phase1.sql" "$stage\phase1.sql"
-          Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\child.ps1" "$stage\child.ps1"
+          Copy-Item -LiteralPath $env:PGROOT -Destination "$stage\pgsql" -Recurse
+          Copy-Item candidate/pg_stat_kcache-win32-io/test.sql "$stage\test.sql"
+          Copy-Item candidate/pg_stat_kcache-win32-io/phase1.sql "$stage\phase1.sql"
+          Copy-Item candidate/pg_stat_kcache-win32-io/child.ps1 "$stage\child.ps1"
           & icacls.exe $stage /grant:r '*S-1-5-19:(OI)(CI)M' | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'icacls failed' }
-          $taskName = "kcache-io-$env:GITHUB_RUN_ID"
+          $taskName = "kcache-io-$env:GITHUB_RUN_ID-pg${{ matrix.major }}"
           $action = New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source `
-            -Argument ('-NoProfile -NonInteractive -File "' + "$stage\child.ps1" + '" "' + $stage + '"') `
+            -Argument ('-NoProfile -NonInteractive -File "' + "$stage\child.ps1" + '" "' + $stage + '" ${{ matrix.major }}') `
             -WorkingDirectory $stage
           $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' `
             -LogonType ServiceAccount -RunLevel Limited
-          $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 6) `
+          $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 8) `
             -MultipleInstances IgnoreNew
           Register-ScheduledTask -Action $action -Principal $principal -Settings $settings `
             -TaskName $taskName | Out-Null
           try {
             Start-ScheduledTask -TaskName $taskName
-            $deadline = [DateTime]::UtcNow.AddMinutes(6)
+            $deadline = [DateTime]::UtcNow.AddMinutes(8)
             do {
               Start-Sleep -Seconds 5
               $state = (Get-ScheduledTask -TaskName $taskName).State
@@ -147,3 +206,11 @@ jobs:
           $result = Get-Content "$stage\result.txt" -ErrorAction SilentlyContinue
           Write-Host "child result: $result"
           if ($result -cne 'PASS') { throw "child probe did not pass: $result" }
+          Copy-Item "$stage\child.log" "$env:RUNNER_TEMP\out\child-pg${{ matrix.major }}.log" -ErrorAction SilentlyContinue
+      - name: Upload candidate ZIP artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pg_stat_kcache-2.3.2-pg${{ matrix.major }}-windows-x64-candidate
+          path: ${{ runner.temp }}/out/*
+          if-no-files-found: error
+          retention-days: 30
