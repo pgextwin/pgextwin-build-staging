@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "pg-statsinfo-release-copy-direct-input-v1",
+  "draftOnly": true,
+  "formallyIncluded": false,
+  "published": false,
+  "sendUpstream": false,
+  "extension": {
+    "id": "pg_statsinfo",
+    "displayName": {
+      "en": "pg_statsinfo",
+      "ja": "pg_statsinfo（NTT）"
+    },
+    "candidateStatus": "candidate_only_not_formally_included",
+    "category": "monitoring",
+    "officialUrl": "https://github.com/ossc-db/pg_statsinfo",
+    "packageScope": "monitoring_set_agent_daemon_reporter",
+    "requiresSharedPreloadLibraries": true,
+    "summary_en": "A PostgreSQL monitoring extension that periodically collects and stores database statistics and server activity.",
+    "summary_ja": "PostgreSQL の統計情報やサーバーの稼働状況を定期的に収集・記録するための監視拡張機能です。",
+    "extendedSummaryDraft": {
+      "en": "A PostgreSQL monitoring extension that periodically collects and stores database statistics and server activity. Requires `shared_preload_libraries = 'pg_statsinfo'` and bundles the server agent (`pg_statsinfo.dll`), daemon (`pg_statsinfod.exe`), and reporter CLI (`pg_statsinfo.exe`) (`[要確認・真正値へ差し替え: confirmed PG major versions, exact versions, and finalized Windows OS-metric limitations]`).",
+      "ja": "PostgreSQL の統計情報やサーバーの稼働状況を定期的に収集・記録するための監視拡張機能です。`shared_preload_libraries = 'pg_statsinfo'` の設定が必要で、サーバーエージェント（`pg_statsinfo.dll`）、デーモン（`pg_statsinfod.exe`）、レポーター CLI（`pg_statsinfo.exe`）を同梱します（`[要確認・真正値へ差し替え: 確定対応 PG メジャー範囲・正式バージョン・Windows 固有 OS 統計制限の最終表記]`）。"
+    },
+    "verifiedSourcePrs": [
+      "staging PR #1748",
+      "staging PR #1790",
+      "catalog PR #32",
+      "catalog PR #33"
+    ],
+    "candidateTrialStatusByPgMajor": {
+      "15": "candidate_trial_pass_REL15_3-2",
+      "16": "candidate_trial_pass_REL16_1",
+      "17": "candidate_trial_pass_REL17_0-2",
+      "18": "candidate_trial_pass_18.0",
+      "19": "experimental_forward_port_unconfirmed_upstream_undeclared"
+    },
+    "observedWindowsLimitationsCandidateStage": [
+      "loadavg returns NULL (no native Windows equivalent)",
+      "diskstats / device I/O sampling unavailable (parse_diskstats no-op)",
+      "memory buffers/cached/dirty reported as 0 (swap from pagefile)",
+      "cpuinfo partial (threads/cores = 0, sockets = 1, vendor empty)",
+      "lock/PID file placed in PostgreSQL data directory; maintenance command runs via cmd.exe"
+    ],
+    "needsConfirmation": [
+      "正式収録版バージョン・各 PG メジャー別の上流タグ／コミット・packagingRevision（要確認・真正値へ差し替え）",
+      "確定対応 PostgreSQL メジャーバージョン範囲（PG15–18 候補試行 PASS、PG19 は上流非宣言の実験ポートで未確定。要確認・真正値へ差し替え）",
+      "Windows 固有の機能制限の最終確定および site/data/package-limitations.json 反映文言（要確認）",
+      "ライセンス通知・NOTICE／THIRD-PARTY-NOTICES.md の最終同梱構成（NTT BSD-style および PostgreSQL common/port サブセットの PostgreSQL License、要確認）",
+      "正式パッケージの ZIP 配置構成・同梱ファイル一覧（DLL・daemon・reporter・各種 SQL、要確認）",
+      "正式パッケージ公開日・ダウンロード URL・アセット名・SHA-256・署名付き install grant（要確認・真正値へ差し替え）",
+      "site/data/not-included.json からの除外および非収録 4 分類件数の更新整合（要確認）"
+    ]
+  },
+  "discussionAnnouncement": {
+    "target": "GitHub Discussions (pgextwin/catalog)",
+    "status": "template_for_post_formal_release_only",
+    "enSentences": [
+      "We have added a native Windows x64 port of `pg_statsinfo` to the pgextwin catalog (`[要確認・真正値へ差し替え: release date]`).",
+      "The package includes the monitoring set (`pg_statsinfo.dll`, `pg_statsinfod.exe`, `pg_statsinfo.exe`, and repository SQL scripts) for `[要確認・真正値へ差し替え: confirmed PG major versions and exact upstream versions per PG major]`, and requires `shared_preload_libraries = 'pg_statsinfo'`.",
+      "Because this is a Windows port, some Linux-specific OS metrics differ or are unavailable (`[要確認・真正値へ差し替え: finalized Windows limitation notes, e.g., loadavg / diskstats / partial cpuinfo]`), so please review the limitation notes before deployment.",
+      "Signed packages, SHA-256 checksums, license notices, and installation instructions (`pgextwin install` runs in dry-run mode by default; add `--apply` to write) are published on the catalog page (`https://pgextwin.github.io/catalog/en/`)."
+    ],
+    "jaSentences": [
+      "Windows x64 向けに移植した `pg_statsinfo` を pgextwin カタログへ新たに収録しました（`[要確認・真正値へ差し替え: 公開日]`）。",
+      "本パッケージは監視セット（`pg_statsinfo.dll`・`pg_statsinfod.exe`・`pg_statsinfo.exe`・リポジトリ用 SQL スクリプト群）を同梱し、`[要確認・真正値へ差し替え: 確定対応 PG メジャー範囲および各 PG メジャーの正式採用バージョン]` に対応します（`shared_preload_libraries = 'pg_statsinfo'` の設定が必要です）。",
+      "Windows 移植版のため、一部 Linux 固有の OS 統計項目は取得不可または挙動が異なります（`[要確認・真正値へ差し替え: loadavg・diskstats・cpuinfo 一部項目などの最終制限表記]`）。導入前にカタログ上の注意点をご確認ください。",
+      "署名付きパッケージ、SHA-256 チェックサム、ライセンス表記および導入手順（`pgextwin install` は既定ドライラン、`--apply` 指定時に配置）はカタログページ（`https://pgextwin.github.io/catalog/ja/`）に掲載しています。"
+    ]
+  },
+  "prePublishValueSwapChecklist": [
+    "各対応 PG メジャーの正式採用バージョン・上流タグ／コミット SHA・packagingRevision を確定し、真正値へ差し替える",
+    "確定対応 PostgreSQL メジャーバージョン範囲（PG15–18 確定／PG19 の扱い）を確定し、紹介文・告知文へ反映する",
+    "Windows 固有の機能制限（loadavg・diskstats・cpuinfo・メモリ項目・PGDATA ロック配置等）を最終確認し、site/data/package-limitations.json と告知文の表記を一致させる",
+    "pg_statsinfo 本体（BSD-style）および組み込み PostgreSQL common/port サブセット（PostgreSQL License）のライセンス表記・NOTICE／THIRD-PARTY-NOTICES.md 同梱を確認する",
+    "各スロットのダウンロード URL・アセット名・SHA-256 ハッシュおよび署名付き install grant の一致を確認する",
+    "site/data/package-meta.json（hasPatches: true・officialUrl・upstreamUpdatedOn・packagePublishedOn 等）および site/data/not-included.json（pg_statsinfo 除外・件数更新）を更新し、tools/site/build_site.py --check が通ることを確認する",
+    "紹介文・告知文内の [要確認・真正値へ差し替え: ...] をすべて真正値へ置換し、オーナーの最終承認を得てから公開・投稿する"
+  ]
+}
