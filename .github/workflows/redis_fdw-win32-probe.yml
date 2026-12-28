@@ -1,189 +1,41 @@
-name: redis_fdw Windows candidate probe (PG17)
+name: redis_fdw Windows candidate probe (PG18 single frame)
+run-name: "redis_fdw PG18 / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
-  push:
-    branches: [candidate/redis-fdw-win32-probe]
-    paths:
-      - '.github/workflows/redis_fdw-win32-probe.yml'
-      - 'candidate/redis_fdw-win32/**'
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['18']
+      expected_commit:
+        description: Exact candidate commit
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   probe:
+    if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Download pinned EDB PostgreSQL 17.12-4 Windows binaries
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 10
+          persist-credentials: false
+      - name: PG18 pinned build and smoke
         shell: pwsh
+        env:
+          TARGET_PG_MAJOR: ${{ inputs.pg_major }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
         run: |
-          $ErrorActionPreference = 'Stop'
-          $file = 'postgresql-17.12-4-windows-x64-binaries.zip'
-          $sha  = 'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'
-          Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 300
-          $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-          Write-Host "EDB_ZIP_SHA256 $got size=$((Get-Item "$env:RUNNER_TEMP\$file").Length)"
-          if ($got -cne $sha) { throw "EDB ZIP SHA-256 mismatch: $got" }
-          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\$file" -DestinationPath "$env:RUNNER_TEMP\edb"
-          & "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version
-      - name: Clone pinned upstream redis_fdw v3.0.0 and hiredis v1.5.1
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          git clone --quiet https://github.com/pg-redis-fdw/redis_fdw.git "$env:RUNNER_TEMP\upstream"
-          git -C "$env:RUNNER_TEMP\upstream" checkout --quiet 44cb2f1491ca31ad7d331f15516fdde16f5dac04
-          $head = git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
-          Write-Host "REDIS_FDW_HEAD $head"
-          if ($head -cne '44cb2f1491ca31ad7d331f15516fdde16f5dac04') { throw 'redis_fdw HEAD mismatch' }
-          git clone --quiet https://github.com/redis/hiredis.git "$env:RUNNER_TEMP\hiredis"
-          git -C "$env:RUNNER_TEMP\hiredis" checkout --quiet 644e39907c7722a992a51e54f892f4d416a910bd
-          $head = git -C "$env:RUNNER_TEMP\hiredis" rev-parse HEAD
-          Write-Host "HIREDIS_HEAD $head"
-          if ($head -cne '644e39907c7722a992a51e54f892f4d416a910bd') { throw 'hiredis HEAD mismatch' }
-      - name: Build hiredis static (non-TLS) and redis_fdw.dll with MSVC
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw 'MSVC toolchain not found' }
-          Write-Host "VS_PATH $vs"
-          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
-          foreach ($line in $envDump) {
-            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
-          }
-          & cl.exe 2>&1 | Select-Object -First 2 | Out-Host
-          cmake --version | Select-Object -First 1 | Out-Host
-
-          $ErrorActionPreference = 'Continue'
-          $pg = "$env:RUNNER_TEMP\edb\pgsql"
-          $up = "$env:RUNNER_TEMP\upstream"
-          $out = "$env:RUNNER_TEMP\build"
-          New-Item -ItemType Directory -Path $out -Force | Out-Null
-
-          # hiredis: static, non-TLS (ENABLE_SSL=OFF), dynamic CRT to match PG.
-          $hiPrefix = "$env:RUNNER_TEMP\hiredis-install"
-          cmake -S "$env:RUNNER_TEMP\hiredis" -B "$env:RUNNER_TEMP\hiredis-build" -G Ninja `
-            -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$hiPrefix" `
-            -DBUILD_SHARED_LIBS=OFF -DENABLE_SSL=OFF -DDISABLE_TESTS=ON
-          if ($LASTEXITCODE -ne 0) { throw 'hiredis cmake configure failed' }
-          cmake --build "$env:RUNNER_TEMP\hiredis-build" --parallel
-          if ($LASTEXITCODE -ne 0) { throw 'hiredis cmake build failed' }
-          cmake --install "$env:RUNNER_TEMP\hiredis-build"
-          if ($LASTEXITCODE -ne 0) { throw 'hiredis cmake install failed' }
-          Get-ChildItem $hiPrefix -Recurse -Filter *.lib | Select-Object -ExpandProperty FullName | Out-Host
-          $hiLib = Get-ChildItem $hiPrefix -Recurse -Filter 'hiredis*.lib' | Select-Object -First 1
-          if (-not $hiLib) { throw 'hiredis static library not found' }
-          Write-Host "HIREDIS_LIB $($hiLib.FullName)"
-          if (-not (Test-Path "$hiPrefix\include\hiredis\hiredis.h")) { throw 'hiredis.h not installed' }
-
-          git -C $up apply "$env:GITHUB_WORKSPACE\candidate\redis_fdw-win32\win32-port.patch"
-          if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
-          Write-Host 'PATCH_OK'
-
-          $incs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
-                  ForEach-Object { '/I' + (Join-Path $pg $_) }
-          $incs += "/I$hiPrefix\include"
-          $obj = "$out\redis_fdw.obj"
-          $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W1 /utf-8 /DWIN32 /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS @incs /c "$up\redis_fdw.c" "/Fo$obj" 2>&1 | Out-String
-          Write-Host $text
-          if ($LASTEXITCODE -ne 0) { throw 'redis_fdw.c compile failed' }
-          Write-Host 'COMPILE_OK'
-
-          $exports = @('Pg_magic_func','_PG_init')
-          Select-String -Path "$up\redis_fdw.c" -Pattern 'PG_FUNCTION_INFO_V1\((\w+)\)' -AllMatches |
-            ForEach-Object { $_.Matches | ForEach-Object { $exports += $_.Groups[1].Value; $exports += ('pg_finfo_' + $_.Groups[1].Value) } }
-          $exports = $exports | Sort-Object -Unique
-          Write-Host "EXPORTS $($exports -join ',')"
-          @('LIBRARY redis_fdw','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
-            Set-Content -LiteralPath "$out\redis_fdw.def" -Encoding ascii
-          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\redis_fdw.def" "/OUT:$out\redis_fdw.dll" $obj "$pg\lib\postgres.lib" $hiLib.FullName ws2_32.lib advapi32.lib
-          if ($LASTEXITCODE -ne 0) { throw "DLL link failed ($LASTEXITCODE)" }
-          Write-Host 'DLL_LINK_OK'
-
-          Write-Host '--- dumpbin /dependents ---'
-          $depText = & dumpbin.exe /nologo /dependents "$out\redis_fdw.dll" | Out-String
-          Write-Host $depText
-          if ($depText -match '(?i)libssl|libcrypto|openssl|hiredis') { throw 'unexpected OpenSSL/hiredis DLL dependency' }
-          Write-Host 'DEPENDENTS_OK no OpenSSL, no hiredis DLL'
-          $h = (Get-FileHash -LiteralPath "$out\redis_fdw.dll" -Algorithm SHA256).Hash.ToLowerInvariant()
-          Write-Host "SHA256 redis_fdw.dll $h size=$((Get-Item "$out\redis_fdw.dll").Length)"
-
-          Copy-Item "$out\redis_fdw.dll" "$pg\lib\"
-          Copy-Item "$up\redis_fdw.control" "$pg\share\extension\"
-          Get-ChildItem "$up\redis_fdw--*.sql" | ForEach-Object {
-            (Get-Content $_.FullName -Raw) -replace 'MODULE_PATHNAME','$libdir/redis_fdw' |
-              Set-Content -LiteralPath (Join-Path "$pg\share\extension" $_.Name) -Encoding ascii
-          }
-          # Assemble candidate notices bundle (license texts + source locations)
-          $notice = "$out\THIRD-PARTY-NOTICES.txt"
-          @(
-            'redis_fdw 3.0.0 (pg-redis-fdw/redis_fdw, commit 44cb2f1491ca31ad7d331f15516fdde16f5dac04) - PostgreSQL License',
-            'hiredis 1.5.1 (redis/hiredis, commit 644e39907c7722a992a51e54f892f4d416a910bd) - BSD-3-Clause, statically linked, non-TLS build (no hiredis_ssl, no OpenSSL); source: https://github.com/redis/hiredis/releases/tag/v1.5.1',
-            ''
-          ) | Set-Content -LiteralPath $notice -Encoding ascii
-          Add-Content -LiteralPath $notice -Value '===== redis_fdw License (PostgreSQL License) ====='
-          Get-Content "$up\License" | Add-Content -LiteralPath $notice
-          Add-Content -LiteralPath $notice -Value '===== hiredis COPYING (BSD-3-Clause) ====='
-          Get-Content "$env:RUNNER_TEMP\hiredis\COPYING" | Add-Content -LiteralPath $notice
-          Write-Host "NOTICES_BYTES $((Get-Item $notice).Length)"
-          Get-Content $notice | Select-Object -First 12 | Out-Host
-          Write-Host 'INSTALL_OK'
-      - name: Run PostgreSQL, LOAD and CREATE EXTENSION redis_fdw smoke
-        timeout-minutes: 10
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $pg = "$env:RUNNER_TEMP\edb\pgsql"
-          $data = "$env:RUNNER_TEMP\data"
-          # Redirect via cmd: piping pg_ctl/initdb to Out-Host hangs because
-          # the spawned postgres daemon inherits the pipeline handle.
-          cmd /c "`"$pg\bin\initdb.exe`" -D `"$data`" -U postgres --auth=trust -E UTF8 > `"$env:RUNNER_TEMP\initdb.log`" 2>&1"
-          $initCode = $LASTEXITCODE
-          Get-Content "$env:RUNNER_TEMP\initdb.log" -ErrorAction SilentlyContinue | Out-Host
-          if ($initCode -ne 0) { throw 'initdb failed' }
-          @"
-          port = 55442
-          listen_addresses = '127.0.0.1'
-          logging_collector = on
-          log_directory = 'log'
-          log_filename = 'postgresql.log'
-          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          cmd /c "`"$pg\bin\pg_ctl.exe`" -D `"$data`" -l `"$env:RUNNER_TEMP\pg.log`" -w -t 60 start > `"$env:RUNNER_TEMP\pgctl-start.log`" 2>&1"
-          $ctlCode = $LASTEXITCODE
-          Get-Content "$env:RUNNER_TEMP\pgctl-start.log" -ErrorAction SilentlyContinue | Out-Host
-          if ($ctlCode -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
-          Write-Host 'SERVER_STARTED'
-          $env:PGCONNECT_TIMEOUT = '10'
-          function Invoke-Psql([string]$label, [string]$sql) {
-            Write-Host "PSQL_BEGIN $label"
-            $outFile = "$env:RUNNER_TEMP\psql-$label.out"
-            $errFile = "$env:RUNNER_TEMP\psql-$label.err"
-            $psqlArgs = @('-h','127.0.0.1','-p','55442','-U','postgres','-d','postgres','-w','-v','ON_ERROR_STOP=1','-t','-A','-c',('"' + $sql + '"'))
-            $proc = Start-Process -FilePath "$pg\bin\psql.exe" -ArgumentList $psqlArgs -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
-            if (-not $proc.WaitForExit(60000)) {
-              Write-Host "PSQL_TIMEOUT $label"
-              try { $proc.Kill() } catch {}
-              Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
-              Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
-              throw "psql timeout: $label"
-            }
-            Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
-            Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
-            Write-Host "PSQL_EXIT $label $($proc.ExitCode)"
-            if ($proc.ExitCode -ne 0) { throw "psql failed: $label" }
-          }
-          try {
-            Invoke-Psql 'select1' "SELECT 1;"
-            Write-Host 'CONNECT_OK'
-            Invoke-Psql 'load' "LOAD 'redis_fdw';"
-            Write-Host 'LOAD_OK'
-            Invoke-Psql 'create' "CREATE EXTENSION redis_fdw;"
-            Write-Host 'CREATE_EXTENSION_OK'
-            Invoke-Psql 'extversion' "SELECT extname || ' ' || extversion FROM pg_extension WHERE extname = 'redis_fdw';"
-            Invoke-Psql 'versionfn' "SELECT redis_fdw_release(), redis_fdw_sql_version(), redis_fdw_version(), redis_fdw_hiredis_version();"
-            Write-Host 'PROBE_OK'
-          } finally {
-            Get-Content "$data\log\postgresql.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
-            cmd /c "`"$pg\bin\pg_ctl.exe`" -D `"$data`" -m fast -w -t 30 stop > `"$env:RUNNER_TEMP\pgctl-stop.log`" 2>&1"
-            Get-Content "$env:RUNNER_TEMP\pgctl-stop.log" -ErrorAction SilentlyContinue | Out-Host
-          }
+          ./candidate/redis_fdw-pg18/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
+      - name: Upload result receipt only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: redis-fdw-pg18-probe-receipt
+          path: ${{ runner.temp }}/redis-fdw-pg18-receipt.json
+          retention-days: 7
+          if-no-files-found: error
