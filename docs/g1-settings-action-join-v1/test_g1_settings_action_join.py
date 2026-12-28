@@ -59,7 +59,7 @@ class ConvergenceTests(unittest.TestCase):
         self.assertFalse(self.result["existingPlannerSettingsReady"])
         self.assertNotIn("existing_admin_readback",self.result["existingPlannerUnsupplied"])
         self.assertIn("clean_catalog.pages",self.result["existingPlannerUnsupplied"])
-        self.assertIn("namespace.pgextwin/catalog-dev",self.result["existingPlannerUnsupplied"])
+        self.assertNotIn("namespace.pgextwin/catalog-dev",self.result["existingPlannerUnsupplied"])
         for x in self.targets.values():
             for k in ("secretNames","variableNames","environmentNames"):
                 self.assertTrue(x[k]["observed"])
@@ -80,13 +80,15 @@ class ConvergenceTests(unittest.TestCase):
             self.assertTrue(all(r["sharedCount"]==0 for r in line["byKind"].values()))
     def test_actual_existing_planner_input_reduction(self):
         d=self.result["existingPlannerInputDelta"]
-        self.assertEqual((d["before"],d["after"]),(20,19))
-        self.assertEqual(d["resolved"],["existing_admin_readback"])
+        self.assertEqual((d["before"],d["after"]),(19,17))
+        self.assertEqual(d["resolved"],["namespace.pgextwin/build-dev","namespace.pgextwin/catalog-dev"])
+        self.assertEqual(d["previousResolved1620"],["existing_admin_readback"])
         self.assertEqual(d["previousResolved1617"],["clean_catalog.has_discussions"])
-        self.assertEqual((d["completeCurrentAdminRowsBefore"],d["completeCurrentAdminRowsAfter"]),(2,4))
+        self.assertEqual((d["completeCurrentAdminRowsBefore"],d["completeCurrentAdminRowsAfter"]),(4,4))
+        self.assertEqual((d["namespaceAvailableBeforeCount"],d["namespaceAvailableAfterCount"]),(0,2))
         self.assertEqual(d["completeCurrentAdminRepositoryIds"],[1405931353,1405939279,1512723678,1512723737])
         self.assertEqual(d["added"],[])
-        self.assertEqual(len(self.result["existingPlannerUnsupplied"]),19)
+        self.assertEqual(len(self.result["existingPlannerUnsupplied"]),17)
         self.assertNotIn("clean_catalog.has_discussions",self.result["existingPlannerUnsupplied"])
         self.assertTrue(d["approvedCompleteAdminReadback"])
         self.assertFalse(d["actualExecutionApproved"])
@@ -154,6 +156,31 @@ class ConvergenceTests(unittest.TestCase):
             self.assertIsNone(goal["required_review_count"]["baseline"]["value"])
         self.assertIn("clean_build.main_protection",self.result["existingPlannerUnsupplied"])
         self.assertIn("clean_catalog.main_protection",self.result["existingPlannerUnsupplied"])
+    def test_owner_namespace_availability_is_time_scoped(self):
+        src=self.result["namespaceOwnerReadback"];delta=self.result["existingPlannerInputDelta"]
+        self.assertEqual(src["observedAtJst"],"2026-12-28T09:02+09:00")
+        self.assertFalse(src["independentlyRetrieved"])
+        self.assertEqual(delta["namespaceAvailableAtObservation"],{"pgextwin/build-dev":True,"pgextwin/catalog-dev":True})
+        self.assertEqual({r["fullName"] for r in src["namespaceObservations"]},{"pgextwin/build-dev","pgextwin/catalog-dev"})
+        self.assertTrue(all(r["httpStatus"]==404 and not r["present"] and r["availableAtObservation"] for r in src["namespaceObservations"]))
+        self.assertEqual(src["executionTimeRecheck"],"existing Phase B preflight unchanged")
+        self.assertFalse(delta["actualExecutionApproved"])
+        self.assertFalse(self.result["settingsChanged"])
+    def test_reconfirmed_current_policy_is_not_goal(self):
+        for rid,target in self.targets.items():
+            row=target["latestAdminReadback"]
+            self.assertEqual(row["observationSources"]["actionsPolicy"],"09:02")
+            self.assertEqual(row["observationSources"]["workflowPermissions"],"09:02")
+            self.assertEqual(row["actionsPolicy"],{"enabled":True,"allowedActions":"all","shaPinningRequired":True})
+        self.assertEqual(self.targets[1405939279]["latestAdminReadback"]["observationSources"]["pages"],"09:02")
+        self.assertEqual(self.targets[1512723737]["latestAdminReadback"]["observationSources"]["pages"],"09:02")
+        self.assertEqual(self.targets[1405931353]["latestAdminReadback"]["observationSources"]["pages"],"08:32")
+        self.assertTrue(self.result["legacyCatalogPagesStop"]["observedEnabled"])
+        self.assertFalse(self.result["legacyCatalogPagesStop"]["actualStopObserved"])
+        for label in ("legacy_build.actions_policy","legacy_catalog.actions_policy","clean_build.actions_policy",
+                      "clean_catalog.actions_policy","clean_build.workflow_permissions","clean_catalog.workflow_permissions",
+                      "clean_catalog.pages","legacy_catalog.existing_pages_stop_observed"):
+            self.assertIn(label,self.result["existingPlannerUnsupplied"])
     def test_latest_owner_supply_not_double_counted_or_formal_release(self):
         d=self.result["existingCentralEvidenceDelta"]
         self.assertEqual((d["beforeCovered"],d["afterCovered"],d["total"]),(250,296,296))
