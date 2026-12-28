@@ -119,9 +119,9 @@ $includes = @(
 $compat = Join-Path $PSScriptRoot 'windows-compat.h'
 $units = @(
     @{ Source = (Join-Path $UpstreamDir 'pg_hashids.c'); Obj = (Join-Path $work 'pg_hashids.obj');
-       Extra = "/FI`"$compat`"" },
+       Extra = "/std:c11 /FI`"$compat`"" },
     @{ Source = (Join-Path $UpstreamDir 'hashids.c');    Obj = (Join-Path $work 'hashids.obj');
-       Extra = '' }
+       Extra = '/std:c11' }
 )
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
