@@ -25,6 +25,8 @@ END $$;
 
 -- Fixed upstream test/sql/resolve_one.sql: local account/blog node and relationship.
 BEGIN;
+-- Match fixed upstream test/fixtures.sql without installing its test-only helper.
+COMMENT ON SCHEMA public IS '@graphql({"inflect_names": true})';
 CREATE TABLE public.account(id int PRIMARY KEY, is_verified bool, name text);
 INSERT INTO public.account VALUES (1,true,'foo'),(2,true,'bar'),(3,false,'baz');
 CREATE TABLE public.blog(id serial PRIMARY KEY, owner_id integer NOT NULL REFERENCES public.account(id), name varchar(255) NOT NULL);
@@ -32,7 +34,7 @@ INSERT INTO public.blog(owner_id,name) VALUES (1,'Blog 1'),(2,'Blog 2'),(2,'Blog
 DO $$
 DECLARE r jsonb; blog_ids jsonb;
 BEGIN
- IF graphql.encode('["public", "account", 2]'::jsonb) IS DISTINCT FROM 'WyJwdWJsaWMiLCAiYWNjb3VudCIsIDJd' THEN
+ IF pg_catalog.encode(pg_catalog.convert_to('["public", "account", 2]'::jsonb::text, 'utf-8'), 'base64') IS DISTINCT FROM 'WyJwdWJsaWMiLCAiYWNjb3VudCIsIDJd' THEN
   RAISE EXCEPTION 'GraphQL nodeId encoding failed';
  END IF;
  r := graphql.resolve($gql$
