@@ -1,0 +1,84 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "component-b2-direct-input-v1",
+  "measured_date": "2026-12-28",
+  "sent": false,
+  "approved": false,
+  "published": false,
+  "dispatched": false,
+  "group_counts": {
+    "A_technical_product": 8,
+    "B_component_conditions": 26,
+    "C_license_permission": 12,
+    "D_out_of_scope": 2,
+    "total": 48
+  },
+  "b2_items": [
+    {
+      "order": 1,
+      "extension": "redis_fdw",
+      "repo": "pg-redis-fdw/redis_fdw",
+      "tag": "v3.0.0",
+      "commit_sha": "44cb2f1491ca31ad7d331f15516fdde16f5dac04",
+      "client_library": "hiredis",
+      "client_license": "BSD-3-Clause",
+      "recommended_link_mode": "static_or_dynamic",
+      "tls_openssl_basis": "Non-TLS needs no OpenSSL; if TLS enabled, dynamically link EDB-bundled OpenSSL without re-bundling.",
+      "first_slot_pg_major": 17,
+      "owner_decision_needed": true
+    },
+    {
+      "order": 2,
+      "extension": "pg_clickhouse",
+      "repo": "ClickHouse/pg_clickhouse",
+      "tag": "v0.11.1",
+      "commit_sha": "36c797a8a07af7656dbaef2c57677072f63ed23c",
+      "client_library": "libcurl",
+      "client_license": "curl license",
+      "recommended_link_mode": "static_with_windows_schannel_tls",
+      "tls_openssl_basis": "Uses Windows Schannel TLS (no OpenSSL dependency, matching published http extension policy).",
+      "first_slot_pg_major": 17,
+      "owner_decision_needed": true
+    },
+    {
+      "order": 3,
+      "extension": "tds_fdw",
+      "repo": "tds-fdw/tds_fdw",
+      "tag": "v2.0.6",
+      "commit_sha": "15d8d5179a853cc07de67b4ea1366c12d5d1a0c9",
+      "client_library": "FreeTDS (libsybdb)",
+      "client_license": "LGPL-2.0+",
+      "recommended_link_mode": "dynamic_dll_bundled",
+      "tls_openssl_basis": "Prefer Windows SSPI/Schannel; if OpenSSL used, dynamically link EDB-bundled OpenSSL without re-bundling.",
+      "first_slot_pg_major": 17,
+      "owner_decision_needed": true
+    },
+    {
+      "order": 4,
+      "extension": "mongo_fdw",
+      "repo": "EnterpriseDB/mongo_fdw",
+      "tag": "REL-5_6_0",
+      "commit_sha": "9f7a925acb72f7b2f4128316eb82006671b8b31a",
+      "client_library": "Mongo C Driver (libmongoc / libbson)",
+      "client_license": "Apache-2.0 (extension itself is LGPL-3.0)",
+      "recommended_link_mode": "dynamic_dll_bundled",
+      "tls_openssl_basis": "Prefer Windows Schannel; if OpenSSL used, dynamically link EDB-bundled OpenSSL to avoid duplicate DLLs and version conflicts.",
+      "first_slot_pg_major": 17,
+      "owner_decision_needed": true
+    },
+    {
+      "order": 5,
+      "extension": "mysql_fdw",
+      "repo": "EnterpriseDB/mysql_fdw",
+      "tag": "REL-2_10_0",
+      "commit_sha": "de822edd6c1229677d9a9174d2d3b10082d59d24",
+      "client_library": "MySQL Connector/C (GPL-2.0) or MariaDB Connector/C (LGPL-2.1)",
+      "client_license": "GPL-2.0 vs LGPL-2.1",
+      "recommended_link_mode": "dynamic_mariadb_connector_c_lgpl",
+      "gpl_separation_note": "Avoid static linking GPL-2.0 MySQL Connector/C; prefer dynamic MariaDB Connector/C (LGPL-2.1) with relinkability and full notice, or user-supplied non-bundled MySQL Connector/C.",
+      "tls_openssl_basis": "Prefer Windows Schannel build; if OpenSSL used, dynamically link EDB-bundled OpenSSL without re-bundling.",
+      "first_slot_pg_major": 17,
+      "owner_decision_needed": true
+    }
+  ]
+}
