@@ -48,7 +48,15 @@
  	}
 --- a/sqlite_fdw.c
 +++ b/sqlite_fdw.c
-@@ -793,6 +793,7 @@
+@@ -19,6 +19,7 @@
+ #include "catalog/pg_type.h"
+ #include "commands/defrem.h"
+ #include "commands/explain.h"
++#include "commands/explain_state.h"
+ #include "foreign/fdwapi.h"
+ #include "funcapi.h"
+ #include "mb/pg_wchar.h"
+@@ -793,6 +794,7 @@
  					 create_foreignscan_path(root, rel,
  											 NULL,
  											 rows,
@@ -56,7 +64,7 @@
  											 startup_cost,
  											 total_cost,
  											 useful_pathkeys,
-@@ -816,6 +817,7 @@
+@@ -816,6 +818,7 @@
  #endif
  											 NULL,
  											 rows,
@@ -64,7 +72,7 @@
  											 startup_cost,
  											 total_cost,
  											 useful_pathkeys,
-@@ -910,6 +912,7 @@
+@@ -910,6 +913,7 @@
  									 NULL,	/* default pathtarget */
  #endif
  									 baserel->rows,
@@ -72,7 +80,7 @@
  									 startup_cost,
  									 total_cost,
  									 NIL,	/* no pathkeys */
-@@ -2341,12 +2344,13 @@
+@@ -2341,12 +2345,13 @@
  	 * Update the fdw_private list that will be available to the executor.
  	 * Items in the list must match enum FdwDirectModifyPrivateIndex, above.
  	 */
@@ -87,7 +95,7 @@
  									makeInteger(0),
  									retrieved_attrs,
  									makeInteger(plan->canSetTag));
-@@ -2544,7 +2548,7 @@
+@@ -2544,7 +2549,7 @@
  
  	elog(DEBUG1, "sqlite_fdw : %s", __func__);
  
@@ -96,7 +104,7 @@
  	{
  		fdw_private = ((ForeignScan *) node->ss.ps.plan)->fdw_private;
  		sql = strVal(list_nth(fdw_private, FdwDirectModifyPrivateUpdateSql));
-@@ -2799,7 +2803,7 @@
+@@ -2799,7 +2804,7 @@
  
  	elog(DEBUG1, "sqlite_fdw : %s", __func__);
  
@@ -105,7 +113,7 @@
  	{
  		ExplainPropertyText("SQLite query", sql, es);
  	}
-@@ -2815,7 +2819,7 @@
+@@ -2815,7 +2820,7 @@
  	elog(DEBUG1, "sqlite_fdw : %s", __func__);
  
  #if PG_VERSION_NUM >= 140000
@@ -114,7 +122,7 @@
  	{
  		/*
  		 * For INSERT we should always have batch size >= 1, but UPDATE and
-@@ -3370,6 +3374,7 @@
+@@ -3370,6 +3375,7 @@
  		cost_sort(&sort_path,
  				  root,
  				  pathkeys,
@@ -122,7 +130,7 @@
  				  *p_startup_cost + *p_run_cost,
  				  retrieved_rows,
  				  width,
-@@ -3521,6 +3526,7 @@
+@@ -3521,6 +3527,7 @@
  									   joinrel,
  									   NULL,	/* default pathtarget */
  									   rows,
@@ -130,7 +138,7 @@
  									   startup_cost,
  									   total_cost,
  									   NIL, /* no pathkeys */
-@@ -3949,6 +3955,7 @@
+@@ -3949,6 +3956,7 @@
  										  grouped_rel,
  										  grouped_rel->reltarget,
  										  rows,
@@ -138,7 +146,7 @@
  										  startup_cost,
  										  total_cost,
  										  NIL,	/* no pathkeys */
-@@ -4107,6 +4114,7 @@
+@@ -4107,6 +4115,7 @@
  											 input_rel,
  											 root->upper_targets[UPPERREL_ORDERED],
  											 rows,
@@ -146,7 +154,7 @@
  											 startup_cost,
  											 total_cost,
  											 root->sort_pathkeys,
-@@ -4317,6 +4325,7 @@
+@@ -4317,6 +4326,7 @@
  										   input_rel,
  										   root->upper_targets[UPPERREL_FINAL],
  										   rows,
