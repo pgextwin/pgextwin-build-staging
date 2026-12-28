@@ -61,7 +61,7 @@ jobs:
             $objs = @()
             foreach ($s in $srcs) {
               $obj = Join-Path $out ($label + '_' + [IO.Path]::GetFileNameWithoutExtension($s) + '.obj')
-              $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W1 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS @defs @incs @extraIncs /c $s "/Fo$obj" 2>&1 | Out-String
+              $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W1 /DWIN32 /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS @defs @incs @extraIncs /c $s "/Fo$obj" 2>&1 | Out-String
               if ($LASTEXITCODE -ne 0) {
                 Write-Host "COMPILE_FAIL $label $s"
                 Write-Host $text

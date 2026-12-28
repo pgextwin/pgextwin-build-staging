@@ -1,5 +1,5 @@
 diff --git a/agent/bin/maintenance.c b/agent/bin/maintenance.c
-index 2258811..f1e3dab 100644
+index 2258811..9ff3c8d 100644
 --- a/agent/bin/maintenance.c
 +++ b/agent/bin/maintenance.c
 @@ -7,7 +7,33 @@
@@ -25,7 +25,7 @@ index 2258811..f1e3dab 100644
 +		return -1;
 +	}
 +	CloseHandle(h);
-+	if (code == STILL_ACTIVE)
++	if (code == 259) /* STILL_ACTIVE */
 +		return 0;
 +	*status = (int) code;
 +	return pid;
@@ -96,6 +96,25 @@ index 0c4f775..64c0efa 100644
  
  bool
  readControlFile(ControlFileData *ctrl, const char *pgdata)
+diff --git a/agent/bin/pg_statsinfod.c b/agent/bin/pg_statsinfod.c
+index 7f30894..9bd35f2 100644
+--- a/agent/bin/pg_statsinfod.c
++++ b/agent/bin/pg_statsinfod.c
+@@ -1026,7 +1026,13 @@ getlocaltime_ms(void)
+ 
+ 	SystemTimeToFileTime(&stTime, &fTime);
+ 
+-	q.tim = (fTime - 0x19DB1DED53E8000) / 10000000;
++	{
++		ULARGE_INTEGER ft;
++
++		ft.LowPart = fTime.dwLowDateTime;
++		ft.HighPart = fTime.dwHighDateTime;
++		q.tim = (time_t) ((ft.QuadPart - 0x19DB1DED53E8000ULL) / 10000000ULL);
++	}
+ 	q.msec = stTime.wMilliseconds;
+ 
+ #endif   /* WIN32 */
 diff --git a/agent/bin/pgut/pgut.h b/agent/bin/pgut/pgut.h
 index 92c3be5..51fe99f 100644
 --- a/agent/bin/pgut/pgut.h
@@ -134,18 +153,22 @@ index 92c3be5..51fe99f 100644
  extern int appendStringInfoFd(StringInfo str, int fd);
  
 diff --git a/agent/common.h b/agent/common.h
-index 4d21018..ea906c4 100644
+index 4d21018..b1dcb28 100644
 --- a/agent/common.h
 +++ b/agent/common.h
-@@ -16,11 +16,20 @@
+@@ -16,11 +16,24 @@
  #include "linux/version.h"
  #endif
  
 +#ifdef WIN32
 +#define WIFEXITED(s) (1)
 +#define WEXITSTATUS(s) (s)
++#ifndef WIFSIGNALED
 +#define WIFSIGNALED(s) (0)
++#endif
++#ifndef WTERMSIG
 +#define WTERMSIG(s) (0)
++#endif
 +#define LINUX_VERSION_AT_LEAST(major, minor, patch) (0)
 +#define GLIBC_VERSION_AT_LEAST(major, minor) (0)
 +#else
