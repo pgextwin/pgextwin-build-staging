@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ConfigPath,[Parameter(Mandatory=$true)][string]$ProbeFeature)
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
-$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
+$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=16;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
 $receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
 $root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
 $running=$false
@@ -36,10 +36,10 @@ function Download($u,$p,$sha) {
  if ((Get-ProbeSha256 $p) -cne $sha) { throw 'download digest mismatch' }
 }
 try {
- if ($c.pgMajor -ne 18 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
+ if ($c.pgMajor -ne 16 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
  if ($ProbeFeature -cne $c.probeFeature) { throw 'explicit candidate feature selection differs from this probe' }
- $features='pg18,'+$ProbeFeature
- $r.features=@('pg18',$ProbeFeature);$r.featureScope='candidate experiment only';$r.formalFeatureScopeSelected=$false
+ $features='pg16,'+$ProbeFeature
+ $r.features=@('pg16',$ProbeFeature);$r.featureScope='candidate experiment only';$r.formalFeatureScopeSelected=$false
  New-Item -ItemType Directory -Path $root | Out-Null
  $r.stage='postgresql'
  $pgZip=Join-Path $root 'postgresql.zip';$pgExtract=Join-Path $root 'pg'
@@ -49,7 +49,7 @@ try {
  if ($pgConfigs.Count -ne 1) { throw 'pg_config not unique' }
  $pgBin=$pgConfigs[0].DirectoryName;$pgHome=Split-Path -Parent $pgBin;$pgConfig=$pgConfigs[0].FullName
  $r.pgVersion=(& $pgConfig --version).Trim()
- if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 18[.]7\b') { throw 'PG version mismatch' }
+ if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 16[.]16\b') { throw 'PG version mismatch' }
  $vswhere=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=(& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
  if (-not $vs) { throw 'MSVC unavailable' }
@@ -99,7 +99,7 @@ try {
  N cargo @('install','--locked','cargo-pgrx','--version',$c.pgrxVersion)
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)
- N cargo @('pgrx','init','--pg18',$pgConfig,'--no-run')
+ N cargo @('pgrx','init','--pg16',$pgConfig,'--no-run')
  $r.stage='dependency-resolution'
  if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
