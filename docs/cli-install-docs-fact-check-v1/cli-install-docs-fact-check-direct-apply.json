@@ -1,0 +1,196 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "cli-install-docs-fact-check-v1",
+  "title": "CLI install direct-apply input packs (#1703/#1705/#1707/#1708/#1710/#1711/#1712) fact-check against actual CLI implementation",
+  "status": "direct-apply-input-only",
+  "install_completion_claim": false,
+  "production_cli_status": {
+    "completed_commands": "5/6 (list, download, verify, --version, COMMAND --help)",
+    "install_status": "0/1 (NOT complete; requires real provenance/grant + independent policy approval + install-enabled EXE + real Windows PG18 hypopg E2E)"
+  },
+  "audited_implementation_files": [
+    {
+      "repo": "pgextwin/catalog",
+      "branch": "main",
+      "path": "dotnet/src/PgExtWin.Cli/Program.cs",
+      "checked_lines": "29-116, 567-585, 604-630",
+      "facts_verified": "Exit codes (0/1/2/3/4/5/6/130), JSON error output on stderr, --help signatures for install under #if PGEXTWIN_INSTALL_PLAN"
+    },
+    {
+      "repo": "pgextwin/catalog",
+      "branch": "main",
+      "path": "dotnet/src/PgExtWin.Cli/InstallCommand.cs",
+      "checked_lines": "7-95",
+      "facts_verified": "Policy check first, mandatory --proof-dir (exit 5 install_proofs_required), 128 MiB limit (exit 5 install_asset_too_large), Windows NTFS check (exit 6 unsupported_install_target), plain vs --json stdout messages"
+    },
+    {
+      "repo": "pgextwin/catalog",
+      "branch": "main",
+      "path": "dotnet/src/PgExtWin.Cli/InstallCandidate.cs",
+      "checked_lines": "12-229",
+      "facts_verified": "Exact allowed flags (--version, --revision positive int, --pg-config absolute path to bin/pg_config.exe, --bundle, --cache, --proof-dir, --offline, --apply, --replace, --json); --pg/--arch/--pg-home/--verbose rejected with exit 2 invalid_argument; PE/version resource target detection without executing pg_config.exe"
+    },
+    {
+      "repo": "pgextwin/catalog",
+      "branch": "main",
+      "path": "dotnet/src/PgExtWin.Cli/InstallPlanResult.cs",
+      "checked_lines": "8-85",
+      "facts_verified": "Exact JSON fields for dry-run (phase: plan, dryRun: true, applied: false) and --apply (phase: apply, dryRun: false, applied: true, appliedFileCount)"
+    },
+    {
+      "repo": "pgextwin/catalog",
+      "branch": "main",
+      "path": "dotnet/src/PgExtWin.Cli/InstallTrust.cs",
+      "checked_lines": "12-153",
+      "facts_verified": "Required files in --proof-dir (INSTALL-AUTHORIZATION.json, INSTALL-AUTHORIZATION.sigstore.json, ARTIFACT-PROVENANCE.sigstore.json), <= 30 day window, sequence >= InstallSequenceFloor, same catalogCommit/catalogDigest, build refs/tags/<releaseTag> provenance"
+    },
+    {
+      "repo": "pgextwin/catalog",
+      "branch": "main",
+      "path": "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs",
+      "checked_lines": "16-457, 483-544, 707-740",
+      "facts_verified": "RequirePostgresStopped (InvalidDataException -> exit 5 verification_failed), .pgextwin-install/{LOCK,OWNERS.json,JOURNAL.json}, interrupted JOURNAL.json/pending guard (exit 5), Win32Exception on CreateFileW/LOCK/GetSecurityInfo -> exit 1 internal_error, IOException/UnauthorizedAccessException -> exit 6 local_io_error"
+    }
+  ],
+  "audited_packs": [
+    {
+      "pr": 1703,
+      "head_sha": "180ba74fa36bf1690570f3c3b0988ea9526d880b",
+      "pack_path": "docs/cli-install-public-docs-direct-apply-v1/cli-install-public-docs-direct-apply.json",
+      "discrepancy_count": 0,
+      "note": "INST-DOC-03/04 already updated downstream by #1707 and #1710; remaining hunks match Program.cs/InstallCandidate.cs."
+    },
+    {
+      "pr": 1705,
+      "head_sha": "cb2762791cf090d4f42be39f23f7f913475b6c1f",
+      "pack_path": "docs/cli-install-flow-docs-option-c-v1/cli-install-flow-docs-option-c-direct-apply.json",
+      "discrepancy_count": 0,
+      "note": "All 16 hunks already superseded downstream by #1707."
+    },
+    {
+      "pr": 1707,
+      "head_sha": "47fc6bfcedb08a67dcf6cf0a837463b3b0ac6f8f",
+      "pack_path": "docs/cli-install-neon-correction-direct-apply-v1/cli-install-neon-correction-direct-apply.json",
+      "discrepancy_count": 0,
+      "note": "Flags (--version/--revision/--pg-config/--proof-dir/--offline/--cache/--bundle/--apply/--replace/--json), proof filenames, and Neon provenance match live implementation."
+    },
+    {
+      "pr": 1708,
+      "head_sha": "8a455f4da7e1979832f3df2878833ee6ac36b0de",
+      "pack_path": "docs/cli-install-remaining-docs-direct-apply-v1/cli-install-remaining-docs-direct-apply.json",
+      "discrepancy_count": 2,
+      "note": "REMAIN-07/08 (recipes.md EN/JA) omit required positional NAME and --version/--revision/--pg-config in the offline install command snippet; fixed by FACT-05/06."
+    },
+    {
+      "pr": 1710,
+      "head_sha": "dda27cce808a0809546cde5a504522db77c16692",
+      "pack_path": "docs/cli-install-user-messages-direct-apply-v1/cli-install-user-messages-direct-apply.json",
+      "discrepancy_count": 0,
+      "note": "Matches Program.cs/InstallCommand.cs/InstallCandidate.cs stdout and error codes."
+    },
+    {
+      "pr": 1711,
+      "head_sha": "f9bc9afa2346207a57c7acd3ffb7dd437a81f867",
+      "pack_path": "docs/cli-install-recovery-flow-direct-apply-v1/cli-install-recovery-flow-direct-apply.json",
+      "discrepancy_count": 2,
+      "note": "RECOV-01/02 (troubleshooting.md EN/JA) pair --json dry-run with plain-text 'Verified plan only' (actually JSON phase=plan/dryRun=true) and attribute NTFS ACL/lock failures solely to local_io_error (exit 6) when Win32Exception maps to internal_error (exit 1) and ACL mismatch maps to verification_failed (exit 5); fixed by FACT-03/04."
+    },
+    {
+      "pr": 1712,
+      "head_sha": "d026e391d7cce5cdb1ec73c6ca8a545296fae487",
+      "pack_path": "docs/cli-install-entry-docs-direct-apply-v1/cli-install-entry-docs-direct-apply.json",
+      "discrepancy_count": 2,
+      "note": "ENTRY-05/06 (build:docs/releases/release-notes-{en,ja}.md) use invalid flags --pg, --arch, and --pg-home on pgextwin install (rejected by InstallCandidate.Parse with exit 2 invalid_argument; real CLI requires --pg-config ABSOLUTE_PATH and integer --revision NUMBER); fixed by FACT-01/02."
+    }
+  ],
+  "unresolved_tokens": [
+    {
+      "token": "{{HYPOPG_PG18_VERSION}}",
+      "replacement_condition": "Replace with the verified hypopg package version whose real provenance is attested under pgextwin/build (repo ID 1512723678, refs/tags/<releaseTag>) and passed real Windows PG18 E2E."
+    },
+    {
+      "token": "{{HYPOPG_PG18_REVISION}}",
+      "replacement_condition": "Replace with the positive integer packagingRevision (e.g., 1 or 2 — must satisfy int.TryParse > 0 in InstallCandidate.Parse, NOT a tag string like windows.2) of the verified hypopg PG18 package."
+    }
+  ],
+  "hunks": [
+    {
+      "hunk_id": "FACT-01",
+      "pair_id": "FACT-PAIR-01",
+      "lang": "en",
+      "upstream_pr": 1712,
+      "upstream_hunk_id": "ENTRY-05",
+      "target_repo": "pgextwin/build",
+      "target_branch": "main",
+      "target_path": "docs/releases/release-notes-en.md",
+      "implementation_basis": "InstallCandidate.cs:37-71 (--pg, --arch, --pg-home rejected with exit 2 invalid_argument; requires --version, integer --revision, and absolute --pg-config path to bin\\pg_config.exe) & Program.cs:623-625",
+      "before_string": "pgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --json\npgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --apply --json",
+      "after_string": "pgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg --json\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg --apply --json"
+    },
+    {
+      "hunk_id": "FACT-02",
+      "pair_id": "FACT-PAIR-01",
+      "lang": "ja",
+      "upstream_pr": 1712,
+      "upstream_hunk_id": "ENTRY-06",
+      "target_repo": "pgextwin/build",
+      "target_branch": "main",
+      "target_path": "docs/releases/release-notes-ja.md",
+      "implementation_basis": "InstallCandidate.cs:37-71（--pg / --arch / --pg-home は exit 2 invalid_argument で拒否。--version、正整数 --revision、bin\\pg_config.exe への絶対パス --pg-config が必須）および Program.cs:623-625",
+      "before_string": "pgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --json\npgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --apply --json",
+      "after_string": "pgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg --json\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg --apply --json"
+    },
+    {
+      "hunk_id": "FACT-03",
+      "pair_id": "FACT-PAIR-02",
+      "lang": "en",
+      "upstream_pr": 1711,
+      "upstream_hunk_id": "RECOV-01",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "site/en/docs/troubleshooting.md",
+      "implementation_basis": "InstallCommand.cs:59-64 & InstallPlanResult.cs:10-45 (--json dry-run prints status=ok/phase=plan/dryRun=true, while plain stdout prints 'Verified plan only:'); Program.cs:99-111 & WindowsProtectedApplyCandidate.cs:278-282,520-523,710 (Win32Exception lock/ACL open failure -> exit 1 internal_error; IOException/UnauthorizedAccessException -> exit 6 local_io_error; ACL mismatch -> exit 5 verification_failed)",
+      "before_string": "  5. Run a dry-run `pgextwin install ... --proof-dir DIR --json` and confirm `Verified plan only` before retrying `--apply`.\n\n### Checking the `OWNERS.json` Ownership Ledger\n- Inspect `<PGROOT>\\.pgextwin-install\\OWNERS.json` (`sequence`, `lastGrant`, and `owners[]` entries containing `path`, `extension`, `hash`, `sequence`, and `assetSha256`) to confirm which files are CLI-owned and what authorization sequence watermark is active.\n- Updating already CLI-owned files without `--replace`, or colliding with unowned or externally modified files, is rejected (`verification_failed`, exit `5`) to protect operator-managed files.\n\n### Re-Run Eligibility\n- **Safe to re-run after fixing inputs**: Any dry-run failure (no PostgreSQL file changed); `install_proofs_required`, `install_trust_not_configured`, `install_route_not_approved`, `install_asset_too_large`, `no_match`, `ambiguous_target`, `invalid_argument`, or `unsupported_install_target`; running `postgres` process (stop PostgreSQL first); or missing `--replace` on CLI-owned files (re-run with `--apply --replace`).\n- **Do NOT re-run `--apply` before operator review**: Leftover `JOURNAL.json` or `pending` state; `local_io_error` (exit `6`, NTFS ACL/lock failure); unowned or externally modified destination conflict; or a replayed/expired sequence watermark (`sequence < OWNERS.json.sequence`, which requires a newer signed `INSTALL-AUTHORIZATION.json` from `catalog@main`).",
+      "after_string": "  5. Run a dry-run `pgextwin install ... --proof-dir DIR --json` and confirm `\"status\":\"ok\"`, `\"phase\":\"plan\"`, and `\"dryRun\":true` (or omit `--json` to confirm `Verified plan only:`) before retrying `--apply`.\n\n### Checking the `OWNERS.json` Ownership Ledger\n- Inspect `<PGROOT>\\.pgextwin-install\\OWNERS.json` (`sequence`, `lastGrant`, and `owners[]` entries containing `path`, `extension`, `hash`, `sequence`, and `assetSha256`) to confirm which files are CLI-owned and what authorization sequence watermark is active.\n- Updating already CLI-owned files without `--replace`, or colliding with unowned or externally modified files, is rejected (`verification_failed`, exit `5`) to protect operator-managed files.\n\n### Re-Run Eligibility\n- **Safe to re-run after fixing inputs**: Any dry-run failure (no PostgreSQL file changed); `install_proofs_required`, `install_trust_not_configured`, `install_route_not_approved`, `install_asset_too_large`, `no_match`, `ambiguous_target`, `invalid_argument`, or `unsupported_install_target`; running `postgres` process (stop PostgreSQL first); or missing `--replace` on CLI-owned files (re-run with `--apply --replace`).\n- **Do NOT re-run `--apply` before operator review**: Leftover `JOURNAL.json` or `pending` state; `local_io_error` (exit `6`, local I/O or access failure) or `internal_error` (exit `1`, e.g., Win32 `LOCK`/handle/ACL read failure); unowned or externally modified destination conflict (`verification_failed`, exit `5`); or a replayed/expired sequence watermark (`sequence < OWNERS.json.sequence`, which requires a newer signed `INSTALL-AUTHORIZATION.json` from `catalog@main`)."
+    },
+    {
+      "hunk_id": "FACT-04",
+      "pair_id": "FACT-PAIR-02",
+      "lang": "ja",
+      "upstream_pr": 1711,
+      "upstream_hunk_id": "RECOV-02",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "site/ja/docs/troubleshooting.md",
+      "implementation_basis": "InstallCommand.cs:59-64 および InstallPlanResult.cs:10-45（--json 時は status=ok / phase=plan / dryRun=true を出力し、'Verified plan only:' は --json なし時のみ）。Program.cs:99-111 および WindowsProtectedApplyCandidate.cs:278-282,520-523,710（Win32Exception の LOCK/ACL 取得失敗は exit 1 internal_error、IOException/UnauthorizedAccessException は exit 6 local_io_error、ACL 不一致は exit 5 verification_failed）",
+      "before_string": "  5. `--apply` を再試行する前にドライラン `pgextwin install ... --proof-dir DIR --json` を実行し、`Verified plan only` を確認する。\n\n### `OWNERS.json` 台帳の確認\n- `<PGROOT>\\.pgextwin-install\\OWNERS.json`（`sequence`・`lastGrant` および `owners[]` 内の `path`・`extension`・`hash`・`sequence`・`assetSha256`）を確認し、CLI 管理対象ファイルと現在の認可シーケンス下限を把握します。\n- 既存 CLI 管理ファイルを `--replace` なしで更新しようとした場合や、CLI 未管理／外部改変ファイルと衝突した場合は、保護のため `verification_failed`（終了コード `5`）で拒否されます。\n\n### 再実行可否の判断基準\n- **入力修正後にそのまま再実行可能**: ドライラン失敗（PostgreSQL ファイル未変更）、`install_proofs_required` / `install_trust_not_configured` / `install_route_not_approved` / `install_asset_too_large` / `no_match` / `ambiguous_target` / `invalid_argument` / `unsupported_install_target`、`postgres` 稼働中（停止後に再実行）、既存 CLI 管理ファイルへの `--replace` 未指定（`--apply --replace` で再実行）。\n- **運用者確認なしに `--apply` を再実行しないこと**: `JOURNAL.json` / `pending` 残存、`local_io_error`（終了コード `6`、NTFS ACL／ロック失敗）、未管理／外部改変ファイル衝突、過去シーケンス再送または期限切れ（`sequence < OWNERS.json.sequence` — `catalog@main` からの新しい署名済み `INSTALL-AUTHORIZATION.json` が必要）。",
+      "after_string": "  5. `--apply` を再試行する前にドライラン `pgextwin install ... --proof-dir DIR --json` を実行し、`\"status\":\"ok\"`・`\"phase\":\"plan\"`・`\"dryRun\":true`（`--json` 省略時は `Verified plan only:`）を確認する。\n\n### `OWNERS.json` 台帳の確認\n- `<PGROOT>\\.pgextwin-install\\OWNERS.json`（`sequence`・`lastGrant` および `owners[]` 内の `path`・`extension`・`hash`・`sequence`・`assetSha256`）を確認し、CLI 管理対象ファイルと現在の認可シーケンス下限を把握します。\n- 既存 CLI 管理ファイルを `--replace` なしで更新しようとした場合や、CLI 未管理／外部改変ファイルと衝突した場合は、保護のため `verification_failed`（終了コード `5`）で拒否されます。\n\n### 再実行可否の判断基準\n- **入力修正後にそのまま再実行可能**: ドライラン失敗（PostgreSQL ファイル未変更）、`install_proofs_required` / `install_trust_not_configured` / `install_route_not_approved` / `install_asset_too_large` / `no_match` / `ambiguous_target` / `invalid_argument` / `unsupported_install_target`、`postgres` 稼働中（停止後に再実行）、既存 CLI 管理ファイルへの `--replace` 未指定（`--apply --replace` で再実行）。\n- **運用者確認なしに `--apply` を再実行しないこと**: `JOURNAL.json` / `pending` 残存、`local_io_error`（終了コード `6`、ローカル I/O・アクセス失敗）または `internal_error`（終了コード `1`、Win32 `LOCK`・ハンドル・ACL 読取失敗など）、未管理／外部改変ファイル衝突（`verification_failed`、終了コード `5`）、過去シーケンス再送または期限切れ（`sequence < OWNERS.json.sequence` — `catalog@main` からの新しい署名済み `INSTALL-AUTHORIZATION.json` が必要）。"
+    },
+    {
+      "hunk_id": "FACT-05",
+      "pair_id": "FACT-PAIR-03",
+      "lang": "en",
+      "upstream_pr": 1708,
+      "upstream_hunk_id": "REMAIN-07",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "site/en/docs/recipes.md",
+      "implementation_basis": "InstallCandidate.cs:32-59 & Program.cs:624 (offline install still requires positional NAME and --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH)",
+      "before_string": "4. Deploy verified files via offline `pgextwin install --offline (--bundle DIR | --cache DIR) --proof-dir PROOF_DIR --apply` (for eligible central ZIPs with PostgreSQL stopped) or manually following the [Install Guide](install.md).",
+      "after_string": "4. Deploy verified files via offline `pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --offline (--bundle DIR | --cache DIR) --proof-dir PROOF_DIR --apply` (for eligible central ZIPs with PostgreSQL stopped) or manually following the [Install Guide](install.md)."
+    },
+    {
+      "hunk_id": "FACT-06",
+      "pair_id": "FACT-PAIR-03",
+      "lang": "ja",
+      "upstream_pr": 1708,
+      "upstream_hunk_id": "REMAIN-08",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "site/ja/docs/recipes.md",
+      "implementation_basis": "InstallCandidate.cs:32-59 および Program.cs:624（オフライン実行でも位置引数 NAME および --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH が必須）",
+      "before_string": "4. 対象の中央ビルド ZIP 拡張では PostgreSQL 停止状態でオフライン `pgextwin install --offline (--bundle DIR | --cache DIR) --proof-dir PROOF_DIR --apply` を実行するか、または [インストールガイド](install.md) に従って手動配置します。",
+      "after_string": "4. 対象の中央ビルド ZIP 拡張では PostgreSQL 停止状態でオフライン `pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --offline (--bundle DIR | --cache DIR) --proof-dir PROOF_DIR --apply` を実行するか、または [インストールガイド](install.md) に従って手動配置します。"
+    }
+  ]
+}
