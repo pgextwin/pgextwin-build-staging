@@ -10,12 +10,35 @@ function Invoke-Checked([string]$Exe, [string[]]$ArgsList) {
     & $Exe @ArgsList | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "$Exe failed ($LASTEXITCODE)" }
 }
+# pg_ctl can print "server started" while its inherited pipe stays open on Windows.
+# File-redirection plus bounded process waits avoid retaining a native pipeline.
+function Invoke-Bounded([string]$Exe,[string[]]$ArgsList,[int]$Seconds,[string]$Label) {
+ Write-Host "PROBE_PHASE $Label begin"
+ $stdout=Join-Path $root "$Label.stdout"
+ $stderr=Join-Path $root "$Label.stderr"
+ # All arguments here are fixed flags or isolated filesystem paths; reject embedded quotes.
+ if(@($ArgsList | Where-Object { $_.Contains('"') }).Count){throw 'Unexpected quoted process argument'}
+ $quoted=($ArgsList | ForEach-Object { '"' + $_ + '"' }) -join ' '
+ $proc=Start-Process -FilePath $Exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+ try {
+  if(!$proc.WaitForExit($Seconds*1000)){
+   $proc.Kill($true)
+   throw "$Label timed out after $Seconds seconds"
+  }
+  $exit=$proc.ExitCode
+  Get-Content $stdout -Tail 40 -ErrorAction SilentlyContinue | Out-Host
+  Get-Content $stderr -Tail 40 -ErrorAction SilentlyContinue | Out-Host
+  if($exit -ne 0){throw "$Label failed ($exit)"}
+  Write-Host "PROBE_PHASE $Label passed"
+ } finally { $proc.Dispose() }
+}
 function Read-Checked([string]$Exe, [string]$Arg) {
     $value = (& $Exe $Arg | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or !$value) { throw "$Exe $Arg failed" }
     return $value
 }
 $started = $false
+$phase = 'build'
 $portPatchHash = $null
 $portPatchApplied = $false
 try {
@@ -65,14 +88,16 @@ try {
     $data = Join-Path $root 'data'
     $serverLog = Join-Path $root 'server.log'
     $pgCtl = Join-Path $pg 'bin\pg_ctl.exe'
+    $phase = 'pg-init'
     Invoke-Checked (Join-Path $pg 'bin\initdb.exe') @('-D',$data,'-U','postgres','--auth=trust','-E','UTF8')
     @"
 port=55439
 listen_addresses='127.0.0.1'
 shared_preload_libraries='pg_parquet'
 "@ | Add-Content (Join-Path $data 'postgresql.conf') -Encoding ascii
-    Invoke-Checked $pgCtl @('-D',$data,'-l',$serverLog,'-w','start')
+    $phase = 'pg-start'
     $started = $true
+    Invoke-Bounded $pgCtl @('-D',$data,'-l',$serverLog,'-w','-t','30','start') 45 'pg-start'
     $file = (Join-Path $root 'fixture.parquet').Replace('\','/').Replace("'","''")
     $sql = @'
 CREATE EXTENSION pg_parquet;
@@ -90,7 +115,11 @@ END IF; END $dollar$;
     $sql = $sql.Replace('__FIXTURE__',$file)
     $sqlPath = Join-Path $root 'smoke.sql'
     Set-Content $sqlPath $sql -Encoding utf8NoBOM
+    $phase = 'pg-smoke'
+    Write-Host 'PROBE_PHASE pg-smoke begin'
     Invoke-Checked (Join-Path $pg 'bin\psql.exe') @('-X','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f',$sqlPath)
+    Write-Host 'PROBE_PHASE pg-smoke passed'
+    $phase = 'scratch-package'
     $stage = Join-Path $root 'package'
     New-Item -ItemType Directory (Join-Path $stage 'lib'),(Join-Path $stage 'share\extension') -Force | Out-Null
     Copy-Item $dll (Join-Path $stage 'lib')
@@ -104,12 +133,13 @@ END IF; END $dollar$;
     $package = Join-Path $root 'pg_parquet-0.6.2-pg17-windows-x64-candidate.zip'
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $package
     $sha = (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant()
-    Invoke-Checked $pgCtl @('-D',$data,'-m','fast','-w','stop')
+    $phase = 'pg-stop'
+    Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop'
     $started = $false
     @{ status='pass'; upstreamCommit=$pin; pgMajor=17; pgrx='0.19.3'; sdkSha256=$expected; cargoLockSha256=$lockHash; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; zipSha256=$sha; zipBytes=(Get-Item $package).Length; sqlCount=$sqlFiles.Count; createExtension=$true; localParquetRoundTrip=$true; redistributionNoticeComplete=$false; originalUpload=$false } | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
 } catch {
-    @{status='fail'; upstreamCommit=$pin; pgMajor=17; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
+    @{status='fail'; phase=$phase; upstreamCommit=$pin; pgMajor=17; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
     throw
 } finally {
-    if ($started) { Invoke-Checked $pgCtl @('-D',$data,'-m','fast','-w','stop') }
+    if ($started) { Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop-cleanup' }
 }

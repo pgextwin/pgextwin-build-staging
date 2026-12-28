@@ -48,5 +48,17 @@
         "msvcImportIndirection": "https://learn.microsoft.com/en-us/cpp/build/importing-data-using-declspec-dllimport?view=msvc-170"
       }
     }
+  },
+  "windowsProbeProcessFix": {
+    "reproducedRunId": 52315529969,
+    "reproducedHead": "efe1884dbd4394cf81b96a1f35d4a7a69966e7b2",
+    "observedFailure": "Release build/link and extension installation, initdb, and pg_ctl server started observed; no subsequent SQL output or receipt before the existing 120-minute timeout.",
+    "provenAnalog": {
+      "pr": 1783,
+      "head": "14d79e7a1746bcdab0731ac1a6d5f623578159c8",
+      "run": 52321614021,
+      "scope": "File-redirected pg_ctl and bounded Process.WaitForExit; pg-start/smoke/stop passed."
+    },
+    "scope": "pg_ctl start/stop/cleanup only use bounded native process file redirection. Existing SQL fixture/psql invocation remains unchanged; explicit phase markers and failed receipt phase identify any subsequent stop."
   }
 }
