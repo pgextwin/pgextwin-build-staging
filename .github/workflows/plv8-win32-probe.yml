@@ -40,7 +40,14 @@ jobs:
           Get-ChildItem "$env:RUNNER_TEMP\upstream\deps\v8-cmake" -Recurse -Depth 3 -File |
             Where-Object { $_.Name -match '^(LICENSE|LICENCE|COPYING)' } |
             ForEach-Object { $_.FullName.Replace("$env:RUNNER_TEMP\upstream\",'') } | Out-Host
+      - name: Cache V8 build (pinned v8-cmake submodule)
+        id: v8cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/build-v8
+          key: plv8-v8-11.5-msvc-90d6634d-v1
       - name: Build V8 11.5 from source with MSVC (static, i18n off)
+        if: steps.v8cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
