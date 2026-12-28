@@ -9,11 +9,11 @@ function N([string]$Exe,[string[]]$Argv) {
  & $Exe @Argv | Out-Host
  if ($LASTEXITCODE -ne 0) { throw "$Exe exit $LASTEXITCODE" }
 }
-function H($p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLowerInvariant() }
+function Get-ProbeSha256($p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLowerInvariant() }
 function Blob($p,$expected) { if ((git hash-object -- $p).Trim() -cne $expected) { throw "source blob mismatch: $p" } }
 function Download($u,$p,$sha) {
  Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $p
- if ((H $p) -cne $sha) { throw 'download digest mismatch' }
+ if ((Get-ProbeSha256 $p) -cne $sha) { throw 'download digest mismatch' }
 }
 try {
  if ($c.pgMajor -ne 17 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
@@ -63,7 +63,7 @@ try {
  N cargo @('pgrx','init','--pg17',$pgConfig,'--no-run')
  $r.stage='dependency-resolution'
  if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
- $lock=H (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
+ $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
  if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
  $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
  N cargo @('fetch','--locked','--target',$c.target)
@@ -71,7 +71,7 @@ try {
  $r.stage='build';$out=Join-Path $root 'packages'
  New-Item -ItemType Directory -Path $out | Out-Null
  N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features','pg17')
- if ((H (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
+ if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
  $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.dll'))
  $ctls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.control'))
  $sqls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'--*.sql'))
@@ -102,7 +102,7 @@ try {
   if (-not $lic.text) { throw 'empty dependency license text' }
   ($lic.id+" "+($lic.used_by | ConvertTo-Json -Depth 10 -Compress)+[Environment]::NewLine+$lic.text+[Environment]::NewLine) | Add-Content -LiteralPath $notice -Encoding utf8
  }
- $r.notices=@{licenseTexts=@($about.licenses).Count;licenseJsonSha256=(H $aboutJson);noticeSha256=(H $notice);candidatePolicyOnly=$true}
+ $r.notices=@{licenseTexts=@($about.licenses).Count;licenseJsonSha256=(Get-ProbeSha256 $aboutJson);noticeSha256=(Get-ProbeSha256 $notice);candidatePolicyOnly=$true}
  $metaText=(& cargo metadata --locked --offline --format-version 1 --manifest-path $c.manifestPath --no-default-features --features pg17 --filter-platform $c.target | Out-String)
  if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
  $meta=$metaText | ConvertFrom-Json
@@ -113,7 +113,7 @@ try {
    Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload ('licenses\'+$pkg.name+'-'+$pkg.version+'-'+$f.Name))
   }
  }
- if ((H (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
+ if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
  $r.stage='installation'
  if ($null -ne $c.vectorDependency) {
   $vZip=Join-Path $root 'vector.zip';$vd=Join-Path $root 'vector'
@@ -127,7 +127,7 @@ try {
   Copy-Item -LiteralPath $vDll[0].FullName -Destination (Join-Path $pgHome 'lib')
   Copy-Item -LiteralPath $vCtl[0].FullName -Destination (Join-Path $pgHome 'share\extension')
   foreach ($f in $vSql) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
-  $r.vectorDependencySha256=(H $vZip)
+  $r.vectorDependencySha256=(Get-ProbeSha256 $vZip)
  }
  foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'lib') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'lib') }
  foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'share\extension') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
@@ -147,7 +147,7 @@ try {
   if (@($entries | Where-Object { $_ -like ('share/extension/'+$c.extension+'--*.sql') }).Count -lt 1) { throw 'ZIP SQL missing' }
   if ('lib/vector.dll' -in $entries) { throw 'prerequisite bundled' }
  } finally { $z.Dispose() }
- $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(H $zip);members=$entries.Count;uploaded=$false}
+ $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
  $r.stage='complete';$r.success=$true
 } catch { $r.failure=$_.Exception.Message;throw }
 finally {
