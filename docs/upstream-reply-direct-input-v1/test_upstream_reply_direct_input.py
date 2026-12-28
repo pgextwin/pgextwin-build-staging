@@ -24,7 +24,8 @@ class TestUpstreamReplyDirectInput(unittest.TestCase):
     def test_set_user_draft_and_nuance(self) -> None:
         data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
         item = data["items"][0]
-        self.assertEqual(item["recommendation"], "reply")
+        self.assertEqual(item["decision"], "reply")
+        self.assertEqual(item["repository"], "pgaudit/set_user")
         self.assertIn("@dwsteele", item["draft_en"])
         self.assertIn("unofficial Windows builds", item["draft_en"])
         self.assertIn("Windows CI", item["draft_en"])
@@ -47,13 +48,16 @@ class TestUpstreamReplyDirectInput(unittest.TestCase):
         self.assertIn("送信前チェックリスト", md_text)
         self.assertIn("https://github.com/pgaudit/set_user/issues/102", md_text)
 
-    def test_closed_items_and_no_forbidden_tokens(self) -> None:
+    def test_closed_items_no_reply_decision_and_no_forbidden_tokens(self) -> None:
         data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        expected_repos = {"plpgsql_check#237": "okbob/plpgsql_check", "pg_repack#503": "reorg/pg_repack"}
         for item in data["items"][1:]:
+            self.assertEqual(item["decision"], "no_reply_needed")
             self.assertEqual(item["recommendation"], "no_reply_needed")
+            self.assertFalse(item["sendReply"])
+            self.assertEqual(item["repository"], expected_repos[item["id"]])
             self.assertTrue(item["reason_ja"].strip())
-            self.assertTrue(item["optionalShortThanks_en"].strip())
-            self.assertTrue(item["optionalShortThanks_ja"].strip())
+            self.assertGreaterEqual(len(item["grounds_ja"]), 3)
 
         combined = JSON_PATH.read_text(encoding="utf-8") + "\n" + MD_PATH.read_text(encoding="utf-8")
         for token in FORBIDDEN:

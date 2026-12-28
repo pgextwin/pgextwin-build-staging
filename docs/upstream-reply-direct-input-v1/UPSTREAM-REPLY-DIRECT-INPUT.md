@@ -53,31 +53,31 @@ Once we align on those details, we can prepare a minimal initial PR for your rev
 
 ---
 
-## 2. クローズ済み 2 件の判断材料（`plpgsql_check` #237 / `pg_repack` #503）
+## 2. クローズ済み 2 件の返信要否判定（`plpgsql_check` #237 / `pg_repack` #503）
 
-### 2-1. `plpgsql_check` Discussion #237（Pavel Stehule 氏）
-- **事実前提**: Pavel Stehule 氏が感謝のうえ `resolved` としてクローズ済み。
-- **推奨判断**: **原則「返信不要」**
-- **理由**:
-  - すでにメンテナが感謝を述べて `resolved` としてクローズしているため、情報共有・確認の目的は完了している。
-  - GitHub Discussions ではクローズ済みスレッドに短いお礼コメントを追加するとメンテナや購読者へ再通知が飛ぶため、新たな技術情報やフォローアップ事項がない場合はリアクション（👍 / 🙏 など）のみで留めるのが OSS の一般的な礼儀として負担が少ない。
-- **どうしても短いお礼を返す場合の任意案（EN / JA）**:
-  - **EN**: `Thank you for the kind response and for marking this as resolved. We appreciate your time and work on plpgsql_check!`
-  - **JA**: 「丁寧なご返信と resolved への更新をありがとうございます。お時間と `plpgsql_check` の開発に感謝いたします。」
+### 2-1. `plpgsql_check` Discussion #237（`okbob/plpgsql_check`、Pavel Stehule 氏）
+- **対象スレッド**: `https://github.com/okbob/plpgsql_check/discussions/237`
+- **事実前提**: Pavel Stehule 氏が感謝のうえ `resolved` としてクローズ済み。追加の質問・宿題・技術的懸念は提示されていない。
+- **最終判定**: **返信不要（`no_reply_needed`）** — 送信文面なし（実送信対象外）
+- **判定根拠**:
+  1. メンテナ自身が感謝を述べて `resolved` としてクローズしており、連絡・確認の目的は完結している。
+  2. 新たな技術情報やアクションがない状態でクローズ済み Discussion にコメントを追記すると、メンテナおよび購読者へ不要な再通知が発生する。
+  3. OSS コミュニティの慣例上、クローズ済みの感謝返信に対してはコメントではなく絵文字リアクション（👍 / 🙏）のみで感謝を示すのがメンテナ負担を最小化する適切な対応である。
 
-### 2-2. `pg_repack` Issue #503（Artur Zakirov / `@za-arthur` 氏）
-- **事実前提**: Artur Zakirov（`za-arthur`）氏が感謝のうえクローズ済み。
-- **推奨判断**: **原則「返信不要」**
-- **理由**:
-  - GitHub Issues で感謝のうえクローズ済みのスレッドに追加コメントを投稿すると、通知の再発だけでなくメンテナに「再オープンが必要か確認させる」ノイズを生じやすい。
-  - 追加の質問や技術的な懸案がない限り、絵文字リアクション（👍 / 🙏 等）で感謝を示すのが最も配慮ある対応。
-- **どうしても短いお礼を返す場合の任意案（EN / JA）**:
-  - **EN**: `Thanks for the response and for closing this out, @za-arthur — appreciate your time and work on pg_repack!`
-  - **JA**: 「ご返信とクローズ対応をありがとうございます、@za-arthur さん。お時間と `pg_repack` の開発に感謝いたします。」
+### 2-2. `pg_repack` Issue #503（`reorg/pg_repack`、Artur Zakirov / `@za-arthur` 氏）
+- **対象スレッド**: `https://github.com/reorg/pg_repack/issues/503`
+- **事実前提**: Artur Zakirov（`za-arthur`）氏が感謝のうえクローズ済み。追加の質問・宿題・技術的懸念は提示されていない。
+- **最終判定**: **返信不要（`no_reply_needed`）** — 送信文面なし（実送信対象外）
+- **判定根拠**:
+  1. メンテナが感謝のうえ Issue をクローズしており、未解決の確認事項・フォローアップ要求は残っていない。
+  2. クローズ済み Issue へのお礼コメント追記は、再通知の発生に加えて「再オープンが必要かどうか確認させる」ノイズをメンテナ側に生じやすい。
+  3. 新たな技術的報告が発生しない限りコメントは控え、必要であれば絵文字リアクション（👍 / 🙏）のみで完結させるのが適切である。
 
 ---
 
 ## 3. 送信前チェックリスト（`set_user` #102 用・実送信前確認）
+
+> `plpgsql_check` #237 および `pg_repack` #503 は「返信不要（実送信対象外）」と確定判定したため、送信対象は `pgaudit/set_user` Issue `#102` の 1 件のみです。
 
 - **宛先（Recipient）**
   - [ ] メンション先が `@dwsteele`（David Steele 氏）で誤記がないこと
@@ -85,7 +85,7 @@ Once we align on those details, we can prepare a minimal initial PR for your rev
 - **スレッド（Target Thread）**
   - [ ] 投稿先リポジトリが `pgaudit/set_user`、対象スレッドが Issue `#102`（`https://github.com/pgaudit/set_user/issues/102`）であること
   - [ ] 対象スレッドが現在も `OPEN` かつ直近コメントに新規の前提変化がないこと
-  - [ ] クローズ済みの `plpgsql_check` #237 / `pg_repack` #503 へ誤投稿しないこと
+  - [ ] 返信不要判定の `okbob/plpgsql_check` #237 / `reorg/pg_repack` #503 へ誤投稿しないこと
 - **署名表記（Sender & Signature）**
   - [ ] 投稿に使用する GitHub アカウントが、元の Issue #102 投稿時と同一のプロジェクト管理者アカウントであること
   - [ ] 本文中の主語・立場が pgextwin の非公式 Windows ビルド提供者（`our unofficial Windows builds` / `Through pgextwin`）として一貫していること
