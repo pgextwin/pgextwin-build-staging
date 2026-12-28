@@ -1,0 +1,209 @@
+diff --git a/tools/registry-v1/update_hypopg_pg18_registry.py b/tools/registry-v1/update_hypopg_pg18_registry.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/update_hypopg_pg18_registry.py
+@@ -0,0 +1,157 @@
++"""Plan one central HypoPG PG18 registry change, without fabricating approvals.
++
++A new packaging revision must be a distinct route under the existing schema.
++Only the selected PG18 row may change. The remaining four selected rows stay
++exact, but their shared approval scope necessarily changes; actual reviewed
++bindings must be supplied separately before an unsigned registry may be emitted.
++"""
++import argparse
++import copy
++import hashlib
++import json
++import re
++from pathlib import Path
++from compile_feed import canonical, compile_feed, compute_approval_binding
++from test_inventory_consistency import strict_json, verify_baseline, verify_registry
++
++CATALOG_ID=1512723737
++BUILD_ID=1512723678
++CORPUS=Path(__file__).with_name("inventory-review-baseline.json")
++TARGET=("hypopg",18,"x64")
++def require(ok,reason):
++    if not ok: raise ValueError(reason)
++def sha(raw):return hashlib.sha256(raw).hexdigest()
++def strict_bytes(raw):
++    def pairs(xs):
++        d={}
++        for k,v in xs:
++            require(k not in d,"duplicate source property")
++            d[k]=v
++        return d
++    return json.loads(raw,object_pairs_hook=pairs)
++def feed(doc,commit):
++    return compile_feed(doc,catalog_commit=commit,catalog_repository_id=CATALOG_ID,build_repository_id=BUILD_ID)
++def selected(doc,commit):
++    rows=feed(doc,commit)["items"]
++    out={(x["name"],x["pgMajor"],x["architecture"]):x for x in rows}
++    require(len(out)==len(rows),"duplicate selected slots")
++    return out
++def target_route(doc):
++    provider=next(x for x in doc["providers"] if x["id"]=="pgextwin-build")
++    require(provider["origin"]=="central" and provider["githubRepositoryId"]==BUILD_ID,"current central provider ID differs")
++    pkg=next(x for x in doc["packages"] if x["name"]=="hypopg")
++    routes=[r for r in pkg["routes"] if r["providerId"]==provider["id"] and 18 in r["pgMajors"]]
++    require(len(routes)==1,"one existing central HypoPG PG18 route required")
++    r=routes[0];assets=[x for x in r["release"]["assets"] if x["pgMajor"]==18 and x["architecture"]=="x64"]
++    require(len(assets)==1,"one existing PG18 ZIP required")
++    return provider,pkg,r,assets[0]
++def evidence(route,asset,kind,suffix):
++    url=asset["downloadUrl"].removesuffix(".zip")+suffix
++    ref=[x for x in route["release"]["evidenceRefs"] if x["kind"]==kind and x["url"]==url]
++    require(len(ref)==1,"exact current target evidence reference missing")
++    return ref[0]
++def current_input(doc):
++    _,_,r,a=target_route(doc)
++    return {"releaseId":a["releaseId"],"assetId":a["assetId"],"bytes":a["bytes"],"sha256":a["sha256"],
++        "tag":a["releaseTag"],"assetName":a["assetName"],"url":a["downloadUrl"],
++        "proofSha256":evidence(r,a,"provenance",".slsa.sigstore.json")["sha256"],
++        "sbomSha256":evidence(r,a,"sbom",".spdx.json")["sha256"]}
++def unsigned_plan(original,values,commit):
++    prior=selected(original,commit)
++    _,_,old_route,old_asset=target_route(original)
++    current=current_input(original)
++    require(set(values)==set(current),"exact release and evidence fields required")
++    for n in ("releaseId","assetId","bytes"):
++        require(type(values[n]) is int and values[n]>0,"positive actual release asset pin required")
++    for n in ("sha256","proofSha256","sbomSha256"):
++        require(re.fullmatch(r"[0-9a-f]{64}",values[n]),"exact SHA-256 required")
++    if values==current:return original,None,prior
++    version=old_route["release"]["version"]
++    m=re.fullmatch(r"hypopg/v"+re.escape(version)+r"-windows\.([1-9][0-9]*)",values["tag"])
++    require(m is not None,"only a packaging revision of existing HypoPG version is in scope")
++    revision=int(m.group(1))
++    require(revision>=old_route["release"]["packagingRevision"],"do not roll back packaging revision")
++    require(values["url"]=="https://github.com/pgextwin/build/releases/download/"+values["tag"]+"/"+values["assetName"],"public asset URL differs from exact tag/basename")
++    require(values["assetName"].startswith("hypopg-") and values["assetName"].endswith("-pg18-windows-x64.zip"),"target basename differs")
++    doc=copy.deepcopy(original)
++    provider,pkg,r,a=target_route(doc)
++    replacement=copy.deepcopy(r)
++    replacement["pgMajors"]=[18]
++    rel=replacement["release"];rel["packagingRevision"]=revision
++    new=copy.deepcopy(a)
++    new.update({k:values[k] for k in ("releaseId","assetId","bytes","sha256","assetName")})
++    new["releaseTag"]=values["tag"];new["downloadUrl"]=values["url"]
++    rel["assets"]=[new]
++    # Other routes retain their historical evidence byte-for-byte. Only the new
++    # selected slot receives the exact new provenance and SBOM pins.
++    for kind,suffix,key in (("provenance",".slsa.sigstore.json","proofSha256"),("sbom",".spdx.json","sbomSha256")):
++        old_ref=evidence(replacement,a,kind,suffix)
++        old_ref["url"]=new["downloadUrl"].removesuffix(".zip")+suffix
++        old_ref["sha256"]=values[key]
++    other=[pg for pg in r["pgMajors"] if pg!=18]
++    changed_routes={}
++    if other:
++        r["pgMajors"]=other
++        r["release"]["assets"]=[x for x in r["release"]["assets"] if x["pgMajor"]!=18]
++        changed_routes["remaining"]=r
++        pkg["routes"].insert(pkg["routes"].index(r)+1,replacement)
++    else:
++        pkg["routes"][pkg["routes"].index(r)]=replacement
++    changed_routes["target"]=replacement
++    expected={}
++    for label,route in changed_routes.items():
++        route["release"]["approval"]={"status":"pending","reviewedBy":None,"reviewedAt":None,"reviewDigest":None}
++        expected[label]={"pgMajors":route["pgMajors"],"reviewDigest":compute_approval_binding("hypopg",provider,route)}
++    require(all(x==y for x,y in zip([x for x in original["packages"] if x["name"]!="hypopg"],[x for x in doc["packages"] if x["name"]!="hypopg"])),
++        "non-target package changed")
++    require(original["providers"]==doc["providers"] and len(original["packages"])==len(doc["packages"]),"registry roster changed")
++    return doc,expected,prior
++def apply_reviews(doc,expected,review_records,prior,commit):
++    require(expected is not None and set(review_records)==set(expected),"separate actual route review records required")
++    _,pkg,_,_=target_route(doc)
++    for label,req in expected.items():
++        record=review_records[label]
++        require(set(record)=={"status","reviewedBy","reviewedAt","reviewDigest"} and record["status"]=="approved" and
++                record["reviewDigest"]==req["reviewDigest"],"supplied actual review does not bind exact changed scope")
++        route=[r for r in pkg["routes"] if r["providerId"]=="pgextwin-build" and r["pgMajors"]==req["pgMajors"]]
++        require(len(route)==1,"route scope differs")
++        route[0]["release"]["approval"]=copy.deepcopy(record)
++    after=selected(doc,commit)
++    require(set(after)==set(prior),"selected roster changed")
++    changed={key for key in prior if canonical(prior[key])!=canonical(after[key])}
++    require(changed=={TARGET},"a non-target selected slot changed or target did not move")
++    verify_registry(doc,verify_baseline(strict_json(CORPUS)))
++    return after
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--registry",type=Path,required=True);p.add_argument("--catalog-commit",required=True)
++    for key in ("release-id","asset-id","bytes"):p.add_argument("--"+key,type=int,required=True)
++    for key in ("sha256","tag","asset-name","url","proof-sha256","sbom-sha256"):p.add_argument("--"+key,required=True)
++    p.add_argument("--review-file",type=Path);p.add_argument("--dry-run",action="store_true");p.add_argument("--output",type=Path)
++    a=p.parse_args()
++    require(a.dry_run!=(a.output is not None),"choose dry-run or a new unsigned candidate output")
++    raw=a.registry.read_bytes();original=strict_bytes(raw)
++    verify_registry(original,verify_baseline(strict_json(CORPUS)))
++    values={"releaseId":a.release_id,"assetId":a.asset_id,"bytes":a.bytes,"sha256":a.sha256,"tag":a.tag,
++        "assetName":a.asset_name,"url":a.url,"proofSha256":a.proof_sha256,"sbomSha256":a.sbom_sha256}
++    doc,expected,prior=unsigned_plan(original,values,a.catalog_commit)
++    if expected is None:
++        result={"sourceSha256":sha(raw),"selectedChanged":0,"selectedUnchanged":len(prior),"byteIdentical":True,"reviewScopeChanges":[]}
++        rendered=raw
++    elif a.review_file is None:
++        require(a.dry_run,"actual review bindings absent; no registry candidate emitted")
++        result={"sourceSha256":sha(raw),"selectedChanged":None,"selectedUnchanged":None,
++            "proposedRouteReviewBindings":expected,"remainingApprovalScopeAffected":expected.get("remaining",{}).get("pgMajors",[]),
++            "unsignedRegistryEmitted":False}
++        rendered=None
++    else:
++        after=apply_reviews(doc,expected,strict_bytes(a.review_file.read_bytes()),prior,a.catalog_commit)
++        result={"sourceSha256":sha(raw),"selectedChanged":1,"selectedUnchanged":len(after)-1,
++            "remainingApprovalScopeAffected":expected.get("remaining",{}).get("pgMajors",[]),"reviewBindingsSupplied":True}
++        rendered=canonical(doc)
++    if a.output:
++        require(rendered is not None and a.output.resolve()!=a.registry.resolve(),"source overwrite prohibited")
++        with a.output.open("xb") as f:f.write(rendered)
++        result["unsignedRegistryEmitted"]=True;result["outputSha256"]=sha(rendered)
++    print(json.dumps(result,sort_keys=True))
++if __name__=="__main__":main()
+diff --git a/tools/registry-v1/test_update_hypopg_pg18_registry.py b/tools/registry-v1/test_update_hypopg_pg18_registry.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_update_hypopg_pg18_registry.py
+@@ -0,0 +1,42 @@
++"""Actual registry dry-run plus in-memory synthetic review-scope test only."""
++import argparse,copy,unittest
++from pathlib import Path
++from update_hypopg_pg18_registry import (strict_bytes,current_input,unsigned_plan,apply_reviews,
++    selected,TARGET,sha,canonical,feed)
++class Tests(unittest.TestCase):
++    def plan(self):
++        v=current_input(original)
++        # Synthetic inputs never written or accepted as public Release evidence.
++        v.update(releaseId=9000000000000000001,assetId=9000000000000000002,bytes=v["bytes"]+1,
++            sha256="3"*64,tag="hypopg/v1.4.6-windows.999999",proofSha256="4"*64,sbomSha256="5"*64)
++        v["url"]="https://github.com/pgextwin/build/releases/download/"+v["tag"]+"/"+v["assetName"]
++        return unsigned_plan(original,v,args.catalog_commit)
++    def test_real_current_exact_noop(self):
++        doc,required,prior=unsigned_plan(original,current_input(original),args.catalog_commit)
++        self.assertIs(doc,original);self.assertIsNone(required);self.assertEqual(len(prior),318)
++    def test_fixture_requires_review_scopes(self):
++        doc,required,prior=self.plan()
++        self.assertEqual(required["remaining"]["pgMajors"],[15,16,17,19])
++        self.assertEqual(required["target"]["pgMajors"],[18])
++        with self.assertRaises(ValueError):apply_reviews(doc,required,{},prior,args.catalog_commit)
++    def test_fixture_old_approval_not_reused(self):
++        doc,required,prior=self.plan()
++        old=next(p for p in original["packages"] if p["name"]=="hypopg")["routes"][0]["release"]["approval"]
++        with self.assertRaises(ValueError):apply_reviews(doc,required,{"remaining":old,"target":old},prior,args.catalog_commit)
++    def test_fixture_exact_selected_change(self):
++        doc,required,prior=self.plan()
++        # Test-only approvals generated in memory; never written to a registry.
++        fixture={k:{"status":"approved","reviewedBy":"FIXTURE-ONLY-NOT-APPROVAL","reviewedAt":"2026-12-28","reviewDigest":v["reviewDigest"]} for k,v in required.items()}
++        after=apply_reviews(doc,required,fixture,prior,args.catalog_commit)
++        self.assertEqual({k for k in prior if canonical(prior[k])!=canonical(after[k])},{TARGET})
++        self.assertEqual(len(after),318)
++        self.assertEqual([p for p in original["packages"] if p["name"]!="hypopg"],[p for p in doc["packages"] if p["name"]!="hypopg"])
++        self.assertEqual(sum(len(r["release"]["assets"]) for p in original["packages"] for r in p["routes"]),sum(len(r["release"]["assets"]) for p in doc["packages"] for r in p["routes"]))
++    def test_fixture_wrong_review_binding_rejected(self):
++        doc,required,prior=self.plan()
++        fixture={k:{"status":"approved","reviewedBy":"FIXTURE-ONLY-NOT-APPROVAL","reviewedAt":"2026-12-28","reviewDigest":"0"*64} for k in required}
++        with self.assertRaises(ValueError):apply_reviews(doc,required,fixture,prior,args.catalog_commit)
++if __name__=="__main__":
++    p=argparse.ArgumentParser();p.add_argument("--registry",type=Path,required=True);p.add_argument("--catalog-commit",required=True);args=p.parse_args()
++    original=strict_bytes(args.registry.read_bytes())
++    unittest.main(argv=["test"],verbosity=2)
