@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "phase-b-b6-secret-app-inventory-observation-pack-v1",
+  "step_id": "B-6",
+  "line": "BUILD_LINE",
+  "status": "PRE_APPROVAL_TEMPLATE_ONLY",
+  "executed": false,
+  "secret_values_prohibited": true,
+  "owner_presentation_doc": "docs/phase-b-b6-secret-app-inventory-observation-pack-v1/B6-BUILD-SECRET-APP-INVENTORY-OBSERVATION-PACK.md",
+  "canonical_step_source_refs": [
+    "PR #1417 (PHASE-B-REPO-CHECKLISTS-AND-ENDPOINTS.md: B-6 Secret名・App連携の棚卸し, Q3C_* 4件, Org App 10件, Webhooks 0件)",
+    "PR #1616 (exactTargets repositoryId 1512723678 / 1405931353)",
+    "PR #1595 (phase_b_execution_input.py: B-7 verify_line_identity)"
+  ],
+  "non_duplication_checked_prs": [
+    "#1661 (Phase B B-5 build PVR observation pack)",
+    "#1660 (Phase B B-4 build protection/actions/no-pages observation pack)",
+    "#1659 (Phase B B-3 clean build rename observation pack)",
+    "#1657 (Phase B B-2 legacy build->build-dev observation pack)",
+    "#1653 (Phase B C-2 legacy catalog Pages stop observation pack)",
+    "#1656 (Phase B C-3 clean catalog rename observation pack)",
+    "#1655 (Phase B C-4 clean catalog Pages enable observation pack)",
+    "#1652 (G1 final integrated owner presentation v2)",
+    "#1651 (G1 batch decision 16-item presentation pack)",
+    "#1650 (archive27 pushed_at join)",
+    "#1654 (dot G1 offline fixture orchestrator)",
+    "#1658 (dot Phase B owner fixture mock E2E runner)"
+  ],
+  "exact_targets": {
+    "source_ref": "PR #1616 (349a082013cf29d760823569f75027eef88583a3)",
+    "inventory_target_clean_build": {
+      "role": "clean_build",
+      "repository_id": 1512723678,
+      "expected_full_name": "pgextwin/build",
+      "expected_visibility": "public",
+      "temporary_secret_names_to_audit": [
+        "Q3C_FRAME_BASE64",
+        "Q3C_FRAME_SHA256",
+        "Q3C_LOCK_BASE64",
+        "Q3C_LOCK_SHA256"
+      ],
+      "expected_unapproved_webhooks_count": 0,
+      "org_apps_total_audited": 10
+    },
+    "retired_legacy_build_maintained": {
+      "role": "legacy_build",
+      "repository_id": 1405931353,
+      "expected_full_name": "pgextwin/build-dev",
+      "expected_visibility": "private",
+      "expected_actions_enabled": false,
+      "expected_unnecessary_org_app_bindings_removed": true
+    }
+  },
+  "prerequisite_step_gates": [
+    {
+      "required_step": "B-2",
+      "reference_pr": "#1657",
+      "required_verdict": "PASS"
+    },
+    {
+      "required_step": "B-3",
+      "reference_pr": "#1659",
+      "required_verdict": "PASS"
+    },
+    {
+      "required_step": "B-4",
+      "reference_pr": "#1660",
+      "required_verdict": "PASS"
+    },
+    {
+      "required_step": "B-5",
+      "reference_pr": "#1661",
+      "required_verdict": "PASS"
+    }
+  ],
+  "next_step_gate": {
+    "next_step": "B-7",
+    "next_step_action": "verify_line_identity (final build-line verification on 1512723678 public & 1405931353 private)",
+    "subsequent_steps": [
+      "C-1..8 (catalog line cutover)"
+    ]
+  },
+  "retry_policy": {
+    "interval_seconds": 30,
+    "max_retries": 2,
+    "fail_closed_on_unresolved": true,
+    "allowed_verdicts": [
+      "PASS",
+      "UNRESOLVED",
+      "ROLLBACK_REQUIRED"
+    ]
+  },
+  "rollback_reference": {
+    "line_rollback_range": "BR-1..5",
+    "app_health_rollback_step": "BR-4",
+    "decision_sheet_pr": "#1519"
+  },
+  "numerator_movement": {
+    "pack_numerator_name": "Phase B手順B-6実行時観測・切り戻し判定の直接入力パック",
+    "before": "0/1",
+    "after": "1/1"
+  },
+  "real_process_numerators_unchanged": {
+    "g1_exact_target_final_confirmation": "0/1",
+    "unsupplied_inputs_total": 17,
+    "unsupplied_inputs_batch_decision": 16,
+    "unsupplied_inputs_runtime_observed": 1,
+    "unsupplied_inputs_pre_measurable": 0,
+    "phase_b_repos": "0/2",
+    "registry_genuine_generation": "0/1",
+    "signed_feed_real_asset": "0/1",
+    "cli_production_6": "0/6",
+    "public_docs_candidate_applied": "60/68文書・74/84配置",
+    "public_docs_clean_applied": "0/68文書・0/84配置",
+    "not_included_live_display": "8/29",
+    "not_included_live_switch": "0/21",
+    "external_verification": "0/1",
+    "seo": "0/6",
+    "upstream_approval": "0/79",
+    "upstream_sent": "0/79"
+  },
+  "runtime_observation_record": {
+    "observed_at_utc": null,
+    "observed_at_jst": null,
+    "b5_pass_reference": null,
+    "g1_approval_reference": null,
+    "build_repo_id": null,
+    "build_full_name": null,
+    "build_private": null,
+    "q3c_temporary_secrets_audited": null,
+    "unapproved_temporary_secrets_remaining_count": null,
+    "approved_secret_names_matched": null,
+    "approved_variable_names_matched": null,
+    "approved_environments_matched": null,
+    "unapproved_webhooks_count": null,
+    "org_apps_10_audited": null,
+    "org_apps_build_dev_unnecessary_removed": null,
+    "org_apps_clean_build_minimal_granted": null,
+    "b4_b5_settings_intact": null,
+    "legacy_build_dev_repo_id": null,
+    "legacy_build_dev_private": null,
+    "legacy_build_dev_actions_enabled": null,
+    "retry_count": null,
+    "final_verdict": null,
+    "rollback_execution_reference": null,
+    "recorded_by": null,
+    "notes": null
+  }
+}
