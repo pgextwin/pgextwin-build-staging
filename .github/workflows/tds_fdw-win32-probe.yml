@@ -67,11 +67,11 @@ jobs:
           # iconv: prefer EDB-bundled libiconv (dynamic, already in pg bin);
           # otherwise build pinned win-iconv statically into sybdb.dll.
           $iconvMode = 'none'
-          if ((Test-Path "$pg\include\iconv.h") -and (Test-Path "$pg\lib\libiconv.lib")) {
+          if ((Test-Path "$pg\include\iconv.h") -and (Test-Path "$pg\lib\iconv.lib")) {
             New-Item -ItemType Directory -Path "$ft\iconv\include" -Force | Out-Null
             New-Item -ItemType Directory -Path "$ft\iconv\lib" -Force | Out-Null
             Copy-Item "$pg\include\iconv.h" "$ft\iconv\include\"
-            Copy-Item "$pg\lib\libiconv.lib" "$ft\iconv\lib\iconv.lib"
+            Copy-Item "$pg\lib\iconv.lib" "$ft\iconv\lib\iconv.lib"
             $iconvMode = 'edb-libiconv-dynamic'
           } else {
             git clone --quiet https://github.com/win-iconv/win-iconv.git "$env:RUNNER_TEMP\win-iconv"
@@ -88,6 +88,8 @@ jobs:
             $iconvMode = 'win-iconv-0.0.10-static'
           }
           Write-Host "ICONV_MODE $iconvMode"
+          choco install gperf -y --no-progress | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'gperf install failed' }
           # TLS: FreeTDS has no Schannel backend (SSPI is authentication only);
           # use EDB-bundled OpenSSL dynamically (no OpenSSL DLL shipped by us).
           $sslArgs = @('-DWITH_OPENSSL=OFF')
