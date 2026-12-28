@@ -13,6 +13,7 @@ from pathlib import Path
 import muse_admin_readback as admin
 import archive27_presentation as archive_input
 import g1_triage_binding as triage_input
+import g1_owner_batch_input as owner_batch
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
@@ -59,7 +60,7 @@ def observed_for(kind,m,current):
 def semantic_archive(row):
     return (row["repositoryId"],row["fullName"],row["visibility"],row["archived"])
 
-def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL,protection_path=admin.PROTECTION,namespace_path=admin.NAMESPACE,archive_path=archive_input.PROJECTION,*,triage_path,triage_baseline_path):
+def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL,protection_path=admin.PROTECTION,namespace_path=admin.NAMESPACE,archive_path=archive_input.PROJECTION,*,triage_path,triage_baseline_path,owner_current_path=owner_batch.CURRENT,rollback_runbook_path):
     # Existing #1608 invariant checker validates its historical source, not a
     # newly imposed live condition. Its status/counters remain immutable.
     readiness=json.loads(bound(readiness_dir/"phase-b-cutover-readiness.json",BASE_SHA))
@@ -104,6 +105,8 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
     archive_presentation=archive_input.join_archive(archive_input.load(archive_path),readiness,targets,plan)
     triage,triage_baseline=triage_input.load(triage_path,triage_baseline_path)
     triage_presentation=triage_input.connect(triage,triage_baseline,plan,settings,archive_presentation,input_delta)
+    owner_current,rollback_runbook=owner_batch.load(owner_current_path,rollback_runbook_path)
+    owner_presentation=owner_batch.compose_owner_bundle(owner_current,rollback_runbook,targets,snapshot,settings,plan,input_delta,triage_presentation,archive_presentation,admin_by_id,engine)
     # The previous comparators own their comparisons. Bind every resulting
     # field to the existing Phase B step, rather than running another parity audit.
     clean_fields={}
@@ -185,7 +188,7 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
                 "publicProjectionSha256":admin.NAMESPACE_SHA,"independentlyRetrieved":False,
                 "namespaceObservations":namespace["namespaceObservations"],"executionTimeRecheck":"existing Phase B preflight unchanged"},
             "existingPlanSha256":plan["plan_sha256"],"lines":lines,
-            "archive27":archive_presentation,"existingPlannerTriageBinding":triage_presentation,
+            "archive27":archive_presentation,"existingPlannerTriageBinding":triage_presentation,"ownerBatchDirectInput":owner_presentation,
             "legacyCatalogPagesStop":{"step":"C-2","observedEnabled":admin_by_id[1405939279]["pages"]["present"],
                                       "conditionalGoalEnabled":False,"actualStopObserved":False,"observedSource":"Muse 09:02 current Pages readback"},
             "existingPlannerUnsupplied":plan["unsupplied"],"existingPlannerSettingsReady":plan["settings_ready"],
@@ -206,6 +209,8 @@ def main():
     p.add_argument("--archive-readback",type=Path,default=archive_input.PROJECTION)
     p.add_argument("--triage-input",type=Path,required=True)
     p.add_argument("--triage-baseline",type=Path,required=True)
+    p.add_argument("--owner-current-readback",type=Path,default=owner_batch.CURRENT)
+    p.add_argument("--rollback-runbook",type=Path,required=True)
     a=p.parse_args()
-    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback,a.protection_readback,a.namespace_readback,a.archive_readback,triage_path=a.triage_input,triage_baseline_path=a.triage_baseline),ensure_ascii=False,indent=2))
+    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback,a.protection_readback,a.namespace_readback,a.archive_readback,triage_path=a.triage_input,triage_baseline_path=a.triage_baseline,owner_current_path=a.owner_current_readback,rollback_runbook_path=a.rollback_runbook),ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
