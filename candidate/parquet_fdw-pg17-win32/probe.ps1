@@ -10,7 +10,7 @@ $ownsRoot = $false
 $observed = [ordered]@{
     status='fail'; phase=$phase; candidateCommit=$env:GITHUB_SHA
     pgMajor=17; upstreamCommit=$spec.upstreamCommit; vcpkgCommit=$spec.registry.commit
-    arrowVersion=$spec.arrow.version; sourceBlobsMatched=0; portManifestsMatched=0
+    arrowVersion=$spec.arrow.version; sourceBlobsMatched=0; patchPostShaMatched=0; portManifestsMatched=0
     installedPortCount=0; windowsDllBuilt=$false; createExtension=$false
     localParquetRead=$false; scratchZipSha256=$null; scratchZipBytes=$null
     runtimeDlls=@(); sdkNameCollisions=@(); noticeCopies=0; noticesNotFound=@(); noticeSources=@(); runtimePortOwners=@()
@@ -31,7 +31,8 @@ function Hash-Sha256([string]$File) {
     return (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 function Match-Sha256([string]$File, [string]$Expected) {
-    if ((Hash-Sha256 $File) -cne $Expected) { throw "SHA-256 mismatch: $File" }
+    $actual = Hash-Sha256 $File
+    if ($actual -cne $Expected) { throw "SHA-256 mismatch: $File expected=$Expected actual=$actual" }
 }
 function Download-Pinned($Pin, [string]$File, [string]$Algorithm='SHA256') {
     Invoke-WebRequest -Uri $Pin.url -OutFile $File -TimeoutSec 420
@@ -105,12 +106,15 @@ try {
     Match-Sha256 $patch $spec.patch.sha256
     Push-Location $src
     try {
-        Invoke-Checked 'git' @('apply','--check','--whitespace=error-all',$patch)
-        Invoke-Checked 'git' @('apply','--whitespace=error-all',$patch)
-        Invoke-Checked 'git' @('apply','--reverse','--check','--whitespace=nowarn',$patch)
+        # Git for Windows can convert patched LF source to CRLF even outside a
+        # repository. Use a command-local LF override; do not normalize hashes.
+        Invoke-Checked 'git' @('-c','core.autocrlf=false','-c','core.eol=lf','apply','--check','--whitespace=error-all',$patch)
+        Invoke-Checked 'git' @('-c','core.autocrlf=false','-c','core.eol=lf','apply','--whitespace=error-all',$patch)
+        Invoke-Checked 'git' @('-c','core.autocrlf=false','-c','core.eol=lf','apply','--reverse','--check','--whitespace=nowarn',$patch)
     } finally { Pop-Location }
     foreach ($entry in $spec.patch.postSha256.PSObject.Properties) {
         Match-Sha256 (Join-Path $src $entry.Name) $entry.Value
+        $observed.patchPostShaMatched++
     }
     $sdkZip = Join-Path $root $spec.sdk.file
     Download-Pinned $spec.sdk $sdkZip
