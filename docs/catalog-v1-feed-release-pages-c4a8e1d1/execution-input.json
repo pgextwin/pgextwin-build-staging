@@ -1,0 +1,109 @@
+{
+  "schema": "pgextwin.candidate-execution-input/v1",
+  "target": {
+    "repository": "pgextwin/catalog",
+    "repositoryId": 1512723737,
+    "baseHead": "c4a8e1d1f0877e9721ce238b4049608e5fd3c221"
+  },
+  "applyOrder": {
+    "recommended": "#1671 → candidate.patch; #1670 later only after preimage and text reconciliation. Do not apply both alternatives.",
+    "prior": {
+      "pr": 1671,
+      "head": "52a1e3bcc7995709f5309e4a8f8b5a99149a0b94",
+      "patchSha256": "75ac1f351ca3f61073593018d8bfa6de812a319454fbb066b95b6c0378146364"
+    },
+    "patch": {
+      "file": "candidate.patch",
+      "bytes": 11260,
+      "sha256": "643d298bd80bb08e815274d2a1a2b10c144949437a0f7bea9910e201ef2b1cde"
+    },
+    "baseOnlyAlternative": {
+      "file": "candidate-base-c4.patch",
+      "bytes": 11012,
+      "sha256": "90e87972153f72106406c9fb42f989303b920332ed3b873735ad43cab374e8eb",
+      "use": "Exact c4 isolation alternative only; cannot be applied after #1671. Does not contain #1671 links."
+    }
+  },
+  "files": [
+    {
+      "path": ".github/workflows/cli-signed-catalog-feed.yml",
+      "baseSha256": "b4e01e0a1a39cd84760b0edbf4a8f8c241e7e832ddf0002c88c9c987a9c9baa3",
+      "after1671Sha256": "b4e01e0a1a39cd84760b0edbf4a8f8c241e7e832ddf0002c88c9c987a9c9baa3",
+      "postSha256": "114a56fbe077df1dd9ed9562d4c212ffad8852917e0a4a34176edf82c1237e26",
+      "baseOnlyPostSha256": "114a56fbe077df1dd9ed9562d4c212ffad8852917e0a4a34176edf82c1237e26"
+    },
+    {
+      "path": ".github/workflows/pages-deploy.yml",
+      "baseSha256": "f59c70e9f77ca621cce5d4d954dc324ffb6655694c84537eed29767a242a5032",
+      "after1671Sha256": "f59c70e9f77ca621cce5d4d954dc324ffb6655694c84537eed29767a242a5032",
+      "postSha256": "efdff272a394dbc41ec0bd62d526b728bf864ee5a12f6f5620527e17b5a537c2",
+      "baseOnlyPostSha256": "efdff272a394dbc41ec0bd62d526b728bf864ee5a12f6f5620527e17b5a537c2"
+    },
+    {
+      "path": "site/en/index.html",
+      "baseSha256": "1c9b5371df118589c3e476abea97324c52c0c5689fa44e54e4ae4623963ee763",
+      "after1671Sha256": "3de37c30c1634f7b66ee8ac9dee8f3beb63a77fc129f5f451e25fee4c2e5d435",
+      "postSha256": "c7d248d9c80dfc6cc53d0117dbd91c178a5c608e0957c4f5153f291d64f18469",
+      "baseOnlyPostSha256": "077c822d2c92de3b4350ca0b18ad49a19eed4b59dc2ac89b21c9e5518aff13ca"
+    },
+    {
+      "path": "site/ja/index.html",
+      "baseSha256": "fa1ae1a56907eed705675ed707f32d86cfd1318adb78cb9b6e3ab323fb6809c6",
+      "after1671Sha256": "a4d6093c28eebe71dc37788411d05fed3857cc3a29789a651202c7495321720d",
+      "postSha256": "49af565260a50097a6bba4aacdc71df8f21e24d4e0727af72e81bb21951e9567",
+      "baseOnlyPostSha256": "bfc40edeaf757df77b5017154afda00f259363903f5f5bcdd7a65758be33b730"
+    }
+  ],
+  "observed": {
+    "recommendedApplyReverseCheck": "PASS",
+    "baseAlternativeApplyReverseCheck": "PASS",
+    "yamlShellSyntaxAndActionPin": "PASS",
+    "existingValidateCommands": "6/6 exit0",
+    "existingUnit": "46/46 PASS",
+    "inventory": {
+      "central": 63,
+      "slots": 296,
+      "notice": 83,
+      "nonIncluded": 29,
+      "surfaces": 4,
+      "negative": 10,
+      "projection": 5
+    },
+    "headingMechanicalRemoval": "2/2",
+    "navPreserved": "2/2",
+    "realAPICallsExecuted": false,
+    "realRegistryGenerated": false,
+    "realSigning": false,
+    "realRelease": false,
+    "realPages": false
+  },
+  "dispatch": {
+    "signPublish": {
+      "workflow": ".github/workflows/cli-signed-catalog-feed.yml",
+      "ref": "main",
+      "input": {
+        "dry_run_only": false
+      },
+      "authorization": "Muse only when genuine inputs and approval are in place, exact protected main. PR/push/default true cannot sign or publish."
+    },
+    "pages": {
+      "workflow": ".github/workflows/pages-deploy.yml",
+      "ref": "main",
+      "note": "Muse only after verified published feed exists; no automatic Release event assumed from GITHUB_TOKEN. No feed or corrupted latest feed fails, no stale fallback."
+    }
+  },
+  "signatureContract": {
+    "subject": "catalog-latest.json",
+    "currentJson": "existing pack_envelope result; independently verified raw-feed attestation and byte-exact repack comparison, not separate attestation"
+  },
+  "failurePolicy": {
+    "tagCollision": "create-only fail; no clobber/overwrite/delete/retry",
+    "draftMismatch": "stop before release edit; leave draft for owner decision",
+    "missingOrInvalidFeed": "fail before Pages artifact/deployment"
+  },
+  "limitations": [
+    "No actual API workflow execution tested; only local syntax/existing validators.",
+    "True registry current.json still requires real inputs.",
+    "Actual publish/signature, real asset and Pages display counters unchanged."
+  ]
+}
