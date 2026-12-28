@@ -189,7 +189,11 @@ jobs:
             'SELECT count(*) AS snapshots FROM statsrepo.snapshot;' | Set-Content "$env:RUNNER_TEMP\count.sql" -Encoding ascii
             Run-Timed 'count' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=0','-f',"$env:RUNNER_TEMP\count.sql") 30
             Run-Timed 'reporter' "$pg\bin\pg_statsinfo.exe" @('-l','-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres') 30
+            Run-Timed 'report' "$pg\bin\pg_statsinfo.exe" @('-r','Summary','-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres') 60
             if (-not $daemon) { throw 'pg_statsinfod daemon did not spawn' }
+            if ((Get-Content "$env:RUNNER_TEMP\count.out" -Raw) -notmatch 'snapshots') { throw 'snapshot count check failed' }
+            if ((Get-Content "$env:RUNNER_TEMP\reporter.out" -Raw) -notmatch 'Snapshot List') { throw 'reporter list check failed' }
+            if ((Get-Content "$env:RUNNER_TEMP\report.out" -Raw) -notmatch 'Summary') { throw 'reporter report check failed' }
             Write-Host 'PROBE_OK'
           } finally {
             Get-ChildItem "$data\log\*" -Include *.log,*.csv | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 60 } -ErrorAction SilentlyContinue | Out-Host
