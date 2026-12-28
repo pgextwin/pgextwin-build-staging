@@ -1,0 +1,217 @@
+param([Parameter(Mandatory=$true)][string]$ConfigPath,[Parameter(Mandatory=$true)][string]$ProbeFeature)
+$ErrorActionPreference='Stop'
+$c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
+$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
+$receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
+$root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
+$running=$false
+$fixtureProcess=$null
+$launcher=Join-Path $PSScriptRoot 'fixture_server.py'
+function N([string]$Exe,[string[]]$Argv) {
+ & $Exe @Argv | Out-Host
+ if ($LASTEXITCODE -ne 0) { throw "$Exe exit $LASTEXITCODE" }
+}
+function Get-ProbeSha256($p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLowerInvariant() }
+function Blob($p,$expected) { if ((git hash-object -- $p).Trim() -cne $expected) { throw "source blob mismatch: $p" } }
+function Download($u,$p,$sha) {
+ Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $p
+ if ((Get-ProbeSha256 $p) -cne $sha) { throw 'download digest mismatch' }
+}
+try {
+ if ($c.pgMajor -ne 18 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
+ if ($ProbeFeature -cne $c.probeFeature) { throw 'explicit candidate feature selection differs from this probe' }
+ $features='pg18,'+$ProbeFeature
+ $r.features=@('pg18',$ProbeFeature);$r.featureScope='candidate experiment only';$r.formalFeatureScopeSelected=$false
+ New-Item -ItemType Directory -Path $root | Out-Null
+ $r.stage='postgresql'
+ $pgZip=Join-Path $root 'postgresql.zip';$pgExtract=Join-Path $root 'pg'
+ Download $c.postgresql.url $pgZip $c.postgresql.sha256
+ Expand-Archive -LiteralPath $pgZip -DestinationPath $pgExtract
+ $pgConfigs=@(Get-ChildItem -LiteralPath $pgExtract -Recurse -File -Filter pg_config.exe)
+ if ($pgConfigs.Count -ne 1) { throw 'pg_config not unique' }
+ $pgBin=$pgConfigs[0].DirectoryName;$pgHome=Split-Path -Parent $pgBin;$pgConfig=$pgConfigs[0].FullName
+ $r.pgVersion=(& $pgConfig --version).Trim()
+ if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 18[.]7\b') { throw 'PG version mismatch' }
+ $vswhere=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+ $vs=(& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+ if (-not $vs) { throw 'MSVC unavailable' }
+ Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+ Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+ $env:LIBCLANG_PATH=Join-Path $env:ProgramFiles 'LLVM\bin'
+ if (-not (Test-Path (Join-Path $env:LIBCLANG_PATH 'libclang.dll'))) { throw 'libclang missing' }
+ $env:Path="$pgBin;$env:Path"
+ $r.stage='source'
+ $src=Join-Path $root 'source'
+ New-Item -ItemType Directory -Path $src | Out-Null
+ Push-Location $src
+ N git @('init')
+ N git @('config','core.autocrlf','false')
+ N git @('fetch','--depth','1',("https://github.com/"+$c.upstreamRepo+".git"),("refs/tags/"+$c.tag))
+ N git @('checkout','--detach','FETCH_HEAD')
+ if ((git rev-parse HEAD).Trim() -cne $c.commit) { throw 'source commit mismatch' }
+ Blob 'Cargo.toml' $c.rootManifestGitBlob
+ Blob $c.manifestPath $c.manifestGitBlob
+ Blob $c.licensePath $c.licenseGitBlob
+ Blob $c.controlPath $c.controlGitBlob
+ Blob $c.fixture.sourcePath $c.fixture.sourceGitBlob
+ Blob $c.fixture.upstreamTestPath $c.fixture.upstreamTestBlob
+ foreach ($entry in $c.localManifests) { Blob $entry.path $entry.gitBlob }
+ if ($c.lockMode -eq 'upstream-lock') { Blob 'Cargo.lock' $c.lockGitBlob }
+ elseif (Test-Path Cargo.lock) { throw 'unexpected upstream lock' }
+ $r.stage='toolchain'
+ $env:CARGO_HOME=Join-Path $root 'cargo';$env:PGRX_HOME=Join-Path $root 'pgrx'
+ New-Item -ItemType Directory -Path $env:CARGO_HOME,$env:PGRX_HOME | Out-Null
+ $env:Path="$(Join-Path $env:CARGO_HOME 'bin');$env:Path"
+ N rustup @('toolchain','install',$c.tools.rust,'--profile','minimal','--target',$c.target)
+ $env:RUSTUP_TOOLCHAIN=$c.tools.rust
+ $r.rust=(& rustc --version).Trim()
+ N cargo @('install','--locked','cargo-pgrx','--version',$c.pgrxVersion)
+ N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
+ N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)
+ N cargo @('pgrx','init','--pg18',$pgConfig,'--no-run')
+ $r.stage='dependency-resolution'
+ if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
+ $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
+ if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
+ $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
+ N cargo @('fetch','--locked')
+ $env:CARGO_NET_OFFLINE='true'
+ $r.stage='build';$out=Join-Path $root 'packages'
+ New-Item -ItemType Directory -Path $out | Out-Null
+ N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features',$features)
+ if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
+ $dllName=$c.extension+'-'+$c.packageVersion+'.dll'
+ $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter $dllName)
+ $ctls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.control'))
+ $sqls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'--*.sql'))
+ if ($dlls.Count -ne 1 -or $ctls.Count -ne 1 -or $sqls.Count -lt 1) { throw 'payload missing/ambiguous' }
+ $image=(& dumpbin /headers $dlls[0].FullName | Out-String)
+ if ($LASTEXITCODE -ne 0 -or $image -notmatch '8664 machine [(]x64[)]') { throw 'DLL not x64' }
+ $payload=Join-Path $root 'candidate'
+ New-Item -ItemType Directory -Path (Join-Path $payload 'lib'),(Join-Path $payload 'share\extension'),(Join-Path $payload 'licenses') | Out-Null
+ Copy-Item -LiteralPath $dlls[0].FullName -Destination (Join-Path $payload 'lib')
+ Copy-Item -LiteralPath $ctls[0].FullName -Destination (Join-Path $payload 'share\extension')
+ foreach ($f in $sqls) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'share\extension') }
+ $r.stage='licenses'
+ # The pinned root license applies to this workspace. The private-to-publish wrappers crate
+ # does not declare a license field; give the license tools its existing root Apache-2.0
+ # text/metadata in scratch, without changing source code or the dependency lock.
+ Blob $c.manifestPath $c.manifestGitBlob
+ $manifestText=[IO.File]::ReadAllText((Join-Path $src $c.manifestPath))
+ $manifestPattern='(?m)^\[package\](\r?\n)'
+ if ([regex]::Matches($manifestText,$manifestPattern).Count -ne 1 -or $manifestText -match '(?m)^license\s*=') { throw 'local manifest license metadata preimage mismatch' }
+ $metaPatched=[regex]::Replace($manifestText,$manifestPattern,'[package]$1license = "Apache-2.0"$1')
+ if ([regex]::Replace($metaPatched,'(?m)^license = "Apache-2.0"\r?\n','') -cne $manifestText) { throw 'local manifest license metadata inverse mismatch' }
+ [IO.File]::WriteAllText((Join-Path $src $c.manifestPath),$metaPatched,[Text.UTF8Encoding]::new($false))
+ $rootLicenseSha=Get-ProbeSha256 (Join-Path $src $c.licensePath)
+ $crateLicense=Join-Path $src 'wrappers/LICENSE'
+ if (Test-Path -LiteralPath $crateLicense) { throw 'unexpected existing wrapper crate license' }
+ Copy-Item -LiteralPath $c.licensePath -Destination $crateLicense
+ if ((Get-ProbeSha256 $crateLicense) -cne $rootLicenseSha) { throw 'local Apache license byte mismatch' }
+ $r.localLicenseBinding=@{rootGitBlob=$c.licenseGitBlob;sha256=$rootLicenseSha;metadataOnly=$true}
+ if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'local license metadata changed Cargo.lock' }
+ Copy-Item -LiteralPath $c.licensePath -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
+ foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
+ $accept=@('MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','Unicode-3.0','Unicode-DFS-2016','BSL-1.0','CC0-1.0','Unlicense','0BSD','MPL-2.0','PostgreSQL','OpenSSL','NCSA')
+ $quoted=($accept | ForEach-Object { '"'+$_+'"' }) -join ', '
+ $aboutCfg=Join-Path $root 'about.toml'
+ ('accepted = ['+$quoted+"]") | Set-Content -LiteralPath $aboutCfg -Encoding utf8
+ $denyCfg=Join-Path $root 'deny.toml'
+ ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
+ $aboutJson=Join-Path $root 'about.json'
+ N cargo @('about','generate','--locked','--offline','--fail','--manifest-path',$c.manifestPath,'--config',$aboutCfg,'--target',$c.target,'--no-default-features','--features',$features,'--format','json','--output-file',$aboutJson)
+ N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features',$features,'--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
+ $about=Get-Content -Raw -LiteralPath $aboutJson | ConvertFrom-Json
+ if (@($about.licenses).Count -lt 1) { throw 'license text missing' }
+ $notice=Join-Path $payload 'licenses\THIRD_PARTY_NOTICES.txt'
+ foreach ($lic in $about.licenses) {
+  if (-not $lic.text) { throw 'empty dependency license text' }
+  ($lic.id+" "+($lic.used_by | ConvertTo-Json -Depth 10 -Compress)+[Environment]::NewLine+$lic.text+[Environment]::NewLine) | Add-Content -LiteralPath $notice -Encoding utf8
+ }
+ $r.notices=@{licenseTexts=@($about.licenses).Count;licenseJsonSha256=(Get-ProbeSha256 $aboutJson);noticeSha256=(Get-ProbeSha256 $notice);candidatePolicyOnly=$true}
+ $metaText=(& cargo metadata --locked --offline --format-version 1 --manifest-path $c.manifestPath --no-default-features --features $features --filter-platform $c.target | Out-String)
+ if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
+ $meta=$metaText | ConvertFrom-Json
+ # The selected nonvirtual manifest is the graph root; avoid unrelated wasm/optional workspace members.
+ if (-not $meta.resolve.root) { throw 'selected wrapper dependency root missing' }
+ $pending=[System.Collections.Generic.Queue[string]]::new()
+ $seen=[System.Collections.Generic.HashSet[string]]::new()
+ $pending.Enqueue([string]$meta.resolve.root)
+ $byId=@{};foreach ($node in $meta.resolve.nodes) { $byId[$node.id]=$node }
+ while ($pending.Count -gt 0) {
+  $id=$pending.Dequeue()
+  if (-not $seen.Add($id)) { continue }
+  if (-not $byId.ContainsKey($id)) { throw 'resolved dependency node missing' }
+  foreach ($dep in $byId[$id].deps) {
+   if (@($dep.dep_kinds | Where-Object { $_.kind -ne 'dev' }).Count -gt 0) { $pending.Enqueue([string]$dep.pkg) }
+  }
+ }
+ $ids=@($seen)
+ $r.dependencyGraph=@{root=$c.extension;nonDevClosureCount=$ids.Count}
+ foreach ($pkg in @($meta.packages | Where-Object { $_.id -in $ids })) {
+  $dir=Split-Path -Parent $pkg.manifest_path
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) {
+   Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload ('licenses\'+$pkg.name+'-'+$pkg.version+'-'+$f.Name))
+  }
+ }
+ if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
+ $r.stage='installation'
+ foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'lib') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'lib') }
+ foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'share\extension') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
+ $r.stage='smoke';$data=Join-Path $root 'data';$pgLog=Join-Path $root 'pg.log'
+ # Run the fixed upstream Auth0 fixture handler, using a local-only binding.
+ $python=(Get-Command python.exe -ErrorAction Stop).Source
+ $fixtureScript=Join-Path $src $c.fixture.sourcePath
+ $fixtureProcess=Start-Process -FilePath $python -ArgumentList @('-u',('"'+$launcher+'"'),('"'+$fixtureScript+'"')) -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $root 'fixture.stdout') -RedirectStandardError (Join-Path $root 'fixture.stderr')
+ $ready=$false
+ for ($i=0;$i -lt 30;$i++) {
+  if ($fixtureProcess.HasExited) { throw 'upstream loopback fixture exited before ready' }
+  try { $check=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:3796/' -NoProxy -TimeoutSec 2; if ($check.StatusCode -eq 200) { $ready=$true;break } } catch { Start-Sleep -Seconds 1 }
+ }
+ if (-not $ready) { throw 'upstream loopback fixture readiness failed' }
+ $env:NO_PROXY='127.0.0.1,localhost';$r.fixture=@{sourceGitBlob=$c.fixture.sourceGitBlob;loopbackOnly=$true;feature=$ProbeFeature;liveService=$false}
+ N (Join-Path $pgBin 'initdb.exe') @('-D',$data,'-U','postgres','-A','trust','--no-locale')
+ # Run 52316201384 printed "server started" then the native PowerShell pipeline never returned.
+ # File-backed redirection avoids inherited pipe handles; wait on pg_ctl parent only (not the server tree).
+ $pgCtl=Join-Path $pgBin 'pg_ctl.exe'
+ $startOut=Join-Path $root 'pgctl-start.stdout'
+ $startErr=Join-Path $root 'pgctl-start.stderr'
+ $startArgs=@('-D',('"'+$data+'"'),'-l',('"'+$pgLog+'"'),'-o','"-h 127.0.0.1 -p 55439"','-t','60','-w','start')
+ $running=$true
+ $startProcess=Start-Process -FilePath $pgCtl -ArgumentList $startArgs -PassThru -NoNewWindow -RedirectStandardOutput $startOut -RedirectStandardError $startErr
+ try {
+  if (-not $startProcess.WaitForExit(90000)) { throw 'pg_ctl parent did not exit after its existing startup deadline' }
+  if (Test-Path -LiteralPath $startOut) { Get-Content -LiteralPath $startOut | Out-Host }
+  if (Test-Path -LiteralPath $startErr) { Get-Content -LiteralPath $startErr | Out-Host }
+  if ($startProcess.ExitCode -ne 0) { throw "pg_ctl start exit $($startProcess.ExitCode)" }
+ } finally { $startProcess.Dispose() }
+ Write-Host 'pg_ctl parent exited; executing representative SQL'
+ $smoke=Join-Path $root 'smoke.sql'
+ $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
+ N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
+ $r.representativeSqlPassed=$true
+ N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
+ $running=$false;$r.stage='zip';$zip=Join-Path $root 'candidate.zip'
+ Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
+ $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
+ try {
+  $entries=@($z.Entries | Where-Object { $_.Length -gt 0 } | ForEach-Object { $_.FullName.Replace('\','/') })
+  foreach ($expected in @( ('lib/'+$dllName), ('share/extension/'+$c.extension+'.control'), 'licenses/UPSTREAM-LICENSE', 'licenses/THIRD_PARTY_NOTICES.txt' )) { if ($expected -notin $entries) { throw "ZIP member missing: $expected" } }
+  if (@($entries | Where-Object { $_ -like ('share/extension/'+$c.extension+'--*.sql') }).Count -lt 1) { throw 'ZIP SQL missing' }
+ } finally { $z.Dispose() }
+ $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
+ if (-not $fixtureProcess.HasExited) { $fixtureProcess.Kill(); if (-not $fixtureProcess.WaitForExit(10000)) { throw 'local fixture did not exit' } }
+ $r.fixture.stopped=$true
+ $r.stage='complete';$r.success=$true
+} catch { $r.failure=$_.Exception.Message;throw }
+finally {
+ try {
+  if ($fixtureProcess) { try { if (-not $fixtureProcess.HasExited) { $fixtureProcess.Kill(); if (-not $fixtureProcess.WaitForExit(10000)) { throw 'local fixture did not exit' } } } finally { $fixtureProcess.Dispose() } }
+ } finally {
+  try { if ($running) { & (Join-Path $pgBin 'pg_ctl.exe') -D $data -m immediate -w stop | Out-Host } }
+  finally {
+   $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $receipt -Encoding utf8
+   if ($src -and (Get-Location).Path -eq $src) { Pop-Location }
+  }
+ }
+}
