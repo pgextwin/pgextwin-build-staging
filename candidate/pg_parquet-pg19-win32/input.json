@@ -134,6 +134,43 @@
       },
       "ccDefaultWarnings": "https://github.com/rust-lang/cc-rs/blob/cc-v1.11.3/src/lib.rs#L2866-L2891"
     },
-    "nativeMeasured": false
+    "nativeMeasured": true,
+    "measurement": {
+      "run": 52349693541,
+      "head": "1177396338412d28b085922b49984b96ef6ccc39",
+      "scope": "C11 path executed and previous C shim parser errors absent; pgrx-pg-sys Rust compile reached next E0308 errors. Full PG19 candidate remains unmeasured."
+    }
+  },
+  "windowsPg19PgrxAliasBackport": {
+    "reproducedRunId": 52349693541,
+    "reproducedHead": "1177396338412d28b085922b49984b96ef6ccc39",
+    "errors": "pgrx-pg-sys 0.19.3 include.rs lines 380, 381, 382: E0308: expected u32, found i32 for BUFFER_LOCK_UNLOCK, BUFFER_LOCK_SHARE, BUFFER_LOCK_EXCLUSIVE",
+    "upstreamPr": 2524,
+    "upstreamMerge": "8ae99c82cd4017b6465af4907ec2917d4b0f549d",
+    "upstreamPatchUrl": "https://github.com/pgcentralfoundation/pgrx/pull/2524/files",
+    "sameFixEarlier": "https://github.com/pgcentralfoundation/pgrx/pull/2388",
+    "crate": {
+      "name": "pgrx-pg-sys",
+      "version": "0.19.3",
+      "url": "https://static.crates.io/crates/pgrx-pg-sys/pgrx-pg-sys-0.19.3.crate",
+      "sha256": "817591f28d35756646a446b16117e0f150bfe7e747362798c5b48c0010175651",
+      "lockBlob": "f73d7acb65ff793ee4716d8b1cc495bc0b30e06d"
+    },
+    "include": {
+      "path": "src/include.rs",
+      "preimageBlob": "f54295cdc0d81c9545ca6362c00144121207a07a",
+      "preimageSha256": "b88604c31bd7f66f5135bc20ec5cf52632d095cb5e4771fc932d2c66e75dca83",
+      "postimageBlob": "f31c1e8ea6bfce2c25ddacff1a01a6f31a4a7b32",
+      "postimageSha256": "15b785d6321f57dfe08efd7eeeb53b341767982f8f318e9eaaeab391d5d4ba51"
+    },
+    "mechanism": "Exact locked .crate SHA, extracted scratch copy only; verify include.rs exact upstream bytes, apply only upstream v0.19.x as-u32 backport, use scratch parent .cargo/config.toml paths override; published crate manifest and dependency graph unchanged, upstream Cargo.lock byte-for-byte unchanged, no registry cache mutation. This is an explicit modified dependency candidate, not unmodified upstream build.",
+    "cargoDocs": "https://doc.rust-lang.org/cargo/reference/overriding-dependencies.html#paths-overrides",
+    "scope": "PG19 candidate only; original extension source patch, PG SDK, Cargo.lock, local COPY fixture and C11 fix unchanged",
+    "nativeMeasured": false,
+    "upstreamEnumEvidence": {
+      "url": "https://github.com/postgres/postgres/blob/REL_19_0/src/include/storage/bufmgr.h#L205-L223",
+      "blob": "6837b35fc6d0b8a2f016f8604e43ba3415c8ae40",
+      "scope": "BufferLockMode enum constants are nonnegative; exact accepted v0.19.x cast preserves existing u32 alias contract; no arbitrary ABI change."
+    }
   }
 }

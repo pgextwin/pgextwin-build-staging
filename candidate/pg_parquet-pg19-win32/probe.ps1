@@ -41,6 +41,10 @@ $started = $false
 $phase = 'build'
 $portPatchHash = $null
 $portPatchApplied = $false
+$pgrxOverridePrepared = $false
+$pgrxCrateHash = $null
+$pgrxIncludeBefore = $null
+$pgrxIncludeAfter = $null
 try {
     $zip = Join-Path $root $archive
     Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$archive" -OutFile $zip -TimeoutSec 300
@@ -76,6 +80,48 @@ try {
     $portPatchApplied = $true
     $lock = Join-Path $src 'Cargo.lock'
     $lockHash = (Get-FileHash $lock -Algorithm SHA256).Hash.ToLowerInvariant()
+    # Backport only the three PG19 root-alias casts from upstream pgrx #2524.
+    # Use the exact published crate from the fixed original Cargo.lock and a scratch path override.
+    # This does not rewrite the Cargo registry or change dependency manifests/versions.
+    $aliasFix = $candidateInput.windowsPg19PgrxAliasBackport
+    $actualLockBlob = (& git hash-object --no-filters $lock).Trim()
+    if ($LASTEXITCODE -ne 0 -or $actualLockBlob -cne $aliasFix.crate.lockBlob) { throw 'Original Cargo.lock blob mismatch' }
+    $crateFile = Join-Path $root 'pgrx-pg-sys-0.19.3.crate'
+    Invoke-WebRequest -Uri $aliasFix.crate.url -OutFile $crateFile -TimeoutSec 300
+    $pgrxCrateHash = (Get-FileHash -LiteralPath $crateFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($pgrxCrateHash -cne $aliasFix.crate.sha256) { throw 'Locked pgrx-pg-sys crate SHA mismatch' }
+    Invoke-Checked 'tar.exe' @('-xzf',$crateFile,'-C',$root)
+    $crateRoot = Join-Path $root 'pgrx-pg-sys-0.19.3'
+    $includeRs = Join-Path $crateRoot 'src\include.rs'
+    $pgrxIncludeBefore = (Get-FileHash -LiteralPath $includeRs -Algorithm SHA256).Hash.ToLowerInvariant()
+    $includeBlob = (& git hash-object --no-filters $includeRs).Trim()
+    if ($LASTEXITCODE -ne 0 -or $includeBlob -cne $aliasFix.include.preimageBlob -or $pgrxIncludeBefore -cne $aliasFix.include.preimageSha256) { throw 'pgrx include.rs preimage mismatch' }
+    $utf8 = [Text.UTF8Encoding]::new($false,$true)
+    $includeText = [IO.File]::ReadAllText($includeRs,$utf8)
+    $oldAliases = @(
+        '        pub const BUFFER_LOCK_UNLOCK: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_UNLOCK;',
+        '        pub const BUFFER_LOCK_SHARE: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_SHARE;',
+        '        pub const BUFFER_LOCK_EXCLUSIVE: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_EXCLUSIVE;'
+    ) -join "`n"
+    $newAliases = @(
+        '        pub const BUFFER_LOCK_UNLOCK: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_UNLOCK as u32;',
+        '        pub const BUFFER_LOCK_SHARE: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_SHARE as u32;',
+        '        pub const BUFFER_LOCK_EXCLUSIVE: u32 =',
+        '            crate::pg19::BufferLockMode::BUFFER_LOCK_EXCLUSIVE as u32;'
+    ) -join "`n"
+    $firstAlias = $includeText.IndexOf($oldAliases,[StringComparison]::Ordinal)
+    if ($firstAlias -lt 0 -or $firstAlias -ne $includeText.LastIndexOf($oldAliases,[StringComparison]::Ordinal)) { throw 'pgrx alias preimage not unique' }
+    [IO.File]::WriteAllText($includeRs,$includeText.Replace($oldAliases,$newAliases),$utf8)
+    $pgrxIncludeAfter = (Get-FileHash -LiteralPath $includeRs -Algorithm SHA256).Hash.ToLowerInvariant()
+    $patchedBlob = (& git hash-object --no-filters $includeRs).Trim()
+    if ($LASTEXITCODE -ne 0 -or $patchedBlob -cne $aliasFix.include.postimageBlob -or $pgrxIncludeAfter -cne $aliasFix.include.postimageSha256) { throw 'pgrx include.rs postimage mismatch' }
+    # The parent scratch config is discovered by cargo run from $src; upstream .cargo/config.toml is unchanged.
+    $cargoScratch = Join-Path $root '.cargo'
+    New-Item -ItemType Directory -Path $cargoScratch | Out-Null
+    $cargoScratchConfig = Join-Path $cargoScratch 'config.toml'
+    [IO.File]::WriteAllText($cargoScratchConfig,'paths = ["pgrx-pg-sys-0.19.3"]' + "`n",$utf8)
+    $pgrxOverridePrepared = $true
+    Write-Host 'PG19 pgrx-pg-sys 0.19.3 scratch alias backport prepared; original lock preserved'
     Push-Location $src
     try {
         Invoke-Checked 'cargo' @('pgrx','init','--pg19',$pgConfig)
@@ -95,7 +141,7 @@ try {
             Write-Host 'PG19 MSVC C standard: /std:c11 (isolated cargo pgrx install)'
             Invoke-Checked 'cargo' @('pgrx','install','--release','--pg-config',$pgConfig,'--features','pg19','--no-default-features','--cargo=--locked')
         } finally { [Environment]::SetEnvironmentVariable($cflagsKey,$savedCflags,'Process') }
-    } finally { Pop-Location }
+    } finally { Pop-Location; Remove-Item -LiteralPath $cargoScratchConfig -Force }
     if ((Get-FileHash $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $lockHash) { throw 'Cargo.lock changed' }
     $dll = Join-Path $lib 'pg_parquet.dll'
     $control = Join-Path $ext 'pg_parquet.control'
@@ -151,9 +197,9 @@ END IF; END $dollar$;
     $phase = 'pg-stop'
     Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop'
     $started = $false
-    @{ status='pass'; upstreamCommit=$pin; pgMajor=19; pgrx='0.19.3'; sdkSha256=$expected; cargoLockSha256=$lockHash; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; zipSha256=$sha; zipBytes=(Get-Item $package).Length; sqlCount=$sqlFiles.Count; createExtension=$true; localParquetRoundTrip=$true; redistributionNoticeComplete=$false; originalUpload=$false } | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
+    @{ status='pass'; upstreamCommit=$pin; pgMajor=19; pgrx='0.19.3'; sdkSha256=$expected; cargoLockSha256=$lockHash; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; pgrxPgSysOverridePrepared=$pgrxOverridePrepared; pgrxPgSysOriginalCrateSha256=$pgrxCrateHash; pgrxPgSysIncludePreimageSha256=$pgrxIncludeBefore; pgrxPgSysIncludePostimageSha256=$pgrxIncludeAfter; zipSha256=$sha; zipBytes=(Get-Item $package).Length; sqlCount=$sqlFiles.Count; createExtension=$true; localParquetRoundTrip=$true; redistributionNoticeComplete=$false; originalUpload=$false } | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
 } catch {
-    @{status='fail'; phase=$phase; upstreamCommit=$pin; pgMajor=19; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
+    @{status='fail'; phase=$phase; upstreamCommit=$pin; pgMajor=19; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; pgrxPgSysOverridePrepared=$pgrxOverridePrepared; pgrxPgSysOriginalCrateSha256=$pgrxCrateHash; pgrxPgSysIncludePreimageSha256=$pgrxIncludeBefore; pgrxPgSysIncludePostimageSha256=$pgrxIncludeAfter; originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
     throw
 } finally {
     if ($started) { Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop-cleanup' }
