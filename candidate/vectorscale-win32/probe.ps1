@@ -97,6 +97,19 @@ try {
  Copy-Item -LiteralPath $ctls[0].FullName -Destination (Join-Path $payload 'share\extension')
  foreach ($f in $sqls) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'share\extension') }
  $r.stage='licenses'
+ # Both local crates inherit the fixed upstream root PostgreSQL LICENSE.
+ # Make that exact file discoverable to cargo-about/deny without changing the text or manifests.
+ Blob 'pgvectorscale/Cargo.toml' '214454530edf863a60a9d68734765895bd982799'
+ Blob 'pgvectorscale/pgvectorscale_derive/Cargo.toml' '7887db3e7236e6626ae30863bec194aa8ba3d799'
+ Blob 'LICENSE' '96649f79774026ea468940e6957955db7ab97c82'
+ $rootLicenseSha=Get-ProbeSha256 (Join-Path $src 'LICENSE')
+ foreach ($crateLicense in @('pgvectorscale/LICENSE','pgvectorscale/pgvectorscale_derive/LICENSE')) {
+  $targetLicense=Join-Path $src $crateLicense
+  if (Test-Path -LiteralPath $targetLicense) { throw 'unexpected existing crate license' }
+  Copy-Item -LiteralPath (Join-Path $src 'LICENSE') -Destination $targetLicense
+  if ((Get-ProbeSha256 $targetLicense) -cne $rootLicenseSha) { throw 'crate license byte mismatch' }
+ }
+ $r.localCrateLicenseBinding=@{sourceGitBlob='96649f79774026ea468940e6957955db7ab97c82';sha256=$rootLicenseSha;copies=2;sourceRun=52317457628}
  Copy-Item -LiteralPath $c.licensePath -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
  foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
  $accept=@('MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','Unicode-3.0','Unicode-DFS-2016','BSL-1.0','CC0-1.0','Unlicense','0BSD','MPL-2.0','PostgreSQL','OpenSSL','NCSA')
@@ -107,7 +120,7 @@ try {
  ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
  $aboutJson=Join-Path $root 'about.json'
  N cargo @('about','generate','--locked','--offline','--fail','--manifest-path',$c.manifestPath,'--config',$aboutCfg,'--target',$c.target,'--no-default-features','--features','pg17','--format','json','--output-file',$aboutJson)
- N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features','pg17','--exclude-dev','--locked','--offline','check','--config',$denyCfg,'licenses')
+ N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features','pg17','--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
  $about=Get-Content -Raw -LiteralPath $aboutJson | ConvertFrom-Json
  if (@($about.licenses).Count -lt 1) { throw 'license text missing' }
  $notice=Join-Path $payload 'licenses\THIRD_PARTY_NOTICES.txt'
