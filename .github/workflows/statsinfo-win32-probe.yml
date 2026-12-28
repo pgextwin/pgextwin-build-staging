@@ -50,6 +50,10 @@ jobs:
           $srvIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
                      ForEach-Object { '/I' + (Join-Path $pg $_) }
           $feIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') | ForEach-Object { '/I' + (Join-Path $pg $_) }
+          $feIncs += "/I$env:RUNNER_TEMP\postgresql-18.7\src\include"
+          $feIncs += "/I$env:RUNNER_TEMP\postgresql-18.7\src\interfaces\libpq"
+          Invoke-WebRequest -Uri 'https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.gz' -OutFile "$env:RUNNER_TEMP\pgsrc.tar.gz" -TimeoutSec 300
+          tar -xzf "$env:RUNNER_TEMP\pgsrc.tar.gz" -C $env:RUNNER_TEMP
           git -C $up apply "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32\win32-port.patch"
           if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
           $failed = @()

@@ -20,7 +20,7 @@ index 4d21018..7129aff 100644
  #ifndef HAVE_SYNC_FILE_RANGE
  #if (LINUX_VERSION_AT_LEAST(2,6,17) && GLIBC_VERSION_AT_LEAST(2,6))
 diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
-index 212c063..43d42f0 100644
+index 212c063..32e99f9 100644
 --- a/agent/lib/libstatsinfo.c
 +++ b/agent/lib/libstatsinfo.c
 @@ -7,11 +7,13 @@
@@ -38,6 +38,24 @@ index 212c063..43d42f0 100644
 +#include <sys/types.h>
  #include <time.h>
  #include <float.h>
+ 
+@@ -138,7 +140,7 @@
+ 	"sync files=%d, longest=%ld.%03d s, average=%ld.%03d s; " \
+ 	"distance=%d kB, estimate=%d kB; lsn=%X/%X, redo lsn=%X/%X"
+ 
+-PG_MODULE_MAGIC;
++PG_MODULE_MAGIC_EXT(.name = "pg_statsinfo", .version = "18.0");
+ 
+ static const char *
+ default_log_maintenance_command(void)
+@@ -1999,7 +2001,7 @@ done:
+ #define NUM_STAT_FIELDS_MIN		6
+ 
+ /* not support a kernel that does not have the required fields at "/proc/stat" */
+-#if !LINUX_VERSION_AT_LEAST(2,5,41)
++#if !defined(WIN32) && !LINUX_VERSION_AT_LEAST(2,5,41)
+ #error kernel version 2.5.41 or later is required
+ #endif
  
 diff --git a/agent/lib/libstatsinfo.h b/agent/lib/libstatsinfo.h
 index 4a5d684..83140a5 100644
