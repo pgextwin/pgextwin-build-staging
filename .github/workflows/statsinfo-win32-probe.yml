@@ -151,7 +151,11 @@ jobs:
           $LASTEXITCODE = $ctl.ExitCode
           Write-Host "PGCTL_START_EXIT $LASTEXITCODE"
           Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
-          if ($LASTEXITCODE -ne 0) { Get-ChildItem "$data\log\*" -Include *.log,*.csv -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 80 } | Out-Host; throw 'pg_ctl start failed' }
+          if ($LASTEXITCODE -ne 0) {
+            Get-ChildItem -Recurse "$data\log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "LOGFILE $($_.FullName) $($_.Length)"; Get-Content $_.FullName -Tail 80 | Out-Host }
+            Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue | Out-Host
+            throw 'pg_ctl start failed'
+          }
           function Run-Timed([string]$label, [string]$exe, [string[]]$argv, [int]$sec) {
             $o = "$env:RUNNER_TEMP\$label.out"; $e = "$env:RUNNER_TEMP\$label.err"
             $proc = Start-Process -FilePath $exe -ArgumentList $argv -PassThru -NoNewWindow -RedirectStandardOutput $o -RedirectStandardError $e
