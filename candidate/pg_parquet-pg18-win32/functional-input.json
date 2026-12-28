@@ -1,0 +1,46 @@
+{
+  "name": "pg_parquet",
+  "scope": "candidate-only PG18 functional probe; not a central distribution manifest or formal adoption",
+  "priorProbe": {
+    "pr": 1794,
+    "head": "d23d1e0f8bd7c0635f59fba02151973f32da5adb",
+    "run": 52341796194,
+    "artifact": 18071101619
+  },
+  "upstream": {
+    "repository": "CrunchyData/pg_parquet",
+    "version": "0.6.2",
+    "commit": "65c5cef62a63c67a0852352f6cf78a9837320ea3",
+    "testSources": [
+      "src/pgrx_tests/copy_options.rs",
+      "src/pgrx_tests/copy_type_roundtrip.rs",
+      "src/pgrx_tests/udfs.rs",
+      "src/pgrx_tests/object_store.rs"
+    ]
+  },
+  "existingInput": "input.json",
+  "contract": "test-contract.json",
+  "postgresqlMajor": 18,
+  "assertions": [
+    "local-mixed-types-null-roundtrip",
+    "local-file-metadata",
+    "local-schema",
+    "local-row-groups-gzip",
+    "local-null-statistics",
+    "local-column-statistics",
+    "local-arrow-metadata",
+    "http-mixed-types-null-roundtrip",
+    "http-file-metadata",
+    "http-row-groups-snappy"
+  ],
+  "http": {
+    "bind": "127.0.0.1",
+    "objectPath": "/fixture.parquet",
+    "credentialUse": false,
+    "externalEndpoint": false,
+    "bodyMaxBytes": 1048576
+  },
+  "nativeFunctionalMeasured": false,
+  "redistributionNoticeComplete": false,
+  "originalUpload": false
+}

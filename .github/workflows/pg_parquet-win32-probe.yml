@@ -1,4 +1,4 @@
-name: pg_parquet Windows candidate probe (PG18)
+name: pg_parquet Windows functional candidate probe (PG18)
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +22,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Exercise bounded loopback fixture protocol
+        shell: pwsh
+        run: python -B ./candidate/pg_parquet-pg18-win32/tests/test_http_fixture.py
       - name: Build and probe pinned pg_parquet using isolated PostgreSQL 18
         shell: pwsh
         run: ./candidate/pg_parquet-pg18-win32/probe.ps1

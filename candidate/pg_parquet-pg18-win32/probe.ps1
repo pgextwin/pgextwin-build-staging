@@ -41,6 +41,8 @@ $started = $false
 $phase = 'build'
 $portPatchHash = $null
 $portPatchApplied = $false
+$oldAllowHttp = $env:ALLOW_HTTP
+$oldNoProxy = $env:NO_PROXY
 try {
     $zip = Join-Path $root $archive
     Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$archive" -OutFile $zip -TimeoutSec 300
@@ -95,6 +97,9 @@ port=55439
 listen_addresses='127.0.0.1'
 shared_preload_libraries='pg_parquet'
 "@ | Add-Content (Join-Path $data 'postgresql.conf') -Encoding ascii
+    # Pinned upstream HTTP fixture requires this process-local opt-in; only the new literal loopback URI is tested.
+    $env:ALLOW_HTTP = '1'
+    $env:NO_PROXY = '127.0.0.1,localhost'
     $phase = 'pg-start'
     $started = $true
     Invoke-Bounded $pgCtl @('-D',$data,'-l',$serverLog,'-w','-t','30','start') 45 'pg-start'
@@ -119,6 +124,9 @@ END IF; END $dollar$;
     Write-Host 'PROBE_PHASE pg-smoke begin'
     Invoke-Checked (Join-Path $pg 'bin\psql.exe') @('-X','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f',$sqlPath)
     Write-Host 'PROBE_PHASE pg-smoke passed'
+    $phase = 'pg-functional'
+    $functional = & (Join-Path $PSScriptRoot 'tests/smoke-test.ps1') -PgRoot $pg -PgPort 55439 -PostgreSqlMajor 18 -FixtureRoot $root
+    if (!$functional.fixtureScratchRemoved) { throw 'Functional fixture scratch not removed' }
     $phase = 'scratch-package'
     $stage = Join-Path $root 'package'
     New-Item -ItemType Directory (Join-Path $stage 'lib'),(Join-Path $stage 'share\extension') -Force | Out-Null
@@ -136,10 +144,15 @@ END IF; END $dollar$;
     $phase = 'pg-stop'
     Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop'
     $started = $false
-    @{ status='pass'; upstreamCommit=$pin; pgMajor=18; pgrx='0.19.3'; sdkSha256=$expected; cargoLockSha256=$lockHash; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; zipSha256=$sha; zipBytes=(Get-Item $package).Length; sqlCount=$sqlFiles.Count; createExtension=$true; localParquetRoundTrip=$true; redistributionNoticeComplete=$false; originalUpload=$false } | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
+    @{ status='pass'; upstreamCommit=$pin; pgMajor=18; pgrx='0.19.3'; sdkSha256=$expected; cargoLockSha256=$lockHash; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; zipSha256=$sha; zipBytes=(Get-Item $package).Length; sqlCount=$sqlFiles.Count; createExtension=$true; localParquetRoundTrip=$true; functionalAssertions=$functional.assertions; httpLoopback=$functional.http; functionalFixtureStopped=$functional.fixtureProcessStopped; functionalScratchRemoved=$functional.fixtureScratchRemoved; redistributionNoticeComplete=$false; originalUpload=$false } | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
 } catch {
     @{status='fail'; phase=$phase; upstreamCommit=$pin; pgMajor=18; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
     throw
 } finally {
-    if ($started) { Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop-cleanup' }
+    try {
+        if ($started) { Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop-cleanup' }
+    } finally {
+        $env:ALLOW_HTTP = $oldAllowHttp
+        $env:NO_PROXY = $oldNoProxy
+    }
 }
