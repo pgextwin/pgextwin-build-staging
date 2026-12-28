@@ -100,9 +100,12 @@ def main():
     foundation = module(build / "scripts" / "central-package.py", "pgextwin_central")
     declaration = json.loads((ext / "extension.json").read_text(encoding="utf-8"))
     original = subprocess.check_output(["git", "--no-replace-objects", "-C", str(upstream), "cat-file", "blob", f"{commit}:LICENSE"])
-    lic = {"licenses/LICENSE": (ext / "licenses" / "LICENSE").read_bytes()}
+    lic = {entry["repositoryPath"]: (ext / entry["repositoryPath"]).read_bytes()
+           for entry in declaration["license"]["files"]}
     for pg in declaration["postgresql"]["majors"]:
-        assert len(foundation.verify_declaration_licenses(declaration["license"], pg, {"LICENSE": original}, lic)) == 1
+        assert len(foundation.verify_declaration_licenses(declaration["license"], pg, {"LICENSE": original}, lic)) == 2
+    notice_row = next(row for row in declaration["packaging"]["files"] if row["destination"] == "NOTICE")
+    assert notice_row == {"source": "license", "path": "NOTICE", "destination": "NOTICE", "targets": ["zip"]}
     artifacts = data["source"]["artifacts"]
     matched = sum(verify_candidate_artifact(a.artifact_dir / f"{r['artifactId']}.zip", r, data) for r in artifacts)
     print(f"Original candidate artifacts: {len(artifacts)}/{len(artifacts)}, exact member blobs {matched}, positive LocalService I/O probe and CRC/SHA checks")
