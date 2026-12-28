@@ -27,6 +27,9 @@ try {
  $pgBin=$pgConfigs[0].DirectoryName;$pgHome=Split-Path -Parent $pgBin;$pgConfig=$pgConfigs[0].FullName
  $r.pgVersion=(& $pgConfig --version).Trim()
  if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 18[.]7\b') { throw 'PG version mismatch' }
+ # Upstream distance/mod.rs and distance_x86.rs explicitly require AVX2 and FMA.
+ $r.simdHost=@{processArchitecture=[System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString();avx2=[System.Runtime.Intrinsics.X86.Avx2]::IsSupported;fma=[System.Runtime.Intrinsics.X86.Fma]::IsSupported;unsupportedHostExecuted=$false}
+ if ($r.simdHost.processArchitecture -cne 'X64' -or -not $r.simdHost.avx2 -or -not $r.simdHost.fma) { throw 'upstream-required x64 AVX2/FMA unavailable in candidate runner' }
  $vswhere=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=(& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
  if (-not $vs) { throw 'MSVC unavailable' }
@@ -48,6 +51,9 @@ try {
  Blob $c.manifestPath $c.manifestGitBlob
  Blob $c.licensePath $c.licenseGitBlob
  Blob $c.controlPath $c.controlGitBlob
+ Blob '.cargo/config.toml' '335fd839b36396b934f9d4d29073f2f6032efcbd'
+ Blob 'pgvectorscale/src/access_method/distance/mod.rs' 'e4fb41054c4a649cc4eea874d72d67afc12b65ed'
+ Blob 'pgvectorscale/src/access_method/distance/distance_x86.rs' '00a0dbd7f9127fdd9cdbd660877c0bd0b4cf39b9'
  # Windows PG17 pgrx bindgen relopt_kind::Type (i32) differs from bits32 (u32).
  # Only the six add_*_reloption kinds arguments observed in Run 52311425142 need conversion.
  $optionsRel='pgvectorscale/src/access_method/options.rs'
@@ -77,7 +83,8 @@ try {
  if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
  if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
- $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
+ if ($lock -cne $c.expectedGeneratedLockSha256 -or (Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length -ne $c.expectedGeneratedLockBytes) { throw 'generated lock differs from exact historical #1859 inventory' }
+ $r.lock=@{sha256=$lock;packages=$count;bytes=(Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length;mode=$c.lockMode;inventoryPr=1859;historicalMatch=$true}
  N cargo @('fetch','--locked')
  $env:CARGO_NET_OFFLINE='true'
  $r.stage='build';$out=Join-Path $root 'packages'
@@ -96,6 +103,13 @@ try {
  Copy-Item -LiteralPath $dlls[0].FullName -Destination (Join-Path $payload 'lib')
  Copy-Item -LiteralPath $ctls[0].FullName -Destination (Join-Path $payload 'share\extension')
  foreach ($f in $sqls) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'share\extension') }
+ # PG18 upstream upgrade test supports 0.9.0 only as the preceding version.
+ # Confirm the exact packaged update SQL; do not claim an old binary upgrade.
+ $upgradeRel='pgvectorscale/sql/vectorscale--0.9.0--0.9.1.sql'
+ Blob $upgradeRel '7afc9520c46c4684284eccc90ce4ee4c78ad6ec8'
+ $upgradePackaged=Join-Path $payload 'share\extension\vectorscale--0.9.0--0.9.1.sql'
+ if (-not (Test-Path -LiteralPath $upgradePackaged -PathType Leaf) -or (Get-ProbeSha256 $upgradePackaged) -cne 'f6319685f750aa81d0b94a3c33d285054a11ff53340b8c71f11a8902ad719de5' -or (Get-Item -LiteralPath $upgradePackaged).Length -ne 9080) { throw 'packaged PG18 update SQL absent or differs from pinned original' }
+ $r.upgrade=@{source='0.9.0';target='0.9.1';scriptBytes=9080;scriptSha256=(Get-ProbeSha256 $upgradePackaged);actualOldBinaryUpgrade=$false}
  $r.stage='licenses'
  # Both local crates inherit the fixed upstream root PostgreSQL LICENSE.
  # Make that exact file discoverable to cargo-about/deny without changing the text or manifests.
@@ -191,11 +205,18 @@ try {
   if (Test-Path -LiteralPath $startErr) { Get-Content -LiteralPath $startErr | Out-Host }
   if ($startProcess.ExitCode -ne 0) { throw "pg_ctl start exit $($startProcess.ExitCode)" }
  } finally { $startProcess.Dispose() }
+ # Fresh-cluster functional run rolls back its own schema/extensions before the
+ # exact successful prior representative smoke SQL runs unchanged.
+ $r.stage='functional-guarantee'
+ $r.functional = & (Join-Path $PSScriptRoot 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18 -ExistingProbeServer -ExistingProbeDataDir $data
+ $r.stage='smoke'
  Write-Host 'pg_ctl parent exited; executing representative SQL'
  $smoke=Join-Path $root 'smoke.sql'
  $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
  N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
  N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
+ if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) { throw 'probe server still running' }
+ $r.functional.serverStopped=$true
  $running=$false;$r.stage='zip';$zip=Join-Path $root 'candidate.zip'
  Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
