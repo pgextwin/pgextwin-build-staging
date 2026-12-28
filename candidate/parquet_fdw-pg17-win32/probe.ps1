@@ -153,6 +153,37 @@ try {
         Match-Sha256 (Join-Path $root ('apache-arrow-17.0.0/' + $entry.Name)) $entry.Value
     }
 
+    # Run 52410447151: pkg-config host bootstrap at 2.2.0 returned 404.
+    # The fixed registry already carries pkgconf 2.3.0 as a host port; use
+    # its official MSYS2 archive pinned by the later Microsoft acquire script,
+    # without editing any target port/registry or accepting a different hash.
+    $phase = 'pkg-config-host'
+    $hostPin = $spec.registry.hostPkgConfig.replacement
+    $hostArchive = Join-Path $root $hostPin.package
+    Download-Pinned $hostPin $hostArchive 'SHA512'
+    Match-Sha256 $hostArchive $hostPin.sha256
+    $hostRoot = Join-Path $root 'pkg-config-host'
+    New-Item -ItemType Directory -Path $hostRoot | Out-Null
+    Push-Location $hostRoot
+    try { Invoke-Checked 'cmake.exe' @('-E','tar','xf',$hostArchive) } finally { Pop-Location }
+    foreach ($entry in $hostPin.members.PSObject.Properties) {
+        Match-Sha256 (Join-Path $hostRoot $entry.Name) $entry.Value
+    }
+    $pkgConfig = Join-Path $hostRoot 'mingw64/bin/pkg-config.exe'
+    $pkgConfigVersion = Read-Checked $pkgConfig @('--version')
+    if ($pkgConfigVersion -cne $hostPin.version) { throw 'Pinned host pkg-config version mismatch' }
+    # Both names are documented/supported by the exact vcpkg acquisition and
+    # clean-env code. The explicit path is isolated; no PATH or registry edits.
+    $env:PKG_CONFIG = $pkgConfig.Replace('\','/')
+    $env:VCPKG_KEEP_ENV_VARS = (@(@($env:VCPKG_KEEP_ENV_VARS -split ';') + 'PKG_CONFIG') |
+        Where-Object { $_ } | Sort-Object -Unique) -join ';'
+    $observed.hostPkgConfig = [ordered]@{
+        version=$pkgConfigVersion; archiveSha512=$hostPin.sha512
+        exeSha256=(Hash-Sha256 $pkgConfig)
+        dllSha256=(Hash-Sha256 (Join-Path $hostRoot 'mingw64/bin/libpkgconf-5.dll'))
+        sourcePinCommit=$hostPin.pinCommit; targetPortCountUnchanged=$spec.registry.ports.Count
+    }
+
     $phase = 'vcpkg-build'
     # VS2022 host/x64. Absolute compiler installation also constrains vcpkg autodetection.
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
