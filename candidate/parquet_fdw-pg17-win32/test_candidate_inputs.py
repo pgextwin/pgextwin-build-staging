@@ -19,6 +19,16 @@ class CandidateInputs(unittest.TestCase):
         self.assertEqual(len(SPEC["source"]["blobs"]), 14)
         self.assertTrue(all(re.fullmatch("[0-9a-f]{40}", v) for v in SPEC["source"]["blobs"].values()))
 
+    def test_patch_commands_preserve_pinned_lf(self):
+        script = (ROOT / "probe.ps1").read_text(encoding="utf-8")
+        calls = [line.strip() for line in script.splitlines()
+                 if "Invoke-Checked 'git'" in line and "'apply'" in line]
+        self.assertEqual(len(calls), 3)
+        for line in calls:
+            self.assertIn("'core.autocrlf=false'", line)
+            self.assertIn("'core.eol=lf'", line)
+        self.assertIn("Match-Sha256 (Join-Path $src $entry.Name) $entry.Value", script)
+
     def test_upstream_patch_license(self):
         body = (ROOT / "UPSTREAM-PATCH-LICENSE.txt").read_bytes()
         blob = hashlib.sha1(b"blob " + str(len(body)).encode() + b"\0" + body).hexdigest()
