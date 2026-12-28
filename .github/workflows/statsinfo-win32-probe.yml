@@ -1,41 +1,66 @@
-name: pg_statsinfo monitoring-set Windows probe (PG18)
+name: pg_statsinfo monitored Windows Summary probe (one PG major)
 on:
   workflow_dispatch:
-  push:
-    branches: [candidate/pg-statsinfo-win32-probe]
-    paths:
-      - '.github/workflows/statsinfo-win32-probe.yml'
-      - 'candidate/pg_statsinfo-win32/**'
+    inputs:
+      pg_major:
+        type: choice
+        options: ['15','16','17','18','19']
+        required: true
+      expected_commit:
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Download pinned EDB PostgreSQL 18.7 Windows binaries
+      - name: Validate single-frame dispatch identity
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $file = 'postgresql-18.7-4-windows-x64-binaries.zip'
-          $sha  = 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-statsinfo-summary-cross-pg-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -notin @('15','16','17','18','19')) { throw 'single-frame identity mismatch' }
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;status='NOT_RUN';phase='build';pgMajor=[int]$env:PG_MAJOR;commit=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-summary-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download pinned matching EDB PostgreSQL Windows binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $config = (Get-Content -Raw 'candidate/pg_statsinfo-win32/summary-matrix-pins.json' | ConvertFrom-Json).majors.($env:PG_MAJOR)
+          if ($config.pgMajor -ne [int]$env:PG_MAJOR) { throw 'major pin missing' }
+          $file = $config.edbFile
           Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 300
           $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($got -cne $sha) { throw "EDB ZIP SHA-256 mismatch: $got" }
+          if ($got -cne $config.edbSha256) { throw "EDB ZIP SHA-256 mismatch: $got" }
           Expand-Archive -LiteralPath "$env:RUNNER_TEMP\$file" -DestinationPath "$env:RUNNER_TEMP\edb"
-          & "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version
-      - name: Clone pinned upstream pg_statsinfo 18.0
+          $version = (& "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -cne "PostgreSQL $($config.postgresqlVersion)") { throw "wrong PostgreSQL version: $version" }
+          Write-Host $version
+      - name: Clone fixed matching pg_statsinfo source
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          git clone --quiet https://github.com/ossc-db/pg_statsinfo.git "$env:RUNNER_TEMP\upstream"
-          git -C "$env:RUNNER_TEMP\upstream" checkout --quiet add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7
-          git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
+          $config = (Get-Content -Raw 'candidate/pg_statsinfo-win32/summary-matrix-pins.json' | ConvertFrom-Json).majors.($env:PG_MAJOR)
+          git clone --quiet --config core.autocrlf=false https://github.com/ossc-db/pg_statsinfo.git "$env:RUNNER_TEMP\upstream"
+          if ($LASTEXITCODE -ne 0) { throw 'upstream clone failed' }
+          git -C "$env:RUNNER_TEMP\upstream" checkout --quiet $config.upstreamCommit
+          if ($LASTEXITCODE -ne 0) { throw 'upstream checkout failed' }
+          $actual = (git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $config.upstreamCommit) { throw 'upstream commit differs' }
+          if (-not $config.upstreamDeclaredSupport) { Write-Host 'PG19 experimental PG18.0 forward-port only; no upstream PG19 support asserted' }
       - name: Build agent DLL, daemon EXE, reporter EXE with MSVC
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $config = (Get-Content -Raw 'candidate/pg_statsinfo-win32/summary-matrix-pins.json' | ConvertFrom-Json).majors.($env:PG_MAJOR)
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw 'MSVC toolchain not found' }
@@ -50,12 +75,26 @@ jobs:
           $srvIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
                      ForEach-Object { '/I' + (Join-Path $pg $_) }
           $feIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') | ForEach-Object { '/I' + (Join-Path $pg $_) }
-          $feIncs += "/I$env:RUNNER_TEMP\postgresql-18.7\src\include"
-          $feIncs += "/I$env:RUNNER_TEMP\postgresql-18.7\src\interfaces\libpq"
-          Invoke-WebRequest -Uri 'https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.gz' -OutFile "$env:RUNNER_TEMP\pgsrc.tar.gz" -TimeoutSec 300
+          $feIncs += "/I$env:RUNNER_TEMP\postgresql-$($config.postgresqlVersion)\src\include"
+          $feIncs += "/I$env:RUNNER_TEMP\postgresql-$($config.postgresqlVersion)\src\interfaces\libpq"
+          $srcUrl = "https://ftp.postgresql.org/pub/source/v$($config.postgresqlVersion)/$($config.pgSourceFile)"
+          Invoke-WebRequest -Uri $srcUrl -OutFile "$env:RUNNER_TEMP\pgsrc.tar.gz" -TimeoutSec 300
+          $srcSha = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\pgsrc.tar.gz" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($srcSha -cne $config.pgSourceSha256 -or (Get-Item "$env:RUNNER_TEMP\pgsrc.tar.gz").Length -ne $config.pgSourceBytes) { throw 'PostgreSQL source archive pin mismatch' }
           tar -xzf "$env:RUNNER_TEMP\pgsrc.tar.gz" -C $env:RUNNER_TEMP
-          git -C $up apply "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32\win32-port.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL source tar extraction failed' }
+          $pgsrcRoot = "$env:RUNNER_TEMP\postgresql-$($config.postgresqlVersion)"
+          $upLicense = (Get-FileHash -LiteralPath "$up\LICENSE" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $pgLicense = (Get-FileHash -LiteralPath "$pgsrcRoot\COPYRIGHT" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($upLicense -cne $config.upstreamLicenseSha256 -or $pgLicense -cne $config.pgCopyrightSha256) { throw 'fixed upstream or PostgreSQL license preimage differs' }
+          $patch = Join-Path "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32" $config.patchFile
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne $config.patchSha256) { throw 'port patch bytes differ' }
+          git -C $up apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'win32 patch preimage differs' }
+          git -C $up apply $patch
           if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
+          git -C $up apply --reverse --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'win32 patch reverse preimage differs' }
           Get-ChildItem "$pg\lib" -Filter *.lib | Select-Object -ExpandProperty Name | Out-Host
           $failed = @()
           function Compile-Set([string]$label, [string[]]$srcs, [string[]]$incs, [string[]]$defs, [string[]]$extraIncs) {
@@ -84,9 +123,12 @@ jobs:
                      ForEach-Object { Join-Path "$up\reporter" $_ }
           $repObjs = Compile-Set 'rep' $repSrcs $feIncs @('/DFRONTEND') @("/I$up\reporter")
           # pgcommon/pgport subset from PG source (not shipped by EDB)
-          $pgsrc = "$env:RUNNER_TEMP\postgresql-18.7\src"
-          $portSrcs = @('port\path.c','port\snprintf.c','port\strlcpy.c','port\strlcat.c','port\pgstrcasecmp.c','port\strerror.c','port\dirent.c','port\kill.c','port\pqsignal.c','port\open.c','port\win32common.c','port\win32env.c','port\win32error.c','port\win32stat.c','port\win32link.c','port\win32security.c','port\win32setlocale.c','port\win32gettimeofday.c','port\win32pwrite.c','port\pg_crc32c_sb8.c','port\pg_crc32c_sse42.c','port\pg_crc32c_sse42_choose.c','port\noblock.c','port\pgsleep.c','port\pgmkdirp.c','port\dirmod.c','port\chklocale.c','common\exec.c','common\sprompt.c','common\logging.c','common\stringinfo.c','common\psprintf.c','common\fe_memutils.c','common\string.c','port\win32ntdll.c','port\system.c','port\strsep.c','common\pg_get_line.c','common\wait_error.c','port\getopt.c','port\getopt_long.c') |
-                     ForEach-Object { Join-Path $pgsrc $_ }
+          $pgsrc = "$env:RUNNER_TEMP\postgresql-$($config.postgresqlVersion)\src"
+          $portSrcs = @($config.portSources | ForEach-Object { Join-Path $pgsrc $_ })
+          foreach ($source in $portSrcs) { if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "pinned port source missing: $source" } }
+          # PG19 folds the former sse42 chooser into pg_crc32c_sse42.c.
+          # An additional EDB-configured CRC backend is not invented here;
+          # its actual compiler/link error remains observable in this trial.
           $portSrcs += "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32\win32-compat.c"
           $genInc = "$out\geninc"
           New-Item -ItemType Directory -Path $genInc -Force | Out-Null
@@ -121,87 +163,23 @@ jobs:
             Set-Content "$pg\share\contrib\pg_statsinfo.sql" -Encoding ascii
           Copy-Item "$up\agent\bin\pg_statsrepo.sql" "$pg\share\contrib\"
           Copy-Item "$up\agent\bin\pg_statsrepo_alert.sql" "$pg\share\contrib\"
+          New-Item -ItemType Directory -Path "$out\licenses" -Force | Out-Null
+          Copy-Item -LiteralPath "$up\LICENSE" -Destination "$out\licenses\PG_STATSINFO-LICENSE"
+          Copy-Item -LiteralPath "$pgsrcRoot\COPYRIGHT" -Destination "$out\licenses\POSTGRESQL-COPYRIGHT"
+          [ordered]@{pgMajor=[int]$config.pgMajor;upstreamCommit=$config.upstreamCommit;upstreamTag=$config.upstreamTag;upstreamDeclaredSupport=[bool]$config.upstreamDeclaredSupport;upstreamLicenseSHA256=$upLicense;postgresCopyrightSHA256=$pgLicense;postgresSourceSHA256=$srcSha;patchSHA256=$config.patchSha256;edbSHA256=$config.edbSha256;agentBuild=$true;daemonBuild=$true;reporterBuild=$true} | ConvertTo-Json -Depth 6 | Set-Content "$env:RUNNER_TEMP\statsinfo-build-observation.json" -Encoding utf8NoBOM
           Get-ChildItem $out | Select-Object Name,Length | Format-Table | Out-Host
-      - name: Run PostgreSQL, check daemon spawn and snapshot
+      - name: Verify Summary parser and actual two-snapshot report
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Continue'
-          $env:PGCONNECT_TIMEOUT = '10'
-          $env:PGOPTIONS = '-c statement_timeout=30000'
-          $pg = "$env:RUNNER_TEMP\edb\pgsql"
-          $data = "$env:RUNNER_TEMP\data"
-          & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
-          @"
-          port = 55433
-          listen_addresses = '127.0.0.1'
-          shared_preload_libraries = 'pg_statsinfo'
-          pg_statsinfo.snapshot_interval = 1min
-          pg_statsinfo.enable_maintenance = 'off'
-          pg_statsinfo.textlog_min_messages = log
-          pg_statsinfo.repolog_min_messages = log
-          pg_statsinfo.syslog_min_messages = log
-          logging_collector = on
-          log_destination = 'stderr,csvlog'
-          log_directory = 'log'
-          log_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'
-          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          $ctl = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList @('-D',$data,'-l',"$env:RUNNER_TEMP\pg.log",'-t','60','-w','start') -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\pgctl.out" -RedirectStandardError "$env:RUNNER_TEMP\pgctl.err"
-          if (-not $ctl.WaitForExit(90000)) { Write-Host 'PGCTL_START_TIMEOUT'; try { $ctl.Kill() } catch {} }
-          Get-Content "$env:RUNNER_TEMP\pgctl.out" -ErrorAction SilentlyContinue | Out-Host
-          Get-Content "$env:RUNNER_TEMP\pgctl.err" -ErrorAction SilentlyContinue | Out-Host
-          $LASTEXITCODE = $ctl.ExitCode
-          Write-Host "PGCTL_START_EXIT $LASTEXITCODE"
-          Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
-          if ($LASTEXITCODE -ne 0) {
-            Get-ChildItem -Recurse "$data\log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "LOGFILE $($_.FullName) $($_.Length)"; Get-Content $_.FullName -Tail 80 | Out-Host }
-            Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue | Out-Host
-            throw 'pg_ctl start failed'
-          }
-          function Run-Timed([string]$label, [string]$exe, [string[]]$argv, [int]$sec) {
-            $o = "$env:RUNNER_TEMP\$label.out"; $e = "$env:RUNNER_TEMP\$label.err"
-            $proc = Start-Process -FilePath $exe -ArgumentList $argv -PassThru -NoNewWindow -RedirectStandardOutput $o -RedirectStandardError $e
-            if (-not $proc.WaitForExit($sec * 1000)) {
-              Write-Host "$label TIMEOUT after ${sec}s"
-              try { $proc.Kill() } catch {}
-            } else {
-              Write-Host "$label EXIT $($proc.ExitCode)"
-            }
-            Get-Content $o -ErrorAction SilentlyContinue | Out-Host
-            Get-Content $e -ErrorAction SilentlyContinue | Out-Host
-          }
-          try {
-            Start-Sleep -Seconds 5
-            $daemon = Get-Process pg_statsinfod -ErrorAction SilentlyContinue
-            if ($daemon) { Write-Host "DAEMON_SPAWN_OK pid=$($daemon.Id)" }
-            else { Write-Host 'DAEMON_SPAWN_MISSING' }
-            Get-ChildItem "$data\log\*" -Include *.log,*.csv -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 40 } | Out-Host
-            Run-Timed 'psql1' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-cSELECT(1)') 30
-            Start-Sleep -Seconds 15
-            $daemon = Get-Process pg_statsinfod -ErrorAction SilentlyContinue
-            if ($daemon) { Write-Host "DAEMON_SPAWN_OK pid=$($daemon.Id)" }
-            else { Write-Host 'DAEMON_SPAWN_MISSING' }
-            'SELECT backend_type, state FROM pg_stat_activity;' | Set-Content "$env:RUNNER_TEMP\activity.sql" -Encoding ascii
-            Run-Timed 'activity' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=0','-f',"$env:RUNNER_TEMP\activity.sql") 30
-            Get-ChildItem "$data\log\*" -Include *.log,*.csv -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 80 } | Out-Host
-            Run-Timed 'snap' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=0','-cSELECT(statsinfo.snapshot())') 60
-            Start-Sleep -Seconds 10
-            'SELECT count(*) AS snapshots FROM statsrepo.snapshot;' | Set-Content "$env:RUNNER_TEMP\count.sql" -Encoding ascii
-            Run-Timed 'count' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=0','-f',"$env:RUNNER_TEMP\count.sql") 30
-            Run-Timed 'reporter' "$pg\bin\pg_statsinfo.exe" @('-l','-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres') 30
-            Run-Timed 'report' "$pg\bin\pg_statsinfo.exe" @('-r','Summary','-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres') 60
-            if (-not $daemon) { throw 'pg_statsinfod daemon did not spawn' }
-            if ((Get-Content "$env:RUNNER_TEMP\count.out" -Raw) -notmatch 'snapshots') { throw 'snapshot count check failed' }
-            if ((Get-Content "$env:RUNNER_TEMP\reporter.out" -Raw) -notmatch 'Snapshot List') { throw 'reporter list check failed' }
-            if ((Get-Content "$env:RUNNER_TEMP\report.out" -Raw) -notmatch 'Summary') { throw 'reporter report check failed' }
-            Write-Host 'PROBE_OK'
-          } finally {
-            Get-ChildItem "$data\log\*" -Include *.log,*.csv | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 60 } -ErrorAction SilentlyContinue | Out-Host
-            Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
-            $ctl2 = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList @('-D',$data,'-m','immediate','-t','30','-w','stop') -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\pgctl-stop.out" -RedirectStandardError "$env:RUNNER_TEMP\pgctl-stop.err"
-            [void]$ctl2.WaitForExit(60000)
-            Get-Content "$env:RUNNER_TEMP\pgctl-stop.out" -ErrorAction SilentlyContinue | Out-Host
-            Get-Content "$env:RUNNER_TEMP\pgctl-stop.err" -ErrorAction SilentlyContinue | Out-Host
-            Stop-Process -Name postgres -Force -ErrorAction SilentlyContinue
-            Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
-          }
+          $ErrorActionPreference = 'Stop'
+          python -B candidate/pg_statsinfo-win32/test_summary_probe.py
+          if ($LASTEXITCODE -ne 0) { throw 'Summary parser unit failed' }
+          python -B candidate/pg_statsinfo-win32/summary_probe.py --pg-root "$env:RUNNER_TEMP\edb\pgsql" --major $env:PG_MAJOR --receipt "$env:RUNNER_TEMP\statsinfo-summary-receipt.json" --build-observation "$env:RUNNER_TEMP\statsinfo-build-observation.json"
+          if ($LASTEXITCODE -ne 0) { throw 'native Summary probe failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: statsinfo-summary-pg${{ inputs.pg_major }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/statsinfo-summary-receipt.json
+          if-no-files-found: error
+          retention-days: 7
