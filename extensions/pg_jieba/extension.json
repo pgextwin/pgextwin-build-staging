@@ -6,7 +6,13 @@
       "generated .def export list"
     ],
     "distribution": "dll-sql-tsearch-data",
-    "upstreamSourceModified": false
+    "patches": [
+      {
+        "path": "patches/0001-fix-jieba_lextype-palloc-size.patch",
+        "reason": "Fixes off-by-one palloc(sizeof(LexDescr) * size) -> (size + 1) in jieba_lextype() where writing descr[size].lexid = 0 overwrites the Windows heap header past the malloc block under ALLOCSET_SMALL_SIZES (ts_token_type('jieba')), causing STATUS_HEAP_CORRUPTION (0xC0000374)."
+      }
+    ],
+    "upstreamSourceModified": true
   },
   "candidateOnly": true,
   "license": {

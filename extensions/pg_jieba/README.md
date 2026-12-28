@@ -17,7 +17,12 @@ the CI artifact is the only output.
   `licenses/THIRD-PARTY-NOTICES.md` (including excluded test/unused files
   `deps/gtest`, `deps/limonp/Md5.hpp`, `dict/pos_dict`, and the dictionary
   training-corpus provenance note).
-- Upstream source is unmodified. Build additions: `windows-compat.h`
+- Upstream source is verified byte-exact in CI before applying one minimal
+  separate patch (`patches/0001-fix-jieba_lextype-palloc-size.patch`) to fix
+  a proven `0xC0000374` (`STATUS_HEAP_CORRUPTION`) crash in upstream `v2.0.1`
+  `jieba_lextype()` (writing `descr[size].lexid = 0` past
+  `palloc(sizeof(LexDescr) * size)` when called via `ts_token_type('jieba')`
+  in `ALLOCSET_SMALL_SIZES`). Build additions: `windows-compat.h`
   (force-included header defining `NOMINMAX`, guarding `<sys/stat.h>` for
   PostgreSQL `win32_port.h`, and pre-including `cppjieba/Jieba.hpp` ahead
   of `postgres.h`), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1 /D_HAS_FEATURES_REMOVED_IN_CXX20=1` (for PG18

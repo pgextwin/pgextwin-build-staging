@@ -126,7 +126,17 @@ $bindir           = (& $pgConfig --bindir).Trim()
 Write-Host "PostgreSQL: $pgVersion"
 Write-Host "pkglibdir=$pkglibdir sharedir=$sharedir libdir=$libdir"
 
-# ---- MSVC C++ build of unmodified upstream source -------------------------
+# ---- apply minimal candidate patch (after byte-exact upstream verification) --
+$patchRel  = 'patches\0001-fix-jieba_lextype-palloc-size.patch'
+$patchPath = Join-Path $PSScriptRoot $patchRel
+if (-not (Test-Path -LiteralPath $patchPath)) { throw "Patch missing: $patchPath" }
+& git -C $UpstreamDir apply --check $patchPath
+Assert-LastExit "git apply --check $patchRel"
+& git -C $UpstreamDir apply $patchPath
+Assert-LastExit "git apply $patchRel"
+Write-Host "Applied separate candidate patch in CI: $patchRel"
+
+# ---- MSVC C++ build of pinned upstream source (+ CI patch) -----------------
 $tempRoot = $env:RUNNER_TEMP
 if (-not $tempRoot) { $tempRoot = $env:TEMP }
 $work = Join-Path $tempRoot 'pg_jieba-candidate-work'
@@ -251,9 +261,18 @@ try {
     $psqlStderr = @(& (Join-Path $bindir 'psql.exe') -h 127.0.0.1 -p $port -U postgres -d postgres -v ON_ERROR_STOP=1 -At -f $smokeSql -o $smokeOutFile 2>&1)
     $psqlExit = $LASTEXITCODE
     if ($psqlStderr.Count -gt 0) { $psqlStderr | ForEach-Object { Write-Host $_ } }
-    if ($psqlExit -ne 0) { throw "psql smoke failed with exit code $psqlExit" }
+    if ($psqlExit -ne 0) {
+        if (Test-Path -LiteralPath $smokeOutFile) {
+            Write-Host '--- partial smoke-raw.txt ---'
+            Get-Content -LiteralPath $smokeOutFile -Encoding utf8 | ForEach-Object { Write-Host $_ }
+        }
+        throw "psql smoke failed with exit code $psqlExit"
+    }
 } finally {
     & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -m fast -w stop
+    if ($LASTEXITCODE -ne 0) {
+        & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -m immediate -w stop
+    }
     if (Test-Path -LiteralPath $logFile) {
         Write-Host '--- postgres.log (tail) ---'
         Get-Content -LiteralPath $logFile -Tail 30 | ForEach-Object { Write-Host $_ }
@@ -365,6 +384,7 @@ $info = [ordered]@{
     upstreamTag        = "v$Version"
     upstreamCommit     = $ExpectedCommit
     upstreamTree       = $ExpectedTree
+    patchesApplied     = @('patches/0001-fix-jieba_lextype-palloc-size.patch')
     submoduleLibjieba  = [ordered]@{
         repository = $SubmoduleRepo
         commit     = $ExpectedSubmoduleHead

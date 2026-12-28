@@ -13,13 +13,20 @@ official upstream release and not yet a formal pgextwin inclusion.
   of this ZIP and in `extensions/pg_jieba/licenses/LICENSE` in the staging
   repository, byte-identical to the upstream `LICENSE` file (blob
   `61d60f8999dbfb02b790c25c5248543abf749746`, verified in CI).
-- No upstream source file was modified. Build additions by pgextwin:
-  `windows-compat.h` (force-included header defining `NOMINMAX`, guarding
-  `<sys/stat.h>` to match PostgreSQL's `win32_port.h`, pre-including
-  `cppjieba/Jieba.hpp` ahead of `postgres.h`, and undefining limonp's
-  `print` macro), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1 /D_HAS_FEATURES_REMOVED_IN_CXX20=1` (for PG18
-  `PG_MODULE_MAGIC` designated initializers alongside `limonp` C++11
-  functional adaptors), and a generated linker `.def` export list.
+- Build additions and CI patch by pgextwin (upstream tree is verified
+  byte-exact before patching):
+  - `windows-compat.h` (force-included header defining `NOMINMAX`, guarding
+    `<sys/stat.h>` to match PostgreSQL's `win32_port.h`, pre-including
+    `cppjieba/Jieba.hpp` ahead of `postgres.h`, and undefining limonp's
+    `print` macro), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1 /D_HAS_FEATURES_REMOVED_IN_CXX20=1`
+    (for PG18 `PG_MODULE_MAGIC` designated initializers alongside `limonp`
+    C++11 functional adaptors), and a generated linker `.def` export list.
+  - Separate CI patch `patches/0001-fix-jieba_lextype-palloc-size.patch`:
+    changes `palloc(sizeof(LexDescr) * size)` to `palloc(sizeof(LexDescr) * (size + 1))`
+    in `jieba_lextype()` (`pg_jieba.cpp`) so the trailing sentinel write
+    `descr[size].lexid = 0` does not overflow the Windows heap allocation
+    (`0xC0000374` `STATUS_HEAP_CORRUPTION` during `ts_token_type('jieba')`
+    under `ALLOCSET_SMALL_SIZES`).
 
 ## cppjieba v5.0.0 (`libjieba` git submodule)
 
