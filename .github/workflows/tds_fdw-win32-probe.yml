@@ -176,7 +176,7 @@ jobs:
 
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           Copy-Item "$out\tds_fdw.dll" "$pg\lib\"
-          Copy-Item $sybDll "$pg\lib\"
+          Copy-Item $sybDll "$pg\bin\"  # dependency DLLs must be in bin (postgres.exe dir); lib is not in the DLL search path
           Copy-Item "$up\tds_fdw.control" "$pg\share\extension\"
           Copy-Item "$up\sql\tds_fdw.sql" "$pg\share\extension\tds_fdw--2.0.6.sql"
           Get-ChildItem "$up\tds_fdw--*.sql" | Copy-Item -Destination "$pg\share\extension\"

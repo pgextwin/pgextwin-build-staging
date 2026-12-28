@@ -8,7 +8,9 @@ Input: staging PR #1760 component B2 direct input (tds_fdw section).
 - Client library: FreeTDS 1.6.7 (commit
   c66eb9eb569f13a6b5f2785e217cdff5777c9b6b), LGPL-2.0-or-later,
   built from source and shipped as a separate dynamic DLL
-  (`sybdb.dll`) so it can be replaced (LGPL relinking).
+  (`sybdb.dll`, installed into `bin/` because PostgreSQL's library
+  directory is not in the Windows DLL search path) so it can be
+  replaced (LGPL relinking).
 - TLS: FreeTDS has no Windows Schannel TLS backend (its SSPI support
   is authentication only; TLS backends are OpenSSL/GnuTLS in
   `src/tds/tls.c`).  Per the B2 input fallback, FreeTDS is therefore
