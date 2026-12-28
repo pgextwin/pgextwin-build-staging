@@ -1,0 +1,300 @@
+diff --git a/tools/registry-v1/prepare_install_authorization.py b/tools/registry-v1/prepare_install_authorization.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/prepare_install_authorization.py
+@@ -0,0 +1,236 @@
++"""Prepare unsigned inputs for the EXISTING InstallTrust contract.
++
++This is not an installer or signer. It never relabels an old published asset as
++a newly produced artifact. A real grant is emitted only after exact current
++Catalog and Build proof identities and the explicitly reviewed member set match.
++All outputs use exclusive creation; no release, network upload, or PG writes.
++"""
++import argparse
++import base64
++import hashlib
++import io
++import json
++import os
++import re
++import subprocess
++import tempfile
++import zipfile
++from datetime import datetime,timezone,timedelta
++from pathlib import Path
++from cryptography import x509
++from cryptography.x509.oid import ObjectIdentifier
++from pack_envelope import encode
++
++CATALOG_ID=1512723737
++BUILD_ID=1512723678
++HEX40=re.compile(r"[0-9a-f]{40}")
++HEX64=re.compile(r"[0-9a-f]{64}")
++WORKFLOW=re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.ya?ml")
++PART=re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,119}")
++DEVICE=re.compile(r"(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])",re.I)
++MAX_ASSET=128*1024*1024
++MAX_MEMBER=96*1024*1024
++MAX_EXPANDED=192*1024*1024
++def require(ok,message):
++    if not ok: raise ValueError(message)
++
++def read(path,limit):
++    with Path(path).open("rb") as f: b=f.read(limit+1)
++    require(0<len(b)<=limit,"input exceeds existing bounded profile")
++    return b
++
++def sha(raw): return hashlib.sha256(raw).hexdigest()
++
++def strict(raw):
++    def pairs(xs):
++        d={}
++        for k,v in xs:
++            require(k not in d,"duplicate JSON property")
++            d[k]=v
++        return d
++    return json.loads(raw,object_pairs_hook=pairs)
++
++def canonical(x):
++    return (json.dumps(x,sort_keys=True,separators=(",",":"),ensure_ascii=False)+"\n").encode()
++
++def output(path,raw):
++    with Path(path).open("xb") as f:f.write(raw)
++
++def feed_parts(raw):
++    j=strict(raw)
++    require(set(j)=={"schemaVersion","feedBytesBase64","bundle"} and j["schemaVersion"]=="pgextwin.catalog.envelope/v1","invalid Catalog envelope")
++    payload=base64.b64decode(j["feedBytesBase64"],validate=True)
++    bundle=canonical(j["bundle"])
++    require(encode(payload,bundle)==raw,"existing envelope byte binding differs")
++    feed=strict(payload)
++    require(feed["repository"]=="pgextwin/catalog" and feed["catalogRepositoryId"]==CATALOG_ID and feed["buildRepositoryId"]==BUILD_ID and HEX40.fullmatch(feed["catalogCommit"]),"Catalog identity differs")
++    return feed,payload,bundle
++
++def select(feed,name,pg):
++    rows=[r for r in feed["items"] if r["name"]==name and r["pgMajor"]==pg and r["architecture"]=="x64"]
++    require(len(rows)==1,"exact Catalog slot selection required")
++    x=rows[0]
++    require(x["origin"]=="central" and x["category"]=="extensions" and x["assetKind"]=="zip" and
++            x["githubRepository"]=="pgextwin/build" and x["repositoryId"]==BUILD_ID,
++            "existing install scope is central extension ZIP only")
++    require(safe_part(x["assetName"]) and x["assetName"].endswith(".zip"),"unsafe exact asset basename")
++    return x
++
++def safe_part(s):
++    return PART.fullmatch(s) is not None and not s.endswith(".") and DEVICE.fullmatch(s.split(".")[0]) is None
++
++def install_path(p):
++    c=p.split("/")
++    if len(p)>220 or not all(safe_part(x) for x in c):return False
++    return (len(c)==2 and c[0]=="lib" and c[-1].endswith(".dll")) or (
++        len(c)==3 and c[:2]==["share","extension"] and c[-1].endswith((".sql",".control")))
++
++def dll_x64(data):
++    if len(data)<512 or data[:2]!=b"MZ":return False
++    off=int.from_bytes(data[60:64],"little",signed=True)
++    if off<64 or off>len(data)-26 or data[off:off+4]!=b"PE\0\0":return False
++    flags=int.from_bytes(data[off+22:off+24],"little")
++    return int.from_bytes(data[off+4:off+6],"little")==0x8664 and flags&2!=0 and flags&0x2000!=0 and int.from_bytes(data[off+24:off+26],"little")==0x20b
++
++def inspect_members(raw,asset):
++    require(len(raw)==asset["bytes"] and sha(raw)==asset["sha256"],"ZIP differs from exact Catalog pin")
++    files={};seen=set();total=0;info=None
++    with zipfile.ZipFile(io.BytesIO(raw)) as z:
++        require(len(z.infolist())<=4096,"unexpected archive member count")
++        for item in z.infolist():
++            p=item.filename
++            require(len(p)<=220 and p.casefold() not in seen and "\\" not in p and not p.startswith("/") and
++                    all(x not in ("",".","..") for x in p.rstrip("/").split("/")) and
++                    not(item.external_attr&0x400) and ((item.external_attr>>16)&0xf000) in (0,0x8000,0x4000),
++                    "unsafe or colliding archive member")
++            seen.add(p.casefold())
++            if p=="PACKAGE-INFO.json":
++                require(item.file_size<=1024*1024,"package metadata too large")
++                info=strict(z.read(item))
++            if not install_path(p):
++                require(not p.lower().startswith("lib/") and
++                    not(p.lower().startswith("share/extension/") and not p.endswith("/")),
++                    "unapproved file under install directory")
++                continue
++            total+=item.file_size
++            require(0<item.file_size<=MAX_MEMBER and total<=MAX_EXPANDED,"existing install size limit")
++            data=z.read(item)
++            require(not p.startswith("lib/") or dll_x64(data),"existing native DLL architecture contract")
++            files[p]=sha(data)
++        require(info is not None,"PACKAGE-INFO missing")
++    n=asset["name"]
++    require(1<=len(files)<=768 and f"share/extension/{n}.control" in files and
++        any(p.startswith(f"share/extension/{n}--") and p.endswith(".sql") for p in files),
++        "existing control/SQL member requirement")
++    return files,info
++
++def producer_identity(info,asset,build_commit):
++    require(HEX40.fullmatch(build_commit) and info["package"]["name"]==asset["name"] and
++            info["package"]["architecture"]==asset["architecture"] and info["postgresql"]["major"]==asset["pgMajor"] and
++            info["source"]["packagingRepository"]=="pgextwin/build" and info["source"]["packagingCommit"]==build_commit and
++            info["buildInfrastructure"]["repository"]=="pgextwin/build" and
++            info["workflowRun"]["ref"]=="refs/tags/"+asset["releaseTag"],
++            "package is not the exact current Build-tag producer; never reattest copied old bytes")
++
++def der_utf8(raw):
++    require(len(raw)>=2 and raw[0]==0x0c,"unexpected Fulcio extension encoding")
++    length=raw[1];offset=2
++    if length&0x80:
++        n=length&0x7f;require(1<=n<=4 and len(raw)>=2+n,"invalid DER length")
++        length=int.from_bytes(raw[2:2+n],"big");offset+=n
++    require(offset+length==len(raw),"invalid Fulcio extension length")
++    return raw[offset:].decode("utf-8")
++
++def observed_proof(bundle,subject,subject_name):
++    v=bundle["verificationMaterial"]
++    raw=v.get("certificate",{}).get("rawBytes") or v["x509CertificateChain"]["certificates"][0]["rawBytes"]
++    cert=x509.load_der_x509_certificate(base64.b64decode(raw,validate=True))
++    sans=cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.UniformResourceIdentifier)
++    def field(n):
++        e=cert.extensions.get_extension_for_oid(ObjectIdentifier("1.3.6.1.4.1.57264.1."+str(n))).value
++        return der_utf8(e.value)
++    st=strict(base64.b64decode(bundle["dsseEnvelope"]["payload"],validate=True))
++    require(st["predicateType"]=="https://slsa.dev/provenance/v1" and st["subject"]==[{"name":subject_name,"digest":{"sha256":sha(subject)}}],
++            "proof does not name and bind exact subject")
++    return {"san":sans,"issuer":field(8),"runner":field(11),"repositoryUri":field(12),
++            "sourceDigest":field(13).removeprefix("sha1:"),"ref":field(14),"repositoryId":field(15)}
++
++def require_identity(observed,repo,repo_id,workflow,ref,commit):
++    require(WORKFLOW.fullmatch(workflow) and HEX40.fullmatch(commit),"explicit reviewed workflow/commit required")
++    expected={"san":[f"https://github.com/{repo}/.github/workflows/{workflow}@{ref}"],
++        "issuer":"https://token.actions.githubusercontent.com","runner":"github-hosted",
++        "repositoryUri":"https://github.com/"+repo,"sourceDigest":commit,"ref":ref,"repositoryId":str(repo_id)}
++    require(observed==expected,"existing InstallTrust source identity differs")
++
++def gh_verify(subject,proof,repo,workflow,ref,commit):
++    # Verification only; no signing API and no bundle-supplied trust roots.
++    cmd=["gh","attestation","verify",str(subject),"--repo",repo,"--bundle",str(proof),
++         "--signer-workflow",repo+"/.github/workflows/"+workflow,"--source-ref",ref,
++         "--source-digest",commit,"--deny-self-hosted-runners","--format","json"]
++    result=subprocess.run(cmd,check=True,capture_output=True,timeout=120)
++    require(bool(strict(result.stdout)),"independent signature verification empty")
++
++def build_unsigned_grant(policy,feed,raw_feed,asset,files,now):
++    require(set(policy)=={"catalogCommit","buildCommit","catalogApprovalWorkflow","buildWorkflow","sequenceFloor",
++        "sequence","notBefore","notAfter","approvedMembers"},"existing reviewed install policy inputs required exactly")
++    require(policy["catalogCommit"]==feed["catalogCommit"] and HEX40.fullmatch(policy["buildCommit"]) and
++            WORKFLOW.fullmatch(policy["catalogApprovalWorkflow"]) and WORKFLOW.fullmatch(policy["buildWorkflow"]),
++            "exact reviewed policy/source commit missing")
++    seq,floor=policy["sequence"],policy["sequenceFloor"]
++    require(type(seq) is int and type(floor) is int and 9223372036854775807>=seq>=floor>=1,"existing sequence floor")
++    def dt(x):return datetime.strptime(x,"%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
++    start,end=dt(policy["notBefore"]),dt(policy["notAfter"])
++    formatted=lambda x:x.strftime("%Y-%m-%dT%H:%M:%SZ")
++    require(formatted(start)==policy["notBefore"] and formatted(end)==policy["notAfter"] and start<=now<end and end-start<=timedelta(days=30),"existing active grant window")
++    require(policy["approvedMembers"]==files,"explicit approved member hash map differs")
++    x={k:asset[k] for k in ("assetName","providerId","repositoryId","releaseId","assetId","name","version","packagingRevision","pgMajor","architecture")}
++    return x|{"schemaVersion":"pgextwin.install-authorization/v1","catalogDigest":sha(raw_feed),
++        "catalogCommit":feed["catalogCommit"],"buildCommit":policy["buildCommit"],"assetSha256":asset["sha256"],
++        "sequence":seq,"notBefore":policy["notBefore"],"notAfter":policy["notAfter"],
++        "files":[{"path":p,"sha256":h} for p,h in sorted(files.items())]}
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--mode",choices=("inspect","producer","grant"),required=True)
++    p.add_argument("--envelope",type=Path,required=True);p.add_argument("--zip",type=Path,required=True)
++    p.add_argument("--name",required=True);p.add_argument("--pg",required=True,type=int)
++    p.add_argument("--proof",type=Path);p.add_argument("--policy",type=Path);p.add_argument("--output",type=Path,required=True)
++    a=p.parse_args()
++    feed,payload,catalog_bundle=feed_parts(read(a.envelope,4*1024*1024))
++    asset=select(feed,a.name,a.pg);raw=read(a.zip,MAX_ASSET);files,info=inspect_members(raw,asset)
++    if a.mode=="inspect":
++        require(a.output.name=="UNAPPROVED-INSTALL-MEMBERS.json","inspection cannot be named approval")
++        result={"schema":"pgextwin.unapproved-install-member-input/v1","catalogCommit":feed["catalogCommit"],
++            "asset":asset["assetName"],"sha256":asset["sha256"],"files":files,
++            "observedProducer":{"source":info["source"],"buildInfrastructure":info["buildInfrastructure"],"workflowRun":info["workflowRun"]},
++            "authorization":False,"signature":False}
++        if a.proof:
++            result["observedUnverifiedProofIdentity"]=observed_proof(strict(read(a.proof,4*1024*1024)),raw,asset["assetName"])
++        output(a.output,canonical(result));return
++    require(a.policy is not None,"explicit reviewed policy required")
++    policy=strict(read(a.policy,1024*1024))
++    grant=build_unsigned_grant(policy,feed,payload,asset,files,datetime.now(timezone.utc))
++    with tempfile.TemporaryDirectory(prefix="pgextwin-install-input-") as d:
++        cp=Path(d)/"catalog-latest.json";cp.write_bytes(payload);cb=Path(d)/"catalog-latest.sigstore.json";cb.write_bytes(catalog_bundle)
++        require_identity(observed_proof(strict(catalog_bundle),payload,"catalog-latest.json"),"pgextwin/catalog",CATALOG_ID,
++            "cli-signed-catalog-feed.yml","refs/heads/main",feed["catalogCommit"])
++        gh_verify(cp,cb,"pgextwin/catalog","cli-signed-catalog-feed.yml","refs/heads/main",feed["catalogCommit"])
++        if a.mode=="producer":
++            require(a.output.name=="UNSIGNED-PRODUCER-SUBJECT.json","producer input must remain unsigned")
++            require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY_ID")==str(BUILD_ID) and
++                os.environ.get("GITHUB_REPOSITORY")=="pgextwin/build" and os.environ.get("GITHUB_SHA")==policy["buildCommit"] and
++                os.environ.get("GITHUB_REF")=="refs/tags/"+asset["releaseTag"],"actual Build-tag run required")
++            producer_identity(info,asset,policy["buildCommit"])
++            output(a.output,canonical({"schema":"pgextwin.unsigned-producer-subject/v1","subject":{"name":asset["assetName"],"sha256":sha(raw),"bytes":len(raw)},
++                "repositoryId":BUILD_ID,"commit":policy["buildCommit"],"ref":"refs/tags/"+asset["releaseTag"],"signature":False}))
++        else:
++            require(a.proof is not None and a.output.name=="INSTALL-AUTHORIZATION.json","exact unsigned manifest output required")
++            proof=strict(read(a.proof,4*1024*1024))
++            require_identity(observed_proof(proof,raw,asset["assetName"]),"pgextwin/build",BUILD_ID,policy["buildWorkflow"],"refs/tags/"+asset["releaseTag"],policy["buildCommit"])
++            producer_identity(info,asset,policy["buildCommit"])
++            # File name is part of existing subject contract.
++            package=Path(d)/asset["assetName"];package.write_bytes(raw)
++            gh_verify(package,a.proof,"pgextwin/build",policy["buildWorkflow"],"refs/tags/"+asset["releaseTag"],policy["buildCommit"])
++            output(a.output,canonical(grant))
++            print("UNSIGNED_INSTALL_AUTHORIZATION_INPUT_ONLY")
++if __name__=="__main__":main()
+diff --git a/tools/registry-v1/test_prepare_install_authorization_actual.py b/tools/registry-v1/test_prepare_install_authorization_actual.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_prepare_install_authorization_actual.py
+@@ -0,0 +1,54 @@
++"""Read-only tests against supplied, publicly released source bytes."""
++import argparse
++import json
++import tempfile
++import unittest
++from pathlib import Path
++import prepare_install_authorization as p
++
++class Actual(unittest.TestCase):
++    def test_feed_slot(self):
++        self.assertEqual(asset["repositoryId"], p.BUILD_ID)
++        self.assertEqual(asset["assetId"], 956100272)
++        self.assertEqual(p.sha(raw), asset["sha256"])
++    def test_member_read(self):
++        members, info = p.inspect_members(raw, asset)
++        self.assertEqual(len(members),17)
++        self.assertEqual(info["postgresql"]["major"],18)
++        self.assertIn("share/extension/hypopg.control",members)
++    def test_zip_changed(self):
++        with self.assertRaises(ValueError): p.inspect_members(raw[:-1]+bytes([raw[-1]^1]),asset)
++    def test_old_proof_identity(self):
++        observed = p.observed_proof(proof, raw, asset["assetName"])
++        self.assertEqual(observed["repositoryId"],"1405931353")
++        self.assertEqual(observed["ref"],"refs/heads/main")
++        with self.assertRaises(ValueError): p.require_identity(observed,"pgextwin/build",p.BUILD_ID,"central-extension-attested.yml","refs/tags/"+asset["releaseTag"],args.build_commit)
++    def test_old_producer(self):
++        with self.assertRaises(ValueError): p.producer_identity(info,asset,args.build_commit)
++    def test_no_policy(self):
++        from datetime import datetime,timezone
++        with self.assertRaises(ValueError): p.build_unsigned_grant({},feed,payload,asset,files,datetime.now(timezone.utc))
++    def test_exclusive_output(self):
++        with tempfile.TemporaryDirectory() as t:
++            f=Path(t)/"UNAPPROVED-INSTALL-MEMBERS.json"
++            p.output(f,b"unapproved")
++            with self.assertRaises(FileExistsError): p.output(f,b"changed")
++            self.assertEqual(f.read_bytes(),b"unapproved")
++    def test_inspection_output(self):
++        j=p.strict(args.inspection.read_bytes())
++        self.assertEqual(j["files"],files)
++        self.assertFalse(j["authorization"])
++        self.assertFalse(j["signature"])
++        self.assertEqual(j["observedUnverifiedProofIdentity"]["repositoryId"],"1405931353")
++
++if __name__=="__main__":
++    a=argparse.ArgumentParser()
++    for n in ("envelope","zip","proof","inspection"):a.add_argument("--"+n,required=True,type=Path)
++    a.add_argument("--build-commit",required=True)
++    args=a.parse_args()
++    feed,payload,bundle=p.feed_parts(args.envelope.read_bytes())
++    asset=p.select(feed,"hypopg",18)
++    raw=args.zip.read_bytes()
++    proof=p.strict(args.proof.read_bytes())
++    files,info=p.inspect_members(raw,asset)
++    unittest.main(argv=["actual"],verbosity=2)
