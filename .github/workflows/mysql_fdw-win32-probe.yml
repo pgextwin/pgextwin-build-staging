@@ -168,52 +168,38 @@ jobs:
           Write-Host "NOTICES_BYTES $((Get-Item $notice).Length)"
           Write-Host 'INSTALL_OK'
       - name: Run PostgreSQL, LOAD and CREATE EXTENSION mysql_fdw smoke
+        timeout-minutes: 6
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $data = "$env:RUNNER_TEMP\data"
           $env:PGCONNECT_TIMEOUT = '10'
-          function Invoke-Psql([string]$label, [string]$sql, [int]$timeoutSec) {
-            Write-Host "PSQL_BEGIN $label"
-            $outFile = "$env:RUNNER_TEMP\psql-$label.out"
-            $errFile = "$env:RUNNER_TEMP\psql-$label.err"
-            $args = @('-h','127.0.0.1','-p','55443','-U','postgres','-d','postgres','-w','-v','ON_ERROR_STOP=1','-t','-A','-c',$sql)
-            $proc = Start-Process -FilePath "$pg\bin\psql.exe" -ArgumentList $args -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
-            if (-not $proc.WaitForExit($timeoutSec * 1000)) {
-              Write-Host "PSQL_TIMEOUT $label after $timeoutSec s; killing psql"
-              $proc.Kill()
-              Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
-              Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
-              Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
-              throw "psql $label timed out"
-            }
-            Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
-            Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
-            Write-Host "PSQL_EXIT $label $($proc.ExitCode)"
-            if ($proc.ExitCode -ne 0) { throw "psql $label failed ($($proc.ExitCode))" }
-          }
           & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
-          @"
-          port = 55443
-          listen_addresses = '127.0.0.1'
-          logging_collector = on
-          log_directory = 'log'
-          log_filename = 'postgresql.log'
-          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
+          $conf = @('port = 55443', "listen_addresses = '127.0.0.1'", 'logging_collector = on', "log_directory = 'log'", "log_filename = 'postgresql.log'")
+          Add-Content -LiteralPath "$data\postgresql.conf" -Value $conf -Encoding ascii
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w -t 60 start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
-            Invoke-Psql 'select1' 'SELECT 1;' 30
+            Write-Host 'PSQL_BEGIN select1'
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55443 -U postgres -d postgres -w -v ON_ERROR_STOP=1 -t -A -c 'SELECT 1;' | Out-Host
+            Write-Host "PSQL_EXIT select1 $LASTEXITCODE"
+            if ($LASTEXITCODE -ne 0) { throw 'SELECT 1 failed' }
             Write-Host 'PSQL_OK'
-            Invoke-Psql 'createext' 'CREATE EXTENSION mysql_fdw;' 60
+            Write-Host 'PSQL_BEGIN createext'
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55443 -U postgres -d postgres -w -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION mysql_fdw;' | Out-Host
+            Write-Host "PSQL_EXIT createext $LASTEXITCODE"
+            if ($LASTEXITCODE -ne 0) { throw 'CREATE EXTENSION failed' }
             Write-Host 'CREATE_EXTENSION_OK'
-            Invoke-Psql 'load' "LOAD 'mysql_fdw';" 60
+            Write-Host 'PSQL_BEGIN load'
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55443 -U postgres -d postgres -w -v ON_ERROR_STOP=1 -c "LOAD 'mysql_fdw';" | Out-Host
+            Write-Host "PSQL_EXIT load $LASTEXITCODE"
+            if ($LASTEXITCODE -ne 0) { throw 'LOAD failed' }
             Write-Host 'LOAD_OK'
-            Invoke-Psql 'extversion' "SELECT extname || ' ' || extversion FROM pg_extension WHERE extname = 'mysql_fdw';" 30
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55443 -U postgres -d postgres -w -v ON_ERROR_STOP=1 -t -A -c "SELECT extname || ' ' || extversion FROM pg_extension WHERE extname = 'mysql_fdw';" | Out-Host
             Write-Host 'PROBE_OK'
           } finally {
             Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w -t 60 stop | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -w -t 30 stop | Out-Host
           }
