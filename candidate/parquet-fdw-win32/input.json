@@ -1,0 +1,55 @@
+{
+  "extension": "parquet_fdw",
+  "sourceDispatchInputPr": {
+    "number": 1868,
+    "headSha": "277336a22db9c042c750df957152da9845d9b67a"
+  },
+  "upstream": {
+    "repo": "adjust/parquet_fdw",
+    "url": "https://github.com/adjust/parquet_fdw.git",
+    "pinnedTag": "v0.2.1",
+    "pinnedCommit": "086e567bdb0f2ce33602e9d290172c93e5053988",
+    "licenseFile": "LICENSE.md",
+    "license": "PostgreSQL License"
+  },
+  "build": {
+    "compiler": "MSVC x64",
+    "cppStandard": "C++11+",
+    "vcpkgTriplet": "x64-windows",
+    "vcpkgPackages": ["arrow[parquet]"],
+    "linkMode": "dynamic-vcpkg-dll",
+    "cppSources": [
+      "src/common.cpp",
+      "src/reader.cpp",
+      "src/exec_state.cpp",
+      "src/parquet_impl.cpp"
+    ],
+    "cSources": [
+      "src/parquet_fdw.c"
+    ],
+    "controlFile": "parquet_fdw.control",
+    "sqlFiles": [
+      "parquet_fdw--0.1.sql",
+      "parquet_fdw--0.1--0.2.sql"
+    ]
+  },
+  "pgChocoPackages": {
+    "15": "postgresql15",
+    "16": "postgresql16",
+    "17": "postgresql17",
+    "18": "postgresql18",
+    "19": "postgresql19"
+  },
+  "smokeFixture": {
+    "localOnly": true,
+    "externalCloudAllowed": false,
+    "sampleParquetRelativePath": "data/simple/example1.parquet"
+  },
+  "safetyGuards": {
+    "candidateOnly": true,
+    "receiptOnlyUpload": true,
+    "noBinaryUpload": true,
+    "noFormalInclusion": true,
+    "noSigning": true
+  }
+}
