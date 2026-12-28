@@ -73,9 +73,12 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def git_blob(path: Path) -> str:
-    data = path.read_bytes()
+def git_blob_bytes(data: bytes) -> str:
     return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def git_blob(path: Path) -> str:
+    return git_blob_bytes(path.read_bytes())
 
 
 class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
@@ -156,12 +159,19 @@ def unpack_winget(bundle: Path, scratch: Path) -> Path:
         manifest = z.getinfo("AppxMetadata/AppxBundleManifest.xml")
         require(manifest.file_size <= 1024 * 1024, "WINGET_BUNDLE_LAYOUT")
         root = ET.fromstring(z.read(manifest))
-        app = [p.attrib.get("FileName") for p in root.iter()
+        # The pinned v1.30.320 bundle contains both the x64 application
+        # and an older x64 IsStub=true entry under AppxMetadata/Stub.
+        app = [p.attrib for p in root.iter()
                if p.tag.rsplit("}", 1)[-1] == "Package"
                and p.attrib.get("Architecture", "").lower() == "x64"
-               and p.attrib.get("Type", "").lower() == "application"]
-        require(len(app) == 1 and isinstance(app[0], str), "WINGET_BUNDLE_LAYOUT")
-        name = app[0]
+               and p.attrib.get("Type", "").lower() == "application"
+               and p.attrib.get("IsStub", "false").lower() != "true"]
+        require(len(app) == 1
+                and app[0].get("IsStub", "false").lower() == "false"
+                and app[0].get("Version") == "1.30.320.0"
+                and app[0].get("FileName") == "AppInstaller_x64.msix",
+                "WINGET_BUNDLE_LAYOUT")
+        name = app[0]["FileName"]
         require(len(safe_parts(name)) == 1 and name.lower().endswith(".msix"),
                 "WINGET_BUNDLE_LAYOUT")
         item = z.getinfo(name)
@@ -270,6 +280,22 @@ def winget_probe(scratch: Path, manifests: Path, pwsh: str, row: dict) -> None:
         require(row["egressRuleRemoved"], "WINGET_EGRESS_RULE_CLEANUP_FAILED")
 
 
+def materialize_pinned_scoop_blobs(git: str, gitdir: Path, source: Path,
+                                  scratch: Path, env: dict) -> None:
+    # Git archive honors the upstream * text eol=crlf attribute. The nine
+    # existing pins are raw Git objects, not archive-converted worktree bytes.
+    # Retrieve only those exact commit:path objects, without text decoding.
+    for path, blob in SCOOP_BLOBS.items():
+        result = subprocess.run([git, "-C", str(gitdir), "cat-file", "blob",
+                                 SCOOP_COMMIT + ":" + path], cwd=scratch, env=env,
+                                capture_output=True, timeout=120, check=False)
+        require(result.returncode == 0 and git_blob_bytes(result.stdout) == blob,
+                "SCOOP_SOURCE_BLOB_MISMATCH")
+        dest = source / path
+        require(dest.is_file() and not dest.is_symlink(), "SCOOP_SOURCE_BLOB_MISMATCH")
+        dest.write_bytes(result.stdout)
+
+
 def scoop_probe(scratch: Path, manifests: Path, pwsh: str, git: str, row: dict) -> None:
     row["phase"] = "PINNED_SCOOP_SOURCE"
     env = isolated_env(scratch / "scoop-home")
@@ -291,6 +317,7 @@ def scoop_probe(scratch: Path, manifests: Path, pwsh: str, git: str, row: dict) 
             "SCOOP_SOURCE_ARCHIVE_FAILED")
     source = scratch / "scoop-source"
     extract_local_zip(archive, source)
+    materialize_pinned_scoop_blobs(git, gitdir, source, scratch, env)
     row["sourceBlobsMatched"] = sum(git_blob(source / path) == blob
                                     for path, blob in SCOOP_BLOBS.items())
     require(row["sourceBlobsMatched"] == len(SCOOP_BLOBS), "SCOOP_SOURCE_BLOB_MISMATCH")
@@ -328,6 +355,68 @@ def record_failure(row: dict, e: BaseException) -> None:
     row["reason"] = str(e) if isinstance(e, Hold) else type(e).__name__
     if isinstance(e, subprocess.TimeoutExpired):
         row["timedOut"] = True
+
+
+def readonly_owned_unlink(root: Path, path: str, operation, error: OSError,
+                          *, windows: bool) -> bool:
+    # A Windows read-only file attribute can block an otherwise valid unlink.
+    # Do not retry ACL/share violations, links, directories, or anything
+    # outside this invocation's freshly allocated scratch directory.
+    if not (windows and isinstance(error, PermissionError)
+            and getattr(error, "winerror", None) == 5
+            and operation in (os.unlink, os.remove)):
+        return False
+    root = Path(os.path.abspath(root))
+    candidate = Path(os.path.abspath(path))
+    try:
+        relative = candidate.relative_to(root)
+        if not relative.parts:
+            return False
+        current = root
+        for part in relative.parts[:-1]:
+            info = current.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or
+                    info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+                return False
+            current = current / part
+        info = current.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or
+                info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            return False
+        info = candidate.lstat()
+        return (stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+                and not info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                and bool(info.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def cleanup_owned_scratch(root: Path, detail: dict) -> bool:
+    detail["readOnlyFileRetries"] = 0
+
+    def onerror(operation, path, exc_info):
+        error = exc_info[1]
+        detail["failureOperation"] = ("UNLINK" if operation in (os.unlink, os.remove)
+                                      else "RMDIR" if operation is os.rmdir else "OTHER")
+        winerror = getattr(error, "winerror", None)
+        detail["win32Code"] = winerror if isinstance(winerror, int) and 0 <= winerror <= 65535 else None
+        if not readonly_owned_unlink(root, path, operation, error, windows=os.name == "nt"):
+            raise error
+        # Windows chmod changes only the read-only file attribute here.
+        # One retry of this exact unlink; no ACL or process changes.
+        detail["readOnlyFileRetries"] += 1
+        os.chmod(path, stat.S_IWRITE)
+        operation(path)
+        detail.pop("failureOperation", None)
+        detail.pop("win32Code", None)
+
+    try:
+        shutil.rmtree(root, onerror=onerror)
+        return not root.exists()
+    except OSError as error:
+        detail["failureKind"] = ("PERMISSION_ERROR" if isinstance(error, PermissionError)
+                                 else "OS_ERROR")
+        return False
 
 
 def count_exact(root: Path) -> int:
@@ -401,11 +490,9 @@ def main() -> int:
         record_failure(receipt, e)
     finally:
         if scratch is not None:
-            try:
-                shutil.rmtree(scratch)
-                receipt["scratchCleanup"] = not scratch.exists()
-            except OSError:
-                receipt["scratchCleanup"] = False
+            receipt["scratchCleanupDetail"] = {}
+            receipt["scratchCleanup"] = cleanup_owned_scratch(
+                scratch, receipt["scratchCleanupDetail"])
         ok = ok and receipt["scratchCleanup"]
         if not receipt["scratchCleanup"] and receipt["phase"] == "COMPLETE":
             receipt["phase"] = "SCRATCH_CLEANUP"
