@@ -108,9 +108,30 @@ jobs:
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log"; throw 'pg_ctl start failed' }
           try {
-            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 `
-                -f "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql" | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "psql probe failed ($LASTEXITCODE)" }
+            $env:PGCONNECT_TIMEOUT = '10'
+            $psi = [Diagnostics.ProcessStartInfo]::new("$pg\bin\psql.exe")
+            $psi.Arguments = '-w -a -h 127.0.0.1 -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "' +
+              "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql" + '"'
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $proc = [Diagnostics.Process]::Start($psi)
+            $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+            $stderrTask = $proc.StandardError.ReadToEndAsync()
+            if (-not $proc.WaitForExit(180000)) {
+              $proc.Kill($true)
+              Write-Host $stdoutTask.Result
+              Write-Host $stderrTask.Result
+              Write-Host '--- pg.log tail ---'
+              Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 60 | Out-Host
+              throw 'psql probe timed out after 180s'
+            }
+            Write-Host $stdoutTask.Result
+            Write-Host $stderrTask.Result
+            if ($proc.ExitCode -ne 0) {
+              Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 60 | Out-Host
+              throw "psql probe failed ($($proc.ExitCode))"
+            }
           } finally {
-            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m fast -t 30 -w stop | Out-Host
           }
