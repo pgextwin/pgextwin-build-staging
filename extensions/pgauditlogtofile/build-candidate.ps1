@@ -256,7 +256,7 @@ foreach ($dep in @($lz4Dll, $zstdDll)) {
 }
 $dllHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash.ToLowerInvariant()
 $dllSize = (Get-Item -LiteralPath $dll).Length
-Write-Host "DLL built: $dllSize bytes sha256=$dllHash; $($exports.Count) exports verified; depends on $zlibDll/$lz4Dll/$zstdDll (PostgreSQL-bundled)"
+Write-Host "DLL built: $dllSize bytes sha256=$dllHash; $($exports.Count) exports verified; depends on $lz4Dll/$zstdDll (PostgreSQL-bundled), zlib symbols via postgres.exe re-export"
 
 # ---- generated control + SQL (upstream Makefile rules) -------------------
 $genDir = Join-Path $work 'generated'

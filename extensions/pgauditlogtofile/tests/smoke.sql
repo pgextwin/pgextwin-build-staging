@@ -15,10 +15,12 @@ BEGIN
   RAISE LOG 'AUDIT: SESSION,1,1,READ,SELECT,,,SELECT 1,<not logged>';
 END
 $$;
-SELECT pg_sleep(3);
+-- pg_stat_file returns a composite; IS NOT NULL on a composite is
+-- false when any field is null (observed on Windows even though the
+-- file exists and is readable below), so check the size field.
 SELECT 'audit_file_exists=' ||
-       (pg_stat_file(current_setting('data_directory') ||
-                     '/auditlog/audit-smoke.log') IS NOT NULL);
+       ((pg_stat_file(current_setting('data_directory') ||
+                       '/auditlog/audit-smoke.log')).size > 0);
 SELECT 'audit_file_has_session=' ||
        (position('SESSION' in pg_read_file(
            current_setting('data_directory') ||
