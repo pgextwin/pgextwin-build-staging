@@ -22,6 +22,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Disable CRLF conversion for byte-exact upstream source
+        shell: pwsh
+        run: git config --global core.autocrlf false
       - name: Checkout pinned upstream pg_uuidv7 v1.8.0
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
