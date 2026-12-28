@@ -56,6 +56,9 @@ Write-Host "ICONV_HEADER $(Test-Path "$pg\include\iconv.h")"
     if($LASTEXITCODE -ne 0){throw 'tds_fdw clone failed'}
     git -C "$env:TDS_SCRATCH\upstream" config core.autocrlf false
     if($LASTEXITCODE -ne 0){throw 'tds_fdw config failed'}
+    # Upstream * text=auto uses native CRLF unless the checkout EOL is explicit.
+    git -C "$env:TDS_SCRATCH\upstream" config core.eol lf
+    if($LASTEXITCODE -ne 0){throw 'tds_fdw EOL config failed'}
     git -C "$env:TDS_SCRATCH\upstream" checkout --detach --quiet 15d8d5179a853cc07de67b4ea1366c12d5d1a0c9
     if($LASTEXITCODE -ne 0){throw 'tds_fdw checkout failed'}
     $sourceHead=(& git -C "$env:TDS_SCRATCH\upstream" rev-parse HEAD).Trim()
@@ -67,6 +70,8 @@ Write-Host "ICONV_HEADER $(Test-Path "$pg\include\iconv.h")"
     if($LASTEXITCODE -ne 0){throw 'FreeTDS clone failed'}
     git -C "$env:TDS_SCRATCH\freetds" config core.autocrlf false
     if($LASTEXITCODE -ne 0){throw 'FreeTDS config failed'}
+    git -C "$env:TDS_SCRATCH\freetds" config core.eol lf
+    if($LASTEXITCODE -ne 0){throw 'FreeTDS EOL config failed'}
     git -C "$env:TDS_SCRATCH\freetds" checkout --detach --quiet c66eb9eb569f13a6b5f2785e217cdff5777c9b6b
     if($LASTEXITCODE -ne 0){throw 'FreeTDS checkout failed'}
     $freeTdsHead=(& git -C "$env:TDS_SCRATCH\freetds" rev-parse HEAD).Trim()
@@ -90,10 +95,14 @@ $ErrorActionPreference = 'Continue'
 $pg = "$env:TDS_SCRATCH\edb\pgsql"
 $ft = "$env:TDS_SCRATCH\freetds"
 # Preserve the measured PG17 dynamic EDB path; no silent TLS downgrade.
-if (-not ((Test-Path "$pg\include\iconv.h") -and (Test-Path "$pg\lib\iconv.lib"))){throw 'EDB libiconv dynamic input unavailable'}
+# PG18 SDK lists libiconv.lib (Run 52352764637); FreeTDS expects iconv.lib.
+$edbIconvLib=Join-Path $pg 'lib\libiconv.lib'
+if (-not ((Test-Path "$pg\include\iconv.h") -and (Test-Path -LiteralPath $edbIconvLib))){throw 'EDB libiconv dynamic input unavailable'}
 New-Item -ItemType Directory -Path "$ft\iconv\include","$ft\iconv\lib" -Force | Out-Null
 Copy-Item "$pg\include\iconv.h" "$ft\iconv\include\"
-Copy-Item "$pg\lib\iconv.lib" "$ft\iconv\lib\iconv.lib"
+$ftIconvLib=Join-Path $ft 'iconv\lib\iconv.lib'
+Copy-Item -LiteralPath $edbIconvLib -Destination $ftIconvLib
+if ((Get-FileHash -LiteralPath $edbIconvLib -Algorithm SHA256).Hash -cne (Get-FileHash -LiteralPath $ftIconvLib -Algorithm SHA256).Hash){throw 'EDB iconv import library copy SHA mismatch'}
 $receipt.iconvMode='edb-libiconv-dynamic'
 choco install gperf --version=3.1.0 -y --no-progress | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'gperf install failed' }

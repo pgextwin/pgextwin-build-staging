@@ -22,6 +22,12 @@ def suite(pins_text,workflow,probe):
                 self.assertIn(p[key][field],probe)
             self.assertIn(p["upstream"]["licenseBlob"],probe)
             self.assertIn(p["freeTds"]["licenseBlob"],probe)
+            for scratch in ("upstream", "freetds"):
+                cmd = f'git -C "$env:TDS_SCRATCH\\{scratch}" config core.eol lf'
+                checkout = f'git -C "$env:TDS_SCRATCH\\{scratch}" checkout --detach'
+                self.assertLess(probe.index(cmd),probe.index(checkout))
+            self.assertIn("hash-object --no-filters LICENSE",probe)
+            self.assertIn("hash-object --no-filters COPYING_LIB.txt",probe)
             self.assertIn("PG18 Linux CI",p["upstream"]["pgSupportEvidence"])
             self.assertIn("git -C $up apply --check",probe)
             self.assertIn("candidate/tds_fdw-win32",probe)
@@ -36,6 +42,10 @@ def suite(pins_text,workflow,probe):
             self.assertIn("-DWITH_OPENSSL=ON",probe)
             self.assertNotIn("-DWITH_OPENSSL=OFF",probe)
             self.assertIn("edb-libiconv-dynamic",probe)
+            self.assertIn("$edbIconvLib=Join-Path $pg 'lib\\libiconv.lib'",probe)
+            self.assertIn("$ftIconvLib=Join-Path $ft 'iconv\\lib\\iconv.lib'",probe)
+            self.assertIn("Copy-Item -LiteralPath $edbIconvLib -Destination $ftIconvLib",probe)
+            self.assertIn("EDB iconv import library copy SHA mismatch",probe)
             self.assertIn("sybdb.dll",probe)
             self.assertIn("libssl[^",probe)
             self.assertIn("libcrypto[^",probe)
