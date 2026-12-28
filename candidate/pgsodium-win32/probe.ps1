@@ -11,6 +11,28 @@ function Run([string]$Exe,[string[]]$ArgsList){
  & $Exe @ArgsList | Out-Host
  if($LASTEXITCODE -ne 0){throw "$Exe failed ($LASTEXITCODE)"}
 }
+# pg_ctl can print "server started" while its inherited pipe stays open on Windows.
+# File-redirection plus bounded process waits avoid retaining a native pipeline.
+function Run-Bounded([string]$Exe,[string[]]$ArgsList,[int]$Seconds,[string]$Label) {
+ Write-Host "PROBE_PHASE $Label begin"
+ $stdout=Join-Path $root "$Label.stdout"
+ $stderr=Join-Path $root "$Label.stderr"
+ # All arguments here are fixed flags or isolated filesystem paths; reject embedded quotes.
+ if(@($ArgsList | Where-Object { $_.Contains('"') }).Count){throw 'Unexpected quoted process argument'}
+ $quoted=($ArgsList | ForEach-Object { '"' + $_ + '"' }) -join ' '
+ $proc=Start-Process -FilePath $Exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+ try {
+  if(!$proc.WaitForExit($Seconds*1000)){
+   $proc.Kill($true)
+   throw "$Label timed out after $Seconds seconds"
+  }
+  $exit=$proc.ExitCode
+  Get-Content $stdout -Tail 40 -ErrorAction SilentlyContinue | Out-Host
+  Get-Content $stderr -Tail 40 -ErrorAction SilentlyContinue | Out-Host
+  if($exit -ne 0){throw "$Label failed ($exit)"}
+  Write-Host "PROBE_PHASE $Label passed"
+ } finally { $proc.Dispose() }
+}
 function Clone-Pinned([string]$Url,[string]$Dir,[string]$Commit) {
  Run 'git' @('clone','--no-checkout','--quiet',$Url,$Dir)
  Run 'git' @('-C',$Dir,'checkout','--detach','--quiet',$Commit)
@@ -18,6 +40,7 @@ function Clone-Pinned([string]$Url,[string]$Dir,[string]$Commit) {
  if($LASTEXITCODE -ne 0 -or $actual -cne $Commit){throw 'Source pin mismatch'}
 }
 $started=$false
+$phase='build'
 try {
  $sdkZip=Join-Path $root $sdk
  Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$sdk" -OutFile $sdkZip -TimeoutSec 300
@@ -93,8 +116,9 @@ try {
 port=55440
 listen_addresses='127.0.0.1'
 "@ | Add-Content (Join-Path $data 'postgresql.conf') -Encoding ascii
- Run $pgctl @('-D',$data,'-l',(Join-Path $root 'postgres.log'),'-w','start')
+ $phase='pg-start'
  $started=$true
+ Run-Bounded $pgctl @('-D',$data,'-l',(Join-Path $root 'postgres.log'),'-w','-t','30','start') 45 'pg-start'
  $sql=@'
 CREATE EXTENSION pgsodium;
 DO $body$ BEGIN
@@ -105,8 +129,12 @@ END $body$;
 '@
  $sqlPath=Join-Path $root 'smoke.sql'
  Set-Content $sqlPath $sql -Encoding utf8NoBOM
- Run (Join-Path $pg 'bin\psql.exe') @('-X','-h','127.0.0.1','-p','55440','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f',$sqlPath)
- Run $pgctl @('-D',$data,'-m','fast','-w','stop')
+ $phase='pg-smoke'
+ $env:PGCONNECT_TIMEOUT='10'
+ $env:PGOPTIONS='-c statement_timeout=30000'
+ Run-Bounded (Join-Path $pg 'bin\psql.exe') @('-X','-w','-h','127.0.0.1','-p','55440','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f',$sqlPath) 90 'pg-smoke'
+ $phase='pg-stop'
+ Run-Bounded $pgctl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop'
  $started=$false
  $stage=Join-Path $root 'package'
  New-Item -ItemType Directory -Path (Join-Path $stage 'lib'),(Join-Path $stage 'share\extension'),(Join-Path $stage 'licenses') -Force | Out-Null
@@ -119,8 +147,8 @@ END $body$;
  Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
  @{status='pass';pgMajor=17;extensionCommit=$pin;libsodiumCommit=$sodiumPin;libsodiumCandidateVersion='1.0.23-RELEASE';sdkSha256=$sdkSha;zipSha256=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant();zipBytes=(Get-Item $zip).Length;createExtension=$true;randomLength=$true;blake2b256=$true;staticLink=$true;keyManagementTested=$false;originalUpload=$false;formalRedistribution=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
 } catch {
- @{status='fail';pgMajor=17;extensionCommit=$pin;libsodiumCommit=$sodiumPin;originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
+ @{status='fail';phase=$phase;pgMajor=17;extensionCommit=$pin;libsodiumCommit=$sodiumPin;originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
  throw
 } finally {
- if($started){Run $pgctl @('-D',$data,'-m','fast','-w','stop')}
+ if($started){Run-Bounded $pgctl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop-cleanup'}
 }
