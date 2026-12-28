@@ -1,0 +1,111 @@
+{
+  "schema": "pgextwin.install-execution-candidate/v1",
+  "target": {
+    "repository": "pgextwin/catalog",
+    "repositoryId": 1512723737,
+    "head": "3adcf64ee8f2e768021e8dee6084c8288e77c1c2"
+  },
+  "prerequisites": [
+    {
+      "pr": 1680,
+      "head": "55faad73dcf665116d8c790eebb9d8e7778176cb"
+    },
+    {
+      "pr": 1682,
+      "head": "a9666e859a6f64d1c0240935a39043194386bad2"
+    },
+    {
+      "pr": 1689,
+      "head": "d75941694829b8e053453c98c075ebd9b671fc0f",
+      "catalogPatchOnly": true
+    }
+  ],
+  "patch": {
+    "sha256": "38d6a5a230c04c8c58bf8e8dc6095bae95739933079570701da8216df8da0349",
+    "bytes": 27278,
+    "files": {
+      ".github/workflows/cli-install-execution.yml": {
+        "preSha256": null,
+        "postSha256": "b898fb8a53c05d6681559caac3f69d22ed043a4260167cf2f2a4d8b32a33ede5"
+      },
+      "tools/registry-v1/extract-reviewed-install-input.py": {
+        "preSha256": null,
+        "postSha256": "3b1c4bbbdb2eaf3858733395f4db467e9e503d5f80379287813f8161866e3a37"
+      },
+      "tools/registry-v1/test-extract-reviewed-install-input.py": {
+        "preSha256": null,
+        "postSha256": "846c95acc716173b5ed23c8c18a1346db03544aafcae3cee2d3c29b09dc81455"
+      },
+      "dotnet/tests/PgExtWin.Contract.Tests/Program.cs": {
+        "preSha256": "c823d0e487774ec28c71c40193b08a69dbbbcd78f4290444137db25609f0407b",
+        "postSha256": "6e719b05aaf2f25b8012f5b93c13f2fe8cf79ab309f755416373ee8e23ed9823"
+      },
+      "dotnet/tests/PgExtWin.Contract.Tests/RealPgInstallE2E.cs": {
+        "preSha256": null,
+        "postSha256": "eede6c2a204d6b4d2d55e224a90f67ffdad6fc0497bc683327f0db83b45c7cce"
+      },
+      "tools/cli-fixture/source-pins.json": {
+        "preSha256": "8b31e1270dac7bc075ddfffe78416a8d4c40251b31d18af66b087598575a9a93",
+        "postSha256": "a644145fa888e9180a17c004d25c55e2cbf5a291226fe89520604107c153ca85"
+      }
+    }
+  },
+  "workflow": {
+    "name": "CLI install unsigned preparation or isolated real PG E2E",
+    "file": ".github/workflows/cli-install-execution.yml",
+    "runner": "windows-2022",
+    "ref": null,
+    "inputs": {
+      "mode": [
+        "unsigned-grant",
+        "real-pg-e2e"
+      ],
+      "expected_commit": null,
+      "input_artifact_id": null,
+      "input_artifact_sha256": null,
+      "reviewed_approval_workflow": null,
+      "reviewed_build_workflow": null,
+      "reviewed_sequence_floor": null,
+      "offline_root_sha256": null,
+      "pg_sdk_url": null,
+      "pg_sdk_sha256": null
+    }
+  },
+  "inputArtifactLayout": {
+    "unsignedGrant": [
+      "grant/envelope.json",
+      "grant/package.zip",
+      "grant/proof.json",
+      "grant/producer-subject.json",
+      "grant/reviewed-policy.json"
+    ],
+    "realPgE2E": [
+      "e2e/rev1/bundle/",
+      "e2e/rev1/proof/",
+      "e2e/rev2/bundle/",
+      "e2e/rev2/proof/",
+      "e2e/rev3/bundle/",
+      "e2e/rev3/proof/"
+    ],
+    "proofFiles": [
+      "INSTALL-AUTHORIZATION.json",
+      "INSTALL-AUTHORIZATION.sigstore.json",
+      "ARTIFACT-PROVENANCE.sigstore.json"
+    ],
+    "semantic": "All revisions must independently verify actual approved grant, actual published asset, previously authenticated saved envelope and existing download receipt. Distinct increasing authorized revisions/sequences with changed payload needed for replace/interruption test only. No new formal gate."
+  },
+  "actualTests": {
+    "publicZip": "hypopg PG18 40012B cfb66736520f6f8df2446d3e6bc4eda92e52771a03c460f07df08b1026ee447d",
+    "boundedExtraction": "6/6 PASS twice",
+    "sourcePins": "exact #1682 preimage + 2 postimage pins",
+    "yaml": "PASS",
+    "actionsReadOnlyPinned": "PASS",
+    "applyReverse": "PASS",
+    "csharpCompile": "not executed; no .NET runtime/compiler",
+    "windowsPG": "not executed",
+    "actualSign": false,
+    "actualRelease": false
+  },
+  "pending": "One decision/authorized supply handoff: independently enrolled Build and Catalog approval workflow identity, actual tag-produced signed proof(s), approval policy, signed grants and pinned real PG SDK. For actual replace/rollback test need 3 changing reviewed revisions, not new formal production slots. Existing release EXE remains install-disabled until separately authorized actual release; candidate E2E invokes existing install-enabled V1Program entrypoint, not published EXE.",
+  "formalProduction": "CLI 5/6 per Muse; install 0/1 unchanged"
+}
