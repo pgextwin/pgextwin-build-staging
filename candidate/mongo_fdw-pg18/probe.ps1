@@ -109,9 +109,16 @@ cmake --version | Select-Object -First 1 | Out-Host
 
 $ErrorActionPreference = 'Continue'
 $up = "$env:MONGO_SCRATCH\upstream"
-git -C $up apply --check "$env:GITHUB_WORKSPACE\candidate\mongo_fdw-win32\win32-port.patch"
+# Source checkout is LF; restore original LF patch bytes from Windows checkout.
+$patchSource="$env:GITHUB_WORKSPACE\candidate\mongo_fdw-win32\win32-port.patch"
+$patchPath=Join-Path $root 'win32-port-lf.patch'
+$patchText=([IO.File]::ReadAllText($patchSource)).Replace("`r`n","`n")
+[IO.File]::WriteAllText($patchPath,$patchText,[Text.UTF8Encoding]::new($false))
+$patchBlob=(& git -C $up hash-object --no-filters $patchPath).Trim()
+if($LASTEXITCODE -ne 0 -or $patchBlob -cne 'e776510ab3f0d5857c4f4fae94dd3a936feb20b8'){throw 'Original win32 patch blob mismatch'}
+git -C $up apply --check $patchPath
 if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply --check failed' }
-git -C $up apply "$env:GITHUB_WORKSPACE\candidate\mongo_fdw-win32\win32-port.patch"
+git -C $up apply $patchPath
 if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
 Write-Host 'PATCH_APPLIED'
 $mongocLib = (Get-ChildItem "$env:MONGO_SCRATCH\dep-mongoc" -Recurse -Filter mongoc-1.0.lib | Select-Object -First 1).FullName
