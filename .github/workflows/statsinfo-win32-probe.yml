@@ -143,7 +143,8 @@ jobs:
           log_directory = 'log'
           log_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start > "$env:RUNNER_TEMP\pgctl.out" 2>&1
+          Get-Content "$env:RUNNER_TEMP\pgctl.out" -ErrorAction SilentlyContinue | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           function Run-Timed([string]$label, [string]$exe, [string[]]$argv, [int]$sec) {
             $o = "$env:RUNNER_TEMP\$label.out"; $e = "$env:RUNNER_TEMP\$label.err"
@@ -178,7 +179,8 @@ jobs:
           } finally {
             Get-ChildItem "$data\log" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 60 } -ErrorAction SilentlyContinue | Out-Host
             Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
-            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop > "$env:RUNNER_TEMP\pgctl-stop.out" 2>&1
+            Get-Content "$env:RUNNER_TEMP\pgctl-stop.out" -ErrorAction SilentlyContinue | Out-Host
             Stop-Process -Name postgres -Force -ErrorAction SilentlyContinue
             Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
           }
