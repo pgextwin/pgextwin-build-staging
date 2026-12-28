@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$PgRoot,
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
-    [Parameter(Mandatory = $true)][string]$DistDir
+    [Parameter(Mandatory = $true)][string]$DistDir,
+    [Parameter(Mandatory = $false)][ValidateSet(15, 16, 17, 18, 19)][int]$PostgreSqlMajor = 18
 )
 
 Set-StrictMode -Version Latest
@@ -50,12 +51,12 @@ if ($control -cnotmatch "(?m)^default_version\s*=\s*'$ControlVersion'\s*$") {
     throw 'Upstream control default_version is not 1.8'
 }
 
-# ---- PostgreSQL 18 identity ---------------------------------------------
+# ---- PostgreSQL major identity ------------------------------------------
 $pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
 if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
 $pgVersion = (& $pgConfig --version).Trim()
 Assert-LastExit 'pg_config --version'
-if ($pgVersion -notmatch '^PostgreSQL 18\.') { throw "Expected PostgreSQL 18, got: $pgVersion" }
+if ($pgVersion -notmatch ('^PostgreSQL ' + $PostgreSqlMajor + '\.')) { throw "Expected PostgreSQL $PostgreSqlMajor, got: $pgVersion" }
 $includedirServer = (& $pgConfig --includedir-server).Trim()
 $includedir       = (& $pgConfig --includedir).Trim()
 $libdir           = (& $pgConfig --libdir).Trim()
@@ -66,7 +67,7 @@ Write-Host "PostgreSQL: $pgVersion"
 Write-Host "pkglibdir=$pkglibdir sharedir=$sharedir libdir=$libdir"
 
 # ---- MSVC build of the unmodified upstream source ------------------------
-$work = Join-Path $env:RUNNER_TEMP 'pg_uuidv7-candidate-work'
+$work = Join-Path $env:RUNNER_TEMP "pg_uuidv7-candidate-work-pg$PostgreSqlMajor"
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 [void][IO.Directory]::CreateDirectory($work)
 [void][IO.Directory]::CreateDirectory($DistDir)
@@ -144,7 +145,7 @@ Copy-Item -LiteralPath (Join-Path $UpstreamDir 'sql\pg_uuidv7--1.8.sql') -Destin
 
 $dataDir = Join-Path $work 'data'
 $logFile = Join-Path $work 'postgres.log'
-$port = 55433
+$port = 55400 + $PostgreSqlMajor
 & (Join-Path $bindir 'initdb.exe') -D $dataDir -U postgres --auth=trust -E UTF8 --no-instructions
 Assert-LastExit 'initdb'
 $smokeOutput = @()
@@ -182,14 +183,14 @@ Upstream: fboulnois/pg_uuidv7
 Upstream tag: v$Version
 Upstream commit: $ExpectedCommit
 Upstream tree: $ExpectedTree
-PostgreSQL: $pgVersion (major 18)
+PostgreSQL: $pgVersion (major $PostgreSqlMajor)
 Architecture: Windows x64
 License: Mozilla Public License 2.0 (MPL-2.0); see LICENSE for the full text.
 
-Corresponding source: source/pg_uuidv7-$Version-source.zip in this ZIP
+Corresponding source: SOURCES/pg_uuidv7-$Version-corresponding-source.zip in this ZIP
 contains the complete upstream source tree at the pinned commit above,
 plus the pgextwin build additions under pgextwin/ (windows-clock-shim.h,
-build-candidate.ps1, MODIFICATIONS.md, NOTICE.md). No upstream source
+build-candidate.ps1, MODIFICATIONS.md, NOTICE). No upstream source
 file was modified; see MODIFICATIONS.md.
 "@
 $modifications = @"
@@ -208,7 +209,7 @@ Additions made by pgextwin for the Windows candidate build:
    that upstream already performs on other platforms.
 2. build-candidate.ps1 - new file; the exact MSVC build, smoke test
    and packaging script used to produce this candidate ZIP.
-3. NOTICE.md / MODIFICATIONS.md - new files; origin and change notices.
+3. NOTICE / MODIFICATIONS.md - new files; origin and change notices.
 4. A linker .def export list (Pg_magic_func plus the five
    PG_FUNCTION_INFO_V1 functions and their pg_finfo_ symbols) generated
    by build-candidate.ps1; no source change.
@@ -224,14 +225,14 @@ $addDir = Join-Path $srcRoot 'pgextwin'
 [void][IO.Directory]::CreateDirectory($addDir)
 Copy-Item -LiteralPath $shim -Destination $addDir -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-candidate.ps1') -Destination $addDir -Force
-[IO.File]::WriteAllText((Join-Path $addDir 'NOTICE.md'), $notice, [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $addDir 'NOTICE'), $notice, [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $addDir 'MODIFICATIONS.md'), $modifications, [Text.UTF8Encoding]::new($false))
 
 $pkgStage = Join-Path $work 'pkg-stage'
-foreach ($d in @('lib', 'share\extension', 'source')) {
+foreach ($d in @('lib', 'share\extension', 'SOURCES')) {
     [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d))
 }
-$sourceZipInPkg = Join-Path $pkgStage "source\pg_uuidv7-$Version-source.zip"
+$sourceZipInPkg = Join-Path $pkgStage "SOURCES\pg_uuidv7-$Version-corresponding-source.zip"
 Compress-Archive -Path $srcRoot -DestinationPath $sourceZipInPkg -Force
 
 Copy-Item -LiteralPath $dll -Destination (Join-Path $pkgStage 'lib\pg_uuidv7.dll') -Force
@@ -241,7 +242,7 @@ Copy-Item -LiteralPath (Join-Path $UpstreamDir 'sql\pg_uuidv7--1.8.sql') `
     -Destination (Join-Path $pkgStage 'share\extension\pg_uuidv7--1.8.sql') -Force
 Copy-Item -LiteralPath (Join-Path $UpstreamDir 'LICENSE') `
     -Destination (Join-Path $pkgStage 'LICENSE') -Force
-[IO.File]::WriteAllText((Join-Path $pkgStage 'NOTICE.md'), $notice, [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $pkgStage 'NOTICE'), $notice, [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $pkgStage 'MODIFICATIONS.md'), $modifications, [Text.UTF8Encoding]::new($false))
 $packageInfo = @"
 pg_uuidv7 $Version Windows x64 candidate (unofficial pgextwin build)
@@ -251,8 +252,8 @@ Upstream commit: $ExpectedCommit
 Upstream tree: $ExpectedTree
 PostgreSQL tested: $pgVersion
 Architecture: x64
-License: MPL-2.0; see LICENSE, NOTICE.md, MODIFICATIONS.md
-Corresponding source: source/pg_uuidv7-$Version-source.zip
+License: MPL-2.0; see LICENSE, NOTICE, MODIFICATIONS.md
+Corresponding source: SOURCES/pg_uuidv7-$Version-corresponding-source.zip
 pg_uuidv7.dll sha256: $dllHash
 Install by copying lib/pg_uuidv7.dll to the PostgreSQL lib directory and
 share/extension files to the PostgreSQL share/extension directory, then
@@ -260,7 +261,7 @@ run CREATE EXTENSION pg_uuidv7.
 "@
 [IO.File]::WriteAllText((Join-Path $pkgStage 'package-info.txt'), $packageInfo, [Text.UTF8Encoding]::new($false))
 
-$zipName = "pg_uuidv7-$Version-pg18-windows-x64-candidate.zip"
+$zipName = "pg_uuidv7-$Version-pg$PostgreSqlMajor-windows-x64-candidate.zip"
 $zipPath = Join-Path $DistDir $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $pkgStage '*') -DestinationPath $zipPath -Force
@@ -275,9 +276,9 @@ function Get-ZipEntries([string]$Path) {
 $entries = Get-ZipEntries $zipPath
 $entries | ForEach-Object { Write-Host "zip: $_" }
 foreach ($required in @('lib/pg_uuidv7.dll', 'share/extension/pg_uuidv7.control',
-                        'share/extension/pg_uuidv7--1.8.sql', 'LICENSE', 'NOTICE.md',
+                        'share/extension/pg_uuidv7--1.8.sql', 'LICENSE', 'NOTICE',
                         'MODIFICATIONS.md', 'package-info.txt',
-                        "source/pg_uuidv7-$Version-source.zip")) {
+                        "SOURCES/pg_uuidv7-$Version-corresponding-source.zip")) {
     if ($entries -notcontains $required) { throw "Candidate ZIP missing entry: $required" }
 }
 $sourceEntries = Get-ZipEntries $sourceZipInPkg
@@ -288,7 +289,7 @@ foreach ($required in @("pg_uuidv7-$Version/LICENSE", "pg_uuidv7-$Version/pg_uui
                         "pg_uuidv7-$Version/pgextwin/windows-clock-shim.h",
                         "pg_uuidv7-$Version/pgextwin/build-candidate.ps1",
                         "pg_uuidv7-$Version/pgextwin/MODIFICATIONS.md",
-                        "pg_uuidv7-$Version/pgextwin/NOTICE.md")) {
+                        "pg_uuidv7-$Version/pgextwin/NOTICE")) {
     if ($sourceEntries -notcontains $required) { throw "Source ZIP missing entry: $required" }
 }
 $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
@@ -304,7 +305,7 @@ $info = [ordered]@{
     extension = 'pg_uuidv7'; version = $Version; candidateOnly = $true
     upstreamRepository = 'fboulnois/pg_uuidv7'; upstreamTag = "v$Version"
     upstreamCommit = $ExpectedCommit; upstreamTree = $ExpectedTree
-    postgresql = $pgVersion; architecture = 'x64'; license = 'MPL-2.0'
+    postgresql = $pgVersion; postgresqlMajor = $PostgreSqlMajor; architecture = 'x64'; license = 'MPL-2.0'
     dllBytes = $dllSize; dllSha256 = $dllHash; exportsVerified = $exports.Count
     smokeChecksTrue = 9; zip = $zipName; zipSha256 = $zipHash
     embeddedSourceZipSha256 = $sourceZipHash

@@ -1,0 +1,129 @@
+{
+  "schema": "pgextwin.pg-uuidv7-formal-inputs/v1",
+  "candidateOnly": true,
+  "formalPublicationExecuted": false,
+  "package": {
+    "name": "pg_uuidv7",
+    "displayName": "pg_uuidv7",
+    "category": "extensions",
+    "version": "1.8.0",
+    "controlVersion": "1.8",
+    "sqlVersion": "1.8",
+    "license": "MPL-2.0",
+    "architecture": "x64",
+    "providerId": "pgextwin-build",
+    "priority": 10,
+    "packagingRevision": 1,
+    "zipProfile": "standard",
+    "pgMajors": [15, 16, 17, 18, 19],
+    "testedMinors": {"15": "15.20", "16": "16.16", "17": "17.12", "18": "18.7", "19": "19.0"},
+    "officialUrl": "https://github.com/fboulnois/pg_uuidv7",
+    "hasPatches": false,
+    "upstreamSourceModified": false,
+    "buildAdditions": ["windows-clock-shim.h (force-included, CLOCK_REALTIME shim over C11 timespec_get)"]
+  },
+  "upstream": {
+    "repository": "fboulnois/pg_uuidv7",
+    "ref": "v1.8.0",
+    "version": "1.8.0",
+    "commit": "a1632a27e8de149c5bad4a40e11d0c4a8db41804",
+    "tree": "1a6d44954a01b37cf101ae681d62008bb20b511c",
+    "licenseBlob": "a612ad9813b006ce81d1ee438dd784da99a54007",
+    "byteExactBlobs": {
+      "LICENSE": "a612ad9813b006ce81d1ee438dd784da99a54007",
+      "pg_uuidv7.c": "9593999d6fae35ea3aff959e4c7742ef60442b7c",
+      "pg_uuidv7.control": "0b129591d162deee25384b91f81582cab5ece80b",
+      "sql/pg_uuidv7--1.8.sql": "9a553cb86a18f4db519c7d417e2d642ae6953591"
+    },
+    "watch": {"strategy": "releases", "prereleases": false, "stableTagPattern": "^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"}
+  },
+  "candidateAssets": {
+    "zipNamePattern": "pg_uuidv7-1.8.0-pg{major}-windows-x64-candidate.zip",
+    "zipEntries": [
+      "lib/pg_uuidv7.dll",
+      "share/extension/pg_uuidv7.control",
+      "share/extension/pg_uuidv7--1.8.sql",
+      "LICENSE",
+      "NOTICE",
+      "MODIFICATIONS.md",
+      "package-info.txt",
+      "SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip"
+    ],
+    "correspondingSource": "SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip",
+    "correspondingSourceContents": "complete upstream tree at pinned commit under pg_uuidv7-1.8.0/ plus pgextwin/ additions (windows-clock-shim.h, build-candidate.ps1, MODIFICATIONS.md, NOTICE)",
+    "smokeChecksPerFrame": 9,
+    "exportsVerified": 11
+  },
+  "formalBuildInputs": {
+    "repository": "pgextwin/build",
+    "extensionDir": "extensions/pg_uuidv7/",
+    "requiredFiles": [
+      "extension.json (schemaVersion 1, postgresql.majors [15,16,17,18,19], adapter.path, packaging.files, packaging.sqlVersion=1.8, packaging.packageInfo, tests.contract, tests.smokeTest, license.verifyAgainstUpstream=true, license.files, watch)",
+      "adapter.ps1 (PgRoot/UpstreamDir/BuildOutputDir/PostgreSqlMajor; MSVC build of unmodified pg_uuidv7.c with windows-clock-shim.h force-included; emits pg_uuidv7.dll and SOURCES corresponding-source ZIP into BuildOutputDir)",
+      "windows-clock-shim.h",
+      "licenses/LICENSE (byte-identical to upstream LICENSE blob a612ad9813b006ce81d1ee438dd784da99a54007)",
+      "licenses/NOTICE (origin notice; sha256 pinned in extension.json license.files with origin=packaging)",
+      "licenses/MODIFICATIONS.md (change notice; sha256 pinned likewise)",
+      "tests/test-contract.json (contractVersion 2, extensionCreation=required, preload=none)",
+      "tests/smoke-test.ps1 (PgRoot/PgPort/PostgreSqlMajor; runs tests/smoke.sql assertions, 9 checks)",
+      "tests/smoke.sql (from staging, unchanged)",
+      "THIRD-PARTY-NOTICES.md row for pg_uuidv7 (LICENSE, NOTICE, MODIFICATIONS.md, corresponding source path)"
+    ],
+    "packagingFiles": [
+      {"source": "buildOutput", "path": "pg_uuidv7.dll", "destination": "lib/pg_uuidv7.dll", "targets": ["install", "zip"]},
+      {"source": "buildOutput", "path": "pg_uuidv7-1.8.0-corresponding-source.zip", "destination": "SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip", "targets": ["zip"]},
+      {"source": "upstream", "path": "pg_uuidv7.control", "destination": "share/extension/pg_uuidv7.control", "targets": ["install", "zip"]},
+      {"source": "upstream", "path": "sql/pg_uuidv7--1.8.sql", "destination": "share/extension/pg_uuidv7--1.8.sql", "targets": ["install", "zip"]},
+      {"source": "license", "path": "licenses/LICENSE", "destination": "LICENSE", "targets": ["zip"]},
+      {"source": "license", "path": "licenses/NOTICE", "destination": "NOTICE", "targets": ["zip"]},
+      {"source": "license", "path": "licenses/MODIFICATIONS.md", "destination": "MODIFICATIONS.md", "targets": ["zip"]}
+    ],
+    "releaseTagPattern": "pg_uuidv7/v1.8.0-windows.1",
+    "formalZipNamePattern": "pg_uuidv7-1.8.0-pg{major}-windows-x64.zip",
+    "workflow": ".github/workflows/build-extension.yml workflow_dispatch extension=pg_uuidv7 pg_majors=15,16,17,18,19"
+  },
+  "registryInputs": {
+    "repository": "pgextwin/catalog",
+    "file": "registry/current.json",
+    "packageEntry": "packages[] append: name/displayName/category/summary (EN summary text pending agy/Gemini drafting), routes[0]={pgMajors [15..19], priority 10, providerId pgextwin-build, release}",
+    "releaseEntry": "release={version 1.8.0, packagingRevision 1, license MPL-2.0, approval, assets[5], evidenceRefs}",
+    "assetsPerMajor": "assetName pg_uuidv7-1.8.0-pg{major}-windows-x64.zip, architecture x64, assetKind zip, zipProfile standard, aliases []; generated after formal Release: assetId, releaseId, releaseTag, repositoryId (pgextwin/build), downloadUrl, bytes, sha256, pgMajor",
+    "evidenceRefs": [
+      "license: LICENSE raw URL at pinned build commit + sha256",
+      "license: NOTICE raw URL at pinned build commit + sha256",
+      "license: MODIFICATIONS.md raw URL at pinned build commit + sha256",
+      "provenance: per-major pg_uuidv7-1.8.0-pg{major}-windows-x64.slsa.sigstore.json Release asset URL + sha256 (from build workflow attestation; new identity, no legacy/observed exception)",
+      "sbom: per-major pg_uuidv7-1.8.0-pg{major}-windows-x64.spdx.json Release asset URL + sha256"
+    ],
+    "approval": "approval={status approved, reviewedBy, reviewedAt, reviewDigest} computed by registry tooling over provider/package/priority/PG scope/version/evidence/asset byte pins; changing any pin requires re-review",
+    "siteData": [
+      "site/data/package-meta.json: pg_uuidv7 {hasPatches false, officialUrl https://github.com/fboulnois/pg_uuidv7, packagePublishedOn (formal date), upstreamDateKind, upstreamUpdatedOn (v1.8.0 date, verify at formal time)}",
+      "site/data/package-categories.json: pg_uuidv7 -> extensions",
+      "site/data/package-summaries-ja.json: JA summary (pending agy/Gemini drafting)",
+      "site/data/package-limitations.json: entry only if a limitation is confirmed (none known; windows-clock-shim is not a functional limitation)",
+      "EN/JA extension pages + sitemap regeneration via site tooling"
+    ]
+  },
+  "feedInputs": {
+    "compiler": "catalog/tools/registry-v1/compile_feed.py --registry registry/current.json --catalog-commit <full catalog SHA> --catalog-repository-id <id> --build-repository-id 1512723678 --output catalog-latest.json",
+    "signing": "official signer workflow cli-signed-catalog-feed.yml on catalog main only; no staging signature",
+    "note": "feed slot identity is (package, pgMajor, architecture); pg_uuidv7 adds 5 slots"
+  },
+  "grantInputs": {
+    "builder": "catalog/tools/registry-v1/build_install_grant.py --registry registry/current.json --evidence <evidence> --catalog-commit <full catalog SHA> --sequence <next> --not-before <ts> --not-after <ts> --out <grant>",
+    "slots": "5 new install slots (pg_uuidv7 x PG15-19 x x64) derived from registry assets; placement files lib/pg_uuidv7.dll + share/extension/pg_uuidv7.control + share/extension/pg_uuidv7--1.8.sql extracted from each formal ZIP",
+    "provenanceClass": "new-build SLSA provenance per asset; legacy pin / observed-production exception NOT applicable",
+    "signing": "cli-install-grant.yml on catalog main only; sequence/validity window decided at formal time"
+  },
+  "pendingAtFormalTime": [
+    "formal build Run IDs and per-major ZIP bytes/sha256 (candidate ZIP hashes are not reusable: formal ZIP name/package-info differ)",
+    "SBOM and SLSA provenance asset IDs/URLs/sha256 per major",
+    "Release ID/tag and asset IDs",
+    "approval reviewDigest/reviewedAt",
+    "EN summary and JA summary drafting (agy or Gemini app Task only)",
+    "upstreamUpdatedOn for v1.8.0 and packagePublishedOn",
+    "grant sequence and validity window",
+    "install E2E on real Windows (CREATE EXTENSION, rollback, ledger) after grant issuance",
+    "owner confirmation before merge to build/catalog main, formal Release, feed signing, grant signing"
+  ]
+}
