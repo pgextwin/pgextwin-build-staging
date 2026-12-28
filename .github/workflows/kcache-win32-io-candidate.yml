@@ -89,57 +89,49 @@ jobs:
           Copy-Item "$out\pg_stat_kcache.dll" "$pg\lib\pg_stat_kcache.dll"
           Copy-Item "$up\pg_stat_kcache.control" "$pg\share\extension\"
           Copy-Item "$up\pg_stat_kcache--2.3.2.sql" "$pg\share\extension\"
-      - name: Run PostgreSQL and I/O probe SQL
+      - name: Run PostgreSQL and I/O probe SQL as LocalService
         timeout-minutes: 10
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
-          $data = "$env:RUNNER_TEMP\data"
-          & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
-          @"
-          port = 55432
-          listen_addresses = '127.0.0.1'
-          shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'
-          pg_stat_kcache.track_planning = on
-          pg_stat_kcache.linux_hz = 64
-          compute_query_id = on
-          max_parallel_workers_per_gather = 0
-          log_connections = on
-          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
-          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log"; throw 'pg_ctl start failed' }
-          function Invoke-Psql([string]$label, [string[]]$psqlArgs, [int]$timeoutSec) {
-            $outFile = "$env:RUNNER_TEMP\psql-$label.out"
-            $errFile = "$env:RUNNER_TEMP\psql-$label.err"
-            $proc = Start-Process -FilePath "$pg\bin\psql.exe" -ArgumentList $psqlArgs -PassThru -NoNewWindow `
-                      -RedirectStandardOutput $outFile -RedirectStandardError $errFile
-            if (-not $proc.WaitForExit($timeoutSec * 1000)) {
-              Write-Host "PSQL_TIMEOUT label=$label after=${timeoutSec}s"
-              try { $proc.Kill($true) } catch {}
-              Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
-              Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
-              Write-Host '--- pg.log tail ---'
-              Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 60 | Out-Host
-              Write-Host '--- postgres processes ---'
-              Get-Process postgres -ErrorAction SilentlyContinue |
-                Select-Object Id, CPU, StartTime | Format-Table | Out-Host
-              throw "psql $label timed out"
-            }
-            Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
-            Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
-            if ($proc.ExitCode -ne 0) { throw "psql $label failed ($($proc.ExitCode))" }
-          }
+          $stage = Join-Path $env:ProgramData "kcache-io-$env:GITHUB_RUN_ID"
+          if (Test-Path -LiteralPath $stage) { throw 'stage already exists' }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item -LiteralPath $pg -Destination "$stage\pgsql" -Recurse
+          Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql" "$stage\test.sql"
+          Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\child.ps1" "$stage\child.ps1"
+          & icacls.exe $stage /grant:r '*S-1-5-19:(OI)(CI)M' | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'icacls failed' }
+          $taskName = "kcache-io-$env:GITHUB_RUN_ID"
+          $action = New-ScheduledTaskAction -Execute (Get-Command pwsh.exe).Source `
+            -Argument ('-NoProfile -NonInteractive -File "' + "$stage\child.ps1" + '" "' + $stage + '"') `
+            -WorkingDirectory $stage
+          $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' `
+            -LogonType ServiceAccount -RunLevel Limited
+          $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 6) `
+            -MultipleInstances IgnoreNew
+          Register-ScheduledTask -Action $action -Principal $principal -Settings $settings `
+            -TaskName $taskName | Out-Null
           try {
-            $env:PGCONNECT_TIMEOUT = '10'
-            Invoke-Psql 'ping' @('-w','-h','127.0.0.1','-p','55432','-U','postgres','-d','postgres',
-                                  '-v','ON_ERROR_STOP=1','-c','SELECT 1 AS ping') 60
-            Invoke-Psql 'probe' @('-w','-a','-h','127.0.0.1','-p','55432','-U','postgres','-d','postgres',
-                                   '-v','ON_ERROR_STOP=1','-f',
-                                   "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql") 240
+            Start-ScheduledTask -TaskName $taskName
+            $deadline = [DateTime]::UtcNow.AddMinutes(6)
+            do {
+              Start-Sleep -Seconds 5
+              $state = (Get-ScheduledTask -TaskName $taskName).State
+              Write-Host "task state=$state"
+            } while ($state -in @('Running','Queued') -and [DateTime]::UtcNow -lt $deadline)
+            if ($state -in @('Running','Queued')) {
+              Stop-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+              throw 'LocalService child task timed out'
+            }
+            $info = Get-ScheduledTaskInfo -TaskName $taskName
+            Write-Host "task lastResult=$($info.LastTaskResult)"
           } finally {
-            Write-Host '--- pg.log tail ---'
-            Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop | Out-Host
+            Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+            Write-Host '--- child.log ---'
+            Get-Content "$stage\child.log" -ErrorAction SilentlyContinue | Out-Host
           }
+          $result = Get-Content "$stage\result.txt" -ErrorAction SilentlyContinue
+          Write-Host "child result: $result"
+          if ($result -cne 'PASS') { throw "child probe did not pass: $result" }
