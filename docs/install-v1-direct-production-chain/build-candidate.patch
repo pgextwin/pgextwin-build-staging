@@ -1,0 +1,208 @@
+diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -23,6 +23,33 @@
+         type: string
+         required: false
+         default: ""
++
++  workflow_call:
++    inputs:
++      extension:
++        type: string
++        required: true
++      pg_majors:
++        type: string
++        required: true
++      notice_producer_observation:
++        type: boolean
++        default: false
++      bridge_providers:
++        type: string
++        default: ""
++      install_provenance_wrapper:
++        type: boolean
++        default: false
++    secrets:
++      Q3C_LOCK_BASE64:
++        required: false
++      Q3C_LOCK_SHA256:
++        required: false
++      Q3C_FRAME_BASE64:
++        required: false
++      Q3C_FRAME_SHA256:
++        required: false
+ 
+ permissions:
+   contents: read
+@@ -364,12 +391,14 @@
+       # Install authorization only accepts this identity when the workflow
+       # runs from the release tag ref; main-ref bundles remain diagnostic.
+       - name: Attest ZIP build provenance
++        if: ${{ !inputs.install_provenance_wrapper }}
+         id: attest
+         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+         with:
+           subject-path: dist/*.zip
+ 
+       - name: Retain provenance bundle beside ZIP
++        if: ${{ !inputs.install_provenance_wrapper }}
+         shell: pwsh
+         env:
+           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+diff --git a/.github/workflows/install-artifact-provenance.yml b/.github/workflows/install-artifact-provenance.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/install-artifact-provenance.yml
+@@ -0,0 +1,99 @@
++name: Install artifact provenance from actual Build tag
++on:
++  workflow_dispatch:
++    inputs:
++      extension:
++        type: string
++        required: true
++      pg_major:
++        type: string
++        required: true
++      expected_commit:
++        type: string
++        required: true
++      bridge_providers:
++        type: string
++        required: false
++        default: ""
++permissions:
++  contents: read
++jobs:
++  preflight:
++    if: ${{ github.repository == 'pgextwin/build' && github.repository_id == '1512723678' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 }}
++    runs-on: ubuntu-latest
++    env:
++      EXTENSION: ${{ inputs.extension }}
++      PG_MAJOR: ${{ inputs.pg_major }}
++      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
++    steps:
++      - name: Check exact reviewed new release tag and slot
++        run: |
++          [[ "$EXTENSION" =~ ^[a-z0-9_]+$ && "$PG_MAJOR" =~ ^(15|16|17|18|19)$ && "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]]
++          [[ "$GITHUB_SHA" == "$EXPECTED_COMMIT" ]]
++          [[ "$GITHUB_REF" =~ ^refs/tags/$EXTENSION/v[^/[:space:]]+-windows\.[1-9][0-9]*$ ]]
++  produce:
++    needs: preflight
++    uses: ./.github/workflows/build-extension.yml
++    with:
++      extension: ${{ inputs.extension }}
++      pg_majors: ${{ inputs.pg_major }}
++      notice_producer_observation: false
++      install_provenance_wrapper: true
++      bridge_providers: ${{ inputs.bridge_providers }}
++    permissions:
++      contents: read
++      actions: read
++      # Reusable producer already declares these; its attestation steps are disabled in this mode.
++      attestations: write
++      id-token: write
++    secrets:
++      Q3C_LOCK_BASE64: ${{ secrets.Q3C_LOCK_BASE64 }}
++      Q3C_LOCK_SHA256: ${{ secrets.Q3C_LOCK_SHA256 }}
++      Q3C_FRAME_BASE64: ${{ secrets.Q3C_FRAME_BASE64 }}
++      Q3C_FRAME_SHA256: ${{ secrets.Q3C_FRAME_SHA256 }}
++  attest:
++    needs: produce
++    runs-on: ubuntu-latest
++    permissions:
++      contents: read
++      actions: read
++      attestations: write
++      id-token: write
++    env:
++      GH_TOKEN: ${{ github.token }}
++      EXTENSION: ${{ inputs.extension }}
++      PG_MAJOR: ${{ inputs.pg_major }}
++      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
++        with:
++          ref: ${{ github.sha }}
++          persist-credentials: false
++      - name: Obtain only this run's freshly produced package and validate exact producer
++        id: subject
++        shell: bash
++        run: |
++          work="$RUNNER_TEMP/actual-install-producer"
++          mkdir "$work"
++          gh run download "$GITHUB_RUN_ID" --repo pgextwin/build --name "$EXTENSION-pg$PG_MAJOR-windows-x64" --dir "$work"
++          python scripts/install-provenance-subject.py "$work" "$EXTENSION" "$PG_MAJOR" "$EXPECTED_COMMIT" >> "$GITHUB_OUTPUT"
++      - name: Sign exact same-tag producer ZIP
++        id: attest
++        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
++        with:
++          subject-path: ${{ steps.subject.outputs.path }}
++      - name: Independently verify exact tag proof
++        shell: bash
++        env:
++          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
++          SUBJECT: ${{ steps.subject.outputs.path }}
++        run: |
++          gh attestation verify "$SUBJECT" --repo pgextwin/build --bundle "$BUNDLE" \
++            --signer-workflow pgextwin/build/.github/workflows/install-artifact-provenance.yml \
++            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
++          cp "$BUNDLE" "${SUBJECT%.zip}.slsa.sigstore.json"
++      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: install-provenance-${{ inputs.extension }}-pg${{ inputs.pg_major }}-${{ github.run_id }}
++          path: ${{ runner.temp }}/actual-install-producer/
++          if-no-files-found: error
+diff --git a/scripts/install-provenance-subject.py b/scripts/install-provenance-subject.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/install-provenance-subject.py
+@@ -0,0 +1,25 @@
++"""Strict same-run package binding before the existing GitHub attestation step."""
++import hashlib,json,os,re,sys,zipfile
++from pathlib import Path
++def require(x):
++    if not x: raise ValueError("Exact current Build tag producer mismatch.")
++def subject(folder,extension,major,commit,env):
++    require(re.fullmatch(r"[a-z0-9_]+",extension) and re.fullmatch(r"(?:15|16|17|18|19)",major) and re.fullmatch(r"[0-9a-f]{40}",commit))
++    ref=env["GITHUB_REF"]
++    require(env["GITHUB_REPOSITORY"]=="pgextwin/build" and env["GITHUB_REPOSITORY_ID"]=="1512723678" and
++        env["GITHUB_EVENT_NAME"]=="workflow_dispatch" and env["GITHUB_SHA"]==commit and env["GITHUB_RUN_ATTEMPT"]=="1" and
++        re.fullmatch(r"refs/tags/"+re.escape(extension)+r"/v[^/\s]+-windows\.[1-9][0-9]*",ref))
++    files=list(folder.glob("*.zip"));require(len(files)==1)
++    path=files[0];require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,159}\.zip",path.name) and 0<path.stat().st_size<=128*1024**2)
++    with path.open("rb") as f: digest=hashlib.file_digest(f,"sha256").hexdigest()
++    require(path.with_name(path.name+".sha256").read_bytes()==(digest+"  "+path.name).encode("ascii"))
++    with zipfile.ZipFile(path) as z:
++        require(z.namelist().count("PACKAGE-INFO.json")==1 and z.getinfo("PACKAGE-INFO.json").file_size<=1024*1024)
++        info=json.loads(z.read("PACKAGE-INFO.json"))
++    require(info["package"]=={"name":extension,"platform":"windows","architecture":"x64"} and info["postgresql"]["major"]==int(major) and
++        info["source"]=={"packagingRepository":"pgextwin/build","packagingCommit":commit} and
++        info["buildInfrastructure"]=={"repository":"pgextwin/build","commit":commit,"workflow":".github/workflows/build-extension.yml"} and
++        info["workflowRun"]=={"id":int(env["GITHUB_RUN_ID"]),"attempt":1,"url":"https://github.com/pgextwin/build/actions/runs/"+env["GITHUB_RUN_ID"],"event":"workflow_dispatch","ref":ref})
++    return path.resolve()
++if __name__=="__main__":
++    print("path="+str(subject(Path(sys.argv[1]),sys.argv[2],sys.argv[3],sys.argv[4],os.environ)))
+diff --git a/scripts/test-install-provenance-subject.py b/scripts/test-install-provenance-subject.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test-install-provenance-subject.py
+@@ -0,0 +1,17 @@
++"""Actual public old producer must not be re-attested from a new tag."""
++import argparse,hashlib,importlib.util,tempfile,unittest
++from pathlib import Path
++spec=importlib.util.spec_from_file_location("subject",Path(__file__).with_name("install-provenance-subject.py"))
++p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
++class Tests(unittest.TestCase):
++    def test_actual_old_producer_rejected(self):
++        with tempfile.TemporaryDirectory() as d:
++            root=Path(d);name="hypopg-1.4.6-pg18-windows-x64.zip";z=root/name;z.write_bytes(raw)
++            (root/(name+".sha256")).write_text(hashlib.sha256(raw).hexdigest()+"  "+name,encoding="ascii")
++            env={"GITHUB_REPOSITORY":"pgextwin/build","GITHUB_REPOSITORY_ID":"1512723678","GITHUB_EVENT_NAME":"workflow_dispatch",
++                "GITHUB_SHA":args.tag_commit,"GITHUB_RUN_ATTEMPT":"1","GITHUB_REF":"refs/tags/hypopg/v1.4.6-windows.1","GITHUB_RUN_ID":"1"}
++            with self.assertRaises(ValueError):p.subject(root,"hypopg","18",args.tag_commit,env)
++if __name__=="__main__":
++    a=argparse.ArgumentParser();a.add_argument("--old-zip",type=Path,required=True);a.add_argument("--tag-commit",required=True);args=a.parse_args()
++    raw=args.old_zip.read_bytes();assert hashlib.sha256(raw).hexdigest()=="cfb66736520f6f8df2446d3e6bc4eda92e52771a03c460f07df08b1026ee447d"
++    unittest.main(argv=["test"],verbosity=2)
