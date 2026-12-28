@@ -137,7 +137,24 @@ try {
  $env:CARGO_NET_OFFLINE='true'
  $r.stage='build';$out=Join-Path $root 'packages'
  New-Item -ItemType Directory -Path $out | Out-Null
- N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features',$features)
+ # Run 52378740427: fixed PG19.0 headers use C11 _Noreturn and alignas; cc-rs invoked cl.exe without a C standard.
+ # PostgreSQL REL_19_0 meson.build selects /std:c11 for MSVC. Apply it only to this PG19 child build.
+ $cflagsKey='CFLAGS_x86_64-pc-windows-msvc'
+ $savedCflags=[Environment]::GetEnvironmentVariable($cflagsKey,'Process')
+ $cflagsKeys=@($cflagsKey,'CFLAGS_x86_64_pc_windows_msvc','HOST_CFLAGS','CFLAGS')
+ $hadCflags=@($cflagsKeys | Where-Object { $null -ne [Environment]::GetEnvironmentVariable($_,'Process') }).Count -gt 0
+ # cc 1.2.43 suppresses default warning flags when CFLAGS exists; preserve observed /W4 if none was set.
+ $standardFlags=if ($hadCflags) { '/std:c11' } else { '/W4 /std:c11' }
+ $r.cshimCompilerMode=@{sourceRun=52378740427;standard='/std:c11';preservedDefaultW4=(-not $hadCflags);restored=$false}
+ try {
+  $pg19Cflags=($savedCflags+' '+$standardFlags).Trim()
+  [Environment]::SetEnvironmentVariable($cflagsKey,$pg19Cflags,'Process')
+  Write-Host 'PG19 MSVC C standard: /std:c11 (isolated cargo pgrx package)'
+  N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features',$features)
+ } finally {
+  [Environment]::SetEnvironmentVariable($cflagsKey,$savedCflags,'Process')
+  $r.cshimCompilerMode.restored=$true
+ }
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
  $dllName=$c.extension+'-'+$c.packageVersion+'.dll'
  $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter $dllName)
