@@ -2,19 +2,16 @@
 -- Expects shared_preload_libraries='pg_stat_statements,pg_stat_kcache'
 -- and pg_stat_kcache.track_planning=on.
 \set ON_ERROR_STOP on
-CREATE EXTENSION pg_stat_statements;
-CREATE EXTENSION pg_stat_kcache;
-CREATE TABLE kcache_io_probe AS
-  SELECT i, repeat('x', 200) AS payload FROM generate_series(1, 20000) AS i;
-CHECKPOINT;
+-- Phase 2, after a server restart: shared_buffers is cold, so the scan
+-- reads through the OS (cache hits still count as ReadTransferCount).
 SELECT pg_stat_statements_reset();
 SELECT pg_stat_kcache_reset();
+-- read probe: full scan
+SELECT count(*) AS kcache_read_probe, sum(length(payload)) AS payload_bytes
+  FROM kcache_io_probe;
 -- write probe: WAL is flushed by this backend on commit
 INSERT INTO kcache_io_probe
   SELECT 1000000 + i AS kcache_write_probe, repeat('y', 200) FROM generate_series(1, 5000) AS i;
--- read probe: full scan (OS-cache reads still go through ReadFile on Windows)
-SELECT count(*) AS kcache_read_probe, sum(length(payload)) AS payload_bytes
-  FROM kcache_io_probe;
 SELECT CASE WHEN s.query LIKE '%kcache_write_probe%' THEN 'write'
             WHEN s.query LIKE '%kcache_read_probe%'  THEN 'read' END AS probe,
        k.plan_reads, k.plan_writes, k.exec_reads, k.exec_writes,
