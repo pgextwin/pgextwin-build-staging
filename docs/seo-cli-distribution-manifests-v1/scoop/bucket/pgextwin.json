@@ -1,0 +1,32 @@
+{
+    "version": "1.0.0",
+    "description": "Standalone, non-invasive Windows x64 command-line tool (pgextwin.exe) for discovering, downloading, and verifying PostgreSQL extension archives and tools published through the signed pgextwin.catalog.feed/v1 catalog.",
+    "homepage": "https://pgextwin.github.io/catalog/",
+    "license": {
+        "identifier": "PostgreSQL",
+        "url": "https://github.com/pgextwin/catalog/blob/cli-v1.0.0/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe",
+            "hash": "c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233"
+        }
+    },
+    "bin": "pgextwin.exe",
+    "checkver": {
+        "github": "https://api.github.com/repos/pgextwin/catalog/releases?per_page=100",
+        "jsonpath": "$[?(@.draft == false && @.prerelease == false)].tag_name",
+        "regex": "(?:^|\")cli-v([0-9]+\\.[0-9]+\\.[0-9]+)(?:\"|$)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/pgextwin/catalog/releases/download/cli-v$version/pgextwin.exe"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt",
+            "regex": "(?m)^$sha256[ \\t]+\\*?pgextwin\\.exe\\r?$"
+        }
+    }
+}
