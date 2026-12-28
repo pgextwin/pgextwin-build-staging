@@ -143,8 +143,11 @@ jobs:
           log_directory = 'log'
           log_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -t 60 -w start > "$env:RUNNER_TEMP\pgctl.out" 2>&1
+          $ctl = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList @('-D',$data,'-l',"$env:RUNNER_TEMP\pg.log",'-t','60','-w','start') -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\pgctl.out" -RedirectStandardError "$env:RUNNER_TEMP\pgctl.err"
+          if (-not $ctl.WaitForExit(90000)) { Write-Host 'PGCTL_START_TIMEOUT'; try { $ctl.Kill() } catch {} }
           Get-Content "$env:RUNNER_TEMP\pgctl.out" -ErrorAction SilentlyContinue | Out-Host
+          Get-Content "$env:RUNNER_TEMP\pgctl.err" -ErrorAction SilentlyContinue | Out-Host
+          $LASTEXITCODE = $ctl.ExitCode
           Write-Host "PGCTL_START_EXIT $LASTEXITCODE"
           Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'pg_ctl start failed' }
@@ -181,8 +184,10 @@ jobs:
           } finally {
             Get-ChildItem "$data\log" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 60 } -ErrorAction SilentlyContinue | Out-Host
             Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
-            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop > "$env:RUNNER_TEMP\pgctl-stop.out" 2>&1
+            $ctl2 = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList @('-D',$data,'-m','immediate','-t','30','-w','stop') -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\pgctl-stop.out" -RedirectStandardError "$env:RUNNER_TEMP\pgctl-stop.err"
+            [void]$ctl2.WaitForExit(60000)
             Get-Content "$env:RUNNER_TEMP\pgctl-stop.out" -ErrorAction SilentlyContinue | Out-Host
+            Get-Content "$env:RUNNER_TEMP\pgctl-stop.err" -ErrorAction SilentlyContinue | Out-Host
             Stop-Process -Name postgres -Force -ErrorAction SilentlyContinue
             Stop-Process -Name pg_statsinfod -Force -ErrorAction SilentlyContinue
           }
