@@ -84,7 +84,8 @@ try {
  New-Item -ItemType Directory -Path $out | Out-Null
  N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features','pg17')
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
- $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.dll'))
+ $dllName=$c.extension+'-'+$c.packageVersion+'.dll'
+ $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter $dllName)
  $ctls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.control'))
  $sqls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'--*.sql'))
  if ($dlls.Count -ne 1 -or $ctls.Count -ne 1 -or $sqls.Count -lt 1) { throw 'payload missing/ambiguous' }
@@ -155,7 +156,7 @@ try {
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
  try {
   $entries=@($z.Entries | Where-Object { $_.Length -gt 0 } | ForEach-Object { $_.FullName.Replace('\','/') })
-  foreach ($expected in @('lib/'+$c.extension+'.dll','share/extension/'+$c.extension+'.control','licenses/UPSTREAM-LICENSE','licenses/THIRD_PARTY_NOTICES.txt')) { if ($expected -notin $entries) { throw "ZIP member missing: $expected" } }
+  foreach ($expected in @('lib/'+$dllName,'share/extension/'+$c.extension+'.control','licenses/UPSTREAM-LICENSE','licenses/THIRD_PARTY_NOTICES.txt')) { if ($expected -notin $entries) { throw "ZIP member missing: $expected" } }
   if (@($entries | Where-Object { $_ -like ('share/extension/'+$c.extension+'--*.sql') }).Count -lt 1) { throw 'ZIP SQL missing' }
   if ('lib/vector.dll' -in $entries) { throw 'prerequisite bundled' }
  } finally { $z.Dispose() }
