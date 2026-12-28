@@ -86,18 +86,19 @@ Expand-Archive -LiteralPath $sqliteZip -DestinationPath $work -Force
 $sqliteDir = Join-Path $work 'sqlite-amalgamation-3460000'
 if (-not (Test-Path -LiteralPath (Join-Path $sqliteDir 'sqlite3.c'))) { throw 'sqlite3.c not found after expand' }
 
-# PG18 candidate patch: PathKey.pk_strategy was replaced by pk_cmptype
-# (CompareType) in PostgreSQL 18, and get_opfamily_member_for_cmptype()
-# is the corresponding lookup. Applied to a copy; the pinned upstream
-# checkout stays byte-exact. See patches/pg18-comparetype.patch.
+# PG18 candidate patch (patches/pg18-api.patch): PathKey.pk_strategy ->
+# pk_cmptype (CompareType) + get_opfamily_member_for_cmptype();
+# create_foreignscan/join/upper_path gained an int width argument;
+# a #if inside list_make4() arguments (rejected by MSVC) is hoisted.
+# Applied to a copy; the pinned upstream checkout stays byte-exact.
 $srcCopy = Join-Path $work 'src'
 [void][IO.Directory]::CreateDirectory($srcCopy)
 Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.git' } |
     ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $srcCopy -Recurse -Force }
-& git -C $srcCopy apply --whitespace=nowarn (Join-Path $PSScriptRoot 'patches\pg18-comparetype.patch')
-Assert-LastExit 'git apply pg18-comparetype.patch'
+& git -C $srcCopy apply --whitespace=nowarn (Join-Path $PSScriptRoot 'patches\pg18-api.patch')
+Assert-LastExit 'git apply pg18-api.patch'
 if ((Get-Content -LiteralPath (Join-Path $srcCopy 'deparse.c') -Raw) -match 'pk_strategy') { throw 'pk_strategy remains after PG18 patch' }
-Write-Host 'PG18 CompareType patch applied to source copy'
+Write-Host 'PG18 API patch applied to source copy'
 $exports = @('Pg_magic_func',
     'sqlite_fdw_handler', 'pg_finfo_sqlite_fdw_handler',
     'sqlite_fdw_validator', 'pg_finfo_sqlite_fdw_validator',
@@ -182,10 +183,11 @@ PostgreSQL: $pgVersion (major 18), Windows x64
 License: PostgreSQL-style licence; see License (Copyright (c) 2018
 TOSHIBA CORPORATION; Copyright (c) 2011-2016 EnterpriseDB Corporation).
 Upstream v$Version lists PG13-17 in its Makefile PGXS gate. The only
-source modification is patches/pg18-comparetype.patch (PathKey
-pk_strategy -> pk_cmptype / get_opfamily_member_for_cmptype, the
-PostgreSQL 18 CompareType API), applied at build time to a copy and
-included in the embedded source ZIP under pgextwin/patches/.
+source modification is patches/pg18-api.patch (PostgreSQL 18 API
+adaptation: PathKey pk_cmptype/CompareType, width argument of
+create_foreignscan/join/upper_path, MSVC list_make4 hoist), applied
+at build time to a copy and included in the embedded source ZIP
+under pgextwin/patches/.
 
 Bundled component: SQLite $SqliteVersion amalgamation, statically
 linked into sqlite_fdw.dll (no runtime sqlite3.dll dependency).
@@ -204,7 +206,7 @@ Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.g
 $addDir = Join-Path $srcRoot 'pgextwin'; [void][IO.Directory]::CreateDirectory($addDir)
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-candidate.ps1') -Destination $addDir -Force
 [void][IO.Directory]::CreateDirectory((Join-Path $addDir 'patches'))
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\pg18-comparetype.patch') -Destination (Join-Path $addDir 'patches') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\pg18-api.patch') -Destination (Join-Path $addDir 'patches') -Force
 [IO.File]::WriteAllText((Join-Path $addDir 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
 $pkgStage = Join-Path $work 'pkg-stage'
 foreach ($d in @('lib', 'share\extension', 'source', 'licenses')) { [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d)) }
@@ -232,7 +234,7 @@ foreach ($required in @('lib/sqlite_fdw.dll', 'share/extension/sqlite_fdw.contro
 }
 $sourceEntries = Get-ZipEntries $sourceZipInPkg
 foreach ($required in @("sqlite_fdw-$Version/License", "sqlite_fdw-$Version/sqlite_fdw.c",
-                        "sqlite_fdw-$Version/sqlite_fdw.control", "sqlite_fdw-$Version/pgextwin/build-candidate.ps1", "sqlite_fdw-$Version/pgextwin/patches/pg18-comparetype.patch")) {
+                        "sqlite_fdw-$Version/sqlite_fdw.control", "sqlite_fdw-$Version/pgextwin/build-candidate.ps1", "sqlite_fdw-$Version/pgextwin/patches/pg18-api.patch")) {
     if ($sourceEntries -notcontains $required) { throw "Source ZIP missing entry: $required" }
 }
 $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()

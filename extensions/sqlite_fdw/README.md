@@ -22,10 +22,13 @@ not a publication, and not an official upstream release.
 - PG18 note: upstream v2.5.0's Makefile PGXS gate lists PG13-17 only,
   and its `deparse.c` uses `PathKey.pk_strategy`, replaced in
   PostgreSQL 18 by `pk_cmptype` (CompareType). The only source
-  modification is `patches/pg18-comparetype.patch`
-  (`pk_strategy` -> `pk_cmptype`, `get_opfamily_member` ->
-  `get_opfamily_member_for_cmptype`, `BTLessStrategyNumber` ->
-  `COMPARE_LT`), applied at build time to a copy of the pinned tree;
+  modification is `patches/pg18-api.patch` (PostgreSQL 18 API
+  adaptation: `pk_strategy` -> `pk_cmptype` /
+  `get_opfamily_member_for_cmptype` / `COMPARE_LT`, the new `width`
+  argument of `create_foreignscan_path` / `create_foreign_join_path`
+  / `create_foreign_upper_path`, and hoisting a `#if` out of
+  `list_make4()` arguments for MSVC), applied at build time to a
+  copy of the pinned tree;
   the pinned checkout itself stays byte-exact. Upstream PG18 support
   is not claimed.
 - Scope of this frame: one PostgreSQL 18 Windows x64 candidate build
