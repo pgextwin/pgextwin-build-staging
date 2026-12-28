@@ -64,5 +64,15 @@ class TestUpstreamReplyDirectInput(unittest.TestCase):
             self.assertNotIn(token.lower(), combined.lower(), f"Forbidden token found: {token}")
 
 
+    def test_unconfirmed_items_and_live_verification(self) -> None:
+        data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(data["unconfirmedItems"]), 5)
+        ver = data["liveThreadVerification"]
+        self.assertEqual(ver["targetId"], "set_user#102")
+        self.assertEqual(ver["state"], "OPEN")
+        self.assertEqual(ver["latestCommentAuthor"], "dwsteele")
+        md_text = MD_PATH.read_text(encoding="utf-8")
+        self.assertIn("未確定／未検証事項一覧", md_text)
+
 if __name__ == "__main__":
     unittest.main()
