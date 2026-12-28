@@ -1,0 +1,103 @@
+{
+  "packVersion": 1,
+  "scope": "cli_production_6_owner_approval_pack",
+  "status": "PRESENTATION_ONLY_NOT_EXECUTED",
+  "priorityDeduplicationCheck": {
+    "candidate1SignedFeedAndRealAsset": {
+      "status": "DUPLICATE_SKIPPED",
+      "existingPr": 1633,
+      "existingHead": "8f053e78faedc294b15205018c02ff7459fc5e2c",
+      "reason": "SIGNED-FEED-REAL-ASSET-OWNER-APPROVAL-ONEPAGER.md already covers the 1-page Japanese owner approval presentation pack for genuine signed feed & real assets (0/1 -> 1/1)."
+    },
+    "candidate2CliProduction6": {
+      "status": "SELECTED_NEW",
+      "existingTechnicalPrs": [1579, 1580, 1582, 1584, 1588, 1589, 1592],
+      "candidateCiRuns": [52199960358, 52199992931],
+      "reason": "CLI candidate implementation and contract-proof PRs exist, but no Japanese 1-page owner batch-approval presentation pack existed for the 6 production CLI checks."
+    }
+  },
+  "reusedArtifacts": {
+    "signedFeedRealAssetApprovalPr": {"number": 1633, "head": "8f053e78faedc294b15205018c02ff7459fc5e2c"},
+    "cliUnifiedEntrypointPr": {"number": 1582, "head": "ad4311c68a5905224bead5f45861a69e7c1f2fe2"},
+    "cliExitCodesJsonContractPr": {"number": 1588, "head": "dc04c92c12cde814b05d931a6a46880f75d27c66"},
+    "cliRealFeedConnectorPr": {"number": 1592, "head": "06c9a29929aa99d0e14cf8cf20abd95ef69b402c"},
+    "externalVerificationApprovalPr": {"number": 1629, "head": "1c8910f6e6fd1eac25f2443b49c96a78192aa7bd"},
+    "seo6ApprovalPr": {"number": 1627, "head": "3736d02a6612471eae87928c33bfb7631bc993ad"},
+    "g1FinalIntegratedOnepagerPr": {"number": 1630, "head": "318c71a49335fd84069a0eb742906be2b22eb09a"}
+  },
+  "metrics": {
+    "cliProduction6ApprovalPresentationBefore": 0,
+    "cliProduction6ApprovalPresentationAfter": 1,
+    "cliProduction6ApprovalPresentationDenominator": 1,
+    "cliProductionVerificationExecuted": 0,
+    "cliProductionVerificationDenominator": 6,
+    "signedFeedAndRealAssetExecuted": 0,
+    "signedFeedAndRealAssetDenominator": 1,
+    "registryGenuineGenerationExecuted": 0,
+    "registryGenuineGenerationDenominator": 1,
+    "phaseBCutoverExecuted": 0,
+    "phaseBCutoverDenominator": 2,
+    "g1ActualVerification": 0,
+    "g1ActualVerificationDenominator": 1
+  },
+  "totalEstimatedMinutes": {
+    "min": 25,
+    "max": 40
+  },
+  "checks": [
+    {
+      "order": 1,
+      "id": "CLI-1",
+      "nameJa": "署名feed接続＆署名検証（陽性0／1バイト改変陰性5）",
+      "estimatedMinutesMin": 3,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 2,
+      "id": "CLI-2",
+      "nameJa": "list ＆ --json 契約（--version・PG15..19・非収録混入0）",
+      "estimatedMinutesMin": 3,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 3,
+      "id": "CLI-3",
+      "nameJa": "download（実アセット匿名取得・SHA-256一致・非上書き・予約名防御）",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 4,
+      "id": "CLI-4",
+      "nameJa": "verify（正常検証0・破損コピー確実拒否）",
+      "estimatedMinutesMin": 3,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 5,
+      "id": "CLI-5",
+      "nameJa": "install（安全展開・使い捨てPGでのCREATE EXTENSION・非侵襲境界）",
+      "estimatedMinutesMin": 6,
+      "estimatedMinutesMax": 10,
+      "executed": false
+    },
+    {
+      "order": 6,
+      "id": "CLI-6",
+      "nameJa": "rollback／アンインストール原状復帰（残骸0・ジャーナル整合）",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 10,
+      "executed": false
+    }
+  ],
+  "hardStopConditions": [
+    "pgextwin.exe SHA-256 mismatch or CLI-1 positive failure / 1-byte tamper acceptance",
+    "CLI-2..CLI-4 exit-code/JSON contract violation, SHA mismatch, or non-included leakage",
+    "CLI-5 CREATE EXTENSION DLL/ABI failure, archive safety flaw, or host service/registry mutation",
+    "CLI-6 leftover files or journal inconsistency preventing clean restoration"
+  ]
+}
