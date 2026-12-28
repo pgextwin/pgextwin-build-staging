@@ -14,7 +14,7 @@ index 8078b01..b0923a8 100644
  /* FDW callback routines */
  
 diff --git a/src/tds_fdw.c b/src/tds_fdw.c
-index 81aac12..cf36cb1 100644
+index 81aac12..1e7ad22 100644
 --- a/src/tds_fdw.c
 +++ b/src/tds_fdw.c
 @@ -20,8 +20,10 @@
@@ -28,7 +28,18 @@ index 81aac12..cf36cb1 100644
  
  /* Override PGDLLEXPORT for visibility */
  
-@@ -1305,16 +1307,16 @@ char* tdsConvertToCString(DBPROCESS* dbproc, int srctype, const BYTE* src, DBINT
+@@ -82,6 +84,10 @@
+ 
+ PG_MODULE_MAGIC;
+ 
++#ifndef pg_fallthrough
++#define pg_fallthrough
++#endif
++
+ #include "tds_fdw.h"
+ #include "options.h"
+ #include "deparse.h"
+@@ -1305,16 +1311,16 @@ char* tdsConvertToCString(DBPROCESS* dbproc, int srctype, const BYTE* src, DBINT
      switch(srctype)
      {
          case SYBCHAR:
