@@ -16,7 +16,7 @@ try {
     if (Get-GitHubToken) { throw 'UNEXPECTED_TOKEN' }
     $manifest = parse_json $ManifestPath
     $expectedUrl = 'https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe'
-    $expectedSha = 'c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233'
+    $expectedSha = 'a86f8fc14f0ca887b039afe87c82d57ea523be8a0730d2d2a002eb36c878fbbe'
     if ($manifest.version -cne '1.0.0' -or $manifest.bin -cne 'pgextwin.exe' -or
         $manifest.architecture.'64bit'.url -cne $expectedUrl -or
         $manifest.architecture.'64bit'.hash -cne $expectedSha) { throw 'MANIFEST_VALUES' }
