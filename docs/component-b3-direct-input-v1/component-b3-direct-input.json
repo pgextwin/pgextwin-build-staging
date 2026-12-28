@@ -1,0 +1,84 @@
+{
+  "bundle": "component-b3-direct-input-v1",
+  "measured_date": "2026-12-28",
+  "progress_label": "B3直接入力 0/4 -> 4/4",
+  "flags": {
+    "sent": false,
+    "approved": false,
+    "published": false,
+    "dispatched": false
+  },
+  "group_counts": {
+    "A": 8,
+    "B": 26,
+    "C": 12,
+    "D": 2,
+    "total": 48
+  },
+  "extensions": [
+    {
+      "name": "pg_parquet",
+      "repo": "CrunchyData/pg_parquet",
+      "url": "https://github.com/CrunchyData/pg_parquet",
+      "pinned_tag": "v0.6.2",
+      "pinned_commit": "65c5cef62a63c67a0852352f6cf78a9837320ea3",
+      "license": "PostgreSQL",
+      "build_system": "Rust / pgrx =0.19.3",
+      "heavy_dependencies": ["arrow 60 (Rust)", "parquet 60 (Rust)", "object_store 0.14 (Rust)", "aws-config 1 (rustls, rt-tokio)"],
+      "link_mode": "static (Rust crate into cdylib)",
+      "notice_required": "PostgreSQL License (Crunchy Data) + THIRD_PARTY_NOTICES for Rust crates",
+      "posix_porting_scope": "low",
+      "first_dispatch_slot": "PG 17 x64",
+      "dispatch_ready": true,
+      "owner_decision_needed": false
+    },
+    {
+      "name": "parquet_fdw",
+      "repo": "adjust/parquet_fdw",
+      "url": "https://github.com/adjust/parquet_fdw",
+      "pinned_tag": "v0.2.1",
+      "pinned_commit": "086e567bdb0f2ce33602e9d290172c93e5053988",
+      "license": "PostgreSQL",
+      "build_system": "C/C++11 PGXS (needs MSVC build definition)",
+      "heavy_dependencies": ["Apache Arrow C++", "Apache Parquet C++"],
+      "link_mode": "dynamic recommended (vcpkg DLLs)",
+      "notice_required": "PostgreSQL License (adjust GmbH) + Apache-2.0 Arrow/Parquet + compression notices",
+      "posix_porting_scope": "medium",
+      "first_dispatch_slot": "PG 17 x64",
+      "dispatch_ready": true,
+      "owner_decision_needed": true
+    },
+    {
+      "name": "parquet_s3_fdw",
+      "repo": "pgspider/parquet_s3_fdw",
+      "url": "https://github.com/pgspider/parquet_s3_fdw",
+      "pinned_tag": "v1.1.1",
+      "pinned_commit": "73c5ae540910b1d85378aad4e7133d568648653c",
+      "license": "PostgreSQL-equivalent (Toshiba + adjust)",
+      "build_system": "C/C++17 PGXS (needs MSVC build definition)",
+      "heavy_dependencies": ["Apache Arrow C++ 10+", "Apache Parquet C++", "AWS SDK for C++ (core, s3)"],
+      "link_mode": "dynamic recommended (prefer Windows WinHTTP/Schannel TLS)",
+      "notice_required": "Toshiba + adjust copyright notices + Apache-2.0 Arrow/Parquet + Apache-2.0 AWS SDK C++",
+      "posix_porting_scope": "medium-large",
+      "first_dispatch_slot": "PG 17 x64",
+      "dispatch_ready": true,
+      "owner_decision_needed": true
+    },
+    {
+      "name": "pg_mooncake",
+      "repo": "Mooncake-Labs/pg_mooncake",
+      "url": "https://github.com/Mooncake-Labs/pg_mooncake",
+      "pinned_tag": "v0.3",
+      "pinned_commit": "cc86f5fe845c8e65e2bb2a15bc80f819c3899db7",
+      "license": "MIT",
+      "build_system": "Rust / pgrx =0.16.1 + DuckDB C++ v1.4.1 (Ninja) + 3 submodules",
+      "heavy_dependencies": ["duckdb_mooncake (v1.4.1)", "pg_duckdb (v1.0.0-mooncake)", "moonlink (moonlink_rpc, moonlink_service)"],
+      "link_mode": "multi-artifact (Rust cdylib + pg_duckdb + duckdb_mooncake)",
+      "notice_required": "MIT (pg_mooncake, DuckDB) + notices for pg_duckdb, moonlink, rust-postgres, Rust crates",
+      "posix_porting_scope": "very-large (AF_UNIX moonlink.sock, UnixStream, flock/geteuid/access, pthread_sigmask/SIGTERM across 3 repos)",
+      "first_dispatch_slot": "not immediately dispatchable (blocked on Unix-to-Windows porting decision)",
+      "dispatch_ready": false,
+      "owner_decision_needed": true
+    }
+  ]
+}
