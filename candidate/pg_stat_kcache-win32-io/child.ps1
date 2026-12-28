@@ -27,7 +27,7 @@ function Run-Psql([string]$label, [int]$timeoutSec, [string[]]$psqlArgs) {
 }
 function Ping([string]$label) {
   return Run-Psql $label 45 @('-w','-h','127.0.0.1','-p','55432','-U','postgres','-d','postgres',
-                               '-v','ON_ERROR_STOP=1','-c','SELECT 1 AS ping')
+                               '-v','ON_ERROR_STOP=1','-c','SELECT(1)')
 }
 function Invoke-PgCtl([string]$label, [string[]]$ctlArgs) {
   # Redirect to files, not a PowerShell pipe: the postmaster inherits the
