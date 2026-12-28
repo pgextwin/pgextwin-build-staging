@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "phase-b-b3-build-rename-observation-pack-v1",
+  "step_id": "B-3",
+  "line": "BUILD_LINE",
+  "status": "PRE_APPROVAL_TEMPLATE_ONLY",
+  "executed": false,
+  "owner_presentation_doc": "docs/phase-b-b3-build-rename-observation-pack-v1/B3-CLEAN-BUILD-RENAME-OBSERVATION-PACK.md",
+  "non_duplication_checked_prs": [
+    "#1657 (Phase B B-2 legacy build->build-dev observation pack)",
+    "#1653 (Phase B C-2 legacy catalog Pages stop observation pack)",
+    "#1656 (Phase B C-3 clean catalog rename observation pack)",
+    "#1655 (Phase B C-4 clean catalog Pages enable observation pack)",
+    "#1652 (G1 final integrated owner presentation v2)",
+    "#1651 (G1 batch decision 16-item presentation pack)",
+    "#1650 (archive27 pushed_at join)",
+    "#1654 (dot G1 offline fixture orchestrator)",
+    "#1658 (dot Phase B owner fixture mock E2E runner)"
+  ],
+  "exact_targets": {
+    "source_ref": "PR #1616 (349a082013cf29d760823569f75027eef88583a3)",
+    "promoted_clean_build": {
+      "role": "clean_build",
+      "repository_id": 1512723678,
+      "before_full_name": "pgextwin/build-clean-candidate",
+      "before_visibility": "public",
+      "after_full_name": "pgextwin/build",
+      "after_visibility": "public",
+      "expected_archived": false,
+      "expected_default_branch": "main"
+    },
+    "retired_legacy_build_maintained": {
+      "role": "legacy_build",
+      "repository_id": 1405931353,
+      "expected_full_name": "pgextwin/build-dev",
+      "expected_visibility": "private",
+      "expected_anonymous_http_status": 404,
+      "expected_actions_enabled": false
+    }
+  },
+  "prerequisite_step_gate": {
+    "required_step": "B-2",
+    "reference_pr": "#1657",
+    "required_verdict": "PASS"
+  },
+  "next_step_gate": {
+    "next_steps": "B-4..B-7",
+    "description": "Apply approved G1 batch decisions #1-#7 to promoted pgextwin/build, then proceed to catalog line C-1..8",
+    "g1_build_target_keys": [
+      "clean_build.homepage",
+      "clean_build.topics",
+      "clean_build.has_wiki",
+      "clean_build.has_discussions",
+      "clean_build.actions_policy",
+      "clean_build.workflow_permissions",
+      "clean_build.main_protection"
+    ]
+  },
+  "retry_policy": {
+    "interval_seconds": 30,
+    "max_retries": 2,
+    "fail_closed_on_unresolved": true,
+    "allowed_verdicts": [
+      "PASS",
+      "UNRESOLVED",
+      "ROLLBACK_REQUIRED"
+    ]
+  },
+  "rollback_reference": {
+    "line_rollback_range": "BR-1..5",
+    "primary_rollback_steps": [
+      "BR-2",
+      "BR-5"
+    ],
+    "decision_sheet_pr": "#1519"
+  },
+  "numerator_movement": {
+    "pack_numerator_name": "Phase B手順B-3実行時観測・切り戻し判定の直接入力パック",
+    "before": "0/1",
+    "after": "1/1"
+  },
+  "real_process_numerators_unchanged": {
+    "g1_exact_target_final_confirmation": "0/1",
+    "unsupplied_inputs_total": 17,
+    "unsupplied_inputs_batch_decision": 16,
+    "unsupplied_inputs_runtime_observed": 1,
+    "unsupplied_inputs_pre_measurable": 0,
+    "phase_b_repos": "0/2",
+    "registry_genuine_generation": "0/1",
+    "signed_feed_real_asset": "0/1",
+    "cli_production_6": "0/6",
+    "public_docs_candidate_applied": "60/68文書・74/84配置",
+    "public_docs_clean_applied": "0/68文書・0/84配置",
+    "not_included_live_display": "8/29",
+    "not_included_live_switch": "0/21",
+    "external_verification": "0/1",
+    "seo": "0/6",
+    "upstream_approval": "0/79",
+    "upstream_sent": "0/79"
+  },
+  "runtime_observation_record": {
+    "observed_at_utc": null,
+    "observed_at_jst": null,
+    "b2_pass_reference": null,
+    "g1_approval_reference": null,
+    "promoted_repo_id": null,
+    "promoted_full_name": null,
+    "promoted_private": null,
+    "promoted_archived": null,
+    "promoted_default_branch": null,
+    "promoted_main_head_sha": null,
+    "pre_rename_candidate_head_sha": null,
+    "head_sha_matched": null,
+    "anonymous_public_http_status": null,
+    "old_name_independent_repo_absent": null,
+    "legacy_build_dev_repo_id": null,
+    "legacy_build_dev_private": null,
+    "legacy_build_dev_anonymous_http_status": null,
+    "legacy_build_dev_actions_enabled": null,
+    "retry_count": null,
+    "final_verdict": null,
+    "rollback_execution_reference": null,
+    "recorded_by": null,
+    "notes": null
+  }
+}
