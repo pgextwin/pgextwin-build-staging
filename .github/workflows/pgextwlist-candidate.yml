@@ -55,6 +55,12 @@ jobs:
             -PgRoot $env:PG_ROOT `
             -UpstreamDir (Join-Path $PWD 'upstream') `
             -DistDir (Join-Path $PWD 'dist')
+      - name: Measure NTFS ACL boundary
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./extensions/pgextwlist/tests/measure-acl.ps1 -PgRoot $env:PG_ROOT -DistDir (Join-Path $PWD 'dist')
+          Get-Content -LiteralPath dist/acl-measure.txt
       - name: Show candidate outputs
         shell: pwsh
         run: |
@@ -69,5 +75,6 @@ jobs:
             dist/SHA256SUMS.txt
             dist/build-info.json
             dist/smoke-output.txt
+            dist/acl-measure.txt
           retention-days: 14
           if-no-files-found: error
