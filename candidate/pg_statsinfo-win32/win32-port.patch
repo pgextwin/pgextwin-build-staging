@@ -97,10 +97,20 @@ index 0c4f775..64c0efa 100644
  bool
  readControlFile(ControlFileData *ctrl, const char *pgdata)
 diff --git a/agent/bin/pg_statsinfod.c b/agent/bin/pg_statsinfod.c
-index 7f30894..9bd35f2 100644
+index 7f30894..c1d6d5b 100644
 --- a/agent/bin/pg_statsinfod.c
 +++ b/agent/bin/pg_statsinfod.c
-@@ -1026,7 +1026,13 @@ getlocaltime_ms(void)
+@@ -251,6 +251,9 @@ main(int argc, char *argv[])
+ 	shutdown_state = STARTUP;
+ 
+ 	pgut_init(argc, argv);
++#ifdef WIN32
++	_setmode(_fileno(stdin), _O_BINARY);
++#endif
+ 
+ 	/* stdin must be pipe from server */
+ 	if (isTTY(fileno(stdin)))
+@@ -1026,7 +1029,13 @@ getlocaltime_ms(void)
  
  	SystemTimeToFileTime(&stTime, &fTime);
  
@@ -115,6 +125,30 @@ index 7f30894..9bd35f2 100644
  	q.msec = stTime.wMilliseconds;
  
  #endif   /* WIN32 */
+@@ -1154,7 +1163,11 @@ create_lock_file(void)
+ 	my_pid = getpid();
+ 
+ 	sprintf(buffer, "%s.pid", postmaster_port);
++	#ifndef WIN32
+ 	join_path_components(lockfile, TEMP_DIR, buffer);
++#else
++	join_path_components(lockfile, data_directory, buffer);
++#endif
+ 
+ 	/* create the lock file */
+ 	fd = open(lockfile, O_WRONLY | O_CREAT | O_EXCL, 0600);
+@@ -1235,7 +1248,11 @@ unlink_lock_file(void)
+ 	char	buffer[64];
+ 
+ 	sprintf(buffer, "%s.pid", postmaster_port);
++	#ifndef WIN32
+ 	join_path_components(lockfile, TEMP_DIR, buffer);
++#else
++	join_path_components(lockfile, data_directory, buffer);
++#endif
+ 
+ 	if (unlink(lockfile) != 0)
+ 	{
 diff --git a/agent/bin/pgut/pgut.h b/agent/bin/pgut/pgut.h
 index 92c3be5..51fe99f 100644
 --- a/agent/bin/pgut/pgut.h
@@ -196,7 +230,7 @@ index 69a6132..52da95e 100644
  #ifdef HAVE_SYS_RESOURCE_H
  #include <sys/time.h>
 diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
-index 212c063..b15ccc8 100644
+index 212c063..6cd8800 100644
 --- a/agent/lib/libstatsinfo.c
 +++ b/agent/lib/libstatsinfo.c
 @@ -7,11 +7,13 @@
@@ -253,7 +287,31 @@ index 212c063..b15ccc8 100644
  }
  
  #define NUM_ACTIVITY_COLS		5
-@@ -1999,7 +2007,7 @@ done:
+@@ -1868,7 +1876,11 @@ statsinfo_start(PG_FUNCTION_ARGS)
+ 	Assert(sil_state && sil_state->pid != INVALID_PID);
+ 
+ 	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
++	#ifndef WIN32
+ 	join_path_components(pid_file, TEMP_DIR, buffer);
++#else
++	join_path_components(pid_file, DataDir, buffer);
++#endif
+ 
+ 	if ((pid = get_statsinfo_pid(pid_file)) != 0)	/* pid file exists */
+ 	{
+@@ -1952,7 +1964,11 @@ statsinfo_stop(PG_FUNCTION_ARGS)
+ 	Assert(sil_state && sil_state->pid != INVALID_PID);
+ 
+ 	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
++	#ifndef WIN32
+ 	join_path_components(pid_file, TEMP_DIR, buffer);
++#else
++	join_path_components(pid_file, DataDir, buffer);
++#endif
+ 
+ 	if ((pid = get_statsinfo_pid(pid_file)) == 0)	/* no pid file */
+ 	{
+@@ -1999,7 +2015,7 @@ done:
  #define NUM_STAT_FIELDS_MIN		6
  
  /* not support a kernel that does not have the required fields at "/proc/stat" */
@@ -262,7 +320,7 @@ index 212c063..b15ccc8 100644
  #error kernel version 2.5.41 or later is required
  #endif
  
-@@ -2068,6 +2076,42 @@ get_cpustats(FunctionCallInfo fcinfo,
+@@ -2068,6 +2084,42 @@ get_cpustats(FunctionCallInfo fcinfo,
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract cpu information */
@@ -305,7 +363,7 @@ index 212c063..b15ccc8 100644
  	if (exec_grep(FILE_CPUSTAT, "^cpu\\s+", &records) <= 0)
  		ereport(ERROR,
  			(errcode(ERRCODE_DATA_EXCEPTION),
-@@ -2123,6 +2167,7 @@ get_cpustats(FunctionCallInfo fcinfo,
+@@ -2123,6 +2175,7 @@ get_cpustats(FunctionCallInfo fcinfo,
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -313,7 +371,7 @@ index 212c063..b15ccc8 100644
  }
  
  #define NUM_DEVICESTATS_COLS			17
-@@ -2318,6 +2363,13 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
+@@ -2318,6 +2371,13 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract loadavg information */
@@ -327,7 +385,7 @@ index 212c063..b15ccc8 100644
  	if ((fd = open(FILE_LOADAVG, O_RDONLY)) < 0)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2356,6 +2408,7 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
+@@ -2356,6 +2416,7 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -335,7 +393,7 @@ index 212c063..b15ccc8 100644
  }
  
  #define FILE_MEMINFO		"/proc/meminfo"
-@@ -2417,6 +2470,33 @@ statsinfo_memory(PG_FUNCTION_ARGS)
+@@ -2417,6 +2478,33 @@ statsinfo_memory(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract memory information */
@@ -369,7 +427,7 @@ index 212c063..b15ccc8 100644
  	if ((fd = open(FILE_MEMINFO, O_RDONLY)) < 0)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2480,6 +2560,7 @@ nextline:
+@@ -2480,6 +2568,7 @@ nextline:
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -377,7 +435,7 @@ index 212c063..b15ccc8 100644
  }
  
  #define FILE_PROFILE		"/proc/systemtap/statsinfo_prof/profile"
-@@ -2657,6 +2738,41 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
+@@ -2657,6 +2746,41 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* cpuinfo open */
@@ -419,7 +477,7 @@ index 212c063..b15ccc8 100644
  	if ((fp = fopen(FILE_CPUINFO, "r")) == NULL)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2741,6 +2857,7 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
+@@ -2741,6 +2865,7 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	PG_RETURN_DATUM(HeapTupleGetDatum(tuple));
@@ -427,7 +485,7 @@ index 212c063..b15ccc8 100644
  }
  
  #define FILE_MEMINFO		"/proc/meminfo"
-@@ -2761,6 +2878,18 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
+@@ -2761,6 +2886,18 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
  	char			*unit;
  
  	/* meminfo open */
@@ -446,7 +504,7 @@ index 212c063..b15ccc8 100644
  	if ((fp = fopen(FILE_MEMINFO, "r")) == NULL)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2796,6 +2925,7 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
+@@ -2796,6 +2933,7 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
  	fclose(fp);
  
  	PG_RETURN_INT64(mem_total);
@@ -454,7 +512,7 @@ index 212c063..b15ccc8 100644
  }
  
  static bool
-@@ -2928,6 +3058,9 @@ StatsinfoLauncherMain(Datum main_arg)
+@@ -2928,6 +3066,9 @@ StatsinfoLauncherMain(Datum main_arg)
  	pqsignal(SIGHUP, sil_sighup_handler);
  
  	/* setup the pg_statsinfo launcher state */
@@ -464,7 +522,7 @@ index 212c063..b15ccc8 100644
  	LWLockAcquire(sil_state->lockid, LW_EXCLUSIVE);
  	sil_state = ShmemInitStruct("pg_statsinfo",
  								silShmemSize(),
-@@ -3068,7 +3201,11 @@ StatsinfoLauncherMainLoop(void)
+@@ -3068,7 +3209,11 @@ StatsinfoLauncherMainLoop(void)
  				/* close pipe  */
  				close(StatsinfoFD);
  
@@ -476,7 +534,7 @@ index 212c063..b15ccc8 100644
  				StatsinfoPID = 0;
  
  				if (WIFEXITED(status))
-@@ -3332,7 +3469,11 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
+@@ -3332,7 +3477,11 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
  	/* append pg_xlog if symlink */
  	join_path_components(pg_xlog, DataDir, "pg_wal");
  
@@ -488,7 +546,7 @@ index 212c063..b15ccc8 100644
  	{
  		location[len] = '\0';
  		memset(values, 0, sizeof(values));
-@@ -4342,6 +4483,8 @@ lookup_sil_state(void)
+@@ -4342,6 +4491,8 @@ lookup_sil_state(void)
  	bool	found;
  
  	/* lookup the pg_statsinfo launcher state with shared lock */
@@ -523,6 +581,19 @@ index 0c4f775..64c0efa 100644
  
  bool
  readControlFile(ControlFileData *ctrl, const char *pgdata)
+diff --git a/agent/lib/port.c b/agent/lib/port.c
+index 68c51c5..cfa5bc1 100644
+--- a/agent/lib/port.c
++++ b/agent/lib/port.c
+@@ -277,7 +277,7 @@ done:
+ 	{
+ 		int		fd;
+ 		CloseHandle(hRead);
+-		if ((fd = _open_osfhandle((intptr_t) hWrite, O_WRONLY | O_TEXT)) != -1)
++		if ((fd = _open_osfhandle((intptr_t) hWrite, O_WRONLY | O_BINARY)) != -1)
+ 			return fd;
+ 		else
+ 			CloseHandle(hWrite);
 diff --git a/agent/lib/wait_sampling.c b/agent/lib/wait_sampling.c
 index 22368ed..89a2569 100644
 --- a/agent/lib/wait_sampling.c
