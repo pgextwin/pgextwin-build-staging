@@ -46,3 +46,76 @@
  				elog(WARNING, "Current Sqlite Version (%d) does not support NULLS FIRST for ORDER BY DESC, degraded emitted query to ORDER BY DESC NULLS LAST (default sqlite behaviour).", sqliteVersion);
  		}
  	}
+--- a/sqlite_fdw.c
++++ b/sqlite_fdw.c
+@@ -793,6 +793,7 @@
+ 					 create_foreignscan_path(root, rel,
+ 											 NULL,
+ 											 rows,
++											 rel->reltarget->width,
+ 											 startup_cost,
+ 											 total_cost,
+ 											 useful_pathkeys,
+@@ -816,6 +817,7 @@
+ #endif
+ 											 NULL,
+ 											 rows,
++											 rel->reltarget->width,
+ 											 startup_cost,
+ 											 total_cost,
+ 											 useful_pathkeys,
+@@ -910,6 +912,7 @@
+ 									 NULL,	/* default pathtarget */
+ #endif
+ 									 baserel->rows,
++									 baserel->reltarget->width,
+ 									 startup_cost,
+ 									 total_cost,
+ 									 NIL,	/* no pathkeys */
+@@ -2341,12 +2344,13 @@
+ 	 * Update the fdw_private list that will be available to the executor.
+ 	 * Items in the list must match enum FdwDirectModifyPrivateIndex, above.
+ 	 */
+-	fscan->fdw_private = list_make4(makeString(sql.data),
+ #if PG_VERSION_NUM >= 150000
++	fscan->fdw_private = list_make4(makeString(sql.data),
+ 									makeBoolean((retrieved_attrs != NIL)),
+ 									retrieved_attrs,
+ 									makeBoolean(plan->canSetTag));
+ #else
++	fscan->fdw_private = list_make4(makeString(sql.data),
+ 									makeInteger(0),
+ 									retrieved_attrs,
+ 									makeInteger(plan->canSetTag));
+@@ -3521,6 +3525,7 @@
+ 									   joinrel,
+ 									   NULL,	/* default pathtarget */
+ 									   rows,
++									   width,
+ 									   startup_cost,
+ 									   total_cost,
+ 									   NIL, /* no pathkeys */
+@@ -3949,6 +3954,7 @@
+ 										  grouped_rel,
+ 										  grouped_rel->reltarget,
+ 										  rows,
++										  width,
+ 										  startup_cost,
+ 										  total_cost,
+ 										  NIL,	/* no pathkeys */
+@@ -4107,6 +4113,7 @@
+ 											 input_rel,
+ 											 root->upper_targets[UPPERREL_ORDERED],
+ 											 rows,
++											 width,
+ 											 startup_cost,
+ 											 total_cost,
+ 											 root->sort_pathkeys,
+@@ -4317,6 +4324,7 @@
+ 										   input_rel,
+ 										   root->upper_targets[UPPERREL_FINAL],
+ 										   rows,
++										   width,
+ 										   startup_cost,
+ 										   total_cost,
+ 										   pathkeys,
