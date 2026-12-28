@@ -184,12 +184,6 @@ foreach ($src in $sources) {
         ($includeFlags -join ' '), (Join-Path $UpstreamDir $src), $obj)
     $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
 }
-$forwarderObj = Join-Path $work 'icu-unicode-version-forwarder.obj'
-$objPaths += $forwarderObj
-$cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f
-    ($includeFlags -join ' '),
-    (Join-Path $PSScriptRoot 'compat\icu-unicode-version-forwarder.c'), $forwarderObj)
-$cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
 $cmdLines += ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" {2} "{3}" "{4}" "{5}"' -f
     $dll, $defPath,
     (($objPaths | ForEach-Object { '"{0}"' -f $_ }) -join ' '),

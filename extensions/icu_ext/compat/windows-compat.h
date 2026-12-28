@@ -7,21 +7,21 @@
  * (a core SQL function name that icu_ext also provides) as a plain
  * extern, while PG_FUNCTION_INFO_V1 declares it PGDLLEXPORT
  * (__declspec(dllexport) on Windows, defined unconditionally in
- * port/win32.h). MSVC rejects that as C2375 "redefinition;
+ * port/win32.h). With the plain declaration seen first, MSVC
+ * rejects the dllexport redeclaration as C2375 "redefinition;
  * different linkage".
  *
- * Renaming the upstream implementation symbol in the upstream
- * translation units avoids the clash: the fmgrprotos declaration
- * and the upstream definition are renamed consistently, while
- * PG_FUNCTION_INFO_V1's pg_finfo_icu_unicode_version (token
- * pasting, not macro-expanded) keeps its name. The exported
- * icu_unicode_version symbol that CREATE EXTENSION looks up is
- * provided by icu-unicode-version-forwarder.c, which forwards to
- * the renamed implementation.
+ * Declaring the function PGDLLEXPORT first (here, before any
+ * upstream header pulls in fmgrprotos.h) makes the later plain
+ * declaration inherit the dllexport linkage instead of clashing
+ * with it.
  */
 #ifndef ICU_EXT_WINDOWS_COMPAT_H
 #define ICU_EXT_WINDOWS_COMPAT_H
 
-#define icu_unicode_version icu_ext_icu_unicode_version_impl
+#include "postgres.h"
+#include "fmgr.h"
+
+extern PGDLLEXPORT Datum icu_unicode_version(PG_FUNCTION_ARGS);
 
 #endif /* ICU_EXT_WINDOWS_COMPAT_H */
