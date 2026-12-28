@@ -117,7 +117,7 @@ $lines = @('cl 2>&1 | findstr /C:"Version"')
 $objs = @()
 foreach ($src in @('connection.c', 'option.c', 'deparse.c', 'sqlite_query.c', 'sqlite_fdw.c', 'sqlite_data_norm.c')) {
     $obj = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($src) + '.obj'); $objs += $obj
-    $lines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f ($incs -join ' '), (Join-Path $srcCopy $src), $obj)
+    $lines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /Dstrcasecmp=_stricmp {0} /c "{1}" /Fo"{2}"' -f ($incs -join ' '), (Join-Path $srcCopy $src), $obj)
     $lines += 'if errorlevel 1 exit /b %errorlevel%'
 }
 $sqliteObj = Join-Path $work 'sqlite3.obj'
