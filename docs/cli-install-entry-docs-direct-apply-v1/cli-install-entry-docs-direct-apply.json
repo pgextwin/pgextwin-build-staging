@@ -1,0 +1,174 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "cli-install-entry-docs-direct-apply-v1",
+  "title": "CLI install entry-point documents (EN/JA) direct-apply input pack",
+  "status": "direct-apply-input-only",
+  "install_completion_claim": false,
+  "production_cli_status": {
+    "completed_commands": "5/6 (list, download, verify, --version, COMMAND --help)",
+    "install_status": "0/1 (NOT complete; requires real provenance/grant + install-enabled EXE + real Windows PG18 hypopg E2E)"
+  },
+  "neon_decision_alignment": {
+    "legacy_pin_1405931353_adopted": false,
+    "build_provenance_repo_id": "1512723678",
+    "build_provenance_ref_pattern": "refs/tags/<releaseTag>",
+    "cli_rebuild_and_republish_required": true,
+    "proof_dir_flag_required": "--proof-dir DIR",
+    "catalog_grant_feed_same_head_required": true,
+    "baseline_e2e_target": "hypopg on real Windows PostgreSQL 18 x64"
+  },
+  "prior_prs_checked_for_zero_overlap": [
+    {
+      "pr": 1686,
+      "head_sha": "aae17f5327a537f9703f33f1ff92fa938d6623be",
+      "pack_path": "docs/site_readme_defect_direct_apply_pack/readme-10-hunks-direct-apply.json",
+      "covered_scope": "catalog:README.md, catalog:README_ja.md, build:README.md, build:README_ja.md"
+    },
+    {
+      "pr": 1691,
+      "head_sha": "cfd7e1476f09203754577fd30f9cbdfdd10c765c",
+      "pack_path": "docs/cli_download_origin_mismatch_fix_pack/cli-download-origin-mismatch-4-hunks-direct-apply.json",
+      "covered_scope": "catalog:site/{en,ja}/docs/cli-reference.md, catalog:site/{en,ja}/docs/download.md"
+    },
+    {
+      "pr": 1703,
+      "head_sha": "180ba74fa36bf1690570f3c3b0988ea9526d880b",
+      "pack_path": "docs/cli-install-public-docs-direct-apply-v1/cli-install-public-docs-direct-apply.json",
+      "covered_scope": "catalog:site/{en,ja}/docs/{install,cli-reference,download,getting-started}.md, build:README{,_ja}.md:11"
+    },
+    {
+      "pr": 1705,
+      "head_sha": "cb2762791cf090d4f42be39f23f7f913475b6c1f",
+      "pack_path": "docs/cli-install-flow-docs-option-c-v1/cli-install-flow-docs-option-c-direct-apply.json",
+      "covered_scope": "catalog:site/{en,ja}/docs/{index,quickstart,cli-quick-reference,upgrade-uninstall,faq}.md"
+    },
+    {
+      "pr": 1707,
+      "head_sha": "47fc6bfcedb08a67dcf6cf0a837463b3b0ac6f8f",
+      "pack_path": "docs/cli-install-neon-correction-direct-apply-v1/cli-install-neon-correction-direct-apply.json",
+      "covered_scope": "Neon latest-decision downstream corrections on #1705 (16 hunks) and #1703 INST-DOC-03/04 (2 hunks)"
+    },
+    {
+      "pr": 1708,
+      "head_sha": "8a455f4da7e1979832f3df2878833ee6ac36b0de",
+      "pack_path": "docs/cli-install-remaining-docs-direct-apply-v1/cli-install-remaining-docs-direct-apply.json",
+      "covered_scope": "catalog:site/{en,ja}/docs/{architecture-overview,concepts,glossary,recipes,reference-catalog-feed,terms,use-cases,verify}.md, build:README{,_ja}.md:7"
+    },
+    {
+      "pr": 1710,
+      "head_sha": "dda27cce808a0809546cde5a504522db77c16692",
+      "pack_path": "docs/cli-install-user-messages-direct-apply-v1/cli-install-user-messages-direct-apply.json",
+      "covered_scope": "catalog:dotnet/src/PgExtWin.Cli/Program.cs:45-49 and downstream #1703 install.md/cli-reference.md message alignment"
+    },
+    {
+      "pr": 1711,
+      "head_sha": "f9bc9afa2346207a57c7acd3ffb7dd437a81f867",
+      "pack_path": "docs/cli-install-recovery-flow-direct-apply-v1/cli-install-recovery-flow-direct-apply.json",
+      "covered_scope": "catalog:site/{en,ja}/docs/troubleshooting.md, build:SUPPORT{,_ja}.md"
+    }
+  ],
+  "unresolved_tokens": [
+    {
+      "token": "{{CLI_INSTALL_RELEASE_TAG}}",
+      "replacement_condition": "Replace only after the install-enabled CLI is rebuilt and published as an official GitHub Release tag on pgextwin/catalog (e.g., re-cut cli-v1.0.0 or a new tag decided by the owner; do not assume cli-v1.0.1)."
+    },
+    {
+      "token": "{{CLI_INSTALL_VERSION}}",
+      "replacement_condition": "Replace with the exact string printed by `pgextwin --version` from the rebuilt install-enabled pgextwin.exe after real Windows PG18 hypopg E2E PASS."
+    },
+    {
+      "token": "{{CLI_INSTALL_SHA256}}",
+      "replacement_condition": "Replace with the lowercase 64-hex SHA-256 checksum of the officially published install-enabled pgextwin.exe release asset."
+    },
+    {
+      "token": "{{SIGNED_FEED_SHA256}}",
+      "replacement_condition": "Replace with the lowercase 64-hex SHA-256 checksum of the signed pgextwin.catalog.feed/v1 feed published at {{CATALOG_GRANT_FEED_HEAD}}."
+    },
+    {
+      "token": "{{CATALOG_GRANT_FEED_HEAD}}",
+      "replacement_condition": "Replace with the exact 40-hex commit SHA on pgextwin/catalog@main where the signed catalog feed and real install grant bundle are co-published on the same HEAD."
+    },
+    {
+      "token": "{{HYPOPG_PG18_VERSION}}",
+      "replacement_condition": "Replace with the verified hypopg package version whose real provenance is attested under pgextwin/build (repo ID 1512723678, refs/tags/<releaseTag>) and passed real Windows PG18 E2E."
+    },
+    {
+      "token": "{{HYPOPG_PG18_REVISION}}",
+      "replacement_condition": "Replace with the verified hypopg package revision (e.g., windows.2 or later new tag revision) attested under pgextwin/build repo ID 1512723678 and passed real Windows PG18 E2E."
+    }
+  ],
+  "hunks": [
+    {
+      "hunk_id": "ENTRY-01",
+      "pair_id": "ENTRY-PAIR-01",
+      "lang": "en",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "docs/website/website-copy-en.md",
+      "line_range": "7-15",
+      "issue_summary": "Website top entry copy omits `pgextwin install`, describes staging as strictly non-invasive without noting opt-in `--apply` / `--proof-dir DIR` / repo ID 1512723678 tag provenance, and hardcodes `cli-v1.0.0` + old CLI SHA-256 (`c83dbc86...`).",
+      "before_string": "- **Headline**: pgextwin — Windows PostgreSQL 15–19 Extension Catalog & Verification CLI\n- **Lead**: Discover, download, and verify PostgreSQL `15`, `16`, `17`, `18`, and `19` extensions and standalone tools on Windows using the signed `pgextwin.catalog.feed/v1` catalog and non-invasive CLI (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, `pgextwin COMMAND --help`).\n\n## 2. Key Value Points\n\n- **Transparent provenance**: Separates `central` builds, `external` packages, and `standalone` tools, with completion receipts, signed feed proofs, and third-party license notices.\n- **Non-invasive staging**: Downloads into a brand-new `--output DIR` without modifying PostgreSQL installations, Windows services, the Windows Registry, external config files, or custom `PGEXTWIN_*` environment variables.\n- **Separate non-included list**: 29 reviewed items not included in the catalog are documented separately with factual status and official upstream links.\n- **CLI release metadata**: Release `cli-v1.0.0` (`https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe`, SHA-256 `c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233`).",
+      "after_string": "- **Headline**: pgextwin — Windows PostgreSQL 15–19 Extension Catalog & Verification CLI\n- **Lead**: Discover, download, verify, and install eligible PostgreSQL `15`, `16`, `17`, `18`, and `19` extensions and standalone tools on Windows using the signed `pgextwin.catalog.feed/v1` catalog and Windows CLI (`pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin install`, `pgextwin --version`, `pgextwin COMMAND --help`).\n\n## 2. Key Value Points\n\n- **Transparent provenance**: Separates `central` builds, `external` packages, and `standalone` tools, with completion receipts, signed feed proofs, third-party license notices, and `pgextwin/build` (repo ID `1512723678`, `refs/tags/<releaseTag>`) provenance verification plus matching `pgextwin/catalog@main` signed install grants for `pgextwin install`.\n- **Non-invasive staging & protected install**: `pgextwin download` stages into a brand-new `--output DIR` without modifying PostgreSQL installations, Windows services, the Windows Registry, external config files, or custom `PGEXTWIN_*` environment variables; `pgextwin install` defaults to dry-run and writes only under an explicit `--apply` with `--proof-dir DIR` and `OWNERS.json` tracking.\n- **Separate non-included list**: 29 reviewed items not included in the catalog are documented separately with factual status and official upstream links.\n- **CLI release metadata**: Release `{{CLI_INSTALL_RELEASE_TAG}}` (version `{{CLI_INSTALL_VERSION}}`, `https://github.com/pgextwin/catalog/releases/download/{{CLI_INSTALL_RELEASE_TAG}}/pgextwin.exe`, SHA-256 `{{CLI_INSTALL_SHA256}}`)."
+    },
+    {
+      "hunk_id": "ENTRY-02",
+      "pair_id": "ENTRY-PAIR-01",
+      "lang": "ja",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "docs/website/website-copy-ja.md",
+      "line_range": "7-15",
+      "issue_summary": "日本語サイトトップ入口コピーで `pgextwin install` が欠落し、オプトイン `--apply` / `--proof-dir DIR` / repo ID 1512723678 タグ provenance 検証の記述がなく、`cli-v1.0.0` と旧 SHA-256（`c83dbc86...`）が固定されている。",
+      "before_string": "- **見出し**: pgextwin — Windows 向け PostgreSQL 15〜19 拡張機能カタログ & 検証 CLI\n- **リード文**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）と非侵襲 CLI（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin --version` / `pgextwin COMMAND --help`）により、Windows 上で PostgreSQL `15` / `16` / `17` / `18` / `19` 向け拡張機能およびスタンドアロンツールを検索・取得・オフライン検証できます。\n\n## 2. 主な特徴\n\n- **透明な来歴と検証**: `central` 中央ビルド・`external` 外部配布物・`standalone` ツールを明確に区別し、完了レシート・署名済みフィード証跡・第三者ライセンス通知を備えています。\n- **非侵襲ステージング**: PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更せず、指定した新規 `--output DIR` にのみ出力します。\n- **非収録リストの別掲**: 審査の結果、収録対象外とした29件については事実に基づく確認状況と公式リンクを別枠で公開しています。\n- **CLI リリース情報**: リリース `cli-v1.0.0`（`https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe`、SHA-256 `c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233`）。",
+      "after_string": "- **見出し**: pgextwin — Windows 向け PostgreSQL 15〜19 拡張機能カタログ & 検証 CLI\n- **リード文**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）と Windows CLI（`pgextwin list` / `pgextwin download` / `pgextwin verify` / `pgextwin install` / `pgextwin --version` / `pgextwin COMMAND --help`）により、Windows 上で PostgreSQL `15` / `16` / `17` / `18` / `19` 向け拡張機能およびスタンドアロンツールを検索・取得・オフライン検証・対象パッケージの安全インストールまで実行できます。\n\n## 2. 主な特徴\n\n- **透明な来歴と検証**: `central` 中央ビルド・`external` 外部配布物・`standalone` ツールを明確に区別し、完了レシート・署名済みフィード証跡・第三者ライセンス通知に加え、`pgextwin install` では `pgextwin/build`（repo ID `1512723678`・`refs/tags/<releaseTag>`）の provenance 検証と `pgextwin/catalog@main` 署名済み install grant 照合を行います。\n- **非侵襲ステージングと保護付きインストール**: `pgextwin download` は PostgreSQL 本体・Windows サービス・Windows レジストリ・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数を変更せず新規 `--output DIR` にのみ出力します。`pgextwin install` は既定ドライランで動作し、明示的な `--apply` と `--proof-dir DIR` 指定時のみ `OWNERS.json` 管理下で配置します。\n- **非収録リストの別掲**: 審査の結果、収録対象外とした29件については事実に基づく確認状況と公式リンクを別枠で公開しています。\n- **CLI リリース情報**: リリース `{{CLI_INSTALL_RELEASE_TAG}}`（バージョン `{{CLI_INSTALL_VERSION}}`、`https://github.com/pgextwin/catalog/releases/download/{{CLI_INSTALL_RELEASE_TAG}}/pgextwin.exe`、SHA-256 `{{CLI_INSTALL_SHA256}}`）。"
+    },
+    {
+      "hunk_id": "ENTRY-03",
+      "pair_id": "ENTRY-PAIR-02",
+      "lang": "en",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "docs/website/website-copy-en.md",
+      "line_range": "23-23",
+      "issue_summary": "Website entry copy section 3 (`Official Links`) links only to the Documentation Hub and omits a direct entry link to the English Install Guide (`site/en/docs/install.md`).",
+      "before_string": "- **Documentation Hub**: `site/en/docs/index.md` (`https://pgextwin.github.io/catalog`)",
+      "after_string": "- **Install Guide**: `site/en/docs/install.md` (`https://github.com/pgextwin/catalog/blob/main/site/en/docs/install.md`)\n- **Documentation Hub**: `site/en/docs/index.md` (`https://pgextwin.github.io/catalog`)"
+    },
+    {
+      "hunk_id": "ENTRY-04",
+      "pair_id": "ENTRY-PAIR-02",
+      "lang": "ja",
+      "target_repo": "pgextwin/catalog",
+      "target_branch": "main",
+      "target_path": "docs/website/website-copy-ja.md",
+      "line_range": "23-23",
+      "issue_summary": "日本語サイトトップ入口コピーの公式リンク欄にドキュメントハブしかなく、日本語インストールガイド（`site/ja/docs/install.md`）への直接導線が欠落している。",
+      "before_string": "- **ドキュメントハブ**: `site/ja/docs/index.md`（`https://pgextwin.github.io/catalog`）",
+      "after_string": "- **インストールガイド**: `site/ja/docs/install.md`（`https://github.com/pgextwin/catalog/blob/main/site/ja/docs/install.md`）\n- **ドキュメントハブ**: `site/ja/docs/index.md`（`https://pgextwin.github.io/catalog`）"
+    },
+    {
+      "hunk_id": "ENTRY-05",
+      "pair_id": "ENTRY-PAIR-03",
+      "lang": "en",
+      "target_repo": "pgextwin/build",
+      "target_branch": "main",
+      "target_path": "docs/releases/release-notes-en.md",
+      "line_range": "8-35",
+      "issue_summary": "English Release Notes (linked from build/README.md) hardcodes `cli-v1.0.0` + old CLI/feed SHA-256, omits `pgextwin install`, contains an uncaught origin-mismatch defect (`postgis --origin central --pg 17`), lacks `hypopg` PG18 central + `pgextwin install` dry-run/`--apply` (`--proof-dir DIR`) verification commands, and omits a direct link to `site/en/docs/install.md`.",
+      "before_string": "- **CLI `cli-v1.0.0` (CLI 1.0 contract)**: Standalone non-invasive Windows CLI supporting `pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin --version`, and `pgextwin COMMAND --help` against the signed `pgextwin.catalog.feed/v1` catalog.\n- **Published package coverage**: 296 verified extension/PostgreSQL combinations across 63 extensions.\n\n## 2. Verification Metadata\n\n- **Catalog Website**: `https://pgextwin.github.io/catalog`\n- **CLI Binary URL**: `https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe`\n- **CLI Binary SHA-256**: `c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233`\n- **Signed Catalog Feed (`pgextwin.catalog.feed/v1`) SHA-256**: `dfafe08bd54ad2a9d782521d86d7ad0b3bbb094d83b6b2386874c40b05e89fda` (populated from signed feed v1)\n\n## 3. Quick Verification Command\n\nAfter downloading `pgextwin` and staging packages into a brand-new `--output DIR` (ASCII letters, digits, `-`, `_`; no Windows reserved device names), confirm directory integrity offline:\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64 --json\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_release --json\npgextwin verify C:\\pgextwin-staging\\pg17_x64_release --json\n```\n\n## 4. Related Documentation\n\n- **Repository README**: [README.md](../../README.md)\n- **Contributing Guide**: [CONTRIBUTING.md](../../CONTRIBUTING.md)\n- **Changelog, Versioning & Deprecation**: `../../CHANGELOG.md`, `../VERSIONING.md`, `../DEPRECATION.md`\n- **Offline Verification Guide**: `https://github.com/pgextwin/catalog/blob/main/site/en/docs/verify.md`\n- **Documentation Hub**: `https://github.com/pgextwin/catalog/blob/main/site/en/docs/index.md` (`https://pgextwin.github.io/catalog`)",
+      "after_string": "- **CLI `{{CLI_INSTALL_RELEASE_TAG}}` (version `{{CLI_INSTALL_VERSION}}`)**: Standalone Windows CLI supporting `pgextwin list`, `pgextwin download`, `pgextwin verify`, `pgextwin install`, `pgextwin --version`, and `pgextwin COMMAND --help` against the signed `pgextwin.catalog.feed/v1` catalog.\n- **Published package coverage**: 296 verified extension/PostgreSQL combinations across 63 extensions.\n\n## 2. Verification Metadata\n\n- **Catalog Website**: `https://pgextwin.github.io/catalog`\n- **CLI Binary URL**: `https://github.com/pgextwin/catalog/releases/download/{{CLI_INSTALL_RELEASE_TAG}}/pgextwin.exe`\n- **CLI Binary SHA-256**: `{{CLI_INSTALL_SHA256}}`\n- **Signed Catalog Feed (`pgextwin.catalog.feed/v1`) SHA-256**: `{{SIGNED_FEED_SHA256}}` (same `pgextwin/catalog@main` HEAD `{{CATALOG_GRANT_FEED_HEAD}}` as the signed install grant bundle)\n\n## 3. Quick Verification Command\n\nAfter downloading `pgextwin` and staging a `central` package (e.g., `hypopg` for PostgreSQL `18` `x64`) into a brand-new `--output DIR` (ASCII letters, digits, `-`, `_`; no Windows reserved device names), confirm directory integrity offline and run `pgextwin install` (dry-run by default; opt-in `--apply` with `--proof-dir DIR` verifying `pgextwin/build` repo ID `1512723678` `refs/tags/<releaseTag>` provenance and tracking files in `OWNERS.json`):\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 18 --arch x64 --json\npgextwin download hypopg --origin central --pg 18 --arch x64 --output C:\\pgextwin-staging\\pg18_x64_hypopg --json\npgextwin verify C:\\pgextwin-staging\\pg18_x64_hypopg --json\npgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --json\npgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --apply --json\n```\n\n## 4. Related Documentation\n\n- **Repository README**: [README.md](../../README.md)\n- **Contributing Guide**: [CONTRIBUTING.md](../../CONTRIBUTING.md)\n- **Changelog, Versioning & Deprecation**: `../../CHANGELOG.md`, `../VERSIONING.md`, `../DEPRECATION.md`\n- **Install Guide**: `https://github.com/pgextwin/catalog/blob/main/site/en/docs/install.md`\n- **Offline Verification Guide**: `https://github.com/pgextwin/catalog/blob/main/site/en/docs/verify.md`\n- **Documentation Hub**: `https://github.com/pgextwin/catalog/blob/main/site/en/docs/index.md` (`https://pgextwin.github.io/catalog`)"
+    },
+    {
+      "hunk_id": "ENTRY-06",
+      "pair_id": "ENTRY-PAIR-03",
+      "lang": "ja",
+      "target_repo": "pgextwin/build",
+      "target_branch": "main",
+      "target_path": "docs/releases/release-notes-ja.md",
+      "line_range": "8-35",
+      "issue_summary": "日本語リリースノート（build/README_ja.md から直結）で `cli-v1.0.0` と旧 CLI/feed SHA-256 が固定され、`pgextwin install` が欠落、未検出の origin 不整合（`postgis --origin central --pg 17`）が残存し、`hypopg` PG18 central と `pgextwin install` ドライラン／`--apply`（`--proof-dir DIR`）手順および `site/ja/docs/install.md` への直接リンクが欠落している。",
+      "before_string": "- **CLI `cli-v1.0.0`（CLI 1.0 契約）**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）に対して `pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin --version`、`pgextwin COMMAND --help` を実行できる非侵襲 Windows 単体 CLI。\n- **公開パッケージ範囲**: 63 拡張・296 組み合わせ。\n\n## 2. 検証メタデータ\n\n- **カタログ Web サイト**: `https://pgextwin.github.io/catalog`\n- **CLI バイナリ URL**: `https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe`\n- **CLI バイナリ SHA-256**: `c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233`\n- **署名済みカタログフィード（`pgextwin.catalog.feed/v1`）SHA-256**: `dfafe08bd54ad2a9d782521d86d7ad0b3bbb094d83b6b2386874c40b05e89fda`（署名済みフィード v1 確定時に投入）\n\n## 3. クイック検証コマンド\n\n`pgextwin` を取得し、新規の `--output DIR`（ASCII 英数字、`-`、`_` のみ。Windows 予約デバイス名不可）へステージングしたうえで、オフライン整合性を確認します。\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 17 --arch x64 --json\npgextwin download postgis --origin central --pg 17 --arch x64 --output C:\\pgextwin-staging\\pg17_x64_release --json\npgextwin verify C:\\pgextwin-staging\\pg17_x64_release --json\n```\n\n## 4. 関連ドキュメント\n\n- **リポジトリ README**: [README_ja.md](../../README_ja.md)\n- **コントリビューションガイド**: [CONTRIBUTING_ja.md](../../CONTRIBUTING_ja.md)\n- **変更履歴・バージョニング・非推奨化方針**: `../../CHANGELOG_ja.md`、`../VERSIONING_ja.md`、`../DEPRECATION_ja.md`\n- **オフライン検証ガイド**: `https://github.com/pgextwin/catalog/blob/main/site/ja/docs/verify.md`\n- **ドキュメントハブ**: `https://github.com/pgextwin/catalog/blob/main/site/ja/docs/index.md`（`https://pgextwin.github.io/catalog`）",
+      "after_string": "- **CLI `{{CLI_INSTALL_RELEASE_TAG}}`（バージョン `{{CLI_INSTALL_VERSION}}`）**: 署名済みカタログ（`pgextwin.catalog.feed/v1`）に対して `pgextwin list`、`pgextwin download`、`pgextwin verify`、`pgextwin install`、`pgextwin --version`、`pgextwin COMMAND --help` を実行できる Windows 単体 CLI。\n- **公開パッケージ範囲**: 63 拡張・296 組み合わせ。\n\n## 2. 検証メタデータ\n\n- **カタログ Web サイト**: `https://pgextwin.github.io/catalog`\n- **CLI バイナリ URL**: `https://github.com/pgextwin/catalog/releases/download/{{CLI_INSTALL_RELEASE_TAG}}/pgextwin.exe`\n- **CLI バイナリ SHA-256**: `{{CLI_INSTALL_SHA256}}`\n- **署名済みカタログフィード（`pgextwin.catalog.feed/v1`）SHA-256**: `{{SIGNED_FEED_SHA256}}`（署名済み install grant と同一の `pgextwin/catalog@main` HEAD `{{CATALOG_GRANT_FEED_HEAD}}` で同時公開）\n\n## 3. クイック検証コマンド\n\n`pgextwin` を取得し、`central` パッケージ（例: PostgreSQL `18` `x64` 向け `hypopg`）を新規の `--output DIR`（ASCII 英数字、`-`、`_` のみ。Windows 予約デバイス名不可）へステージングしてオフライン整合性を確認したうえで、`pgextwin install`（既定はドライラン。`--proof-dir DIR` と明示的な `--apply` 指定時に `pgextwin/build` repo ID `1512723678`・`refs/tags/<releaseTag>` の provenance を検証し、`OWNERS.json` 管理下で配置）を実行します。\n\n```powershell\npgextwin --version\npgextwin list --origin central --pg 18 --arch x64 --json\npgextwin download hypopg --origin central --pg 18 --arch x64 --output C:\\pgextwin-staging\\pg18_x64_hypopg --json\npgextwin verify C:\\pgextwin-staging\\pg18_x64_hypopg --json\npgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --json\npgextwin install hypopg --pg 18 --arch x64 --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-home \"C:\\Program Files\\PostgreSQL\\18\" --proof-dir C:\\pgextwin-proofs\\hypopg --apply --json\n```\n\n## 4. 関連ドキュメント\n\n- **リポジトリ README**: [README_ja.md](../../README_ja.md)\n- **コントリビューションガイド**: [CONTRIBUTING_ja.md](../../CONTRIBUTING_ja.md)\n- **変更履歴・バージョニング・非推奨化方針**: `../../CHANGELOG_ja.md`、`../VERSIONING_ja.md`、`../DEPRECATION_ja.md`\n- **インストールガイド**: `https://github.com/pgextwin/catalog/blob/main/site/ja/docs/install.md`\n- **オフライン検証ガイド**: `https://github.com/pgextwin/catalog/blob/main/site/ja/docs/verify.md`\n- **ドキュメントハブ**: `https://github.com/pgextwin/catalog/blob/main/site/ja/docs/index.md`（`https://pgextwin.github.io/catalog`）"
+    }
+  ]
+}
