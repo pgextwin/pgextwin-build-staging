@@ -1,0 +1,78 @@
+"""Local static contract tests; PG18 Windows results require the actual runner."""
+import json
+import re
+import unittest
+from pathlib import Path
+
+def suite(pins_text,workflow,probe):
+    p=json.loads(pins_text)
+    class Contract(unittest.TestCase):
+        def test_single_frame(self):
+            self.assertEqual(p["sdk"]["pgMajor"],18)
+            self.assertIn("options: ['18']",workflow)
+            self.assertIn("ValidateSet('18')",probe)
+            self.assertNotIn("push:",workflow)
+            self.assertNotIn("pull_request:",workflow)
+            self.assertNotIn("matrix:",workflow)
+        def test_fixed_inputs(self):
+            self.assertEqual(p["baseline"],{"pr":1765,"head":"cfd7b3ae8d1fafabbca58b463bbac23c2a09eee7","run":52314603337,"pgMajor":17})
+            self.assertEqual(p["directInput"]["pr"],1764)
+            for key in ["baseline","upstream","freeTds"]:
+                field="head" if key=="baseline" else "commit"
+                self.assertIn(p[key][field],probe)
+            self.assertIn(p["upstream"]["licenseBlob"],probe)
+            self.assertIn(p["freeTds"]["licenseBlob"],probe)
+            self.assertIn("PG18 Linux CI",p["upstream"]["pgSupportEvidence"])
+            self.assertIn("git -C $up apply --check",probe)
+            self.assertIn("candidate/tds_fdw-win32",probe)
+        def test_sdk(self):
+            self.assertEqual(p["sdk"],{"pgMajor":18,"version":"18.7","file":"postgresql-18.7-4-windows-x64-binaries.zip","sha256":"c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347","sourcePr":1785,"sourceRun":52322250222})
+            self.assertIn(p["sdk"]["file"],probe)
+            self.assertIn(p["sdk"]["sha256"],probe)
+            self.assertLess(probe.index("$got -cne $sha"),probe.index("Expand-Archive"))
+            self.assertIn("PostgreSQL 18.7",probe)
+        def test_dynamic_clients(self):
+            self.assertIn("choco install gperf --version=3.1.0",probe)
+            self.assertIn("-DWITH_OPENSSL=ON",probe)
+            self.assertNotIn("-DWITH_OPENSSL=OFF",probe)
+            self.assertIn("edb-libiconv-dynamic",probe)
+            self.assertIn("sybdb.dll",probe)
+            self.assertIn("libssl[^",probe)
+            self.assertIn("libcrypto[^",probe)
+            self.assertIn("$receipt.dynamicDependencies=$true",probe)
+            self.assertFalse(p["liveTdsConnectionTested"])
+        def test_real_smoke_and_scratch_package(self):
+            self.assertIn("LOAD 'tds_fdw';",probe)
+            self.assertIn("CREATE EXTENSION tds_fdw;",probe)
+            self.assertIn("tds_fdw 2.0.6",probe)
+            self.assertIn("Compress-Archive",probe)
+            self.assertIn("Scratch package member inventory mismatch",probe)
+            self.assertIn("THIRD-PARTY-NOTICES.txt",probe)
+            self.assertIn("licenses/FreeTDS-COPYING_LIB.txt",probe)
+        def test_bound_dispatch_and_receipt_only(self):
+            self.assertIn("expected_commit:",workflow)
+            self.assertIn("contents: read",workflow)
+            self.assertIn("$head -cne $ExpectedCommit",probe)
+            self.assertIn("$head -cne $env:GITHUB_SHA",probe)
+            self.assertEqual(len(re.findall(r"\buses:",workflow)),2)
+            for action in re.findall(r"uses:\s+([^\s]+)",workflow):
+                self.assertRegex(action,r"@[0-9a-f]{40}$")
+            self.assertIn("tds-fdw-pg18-receipt.json",workflow)
+            self.assertNotIn("*.zip",workflow)
+            self.assertFalse(p["rawUpload"])
+            self.assertFalse(p["formalRedistribution"])
+            self.assertIn("originalUpload=$false",probe)
+            self.assertIn("Remove-Item -LiteralPath $root",probe)
+            self.assertIn("if(-not $receipt.cleanup)",probe)
+            self.assertIn("Where-Object {$_.Path -eq $postgresPath}",probe)
+            self.assertIn("Archive member hash mismatch",probe)
+    return unittest.defaultTestLoader.loadTestsFromTestCase(Contract)
+
+if __name__=="__main__":
+    folder=Path(__file__).resolve().parent
+    repo=folder.parents[1]
+    result=unittest.TextTestRunner(verbosity=2).run(suite(
+        (folder/"pins.json").read_text(),
+        (repo/".github/workflows/tds_fdw-win32-probe.yml").read_text(),
+        (folder/"probe.ps1").read_text()))
+    raise SystemExit(not result.wasSuccessful())
