@@ -272,8 +272,12 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $data = "$env:RUNNER_TEMP\data"
-          & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
+          # Redirect via cmd: piping pg_ctl/initdb to Out-Host hangs because
+          # the spawned postgres daemon inherits the pipeline handle.
+          cmd /c "`"$pg\bin\initdb.exe`" -D `"$data`" -U postgres --auth=trust -E UTF8 > `"$env:RUNNER_TEMP\initdb.log`" 2>&1"
+          $initCode = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\initdb.log" -ErrorAction SilentlyContinue | Out-Host
+          if ($initCode -ne 0) { throw 'initdb failed' }
           @"
           port = 55443
           listen_addresses = '127.0.0.1'
@@ -281,8 +285,11 @@ jobs:
           log_directory = 'log'
           log_filename = 'postgresql.log'
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w -t 60 start | Out-Host
-          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          cmd /c "`"$pg\bin\pg_ctl.exe`" -D `"$data`" -l `"$env:RUNNER_TEMP\pg.log`" -w -t 60 start > `"$env:RUNNER_TEMP\pgctl-start.log`" 2>&1"
+          $ctlCode = $LASTEXITCODE
+          Get-Content "$env:RUNNER_TEMP\pgctl-start.log" -ErrorAction SilentlyContinue | Out-Host
+          if ($ctlCode -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          Write-Host 'SERVER_STARTED'
           $env:PGCONNECT_TIMEOUT = '10'
           function Invoke-Psql([string]$label, [string]$sql) {
             Write-Host "PSQL_BEGIN $label"
@@ -314,5 +321,6 @@ jobs:
             Write-Host 'PROBE_OK'
           } finally {
             Get-Content "$data\log\postgresql.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w -t 30 stop | Out-Host
+            cmd /c "`"$pg\bin\pg_ctl.exe`" -D `"$data`" -m fast -w -t 30 stop > `"$env:RUNNER_TEMP\pgctl-stop.log`" 2>&1"
+            Get-Content "$env:RUNNER_TEMP\pgctl-stop.log" -ErrorAction SilentlyContinue | Out-Host
           }
