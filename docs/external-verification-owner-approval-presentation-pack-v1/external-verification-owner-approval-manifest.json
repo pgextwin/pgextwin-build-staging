@@ -1,0 +1,93 @@
+{
+  "packVersion": 1,
+  "scope": "external_verification_0_1_owner_approval_presentation_pack",
+  "status": "PRESENTATION_ONLY_NOT_EXECUTED",
+  "reusedArtifacts": {
+    "directInputBundlePr": 1494,
+    "directInputBundleHeadShort": "e3cd4d131f",
+    "humanChecklistEnJaPr": 1507,
+    "humanChecklistEnJaHeadShort": "c2173a5a8a",
+    "rollbackDecisionSheetPr": 1519,
+    "rollbackDecisionSheetHeadShort": "3c03a029e4",
+    "notIncluded21DirectApplyPr": 1625,
+    "notIncluded21DirectApplyHeadShort": "e1be966012",
+    "downstreamSeo6ApprovalPackPr": 1627,
+    "downstreamSeo6ApprovalPackHeadShort": "3736d02a66"
+  },
+  "metrics": {
+    "externalVerificationApprovalPresentationBefore": 0,
+    "externalVerificationApprovalPresentationAfter": 1,
+    "externalVerificationApprovalPresentationDenominator": 1,
+    "externalVerificationExecuted": 0,
+    "externalVerificationDenominator": 1,
+    "phaseBCutoverExecuted": 0,
+    "phaseBCutoverDenominator": 2,
+    "seoExternalMeasuresExecuted": 0,
+    "seoExternalMeasuresDenominator": 6
+  },
+  "totalEstimatedMinutes": {
+    "min": 40,
+    "max": 65
+  },
+  "requiredInputs": [
+    "PUBLIC_SITE_URL",
+    "RELEASE_DATE",
+    "RELEASE_TAG",
+    "CLI_RELEASE_TAG",
+    "CLI_VERSION",
+    "CLI_RELEASE_DOWNLOAD_URL",
+    "CLI_EXE_URL",
+    "CLI_SHA256",
+    "SIGNED_FEED_URL",
+    "SIGNED_FEED_ENDPOINT_URL",
+    "WINDOWS_E2E_HOST_OS_BUILD",
+    "WINDOWS_E2E_PG_VERSION_TESTED"
+  ],
+  "hardStopCheckIds": [
+    "S1-5",
+    "S2-2",
+    "S2-4",
+    "S2-5"
+  ],
+  "stages": [
+    {
+      "stage": 1,
+      "nameJa": "未ログインでの site／README 確認",
+      "estimatedMinutesMin": 10,
+      "estimatedMinutesMax": 15,
+      "checks": [
+        {"id": "S1-1", "summaryJa": "公式サイトトップ（EN/JA）・主要ガイドの HTTP 200 確認", "executed": false},
+        {"id": "S1-2", "summaryJa": "EN/JA 相互切替リンクおよび 68文書・84配置クロスリポリンク確認（404 0件・旧リポ名0件）", "executed": false},
+        {"id": "S1-3", "summaryJa": "非収録 29/29 件の公開表示確認（EN/JA）", "executed": false},
+        {"id": "S1-4", "summaryJa": "未ログイン状態での README／SECURITY／SUPPORT 表示確認", "executed": false},
+        {"id": "S1-5", "summaryJa": "未置換 {{...}} トークン 0 件・個人メール露出 0 件スキャン", "executed": false}
+      ]
+    },
+    {
+      "stage": 2,
+      "nameJa": "Release／署名feed 確認",
+      "estimatedMinutesMin": 10,
+      "estimatedMinutesMax": 15,
+      "checks": [
+        {"id": "S2-1", "summaryJa": "CLI Release ページおよび pgextwin.exe の匿名ダウンロード確認", "executed": false},
+        {"id": "S2-2", "summaryJa": "pgextwin.exe の SHA-256 チェックサム完全一致確認", "executed": false},
+        {"id": "S2-3", "summaryJa": "署名フィードの匿名取得および JSON エンベロープ構造確認", "executed": false},
+        {"id": "S2-4", "summaryJa": "正規署名フィードの署名検証（陽性確認、終了コード 0）", "executed": false},
+        {"id": "S2-5", "summaryJa": "1バイト改変フィードの拒否確認（陰性テスト、終了コード 5）", "executed": false}
+      ]
+    },
+    {
+      "stage": 3,
+      "nameJa": "Windows x64 新規 install E2E 確認",
+      "estimatedMinutesMin": 20,
+      "estimatedMinutesMax": 35,
+      "checks": [
+        {"id": "S3-1", "summaryJa": "クリーンな Windows x64 環境での新規取得・Get-FileHash 一致確認", "executed": false},
+        {"id": "S3-2", "summaryJa": "pgextwin.exe --version および匿名 list 疎通確認", "executed": false},
+        {"id": "S3-3", "summaryJa": "使い捨てローカル PostgreSQL への代表拡張機能 install 実行確認", "executed": false},
+        {"id": "S3-4", "summaryJa": "pgextwin.exe verify および CREATE EXTENSION スモーク確認", "executed": false},
+        {"id": "S3-5", "summaryJa": "DROP EXTENSION およびクリーンなアンインストール／原状復帰確認", "executed": false}
+      ]
+    }
+  ]
+}
