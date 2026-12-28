@@ -56,6 +56,7 @@ jobs:
           tar -xzf "$env:RUNNER_TEMP\pgsrc.tar.gz" -C $env:RUNNER_TEMP
           git -C $up apply "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32\win32-port.patch"
           if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
+          Get-ChildItem "$pg\lib" -Filter *.lib | Select-Object -ExpandProperty Name | Out-Host
           $failed = @()
           function Compile-Set([string]$label, [string[]]$srcs, [string[]]$incs, [string[]]$defs, [string[]]$extraIncs) {
             $objs = @()
@@ -97,10 +98,10 @@ jobs:
           & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\pg_statsinfo.def" "/OUT:$out\pg_statsinfo.dll" @libObjs "$pg\lib\postgres.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib
           if ($LASTEXITCODE -ne 0) { throw "DLL link failed ($LASTEXITCODE)" }
           Write-Host 'DLL_LINK_OK'
-          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfod.exe" @binObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
+          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfod.exe" @binObjs "$pg\lib\libpq.lib" "$pg\lib\pgcommon.lib" "$pg\lib\pgport.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
           if ($LASTEXITCODE -ne 0) { throw "daemon link failed ($LASTEXITCODE)" }
           Write-Host 'DAEMON_LINK_OK'
-          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfo.exe" @repObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
+          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfo.exe" @repObjs "$pg\lib\libpq.lib" "$pg\lib\pgcommon.lib" "$pg\lib\pgport.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
           if ($LASTEXITCODE -ne 0) { throw "reporter link failed ($LASTEXITCODE)" }
           Write-Host 'REPORTER_LINK_OK'
           Copy-Item "$out\pg_statsinfo.dll" "$pg\lib\"
