@@ -183,6 +183,8 @@ $includeFlags = @(
     $icuInclude,
     $UpstreamDir
 ) | ForEach-Object { '/I"{0}"' -f $_ }
+# PostgreSQL 19 headers use C11 _Noreturn/alignas; MSVC needs /std:c11.
+$cStandard = if ($PgMajor -ge 19) { '/std:c11 ' } else { '' }
 $cmdLines = @(
     '@echo off',
     ('call "{0}" -arch=x64 -host_arch=x64 >nul' -f $vsDevCmd),
@@ -193,7 +195,7 @@ $objPaths = @()
 foreach ($src in $sources) {
     $obj = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
     $objPaths += $obj
-    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
+    $cmdLines += ('cl /nologo /O2 /MD ' + $cStandard + '/DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
         (Join-Path $PSScriptRoot 'compat\windows-compat.h'),
         ($includeFlags -join ' '), (Join-Path $UpstreamDir $src), $obj)
     $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
