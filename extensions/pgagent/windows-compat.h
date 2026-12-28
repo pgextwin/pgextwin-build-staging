@@ -7,10 +7,15 @@
  * WIN32_LEAN_AND_MEAN to avoid winsock.h/winsock2.h conflicts with
  * Boost.Asio), and <boost/predef/os/windows.h> up front guarantees
  * consistent Windows detection with modern Boost and MSVC without
- * modifying any upstream source file. */
+ * Upstream misc.cpp includes <boost/locale/encoding_utf.hpp> solely for the
+ * header-only boost::locale::conv::utf_to_utf helper; defining
+ * BOOST_LOCALE_NO_LIB suppresses MSVC auto-linking of libboost_locale. */
 #pragma once
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef BOOST_LOCALE_NO_LIB
+#define BOOST_LOCALE_NO_LIB
 #endif
 #include <winsock2.h>
 #include <windows.h>
