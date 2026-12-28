@@ -7,8 +7,8 @@ new file mode 100644
 +
 +A new packaging revision must be a distinct route under the existing schema.
 +Only the selected PG18 row may change. The remaining four selected rows stay
-+exact, but their shared approval scope necessarily changes; actual reviewed
-+bindings must be supplied separately before an unsigned registry may be emitted.
++exact, but their shared approval scope necessarily changes. One reviewed PG18 update
++supplies both scope-specific bindings before an unsigned registry may be emitted.
 +"""
 +import argparse
 +import copy
@@ -112,12 +112,12 @@ new file mode 100644
 +    require(original["providers"]==doc["providers"] and len(original["packages"])==len(doc["packages"]),"registry roster changed")
 +    return doc,expected,prior
 +def apply_reviews(doc,expected,review_records,prior,commit):
-+    require(expected is not None and set(review_records)==set(expected),"separate actual route review records required")
++    require(expected is not None and set(review_records)==set(expected),"one actual PG18 update approval with both scope bindings is required")
 +    _,pkg,_,_=target_route(doc)
 +    for label,req in expected.items():
 +        record=review_records[label]
 +        require(set(record)=={"status","reviewedBy","reviewedAt","reviewDigest"} and record["status"]=="approved" and
-+                record["reviewDigest"]==req["reviewDigest"],"supplied actual review does not bind exact changed scope")
++                record["reviewDigest"]==req["reviewDigest"],"supplied approval does not bind the exact changed scope")
 +        route=[r for r in pkg["routes"] if r["providerId"]=="pgextwin-build" and r["pgMajors"]==req["pgMajors"]]
 +        require(len(route)==1,"route scope differs")
 +        route[0]["release"]["approval"]=copy.deepcopy(record)
@@ -164,20 +164,22 @@ diff --git a/tools/registry-v1/test_update_hypopg_pg18_registry.py b/tools/regis
 new file mode 100644
 --- /dev/null
 +++ b/tools/registry-v1/test_update_hypopg_pg18_registry.py
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,67 @@
 +"""Actual registry dry-run plus in-memory synthetic review-scope test only."""
-+import argparse,copy,unittest
++import argparse,copy,unittest,json,subprocess,sys,tempfile
 +from pathlib import Path
 +from update_hypopg_pg18_registry import (strict_bytes,current_input,unsigned_plan,apply_reviews,
 +    selected,TARGET,sha,canonical,feed)
 +class Tests(unittest.TestCase):
-+    def plan(self):
++    def fixture_values(self):
 +        v=current_input(original)
 +        # Synthetic inputs never written or accepted as public Release evidence.
 +        v.update(releaseId=9000000000000000001,assetId=9000000000000000002,bytes=v["bytes"]+1,
 +            sha256="3"*64,tag="hypopg/v1.4.6-windows.999999",proofSha256="4"*64,sbomSha256="5"*64)
 +        v["url"]="https://github.com/pgextwin/build/releases/download/"+v["tag"]+"/"+v["assetName"]
-+        return unsigned_plan(original,v,args.catalog_commit)
++        return v
++    def plan(self):
++        return unsigned_plan(original,self.fixture_values(),args.catalog_commit)
 +    def test_real_current_exact_noop(self):
 +        doc,required,prior=unsigned_plan(original,current_input(original),args.catalog_commit)
 +        self.assertIs(doc,original);self.assertIsNone(required);self.assertEqual(len(prior),318)
@@ -199,6 +201,29 @@ new file mode 100644
 +        self.assertEqual(len(after),318)
 +        self.assertEqual([p for p in original["packages"] if p["name"]!="hypopg"],[p for p in doc["packages"] if p["name"]!="hypopg"])
 +        self.assertEqual(sum(len(r["release"]["assets"]) for p in original["packages"] for r in p["routes"]),sum(len(r["release"]["assets"]) for p in doc["packages"] for r in p["routes"]))
++    def test_fixture_one_review_file_cli(self):
++        _,required,_=self.plan()
++        # One fixture-only approval decision, represented by two existing scope digests.
++        fixture={k:{"status":"approved","reviewedBy":"FIXTURE-ONLY-NOT-APPROVAL","reviewedAt":"2026-12-28","reviewDigest":v["reviewDigest"]} for k,v in required.items()}
++        self.assertEqual(set(fixture),{"target","remaining"})
++        self.assertEqual({(r["reviewedBy"],r["reviewedAt"]) for r in fixture.values()},{("FIXTURE-ONLY-NOT-APPROVAL","2026-12-28")})
++        raw=args.registry.read_bytes()
++        v=self.fixture_values()
++        argv=[sys.executable,"-B",str(Path(__file__).with_name("update_hypopg_pg18_registry.py")),
++            "--registry",str(args.registry),"--catalog-commit",args.catalog_commit,"--dry-run"]
++        for key,flag in [("releaseId","release-id"),("assetId","asset-id"),("bytes","bytes"),("sha256","sha256"),
++            ("tag","tag"),("assetName","asset-name"),("url","url"),("proofSha256","proof-sha256"),("sbomSha256","sbom-sha256")]:
++            argv+=["--"+flag,str(v[key])]
++        with tempfile.TemporaryDirectory(prefix="hypopg-fixture-only-") as tmp:
++            review=Path(tmp)/"fixture-review.json"
++            review.write_text(json.dumps(fixture),encoding="utf-8")
++            result=json.loads(subprocess.check_output(argv+["--review-file",str(review)]))
++            self.assertEqual(result["selectedChanged"],1)
++            self.assertEqual(result["selectedUnchanged"],317)
++            self.assertTrue(result["reviewBindingsSupplied"])
++            self.assertEqual(result["remainingApprovalScopeAffected"],[15,16,17,19])
++            self.assertEqual(list(Path(tmp).iterdir()),[review])
++        self.assertEqual(args.registry.read_bytes(),raw)
 +    def test_fixture_wrong_review_binding_rejected(self):
 +        doc,required,prior=self.plan()
 +        fixture={k:{"status":"approved","reviewedBy":"FIXTURE-ONLY-NOT-APPROVAL","reviewedAt":"2026-12-28","reviewDigest":"0"*64} for k in required}
