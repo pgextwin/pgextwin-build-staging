@@ -13,6 +13,24 @@ function N([string]$Exe,[string[]]$Argv) {
 }
 function Get-ProbeSha256($p) { (Get-FileHash -Algorithm SHA256 -LiteralPath $p).Hash.ToLowerInvariant() }
 function Blob($p,$expected) { if ((git hash-object -- $p).Trim() -cne $expected) { throw "source blob mismatch: $p" } }
+function Apply-ExactProbeCasts([string]$Rel,[string]$ExpectedBlob,[object[]]$Edits) {
+ Blob $Rel $ExpectedBlob
+ $full=Join-Path $src $Rel
+ $before=[IO.File]::ReadAllText($full)
+ $after=$before
+ foreach ($edit in $Edits) {
+  if ([regex]::Matches($after,[regex]::Escape($edit.before)).Count -ne 1) { throw 'logged source preimage mismatch' }
+  $after=$after.Replace($edit.before,$edit.after)
+ }
+ $inverse=$after
+ for ($i=$Edits.Count-1;$i -ge 0;$i--) {
+  if ([regex]::Matches($inverse,[regex]::Escape($Edits[$i].after)).Count -ne 1) { throw 'source edit postimage mismatch' }
+  $inverse=$inverse.Replace($Edits[$i].after,$Edits[$i].before)
+ }
+ if ($inverse -cne $before) { throw 'source edit inverse mismatch' }
+ [IO.File]::WriteAllText($full,$after,[Text.UTF8Encoding]::new($false))
+ return @{path=$Rel;sourceBlob=$ExpectedBlob;edits=$Edits.Count;postSha256=(Get-ProbeSha256 $full)}
+}
 function Download($u,$p,$sha) {
  Invoke-WebRequest -UseBasicParsing -Uri $u -OutFile $p
  if ((Get-ProbeSha256 $p) -cne $sha) { throw 'download digest mismatch' }
@@ -58,6 +76,19 @@ try {
  foreach ($entry in $c.localManifests) { Blob $entry.path $entry.gitBlob }
  if ($c.lockMode -eq 'upstream-lock') { Blob 'Cargo.lock' $c.lockGitBlob }
  elseif (Test-Path Cargo.lock) { throw 'unexpected upstream lock' }
+ # Run 52362891302: Windows bindgen signedness, four source expressions / five compiler diagnostics.
+ # PG18.7 C headers define import enum values 0,1,2 and COMPARE_GT / BTGreaterStrategyNumber = 5.
+ # Keep repr(u32), callback mapping, ordering semantics, other PG branches, and Cargo.lock unchanged.
+ $r.windowsTypeCasts=@{sourceRun=52362891302;sourceFiles=@(
+ (Apply-ExactProbeCasts 'supabase-wrappers/src/import_foreign_schema.rs' 'a3f7b31a538b11c8d9d12ffe06a6fb39a012596b' @(
+  @{before='    FdwImportSchemaAll = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_ALL,';after='    FdwImportSchemaAll = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_ALL as u32,'},
+  @{before='    FdwImportSchemaLimitTo = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_LIMIT_TO,';after='    FdwImportSchemaLimitTo = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_LIMIT_TO as u32,'},
+  @{before='    FdwImportSchemaExcept = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_EXCEPT,';after='    FdwImportSchemaExcept = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_EXCEPT as u32,'}
+ ))
+ (Apply-ExactProbeCasts 'supabase-wrappers/src/sort.rs' '6d008ddb0b93cacb0d9ddea4a5a7c3a32a6f0bf2' @(
+  @{before='                reversed: (*pathkey).pk_cmptype == pg_sys::BTGreaterStrategyNumber,';after='                reversed: (*pathkey).pk_cmptype == pg_sys::BTGreaterStrategyNumber as i32,'}
+ ))
+ )}
  $r.stage='toolchain'
  $env:CARGO_HOME=Join-Path $root 'cargo';$env:PGRX_HOME=Join-Path $root 'pgrx'
  New-Item -ItemType Directory -Path $env:CARGO_HOME,$env:PGRX_HOME | Out-Null
