@@ -1,0 +1,566 @@
+diff --git a/.github/workflows/cli-release.yml b/.github/workflows/cli-release.yml
+--- a/.github/workflows/cli-release.yml
++++ b/.github/workflows/cli-release.yml
+@@ -2,6 +2,11 @@
+ 
+ on:
+   workflow_dispatch:
++    inputs:
++      build_only:
++        type: boolean
++        required: false
++        default: false
+ 
+ permissions:
+   contents: write
+@@ -62,7 +67,10 @@
+             -p:DebugSymbols=false `
+             -p:CatalogRepositoryId=1512723737 `
+             -p:BuildRepositoryId=1512723678 `
+-            -p:EnablePgExtWinInstallPlan=false `
++            -p:EnablePgExtWinInstallPlan=true `
++            -p:InstallBuildWorkflow=install-artifact-provenance.yml `
++            -p:InstallApprovalWorkflow=cli-install-authorization.yml `
++            -p:InstallSequenceFloor=1 `
+             -p:OfflineTrustRootPath=$env:TRUST_ROOT `
+             -p:OfflineTrustRootSha256=$env:TRUST_ROOT_SHA256 `
+             -o $dir
+@@ -70,6 +78,8 @@
+           $exe = Join-Path $dir 'pgextwin.exe'
+           $ver = (& $exe --version).Trim()
+           if ($LASTEXITCODE -ne 0 -or $ver -cne '1.0.0') { throw "Unexpected --version output: $ver" }
++          $installHelp = & $exe install --help
++          if ($LASTEXITCODE -ne 0 -or -not ($installHelp -match 'pgextwin install')) { throw 'Install-enabled CLI help missing.' }
+           python tools/registry-v1/smoke_cli.py $exe
+           if ($LASTEXITCODE -ne 0) { throw 'smoke_cli.py failed.' }
+       - name: Run contract tests
+@@ -78,7 +88,7 @@
+           $ErrorActionPreference = 'Stop'
+           dotnet run --project dotnet/tests/PgExtWin.Contract.Tests -c Release -p:EnablePgExtWinInstallPlan=false
+           if ($LASTEXITCODE -ne 0) { throw 'Contract tests failed.' }
+-      - name: Assemble Release assets and publish cli-v1.0.0
++      - name: Assemble Release assets
+         shell: pwsh
+         run: |
+           $ErrorActionPreference = 'Stop'
+@@ -105,6 +115,29 @@
+           $lines = foreach ($n in $names) { "$((Get-FileHash -LiteralPath (Join-Path $dir $n) -Algorithm SHA256).Hash.ToLowerInvariant())  $n" }
+           $lines | Set-Content -LiteralPath (Join-Path $dir 'SHA256SUMS.txt') -Encoding utf8NoBOM
+           $assets = @($names + 'SHA256SUMS.txt') | ForEach-Object { Join-Path $dir $_ }
++          Write-Output "CLI_CANDIDATE_BUILD=PASS VERSION=1.0.0 BYTES=$exeBytes SHA256=$exeSha TRUST_ROOT_SHA256=$env:TRUST_ROOT_SHA256"
++      - name: Retain built Release candidate without publication
++        if: inputs.build_only
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: cli-v1.0.0-install-enabled-${{ github.run_id }}
++          path: |
++            ${{ runner.temp }}/cli-release/pgextwin.exe
++            ${{ runner.temp }}/cli-release/*.spdx.json
++            ${{ runner.temp }}/cli-release/*NOTICES*
++            ${{ runner.temp }}/cli-release/SHA256SUMS.txt
++          if-no-files-found: error
++      - name: Publish cli-v1.0.0 (existing refusal unchanged)
++        if: ${{ !inputs.build_only }}
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = 'Stop'
++          $dir = Join-Path $env:RUNNER_TEMP 'cli-release'
++          $exe = Join-Path $dir 'pgextwin.exe'
++          $exeSha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
++          $exeBytes = (Get-Item -LiteralPath $exe).Length
++          $names = @('pgextwin.exe','pgextwin-1.0.0-win-x64.spdx.json','THIRD-PARTY-NOTICES.md','DOTNET-THIRD-PARTY-NOTICES.txt') | Where-Object { Test-Path (Join-Path $dir $_) }
++          $assets = @($names + 'SHA256SUMS.txt') | ForEach-Object { Join-Path $dir $_ }
+           gh release view cli-v1.0.0 --repo pgextwin/catalog *> $null
+           if ($LASTEXITCODE -eq 0) { throw 'cli-v1.0.0 release already exists; refusing to overwrite.' }
+           gh release create cli-v1.0.0 --repo pgextwin/catalog --draft --target $env:GITHUB_SHA --title 'pgextwin CLI v1.0.0' --notes-file docs/releases/cli-v1.0.0.md @assets
+diff --git a/.github/workflows/cli-install-authorization.yml b/.github/workflows/cli-install-authorization.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/cli-install-authorization.yml
+@@ -0,0 +1,95 @@
++name: CLI install authorization
++on:
++  workflow_dispatch:
++    inputs:
++      extension:
++        type: string
++        required: true
++      pg_major:
++        type: string
++        required: true
++      expected_commit:
++        type: string
++        required: true
++      expected_feed_sha256:
++        type: string
++        required: true
++      expected_asset_sha256:
++        type: string
++        required: true
++      expected_build_commit:
++        type: string
++        required: true
++      sequence:
++        type: string
++        required: true
++      not_before:
++        type: string
++        required: true
++      not_after:
++        type: string
++        required: true
++permissions:
++  contents: read
++jobs:
++  authorize:
++    if: ${{ github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.sha == inputs.expected_commit && github.run_attempt == 1 }}
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    permissions:
++      contents: read
++      attestations: write
++      id-token: write
++    env:
++      GH_TOKEN: ${{ github.token }}
++      EXTENSION: ${{ inputs.extension }}
++      PG: ${{ inputs.pg_major }}
++      CATALOG_COMMIT: ${{ inputs.expected_commit }}
++      FEED_SHA: ${{ inputs.expected_feed_sha256 }}
++      ASSET_SHA: ${{ inputs.expected_asset_sha256 }}
++      BUILD_COMMIT: ${{ inputs.expected_build_commit }}
++      SEQUENCE: ${{ inputs.sequence }}
++      NOT_BEFORE: ${{ inputs.not_before }}
++      NOT_AFTER: ${{ inputs.not_after }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
++        with:
++          ref: ${{ github.sha }}
++          persist-credentials: false
++      - name: Verify current signed feed and actual reviewed Build-tag provenance, assemble exact manifest
++        shell: bash
++        run: |
++          python -m pip install --disable-pip-version-check --only-binary=:all: --no-deps cryptography==50.0.0 cffi==2.1.1 pycparser==3.0
++          python -B tools/registry-v1/prepare_install_authorization.py --name "$EXTENSION" --pg "$PG" \
++            --expected-catalog-commit "$CATALOG_COMMIT" --expected-feed-sha256 "$FEED_SHA" \
++            --expected-asset-sha256 "$ASSET_SHA" --expected-build-commit "$BUILD_COMMIT" \
++            --sequence "$SEQUENCE" --not-before "$NOT_BEFORE" --not-after "$NOT_AFTER" \
++            --out "$RUNNER_TEMP/install-authorization"
++      - name: Sign exact reviewed install authorization manifest
++        id: attest
++        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
++        with:
++          subject-path: ${{ runner.temp }}/install-authorization/INSTALL-AUTHORIZATION.json
++      - name: Independently verify exact Catalog approval workflow identity and subject
++        shell: bash
++        env:
++          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
++        run: |
++          dest="$RUNNER_TEMP/install-authorization"
++          gh attestation verify "$dest/INSTALL-AUTHORIZATION.json" --repo pgextwin/catalog --bundle "$BUNDLE" \
++            --signer-workflow pgextwin/catalog/.github/workflows/cli-install-authorization.yml \
++            --source-ref refs/heads/main --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
++          PYTHONPATH=tools/registry-v1 python -B - "$dest/INSTALL-AUTHORIZATION.json" "$BUNDLE" <<'PY'
++          import os,sys
++          from pathlib import Path
++          from prepare_install_authorization import strict,observed_proof,require_identity,CATALOG_ID
++          raw=Path(sys.argv[1]).read_bytes()
++          proof=strict(Path(sys.argv[2]).read_bytes())
++          require_identity(observed_proof(proof,raw,"INSTALL-AUTHORIZATION.json"),"pgextwin/catalog",CATALOG_ID,"cli-install-authorization.yml","refs/heads/main",os.environ["GITHUB_SHA"])
++          PY
++          cp "$BUNDLE" "$dest/INSTALL-AUTHORIZATION.sigstore.json"
++      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: install-authorization-${{ inputs.extension }}-pg${{ inputs.pg_major }}-${{ github.run_id }}
++          path: ${{ runner.temp }}/install-authorization/
++          if-no-files-found: error
+diff --git a/.github/workflows/cli-public-install-e2e.yml b/.github/workflows/cli-public-install-e2e.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/cli-public-install-e2e.yml
+@@ -0,0 +1,101 @@
++name: CLI public EXE actual PG18 install E2E
++on:
++  workflow_dispatch:
++    inputs:
++      expected_commit:
++        type: string
++        required: true
++      expected_exe_sha256:
++        type: string
++        required: true
++      approval_run_id:
++        type: string
++        required: true
++permissions:
++  contents: read
++  actions: read
++jobs:
++  real-install:
++    if: ${{ github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' && github.ref == 'refs/heads/main' && github.sha == inputs.expected_commit && github.run_attempt == 1 }}
++    runs-on: windows-2022
++    timeout-minutes: 30
++    env:
++      GH_TOKEN: ${{ github.token }}
++      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
++      EXE_SHA: ${{ inputs.expected_exe_sha256 }}
++      APPROVAL_RUN: ${{ inputs.approval_run_id }}
++    steps:
++      - name: Download published EXE and exact authorization run; exercise actual isolated PG
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = 'Stop'
++          if ($env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:EXE_SHA -cnotmatch '^[0-9a-f]{64}$' -or $env:APPROVAL_RUN -cnotmatch '^[1-9][0-9]*$') { throw 'Exact reviewed inputs required.' }
++          $work = Join-Path $env:RUNNER_TEMP ('pgextwin-public-install-' + [Guid]::NewGuid().ToString('N'))
++          New-Item -ItemType Directory -Path $work | Out-Null
++          "INSTALL_WORK=$work" >> $env:GITHUB_ENV
++          $receipt = Join-Path $work 'result.json'
++          @{schema='pgextwin.public-install-e2e/v1';status='not_started';commit=$env:GITHUB_SHA;formalBindingCount=0} | ConvertTo-Json | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
++          $exe=Join-Path $work 'pgextwin.exe'
++          Invoke-WebRequest 'https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe' -OutFile $exe
++          if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $env:EXE_SHA) { throw 'Published EXE SHA differs.' }
++          if ((& $exe --version).Trim() -cne '1.0.0' -or $LASTEXITCODE -ne 0) { throw 'Published CLI version differs.' }
++          $help=& $exe install --help
++          if ($LASTEXITCODE -ne 0 -or -not ($help -match 'pgextwin install')) { throw 'Published EXE does not support install.' }
++          $run=gh run view $env:APPROVAL_RUN --repo pgextwin/catalog --json status,conclusion,headSha,workflowName,event,headBranch | ConvertFrom-Json
++          if ($LASTEXITCODE -ne 0 -or $run.status -cne 'completed' -or $run.conclusion -cne 'success' -or
++              $run.headSha -cne $env:EXPECTED_COMMIT -or $run.workflowName -cne 'CLI install authorization' -or
++              $run.event -cne 'workflow_dispatch' -or $run.headBranch -cne 'main') { throw 'Exact approval workflow run not complete.' }
++          $proof=Join-Path $work 'proof'
++          New-Item -ItemType Directory -Path $proof | Out-Null
++          gh run download $env:APPROVAL_RUN --repo pgextwin/catalog --name "install-authorization-hypopg-pg18-$env:APPROVAL_RUN" --dir $proof
++          if ($LASTEXITCODE -ne 0) { throw 'Approval proof artifact unavailable.' }
++          $grant=Get-Content -LiteralPath (Join-Path $proof 'INSTALL-AUTHORIZATION.json') -Raw | ConvertFrom-Json
++          if ($grant.name -cne 'hypopg' -or $grant.pgMajor -ne 18 -or $grant.catalogCommit -cne $env:EXPECTED_COMMIT) { throw 'Approval target differs.' }
++          $bundle=Join-Path $work 'download'
++          & $exe download hypopg --pg 18 --output $bundle --json
++          if ($LASTEXITCODE -ne 0) { throw 'Public download failed.' }
++          & $exe verify $bundle --json
++          if ($LASTEXITCODE -ne 0) { throw 'Public verification failed.' }
++          $zip=Join-Path $work 'pg18.zip'
++          Invoke-WebRequest 'https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip' -OutFile $zip
++          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347') { throw 'EDB published PG18 binaries checksum differs.' }
++          $sdk=Join-Path $work 'sdk'
++          Expand-Archive -LiteralPath $zip -DestinationPath $sdk
++          $pg=Join-Path $sdk 'pgsql'
++          $pgConfig=Join-Path $pg 'bin/pg_config.exe'
++          if (-not (Test-Path -LiteralPath $pgConfig -PathType Leaf)) { throw 'PG18 binary layout differs.' }
++          if (Test-Path -LiteralPath (Join-Path $pg '.pgextwin-install')) { throw 'Fresh isolated prefix required.' }
++          & $exe install hypopg --version $grant.version --revision $grant.packagingRevision --pg-config $pgConfig --offline --bundle $bundle --proof-dir $proof --apply --json
++          if ($LASTEXITCODE -ne 0) { throw 'Published EXE actual install failed.' }
++          $ledger=Get-Content -LiteralPath (Join-Path $pg '.pgextwin-install/OWNERS.json') -Raw | ConvertFrom-Json
++          if ($ledger.sequence -ne $grant.sequence -or $ledger.lastGrant -cne "hypopg:$($grant.assetSha256)" -or $ledger.owners.Count -ne $grant.files.Count) { throw 'Ownership ledger mismatch.' }
++          foreach ($member in $grant.files) {
++            if ($member.path -cnotmatch '^(lib/[A-Za-z0-9][A-Za-z0-9_.+-]*\.dll|share/extension/[A-Za-z0-9][A-Za-z0-9_.+-]*\.(sql|control))$') { throw 'Unexpected install member.' }
++            $owner=@($ledger.owners | Where-Object { $_.path -ceq $member.path })
++            if ($owner.Count -ne 1 -or $owner[0].extension -cne 'hypopg' -or $owner[0].hash -cne $member.sha256 -or
++                $owner[0].assetSha256 -cne $grant.assetSha256 -or $owner[0].sequence -ne $grant.sequence -or
++                (Get-FileHash -LiteralPath (Join-Path $pg $member.path) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $member.sha256) { throw 'Installed file or ownership differs.' }
++          }
++          $data=Join-Path $work 'cluster'; $log=Join-Path $work 'postgres.log'
++          $init=Join-Path $pg 'bin/initdb.exe'; $ctl=Join-Path $pg 'bin/pg_ctl.exe'; $psql=Join-Path $pg 'bin/psql.exe'
++          & $init -D $data --auth=trust --username=postgres --no-locale
++          if ($LASTEXITCODE -ne 0) { throw 'Isolated initdb failed.' }
++          $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0)
++          $listener.Start();$port=([Net.IPEndPoint]$listener.LocalEndpoint).Port;$listener.Stop()
++          try {
++            & $ctl -D $data -l $log -o "-h 127.0.0.1 -p $port" -w start
++            if ($LASTEXITCODE -ne 0) { throw 'Isolated postgres start failed.' }
++            $result=& $psql -X -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p $port -U postgres -d postgres -c "CREATE EXTENSION hypopg; SELECT extversion FROM pg_extension WHERE extname='hypopg';"
++            if ($LASTEXITCODE -ne 0 -or ($result -join '').Trim() -cne $grant.version) { throw 'Actual CREATE EXTENSION failed.' }
++          } finally {
++            & $ctl -D $data -m fast -w stop
++            if ($LASTEXITCODE -ne 0) { throw 'Isolated postgres stop failed.' }
++          }
++          @{schema='pgextwin.public-install-e2e/v1';status='pass';commit=$env:GITHUB_SHA;exeSha256=$env:EXE_SHA;approvalRun=$env:APPROVAL_RUN;isolatedRealPgApply=$true;createExtension=$true;ownersLedger=$true;formalBindingCount=0} | ConvertTo-Json | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
++      - name: Upload result only
++        if: always() && env.INSTALL_WORK != ''
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: cli-public-install-e2e-${{ github.run_id }}
++          path: ${{ env.INSTALL_WORK }}/result.json
++          if-no-files-found: error
+diff --git a/tools/registry-v1/prepare_install_authorization.py b/tools/registry-v1/prepare_install_authorization.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/prepare_install_authorization.py
+@@ -0,0 +1,241 @@
++"""Generate the exact unsigned manifest from a reviewed published Asset; signing is a separate workflow step."""
++import argparse
++import base64
++import hashlib
++import io
++import json
++import os
++import re
++import subprocess
++import tempfile
++import zipfile
++import urllib.request
++from urllib.parse import urlsplit
++from datetime import datetime,timezone,timedelta
++from pathlib import Path
++from cryptography import x509
++from cryptography.x509.oid import ObjectIdentifier
++from pack_envelope import encode
++
++CATALOG_ID=1512723737
++BUILD_ID=1512723678
++HEX40=re.compile(r"[0-9a-f]{40}")
++HEX64=re.compile(r"[0-9a-f]{64}")
++WORKFLOW=re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.ya?ml")
++PART=re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,119}")
++DEVICE=re.compile(r"(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])",re.I)
++MAX_ASSET=128*1024*1024
++MAX_MEMBER=96*1024*1024
++MAX_EXPANDED=192*1024*1024
++def require(ok,message):
++    if not ok: raise ValueError(message)
++
++def read(path,limit):
++    with Path(path).open("rb") as f: b=f.read(limit+1)
++    require(0<len(b)<=limit,"input exceeds existing bounded profile")
++    return b
++
++def sha(raw): return hashlib.sha256(raw).hexdigest()
++
++def strict(raw):
++    def pairs(xs):
++        d={}
++        for k,v in xs:
++            require(k not in d,"duplicate JSON property")
++            d[k]=v
++        return d
++    return json.loads(raw,object_pairs_hook=pairs)
++
++def canonical(x):
++    return (json.dumps(x,sort_keys=True,separators=(",",":"),ensure_ascii=False)+"\n").encode()
++
++def output(path,raw):
++    with Path(path).open("xb") as f:f.write(raw)
++
++def feed_parts(raw):
++    j=strict(raw)
++    require(set(j)=={"schemaVersion","feedBytesBase64","bundle"} and j["schemaVersion"]=="pgextwin.catalog.envelope/v1","invalid Catalog envelope")
++    payload=base64.b64decode(j["feedBytesBase64"],validate=True)
++    bundle=canonical(j["bundle"])
++    require(encode(payload,bundle)==raw,"existing envelope byte binding differs")
++    feed=strict(payload)
++    require(feed["repository"]=="pgextwin/catalog" and feed["catalogRepositoryId"]==CATALOG_ID and feed["buildRepositoryId"]==BUILD_ID and HEX40.fullmatch(feed["catalogCommit"]),"Catalog identity differs")
++    return feed,payload,bundle
++
++def select(feed,name,pg):
++    rows=[r for r in feed["items"] if r["name"]==name and r["pgMajor"]==pg and r["architecture"]=="x64"]
++    require(len(rows)==1,"exact Catalog slot selection required")
++    x=rows[0]
++    require(x["origin"]=="central" and x["category"]=="extensions" and x["assetKind"]=="zip" and
++            x["githubRepository"]=="pgextwin/build" and x["repositoryId"]==BUILD_ID,
++            "existing install scope is central extension ZIP only")
++    require(safe_part(x["assetName"]) and x["assetName"].endswith(".zip"),"unsafe exact asset basename")
++    return x
++
++def safe_part(s):
++    return PART.fullmatch(s) is not None and not s.endswith(".") and DEVICE.fullmatch(s.split(".")[0]) is None
++
++def install_path(p):
++    c=p.split("/")
++    if len(p)>220 or not all(safe_part(x) for x in c):return False
++    return (len(c)==2 and c[0]=="lib" and c[-1].endswith(".dll")) or (
++        len(c)==3 and c[:2]==["share","extension"] and c[-1].endswith((".sql",".control")))
++
++def dll_x64(data):
++    if len(data)<512 or data[:2]!=b"MZ":return False
++    off=int.from_bytes(data[60:64],"little",signed=True)
++    if off<64 or off>len(data)-26 or data[off:off+4]!=b"PE\0\0":return False
++    flags=int.from_bytes(data[off+22:off+24],"little")
++    return int.from_bytes(data[off+4:off+6],"little")==0x8664 and flags&2!=0 and flags&0x2000!=0 and int.from_bytes(data[off+24:off+26],"little")==0x20b
++
++def inspect_members(raw,asset):
++    require(len(raw)==asset["bytes"] and sha(raw)==asset["sha256"],"ZIP differs from exact Catalog pin")
++    files={};seen=set();total=0;info=None
++    with zipfile.ZipFile(io.BytesIO(raw)) as z:
++        require(len(z.infolist())<=4096,"unexpected archive member count")
++        for item in z.infolist():
++            p=item.filename
++            require(len(p)<=220 and p.casefold() not in seen and "\\" not in p and not p.startswith("/") and
++                    all(x not in ("",".","..") for x in p.rstrip("/").split("/")) and
++                    not(item.external_attr&0x400) and ((item.external_attr>>16)&0xf000) in (0,0x8000,0x4000),
++                    "unsafe or colliding archive member")
++            seen.add(p.casefold())
++            if p=="PACKAGE-INFO.json":
++                require(item.file_size<=1024*1024,"package metadata too large")
++                info=strict(z.read(item))
++            if not install_path(p):
++                require(not p.lower().startswith("lib/") and
++                    not(p.lower().startswith("share/extension/") and not p.endswith("/")),
++                    "unapproved file under install directory")
++                continue
++            total+=item.file_size
++            require(0<item.file_size<=MAX_MEMBER and total<=MAX_EXPANDED,"existing install size limit")
++            data=z.read(item)
++            require(not p.startswith("lib/") or dll_x64(data),"existing native DLL architecture contract")
++            files[p]=sha(data)
++        require(info is not None,"PACKAGE-INFO missing")
++    n=asset["name"]
++    require(1<=len(files)<=768 and f"share/extension/{n}.control" in files and
++        any(p.startswith(f"share/extension/{n}--") and p.endswith(".sql") for p in files),
++        "existing control/SQL member requirement")
++    return files,info
++
++def producer_identity(info,asset,build_commit):
++    require(HEX40.fullmatch(build_commit) and info["package"]["name"]==asset["name"] and
++            info["package"]["architecture"]==asset["architecture"] and info["postgresql"]["major"]==asset["pgMajor"] and
++            info["source"]["packagingRepository"]=="pgextwin/build" and info["source"]["packagingCommit"]==build_commit and
++            info["buildInfrastructure"]["repository"]=="pgextwin/build" and
++            info["workflowRun"]["ref"]=="refs/tags/"+asset["releaseTag"],
++            "package is not the exact current Build-tag producer; never reattest copied old bytes")
++
++def der_utf8(raw):
++    require(len(raw)>=2 and raw[0]==0x0c,"unexpected Fulcio extension encoding")
++    length=raw[1];offset=2
++    if length&0x80:
++        n=length&0x7f;require(1<=n<=4 and len(raw)>=2+n,"invalid DER length")
++        length=int.from_bytes(raw[2:2+n],"big");offset+=n
++    require(offset+length==len(raw),"invalid Fulcio extension length")
++    return raw[offset:].decode("utf-8")
++
++def observed_proof(bundle,subject,subject_name):
++    v=bundle["verificationMaterial"]
++    raw=v.get("certificate",{}).get("rawBytes") or v["x509CertificateChain"]["certificates"][0]["rawBytes"]
++    cert=x509.load_der_x509_certificate(base64.b64decode(raw,validate=True))
++    sans=cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(x509.UniformResourceIdentifier)
++    def field(n):
++        e=cert.extensions.get_extension_for_oid(ObjectIdentifier("1.3.6.1.4.1.57264.1."+str(n))).value
++        return der_utf8(e.value)
++    st=strict(base64.b64decode(bundle["dsseEnvelope"]["payload"],validate=True))
++    require(st["predicateType"]=="https://slsa.dev/provenance/v1" and st["subject"]==[{"name":subject_name,"digest":{"sha256":sha(subject)}}],
++            "proof does not name and bind exact subject")
++    return {"san":sans,"issuer":field(8),"runner":field(11),"repositoryUri":field(12),
++            "sourceDigest":field(13).removeprefix("sha1:"),"ref":field(14),"repositoryId":field(15)}
++
++def require_identity(observed,repo,repo_id,workflow,ref,commit):
++    require(WORKFLOW.fullmatch(workflow) and HEX40.fullmatch(commit),"explicit reviewed workflow/commit required")
++    expected={"san":[f"https://github.com/{repo}/.github/workflows/{workflow}@{ref}"],
++        "issuer":"https://token.actions.githubusercontent.com","runner":"github-hosted",
++        "repositoryUri":"https://github.com/"+repo,"sourceDigest":commit,"ref":ref,"repositoryId":str(repo_id)}
++    require(observed==expected,"existing InstallTrust source identity differs")
++
++def gh_verify(subject,proof,repo,workflow,ref,commit):
++    # Verification only; no signing API and no bundle-supplied trust roots.
++    cmd=["gh","attestation","verify",str(subject),"--repo",repo,"--bundle",str(proof),
++         "--signer-workflow",repo+"/.github/workflows/"+workflow,"--source-ref",ref,
++         "--source-digest",commit,"--deny-self-hosted-runners","--format","json"]
++    result=subprocess.run(cmd,check=True,capture_output=True,timeout=120)
++    require(bool(strict(result.stdout)),"independent signature verification empty")
++
++def build_unsigned_grant(policy,feed,raw_feed,asset,files,now):
++    require(set(policy)=={"catalogCommit","buildCommit","catalogApprovalWorkflow","buildWorkflow","sequenceFloor",
++        "sequence","notBefore","notAfter","approvedMembers"},"existing reviewed install policy inputs required exactly")
++    require(policy["catalogCommit"]==feed["catalogCommit"] and HEX40.fullmatch(policy["buildCommit"]) and
++            WORKFLOW.fullmatch(policy["catalogApprovalWorkflow"]) and WORKFLOW.fullmatch(policy["buildWorkflow"]),
++            "exact reviewed policy/source commit missing")
++    seq,floor=policy["sequence"],policy["sequenceFloor"]
++    require(type(seq) is int and type(floor) is int and 9223372036854775807>=seq>=floor>=1,"existing sequence floor")
++    def dt(x):return datetime.strptime(x,"%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
++    start,end=dt(policy["notBefore"]),dt(policy["notAfter"])
++    formatted=lambda x:x.strftime("%Y-%m-%dT%H:%M:%SZ")
++    require(formatted(start)==policy["notBefore"] and formatted(end)==policy["notAfter"] and start<=now<end and end-start<=timedelta(days=30),"existing active grant window")
++    require(policy["approvedMembers"]==files,"explicit approved member hash map differs")
++    x={k:asset[k] for k in ("assetName","providerId","repositoryId","releaseId","assetId","name","version","packagingRevision","pgMajor","architecture")}
++    return x|{"schemaVersion":"pgextwin.install-authorization/v1","catalogDigest":sha(raw_feed),
++        "catalogCommit":feed["catalogCommit"],"buildCommit":policy["buildCommit"],"assetSha256":asset["sha256"],
++        "sequence":seq,"notBefore":policy["notBefore"],"notAfter":policy["notAfter"],
++        "files":[{"path":p,"sha256":h} for p,h in sorted(files.items())]}
++
++
++def fetch(url,limit,hosts):
++    require(urlsplit(url).scheme=="https" and urlsplit(url).hostname in hosts,"unexpected public URL")
++    with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"pgextwin-install-authorization"}),timeout=90) as r:
++        require(urlsplit(r.url).scheme=="https" and urlsplit(r.url).hostname in hosts,"unexpected public redirect")
++        raw=r.read(limit+1)
++    require(0<len(raw)<=limit,"public input exceeds bound")
++    return raw
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    for key in ("name","expected-catalog-commit","expected-feed-sha256","expected-asset-sha256","expected-build-commit","not-before","not-after"):
++        p.add_argument("--"+key,required=True)
++    p.add_argument("--pg",required=True,type=int);p.add_argument("--sequence",required=True,type=int)
++    p.add_argument("--out",type=Path,required=True)
++    a=p.parse_args()
++    require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_REPOSITORY")=="pgextwin/catalog" and
++        os.environ.get("GITHUB_REPOSITORY_ID")==str(CATALOG_ID) and os.environ.get("GITHUB_REF")=="refs/heads/main" and
++        os.environ.get("GITHUB_SHA")==a.expected_catalog_commit and os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch" and
++        os.environ.get("GITHUB_RUN_ATTEMPT")=="1","actual reviewed Catalog commit dispatch required")
++    envelope=fetch("https://pgextwin.github.io/catalog/feed/v1/current.json",4*1024*1024,{"pgextwin.github.io"})
++    feed,payload,bundle=feed_parts(envelope)
++    require(feed["catalogCommit"]==a.expected_catalog_commit and sha(payload)==a.expected_feed_sha256,"reviewed feed commit/hash differs")
++    asset=select(feed,a.name,a.pg);require(asset["sha256"]==a.expected_asset_sha256,"reviewed asset hash differs")
++    proof_url=asset["downloadUrl"].removesuffix(".zip")+".slsa.sigstore.json"
++    pins=[e for e in asset["evidenceRefs"] if e["kind"]=="provenance" and e["url"]==proof_url]
++    require(len(pins)==1 and HEX64.fullmatch(pins[0]["sha256"]),"exact published provenance pin missing")
++    hosts={"github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"}
++    raw=fetch(asset["downloadUrl"],MAX_ASSET,hosts);proof=fetch(proof_url,4*1024*1024,hosts)
++    require(sha(proof)==pins[0]["sha256"],"published provenance SHA differs")
++    files,info=inspect_members(raw,asset)
++    producer_identity(info,asset,a.expected_build_commit)
++    require_identity(observed_proof(strict(bundle),payload,"catalog-latest.json"),"pgextwin/catalog",CATALOG_ID,
++        "cli-signed-catalog-feed.yml","refs/heads/main",a.expected_catalog_commit)
++    require_identity(observed_proof(strict(proof),raw,asset["assetName"]),"pgextwin/build",BUILD_ID,
++        "install-artifact-provenance.yml","refs/tags/"+asset["releaseTag"],a.expected_build_commit)
++    with tempfile.TemporaryDirectory(prefix="pgextwin-reviewed-install-") as d:
++        cp=Path(d)/"catalog-latest.json";cp.write_bytes(payload)
++        cb=Path(d)/"catalog-latest.sigstore.json";cb.write_bytes(bundle)
++        z=Path(d)/asset["assetName"];z.write_bytes(raw)
++        pr=Path(d)/"ARTIFACT-PROVENANCE.sigstore.json";pr.write_bytes(proof)
++        gh_verify(cp,cb,"pgextwin/catalog","cli-signed-catalog-feed.yml","refs/heads/main",a.expected_catalog_commit)
++        gh_verify(z,pr,"pgextwin/build","install-artifact-provenance.yml","refs/tags/"+asset["releaseTag"],a.expected_build_commit)
++    # Explicit maintainer dispatch reviews exact feed, subject, sequence and time.
++    # This unsigned object is not authority; only the pinned approval workflow
++    # signature can authorize it and the CLI independently verifies that signature.
++    policy={"catalogCommit":a.expected_catalog_commit,"buildCommit":a.expected_build_commit,
++        "catalogApprovalWorkflow":"cli-install-authorization.yml","buildWorkflow":"install-artifact-provenance.yml",
++        "sequenceFloor":1,"sequence":a.sequence,"notBefore":a.not_before,"notAfter":a.not_after,"approvedMembers":files}
++    grant=build_unsigned_grant(policy,feed,payload,asset,files,datetime.now(timezone.utc))
++    a.out.mkdir()
++    output(a.out/"INSTALL-AUTHORIZATION.json",canonical(grant))
++    output(a.out/"ARTIFACT-PROVENANCE.sigstore.json",proof)
++if __name__=="__main__": main()
+diff --git a/tools/registry-v1/test_prepare_install_authorization_public.py b/tools/registry-v1/test_prepare_install_authorization_public.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_prepare_install_authorization_public.py
+@@ -0,0 +1,34 @@
++"""Read-only tests with current published feed/ZIP/proof; no signatures made."""
++import argparse,unittest
++from pathlib import Path
++import prepare_install_authorization as p
++class Tests(unittest.TestCase):
++    def test_public_pins(self):
++        self.assertEqual(p.sha(raw),asset["sha256"])
++        self.assertEqual(asset["repositoryId"],1512723678)
++        self.assertEqual(asset["assetId"],956100272)
++    def test_files(self):
++        self.assertEqual(len(files),17)
++        self.assertIn("share/extension/hypopg.control",files)
++    def test_build_proof_old_identity_rejected(self):
++        observed=p.observed_proof(proof,raw,asset["assetName"])
++        self.assertEqual(observed["repositoryId"],"1405931353")
++        self.assertEqual(observed["ref"],"refs/heads/main")
++        with self.assertRaises(ValueError):p.require_identity(observed,"pgextwin/build",p.BUILD_ID,"install-artifact-provenance.yml","refs/tags/"+asset["releaseTag"],args.tag_commit)
++    def test_old_package_rejected(self):
++        with self.assertRaises(ValueError):p.producer_identity(info,asset,args.tag_commit)
++    def test_changed_zip_rejected(self):
++        with self.assertRaises(ValueError):p.inspect_members(raw[:-1]+bytes([raw[-1]^1]),asset)
++    def test_catalog_cert_identity(self):
++        observed=p.observed_proof(p.strict(bundle),payload,"catalog-latest.json")
++        p.require_identity(observed,"pgextwin/catalog",p.CATALOG_ID,"cli-signed-catalog-feed.yml","refs/heads/main",feed["catalogCommit"])
++    def test_no_review_policy_rejected(self):
++        from datetime import datetime,timezone
++        with self.assertRaises(ValueError):p.build_unsigned_grant({},feed,payload,asset,files,datetime.now(timezone.utc))
++if __name__=="__main__":
++    a=argparse.ArgumentParser()
++    for n in ("envelope","zip","proof"):a.add_argument("--"+n,type=Path,required=True)
++    a.add_argument("--tag-commit",required=True);args=a.parse_args()
++    feed,payload,bundle=p.feed_parts(args.envelope.read_bytes());asset=p.select(feed,"hypopg",18)
++    raw=args.zip.read_bytes();proof=p.strict(args.proof.read_bytes());files,info=p.inspect_members(raw,asset)
++    unittest.main(argv=["test"],verbosity=2)
