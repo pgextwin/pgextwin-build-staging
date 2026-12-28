@@ -93,13 +93,16 @@
   "dispatch": {
     "repository": "pgextwin/catalog",
     "workflow": "cli-contract-fixtures.yml",
-    "ref": "<Muse candidate branch after patch application>",
+    "ref": "candidate/pg-statsinfo-monitoring-catalog-install-v1",
     "inputs": {
-      "expected_commit": "<actual applied candidate commit SHA>"
+      "expected_commit": "fc412a34691ff72870d37da7b6b388901b59a61c"
     },
     "runner": "windows-2022",
     "manualOnly": true,
-    "dispatched": false
+    "dispatched": false,
+    "candidateCommittedLocally": true,
+    "remoteRefCreated": false,
+    "remoteRefObservation": "Absent at read-only ls-remote against catalog; no remote writes."
   },
   "localVerification": {
     "applyCheck": true,
@@ -126,5 +129,38 @@
     "signature": false,
     "release": false,
     "productionRegistryChanged": false
+  },
+  "reproducibleCommit": {
+    "base": "75b7d405f459c2a9afac62feb8b08974f950b27c",
+    "tree": "e24f0af73660198ee2f21f157cda97935860f3d1",
+    "commit": "fc412a34691ff72870d37da7b6b388901b59a61c",
+    "ref": "candidate/pg-statsinfo-monitoring-catalog-install-v1",
+    "author": {
+      "name": "pgextwin fixture candidate",
+      "email": "candidate@example.invalid",
+      "date": "2026-12-28T21:15:31+00:00"
+    },
+    "committer": {
+      "name": "pgextwin fixture candidate",
+      "email": "candidate@example.invalid",
+      "date": "2026-12-28T21:15:31+00:00"
+    },
+    "message": "candidate: pg_statsinfo exact monitoring install contract (Catalog/CLI)\n",
+    "prepareScript": "prepare_catalog_candidate.py",
+    "materializeCommand": "python -B prepare_catalog_candidate.py --repo <isolated-catalog-checkout-at-base>",
+    "pushCommand": "git -C <isolated-catalog-checkout-at-base> push origin fc412a34691ff72870d37da7b6b388901b59a61c:refs/heads/candidate/pg-statsinfo-monitoring-catalog-install-v1",
+    "dispatchCommand": "gh workflow run cli-contract-fixtures.yml --repo pgextwin/catalog --ref candidate/pg-statsinfo-monitoring-catalog-install-v1 -f expected_commit=fc412a34691ff72870d37da7b6b388901b59a61c",
+    "refPolicy": "Muse only; do not force or overwrite existing ref; if catalog main drifts, re-evaluate before push.",
+    "verifiedWith": "Two independent temporary Git indexes, exact raw commit object hash, apply/reverse, 11 postimages; no checkout/ref changed.",
+    "prepareScriptSha256": "640ee8eb2517e60e748631232ee61f7056e8ce5171b349e0139b1d8f8c1b7926",
+    "prepareScriptBytes": 5509,
+    "repeatExecution": "2/2 same commit and tree",
+    "rejectedMutations": [
+      "patch byte",
+      "base",
+      "preimage",
+      "postimage"
+    ],
+    "detachedCandidateValidation": "Catalog validate 6/6 PASS; install-grant unit 6/6 PASS; both isolated checkouts clean"
   }
 }
