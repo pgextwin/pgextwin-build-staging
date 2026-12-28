@@ -41,7 +41,16 @@ PostgreSQL major in CI, not by users.
 
 ## Probe
 
-`.github/workflows/plv8-win32-probe.yml` builds V8 with MSVC, compiles the
-six PLV8 sources against the pinned EDB PG17 headers, links
-`plv8-3.2.5.dll`, installs control/SQL, then verifies
+`.github/workflows/plv8-win32-probe.yml` builds V8 with MSVC (CMake/Ninja;
+measured 49.7 min on the runner, cached between probe iterations),
+compiles the six PLV8 sources (C++20) against the pinned EDB PG17 headers,
+links `plv8-3.2.5.dll`, installs control/SQL, then verifies
 `CREATE EXTENSION plv8`, `plv8_version()`, and a JavaScript function call.
+Verified green: run 52318565873 (`CREATE_EXTENSION_OK`,
+`PLV8_VERSION_RESULT 3.2.5`, `ADD_JS_RESULT 42`, `PROBE_OK`).
+Candidate-local patches applied in the workflow: inspector codegen pointed
+at the Python interpreter directly (CMake 4.x removed FindPythonInterp),
+Interlocked64 argument casts and a `struct stat` guard in the EDB headers
+for C++ compilation, and a heap buffer replacing a GNU VLA in
+`plv8_type.cc`. Note: do not pipe `pg_ctl start` output in PowerShell; the
+daemon inherits the pipe and the pipeline never sees EOF.
