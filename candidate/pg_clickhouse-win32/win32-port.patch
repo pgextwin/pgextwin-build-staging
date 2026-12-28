@@ -286,15 +286,81 @@ index 8ede414..62a0a08 100644
  }
  
  /*
+diff --git a/src/custom_types.c b/src/custom_types.c
+index 7c9bb1b..d342c3e 100644
+--- a/src/custom_types.c
++++ b/src/custom_types.c
+@@ -10,7 +10,9 @@
+ #include "commands/defrem.h"
+ #include "commands/extension.h"
+ #include "parser/parse_func.h"
++#ifndef WIN32
+ #include "strings.h"
++#endif
+ #include "utils/builtins.h"
+ #include "utils/fmgroids.h"
+ #include "utils/hsearch.h"
+@@ -1195,7 +1197,7 @@ chfdw_apply_custom_table_options(CHFdwRelationInfo* fpinfo, Oid relid) {
+ 
+             char* val = defGetString(def);
+ 
+-            if (strncasecmp(val, collapsing_text, strlen(collapsing_text)) == 0) {
++            if (pg_strncasecmp(val, collapsing_text, strlen(collapsing_text)) == 0) {
+                 char *start = index(val, '('), *end = rindex(val, ')');
+                 char sign[CH_ESCAPED_NAMEDATALEN];
+                 Size sign_len;
+@@ -1232,7 +1234,7 @@ chfdw_apply_custom_table_options(CHFdwRelationInfo* fpinfo, Oid relid) {
+                     );
+                 }
+             } else if (
+-                strncasecmp(val, aggregating_text, strlen(aggregating_text)) == 0
++                pg_strncasecmp(val, aggregating_text, strlen(aggregating_text)) == 0
+             ) {
+                 fpinfo->ch_table_engine = CH_AGGREGATING_MERGE_TREE;
+             }
+diff --git a/src/deparse.c b/src/deparse.c
+index c2ea6c8..70cb1bb 100644
+--- a/src/deparse.c
++++ b/src/deparse.c
+@@ -698,9 +698,17 @@ static Oid never_null_opfuncs[] = {
+     F_NUMERIC_UMINUS,
+ };
+ 
+-static void __attribute__((constructor))
++/* Sorted lazily on first use: MSVC has no __attribute__((constructor)). */
++static void
+ sort_never_null_opfuncs(void) {
+-    qsort(never_null_opfuncs, lengthof(never_null_opfuncs), sizeof(Oid), oid_cmp);
++    static bool sorted = false;
++
++    if (!sorted) {
++        qsort(
++            never_null_opfuncs, lengthof(never_null_opfuncs), sizeof(Oid), oid_cmp
++        );
++        sorted = true;
++    }
+ }
+ 
+ /*
+@@ -708,6 +716,7 @@ sort_never_null_opfuncs(void) {
+  */
+ static bool
+ is_non_nullable_op(Oid opfuncid) {
++    sort_never_null_opfuncs();
+     return bsearch(
+                &opfuncid,
+                never_null_opfuncs,
 diff --git a/src/http.c b/src/http.c
-index f34afbb..82fefb5 100644
+index f34afbb..5b0c5f2 100644
 --- a/src/http.c
 +++ b/src/http.c
-@@ -22,7 +22,12 @@
+@@ -22,7 +22,14 @@
  #include <stdlib.h>
  #include <string.h>
  
 +#ifdef WIN32
++#define WIN32_LEAN_AND_MEAN
++#include <winsock2.h>
 +#include <windows.h>
 +#include <rpc.h>
 +#else
@@ -303,7 +369,7 @@ index f34afbb..82fefb5 100644
  
  #include "postgres.h"
  
-@@ -560,7 +565,9 @@ ch_http_stream_end(HttpStream* stream) {
+@@ -560,7 +567,9 @@ ch_http_stream_end(HttpStream* stream) {
  HttpStream*
  ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
      HttpStream* stream;
@@ -313,7 +379,7 @@ index f34afbb..82fefb5 100644
  
      stream = calloc(1, sizeof(HttpStream));
      if (!stream) {
-@@ -572,8 +579,25 @@ ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
+@@ -572,8 +581,25 @@ ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
      stream->streaming = req->stream_chunks;
  
      /* Generate query ID */
