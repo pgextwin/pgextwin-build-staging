@@ -57,7 +57,7 @@ def observed_for(kind,m,current):
 def semantic_archive(row):
     return (row["repositoryId"],row["fullName"],row["visibility"],row["archived"])
 
-def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL,protection_path=admin.PROTECTION):
+def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL,protection_path=admin.PROTECTION,namespace_path=admin.NAMESPACE):
     # Existing #1608 invariant checker validates its historical source, not a
     # newly imposed live condition. Its status/counters remain immutable.
     readiness=json.loads(bound(readiness_dir/"phase-b-cutover-readiness.json",BASE_SHA))
@@ -75,7 +75,8 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
     latest,admin_by_id=admin.load(admin_path)
     additional,admin_by_id=admin.merge_additional(admin_by_id,additional_path)
     protection,admin_by_id=admin.merge_protection(admin_by_id,protection_path)
-    plan,input_delta=admin.target_inputs(settings,admin_by_id,engine,targets,snapshot)
+    namespace,admin_by_id,availability=admin.merge_namespace(admin_by_id,namespace_path)
+    plan,input_delta=admin.target_inputs(settings,admin_by_id,availability,engine,targets,snapshot)
     if plan["g1_owner_selection"] is not None or plan["phase_b_execution_approval"] is not None or plan["actual_mutation_executed"]:
         raise ValueError("different approval or execution state; not this input")
     rows={r["repositoryId"]:r for r in readiness["exactTargets"]["fourTargets"]}
@@ -175,10 +176,13 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
                                       "publicProjectionSha256":admin.ADDITIONAL_SHA,"independentlyRetrieved":False},
             "protectionOwnerReadback":{"source":protection["source"],"observedAtJst":protection["observedAtJst"],
                 "timePrecision":protection["timePrecision"],"publicProjectionSha256":admin.PROTECTION_SHA,"independentlyRetrieved":False},
+            "namespaceOwnerReadback":{"source":namespace["source"],"observedAtJst":namespace["observedAtJst"],
+                "publicProjectionSha256":admin.NAMESPACE_SHA,"independentlyRetrieved":False,
+                "namespaceObservations":namespace["namespaceObservations"],"executionTimeRecheck":"existing Phase B preflight unchanged"},
             "existingPlanSha256":plan["plan_sha256"],"lines":lines,
             "archive27":{"count":len(archive),"rows":archive,"actionTargetOverlap":0,"laterDecision":None},
             "legacyCatalogPagesStop":{"step":"C-2","observedEnabled":admin_by_id[1405939279]["pages"]["present"],
-                                      "conditionalGoalEnabled":False,"actualStopObserved":False},
+                                      "conditionalGoalEnabled":False,"actualStopObserved":False,"observedSource":"Muse 09:02 current Pages readback"},
             "existingPlannerUnsupplied":plan["unsupplied"],"existingPlannerSettingsReady":plan["settings_ready"],
             "existingPlannerInputDelta":input_delta,"remainingExistingInputExplanations":admin.existing_missing_methods(plan["unsupplied"]),
             "secretAndVariableNames":"Muse_observed_counts_only_actual_names_withheld_public_staging","secretValuesRead":False,
@@ -193,6 +197,7 @@ def main():
     p.add_argument("--admin-readback",type=Path,default=admin.PROJECTION)
     p.add_argument("--additional-admin-readback",type=Path,default=admin.ADDITIONAL)
     p.add_argument("--protection-readback",type=Path,default=admin.PROTECTION)
+    p.add_argument("--namespace-readback",type=Path,default=admin.NAMESPACE)
     a=p.parse_args()
-    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback,a.protection_readback),ensure_ascii=False,indent=2))
+    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback,a.protection_readback,a.namespace_readback),ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
