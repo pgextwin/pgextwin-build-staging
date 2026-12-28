@@ -151,7 +151,11 @@ try {
  $smoke=Join-Path $root 'smoke.sql'
  $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
  N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
+ $r.stage='functional-guarantee'
+ $r.functional = & (Join-Path $PSScriptRoot 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18 -ExistingProbeServer -ExistingProbeDataDir $data
  N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
+ if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) { throw 'probe server still running' }
+ $r.functional.serverStopped=$true
  $running=$false;$r.stage='zip';$zip=Join-Path $root 'candidate.zip'
  Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
