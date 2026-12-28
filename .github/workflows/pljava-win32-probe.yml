@@ -89,7 +89,8 @@ jobs:
           port = 55434
           listen_addresses = '127.0.0.1'
           pljava.libjvm_location = '$jvm'
-          pljava.vmoptions = '-Djava.security.manager=allow -Xshare:off'
+          pljava.vmoptions = '-Djava.security.manager=disallow -Xshare:off'
+          pljava.allow_unenforced = true
           client_min_messages = debug1
           logging_collector = on
           log_directory = 'log'
@@ -102,6 +103,9 @@ jobs:
             Set-Content -LiteralPath "$helloDir\Hello.java" -Encoding ascii
           & "$jdk\bin\javac.exe" "$helloDir\Hello.java"
           & "$jdk\bin\jar.exe" --create --file "$helloDir\hello.jar" -C $helloDir Hello.class
+          Write-Host "JVM_CONF_VALUE $jvm"
+          Get-ChildItem Env: | Where-Object Name -like 'JAVA*' | Format-Table -AutoSize | Out-Host
+          Get-ChildItem "$jdk\bin\server" | Select-Object Name,Length | Format-Table | Out-Host
           $env:Path = "$jdk\bin;$jdk\bin\server;$env:Path"
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
@@ -112,14 +116,15 @@ jobs:
             $ceArgs = $base + @('-c','CREATE EXTENSION pljava;')
             $proc = Start-Process -FilePath $psql -ArgumentList $ceArgs -PassThru -NoNewWindow `
                       -RedirectStandardOutput $ceOut -RedirectStandardError $ceErr
-            $done = Wait-Process -Id $proc.Id -Timeout 120 -ErrorAction SilentlyContinue
+            $done = $proc.WaitForExit(90000)
+            Write-Host "CE_WAIT_DONE $done EXITED $($proc.HasExited)"
             Get-Content $ceOut,$ceErr -ErrorAction SilentlyContinue | Out-Host
             if (-not $proc.HasExited) {
-              Write-Host 'CREATE_EXTENSION_TIMEOUT_120S'
+              Write-Host 'CREATE_EXTENSION_TIMEOUT_90S'
               Get-Process postgres -ErrorAction SilentlyContinue |
                 Select-Object Id,CPU,WorkingSet64,StartTime | Format-Table | Out-Host
               Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-              throw 'CREATE EXTENSION pljava timed out after 120s'
+              throw 'CREATE EXTENSION pljava timed out after 90s'
             }
             if ($proc.ExitCode -ne 0) { throw "CREATE EXTENSION pljava failed ($($proc.ExitCode))" }
             Write-Host 'CREATE_EXTENSION_OK'
