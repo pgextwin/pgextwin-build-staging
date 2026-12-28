@@ -1,0 +1,110 @@
+{
+  "build": {
+    "additions": [
+      "windows-compat.h (force-included NOMINMAX + cppjieba/Jieba.hpp pre-include ahead of postgres.h)",
+      "generated .def export list"
+    ],
+    "distribution": "dll-sql-tsearch-data",
+    "upstreamSourceModified": false
+  },
+  "candidateOnly": true,
+  "license": {
+    "bundled": [
+      {
+        "copyright": "Copyright (c) 2013 Yanyi Wu",
+        "files": [
+          "libjieba/include/cppjieba/*.hpp"
+        ],
+        "name": "cppjieba",
+        "notice": "Pinned submodule commit 45809955f5a345886ec3d49cbed3ec68ced70b1c declares MIT in README without a root LICENSE file; MIT text reproduced in licenses/cppjieba-LICENSE.",
+        "spdx": "MIT",
+        "version": "5.0.0"
+      },
+      {
+        "copyright": "Copyright (c) 2013 Yanyi Wu",
+        "files": [
+          "libjieba/deps/limonp/StringUtil.hpp",
+          "libjieba/deps/limonp/Logging.hpp",
+          "libjieba/deps/limonp/StdExtension.hpp",
+          "libjieba/deps/limonp/LocalVector.hpp"
+        ],
+        "name": "limonp",
+        "notice": "Vendored subset compiled via cppjieba headers carries no LICENSE file; MIT text from yanyiwu/limonp reproduced in licenses/limonp-LICENSE. Md5.hpp and deps/gtest are not compiled or packaged.",
+        "spdx": "MIT",
+        "version": "vendored-in-cppjieba-5.0.0"
+      },
+      {
+        "copyright": "Copyright (c) 2013 Sun Junyi",
+        "files": [
+          "libjieba/dict/jieba.dict.utf8",
+          "libjieba/dict/hmm_model.utf8",
+          "libjieba/dict/user.dict.utf8",
+          "libjieba/dict/stop_words.utf8",
+          "libjieba/dict/idf.utf8"
+        ],
+        "name": "jieba-dictionaries",
+        "notice": "Distributed under MIT in yanyiwu/cppjieba and derived from fxsjy/jieba (MIT); fxsjy/jieba MIT text reproduced in licenses/jieba-LICENSE. dict/pos_dict is not installed or packaged. Training corpus provenance is undocumented upstream.",
+        "spdx": "MIT",
+        "version": "vendored-in-cppjieba-5.0.0"
+      }
+    ],
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamBlob": "61d60f8999dbfb02b790c25c5248543abf749746",
+        "upstreamPath": "LICENSE"
+      },
+      {
+        "repositoryPath": "licenses/cppjieba-LICENSE",
+        "upstreamBlob": null,
+        "upstreamPath": null
+      },
+      {
+        "repositoryPath": "licenses/limonp-LICENSE",
+        "upstreamBlob": null,
+        "upstreamPath": null
+      },
+      {
+        "repositoryPath": "licenses/jieba-LICENSE",
+        "upstreamBlob": null,
+        "upstreamPath": null
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamBlob": null,
+        "upstreamPath": null
+      }
+    ],
+    "spdx": "BSD-3-Clause",
+    "verifyAgainstUpstream": true
+  },
+  "name": "pg_jieba",
+  "postgresql": {
+    "majors": [
+      18
+    ],
+    "note": "PG18 single-frame candidate first; PG15-17 and PG19 are later frames.",
+    "testedMinor": "18.7"
+  },
+  "schemaVersion": 1,
+  "upstream": {
+    "commit": "8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b",
+    "controlVersion": "1.1.0",
+    "ref": "v2.0.1",
+    "repository": "jaiminpan/pg_jieba",
+    "submodules": [
+      {
+        "commit": "45809955f5a345886ec3d49cbed3ec68ced70b1c",
+        "path": "libjieba",
+        "repository": "yanyiwu/cppjieba",
+        "tree": "3ee1270de4391f34238f82ce1920d5dbf642cebe"
+      }
+    ],
+    "tree": "ca729479bf113976ca9636dfc66fc3006b29b3cb",
+    "version": "2.0.1"
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false
+  }
+}
