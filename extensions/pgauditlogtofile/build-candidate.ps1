@@ -17,6 +17,7 @@ $AllVersions    = @('1.0', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8')
 
 # Compression libraries: the EDB PostgreSQL Windows install bundles
 # zlib/LZ4/Zstandard DLLs in bin, their headers in include, and
+# libintl (gettext, used under ENABLE_NLS) likewise; import
 # import libraries in lib. This candidate uses those bundled copies
 # and redistributes none of them; the export probe below verifies
 # the required symbols (incl. ZSTD_createCCtx_advanced) are present.
@@ -108,7 +109,7 @@ foreach ($header in @('zlib.h', 'lz4frame.h', 'zstd.h')) {
         throw "PostgreSQL-bundled header not found: $includedir\$header"
     }
 }
-$bundledImportLibs = @('zlib.lib', 'liblz4.lib', 'libzstd.lib') |
+$bundledImportLibs = @('zlib.lib', 'liblz4.lib', 'libzstd.lib', 'libintl.lib') |
     ForEach-Object { Join-Path $libdir $_ }
 foreach ($lib in $bundledImportLibs) {
     if (-not (Test-Path -LiteralPath $lib)) {
