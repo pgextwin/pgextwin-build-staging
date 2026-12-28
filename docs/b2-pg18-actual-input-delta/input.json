@@ -1,0 +1,369 @@
+{
+  "schema": 1,
+  "basedOnStagingPr": 1760,
+  "basedOnHead": "e4138bf4c7bfdf6f9e9bc86f49741e3fb6e635b4",
+  "delta": "PG18 public source and actual workflow availability; prior PG17 planning not duplicated",
+  "actualStagingMain": "34e8ba0be6eb23e0685d709d90a6b04f0b4fc745",
+  "actualStagingMainMatchingCandidatePaths": 0,
+  "entries": [
+    {
+      "extension": "redis_fdw",
+      "upstream": {
+        "repository": "pg-redis-fdw/redis_fdw",
+        "tag": "v3.0.0",
+        "commit": "44cb2f1491ca31ad7d331f15516fdde16f5dac04",
+        "tagPeeledCommitVerified": true,
+        "licenseFile": "License",
+        "licenseBlob": "ba8e925f8a94f81a2e7e6eb49861cd006c9543ac",
+        "license": "PostgreSQL",
+        "buildFile": "Makefile",
+        "buildBlob": "6842c2cfbadaad43b97c1d83b558bf3049b728ec",
+        "readmeBlob": "47c837f7b2ac55fcdb8f4c2c83f6d8adc18fc99a"
+      },
+      "clientEvidence": [
+        {
+          "name": "hiredis",
+          "repository": "redis/hiredis",
+          "observedSourceCommit": "19a4db2a35f566e1d3f515b11d031020e090bd2f",
+          "selectedVersion": null,
+          "files": [
+            {
+              "path": "CMakeLists.txt",
+              "sha": "fd1c868434ee913614cb64de74529e6d509b67ed",
+              "type": "blob"
+            },
+            {
+              "path": "COPYING",
+              "sha": "a5fc9739551f607c73895576f1e62c0d744f7f48",
+              "type": "blob"
+            }
+          ]
+        }
+      ],
+      "linkage": {
+        "actual": "SHLIB_LINK += -lhiredis",
+        "mode": "not fixed by Makefile",
+        "candidate": "static or DLL; non-TLS initial path",
+        "redistribution": "retain hiredis BSD-3 copyright, conditions + disclaimer and extension license; optional TLS dependency notices if enabled"
+      },
+      "windowsEvidence": "upstream README explicitly Windows untested, MinGW expectation only; hiredis CMake WIN32/MSVC, static/shared option",
+      "pgMajor": 18,
+      "architecture": "x64",
+      "actualCandidateWorkflow": {
+        "name": null,
+        "ref": null,
+        "inputs": null
+      },
+      "candidateInput": {
+        "extension": "redis_fdw",
+        "pg_major": 18,
+        "upstream_commit": "44cb2f1491ca31ad7d331f15516fdde16f5dac04",
+        "client_version": null,
+        "artifact_policy": "receipt-only, no candidate/source ZIP upload",
+        "candidateWorkflowReady": false
+      },
+      "localTestBoundary": "rights granted by verified upstream license terms; retain applicable notices, isolated build/smoke without distribution. No blanket conclusion that separate permission never required.",
+      "redistributionBoundary": "not approved; selected dependency versions, component inventory, source/relink obligations and licenses to be evaluated before any distribution",
+      "primaryBlocker": "PG18 Windows extension adapter and pinned hiredis build input missing",
+      "dispatchReady": false
+    },
+    {
+      "extension": "pg_clickhouse",
+      "upstream": {
+        "repository": "ClickHouse/pg_clickhouse",
+        "tag": "v0.11.1",
+        "commit": "36c797a8a07af7656dbaef2c57677072f63ed23c",
+        "tagPeeledCommitVerified": true,
+        "licenseFile": "LICENSE.md",
+        "licenseBlob": "3d5fd7245cd5f24be70500fa522638e80c281ccf",
+        "license": "Apache-2.0",
+        "buildFile": "Makefile",
+        "buildBlob": "d5f7a26c2a525122b4bea35d34c040e08f46c735",
+        "readmeBlob": "95c3051be0b2092631944b0446b723d87b0f4739"
+      },
+      "clientEvidence": [
+        {
+          "name": "libcurl",
+          "repository": "curl/curl",
+          "observedSourceCommit": "c2b9400db02290aeb4bcf0e3bcb1261ca50ec5ba",
+          "selectedVersion": null,
+          "files": [
+            {
+              "path": "CMakeLists.txt",
+              "sha": "2b90c9337418b7601fbdf3c20d3e830c1bbfa84f",
+              "type": "blob"
+            },
+            {
+              "path": "COPYING",
+              "sha": "2f71d999a9c8816b9ed595fbae9c9a7b6b7ad039",
+              "type": "blob"
+            },
+            {
+              "path": "LICENSES",
+              "sha": "c26e8fa84d8d9d90d483961d5f421fbfda206939",
+              "type": "tree"
+            }
+          ]
+        }
+      ],
+      "linkage": {
+        "actual": "PG_LDFLAGS = -lssl -lcrypto -llz4 -lzstd $(shell $(CURL_CONFIG) --libs)",
+        "mode": "not fixed",
+        "candidate": "libcurl Schannel option can cover HTTP only; binary-driver TLS direct OpenSSL and codecs need actual link plan",
+        "redistribution": "Apache license and applicable NOTICE/modified-file notices; curl copyright+permission, OpenSSL/llz4/zstd/libuuid actual component notices by selected builds"
+      },
+      "windowsEvidence": "upstream PG18 supported in Makefile PG_VERSIONS, Linux/macOS build instructions; native Windows driver and libuuid ABI unproved",
+      "pgMajor": 18,
+      "architecture": "x64",
+      "actualCandidateWorkflow": {
+        "name": null,
+        "ref": null,
+        "inputs": null
+      },
+      "candidateInput": {
+        "extension": "pg_clickhouse",
+        "pg_major": 18,
+        "upstream_commit": "36c797a8a07af7656dbaef2c57677072f63ed23c",
+        "client_version": null,
+        "artifact_policy": "receipt-only, no candidate/source ZIP upload",
+        "candidateWorkflowReady": false
+      },
+      "localTestBoundary": "rights granted by verified upstream license terms; retain applicable notices, isolated build/smoke without distribution. No blanket conclusion that separate permission never required.",
+      "redistributionBoundary": "not approved; selected dependency versions, component inventory, source/relink obligations and licenses to be evaluated before any distribution",
+      "primaryBlocker": "complete PG18 Windows dependency/link adapter not present (curl-only not sufficient)",
+      "dispatchReady": false
+    },
+    {
+      "extension": "tds_fdw",
+      "upstream": {
+        "repository": "tds-fdw/tds_fdw",
+        "tag": "v2.0.6",
+        "commit": "15d8d5179a853cc07de67b4ea1366c12d5d1a0c9",
+        "tagPeeledCommitVerified": true,
+        "licenseFile": "LICENSE",
+        "licenseBlob": "b2dd6a78b79526a8aa4f33d99325bbdbc8395c21",
+        "license": "PostgreSQL",
+        "buildFile": "Makefile",
+        "buildBlob": "db17de02948ab801c0aedd2512dcc5d463f7af72",
+        "readmeBlob": "2051072d3121819d908876262f6459ce3f08e971"
+      },
+      "clientEvidence": [
+        {
+          "name": "FreeTDS",
+          "repository": "FreeTDS/freetds",
+          "observedSourceCommit": "a4d4d40beab167725c007b21c7981fa3bdf74e08",
+          "selectedVersion": null,
+          "files": [
+            {
+              "path": "CMakeLists.txt",
+              "sha": "13fea66fcf0cd0bba16117d50e9e3bd686a19828",
+              "type": "blob"
+            },
+            {
+              "path": "COPYING.txt",
+              "sha": "d159169d1050894d3ea3b98e1c965c4058208fe1",
+              "type": "blob"
+            },
+            {
+              "path": "COPYING_LIB.txt",
+              "sha": "5bc8fb2c8f757e34a0d8f4644f589d57609e213f",
+              "type": "blob"
+            },
+            {
+              "path": "README.Windows",
+              "sha": "845891c61fcac5b4154b201e17731df75a48d0e1",
+              "type": "blob"
+            }
+          ]
+        }
+      ],
+      "linkage": {
+        "actual": "SHLIB_LINK := -lsybdb",
+        "mode": "not fixed",
+        "candidate": "dynamic libsybdb DLL candidate",
+        "redistribution": "FreeTDS library LGPL v2 text, applicable source and relinking/replaceability obligations; tools may have separate GPL terms; dynamic linking alone not blanket compliance"
+      },
+      "windowsEvidence": "FreeTDS README.Windows/CMake WIN32 and SSPI evidence; tds_fdw README PG18 Linux CI only",
+      "pgMajor": 18,
+      "architecture": "x64",
+      "actualCandidateWorkflow": {
+        "name": null,
+        "ref": null,
+        "inputs": null
+      },
+      "candidateInput": {
+        "extension": "tds_fdw",
+        "pg_major": 18,
+        "upstream_commit": "15d8d5179a853cc07de67b4ea1366c12d5d1a0c9",
+        "client_version": null,
+        "artifact_policy": "receipt-only, no candidate/source ZIP upload",
+        "candidateWorkflowReady": false
+      },
+      "localTestBoundary": "rights granted by verified upstream license terms; retain applicable notices, isolated build/smoke without distribution. No blanket conclusion that separate permission never required.",
+      "redistributionBoundary": "not approved; selected dependency versions, component inventory, source/relink obligations and licenses to be evaluated before any distribution",
+      "primaryBlocker": "pinned FreeTDS client + PG18 Windows adapter absent",
+      "dispatchReady": false
+    },
+    {
+      "extension": "mongo_fdw",
+      "upstream": {
+        "repository": "EnterpriseDB/mongo_fdw",
+        "tag": "REL-5_6_0",
+        "commit": "9f7a925acb72f7b2f4128316eb82006671b8b31a",
+        "tagPeeledCommitVerified": true,
+        "licenseFile": "LICENSE",
+        "licenseBlob": "6600f1c98d995efe077a253b2314cf26e633f32e",
+        "license": "LGPL-3.0 document (only/or-later source-header scope unverified)",
+        "buildFile": "Makefile",
+        "buildBlob": "195eb69fae0427ea65b8645a409a727d2985f88d",
+        "readmeBlob": "cd7000f76d7c9fec9fe5829355fa2fc3e67b4617"
+      },
+      "clientEvidence": [
+        {
+          "name": "mongo-c-driver",
+          "repository": "mongodb/mongo-c-driver",
+          "observedSourceCommit": "589d6230b6352f50ba4ada6dd2d36ef7c675f989",
+          "selectedVersion": null,
+          "files": [
+            {
+              "path": "CMakeLists.txt",
+              "sha": "725260d241ed21c48cd1af6f4b890bd88f04d4b6",
+              "type": "blob"
+            },
+            {
+              "path": "COPYING",
+              "sha": "f433b1a53f5b830a205fd2df78e2b34974656c7b",
+              "type": "blob"
+            },
+            {
+              "path": "THIRD_PARTY_NOTICES",
+              "sha": "dbab9f4dc0ef32d3fabae6d48b5b3404797d7d25",
+              "type": "blob"
+            }
+          ]
+        }
+      ],
+      "linkage": {
+        "actual": "pkg-config --libs libmongoc-1.0",
+        "mode": "not fixed",
+        "candidate": "libmongoc/libbson dynamic DLLs, Windows TLS candidate",
+        "redistribution": "extension LGPLv3 + incorporated GPLv3 obligations, corresponding source/relinkability as applicable; driver Apache-2.0 license and third-party notices; selected transitive components"
+      },
+      "windowsEvidence": "Mongo driver CMake SSL WINDOWS/MSVC, extension Makefile PGXS/pkg-config; PG18 Windows ABI not tested",
+      "pgMajor": 18,
+      "architecture": "x64",
+      "actualCandidateWorkflow": {
+        "name": null,
+        "ref": null,
+        "inputs": null
+      },
+      "candidateInput": {
+        "extension": "mongo_fdw",
+        "pg_major": 18,
+        "upstream_commit": "9f7a925acb72f7b2f4128316eb82006671b8b31a",
+        "client_version": null,
+        "artifact_policy": "receipt-only, no candidate/source ZIP upload",
+        "candidateWorkflowReady": false
+      },
+      "localTestBoundary": "rights granted by verified upstream license terms; retain applicable notices, isolated build/smoke without distribution. No blanket conclusion that separate permission never required.",
+      "redistributionBoundary": "not approved; selected dependency versions, component inventory, source/relink obligations and licenses to be evaluated before any distribution",
+      "primaryBlocker": "compatible pinned driver version exposing libmongoc-1.0 and PG18 Windows adapter absent",
+      "dispatchReady": false
+    },
+    {
+      "extension": "mysql_fdw",
+      "upstream": {
+        "repository": "EnterpriseDB/mysql_fdw",
+        "tag": "REL-2_10_0",
+        "commit": "de822edd6c1229677d9a9174d2d3b10082d59d24",
+        "tagPeeledCommitVerified": true,
+        "licenseFile": "LICENSE",
+        "licenseBlob": "a6b6da451d1fdc3d20ea3debcde25b86cf39da51",
+        "license": "PostgreSQL",
+        "buildFile": "Makefile",
+        "buildBlob": "5c8ee74c8df9286568b1140f409e74f6d9d824a6",
+        "readmeBlob": "777712035ba6383ad98c6b625455c7e1920dd90d"
+      },
+      "clientEvidence": [
+        {
+          "name": "mariadb-connector-c",
+          "repository": "mariadb-corporation/mariadb-connector-c",
+          "observedSourceCommit": "2e76caafcffc61d24f98f7a1f91c8cd18f13fe42",
+          "selectedVersion": null,
+          "files": [
+            {
+              "path": "CMakeLists.txt",
+              "sha": "23a0f40f07bae7e4494c0ad6eeb183fa6bdedc03",
+              "type": "blob"
+            },
+            {
+              "path": "COPYING.LIB",
+              "sha": "4362b49151d7b34ef83b3067a8f9c9f877d72a0e",
+              "type": "blob"
+            }
+          ]
+        },
+        {
+          "name": "mysql-client",
+          "repository": "mysql/mysql-server",
+          "observedSourceCommit": "4573da3722ad8cb3395b032b06f990226dd2db4d",
+          "selectedVersion": null,
+          "files": [
+            {
+              "path": "CMakeLists.txt",
+              "sha": "af325f505fcfe573f418a1eab8ef31e30dd1a24f",
+              "type": "blob"
+            },
+            {
+              "path": "LICENSE",
+              "sha": "44426504bea7a48cbb15df50d27ad6a3b11b8884",
+              "type": "blob"
+            }
+          ]
+        }
+      ],
+      "linkage": {
+        "actual": "mysql_config --include/--libs; mariadbclient branch",
+        "mode": "not fixed",
+        "candidate": "MariaDB Connector/C dynamic DLL as candidate; selected versions must satisfy ABI/API",
+        "redistribution": "MariaDB LGPLv2.1: license, source/relinkability and replacement conditions as applicable; Oracle MySQL GPLv2+Universal FOSS Exception needs exact distribution scope and selected client version analysis; non-bundled alone not blanket exemption"
+      },
+      "windowsEvidence": "MariaDB CMake MSVC/WIN32/Schannel; mysql_fdw Makefile detects mariadbclient; PG18 Windows extension not built",
+      "pgMajor": 18,
+      "architecture": "x64",
+      "actualCandidateWorkflow": {
+        "name": null,
+        "ref": null,
+        "inputs": null
+      },
+      "candidateInput": {
+        "extension": "mysql_fdw",
+        "pg_major": 18,
+        "upstream_commit": "de822edd6c1229677d9a9174d2d3b10082d59d24",
+        "client_version": null,
+        "artifact_policy": "receipt-only, no candidate/source ZIP upload",
+        "candidateWorkflowReady": false
+      },
+      "localTestBoundary": "rights granted by verified upstream license terms; retain applicable notices, isolated build/smoke without distribution. No blanket conclusion that separate permission never required.",
+      "redistributionBoundary": "not approved; selected dependency versions, component inventory, source/relink obligations and licenses to be evaluated before any distribution",
+      "primaryBlocker": "client implementation/version and PG18 Windows adapter not fixed",
+      "dispatchReady": false
+    }
+  ],
+  "summary": {
+    "upstreamTagCommitMatched": 5,
+    "extensionLicenseFilesMeasured": 5,
+    "clientSourceEvidence": 6,
+    "actualPg18WindowsBuildMeasured": 0,
+    "actualDispatchable": 0,
+    "dispatchPerformed": 0,
+    "redistributionPerformed": 0
+  },
+  "checks": {
+    "rosterExactly5": true,
+    "pg18Only": true,
+    "actualWorkflowNull": true,
+    "licensePinsAllPresent": true,
+    "noOriginalUploadPlanned": true
+  }
+}
