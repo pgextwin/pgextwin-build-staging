@@ -193,7 +193,7 @@ Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
 
 $dataDir = Join-Path $work 'data'
 $logFile = Join-Path $work 'postgres.log'
-$port = 55540 + $PgMajor
+$port = 15540 + $PgMajor
 & (Join-Path $bindir 'initdb.exe') -D $dataDir -U postgres --auth=trust -E UTF8 --no-instructions
 Assert-LastExit 'initdb'
 $smokeOutput = @()
