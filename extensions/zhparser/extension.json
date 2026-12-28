@@ -1,0 +1,92 @@
+{
+  "build": {
+    "additions": [
+      "compat/windows-compat.h (force-included PG header order and PGDLLEXPORT declarations for zhparser.c)",
+      "compat/scws-compat.h (force-included pstrdup->scws_pstrdup rename, _O_BINARY wrapper for xdb.c open(), and header ordering for libscws)",
+      "compat/scws/unistd.h (Windows shim for libscws/xdict.c unconditional #include <unistd.h>)",
+      "generated libscws/version.h from version.h.in",
+      "generated .def export list"
+    ],
+    "dependencies": [
+      {
+        "commit": "a04ef5e655213eb6b07fb57761d0eac72c281ad4",
+        "linkage": "static",
+        "name": "scws",
+        "ref": "1.2.3",
+        "repository": "hightman/scws",
+        "tree": "668fac3b12492fb0bfae5f432c856e4c6fa6565e",
+        "upstreamSourceModified": false,
+        "version": "1.2.3"
+      }
+    ],
+    "distribution": "dll-sql-tsearch_data",
+    "upstreamSourceModified": false
+  },
+  "candidateOnly": true,
+  "license": {
+    "bundled": [
+      {
+        "copyright": "Copyright (C) 2010-2013 by hightman (COPYING); 2007-2016 in configure.ac",
+        "files": [
+          "libscws/*.c",
+          "libscws/*.h"
+        ],
+        "name": "scws",
+        "notice": "Statically linked from pinned hightman/scws 1.2.3. COPYING (BSD-3-Clause) is reproduced in licenses/scws-COPYING. libscws/lock.c and lock.h carry PHP License v3.01 and University of Washington (1997) notices; reproduced in THIRD-PARTY-NOTICES.md.",
+        "spdx": "BSD-3-Clause",
+        "version": "1.2.3"
+      },
+      {
+        "copyright": "hightman (SCWS) / amutu/zhparser",
+        "files": [
+          "dict.utf8.xdb",
+          "rules.utf8.ini"
+        ],
+        "name": "scws-zh-dict-and-rules",
+        "notice": "Bundled byte-exact from amutu/zhparser v2.3 to share/tsearch_data/. rules.utf8.ini originates from hightman/scws etc/rules.utf8.ini (BSD-3-Clause). dict.utf8.xdb originates from SCWS's free general Simplified Chinese UTF-8 XDB dictionary (no per-file license header in dict.utf8.xdb; formal redistribution confirmation noted in THIRD-PARTY-NOTICES.md).",
+        "spdx": "NOASSERTION",
+        "version": "v2.3-bundled"
+      }
+    ],
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamBlob": "047740bda63daaa3dd99a4a8e984516bb9cd244d",
+        "upstreamPath": "COPYRIGHT"
+      },
+      {
+        "repositoryPath": "licenses/scws-COPYING",
+        "upstreamBlob": "cca9b78e8fe847ce212879872bd244b345666292",
+        "upstreamPath": "COPYING (hightman/scws 1.2.3)"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamBlob": null,
+        "upstreamPath": null
+      }
+    ],
+    "spdx": "PostgreSQL",
+    "verifyAgainstUpstream": true
+  },
+  "name": "zhparser",
+  "postgresql": {
+    "majors": [
+      18
+    ],
+    "note": "PG18 single-frame candidate first; PG15-17 and PG19 are later frames.",
+    "testedMinor": "18.7"
+  },
+  "schemaVersion": 1,
+  "upstream": {
+    "commit": "dd292fd591edbcb7ebee79d3c3cdc969e9cddced",
+    "controlVersion": "2.3",
+    "ref": "v2.3",
+    "repository": "amutu/zhparser",
+    "tree": "6219ed2b63cde58fea4c5ef800f72f2d8ef4bd81",
+    "version": "2.3"
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false
+  }
+}
