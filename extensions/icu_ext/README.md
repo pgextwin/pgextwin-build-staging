@@ -57,9 +57,13 @@ published or announced.
 One MSVC shim is force-included (`compat/windows-compat.h`):
 PostgreSQL 18's `fmgrprotos.h` declares `icu_unicode_version()` as a
 plain extern while `PG_FUNCTION_INFO_V1` declares it `PGDLLEXPORT`,
-which MSVC rejects (C2375, different linkage). The shim defines
-`PGDLLEXPORT` empty; DLL exports come from the generated linker
-`.def` file. No upstream source file is modified.
+which MSVC rejects (C2375, different linkage; `PGDLLEXPORT` is
+defined unconditionally in `port/win32.h`, so it cannot be
+predefined away). The shim renames the upstream implementation
+symbol to `icu_ext_icu_unicode_version_impl` in the upstream
+translation units, and `compat/icu-unicode-version-forwarder.c`
+provides the exported `icu_unicode_version` symbol forwarding to
+it. No upstream source file is modified.
 
 `build-candidate.ps1` performs the pinned-identity check, the ICU
 detection/download, the MSVC build of the unmodified upstream sources,
