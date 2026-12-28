@@ -1,80 +1,41 @@
-name: pgextwlist PG18 Windows candidate
-run-name: "pgextwlist candidate PG18 / ${{ github.ref_name }}"
+name: pgextwlist Windows PG15 single-frame candidate
+run-name: "pgextwlist PG15 / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/pgextwlist-candidate.yml"
-      - "extensions/pgextwlist/**"
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['15']
+      expected_commit:
+        description: Exact candidate commit
+        required: true
+        type: string
 permissions:
   contents: read
-concurrency:
-  group: pgextwlist-candidate-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
-  windows-pg18:
-    name: Windows PG18 candidate
+  single-major:
     if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 10
           persist-credentials: false
-      - name: Disable CRLF conversion for byte-exact upstream source
+      - name: Build, smoke, ACL and scratch package PG15
         shell: pwsh
-        run: git config --global core.autocrlf false
-      - name: Checkout pinned upstream pgextwlist
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        env:
+          TARGET_PG_MAJOR: ${{ inputs.pg_major }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          ./candidate/pgextwlist-pg15/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
+      - name: Upload result receipt only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          repository: dimitri/pgextwlist
-          ref: 729f8bf99a38d43004750d8debfd28de2fca936d
-          path: upstream
-          persist-credentials: false
-      - name: Install PostgreSQL 18.7 (Chocolatey 18.7.1)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          choco install postgresql18 --version=18.7.1 -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
-          $pgConfig = 'C:\Program Files\PostgreSQL\18\bin\pg_config.exe'
-          if (-not (Test-Path -LiteralPath $pgConfig)) {
-            $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
-            if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
-            $pgConfig = $found[0].FullName
-          }
-          & $pgConfig --version
-          "PG_ROOT=$(Split-Path -Parent (Split-Path -Parent $pgConfig))" |
-            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Build, smoke and package candidate ZIP
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & ./extensions/pgextwlist/build-candidate.ps1 `
-            -PgRoot $env:PG_ROOT `
-            -UpstreamDir (Join-Path $PWD 'upstream') `
-            -DistDir (Join-Path $PWD 'dist')
-      - name: Measure NTFS ACL boundary
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & ./extensions/pgextwlist/tests/measure-acl.ps1 -PgRoot $env:PG_ROOT -DistDir (Join-Path $PWD 'dist')
-          Get-Content -LiteralPath dist/acl-measure.txt
-      - name: Show candidate outputs
-        shell: pwsh
-        run: |
-          Get-ChildItem -File dist | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
-          Get-Content -LiteralPath dist/build-info.json
-          Get-Content -LiteralPath dist/smoke-output.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: pgextwlist-1.20-pg18-windows-x64-candidate
-          path: |
-            dist/*.zip
-            dist/SHA256SUMS.txt
-            dist/build-info.json
-            dist/smoke-output.txt
-            dist/acl-measure.txt
-          retention-days: 14
+          name: pgextwlist-pg15-probe-receipt
+          path: ${{ runner.temp }}/pgextwlist-pg15-receipt.json
+          retention-days: 7
           if-no-files-found: error
