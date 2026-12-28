@@ -196,7 +196,7 @@ index 69a6132..52da95e 100644
  #ifdef HAVE_SYS_RESOURCE_H
  #include <sys/time.h>
 diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
-index 212c063..6f6e255 100644
+index 212c063..b15ccc8 100644
 --- a/agent/lib/libstatsinfo.c
 +++ b/agent/lib/libstatsinfo.c
 @@ -7,11 +7,13 @@
@@ -454,7 +454,17 @@ index 212c063..6f6e255 100644
  }
  
  static bool
-@@ -3068,7 +3198,11 @@ StatsinfoLauncherMainLoop(void)
+@@ -2928,6 +3058,9 @@ StatsinfoLauncherMain(Datum main_arg)
+ 	pqsignal(SIGHUP, sil_sighup_handler);
+ 
+ 	/* setup the pg_statsinfo launcher state */
++	/* On Windows there is no fork inheritance; attach to shmem first. */
++	if (sil_state == NULL)
++		silShmemInit();
+ 	LWLockAcquire(sil_state->lockid, LW_EXCLUSIVE);
+ 	sil_state = ShmemInitStruct("pg_statsinfo",
+ 								silShmemSize(),
+@@ -3068,7 +3201,11 @@ StatsinfoLauncherMainLoop(void)
  				/* close pipe  */
  				close(StatsinfoFD);
  
@@ -466,7 +476,7 @@ index 212c063..6f6e255 100644
  				StatsinfoPID = 0;
  
  				if (WIFEXITED(status))
-@@ -3332,7 +3466,11 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
+@@ -3332,7 +3469,11 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
  	/* append pg_xlog if symlink */
  	join_path_components(pg_xlog, DataDir, "pg_wal");
  
@@ -478,6 +488,15 @@ index 212c063..6f6e255 100644
  	{
  		location[len] = '\0';
  		memset(values, 0, sizeof(values));
+@@ -4342,6 +4483,8 @@ lookup_sil_state(void)
+ 	bool	found;
+ 
+ 	/* lookup the pg_statsinfo launcher state with shared lock */
++	if (sil_state == NULL)
++		silShmemInit();
+ 	LWLockAcquire(sil_state->lockid, LW_SHARED);
+ 	sil_state = ShmemInitStruct("pg_statsinfo",
+ 								silShmemSize(),
 diff --git a/agent/lib/libstatsinfo.h b/agent/lib/libstatsinfo.h
 index 4a5d684..83140a5 100644
 --- a/agent/lib/libstatsinfo.h
