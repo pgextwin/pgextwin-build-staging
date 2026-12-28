@@ -9,21 +9,23 @@ from pathlib import Path
 import g1_settings_action_join as j
 import archive27_presentation as ar
 import g1_triage_binding as tr
+import g1_owner_batch_input as batch
 
 HERE=Path(__file__).resolve().parent
 BASE=Path(os.environ["PGEXTWIN_1608_INPUT_DIR"])
 MEASUREMENT=Path(os.environ["PGEXTWIN_1594_MEASUREMENT"])
 TRIAGE=Path(os.environ["PGEXTWIN_1623_TRIAGE"])
 TRIAGE_BASELINE=Path(os.environ["PGEXTWIN_1622_TRIAGE_BASELINE"])
+RUNBOOK=Path(os.environ["PGEXTWIN_1499_RUNBOOK"])
 
 class ConvergenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.result=j.compose(BASE,MEASUREMENT,triage_path=TRIAGE,triage_baseline_path=TRIAGE_BASELINE)
+        cls.result=j.compose(BASE,MEASUREMENT,triage_path=TRIAGE,triage_baseline_path=TRIAGE_BASELINE,rollback_runbook_path=RUNBOOK)
         cls.targets={r["repositoryId"]:r for l in cls.result["lines"] for r in l["targets"]}
         cls.actions=[a for l in cls.result["lines"] for a in l["actionInputs"]]
         cls.readiness=json.loads((BASE/"phase-b-cutover-readiness.json").read_text(encoding="utf-8"))
-        engine=j.existing("engine");build=j.existing("build");cls.exact_targets,snapshot=engine.load_inputs()
+        engine=j.existing("engine");cls.engine=engine;build=j.existing("build");cls.exact_targets,snapshot=engine.load_inputs();cls.snapshot=snapshot
         _,current=j.admin.load();_,current=j.admin.merge_additional(current);_,current=j.admin.merge_protection(current)
         _,current,availability=j.admin.merge_namespace(current)
         cls.settings=build.load(build.SETTINGS)
@@ -119,6 +121,64 @@ class ConvergenceTests(unittest.TestCase):
         next(a for a in bad["steps"] if a["step"]=="C-2" and a["kind"]=="require_pages_stopped")["currentObserved"]["present"]=False
         with self.assertRaises(ValueError):evaluate(triage,source,bad,self.settings)
         with self.assertRaises(ValueError):tr.load(TRIAGE_BASELINE,TRIAGE_BASELINE)
+    def test_owner_batch_current_exact_targets_and_rollback_inputs(self):
+        b=self.result["ownerBatchDirectInput"]
+        self.assertEqual(len(b["exactTargets"]),4)
+        for x in b["exactTargets"]:
+            self.assertEqual(x["current"],x["rollback"]["restoreIdentity"])
+            self.assertEqual(x["current"],self.actual_plan["expected_before"][str(x["repositoryId"])])
+            self.assertEqual(x["publicMainReadback"]["httpStatus"],200)
+            self.assertEqual(x["rollback"]["exactCurrentAdminReadback"],self.actual_plan["existing_admin_observation"][str(x["repositoryId"])])
+            self.assertFalse(x["rollback"]["actualRollbackPerformed"])
+        steps={x["line"]:x for x in b["existingOrderedCutoverAndRollbackSteps"]}
+        self.assertEqual([r["step"] for r in steps["BUILD_LINE"]["rollbackSteps"]],["BR-1","BR-2","BR-3","BR-4","BR-5"])
+        self.assertEqual([r["step"] for r in steps["CATALOG_LINE"]["rollbackSteps"]],["CR-1","CR-2","CR-3","CR-4","CR-5","CR-6"])
+        self.assertEqual(b["archiveScope"]["count"],27)
+        self.assertTrue(b["archiveScope"]["excludedFromPhaseB"])
+    def test_owner_batch_uses_existing_sixteen_slots_and_does_not_approve(self):
+        b=self.result["ownerBatchDirectInput"];template=b["ownerValueInputTemplate"]
+        self.assertEqual(set(template),{x["key"] for x in self.result["existingPlannerTriageBinding"]["mappedRows"] if x["category"]=="owner_batch_approval"})
+        self.assertEqual(len(template),16)
+        self.assertTrue(all(v=={"supplied":False,"value":None} for v in template.values()))
+        self.assertEqual(b["ownerValuesDecided"],0)
+        self.assertIsNone(b["actualApproval"]);self.assertFalse(b["actualOperation"])
+        self.assertEqual(b["existingMissingItems"],17)
+        self.assertEqual(b["runtimeObservation"]["key"],"legacy_catalog.existing_pages_stop_observed")
+        self.assertTrue(b["runtimeObservation"]["notIncludedInOwnerValueTemplate"])
+        self.assertIsNone(b["runtimeObservation"]["value"])
+        self.assertEqual(b["g1ActualOwnerConfirmation"],"0/1")
+        self.assertEqual(b["phaseBActualCutover"],"0/2")
+    def test_latest_candidate_run_metadata_is_not_a_release(self):
+        b=self.result["ownerBatchDirectInput"];e=b["latestCliCandidateRunMetadata"]
+        self.assertEqual(e["actualHead"],"cb69dec71895e6d49288a3dcc39a8495f72a3394")
+        self.assertEqual(e["metadataVerifiedCount"],3)
+        self.assertEqual({x["id"] for x in e["metadataObservations"]},{52199960324,52199960358,52199992931})
+        self.assertFalse(e["artifactOriginalsIndependentlyRechecked"])
+        self.assertFalse(e["genuineSignedFeedVerified"]);self.assertFalse(e["actualReleaseVerified"])
+    def test_synthetic_batch_values_evaluate_in_existing_planner_only(self):
+        # Synthetic fixture values only: not a proposed or approved owner target.
+        template=self.result["ownerBatchDirectInput"]["ownerValueInputTemplate"]
+        values={}
+        for key in template:
+            role,field=key.split(".",1)
+            if field=="actions_policy":v={"enabled":role.startswith("clean"),"allowed_actions":"all","sha_pinning_required":True}
+            elif field=="workflow_permissions":v={"default_workflow_permissions":"read","can_approve_pull_request_reviews":False}
+            elif field=="main_protection":
+                context="resolver" if role=="clean_build" else "validate"
+                v={"required_status_checks":{"strict":True,"checks":[{"context":context,"app_id":None}]},
+                   "enforce_admins":True,"required_pull_request_reviews":{"required_approving_review_count":1},
+                   "restrictions":None,"allow_force_pushes":False,"allow_deletions":False}
+            elif field=="pages":v={"build_type":"workflow"}
+            elif field=="topics":v=[]
+            elif field=="homepage":v=None
+            else:v=False
+            values[key]={"supplied":True,"value":v}
+        evaluated=batch.evaluate_owner_values(values,template,self.settings,self.actual_plan,self.input_delta,self.engine,self.exact_targets,self.snapshot)
+        self.assertEqual(evaluated["unsupplied"],["legacy_catalog.existing_pages_stop_observed"])
+        self.assertFalse(evaluated["settings_ready"]);self.assertIsNone(evaluated["g1_owner_selection"])
+        self.assertIsNone(evaluated["phase_b_execution_approval"]);self.assertFalse(evaluated["actual_mutation_executed"])
+        bad=copy.deepcopy(values);bad.pop(next(iter(bad)))
+        with self.assertRaises(ValueError):batch.evaluate_owner_values(bad,template,self.settings,self.actual_plan,self.input_delta,self.engine,self.exact_targets,self.snapshot)
     def test_clean_specific_goals_from_existing_comparators(self):
         b={r["field"]:r for r in self.targets[1512723678]["goalComparisons"]}
         c={r["field"]:r for r in self.targets[1512723737]["goalComparisons"]}
@@ -284,12 +344,12 @@ class ConvergenceTests(unittest.TestCase):
         self.assertFalse(self.result["settingsChanged"])
     def test_cli_deterministic_and_candidate_matches(self):
         p=subprocess.run([sys.executable,"-B",str(HERE/"g1_settings_action_join.py"),
-                          "--readiness-dir",str(BASE),"--measurement",str(MEASUREMENT),"--triage-input",str(TRIAGE),"--triage-baseline",str(TRIAGE_BASELINE)],
+                          "--readiness-dir",str(BASE),"--measurement",str(MEASUREMENT),"--triage-input",str(TRIAGE),"--triage-baseline",str(TRIAGE_BASELINE),"--rollback-runbook",str(RUNBOOK)],
                          capture_output=True,text=True,check=True)
         self.assertEqual(json.loads(p.stdout),self.result)
         candidate=HERE/"g1-settings-action-input.json"
         if candidate.exists():self.assertEqual(candidate.read_text(encoding="utf-8"),p.stdout)
     def test_wrong_measured_source_rejected(self):
-        with self.assertRaises(ValueError):j.compose(BASE,BASE/"phase-b-cutover-readiness.json",triage_path=TRIAGE,triage_baseline_path=TRIAGE_BASELINE)
+        with self.assertRaises(ValueError):j.compose(BASE,BASE/"phase-b-cutover-readiness.json",triage_path=TRIAGE,triage_baseline_path=TRIAGE_BASELINE,rollback_runbook_path=RUNBOOK)
 
 if __name__=="__main__":unittest.main()
