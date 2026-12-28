@@ -76,8 +76,8 @@ $receipt.lz4Commit='36f36d0f3e59668936da3d2b3a48e85cd1613062'
 $lic=(& git -C "$env:CLICK_SCRATCH\lz4" hash-object --no-filters lib/LICENSE).Trim()
 if($LASTEXITCODE -ne 0 -or $lic -cne '488491695a6b6984aa3a49a8392b192ed2bcac1d'){throw 'LZ4 license blob mismatch'}
 $receipt.lz4LicenseBlob=$lic
-Get-PinnedSource 'https://github.com/facebook/zstd.git' "$env:CLICK_SCRATCH\zstd" '916e8e70b33317d469a41ee837e47317815c8'
-$receipt.zstdCommit='916e8e70b33317d469a41ee837e47317815c8'
+Get-PinnedSource 'https://github.com/facebook/zstd.git' "$env:CLICK_SCRATCH\zstd" '916e8e70b33317d469a41ee837e47317807815c8'
+$receipt.zstdCommit='916e8e70b33317d469a41ee837e47317807815c8'
 $lic=(& git -C "$env:CLICK_SCRATCH\zstd" hash-object --no-filters LICENSE).Trim()
 if($LASTEXITCODE -ne 0){throw 'Zstd license read failed'}
 $receipt.zstdLicenseBlob=$lic
