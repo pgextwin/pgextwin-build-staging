@@ -12,6 +12,7 @@ $receipt=[ordered]@{
     status='fail';phase='preflight';pgMajor=18;candidateCommit=$null;sourceCommit=$null;sourceLicenseBlob=$null
     freeTdsCommit=$null;freeTdsLicenseBlob=$null;sdkSha256=$null;sdkBytes=$null;postgres=$null
     gperfVersion=$null;iconvMode=$null;tlsMode=$null;dllSha256=$null;sybdbSha256=$null;dynamicDependencies=$false
+    iconvSdkImportSha256=$null;iconvRuntimeSha256=$null;iconvGeneratedImportSha256=$null;iconvExports=@()
     load=$false;createExtension=$false;extensionVersion=$null
     zipSha256=$null;zipBytes=$null;zipEntries=0;cleanup=$false;originalUpload=$false;formalRedistribution=$false
     candidateOnly=$true;liveTdsConnectionTested=$false
@@ -95,14 +96,38 @@ $ErrorActionPreference = 'Continue'
 $pg = "$env:TDS_SCRATCH\edb\pgsql"
 $ft = "$env:TDS_SCRATCH\freetds"
 # Preserve the measured PG17 dynamic EDB path; no silent TLS downgrade.
-# PG18 SDK lists libiconv.lib (Run 52352764637); FreeTDS expects iconv.lib.
+# PG18.7-4 SDK libiconv.lib has only descriptor symbols (Run 52353407358).
+# Its same-SDK libiconv-2.dll exports the three missing functions; create
+# a scratch MSVC import library for these verified exports, not a new DLL.
 $edbIconvLib=Join-Path $pg 'lib\libiconv.lib'
-if (-not ((Test-Path "$pg\include\iconv.h") -and (Test-Path -LiteralPath $edbIconvLib))){throw 'EDB libiconv dynamic input unavailable'}
+$edbIconvDll=Join-Path $pg 'bin\libiconv-2.dll'
+if (-not ((Test-Path "$pg\include\iconv.h") -and (Test-Path -LiteralPath $edbIconvLib) -and (Test-Path -LiteralPath $edbIconvDll))){throw 'EDB libiconv dynamic input unavailable'}
+$receipt.iconvSdkImportSha256=(Get-FileHash -LiteralPath $edbIconvLib -Algorithm SHA256).Hash.ToLowerInvariant()
+$receipt.iconvRuntimeSha256=(Get-FileHash -LiteralPath $edbIconvDll -Algorithm SHA256).Hash.ToLowerInvariant()
+Write-Host "EDB_ICONV_IMPORT_SHA256 $($receipt.iconvSdkImportSha256)"
+Write-Host "EDB_ICONV_RUNTIME_SHA256 $($receipt.iconvRuntimeSha256)"
+$requiredIconvExports=@('libiconv_open','libiconv','libiconv_close')
+$exportsText=(& dumpbin.exe /nologo /exports $edbIconvDll | Out-String)
+if($LASTEXITCODE -ne 0){throw 'EDB libiconv DLL export inspection failed'}
+foreach($symbol in $requiredIconvExports){
+    if($exportsText -notmatch ('(?m)^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+'+[regex]::Escape($symbol)+'\s*$')){throw "EDB libiconv DLL missing exact export: $symbol"}
+}
+$receipt.iconvExports=$requiredIconvExports
 New-Item -ItemType Directory -Path "$ft\iconv\include","$ft\iconv\lib" -Force | Out-Null
 Copy-Item "$pg\include\iconv.h" "$ft\iconv\include\"
 $ftIconvLib=Join-Path $ft 'iconv\lib\iconv.lib'
-Copy-Item -LiteralPath $edbIconvLib -Destination $ftIconvLib
-if ((Get-FileHash -LiteralPath $edbIconvLib -Algorithm SHA256).Hash -cne (Get-FileHash -LiteralPath $ftIconvLib -Algorithm SHA256).Hash){throw 'EDB iconv import library copy SHA mismatch'}
+$iconvDef=Join-Path $ft 'iconv\lib\iconv.def'
+@('LIBRARY libiconv-2.dll','EXPORTS')+@($requiredIconvExports | ForEach-Object {'    '+$_}) |
+    Set-Content -LiteralPath $iconvDef -Encoding ascii
+& lib.exe /nologo /machine:x64 "/def:$iconvDef" "/out:$ftIconvLib" | Out-Host
+if($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $ftIconvLib)){throw 'EDB libiconv import library generation failed'}
+$coff=(& dumpbin.exe /nologo /linkermember:1 $ftIconvLib | Out-String)
+if($LASTEXITCODE -ne 0){throw 'Generated iconv import library inspection failed'}
+foreach($symbol in $requiredIconvExports){
+    if($coff -notmatch ('(?m)\s+'+[regex]::Escape($symbol)+'\s*$')){throw "Generated iconv import library missing symbol: $symbol"}
+}
+$receipt.iconvGeneratedImportSha256=(Get-FileHash -LiteralPath $ftIconvLib -Algorithm SHA256).Hash.ToLowerInvariant()
+Write-Host "GEN_ICONV_IMPORT_SHA256 $($receipt.iconvGeneratedImportSha256)"
 $receipt.iconvMode='edb-libiconv-dynamic'
 choco install gperf --version=3.1.0 -y --no-progress | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'gperf install failed' }
@@ -188,6 +213,7 @@ foreach ($f in @("$out\tds_fdw.dll", $sybDll)) {
   Write-Host $deps
   if($f -eq $sybDll){
     if($deps -notmatch '(?i)libssl[^ \r\n]*\.dll' -or $deps -notmatch '(?i)libcrypto[^ \r\n]*\.dll'){throw 'Expected EDB OpenSSL dynamic dependencies absent'}
+    if($deps -notmatch '(?im)^\s*libiconv-2\.dll\s*$'){throw 'Expected EDB iconv dynamic dependency absent'}
     $receipt.sybdbSha256=(Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant()
   } else {
     if($deps -notmatch '(?i)sybdb\.dll'){throw 'Expected sybdb dynamic dependency absent'}
