@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ConfigPath,[Parameter(Mandatory=$true)][string]$ProbeFeature)
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
-$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
+$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=19;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
 $receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
 $root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
 $running=$false
@@ -36,10 +36,10 @@ function Download($u,$p,$sha) {
  if ((Get-ProbeSha256 $p) -cne $sha) { throw 'download digest mismatch' }
 }
 try {
- if ($c.pgMajor -ne 18 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
+ if ($c.pgMajor -ne 19 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
  if ($ProbeFeature -cne $c.probeFeature) { throw 'explicit candidate feature selection differs from this probe' }
- $features='pg18,'+$ProbeFeature
- $r.features=@('pg18',$ProbeFeature);$r.featureScope='candidate experiment only';$r.formalFeatureScopeSelected=$false
+ $features='pg19,'+$ProbeFeature
+ $r.features=@('pg19',$ProbeFeature);$r.featureScope='candidate experiment only';$r.formalFeatureScopeSelected=$false
  New-Item -ItemType Directory -Path $root | Out-Null
  $r.stage='postgresql'
  $pgZip=Join-Path $root 'postgresql.zip';$pgExtract=Join-Path $root 'pg'
@@ -49,7 +49,7 @@ try {
  if ($pgConfigs.Count -ne 1) { throw 'pg_config not unique' }
  $pgBin=$pgConfigs[0].DirectoryName;$pgHome=Split-Path -Parent $pgBin;$pgConfig=$pgConfigs[0].FullName
  $r.pgVersion=(& $pgConfig --version).Trim()
- if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 18[.]7\b') { throw 'PG version mismatch' }
+ if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 19[.]0\b') { throw 'PG version mismatch' }
  $vswhere=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=(& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
  if (-not $vs) { throw 'MSVC unavailable' }
@@ -76,17 +76,49 @@ try {
  foreach ($entry in $c.localManifests) { Blob $entry.path $entry.gitBlob }
  if ($c.lockMode -eq 'upstream-lock') { Blob 'Cargo.lock' $c.lockGitBlob }
  elseif (Test-Path Cargo.lock) { throw 'unexpected upstream lock' }
- # Run 52362891302: Windows bindgen signedness, four source expressions / five compiler diagnostics.
- # PG18.7 C headers define import enum values 0,1,2 and COMPARE_GT / BTGreaterStrategyNumber = 5.
- # Keep repr(u32), callback mapping, ordering semantics, other PG branches, and Cargo.lock unchanged.
+ # Independent PG19 experiment: upstream v0.6.4 advertises through PG18 only.
+ # Fixed pgrx 0.19.2 declares pg19. PG19.0 pathnode/PathKey declarations and assigned FDW callback signatures match the relevant PG18 forms; no dependency bump.
+ # Extend only exact feature selectors; keep previously measured import enum casts; sort normalizes its small comparison enum to u32 on PG19.
  $r.windowsTypeCasts=@{sourceRun=52362891302;sourceFiles=@(
  (Apply-ExactProbeCasts 'supabase-wrappers/src/import_foreign_schema.rs' 'a3f7b31a538b11c8d9d12ffe06a6fb39a012596b' @(
   @{before='    FdwImportSchemaAll = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_ALL,';after='    FdwImportSchemaAll = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_ALL as u32,'},
   @{before='    FdwImportSchemaLimitTo = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_LIMIT_TO,';after='    FdwImportSchemaLimitTo = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_LIMIT_TO as u32,'},
   @{before='    FdwImportSchemaExcept = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_EXCEPT,';after='    FdwImportSchemaExcept = pgrx::pg_sys::ImportForeignSchemaType::FDW_IMPORT_SCHEMA_EXCEPT as u32,'}
  ))
+ )}
+ $r.pg19Compatibility=@{upstreamPg19Declared=$false;experimental=$true;sourceFiles=@(
+ (Apply-ExactProbeCasts 'wrappers/Cargo.toml' '1416362ae7142ca22b4de586c96d2552f88c0e44' @(
+  @{before='pg18 = ["pgrx/pg18", "pgrx-tests/pg18", "supabase-wrappers/pg18"]';after='pg18 = ["pgrx/pg18", "pgrx-tests/pg18", "supabase-wrappers/pg18"]
+pg19 = ["pgrx/pg19", "pgrx-tests/pg19", "supabase-wrappers/pg19"]'}
+ ))
+ (Apply-ExactProbeCasts 'supabase-wrappers/Cargo.toml' 'f12b11966a2561725b0f125aa964a0261199b310' @(
+  @{before='pg18 = ["pgrx/pg18"]';after='pg18 = ["pgrx/pg18"]
+pg19 = ["pgrx/pg19"]'}
+ ))
+ (Apply-ExactProbeCasts 'supabase-wrappers/src/interface.rs' '13f8ab05684972521199e26cda4624eeba47d296' @(
+  @{before='                feature = "pg18"
+';after='                feature = "pg18",
+                feature = "pg19"
+'}
+ ))
+ (Apply-ExactProbeCasts 'supabase-wrappers/src/lib.rs' '0fc483d58d7756ac2ec7cf2037062a6c088b5e7a' @(
+  @{before='    feature = "pg18"
+';after='    feature = "pg18",
+    feature = "pg19"
+'}
+ ))
+ (Apply-ExactProbeCasts 'supabase-wrappers/src/scan.rs' '2aacb2457d6759a680f3a7498e2baee645385195' @(
+  @{before='#[cfg(feature = "pg18")]';after='#[cfg(any(feature = "pg18", feature = "pg19"))]'},
+  @{before='#[cfg(any(feature = "pg17", feature = "pg18"))]';after='#[cfg(any(feature = "pg17", feature = "pg18", feature = "pg19"))]'}
+ ))
+ (Apply-ExactProbeCasts 'supabase-wrappers/src/upper.rs' '9467d66c3d7572f91c4bea28fb2e838680219e4f' @(
+  @{before='#[cfg(feature = "pg18")]';after='#[cfg(any(feature = "pg18", feature = "pg19"))]'},
+  @{before='#[cfg(any(feature = "pg17", feature = "pg18"))]';after='#[cfg(any(feature = "pg17", feature = "pg18", feature = "pg19"))]'}
+ ))
  (Apply-ExactProbeCasts 'supabase-wrappers/src/sort.rs' '6d008ddb0b93cacb0d9ddea4a5a7c3a32a6f0bf2' @(
-  @{before='                reversed: (*pathkey).pk_cmptype == pg_sys::BTGreaterStrategyNumber,';after='                reversed: (*pathkey).pk_cmptype == pg_sys::BTGreaterStrategyNumber as i32,'}
+  @{before='#[cfg(feature = "pg18")]';after='#[cfg(any(feature = "pg18", feature = "pg19"))]'},
+  @{before='#[cfg(not(feature = "pg18"))]';after='#[cfg(not(any(feature = "pg18", feature = "pg19")))]'},
+  @{before='                reversed: (*pathkey).pk_cmptype == pg_sys::BTGreaterStrategyNumber,';after='                reversed: (*pathkey).pk_cmptype as u32 == pg_sys::BTGreaterStrategyNumber,'}
  ))
  )}
  $r.stage='toolchain'
@@ -99,7 +131,7 @@ try {
  N cargo @('install','--locked','cargo-pgrx','--version',$c.pgrxVersion)
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)
- N cargo @('pgrx','init','--pg18',$pgConfig,'--no-run')
+ N cargo @('pgrx','init','--pg19',$pgConfig,'--no-run')
  $r.stage='dependency-resolution'
  if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
@@ -124,10 +156,10 @@ try {
  Copy-Item -LiteralPath $ctls[0].FullName -Destination (Join-Path $payload 'share\extension')
  foreach ($f in $sqls) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'share\extension') }
  $r.stage='licenses'
- # The pinned root license applies to this workspace. The private-to-publish wrappers crate
- # does not declare a license field; give the license tools its existing root Apache-2.0
- # text/metadata in scratch, without changing source code or the dependency lock.
- Blob $c.manifestPath $c.manifestGitBlob
+ # The pinned root license applies to this workspace. The wrappers crate lacks a license field;
+ # connect the same root license metadata only after checking the PG19 manifest postimage.
+ $manifestCompat=@($r.pg19Compatibility.sourceFiles | Where-Object { $_.path -ceq $c.manifestPath })
+ if ($manifestCompat.Count -ne 1 -or (Get-ProbeSha256 (Join-Path $src $c.manifestPath)) -cne $manifestCompat[0].postSha256) { throw 'PG19 manifest postimage mismatch before license metadata' }
  $manifestText=[IO.File]::ReadAllText((Join-Path $src $c.manifestPath))
  $manifestPattern='(?m)^\[package\](\r?\n)'
  if ([regex]::Matches($manifestText,$manifestPattern).Count -ne 1 -or $manifestText -match '(?m)^license\s*=') { throw 'local manifest license metadata preimage mismatch' }
