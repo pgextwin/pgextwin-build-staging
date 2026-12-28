@@ -79,7 +79,7 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $data = "$env:RUNNER_TEMP\data"
-          $jdk = $env:JAVA_HOME_17_X64
+          $jdk = $env:JAVA_HOME_11_X64
           if (-not $jdk) { $jdk = $env:JAVA_HOME_21_X64 }
           Write-Host "RUNTIME_JDK $jdk"
           & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
@@ -89,8 +89,7 @@ jobs:
           port = 55434
           listen_addresses = '127.0.0.1'
           pljava.libjvm_location = '$jvm'
-          pljava.vmoptions = '-Djava.security.manager=disallow -Xshare:off'
-          pljava.allow_unenforced = true
+          pljava.vmoptions = '-Xshare:off'
           client_min_messages = debug1
           logging_collector = on
           log_directory = 'log'
@@ -106,7 +105,42 @@ jobs:
           Write-Host "JVM_CONF_VALUE $jvm"
           Get-ChildItem Env: | Where-Object Name -like 'JAVA*' | Format-Table -AutoSize | Out-Host
           Get-ChildItem "$jdk\bin\server" | Select-Object Name,Length | Format-Table | Out-Host
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
+          foreach ($line in $envDump) {
+            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
+          }
           $env:Path = "$jdk\bin;$jdk\bin\server;$env:Path"
+          @'
+          #include <windows.h>
+          #include <stdio.h>
+          #include "jni.h"
+          int main(int argc, char **argv) {
+            HMODULE h = LoadLibraryA(argv[1]);
+            printf("LOADLIB %p err %lu\n", (void*)h, GetLastError()); fflush(stdout);
+            if (!h) return 2;
+            typedef jint (JNICALL *CreateVM)(JavaVM **, void **, void *);
+            CreateVM create = (CreateVM)GetProcAddress(h, "JNI_CreateJavaVM");
+            printf("CREATE_FN %p\n", (void*)create); fflush(stdout);
+            JavaVMOption opts[1]; opts[0].optionString = "-Xshare:off"; opts[0].extraInfo = NULL;
+            JavaVMInitArgs args; args.version = JNI_VERSION_10; args.nOptions = 1;
+            args.options = opts; args.ignoreUnrecognized = JNI_TRUE;
+            JavaVM *vm = NULL; JNIEnv *env = NULL;
+            jint rc = create(&vm, (void**)&env, &args);
+            printf("CREATE_VM_RC %d vm %p env %p\n", (int)rc, (void*)vm, (void*)env); fflush(stdout);
+            return rc == JNI_OK ? 0 : 3;
+          }
+          '@ | Set-Content -LiteralPath "$env:RUNNER_TEMP\jni_test.c" -Encoding ascii
+          cl.exe /nologo /MD "/I$jdk\include" "/I$jdk\include\win32" "$env:RUNNER_TEMP\jni_test.c" "/Fe:$env:RUNNER_TEMP\jni_test.exe" | Out-Host
+          $jt = Start-Process -FilePath "$env:RUNNER_TEMP\jni_test.exe" -ArgumentList "$jdk\bin\server\jvm.dll" -PassThru -NoNewWindow `
+                  -RedirectStandardOutput "$env:RUNNER_TEMP\jni.out" -RedirectStandardError "$env:RUNNER_TEMP\jni.err"
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not $jt.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+          Get-Content "$env:RUNNER_TEMP\jni.out","$env:RUNNER_TEMP\jni.err" -ErrorAction SilentlyContinue | Out-Host
+          Write-Host "JNI_TEST_EXITED $($jt.HasExited) CODE $(if ($jt.HasExited) { $jt.ExitCode })"
+          if (-not $jt.HasExited) { Stop-Process -Id $jt.Id -Force; throw 'JNI_CreateJavaVM isolation test timed out' }
+          if ($jt.ExitCode -ne 0) { throw "JNI_CreateJavaVM isolation test failed ($($jt.ExitCode))" }
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
@@ -116,8 +150,9 @@ jobs:
             $ceArgs = $base + @('-c','CREATE EXTENSION pljava;')
             $proc = Start-Process -FilePath $psql -ArgumentList $ceArgs -PassThru -NoNewWindow `
                       -RedirectStandardOutput $ceOut -RedirectStandardError $ceErr
-            $done = $proc.WaitForExit(90000)
-            Write-Host "CE_WAIT_DONE $done EXITED $($proc.HasExited)"
+            $deadline = (Get-Date).AddSeconds(90)
+            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
+            Write-Host "CE_WAIT_EXITED $($proc.HasExited)"
             Get-Content $ceOut,$ceErr -ErrorAction SilentlyContinue | Out-Host
             if (-not $proc.HasExited) {
               Write-Host 'CREATE_EXTENSION_TIMEOUT_90S'
