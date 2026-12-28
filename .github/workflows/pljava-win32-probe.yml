@@ -109,7 +109,7 @@ jobs:
             $psql = "$pg\bin\psql.exe"
             $base = @('-h','127.0.0.1','-p','55434','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At')
             $ceOut = "$env:RUNNER_TEMP\create-ext.out"; $ceErr = "$env:RUNNER_TEMP\create-ext.err"
-            $ceArgs = @base + @('-c','CREATE EXTENSION pljava;')
+            $ceArgs = $base + @('-c','CREATE EXTENSION pljava;')
             $proc = Start-Process -FilePath $psql -ArgumentList $ceArgs -PassThru -NoNewWindow `
                       -RedirectStandardOutput $ceOut -RedirectStandardError $ceErr
             $done = Wait-Process -Id $proc.Id -Timeout 120 -ErrorAction SilentlyContinue
