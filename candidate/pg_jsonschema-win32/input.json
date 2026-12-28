@@ -1,0 +1,58 @@
+{
+  "schema": "pgextwin.windows-candidate-probe/v1",
+  "candidateOnly": true,
+  "extension": "pg_jsonschema",
+  "upstreamRepo": "supabase/pg_jsonschema",
+  "tag": "v0.3.4",
+  "commit": "cbe74b570d38aa0c4d42914e7a118bcb3adaee7a",
+  "license": "Apache-2.0",
+  "licensePath": "LICENSE",
+  "licenseGitBlob": "79a3213f44e8da136230ab6b003b9f207b951e35",
+  "manifestPath": "Cargo.toml",
+  "manifestGitBlob": "3e65ac537336a3708565aab6ff041ebaa7b43e79",
+  "rootManifestGitBlob": "3e65ac537336a3708565aab6ff041ebaa7b43e79",
+  "controlPath": "pg_jsonschema.control",
+  "controlGitBlob": "780599069e173e0e98ff71532fb6c69de42a5da4",
+  "pgrxVersion": "0.16.1",
+  "packageVersion": "0.3.4",
+  "pgMajor": 17,
+  "architecture": "x64",
+  "lockMode": "upstream-lock",
+  "lockGitBlob": "713e77fd7f91ab83c6ec6eaf88d3bdd95c4c6fee",
+  "expectedLockPackages": 269,
+  "features": [
+    "pg17"
+  ],
+  "target": "x86_64-pc-windows-msvc",
+  "postgresql": {
+    "version": "17.12-4",
+    "file": "postgresql-17.12-4-windows-x64-binaries.zip",
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip",
+    "sha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
+    "sourceStagingPr": 1769,
+    "sourceHead": "14f87119d009120d312e409d0275a674cdc8a9f3"
+  },
+  "tools": {
+    "rust": "1.96.0",
+    "rustSource": "https://github.com/rust-lang/rust/releases/tag/1.96.0",
+    "cargoAbout": "0.9.3",
+    "cargoAboutSource": "https://github.com/EmbarkStudios/cargo-about/releases/tag/0.9.3",
+    "cargoDeny": "0.22.3",
+    "cargoDenySource": "https://github.com/EmbarkStudios/cargo-deny/releases/tag/0.22.3",
+    "candidateSelectionOnly": true,
+    "llvmAndMsvc": "runner toolchain measured, no independent version pin supplied"
+  },
+  "vectorDependency": null,
+  "input": {
+    "pr": 1763,
+    "head": "fdd5352f9edaaddc08d513dc97f0811317daf48a"
+  },
+  "smokeSql": "CREATE EXTENSION pg_jsonschema;\nDO $$\nBEGIN\n IF json_matches_schema('{\"type\":\"object\"}'::json,'{}'::json) IS DISTINCT FROM TRUE THEN\n  RAISE EXCEPTION 'valid object rejected';\n END IF;\n IF json_matches_schema('{\"type\":\"object\"}'::json,'[]'::json) IS DISTINCT FROM FALSE THEN\n  RAISE EXCEPTION 'invalid array accepted';\n END IF;\nEND $$;\nSELECT 'PROBE_OK';",
+  "outputPolicy": {
+    "candidateZip": "runner scratch only",
+    "artifact": "receipt JSON only",
+    "officialInclusion": false,
+    "publication": false,
+    "signature": false
+  }
+}
