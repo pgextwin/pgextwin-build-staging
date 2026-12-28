@@ -114,7 +114,7 @@ $dataDir = Join-Path $work 'data'; $logFile = Join-Path $work 'postgres.log'; $p
 Assert-LastExit 'initdb'
 $smokeOutput = @()
 try {
-    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -l $logFile -o "-p $port -c listen_addresses=127.0.0.1 -c session_preload_libraries=pgextwlist -c extwlist.extensions=hstore" -w start
+    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -l $logFile -o "-p $port -c listen_addresses=127.0.0.1 -c session_preload_libraries=pgextwlist -c extwlist.extensions=dblink" -w start
     Assert-LastExit 'pg_ctl start'
     $smokeOutput = @(& (Join-Path $bindir 'psql.exe') -h 127.0.0.1 -p $port -U postgres -d postgres -v ON_ERROR_STOP=1 -At -f (Join-Path $PSScriptRoot 'tests\smoke.sql') 2>&1)
     $psqlExit = $LASTEXITCODE
@@ -125,11 +125,13 @@ try {
     if (Test-Path -LiteralPath $logFile) { Get-Content -LiteralPath $logFile -Tail 20 | ForEach-Object { Write-Host $_ } }
 }
 $smokeText = $smokeOutput -join "`n"
-foreach ($check in @('guc_extensions=hstore', 'smoke_user_is_super=false', 'whitelisted_hstore_installed=true',
-                     'hstore_works=true', 'nonwhitelisted_dblink_blocked=true', 'whitelisted_hstore_dropped=true')) {
+foreach ($check in @('guc_extensions=dblink', 'smoke_user_is_super=false', 'whitelisted_dblink_installed=true',
+                     'dblink_works=true', 'dblink_query=42', 'dblink_disconnect=true',
+                     'nonwhitelisted_postgres_fdw_blocked=true', 'nonwhitelisted_not_installed=true',
+                     'whitelisted_dblink_dropped=true')) {
     if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
 }
-Write-Host 'Smoke: all 6 checks true'
+Write-Host 'Smoke: all 9 checks true'
 
 $notice = @"
 pgextwlist $Version - unofficial Windows x64 candidate build by pgextwin
@@ -189,7 +191,7 @@ $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerIn
 $info = [ordered]@{ extension='pgextwlist'; version=$Version; candidateOnly=$true
     upstreamRepository='dimitri/pgextwlist'; upstreamTag="v$Version"; upstreamCommit=$ExpectedCommit; upstreamTree=$ExpectedTree
     postgresql=$pgVersion; architecture='x64'; license='PostgreSQL'
-    dllBytes=$dllSize; dllSha256=$dllHash; exportsVerified=$exports.Count; smokeChecksTrue=6
+    dllBytes=$dllSize; dllSha256=$dllHash; exportsVerified=$exports.Count; smokeChecksTrue=9
     zip=$zipName; zipSha256=$zipHash; zipEntries=$entries; sourceZipEntries=$sourceEntries }
 [IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'), ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
 Write-Host 'Candidate build, smoke and packaging complete.'

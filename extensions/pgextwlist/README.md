@@ -15,8 +15,10 @@ not a publication, and not an official upstream release.
   loaded via `local_preload_libraries` / `session_preload_libraries`
   with `extwlist.extensions` naming the whitelist.
 - Scope of this frame: one PostgreSQL 18 Windows x64 candidate build
-  with a disposable-cluster smoke (whitelisted `hstore` installs for a
-  non-superuser, non-whitelisted `dblink` is refused). PG15-17 and PG19
+  with a disposable-cluster smoke (whitelisted untrusted `dblink`
+  installs for a non-superuser via the superuser-override path,
+  non-whitelisted `postgres_fdw` falls through to PostgreSQL's own
+  permission check and is refused). PG15-17 and PG19
   are later frames.
 
 ## Windows build approach
