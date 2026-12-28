@@ -2,7 +2,7 @@ diff --git a/extensions/pg_similarity/adapter.ps1 b/extensions/pg_similarity/ada
 new file mode 100644
 --- /dev/null
 +++ b/extensions/pg_similarity/adapter.ps1
-@@ -0,0 +1,249 @@
+@@ -0,0 +1,251 @@
 +[CmdletBinding()]
 +param(
 +    [Parameter(Mandatory = $true)][string]$PgRoot,
@@ -251,12 +251,14 @@ new file mode 100644
 +current behaviour documented as a limitation.
 +"@
 +
++# Preserve notice text; canonical LF agrees with the verified per-major license input.
++$notice = $notice.Replace("`r`n", "`n")
 +[IO.File]::WriteAllText((Join-Path $BuildOutputDir 'NOTICE.md'), $notice, [Text.UTF8Encoding]::new($false))
 diff --git a/extensions/pg_similarity/extension.json b/extensions/pg_similarity/extension.json
 new file mode 100644
 --- /dev/null
 +++ b/extensions/pg_similarity/extension.json
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,184 @@
 +{
 +  "schemaVersion": 1,
 +  "name": "pg_similarity",
@@ -322,8 +324,8 @@ new file mode 100644
 +        ]
 +      },
 +      {
-+        "source": "buildOutput",
-+        "path": "NOTICE.md",
++        "source": "license",
++        "path": "licenses/NOTICE-pg{pgMajor}.md",
 +        "destination": "NOTICE.md",
 +        "targets": [
 +          "zip"
@@ -372,12 +374,73 @@ new file mode 100644
 +  },
 +  "license": {
 +    "verifyAgainstUpstream": true,
-+    "files": [
-+      {
-+        "repositoryPath": "licenses/COPYRIGHT",
-+        "upstreamPath": "COPYRIGHT"
-+      }
-+    ]
++    "perPostgresql": {
++      "15": [
++        {
++          "repositoryPath": "licenses/COPYRIGHT",
++          "upstreamPath": "COPYRIGHT"
++        },
++        {
++          "repositoryPath": "licenses/NOTICE-pg15.md",
++          "origin": "build",
++          "generatedSource": "buildOutput",
++          "generatedPath": "NOTICE.md",
++          "sha256": "4c7dc2f8f2784133f1f6b15a971626515a216be290cafb8b537142b66fab3a3d"
++        }
++      ],
++      "16": [
++        {
++          "repositoryPath": "licenses/COPYRIGHT",
++          "upstreamPath": "COPYRIGHT"
++        },
++        {
++          "repositoryPath": "licenses/NOTICE-pg16.md",
++          "origin": "build",
++          "generatedSource": "buildOutput",
++          "generatedPath": "NOTICE.md",
++          "sha256": "b237785e4dac50c5f1171a28b838a92712189763a71a64d874ff9d9cf6283ca9"
++        }
++      ],
++      "17": [
++        {
++          "repositoryPath": "licenses/COPYRIGHT",
++          "upstreamPath": "COPYRIGHT"
++        },
++        {
++          "repositoryPath": "licenses/NOTICE-pg17.md",
++          "origin": "build",
++          "generatedSource": "buildOutput",
++          "generatedPath": "NOTICE.md",
++          "sha256": "cfb6701fda40177d15a1abeb6bd957dc34754b6cd4a25cf960e4e414f8704d86"
++        }
++      ],
++      "18": [
++        {
++          "repositoryPath": "licenses/COPYRIGHT",
++          "upstreamPath": "COPYRIGHT"
++        },
++        {
++          "repositoryPath": "licenses/NOTICE-pg18.md",
++          "origin": "build",
++          "generatedSource": "buildOutput",
++          "generatedPath": "NOTICE.md",
++          "sha256": "1ef2fd1752aed40f657ac4bf839ebcca5e8e1b1c00e5ec7ce95c2a1e37e60d0c"
++        }
++      ],
++      "19": [
++        {
++          "repositoryPath": "licenses/COPYRIGHT",
++          "upstreamPath": "COPYRIGHT"
++        },
++        {
++          "repositoryPath": "licenses/NOTICE-pg19.md",
++          "origin": "build",
++          "generatedSource": "buildOutput",
++          "generatedPath": "NOTICE.md",
++          "sha256": "6c08ca151073957ff2e92f2f2e634c998928b27cb9825f1cb57769547e664499"
++        }
++      ]
++    }
 +  }
 +}
 diff --git a/extensions/pg_similarity/tests/smoke-test.ps1 b/extensions/pg_similarity/tests/smoke-test.ps1
@@ -1578,5 +1641,165 @@ diff --git a/THIRD-PARTY-NOTICES.md b/THIRD-PARTY-NOTICES.md
 +++ b/THIRD-PARTY-NOTICES.md
 @@ -30,2 +30,3 @@
  | pg_show_plans | [LICENSE](extensions/pg_show_plans/licenses/LICENSE) |
-+| pg_similarity | [COPYRIGHT](extensions/pg_similarity/licenses/COPYRIGHT) |
++| pg_similarity | [COPYRIGHT](extensions/pg_similarity/licenses/COPYRIGHT), [NOTICE PG15](extensions/pg_similarity/licenses/NOTICE-pg15.md), [NOTICE PG16](extensions/pg_similarity/licenses/NOTICE-pg16.md), [NOTICE PG17](extensions/pg_similarity/licenses/NOTICE-pg17.md), [NOTICE PG18](extensions/pg_similarity/licenses/NOTICE-pg18.md), [NOTICE PG19](extensions/pg_similarity/licenses/NOTICE-pg19.md) |
  | pg_squeeze | [LICENSE](extensions/pg_squeeze/licenses/LICENSE) |
+diff --git a/extensions/pg_similarity/licenses/NOTICE-pg15.md b/extensions/pg_similarity/licenses/NOTICE-pg15.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_similarity/licenses/NOTICE-pg15.md
+@@ -0,0 +1,26 @@
++pg_similarity 1.0 - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: eulerto/pg_similarity
++Upstream ref: master (not the pg_similarity_1_0 tag)
++Upstream commit: 3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6
++Upstream tree: 2e25284cff67a53c7a5c3b475c715cc4f7353640
++PostgreSQL: PostgreSQL 15.20 (major 15)
++Architecture: Windows x64
++License: BSD-3-Clause; see COPYRIGHT for the full text.
++
++pgextwin patch applied on top of the pinned upstream tree:
++patches/0001-qgram-empty-short-and-gin-index-consistency.patch (also included in this ZIP). It fixes qgram on
++empty/one-character strings and GIN index/sequential scan agreement;
++see the patch header and README in the staging repository.
++Existing gin_similarity_ops indexes built with an unpatched build must
++be REINDEXed.
++
++Known limitation: Tokenization in this build is case-sensitive:
++although the upstream README states that tokens are lowercase,
++PGS_IGNORE_CASE never reaches tokenizer.c, so uppercase and lowercase
++forms do not match each other (block('EULER', 'euler') = 0). By
++upstream design, non-ASCII input is tokenized byte by byte (UTF-8),
++where identical strings score 1 and qgram returns 0.4 for single
++differing Japanese characters. This build is shipped with this
++current behaviour documented as a limitation.
+\ No newline at end of file
+diff --git a/extensions/pg_similarity/licenses/NOTICE-pg16.md b/extensions/pg_similarity/licenses/NOTICE-pg16.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_similarity/licenses/NOTICE-pg16.md
+@@ -0,0 +1,26 @@
++pg_similarity 1.0 - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: eulerto/pg_similarity
++Upstream ref: master (not the pg_similarity_1_0 tag)
++Upstream commit: 3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6
++Upstream tree: 2e25284cff67a53c7a5c3b475c715cc4f7353640
++PostgreSQL: PostgreSQL 16.16 (major 16)
++Architecture: Windows x64
++License: BSD-3-Clause; see COPYRIGHT for the full text.
++
++pgextwin patch applied on top of the pinned upstream tree:
++patches/0001-qgram-empty-short-and-gin-index-consistency.patch (also included in this ZIP). It fixes qgram on
++empty/one-character strings and GIN index/sequential scan agreement;
++see the patch header and README in the staging repository.
++Existing gin_similarity_ops indexes built with an unpatched build must
++be REINDEXed.
++
++Known limitation: Tokenization in this build is case-sensitive:
++although the upstream README states that tokens are lowercase,
++PGS_IGNORE_CASE never reaches tokenizer.c, so uppercase and lowercase
++forms do not match each other (block('EULER', 'euler') = 0). By
++upstream design, non-ASCII input is tokenized byte by byte (UTF-8),
++where identical strings score 1 and qgram returns 0.4 for single
++differing Japanese characters. This build is shipped with this
++current behaviour documented as a limitation.
+\ No newline at end of file
+diff --git a/extensions/pg_similarity/licenses/NOTICE-pg17.md b/extensions/pg_similarity/licenses/NOTICE-pg17.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_similarity/licenses/NOTICE-pg17.md
+@@ -0,0 +1,26 @@
++pg_similarity 1.0 - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: eulerto/pg_similarity
++Upstream ref: master (not the pg_similarity_1_0 tag)
++Upstream commit: 3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6
++Upstream tree: 2e25284cff67a53c7a5c3b475c715cc4f7353640
++PostgreSQL: PostgreSQL 17.12 (major 17)
++Architecture: Windows x64
++License: BSD-3-Clause; see COPYRIGHT for the full text.
++
++pgextwin patch applied on top of the pinned upstream tree:
++patches/0001-qgram-empty-short-and-gin-index-consistency.patch (also included in this ZIP). It fixes qgram on
++empty/one-character strings and GIN index/sequential scan agreement;
++see the patch header and README in the staging repository.
++Existing gin_similarity_ops indexes built with an unpatched build must
++be REINDEXed.
++
++Known limitation: Tokenization in this build is case-sensitive:
++although the upstream README states that tokens are lowercase,
++PGS_IGNORE_CASE never reaches tokenizer.c, so uppercase and lowercase
++forms do not match each other (block('EULER', 'euler') = 0). By
++upstream design, non-ASCII input is tokenized byte by byte (UTF-8),
++where identical strings score 1 and qgram returns 0.4 for single
++differing Japanese characters. This build is shipped with this
++current behaviour documented as a limitation.
+\ No newline at end of file
+diff --git a/extensions/pg_similarity/licenses/NOTICE-pg18.md b/extensions/pg_similarity/licenses/NOTICE-pg18.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_similarity/licenses/NOTICE-pg18.md
+@@ -0,0 +1,26 @@
++pg_similarity 1.0 - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: eulerto/pg_similarity
++Upstream ref: master (not the pg_similarity_1_0 tag)
++Upstream commit: 3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6
++Upstream tree: 2e25284cff67a53c7a5c3b475c715cc4f7353640
++PostgreSQL: PostgreSQL 18.7 (major 18)
++Architecture: Windows x64
++License: BSD-3-Clause; see COPYRIGHT for the full text.
++
++pgextwin patch applied on top of the pinned upstream tree:
++patches/0001-qgram-empty-short-and-gin-index-consistency.patch (also included in this ZIP). It fixes qgram on
++empty/one-character strings and GIN index/sequential scan agreement;
++see the patch header and README in the staging repository.
++Existing gin_similarity_ops indexes built with an unpatched build must
++be REINDEXed.
++
++Known limitation: Tokenization in this build is case-sensitive:
++although the upstream README states that tokens are lowercase,
++PGS_IGNORE_CASE never reaches tokenizer.c, so uppercase and lowercase
++forms do not match each other (block('EULER', 'euler') = 0). By
++upstream design, non-ASCII input is tokenized byte by byte (UTF-8),
++where identical strings score 1 and qgram returns 0.4 for single
++differing Japanese characters. This build is shipped with this
++current behaviour documented as a limitation.
+\ No newline at end of file
+diff --git a/extensions/pg_similarity/licenses/NOTICE-pg19.md b/extensions/pg_similarity/licenses/NOTICE-pg19.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_similarity/licenses/NOTICE-pg19.md
+@@ -0,0 +1,26 @@
++pg_similarity 1.0 - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: eulerto/pg_similarity
++Upstream ref: master (not the pg_similarity_1_0 tag)
++Upstream commit: 3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6
++Upstream tree: 2e25284cff67a53c7a5c3b475c715cc4f7353640
++PostgreSQL: PostgreSQL 19.0 (major 19)
++Architecture: Windows x64
++License: BSD-3-Clause; see COPYRIGHT for the full text.
++
++pgextwin patch applied on top of the pinned upstream tree:
++patches/0001-qgram-empty-short-and-gin-index-consistency.patch (also included in this ZIP). It fixes qgram on
++empty/one-character strings and GIN index/sequential scan agreement;
++see the patch header and README in the staging repository.
++Existing gin_similarity_ops indexes built with an unpatched build must
++be REINDEXed.
++
++Known limitation: Tokenization in this build is case-sensitive:
++although the upstream README states that tokens are lowercase,
++PGS_IGNORE_CASE never reaches tokenizer.c, so uppercase and lowercase
++forms do not match each other (block('EULER', 'euler') = 0). By
++upstream design, non-ASCII input is tokenized byte by byte (UTF-8),
++where identical strings score 1 and qgram returns 0.4 for single
++differing Japanese characters. This build is shipped with this
++current behaviour documented as a limitation.
+\ No newline at end of file
