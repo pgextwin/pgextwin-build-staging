@@ -1,0 +1,62 @@
+{
+  "extension": "parquet_s3_fdw",
+  "sourceDispatchInputPr": {
+    "number": 1868,
+    "headSha": "277336a22db9c042c750df957152da9845d9b67a"
+  },
+  "upstream": {
+    "repo": "pgspider/parquet_s3_fdw",
+    "url": "https://github.com/pgspider/parquet_s3_fdw.git",
+    "pinnedTag": "v1.1.1",
+    "pinnedCommit": "73c5ae540910b1d85378aad4e7133d568648653c",
+    "licenseFile": "LICENSE.md",
+    "license": "PostgreSQL-equivalent (Toshiba + adjust)"
+  },
+  "build": {
+    "compiler": "MSVC x64",
+    "cppStandard": "C++17",
+    "vcpkgTriplet": "x64-windows",
+    "vcpkgPackages": ["arrow[parquet]", "aws-sdk-cpp[s3]"],
+    "tlsBackendPreferred": "WinHTTP/Schannel",
+    "linkMode": "dynamic-vcpkg-dll",
+    "objectStems": [
+      "src/common",
+      "src/reader",
+      "src/exec_state",
+      "src/parquet_impl",
+      "src/parquet_fdw",
+      "src/slvars",
+      "src/modify_reader",
+      "src/modify_state",
+      "parquet_s3_fdw",
+      "parquet_s3_fdw_connection",
+      "parquet_s3_fdw_server_option"
+    ],
+    "controlFile": "parquet_s3_fdw.control",
+    "sqlFiles": [
+      "parquet_s3_fdw--0.1.sql",
+      "parquet_s3_fdw--0.1--0.2.sql",
+      "parquet_s3_fdw--0.2--0.3.sql",
+      "parquet_s3_fdw--0.3.sql"
+    ]
+  },
+  "pgChocoPackages": {
+    "15": "postgresql15",
+    "16": "postgresql16",
+    "17": "postgresql17",
+    "18": "postgresql18",
+    "19": "postgresql19"
+  },
+  "smokeFixture": {
+    "localOnly": true,
+    "externalCloudAllowed": false,
+    "sampleParquetRelativePath": "data/simple/example1.parquet"
+  },
+  "safetyGuards": {
+    "candidateOnly": true,
+    "receiptOnlyUpload": true,
+    "noBinaryUpload": true,
+    "noFormalInclusion": true,
+    "noSigning": true
+  }
+}
