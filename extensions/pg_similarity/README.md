@@ -47,9 +47,15 @@ output is right; the implementation is wrong:
   tokenizers, query with no tokens). Existing
   `gin_similarity_ops` indexes from an unpatched build must be
   REINDEXed.
-- It also casts `ctype.h` arguments to `unsigned char` in
-  `tokenizer.c`; passing negative `char` values for non-ASCII bytes
-  is undefined behaviour (a real risk with MSVC).
+- It also replaces the locale-dependent `ctype.h` classes in
+  `tokenizer.c` with ASCII-only ones. Passing negative `char` values
+  for non-ASCII bytes is undefined behaviour, and in a Windows
+  code-page locale some UTF-8 bytes are "alphanumeric" while in a
+  UTF-8 locale none are, so Japanese text tokenized differently on
+  Windows and Linux (caught by this candidate's first Windows run:
+  `block('あいうえお', '!!')` differed). Non-ASCII bytes are now
+  delimiters for the alnum/space/camelcase tokenizers everywhere;
+  the n-gram tokenizer still sees the raw bytes.
 
 Non-ASCII input is tokenized byte by byte: identical UTF-8 strings
 score 1, and strings sharing a UTF-8 prefix share the n-grams

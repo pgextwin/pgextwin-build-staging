@@ -690,24 +690,70 @@ index 0000000..4277424
 +
 +DROP TABLE qgramtst;
 diff --git a/tokenizer.c b/tokenizer.c
-index 5881524..15f49ed 100644
+index 5881524..0424b56 100644
 --- a/tokenizer.c
 +++ b/tokenizer.c
-@@ -217,7 +217,7 @@ void tokenizeByNonAlnum(TokenList *t, char *s)
+@@ -18,6 +18,45 @@
+ 
+ #include "tokenizer.h"
+ 
++/*
++ * ASCII-only character classes.  The tokenizers work byte by byte, so
++ * the locale-dependent ctype.h functions made the result depend on the
++ * platform and the database locale: in a Windows code-page locale some
++ * bytes of a UTF-8 sequence are "alphanumeric" (e.g. 0xE3), in a UTF-8
++ * locale none of them are, so the same Japanese string tokenized
++ * differently on Windows and Linux.  Non-ASCII bytes are delimiters
++ * for the alnum/space/camelcase tokenizers on every platform; the
++ * n-gram tokenizer still sees the raw bytes.
++ */
++static bool
++pgs_isalnum_ascii(unsigned char c)
++{
++	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
++		(c >= 'A' && c <= 'Z');
++}
++
++static bool
++pgs_isspace_ascii(unsigned char c)
++{
++	return c == ' ' || c == '\t' || c == '\n' || c == '\v' ||
++		c == '\f' || c == '\r';
++}
++
++static bool
++pgs_isupper_ascii(unsigned char c)
++{
++	return c >= 'A' && c <= 'Z';
++}
++
++#ifdef PGS_IGNORE_CASE
++static char
++pgs_tolower_ascii(unsigned char c)
++{
++	return pgs_isupper_ascii(c) ? (char) (c - 'A' + 'a') : (char) c;
++}
++#endif
++
++
+ 
+ static int addToken(TokenList *t, char *s);
+ static int removeToken(TokenList *t);
+@@ -217,7 +256,7 @@ void tokenizeByNonAlnum(TokenList *t, char *s)
  
  	while (*cptr)
  	{
 -		while (!isalnum(*cptr) && *cptr != '\0')
-+		while (!isalnum((unsigned char) *cptr) && *cptr != '\0')
++		while (!pgs_isalnum_ascii((unsigned char) *cptr) && *cptr != '\0')
  		{
  			elog(DEBUG4, "\"%c\" is non alnum", *cptr);
  
-@@ -228,19 +228,19 @@ void tokenizeByNonAlnum(TokenList *t, char *s)
+@@ -228,19 +267,19 @@ void tokenizeByNonAlnum(TokenList *t, char *s)
  			elog(DEBUG4, "end of sentence");
  
  #ifdef PGS_IGNORE_CASE
 -		*sptr = tolower(*sptr);
-+		*sptr = tolower((unsigned char) *sptr);
++		*sptr = pgs_tolower_ascii((unsigned char) *sptr);
  #endif
  
  		sptr = cptr;
@@ -715,31 +761,31 @@ index 5881524..15f49ed 100644
  		elog(DEBUG4, "token's first char: \"%c\"", *sptr);
  
 -		while (isalnum(*cptr) && *cptr != '\0')
-+		while (isalnum((unsigned char) *cptr) && *cptr != '\0')
++		while (pgs_isalnum_ascii((unsigned char) *cptr) && *cptr != '\0')
  		{
  			c++;
  
  #ifdef PGS_IGNORE_CASE
 -			*cptr = tolower(*cptr);
-+			*cptr = tolower((unsigned char) *cptr);
++			*cptr = pgs_tolower_ascii((unsigned char) *cptr);
  #endif
  
  			elog(DEBUG4, "char: \"%c\"; actual token size: %d", *cptr, c);
-@@ -304,7 +304,7 @@ void tokenizeBySpace(TokenList *t, char *s)
+@@ -304,7 +343,7 @@ void tokenizeBySpace(TokenList *t, char *s)
  
  	while (*cptr)
  	{
 -		while (isspace(*cptr) && *cptr != '\0')
-+		while (isspace((unsigned char) *cptr) && *cptr != '\0')
++		while (pgs_isspace_ascii((unsigned char) *cptr) && *cptr != '\0')
  		{
  			elog(DEBUG4, "\"%c\" is a space", *cptr);
  
-@@ -315,19 +315,19 @@ void tokenizeBySpace(TokenList *t, char *s)
+@@ -315,19 +354,19 @@ void tokenizeBySpace(TokenList *t, char *s)
  			elog(DEBUG4, "end of sentence");
  
  #ifdef PGS_IGNORE_CASE
 -		*sptr = tolower(*sptr);
-+		*sptr = tolower((unsigned char) *sptr);
++		*sptr = pgs_tolower_ascii((unsigned char) *sptr);
  #endif
  
  		sptr = cptr;
@@ -747,17 +793,17 @@ index 5881524..15f49ed 100644
  		elog(DEBUG4, "token's first char: \"%c\"", *sptr);
  
 -		while (!isspace(*cptr) && *cptr != '\0')
-+		while (!isspace((unsigned char) *cptr) && *cptr != '\0')
++		while (!pgs_isspace_ascii((unsigned char) *cptr) && *cptr != '\0')
  		{
  			c++;
  
  #ifdef PGS_IGNORE_CASE
 -			*cptr = tolower(*cptr);
-+			*cptr = tolower((unsigned char) *cptr);
++			*cptr = pgs_tolower_ascii((unsigned char) *cptr);
  #endif
  
  			elog(DEBUG4, "char: \"%c\"; actual token size: %d", *cptr, c);
-@@ -366,123 +366,60 @@ void tokenizeBySpace(TokenList *t, char *s)
+@@ -366,123 +405,60 @@ void tokenizeBySpace(TokenList *t, char *s)
  
  /*
   * our n-grams are letter level and we have:
@@ -781,16 +827,16 @@ index 5881524..15f49ed 100644
  {
 -	char	*p;
 -	int		slen;
--
--	slen = strlen(s);
 +	int		slen = strlen(s);
 +	int		pad;
 +	char   *padded;
  
--	p = s;
+-	slen = strlen(s);
 +	if (slen == 0)
 +		return;
  
+-	p = s;
+-
 -	/*
 -	 * n-grams with starting character
 -	 */
@@ -842,12 +888,7 @@ index 5881524..15f49ed 100644
 -		buf = (char *) palloc((PGS_GRAM_LEN + 1) * sizeof(char));
 -		strncpy(buf, p, PGS_GRAM_LEN);
 -		buf[PGS_GRAM_LEN] = '\0';
-+	padded = (char *) palloc(slen + 2 * pad + 1);
-+	memset(padded, PGS_BLANK_CHAR, pad);
-+	memcpy(padded + pad, s, slen);
-+	memset(padded + pad + slen, PGS_BLANK_CHAR, pad);
-+	padded[slen + 2 * pad] = '\0';
- 
+-
 -		ret = addToken(t, buf);
 -
 -		p++;
@@ -859,7 +900,12 @@ index 5881524..15f49ed 100644
 -		if (ret == -2)
 -			pfree(buf);
 -	}
--
++	padded = (char *) palloc(slen + 2 * pad + 1);
++	memset(padded, PGS_BLANK_CHAR, pad);
++	memcpy(padded + pad, s, slen);
++	memset(padded + pad + slen, PGS_BLANK_CHAR, pad);
++	padded[slen + 2 * pad] = '\0';
+ 
 -	/*
 -	 * n-grams with ending character
 -	 */
@@ -873,15 +919,15 @@ index 5881524..15f49ed 100644
 -		strncpy(buf, p, PGS_GRAM_LEN - i);
 -		memset((buf + (PGS_GRAM_LEN - i)), PGS_BLANK_CHAR, i);
 -		buf[PGS_GRAM_LEN] = '\0';
-+		int		ret;
-+		char   *buf = (char *) palloc((PGS_GRAM_LEN + 1) * sizeof(char));
- 
+-
 -		ret = addToken(t, buf);
 -
 -		p++;
 -
 -		elog(DEBUG1, "qgram (a): \"%s\"", buf);
--
++		int		ret;
++		char   *buf = (char *) palloc((PGS_GRAM_LEN + 1) * sizeof(char));
+ 
 -		/* Only free the token if it was not added to the list, otherwise it
 -		 * will be freed when the list is destroyed */
 -		if (ret == -2)
@@ -913,21 +959,21 @@ index 5881524..15f49ed 100644
  }
  
  void tokenizeByCamelCase(TokenList *t, char *s)
-@@ -512,7 +449,7 @@ void tokenizeByCamelCase(TokenList *t, char *s)
+@@ -512,7 +488,7 @@ void tokenizeByCamelCase(TokenList *t, char *s)
  
  	while (*cptr)
  	{
 -		while (isspace(*cptr) && *cptr != '\0')
-+		while (isspace((unsigned char) *cptr) && *cptr != '\0')
++		while (pgs_isspace_ascii((unsigned char) *cptr) && *cptr != '\0')
  		{
  			elog(DEBUG4, "\"%c\" is a space", *cptr);
  
-@@ -523,14 +460,14 @@ void tokenizeByCamelCase(TokenList *t, char *s)
+@@ -523,14 +499,14 @@ void tokenizeByCamelCase(TokenList *t, char *s)
  			elog(DEBUG4, "end of sentence");
  
  #ifdef PGS_IGNORE_CASE
 -		*sptr = tolower(*sptr);
-+		*sptr = tolower((unsigned char) *sptr);
++		*sptr = pgs_tolower_ascii((unsigned char) *sptr);
  #endif
  
  		sptr = cptr;
@@ -935,22 +981,22 @@ index 5881524..15f49ed 100644
  		elog(DEBUG4, "token's first char: \"%c\"", *sptr);
  
 -		if (isupper(*cptr))
-+		if (isupper((unsigned char) *cptr))
++		if (pgs_isupper_ascii((unsigned char) *cptr))
  			elog(DEBUG4, "\"%c\" is uppercase", *cptr);
  		else
  			elog(DEBUG4, "\"%c\" is not uppercase", *cptr);
-@@ -539,12 +476,12 @@ void tokenizeByCamelCase(TokenList *t, char *s)
+@@ -539,12 +515,12 @@ void tokenizeByCamelCase(TokenList *t, char *s)
  		 * if the first character is uppercase enter the loop because sometimes
  		 * the first char in a camel-case notation is uppercase
  		 */
 -		while (c == 0 || (!isupper(*cptr) && *cptr != '\0'))
-+		while (c == 0 || (!isupper((unsigned char) *cptr) && *cptr != '\0'))
++		while (c == 0 || (!pgs_isupper_ascii((unsigned char) *cptr) && *cptr != '\0'))
  		{
  			c++;
  
  #ifdef PGS_IGNORE_CASE
 -			*cptr = tolower(*cptr);
-+			*cptr = tolower((unsigned char) *cptr);
++			*cptr = pgs_tolower_ascii((unsigned char) *cptr);
  #endif
  
  			elog(DEBUG4, "char: \"%c\"; actual token size: %d", *cptr, c);
