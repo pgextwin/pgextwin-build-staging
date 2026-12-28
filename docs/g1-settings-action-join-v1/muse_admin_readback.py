@@ -20,6 +20,9 @@ ADDITIONAL_SHA="3a5a3185920697e291ac1d668ca36a86e38e5249e318a587447e3eb6bca58eef
 SOURCE850="muse_0850_approx_supplied"
 PROTECTION=HERE/"muse-0850-protection-public-projection.json"
 PROTECTION_SHA="4947678d62a4e2869ef2ae4645134c605e0a2cc9177cda53f936313fe3b2eb66"
+SOURCE902="muse_0902_supplied"
+NAMESPACE=HERE/"muse-0902-namespace-public-projection.json"
+NAMESPACE_SHA="08de726e5343e50e9638ba0883325c40e117952d7e81e773e99f0be8d7ec93fc"
 
 def load(path=PROJECTION):
     body=path.read_bytes()
@@ -122,6 +125,39 @@ def merge_protection(base,path=PROTECTION):
         row["observationSources"]["hasDiscussions"]="08:50 approximate"
     return data,joined
 
+def merge_namespace(base,path=NAMESPACE):
+    """Join owner's time-scoped name availability and repeated current settings."""
+    body=path.read_bytes()
+    if hashlib.sha256(body).hexdigest()!=NAMESPACE_SHA:raise ValueError("namespace readback changed")
+    data=json.loads(body)
+    if (data["schema"]!="pgextwin.muse-admin-namespace-readback/v1"
+        or data["source"]!="Muse_supplied_gh_api_readback" or data["independentlyRetrieved"]
+        or data["settingsModified"] or data["secretOrVariableValuesRead"]):
+        raise ValueError("namespace readback scope")
+    rows={r["repositoryId"]:r for r in data["rows"]}
+    if set(rows)!=IDS or len(rows)!=len(data["rows"]):raise ValueError("namespace current identity scope")
+    destinations={r["fullName"]:r for r in data["namespaceObservations"]}
+    if set(destinations)!={"pgextwin/build-dev","pgextwin/catalog-dev"} or len(destinations)!=len(data["namespaceObservations"]):
+        raise ValueError("destination scope")
+    # Use the owner's explicit available-at-observation statement, not a
+    # general inference that HTTP 404 always means an available name.
+    for name,r in destinations.items():
+        if r!={"fullName":name,"httpStatus":404,"present":False,"availableAtObservation":True}:
+            raise ValueError("owner availability statement not supplied")
+    joined=copy.deepcopy(base)
+    for rid,new in rows.items():
+        row=joined[rid]
+        if new["fullName"]!=row["fullName"]:raise ValueError("repository identity changed")
+        if new["actionsPolicy"]!=row["actionsPolicy"] or new["workflowPermissions"]!=row["workflowPermissions"]:
+            raise ValueError("current policy drift requires fresh review")
+        row["actionsPolicy"]=new["actionsPolicy"];row["workflowPermissions"]=new["workflowPermissions"]
+        row["observationSources"]["actionsPolicy"]="09:02"
+        row["observationSources"]["workflowPermissions"]="09:02"
+        if new["pages"] is not None:
+            if new["pages"]!=row["pages"]:raise ValueError("current Pages drift requires fresh review")
+            row["pages"]=new["pages"];row["observationSources"]["pages"]="09:02"
+    return data,joined,{name:r["availableAtObservation"] for name,r in destinations.items()}
+
 def current_settings(row):
     """Exact supplied admin fields in existing planner schema; missing parts stay null."""
     ap=row["actionsPolicy"];pg=row["pages"];bp=row["branchProtectionLatest"]
@@ -135,8 +171,8 @@ def current_settings(row):
         "workflow_permissions":{"default_workflow_permissions":row["workflowPermissions"]["defaultWorkflowPermissions"],"can_approve_pull_request_reviews":row["workflowPermissions"]["canApprovePullRequestReviews"]},
         "private_vulnerability_reporting":row["currentPvr"]["value"]}
 
-def target_inputs(settings,observed,engine,targets,snapshot):
-    """Supply all four exact current administrator rows; never create goal values."""
+def target_inputs(settings,observed,namespace,engine,targets,snapshot):
+    """Supply the two existing destination inputs from the time-scoped owner readback."""
     original=engine.build_plan(targets,snapshot,settings)
     candidate=copy.deepcopy(settings)
     if candidate["existing_fixed_policy"]["catalog_discussions_enabled"] is not True:
@@ -148,40 +184,47 @@ def target_inputs(settings,observed,engine,targets,snapshot):
     current={str(rid):current_settings(row) for rid,row in observed.items()}
     complete={rid:row for rid,row in current.items() if engine.admin_input_ok(row)}
     if set(complete)!=set(map(str,IDS)):raise ValueError("exact current admin readback remains incomplete")
-    # Reproduce the exact previous #1618 planner state using only its two clean
-    # observations, then supply the additional two exact current observations.
     previous={rid:complete[rid] for rid in ("1512723678","1512723737")}
     candidate["approved_current_admin_snapshot"]=previous
-    before=engine.build_plan(targets,snapshot,candidate)
+    before1620=engine.build_plan(targets,snapshot,candidate)
     candidate["approved_current_admin_snapshot"]=complete
+    before=engine.build_plan(targets,snapshot,candidate)
+    prior1620=sorted(set(before1620["unsupplied"])-set(before["unsupplied"]))
+    if prior1620!=["existing_admin_readback"]:raise ValueError("existing #1620 delta changed")
+    if namespace!={"pgextwin/build-dev":True,"pgextwin/catalog-dev":True}:raise ValueError("owner availability input missing")
+    candidate["destination_name_availability"]=namespace
     after=engine.build_plan(targets,snapshot,candidate)
     resolved=sorted(set(before["unsupplied"])-set(after["unsupplied"]))
     added=sorted(set(after["unsupplied"])-set(before["unsupplied"]))
-    if resolved!=["existing_admin_readback"] or added or after["existing_admin_observation"]!=complete:
+    if resolved!=["namespace.pgextwin/build-dev","namespace.pgextwin/catalog-dev"] or added:
         raise ValueError("unexpected existing planner input delta")
-    if after["settings_ready"] or after["g1_owner_selection"] is not None or after["phase_b_execution_approval"] is not None:
-        raise ValueError("current readback cannot authorize execution")
+    if after["existing_admin_observation"]!=complete or after["settings_ready"] or after["g1_owner_selection"] is not None or after["phase_b_execution_approval"] is not None:
+        raise ValueError("current readback is not authorization")
     return after,{"before":len(before["unsupplied"]),"after":len(after["unsupplied"]),"resolved":resolved,
-                  "previousResolved1617":prior_resolved,"added":added,
-                  "basis":"four complete owner-supplied current admin rows satisfy the existing #1595 readback input; exact current review count zero is not a target policy",
+                  "previousResolved1617":prior_resolved,"previousResolved1620":prior1620,"added":added,
+                  "basis":"Muse explicitly confirmed two destination names available at 09:02; existing execution-time preflight rechecks remain unchanged",
                   "partialCurrentAdministratorReadback":current,"completeCurrentAdminRepositoryIds":sorted(map(int,complete)),
-                  "completeCurrentAdminRowsBefore":len(previous),"completeCurrentAdminRowsAfter":len(complete),
+                  "completeCurrentAdminRowsBefore":len(complete),"completeCurrentAdminRowsAfter":len(complete),
+                  "namespaceAvailableAtObservation":namespace,"namespaceAvailableBeforeCount":0,"namespaceAvailableAfterCount":2,
+                  "namespaceExecutionTimeRecheck":"existing Phase B preflight unchanged",
                   "approvedCompleteAdminReadback":True,"actualExecutionApproved":False}
 
 def observed_states(row):
     def known(v):return {"status":"known","value":v,"source":SOURCE}
     def known841(v):return {"status":"known","value":v,"source":SOURCE841}
     def known850(v):return {"status":"known","value":v,"source":SOURCE850}
+    def known902(v):return {"status":"known","value":v,"source":SOURCE902}
     def unknown():return {"status":"unknown","value":None,"source":"not_supplied_0841"}
     def na():return {"status":"not_applicable","value":None,"source":"not_applicable_current"}
     p=row["pages"];a=row["actionsPolicy"]
-    out={"has_pages":known(p["present"]),"has_discussions":known850(row["hasDiscussions"]),
-         "private_vulnerability_reporting":known841(row["currentPvr"]["value"]),"actions_enabled":known(a["enabled"]),
-         "actions_allowed":known(a["allowedActions"]),"actions_sha_pinning_required":known(a["shaPinningRequired"]),
-         "default_workflow_token_permissions":known841(row["workflowPermissions"]["defaultWorkflowPermissions"]),"main_protected":known850(row["mainProtected"])}
+    page_known=known902 if row["observationSources"]["pages"]=="09:02" else known
+    out={"has_pages":page_known(p["present"]),"has_discussions":known850(row["hasDiscussions"]),
+         "private_vulnerability_reporting":known841(row["currentPvr"]["value"]),"actions_enabled":known902(a["enabled"]),
+         "actions_allowed":known902(a["allowedActions"]),"actions_sha_pinning_required":known902(a["shaPinningRequired"]),
+         "default_workflow_token_permissions":known902(row["workflowPermissions"]["defaultWorkflowPermissions"]),"main_protected":known850(row["mainProtected"])}
     for name,key in (("pages_build_type","buildType"),("pages_url","htmlUrl"),("pages_source_branch","sourceBranch"),
                      ("pages_source_path","sourcePath"),("pages_https_enforced","httpsEnforced")):
-        out[name]=known(p[key]) if p["present"] else na()
+        out[name]=page_known(p[key]) if p["present"] else na()
     bp=row["branchProtectionLatest"]
     if bp["protected"]:
         for name,key in (("required_status_checks","contexts"),("enforce_admins","enforceAdmins"),
