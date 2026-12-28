@@ -10,3 +10,4 @@
 - `UPSTREAM-79-OWNER-APPROVAL-PLAIN-JA-SUMMARY.md`: オーナー承認用の日本語サマリー本体
 - `upstream-79-owner-approval-plain-ja-summary.json`: 区分件数・参照先・公開対象 31 件の構造化サマリー
 - `test_upstream_79_owner_approval_plain_ja_summary.py`: 件数・参照整合・`hold` 48 件非公開漏洩防止のユニットテスト
+- **最終統合補完（重複回避・`0/1 → 1/1`）**: 新規重複PRは作らず本PR `#1675` に不足していた「承認単位（`ready24`／`defer1`／`watch6`／`hold48`）の選択肢」および「各単位で承認後に起きること（送信順序・間隔・返信監視・停止条件）」を補完。

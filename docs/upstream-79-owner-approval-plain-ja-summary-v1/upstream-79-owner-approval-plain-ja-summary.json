@@ -26,7 +26,9 @@
     "ownerApprovalSummaryBefore": "0/1",
     "ownerApprovalSummaryAfter": "1/1",
     "upstreamApprovedMaintained": "0/79",
-    "upstreamSentMaintained": "0/79"
+    "upstreamSentMaintained": "0/79",
+    "integratedOwnerApprovalPackBefore": "0/1",
+    "integratedOwnerApprovalPackAfter": "1/1"
   },
   "hold48PublicDisclosurePolicy": "COUNT_AND_CATEGORY_ONLY_NO_DESTINATIONS_OR_BODIES",
   "ready24": [
@@ -301,6 +303,48 @@
       "summaryJa": "非公開の既存スレッド上で、対象拡張の Windows x64 パッケージ準備状況を丁寧に確認（実名は私的マスタ照合）。",
       "sendMethodJa": "既存スレッド返信のみ（新規投稿禁止）",
       "stopConditionJa": "新規スレッド禁止。私的マスタで既存スレッド URL と対象名を確認・個別承認する前は送らない。"
+    }
+  ],
+  "approvalUnits": [
+    {
+      "unit": "ready24",
+      "count": 24,
+      "referencePack": "PR #1666",
+      "defaultAction": "approve_for_paced_send_after_public_and_seo",
+      "sendOrder": "CONTRIBUTION-01..25 (excluding 04) sequentially across GitHub Issues (21), GitHub Discussions (2), GitLab Work Items (1)",
+      "pacing": "Max 3/24h across all channels, >=60 min between sends, >=24h between batches",
+      "replyMonitoring": "Track thread replies; honor wording/attribution feedback or opt-out immediately",
+      "stopConditions": "Stop immediately on duplicate thread, rate limit/error, opt-out/refusal, or unapproved status"
+    },
+    {
+      "unit": "defer1",
+      "count": 1,
+      "referencePack": "PR #1667",
+      "defaultAction": "keep_deferred_do_not_send",
+      "sendOrder": "None (archived read-only; re-present only if unarchived or official successor confirmed)",
+      "pacing": "N/A (0 sends)",
+      "replyMonitoring": "Passive check for unarchive or successor announcement only",
+      "stopConditions": "Do not send while archived/read-only"
+    },
+    {
+      "unit": "watch6",
+      "count": 6,
+      "referencePack": "PR #1667",
+      "defaultAction": "watch_existing_threads_only_no_new_posts",
+      "sendOrder": "No new threads; existing-thread reply only after individual approval (4 public + 2 private-master masked)",
+      "pacing": "Counts toward global cap (max 3/24h, >=60 min interval) if any reply is approved",
+      "replyMonitoring": "Monitor upstream replies and prerequisite releases on existing threads",
+      "stopConditions": "Do not post new thread; do not reply if already answered, prerequisite unmet, or unapproved"
+    },
+    {
+      "unit": "hold48",
+      "count": 48,
+      "referencePack": "pgextwin/private-prep PR #1",
+      "defaultAction": "keep_private_and_held_pending_individual_review",
+      "sendOrder": "No public-side send; owner verifies each item 1-by-1 in private-prep against private master",
+      "pacing": "Counts toward global cap (max 3/24h, >=60 min interval, >=24h between batches) if individually approved",
+      "replyMonitoring": "Track permission responses and written license confirmations in private ledger",
+      "stopConditions": "Do not send without private-master check, permission prerequisites, and 1-by-1 owner approval"
     }
   ]
 }

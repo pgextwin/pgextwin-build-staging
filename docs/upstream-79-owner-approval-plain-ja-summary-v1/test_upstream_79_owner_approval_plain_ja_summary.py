@@ -70,5 +70,20 @@ class TestUpstream79OwnerApprovalPlainJaSummary(unittest.TestCase):
         self.assertEqual(num["upstreamSentMaintained"], "0/79")
 
 
+    def test_approval_units_integrated_section(self):
+        units = self.data["approvalUnits"]
+        self.assertEqual([u["unit"] for u in units], ["ready24", "defer1", "watch6", "hold48"])
+        self.assertEqual(sum(u["count"] for u in units), 79)
+        for marker in (
+            "承認単位の選択肢と、承認後に起きること",
+            "単位 A：`ready` 24件",
+            "単位 B：`defer` 1件",
+            "単位 C：`watch` 6件",
+            "単位 D：`hold` 48件",
+            "24 時間あたり最大 3 件",
+            "送信間隔 60 分以上",
+        ):
+            self.assertIn(marker, self.md)
+
 if __name__ == "__main__":
     unittest.main()
