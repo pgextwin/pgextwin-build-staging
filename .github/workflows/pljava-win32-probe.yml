@@ -62,6 +62,19 @@ jobs:
           gcc --version | Select-Object -First 1 | Out-Host
           mvn -version | Out-Host
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          # EDB pg_config reports MSVC cc/cflags; for the MinGW build, point
+          # pljava-so at gcc with GCC flags (candidate-local pom patch).
+          $pom = "$env:RUNNER_TEMP\upstream\pljava-so\pom.xml"
+          (Get-Content $pom -Raw) `
+            -replace 'var cc = getPgConfigProperty\("--cc"\);','var cc = "gcc";' `
+            -replace 'var cflags = getPgConfigProperty\("--cflags"\);','var cflags = "-O2 -fno-strict-aliasing -fwrapv";' `
+            -replace 'var cppflags = getPgConfigProperty\("--cppflags"\);','var cppflags = "-DWIN32 -D__WINDOWS__";' `
+            -replace 'var cflags_sl = getPgConfigProperty\("--cflags_sl"\);','var cflags_sl = "-fno-common";' `
+            -replace 'var ldflags = getPgConfigProperty\("--ldflags"\);','var ldflags = "";' `
+            -replace 'var ldflags_sl = getPgConfigProperty\("--ldflags_sl"\);','var ldflags_sl = "";' `
+            -replace 'var ldflags_ex = getPgConfigProperty\("--ldflags_ex"\);','var ldflags_ex = "";' |
+            Set-Content $pom -Encoding utf8
+          Select-String -Path $pom -Pattern 'var (cc|cflags|cppflags) =' | Out-Host
           Push-Location "$env:RUNNER_TEMP\upstream"
           mvn -B clean install -DskipTests "-Dpgsql.pgconfig=$pg\bin\pg_config.exe" 2>&1 |
             Tee-Object -FilePath "$env:RUNNER_TEMP\mvn.log" | Select-Object -Last 40 | Out-Host
