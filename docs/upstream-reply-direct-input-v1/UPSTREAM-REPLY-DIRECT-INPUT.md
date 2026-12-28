@@ -9,7 +9,7 @@
 ### 事実前提
 - 上流メンテナの David Steele（`dwsteele`）氏より、pgextwin による非公式 Windows ビルドを歓迎する旨と、`set_user` 向け Windows CI テストへの貢献を希望する返信を受領済み。
 
-### 英語返信案（Draft）
+### 英語返信案（Draft — 最終清書確認済み・本文修正なし）
 
 ```markdown
 Hi @dwsteele,
@@ -74,3 +74,24 @@ Once we align on those details, we can prepare a minimal initial PR for your rev
 - **どうしても短いお礼を返す場合の任意案（EN / JA）**:
   - **EN**: `Thanks for the response and for closing this out, @za-arthur — appreciate your time and work on pg_repack!`
   - **JA**: 「ご返信とクローズ対応をありがとうございます、@za-arthur さん。お時間と `pg_repack` の開発に感謝いたします。」
+
+---
+
+## 3. 送信前チェックリスト（`set_user` #102 用・実送信前確認）
+
+- **宛先（Recipient）**
+  - [ ] メンション先が `@dwsteele`（David Steele 氏）で誤記がないこと
+  - [ ] 他メンテナや無関係なアカウントへの不要なメンションが含まれていないこと
+- **スレッド（Target Thread）**
+  - [ ] 投稿先リポジトリが `pgaudit/set_user`、対象スレッドが Issue `#102`（`https://github.com/pgaudit/set_user/issues/102`）であること
+  - [ ] 対象スレッドが現在も `OPEN` かつ直近コメントに新規の前提変化がないこと
+  - [ ] クローズ済みの `plpgsql_check` #237 / `pg_repack` #503 へ誤投稿しないこと
+- **署名表記（Sender & Signature）**
+  - [ ] 投稿に使用する GitHub アカウントが、元の Issue #102 投稿時と同一のプロジェクト管理者アカウントであること
+  - [ ] 本文中の主語・立場が pgextwin の非公式 Windows ビルド提供者（`our unofficial Windows builds` / `Through pgextwin`）として一貫していること
+  - [ ] GitHub コメントの慣例どおり余分な署名ブロック・社内向け表記・内部エージェント名・非公開リポジトリ情報を含めないこと（必要ならアカウント表示名のみ、または末尾をそのまま結ぶ）
+- **事実関係・禁止事項チェック（Final Fact Audit）**
+  - [ ] 「非公式 Windows ビルド（`unofficial Windows builds`）」と明記されていること
+  - [ ] 提出期限・長期保守保証・正式収録の断定・未確認の数値を含まないこと
+  - [ ] 上流への確認事項 3 点（CI 環境／ツールチェーン、対象 PG メジャーバージョン、テスト範囲・制約）が簡潔かつ漏れなく記載されていること
+  - [ ] オーナーによる明示的な送信承認が確定するまで実送信しないこと

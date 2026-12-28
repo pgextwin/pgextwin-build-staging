@@ -28,8 +28,24 @@ class TestUpstreamReplyDirectInput(unittest.TestCase):
         self.assertIn("@dwsteele", item["draft_en"])
         self.assertIn("unofficial Windows builds", item["draft_en"])
         self.assertIn("Windows CI", item["draft_en"])
+        for n in ("1.", "2.", "3."):
+            self.assertIn(n, item["draft_en"])
         self.assertTrue(re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", item["translation_ja"]))
         self.assertGreaterEqual(len(item["nuanceNotes_ja"]), 3)
+
+    def test_pre_send_checklist_complete(self) -> None:
+        data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        chk = data["preSendChecklist"]
+        self.assertEqual(chk["targetId"], "set_user#102")
+        self.assertEqual(chk["recipient"]["mention"], "@dwsteele")
+        self.assertEqual(chk["thread"]["repository"], "pgaudit/set_user")
+        self.assertEqual(chk["thread"]["number"], 102)
+        self.assertEqual(chk["thread"]["url"], "https://github.com/pgaudit/set_user/issues/102")
+        self.assertTrue(chk["signature"]["checks"])
+        self.assertGreaterEqual(len(chk["factChecks"]), 4)
+        md_text = MD_PATH.read_text(encoding="utf-8")
+        self.assertIn("送信前チェックリスト", md_text)
+        self.assertIn("https://github.com/pgaudit/set_user/issues/102", md_text)
 
     def test_closed_items_and_no_forbidden_tokens(self) -> None:
         data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
