@@ -48,9 +48,24 @@ foreach ($rel in $expectedBlobs.Keys) {
 }
 Write-Host "Upstream LICENSE/source/control blobs byte-exact ($($expectedBlobs.Count)/$($expectedBlobs.Count))"
 
-# repository copy of the upstream license must be byte-identical
-$repoLicenseHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $PSScriptRoot 'licenses\LICENSE')).Hash
-$upstreamLicenseHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $UpstreamDir 'LICENSE')).Hash
+# Repository copy of the upstream license must be identical. The staging
+# checkout may have CRLF working-tree line endings (autocrlf is disabled
+# only after that checkout), so compare with line endings normalized; the
+# git blob itself is verified byte-exact against upstream above, and the
+# ZIP receives the upstream LICENSE file directly.
+function Get-NormalizedTextHash([string]$Path) {
+    $text = [IO.File]::ReadAllText($Path) -replace "`r`n", "`n"
+    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($text)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+function Copy-NormalizedText([string]$Source, [string]$Destination) {
+    $text = [IO.File]::ReadAllText($Source) -replace "`r`n", "`n"
+    [IO.File]::WriteAllText($Destination, $text, [Text.UTF8Encoding]::new($false))
+}
+$repoLicenseHash = Get-NormalizedTextHash (Join-Path $PSScriptRoot 'licenses\LICENSE')
+$upstreamLicenseHash = Get-NormalizedTextHash (Join-Path $UpstreamDir 'LICENSE')
 if ($repoLicenseHash -cne $upstreamLicenseHash) { throw 'licenses/LICENSE differs from upstream LICENSE' }
 
 $control = Get-Content -LiteralPath (Join-Path $UpstreamDir 'hll.control') -Raw
@@ -240,7 +255,7 @@ Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pkgStage 'share\extension') -Force
 }
 Copy-Item -LiteralPath (Join-Path $UpstreamDir 'LICENSE') -Destination (Join-Path $pkgStage 'LICENSE') -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses\THIRD-PARTY-NOTICES.md') -Destination $pkgStage -Force
+Copy-NormalizedText (Join-Path $PSScriptRoot 'licenses\THIRD-PARTY-NOTICES.md') (Join-Path $pkgStage 'THIRD-PARTY-NOTICES.md')
 $packageInfo = @"
 hll $Version Windows x64 candidate (unofficial pgextwin build)
 Upstream repository: $UpstreamRepo
