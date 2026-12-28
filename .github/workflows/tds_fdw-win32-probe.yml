@@ -1,12 +1,12 @@
-name: tds_fdw Windows candidate probe (PG15 single frame)
-run-name: "tds_fdw PG15 / ${{ github.ref_name }}"
+name: tds_fdw Windows candidate probe (PG19 single frame)
+run-name: "tds_fdw PG19 / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
     inputs:
       pg_major:
         type: choice
         required: true
-        options: ['15']
+        options: ['19']
       expected_commit:
         description: Exact candidate commit
         required: true
@@ -24,18 +24,18 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 10
           persist-credentials: false
-      - name: PG15 pinned build and smoke
+      - name: PG19 pinned build and smoke
         shell: pwsh
         env:
           TARGET_PG_MAJOR: ${{ inputs.pg_major }}
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
         run: |
-          ./candidate/tds_fdw-pg15/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
+          ./candidate/tds_fdw-pg19/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
       - name: Upload result receipt only
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: tds-fdw-pg15-probe-receipt
-          path: ${{ runner.temp }}/tds-fdw-pg15-receipt.json
+          name: tds-fdw-pg19-probe-receipt
+          path: ${{ runner.temp }}/tds-fdw-pg19-receipt.json
           retention-days: 7
           if-no-files-found: error
