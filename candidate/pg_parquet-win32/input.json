@@ -19,5 +19,19 @@
     "sha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08"
   },
   "rustToolchain": "runner stable (upstream CI stable; exact version not fixed by upstream direct input)",
-  "proofScope": "scratch local file COPY round trip; no external service; result receipt only; no production redistribution"
+  "proofScope": "scratch local file COPY round trip; no external service; result receipt only; no production redistribution",
+  "windowsPortPatch": {
+    "file": "windows-port.patch",
+    "sha256": "5f0207f696d72cc9645905dd33f4448d2fcb3ec83584fa31e81eb422b0c21d0a",
+    "upstreamBaseCommit": "65c5cef62a63c67a0852352f6cf78a9837320ea3",
+    "upstreamLicenseCopy": "UPSTREAM-PATCH-LICENSE.txt",
+    "sourcePreimageBlobs": {
+      "src/object_store/local_file.rs": "48f3cd9b3532b1a3dd9ee91088a97107c6312804",
+      "src/arrow_parquet/uri_utils.rs": "7e6bad174f57ff1c40a85272e6bab265ce327dd0",
+      "src/parquet_copy_hook/copy_to.rs": "2f2dcacc5b84e3126b12b1cb1baf72646ee9803b",
+      "src/parquet_copy_hook/hook.rs": "91ab3444b88ff43e1c9c911522c9933138bae584",
+      "src/parquet_copy_hook/parallel_copy_from.rs": "c38f13e7b263017eed5cca7c91428280a96bd473"
+    },
+    "scope": "Only the Windows compilation errors reproduced by Run 52306260316. Native ABI type/OS handle ownership changes; locked dependencies and local file COPY proof unchanged. COPY PROGRAM not covered by the local fixture."
+  }
 }

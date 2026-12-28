@@ -16,6 +16,8 @@ function Read-Checked([string]$Exe, [string]$Arg) {
     return $value
 }
 $started = $false
+$portPatchHash = $null
+$portPatchApplied = $false
 try {
     $zip = Join-Path $root $archive
     Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$archive" -OutFile $zip -TimeoutSec 300
@@ -37,9 +39,18 @@ try {
     Invoke-Checked 'cargo' @('install','--locked','cargo-pgrx@0.19.3')
     $src = Join-Path $root 'src'
     Invoke-Checked 'git' @('clone','--no-checkout','https://github.com/CrunchyData/pg_parquet.git',$src)
+    # Apply the port delta to the exact pinned bytes, not a CRLF-converted checkout.
+    Invoke-Checked 'git' @('-C',$src,'config','core.autocrlf','false')
     Invoke-Checked 'git' @('-C',$src,'checkout','--detach',$pin)
     $actual = (& git -C $src rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0 -or $actual -cne $pin) { throw 'upstream HEAD mismatch' }
+    $portPatch = Join-Path $PSScriptRoot 'windows-port.patch'
+    $portPatchHash = (Get-FileHash $portPatch -Algorithm SHA256).Hash.ToLowerInvariant()
+    $candidateInput = Get-Content (Join-Path $PSScriptRoot 'input.json') -Raw | ConvertFrom-Json
+    if ($portPatchHash -cne $candidateInput.windowsPortPatch.sha256) { throw 'Windows port patch SHA mismatch' }
+    Invoke-Checked 'git' @('-C',$src,'apply','--check','--whitespace=error-all',$portPatch)
+    Invoke-Checked 'git' @('-C',$src,'apply','--whitespace=error-all',$portPatch)
+    $portPatchApplied = $true
     $lock = Join-Path $src 'Cargo.lock'
     $lockHash = (Get-FileHash $lock -Algorithm SHA256).Hash.ToLowerInvariant()
     Push-Location $src
@@ -95,9 +106,9 @@ END IF; END $dollar$;
     $sha = (Get-FileHash $package -Algorithm SHA256).Hash.ToLowerInvariant()
     Invoke-Checked $pgCtl @('-D',$data,'-m','fast','-w','stop')
     $started = $false
-    @{ status='pass'; upstreamCommit=$pin; pgMajor=17; pgrx='0.19.3'; sdkSha256=$expected; cargoLockSha256=$lockHash; zipSha256=$sha; zipBytes=(Get-Item $package).Length; sqlCount=$sqlFiles.Count; createExtension=$true; localParquetRoundTrip=$true; redistributionNoticeComplete=$false; originalUpload=$false } | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
+    @{ status='pass'; upstreamCommit=$pin; pgMajor=17; pgrx='0.19.3'; sdkSha256=$expected; cargoLockSha256=$lockHash; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; zipSha256=$sha; zipBytes=(Get-Item $package).Length; sqlCount=$sqlFiles.Count; createExtension=$true; localParquetRoundTrip=$true; redistributionNoticeComplete=$false; originalUpload=$false } | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
 } catch {
-    @{status='fail'; upstreamCommit=$pin; pgMajor=17; originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
+    @{status='fail'; upstreamCommit=$pin; pgMajor=17; windowsPortPatchSha256=$portPatchHash; windowsPortApplied=$portPatchApplied; originalUpload=$false} | ConvertTo-Json | Set-Content $receipt -Encoding utf8NoBOM
     throw
 } finally {
     if ($started) { Invoke-Checked $pgCtl @('-D',$data,'-m','fast','-w','stop') }
