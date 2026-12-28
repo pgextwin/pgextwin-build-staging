@@ -99,11 +99,13 @@ jobs:
             Set-Content -LiteralPath "$helloDir\Hello.java" -Encoding ascii
           & "$jdk\bin\javac.exe" "$helloDir\Hello.java"
           & "$jdk\bin\jar.exe" --create --file "$helloDir\hello.jar" -C $helloDir Hello.class
+          $env:Path = "$jdk\bin;$jdk\bin\server;$env:Path"
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
             $psql = "$pg\bin\psql.exe"
-            $base = @('-h','127.0.0.1','-p','55434','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At')
+            $base = @('-h','127.0.0.1','-p','55434','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At',
+                      '-c',"SET statement_timeout = '90s'; SET client_min_messages = 'debug1';")
             & $psql @base -c 'CREATE EXTENSION pljava;' | Out-Host
             if ($LASTEXITCODE -ne 0) { throw 'CREATE EXTENSION pljava failed' }
             Write-Host 'CREATE_EXTENSION_OK'
