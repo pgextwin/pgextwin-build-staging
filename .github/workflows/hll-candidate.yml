@@ -22,11 +22,15 @@ jobs:
       matrix:
         include:
           - major: 15
+            choco_version: 15.20.4
           - major: 16
+            choco_version: 16.16.4
           - major: 17
+            choco_version: 17.12.4
           - major: 18
             choco_version: 18.7.1
           - major: 19
+            choco_version: 19.0.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -57,8 +61,16 @@ jobs:
             $version = ($found[0] -split '\|')[1]
             Write-Host "Measured Chocolatey package: $pkg $version"
           }
-          choco install $pkg --version=$version -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
+          $installed = $false
+          foreach ($attempt in 1..3) {
+            $force = @()
+            if ($attempt -gt 1) { $force = @('--force') }
+            choco install $pkg --version=$version -y --no-progress @force
+            if ($LASTEXITCODE -eq 0) { $installed = $true; break }
+            Write-Host "choco install attempt $attempt failed: $LASTEXITCODE"
+            if ($attempt -lt 3) { Start-Sleep -Seconds 20 }
+          }
+          if (-not $installed) { throw "choco install failed after 3 attempts" }
           $pgConfig = "C:\Program Files\PostgreSQL\$major\bin\pg_config.exe"
           if (-not (Test-Path -LiteralPath $pgConfig)) {
             $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)

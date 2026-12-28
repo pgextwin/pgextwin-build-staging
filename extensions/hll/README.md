@@ -15,7 +15,7 @@ artifact is the only output.
   `hll--2.14--2.15.sql` for PostgreSQL >= 10.
 - Build/smoke/package: `build-candidate.ps1`, driven by
   `.github/workflows/hll-candidate.yml` (windows-2022, Chocolatey
-  postgresql<major>, PG18 pinned 18.7.1, MSVC). Smoke: `tests/smoke.sql` against a
+  postgresql<major> pinned 15.20.4/16.16.4/17.12.4/18.7.1/19.0.1, MSVC). Smoke: `tests/smoke.sql` against a
   disposable cluster (CREATE EXTENSION, cardinality, aggregate, union).
 - Remaining conditions before any formal inclusion:
   catalog/registry integration, signing and publication decisions.
