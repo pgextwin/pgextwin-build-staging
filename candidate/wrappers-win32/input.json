@@ -15,24 +15,28 @@
   "controlGitBlob": "c54c96b9fa9f43ea5598bd64f07255b564392f2a",
   "pgrxVersion": "0.19.2",
   "packageVersion": "0.6.4",
-  "pgMajor": 18,
+  "pgMajor": 19,
   "architecture": "x64",
   "lockMode": "upstream-lock",
   "lockGitBlob": "1f955750795758aa191e42d12e248fdb85c7ec24",
   "expectedLockPackages": 1010,
   "features": [
-    "pg18",
+    "pg19",
     "auth0_fdw"
   ],
   "target": "x86_64-pc-windows-msvc",
   "postgresql": {
-    "version": "18.7-4",
-    "file": "postgresql-18.7-4-windows-x64-binaries.zip",
-    "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
-    "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
-    "sourceStagingPr": 1785,
-    "sourceHead": "0a87bea6f3b6ca0215464a51d1a27dd81cb48e45",
-    "sourceRun": 52322250222
+    "version": "19.0-1",
+    "file": "postgresql-19.0-1-windows-x64-binaries.zip",
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-19.0-1-windows-x64-binaries.zip",
+    "sha256": "bc397f1e58f018e364262074c2e9d960f6169e7436892dbe6e73313d1bb201ff",
+    "sourceStagingPr": 1791,
+    "sourceHead": "c6aa5f8aac5f0e20dd15dafa90020cebed4b331d",
+    "sourceRun": 52338106660,
+    "confirmedAgainBy": {
+      "pr": 1835,
+      "run": 52362463098
+    }
   },
   "tools": {
     "rust": "1.97.1",
@@ -76,5 +80,74 @@
     "upstreamTestBlob": "6bdca70a427588baa182916c6a332fd7fc19f08f",
     "loopbackOnly": true,
     "realService": false
+  },
+  "upstreamPg19Declared": false,
+  "experimentalPg19": true,
+  "compatibility": {
+    "sourceCommit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
+    "pgrxFeatures": "pgcentralfoundation/pgrx v0.19.2 (pg19 declared by pgrx, pgrx-pg-sys, pgrx-tests; fixed pgrx-pg-config uses explicit pg_config)",
+    "officialPostgreSqlRef": "postgres/postgres REL_19_0",
+    "scope": "PG19 experimental local source compatibility only; upstream wrapper package and release matrix stop at PG18; no claim of upstream PG19 support",
+    "sourceEdits": [
+      {
+        "path": "wrappers/Cargo.toml",
+        "sourceBlob": "1416362ae7142ca22b4de586c96d2552f88c0e44",
+        "edits": 1
+      },
+      {
+        "path": "supabase-wrappers/Cargo.toml",
+        "sourceBlob": "f12b11966a2561725b0f125aa964a0261199b310",
+        "edits": 1
+      },
+      {
+        "path": "supabase-wrappers/src/interface.rs",
+        "sourceBlob": "13f8ab05684972521199e26cda4624eeba47d296",
+        "edits": 1
+      },
+      {
+        "path": "supabase-wrappers/src/lib.rs",
+        "sourceBlob": "0fc483d58d7756ac2ec7cf2037062a6c088b5e7a",
+        "edits": 1
+      },
+      {
+        "path": "supabase-wrappers/src/scan.rs",
+        "sourceBlob": "2aacb2457d6759a680f3a7498e2baee645385195",
+        "edits": 2
+      },
+      {
+        "path": "supabase-wrappers/src/upper.rs",
+        "sourceBlob": "9467d66c3d7572f91c4bea28fb2e838680219e4f",
+        "edits": 2
+      },
+      {
+        "path": "supabase-wrappers/src/sort.rs",
+        "sourceBlob": "6d008ddb0b93cacb0d9ddea4a5a7c3a32a6f0bf2",
+        "edits": 3
+      }
+    ],
+    "priorImportCasts": 3,
+    "existingDependencyLockUnchanged": true,
+    "abiEvidence": {
+      "pathnode": "e74a95d0d22f1add2975dd4ad4b1793373f53d23",
+      "pathnodes": "b3c531e7b400b16a11e176473560d10e351b569f",
+      "cmptype": "1125b19e3df670253a1cf0754c906a4e93edc5be",
+      "fdwapi": "abf59a0d8ad3bda26793fb1f60d9cc9445d0431f",
+      "parsenodes": "b60fa6bb93c55335df109232fe1ae6b21a1ff1f5",
+      "pgrxPg19Bindings": "080b207add521c7cc0bdb064e316df6240dc233e"
+    }
+  },
+  "followOn": {
+    "successfulPg18Pr": 1836,
+    "head": "ef10e47c9af66d15ccc6c30387607af4745302bd",
+    "run": 52366182325,
+    "receiptArtifact": 18080991906,
+    "scope": "PG19 new experimental scope explicitly requested; PG15-18 candidates and successful HEAD unchanged; not formal inclusion",
+    "pg17Confirmed": {
+      "pr": 1847,
+      "head": "518a5ac97296e357f40b80219f179f033248ff1c",
+      "run": 52373730604,
+      "receiptArtifact": 18083164084,
+      "receiptOuterSha256": "5562e1aa788df4375495d5b0bf1d6c04a34f14d31b2c69c16dd74450262185ea"
+    }
   }
 }
