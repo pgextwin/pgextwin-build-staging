@@ -45,7 +45,10 @@ under `compat/`:
   that surface.
 - `windows-compat.h` (force-included): drops GNU
   `__attribute__((unused/always_inline))`, maps `sleep()` to Win32
-  `Sleep`, and maps `umask`/`mode_t`/`S_I*` to the MSVC CRT. Signal
+  `Sleep`, maps `umask`/`S_I*` to the MSVC CRT, and
+  pre-declares `_PG_init`/`_PG_fini` `PGDLLEXPORT` (upstream
+  declares them plain before `postgres.h`, which MSVC rejects
+  as C2375 against `fmgr.h`). Signal
   handling (`SIGUSR1` propagation to backends via `kill`) goes
   through PostgreSQL's own Windows signal emulation, as upstream
   already uses `pqsignal`.

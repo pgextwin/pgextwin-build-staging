@@ -13,6 +13,10 @@
  *    mode. mode_t itself comes from PostgreSQL's win32_port.h.
  *    On Windows the mode only selects read/write bits via the CRT;
  *    the GUC default 0600 keeps the file owner-writable.
+ *  - _PG_init / _PG_fini: upstream logtofile.h declares them plain
+ *    before postgres.h, while fmgr.h declares them PGDLLEXPORT;
+ *    MSVC rejects that order as C2375. Including postgres.h/fmgr.h
+ *    here first makes the dllexport declaration the first one.
  *  - ZSTD_createCCtx_advanced: only when the build script proves the
  *    PostgreSQL-bundled libzstd DLL does not export it
  *    (PGAUDITLOGTOFILE_ZSTD_NO_ADVANCED), fall back to
@@ -63,6 +67,12 @@ pgauditlogtofile_sleep_shim(unsigned int seconds)
 
 #define sleep pgauditlogtofile_sleep_shim
 #define umask _umask
+
+#include "postgres.h"
+#include "fmgr.h"
+
+extern PGDLLEXPORT void _PG_init(void);
+extern PGDLLEXPORT void _PG_fini(void);
 
 #ifdef PGAUDITLOGTOFILE_ZSTD_NO_ADVANCED
 #define ZSTD_createCCtx_advanced(customMem) ZSTD_createCCtx()
