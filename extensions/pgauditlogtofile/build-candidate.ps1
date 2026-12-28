@@ -225,11 +225,13 @@ foreach ($src in $sources) {
         ($includeFlags -join ' '), (Join-Path $UpstreamDir $src), $obj)
     $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
 }
-$shimObj = Join-Path $work 'windows-pthread.obj'
-$objPaths += $shimObj
-$cmdLines += ('cl /nologo /O2 /MD /DWIN32 /D_CRT_SECURE_NO_WARNINGS /I"{0}" /c "{1}" /Fo"{2}"' -f
-    $compatDir, (Join-Path $compatDir 'windows-pthread.c'), $shimObj)
-$cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
+foreach ($shim in @('windows-pthread', 'windows-strsep')) {
+    $shimObj = Join-Path $work "$shim.obj"
+    $objPaths += $shimObj
+    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /D_CRT_SECURE_NO_WARNINGS /I"{0}" /c "{1}" /Fo"{2}"' -f
+        $compatDir, (Join-Path $compatDir "$shim.c"), $shimObj)
+    $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
+}
 $cmdLines += ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" {2} "{3}" {4}' -f
     $dll, $defPath,
     (($objPaths | ForEach-Object { '"{0}"' -f $_ }) -join ' '),
@@ -398,8 +400,8 @@ License: PostgreSQL License; see LICENSE and COPYING for the full
 texts and copyright notices, which must appear in all copies.
 
 Upstream source files are unmodified. pgextwin additions are the
-compat/ Windows shims (pthread surface, GNU attribute drop,
-sleep/umask mapping) and this packaging; see THIRD-PARTY-NOTICES.md.
+compat/ Windows shims (pthread surface, strsep, GNU attribute
+drop, sleep/umask mapping) and this packaging; see THIRD-PARTY-NOTICES.md.
 
 Runtime requirements: load via shared_preload_libraries after
 pgaudit (pgAudit is not bundled here). Optional audit-log

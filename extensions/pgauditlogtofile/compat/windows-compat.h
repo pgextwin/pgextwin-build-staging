@@ -17,6 +17,12 @@
  *    before postgres.h, while fmgr.h declares them PGDLLEXPORT;
  *    MSVC rejects that order as C2375. Including postgres.h/fmgr.h
  *    here first makes the dllexport declaration the first one.
+ *  - strsep: BSD string tokeniser upstream uses to split the CSV
+ *    audit line. The MSVC CRT does not provide it and postgres.exe
+ *    only re-exports it from PostgreSQL 18; PG15-17 link failed
+ *    with LNK2019. Declared here, implemented in
+ *    windows-strsep.c, linked on every major (a local definition
+ *    simply shadows the PG18+ postgres.exe re-export).
  *  - ZSTD_createCCtx_advanced: only when the build script proves the
  *    PostgreSQL-bundled libzstd DLL does not export it
  *    (PGAUDITLOGTOFILE_ZSTD_NO_ADVANCED), fall back to
@@ -73,6 +79,10 @@ pgauditlogtofile_sleep_shim(unsigned int seconds)
 
 extern PGDLLEXPORT void _PG_init(void);
 extern PGDLLEXPORT void _PG_fini(void);
+
+/* Same signature PostgreSQL's port.h declares where it declares
+ * strsep at all, so this is a compatible redeclaration there. */
+extern char *strsep(char **stringp, const char *delim);
 
 #ifdef PGAUDITLOGTOFILE_ZSTD_NO_ADVANCED
 #define ZSTD_createCCtx_advanced(customMem) ZSTD_createCCtx()

@@ -53,6 +53,11 @@ under `compat/`:
   handling (`SIGUSR1` propagation to backends via `kill`) goes
   through PostgreSQL's own Windows signal emulation, as upstream
   already uses `pqsignal`.
+- `windows-strsep.c`: upstream splits the CSV audit line with the
+  BSD `strsep()`. The MSVC CRT has no `strsep` and `postgres.exe`
+  only re-exports it from PostgreSQL 18, so PG15-17 failed to link
+  (`LNK2019`); a small standard-semantics implementation is linked
+  on every major (on PG18+ it simply shadows the re-export).
 - Compression libraries: upstream links zlib, LZ4 and Zstandard
   (`-lz -llz4 -lzstd`). The EDB PostgreSQL Windows install bundles
   all three DLLs in its `bin` directory, their headers in `include`
