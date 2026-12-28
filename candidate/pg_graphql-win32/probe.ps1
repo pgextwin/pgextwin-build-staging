@@ -1,10 +1,11 @@
 param([Parameter(Mandatory=$true)][string]$ConfigPath)
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
+$central=(Resolve-Path (Join-Path $PSScriptRoot '../pg_graphql-central-win32')).Path
+$centralCfg=Get-Content -Raw -LiteralPath (Join-Path $central 'central-input.json') | ConvertFrom-Json
 $r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
 $receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
 $root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
-$running=$false
 function N([string]$Exe,[string[]]$Argv) {
  & $Exe @Argv | Out-Host
  if ($LASTEXITCODE -ne 0) { throw "$Exe exit $LASTEXITCODE" }
@@ -60,29 +61,16 @@ try {
  N cargo @('install','--locked','cargo-pgrx','--version',$c.pgrxVersion)
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)
- N cargo @('pgrx','init','--pg18',$pgConfig,'--no-run')
- $r.stage='dependency-resolution'
- if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
- $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
- if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
- $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
- N cargo @('fetch','--locked')
- $env:CARGO_NET_OFFLINE='true'
- $r.stage='build';$out=Join-Path $root 'packages'
- New-Item -ItemType Directory -Path $out | Out-Null
- N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features','pg18')
- if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
- $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.dll'))
- $ctls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.control'))
- $sqls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'--*.sql'))
- if ($dlls.Count -ne 1 -or $ctls.Count -ne 1 -or $sqls.Count -lt 1) { throw 'payload missing/ambiguous' }
- $image=(& dumpbin /headers $dlls[0].FullName | Out-String)
- if ($LASTEXITCODE -ne 0 -or $image -notmatch '8664 machine [(]x64[)]') { throw 'DLL not x64' }
+ N python.exe @('-B',(Join-Path $central 'test_central_input.py'),'--source',$src)
+ $r.stage='central-adapter'
  $payload=Join-Path $root 'candidate'
- New-Item -ItemType Directory -Path (Join-Path $payload 'lib'),(Join-Path $payload 'share\extension'),(Join-Path $payload 'licenses') | Out-Null
- Copy-Item -LiteralPath $dlls[0].FullName -Destination (Join-Path $payload 'lib')
- Copy-Item -LiteralPath $ctls[0].FullName -Destination (Join-Path $payload 'share\extension')
- foreach ($f in $sqls) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'share\extension') }
+ & (Join-Path $central 'adapter.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $payload -PostgreSqlMajor 18
+ $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock')
+ $count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
+ if ($lock -cne $centralCfg.lockSha256 -or $count -ne $centralCfg.lockPackages) { throw 'Fixed Cargo.lock mismatch after central adapter' }
+ $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
+ $env:CARGO_NET_OFFLINE='true'
+ New-Item -ItemType Directory -Path (Join-Path $payload 'licenses') | Out-Null
  $r.stage='licenses'
  Copy-Item -LiteralPath $c.licensePath -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
  foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
@@ -114,46 +102,16 @@ try {
   }
  }
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
- $r.stage='installation'
- if ($null -ne $c.vectorDependency) {
-  $vZip=Join-Path $root 'vector.zip';$vd=Join-Path $root 'vector'
-  Download $c.vectorDependency.url $vZip $c.vectorDependency.sha256
-  if ((Get-Item -LiteralPath $vZip).Length -ne $c.vectorDependency.bytes) { throw 'vector bytes mismatch' }
-  Expand-Archive -LiteralPath $vZip -DestinationPath $vd
-  $vDll=@(Get-ChildItem -LiteralPath $vd -Recurse -File -Filter vector.dll)
-  $vCtl=@(Get-ChildItem -LiteralPath $vd -Recurse -File -Filter vector.control)
-  $vSql=@(Get-ChildItem -LiteralPath $vd -Recurse -File -Filter 'vector--*.sql')
-  if ($vDll.Count -ne 1 -or $vCtl.Count -ne 1 -or $vSql.Count -lt 1) { throw 'vector prerequisite incomplete' }
-  Copy-Item -LiteralPath $vDll[0].FullName -Destination (Join-Path $pgHome 'lib')
-  Copy-Item -LiteralPath $vCtl[0].FullName -Destination (Join-Path $pgHome 'share\extension')
-  foreach ($f in $vSql) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
-  $r.vectorDependencySha256=(Get-ProbeSha256 $vZip)
- }
- foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'lib') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'lib') }
- foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'share\extension') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
- $r.stage='smoke';$data=Join-Path $root 'data';$pgLog=Join-Path $root 'pg.log'
- N (Join-Path $pgBin 'initdb.exe') @('-D',$data,'-U','postgres','-A','trust','--no-locale')
- # Run 52316201384 printed "server started" then the native PowerShell pipeline never returned.
- # File-backed redirection avoids inherited pipe handles; wait on pg_ctl parent only (not the server tree).
- $pgCtl=Join-Path $pgBin 'pg_ctl.exe'
- $startOut=Join-Path $root 'pgctl-start.stdout'
- $startErr=Join-Path $root 'pgctl-start.stderr'
- $startArgs=@('-D',('"'+$data+'"'),'-l',('"'+$pgLog+'"'),'-o','"-h 127.0.0.1 -p 55439"','-t','60','-w','start')
- $running=$true
- $startProcess=Start-Process -FilePath $pgCtl -ArgumentList $startArgs -PassThru -NoNewWindow -RedirectStandardOutput $startOut -RedirectStandardError $startErr
- try {
-  if (-not $startProcess.WaitForExit(90000)) { throw 'pg_ctl parent did not exit after its existing startup deadline' }
-  if (Test-Path -LiteralPath $startOut) { Get-Content -LiteralPath $startOut | Out-Host }
-  if (Test-Path -LiteralPath $startErr) { Get-Content -LiteralPath $startErr | Out-Host }
-  if ($startProcess.ExitCode -ne 0) { throw "pg_ctl start exit $($startProcess.ExitCode)" }
- } finally { $startProcess.Dispose() }
- Write-Host 'pg_ctl parent exited; executing representative SQL'
- $smoke=Join-Path $root 'smoke.sql'
- $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
- N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
- N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
- $running=$false;$r.stage='zip';$zip=Join-Path $root 'candidate.zip'
- Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
+ $r.stage='central-k4-placement'
+ if ($null -ne $c.vectorDependency) { throw 'pg_graphql central candidate has no vector prerequisite' }
+ $mapped=& (Join-Path $central 'central-placement.ps1') -Payload $payload -UpstreamDir $src -PgRoot $pgHome -PgMajor 18 -OwnedRoot $root -AboutJson $aboutJson
+ $r.centralContract=$mapped.observations
+ $r.stage='central-smoke'
+ & (Join-Path $central 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18
+ $r.centralContract['functionalScenarios']=3
+ $r.centralContract['smokePassed']=$true
+ $r.stage='zip';$zip=Join-Path $root 'candidate.zip'
+ Compress-Archive -Path (Join-Path $mapped.zipStage '*') -DestinationPath $zip
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
  try {
   $entries=@($z.Entries | Where-Object { $_.Length -gt 0 } | ForEach-Object { $_.FullName.Replace('\','/') })
@@ -161,11 +119,11 @@ try {
   if (@($entries | Where-Object { $_ -like ('share/extension/'+$c.extension+'--*.sql') }).Count -lt 1) { throw 'ZIP SQL missing' }
   if ('lib/vector.dll' -in $entries) { throw 'prerequisite bundled' }
  } finally { $z.Dispose() }
+ if ($entries.Count -ne $centralCfg.priorCandidateZipMembers) { throw 'Historical candidate ZIP member count differs' }
  $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
  $r.stage='complete';$r.success=$true
 } catch { $r.failure=$_.Exception.Message;throw }
 finally {
- if ($running) { & (Join-Path $pgBin 'pg_ctl.exe') -D $data -m immediate -w stop | Out-Host }
  $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $receipt -Encoding utf8
  if ($src -and (Get-Location).Path -eq $src) { Pop-Location }
 }
