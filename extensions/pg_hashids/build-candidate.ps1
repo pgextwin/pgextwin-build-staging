@@ -117,11 +117,12 @@ $includes = @(
     $UpstreamDir
 )
 $compat = Join-Path $PSScriptRoot 'windows-compat.h'
+$hashidsCompat = Join-Path $PSScriptRoot 'hashids-compat.h'
 $units = @(
     @{ Source = (Join-Path $UpstreamDir 'pg_hashids.c'); Obj = (Join-Path $work 'pg_hashids.obj');
        Extra = "/std:c11 /FI`"$compat`"" },
     @{ Source = (Join-Path $UpstreamDir 'hashids.c');    Obj = (Join-Path $work 'hashids.obj');
-       Extra = '/std:c11' }
+       Extra = "/std:c11 /FI`"$hashidsCompat`"" }
 )
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'

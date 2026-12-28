@@ -12,7 +12,7 @@ artifact is the only output.
   upstream tree and is not mentioned in the upstream LICENSE, so its MIT
   text is reproduced in `licenses/hashids.c-LICENSE`. See
   `licenses/THIRD-PARTY-NOTICES.md`.
-- Upstream source is unmodified. Build additions: `windows-compat.h`
+- Upstream source is unmodified. Build additions: `windows-compat.h`/`hashids-compat.h`
   (force-included PGDLLEXPORT declarations; MSVC C2375 otherwise) and a
   generated .def export list.
 - Build/smoke/package: `build-candidate.ps1`, driven by

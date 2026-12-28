@@ -15,7 +15,7 @@ official upstream release and not yet a formal pgextwin inclusion.
   copies or substantial portions of the software; both are reproduced in
   that `LICENSE` file.
 - No upstream source file was modified. Build additions by pgextwin:
-  `windows-compat.h` (force-included PGDLLEXPORT declarations for the
+  `windows-compat.h`/`hashids-compat.h` (force-included PGDLLEXPORT declarations for the
   four entry points; MSVC C2375 otherwise) and a generated linker .def
   export list.
 
