@@ -118,8 +118,20 @@ $includes = @(
 )
 $compat = Join-Path $PSScriptRoot 'windows-compat.h'
 $hashidsCompat = Join-Path $PSScriptRoot 'hashids-compat.h'
+# Build-time patch on a copy (upstream tree stays byte-exact): id_encode and
+# id_encode_array allocate palloc(bytes_encoded) and then SET_VARSIZE to
+# bytes_encoded + VARHDRSZ and write that many bytes, overflowing the
+# allocation by VARHDRSZ. On Windows this corrupts the heap and breaks
+# salted encode/decode round trips. Allocate the full varlena size.
+$patchedSource = Join-Path $work 'pg_hashids.c'
+$sourceCopy = [IO.File]::ReadAllText((Join-Path $UpstreamDir 'pg_hashids.c'))
+$allocCount = ([regex]::Matches($sourceCopy, [regex]::Escape('palloc( bytes_encoded )'))).Count
+if ($allocCount -ne 2) { throw "Expected 2 undersized palloc sites, found $allocCount" }
+$sourceCopy = $sourceCopy.Replace('palloc( bytes_encoded )', 'palloc( bytes_encoded + VARHDRSZ )')
+[IO.File]::WriteAllText($patchedSource, $sourceCopy, [Text.UTF8Encoding]::new($false))
+Write-Host 'Applied build-time palloc size patch to a copy of pg_hashids.c (2 sites)'
 $units = @(
-    @{ Source = (Join-Path $UpstreamDir 'pg_hashids.c'); Obj = (Join-Path $work 'pg_hashids.obj');
+    @{ Source = $patchedSource; Obj = (Join-Path $work 'pg_hashids.obj');
        Extra = "/std:c11 /FI`"$compat`"" },
     @{ Source = (Join-Path $UpstreamDir 'hashids.c');    Obj = (Join-Path $work 'hashids.obj');
        Extra = "/std:c11 /FI`"$hashidsCompat`"" }

@@ -12,9 +12,13 @@ artifact is the only output.
   upstream tree and is not mentioned in the upstream LICENSE, so its MIT
   text is reproduced in `licenses/hashids.c-LICENSE`. See
   `licenses/THIRD-PARTY-NOTICES.md`.
-- Upstream source is unmodified. Build additions: `windows-compat.h`/`hashids-compat.h`
-  (force-included PGDLLEXPORT declarations; MSVC C2375 otherwise) and a
-  generated .def export list.
+- Upstream tree is unmodified, with one disclosed build-time patch applied
+  to a copy of `pg_hashids.c`: `palloc(bytes_encoded)` becomes
+  `palloc(bytes_encoded + VARHDRSZ)` at both encode sites (the original
+  under-allocates by VARHDRSZ and corrupts the heap on Windows, breaking
+  salted round trips). Other build additions: `windows-compat.h`/
+  `hashids-compat.h` (force-included PGDLLEXPORT declarations and ssize_t
+  typedef; MSVC C2375/C2065 otherwise) and a generated .def export list.
 - Build/smoke/package: `build-candidate.ps1`, driven by
   `.github/workflows/pg_hashids-candidate.yml` (windows-2022, Chocolatey
   postgresql18 18.7.1, MSVC). Smoke: `tests/smoke.sql` against a

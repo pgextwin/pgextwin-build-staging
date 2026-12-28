@@ -14,10 +14,14 @@ official upstream release and not yet a formal pgextwin inclusion.
   condition is to include the copyright notice and permission notice in all
   copies or substantial portions of the software; both are reproduced in
   that `LICENSE` file.
-- No upstream source file was modified. Build additions by pgextwin:
-  `windows-compat.h`/`hashids-compat.h` (force-included PGDLLEXPORT declarations for the
-  four entry points; MSVC C2375 otherwise) and a generated linker .def
-  export list.
+- Modification by pgextwin (disclosed): the build applies one patch to a
+  copy of upstream `pg_hashids.c` -- `palloc(bytes_encoded)` becomes
+  `palloc(bytes_encoded + VARHDRSZ)` at both encode sites, fixing an
+  under-allocation by VARHDRSZ that corrupts the heap on Windows. The
+  pinned upstream tree itself is not modified. Other build additions:
+  `windows-compat.h`/`hashids-compat.h` (force-included PGDLLEXPORT
+  declarations and ssize_t typedef) and a generated linker .def export
+  list.
 
 ## hashids.c 1.1.3 (bundled in upstream)
 
