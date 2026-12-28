@@ -55,15 +55,20 @@ jobs:
           cmake --version | Select-Object -First 1 | Out-Host
           ninja --version | Out-Host
           python --version | Out-Host
+          $pyExe = (Get-Command python).Source
+          Write-Host "PYTHON_EXE $pyExe"
           $up = "$env:RUNNER_TEMP\upstream"
           $bld = "$env:RUNNER_TEMP\build-v8"
           $sw = [Diagnostics.Stopwatch]::StartNew()
           cmake -S "$up\deps\v8-cmake" -B $bld -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 `
-            -DV8_ENABLE_I18N=OFF 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\v8-cmake.log" |
-            Select-Object -Last 30 | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw "v8 cmake configure failed ($LASTEXITCODE)" }
+            -DV8_ENABLE_I18N=OFF -DV8CMAKE_FIND_PYTHON=OFF "-DPython_EXECUTABLE=$pyExe" 2>&1 |
+            Tee-Object -FilePath "$env:RUNNER_TEMP\v8-cmake.log" | Select-Object -Last 30 | Out-Host
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content "$env:RUNNER_TEMP\v8-cmake.log" -Tail 120 | Out-Host
+            throw "v8 cmake configure failed ($LASTEXITCODE)"
+          }
           Write-Host 'V8_CONFIGURE_OK'
           $targets = @('v8_base_without_compiler','v8_compiler','v8_snapshot',
                        'v8_inspector','v8_libplatform','v8_libsampler',
