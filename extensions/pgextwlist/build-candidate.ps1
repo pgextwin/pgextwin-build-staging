@@ -80,7 +80,7 @@ Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.g
 & git -C $srcCopy apply --whitespace=nowarn (Join-Path $PSScriptRoot 'patches\windows-stat-include.patch')
 Assert-LastExit 'git apply windows-stat-include.patch'
 Write-Host 'Windows stat-include patch applied to source copy'
-$exports = @('Pg_magic_func', '_PG_init', '_PG_fini')
+$exports = @('Pg_magic_func', '_PG_init')
 $defPath = Join-Path $work 'pgextwlist.def'
 [IO.File]::WriteAllLines($defPath, [string[]](@('LIBRARY pgextwlist', 'EXPORTS') + @($exports | ForEach-Object { "    $_" })), [Text.Encoding]::ASCII)
 $dll = Join-Path $work 'pgextwlist.dll'
