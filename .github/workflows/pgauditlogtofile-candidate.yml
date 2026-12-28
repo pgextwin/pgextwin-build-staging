@@ -1,5 +1,5 @@
-name: pgauditlogtofile PG18 Windows candidate
-run-name: "pgauditlogtofile candidate PG18 / ${{ github.ref_name }}"
+name: pgauditlogtofile Windows candidate
+run-name: "pgauditlogtofile candidate / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
   pull_request:
@@ -12,11 +12,30 @@ concurrency:
   group: pgauditlogtofile-candidate-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  windows-pg18:
-    name: Windows PG18 candidate
+  windows:
+    name: Windows PG${{ matrix.pg }} candidate
     if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
     runs-on: windows-2022
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pg: 15
+            choco_package: postgresql15
+            choco_version: 15.20.4
+          - pg: 16
+            choco_package: postgresql16
+            choco_version: 16.16.4
+          - pg: 17
+            choco_package: postgresql17
+            choco_version: 17.12.4
+          - pg: 18
+            choco_package: postgresql18
+            choco_version: 18.7.1
+          - pg: 19
+            choco_package: postgresql19
+            choco_version: 19.0.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,13 +51,13 @@ jobs:
           ref: 1bdbf5a3f3c12f257a907670f52690e4fe6f8c91
           path: upstream
           persist-credentials: false
-      - name: Install PostgreSQL 18.7 (Chocolatey 18.7.1)
+      - name: Install PostgreSQL ${{ matrix.pg }} (Chocolatey ${{ matrix.choco_version }})
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          choco install postgresql18 --version=18.7.1 -y --no-progress
+          choco install ${{ matrix.choco_package }} --version=${{ matrix.choco_version }} -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
-          $pgConfig = 'C:\Program Files\PostgreSQL\18\bin\pg_config.exe'
+          $pgConfig = 'C:\Program Files\PostgreSQL\${{ matrix.pg }}\bin\pg_config.exe'
           if (-not (Test-Path -LiteralPath $pgConfig)) {
             $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
             if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
@@ -54,7 +73,8 @@ jobs:
           & ./extensions/pgauditlogtofile/build-candidate.ps1 `
             -PgRoot $env:PG_ROOT `
             -UpstreamDir (Join-Path $PWD 'upstream') `
-            -DistDir (Join-Path $PWD 'dist')
+            -DistDir (Join-Path $PWD 'dist') `
+            -PgMajor ${{ matrix.pg }}
       - name: Measure audit log ownership and locking
         shell: pwsh
         run: |
@@ -69,7 +89,7 @@ jobs:
           Get-Content -LiteralPath dist/smoke-output.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pgauditlogtofile-1.8.7-pg18-windows-x64-candidate
+          name: pgauditlogtofile-1.8.7-pg${{ matrix.pg }}-windows-x64-candidate
           path: |
             dist/*.zip
             dist/SHA256SUMS.txt

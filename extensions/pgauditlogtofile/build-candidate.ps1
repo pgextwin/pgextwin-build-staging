@@ -58,7 +58,7 @@ $pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
 if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
 $pgVersion = (& $pgConfig --version).Trim()
 Assert-LastExit 'pg_config --version'
-if ($pgVersion -notmatch "^PostgreSQL $PgMajor\.") {
+if ($pgVersion -notmatch "^PostgreSQL $PgMajor(\.|beta|rc)") {
     throw "Expected PostgreSQL $PgMajor, got: $pgVersion"
 }
 $includedirServer = (& $pgConfig --includedir-server).Trim()
@@ -213,12 +213,14 @@ $includeFlags = @(
 $extraDefines = ''
 if (-not $zstdAdvancedExported) { $extraDefines = ' /DPGAUDITLOGTOFILE_ZSTD_NO_ADVANCED' }
 
+# PostgreSQL 19 headers use C11 _Noreturn/alignas; MSVC needs /std:c11.
+$cStandard = if ($PgMajor -ge 19) { '/std:c11 ' } else { '' }
 $cmdLines = @('cl 2>&1 | findstr /C:"Version"')
 $objPaths = @()
 foreach ($src in $sources) {
     $obj = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
     $objPaths += $obj
-    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /DEXTVERSION=\"{0}\"{1} /FI"{2}" {3} /c "{4}" /Fo"{5}"' -f
+    $cmdLines += ('cl /nologo /O2 /MD ' + $cStandard + '/DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /DEXTVERSION=\"{0}\"{1} /FI"{2}" {3} /c "{4}" /Fo"{5}"' -f
         $ControlVersion, $extraDefines, $compatHeader,
         ($includeFlags -join ' '), (Join-Path $UpstreamDir $src), $obj)
     $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'

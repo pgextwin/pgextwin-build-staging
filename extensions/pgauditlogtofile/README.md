@@ -1,4 +1,4 @@
-# pgauditlogtofile candidate (PG18, Windows x64)
+# pgauditlogtofile candidate (PG15-19, Windows x64)
 
 Candidate-only staging work (hold group B1). This is not a formal
 pgextwin inclusion, not a publication, and not an official upstream
@@ -21,8 +21,9 @@ release. No upstream contact has been made for this candidate.
   permission/disclaimer paragraphs to appear in all copies, so the
   candidate ZIP carries `LICENSE` and `COPYING` verbatim at its root.
 - Upstream is source-only; there is no official Windows DLL.
-- Scope of this frame: one PostgreSQL 18 Windows x64 candidate build
-  with preload + audit-file smoke. PG15-17 and PG19 are later frames.
+- Scope: PostgreSQL 15-19 Windows x64 candidate builds (matrix;
+  PG18 first, verified, then extended) with preload + audit-file
+  smoke.
 
 ## Runtime shape
 
@@ -84,8 +85,8 @@ bytes are checked, proving the bundled compression DLLs load and
 run.
 
 Remaining conditions before any formal inclusion: a smoke with real
-pgAudit loaded ahead of pgauditlogtofile, PG15-17/PG19 frames, the
-usual formal-inclusion review, and owner approval. Nothing here is
+pgAudit loaded ahead of pgauditlogtofile, the usual
+formal-inclusion review, and owner approval. Nothing here is
 published or announced.
 
 `build-candidate.ps1` performs the pinned-identity check, bundled
