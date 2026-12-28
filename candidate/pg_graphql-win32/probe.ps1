@@ -157,7 +157,7 @@ try {
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
  try {
   $entries=@($z.Entries | Where-Object { $_.Length -gt 0 } | ForEach-Object { $_.FullName.Replace('\','/') })
-  foreach ($expected in @('lib/'+$c.extension+'.dll','share/extension/'+$c.extension+'.control','licenses/UPSTREAM-LICENSE','licenses/THIRD_PARTY_NOTICES.txt')) { if ($expected -notin $entries) { throw "ZIP member missing: $expected" } }
+  foreach ($expected in @( ('lib/'+$c.extension+'.dll'), ('share/extension/'+$c.extension+'.control'), 'licenses/UPSTREAM-LICENSE', 'licenses/THIRD_PARTY_NOTICES.txt' )) { if ($expected -notin $entries) { throw "ZIP member missing: $expected" } }
   if (@($entries | Where-Object { $_ -like ('share/extension/'+$c.extension+'--*.sql') }).Count -lt 1) { throw 'ZIP SQL missing' }
   if ('lib/vector.dll' -in $entries) { throw 'prerequisite bundled' }
  } finally { $z.Dispose() }
