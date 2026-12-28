@@ -133,8 +133,22 @@ try {
  foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'share\extension') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
  $r.stage='smoke';$data=Join-Path $root 'data';$pgLog=Join-Path $root 'pg.log'
  N (Join-Path $pgBin 'initdb.exe') @('-D',$data,'-U','postgres','-A','trust','--no-locale')
- N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-l',$pgLog,'-o','-h 127.0.0.1 -p 55439','-w','start')
- $running=$true;$smoke=Join-Path $root 'smoke.sql'
+ # Run 52316201384 printed "server started" then the native PowerShell pipeline never returned.
+ # File-backed redirection avoids inherited pipe handles; wait on pg_ctl parent only (not the server tree).
+ $pgCtl=Join-Path $pgBin 'pg_ctl.exe'
+ $startOut=Join-Path $root 'pgctl-start.stdout'
+ $startErr=Join-Path $root 'pgctl-start.stderr'
+ $startArgs=@('-D',('"'+$data+'"'),'-l',('"'+$pgLog+'"'),'-o','"-h 127.0.0.1 -p 55439"','-t','60','-w','start')
+ $running=$true
+ $startProcess=Start-Process -FilePath $pgCtl -ArgumentList $startArgs -PassThru -NoNewWindow -RedirectStandardOutput $startOut -RedirectStandardError $startErr
+ try {
+  if (-not $startProcess.WaitForExit(90000)) { throw 'pg_ctl parent did not exit after its existing startup deadline' }
+  if (Test-Path -LiteralPath $startOut) { Get-Content -LiteralPath $startOut | Out-Host }
+  if (Test-Path -LiteralPath $startErr) { Get-Content -LiteralPath $startErr | Out-Host }
+  if ($startProcess.ExitCode -ne 0) { throw "pg_ctl start exit $($startProcess.ExitCode)" }
+ } finally { $startProcess.Dispose() }
+ Write-Host 'pg_ctl parent exited; executing representative SQL'
+ $smoke=Join-Path $root 'smoke.sql'
  $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
  N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
  N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
