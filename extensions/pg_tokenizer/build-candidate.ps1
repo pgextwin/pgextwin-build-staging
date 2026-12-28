@@ -122,7 +122,7 @@ if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -For
 $buildSrc = Join-Path $work 'src'
 Copy-Item -LiteralPath $UpstreamDir -Destination $buildSrc -Recurse -Force
 
-$appliedPatches = @('patches/win32-exec-backend-pg-init.patch')
+$appliedPatches = @('patches/win32-exec-backend-pg-init.patch', 'patches/drop-gemma2b-wiki-tocken-models.patch')
 foreach ($patchRel in $appliedPatches) {
     $patchPath = Join-Path $PSScriptRoot ($patchRel -replace '/', '\')
     if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) {
@@ -132,6 +132,25 @@ foreach ($patchRel in $appliedPatches) {
     & git -C $buildSrc apply --ignore-space-change $patchPath
     Assert-LastExit "git apply $patchRel"
 }
+
+# Licence-driven model removal: delete the gemma2b / wiki_tocken asset files
+# from the build copy so any include_bytes!/include_str! regression fails the
+# build, and verify the patched builtin registry no longer names them.
+foreach ($removedAsset in @('assets\model\gemma2b.json', 'assets\model\wiki_tocken.json')) {
+    $assetPath = Join-Path $buildSrc $removedAsset
+    if (-not (Test-Path -LiteralPath $assetPath -PathType Leaf)) {
+        throw "Expected upstream asset missing before removal: $removedAsset"
+    }
+    Remove-Item -LiteralPath $assetPath -Force
+    Write-Host "Removed non-redistributable model asset from build copy: $removedAsset"
+}
+$builtinRs = [IO.File]::ReadAllText((Join-Path $buildSrc 'src\model\builtin.rs'))
+foreach ($removedName in @('gemma2b', 'wiki_tocken')) {
+    if ($builtinRs -match [regex]::Escape($removedName)) {
+        throw "Patched src/model/builtin.rs still references removed model: $removedName"
+    }
+}
+Write-Host 'Patched builtin registry contains no gemma2b/wiki_tocken references'
 
 $buildSrcGit = Join-Path $buildSrc '.git'
 if (Test-Path -LiteralPath $buildSrcGit) {
@@ -205,7 +224,8 @@ $requiredExports = @(
     'tokenize_wrapper',
     'create_text_analyzer_wrapper',
     'apply_text_analyzer_wrapper',
-    'create_custom_model_wrapper'
+    'create_custom_model_wrapper',
+    'create_huggingface_model_wrapper'
 )
 foreach ($sym in $requiredExports) {
     if ($exportsText -notmatch ('(?m)\s' + [regex]::Escape($sym) + '\s*$')) {
@@ -215,6 +235,17 @@ foreach ($sym in $requiredExports) {
 $depsOut = @(& dumpbin /nologo /dependents $dll 2>&1)
 Assert-LastExit 'dumpbin /dependents'
 $depsOut | ForEach-Object { Write-Host $_ }
+
+# The removed model names must not appear anywhere in the DLL bytes
+# (guards against the assets being embedded via any other path).
+$dllBytes = [IO.File]::ReadAllBytes($dll)
+$dllAscii = [Text.Encoding]::ASCII.GetString($dllBytes)
+foreach ($removedName in @('gemma2b', 'wiki_tocken')) {
+    if ($dllAscii.IndexOf($removedName, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw "Removed model name found in DLL bytes: $removedName"
+    }
+}
+Write-Host 'DLL byte scan: no gemma2b/wiki_tocken strings present'
 
 $dllHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash.ToLowerInvariant()
 $dllSize = (Get-Item -LiteralPath $dll).Length
@@ -239,7 +270,7 @@ foreach ($needle in @('CREATE TABLE tokenizer_catalog.tokenizer', 'CREATE TABLE 
     }
 }
 
-# ---- Smoke test against a disposable PG18 cluster -------------------------
+# ---- Smoke test against a disposable PostgreSQL cluster -------------------
 Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'pg_tokenizer.dll') -Force
 $extShare = Join-Path $sharedir 'extension'
 Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
@@ -289,7 +320,10 @@ $smokeChecks = @(
     'ngram_tokens={Qu,Qui,ui,uic,ic,ick,ck,Quick,fo,fox,ox}',
     'custom_stopwords={apple}',
     'custom_synonym={pgsql,index}',
-    'custom_model_roundtrip=true'
+    'custom_model_roundtrip=true',
+    'removed_gemma2b=true',
+    'removed_wiki_tocken=true',
+    'hf_model_tokens={0,1,2}'
 )
 foreach ($check in $smokeChecks) {
     if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
@@ -307,6 +341,7 @@ Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
 }
 Copy-Item -LiteralPath (Join-Path $UpstreamDir 'LICENSE') -Destination (Join-Path $pkgStage 'LICENSE') -Force
 Copy-NormalizedText (Join-Path $PSScriptRoot 'licenses\THIRD-PARTY-NOTICES.md') (Join-Path $pkgStage 'THIRD-PARTY-NOTICES.md')
+Copy-NormalizedText (Join-Path $PSScriptRoot 'LIMITATIONS.md') (Join-Path $pkgStage 'LIMITATIONS.md')
 
 $packageInfo = @"
 pg_tokenizer $Version Windows x64 candidate (unofficial pgextwin staging build)
@@ -320,7 +355,12 @@ Architecture: x64
 Rust toolchain: $rustcVer ; $pgrxVer
 Cargo features: --no-default-features --features $PgFeature (no embedded Lindera dictionaries)
 Applied Windows patches (separate from pinned upstream): $($appliedPatches -join ', ')
-License: $LicenseSpdx (see LICENSE and THIRD-PARTY-NOTICES.md; NOTE: unmodified upstream embeds assets/model/gemma2b.json under Gemma Terms of Use - blocking for public redistribution)
+License: $LicenseSpdx (see LICENSE, THIRD-PARTY-NOTICES.md and LIMITATIONS.md)
+Builtin models: bert_base_uncased (Apache-2.0), llmlingua2 (MIT, preloaded by default)
+Removed builtin models: gemma2b and wiki_tocken are stripped from this build
+  (Gemma Terms of Use flow-down / unconfirmed WikiText-103 provenance);
+  register your own tokenizer via tokenizer_catalog.create_huggingface_model
+  with tokenizer.json contents you obtained under its own terms.
 pg_tokenizer.dll sha256: $dllHash
 Install by copying lib/pg_tokenizer.dll to the PostgreSQL lib directory and
 share/extension files to the PostgreSQL share/extension directory, setting
@@ -346,6 +386,7 @@ $requiredEntries = @(
     "share/extension/$upgradeSqlName",
     'LICENSE',
     'THIRD-PARTY-NOTICES.md',
+    'LIMITATIONS.md',
     'package-info.txt'
 )
 foreach ($required in $requiredEntries) {
@@ -375,6 +416,8 @@ $info = [ordered]@{
     cargoFeatures         = @($PgFeature)
     appliedPatches        = $appliedPatches
     linderaEmbeddedDicts  = $false
+    builtinModels         = @('bert_base_uncased', 'llmlingua2')
+    removedBuiltinModels  = @('gemma2b', 'wiki_tocken')
     cargoLockSha256       = $lockSha256
     resolvedKeyCrates     = $resolvedKeyCrates
     license               = $LicenseSpdx

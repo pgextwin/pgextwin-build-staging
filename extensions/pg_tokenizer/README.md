@@ -1,9 +1,12 @@
-# pg_tokenizer candidate (PG18, Windows x64)
+# pg_tokenizer candidate (PG15-18, Windows x64)
 
 Candidate-only staging build of `pg_tokenizer` 0.1.1
 (`supervc-stack/pg_tokenizer.rs`, formerly `tensorchord/pg_tokenizer.rs`,
 tag `0.1.1`, commit `2a3afc523353eff623b56aa8f911637476eabaf9`, tree
-`239a33dba4b77d432d29a61d8c8ad6dc78989fb4`) for PostgreSQL 18 on Windows x64.
+`239a33dba4b77d432d29a61d8c8ad6dc78989fb4`) for PostgreSQL 15-18 on Windows x64.
+PostgreSQL 19 is not supported: upstream pins `pgrx =0.16.1` and defines no
+`pg19` Cargo feature (PG19 support arrived in pgrx 0.19); PG19 needs a pgrx
+major upgrade as a separate task.
 This is not a formal pgextwin inclusion, not an official upstream release, and
 not published anywhere; the CI artifact is the only output.
 
@@ -21,24 +24,28 @@ not published anywhere; the CI artifact is the only output.
   - **Jieba dictionary**: `jieba-rs` 0.7.2 (MIT) enables `default-dict` by
     default and embeds `src/data/dict.txt` (5.07 MB, compressed via
     `include-flate`, MIT).
-  - **Blocking licensing finding on unconditionally embedded pretrained models**
-    (`assets/model/` in `src/model/builtin.rs`): Unmodified upstream embeds
-    four model files directly into the DLL: `bert_base_uncased.json`
-    (Apache-2.0), `llmlingua2.json` (MIT), `wiki_tocken.json` (trained on
-    WikiText-103; CC BY-SA 3.0 provenance needs confirmation), and
-    `gemma2b.json` (11 MB, from `google/gemma-2b`, gated under the non-OSI
-    **Gemma Terms of Use** with Prohibited Use Policy and mandatory downstream
-    terms flow-down). Because this candidate is staging-only with no
-    redistribution, upstream source is kept unmodified; resolving `gemma2b.json`
-    (and confirming `wiki_tocken.json` provenance) is a **hard prerequisite**
-    before any formal inclusion or public distribution. See
-    `licenses/THIRD-PARTY-NOTICES.md` for full component and data accounting.
+  - **Builtin pretrained models**: Upstream embeds four model files into the
+    DLL via `src/model/builtin.rs`. This candidate keeps `bert_base_uncased`
+    (Apache-2.0) and `llmlingua2` (MIT, preloaded by default) and **removes**
+    `gemma2b` (from `google/gemma-2b`, non-OSI **Gemma Terms of Use** with
+    mandatory downstream terms flow-down) and `wiki_tocken` (trained on
+    WikiText-103; provenance/licence unconfirmed) via
+    `patches/drop-gemma2b-wiki-tocken-models.patch`; the build also deletes
+    both asset files from the build copy and byte-scans the DLL for the model
+    names. Referencing either removed model fails with `Model not found`;
+    users can register their own tokenizer with
+    `tokenizer_catalog.create_huggingface_model(name, config)` (config =
+    `tokenizer.json` contents, no network download; the user obtains the file
+    and complies with its terms). See `LIMITATIONS.md` (EN/JA) and
+    `licenses/THIRD-PARTY-NOTICES.md`.
 - **Build/smoke/package**: `build-candidate.ps1`, driven by
-  `.github/workflows/pg_tokenizer-candidate.yml` (`windows-2022`, Chocolatey
-  `postgresql18` 18.7.1, Rust + `cargo-pgrx` 0.16.1 + MSVC x64 + LLVM
+  `.github/workflows/pg_tokenizer-candidate.yml` (PG15/16/17/18 matrix,
+  `windows-2022`, Chocolatey `postgresql<major>` - PG18 pinned 18.7.1, others
+  latest minor at run time - Rust + `cargo-pgrx` 0.16.1 + MSVC x64 + LLVM
   `libclang`). Requires `shared_preload_libraries = 'pg_tokenizer'`.
-- **Windows compatibility patch (applied in CI to a build copy; pinned upstream
-  checkout remains unmodified)**:
+- **Patches (applied in CI to a build copy; pinned upstream checkout remains
+  unmodified)**: `patches/drop-gemma2b-wiki-tocken-models.patch` (model
+  removal above) and the Windows compatibility patch:
   `patches/win32-exec-backend-pg-init.patch` — changes `_PG_init()` in
   `src/lib.rs` from checking `IsUnderPostmaster` to checking
   `!process_shared_preload_libraries_in_progress`. On Windows (`EXEC_BACKEND`),
@@ -50,13 +57,14 @@ not published anywhere; the CI artifact is the only output.
   `EXEC_BACKEND` without Unix copy-on-write `fork()`, preloaded models
   (`llmlingua2` by default) and `Jieba` are loaded per PostgreSQL backend
   process.
-- **Smoke test**: `tests/smoke.sql` against a disposable PG18 cluster covering
-  `CREATE EXTENSION pg_tokenizer`, text analyzers (Unicode segmentation,
-  lowercase, NFKD, NLTK stopwords, Snowball Porter2 stemmer, ngram, custom
-  stopwords & synonyms), Jieba Chinese segmentation, builtin `bert_base_uncased`
-  and `llmlingua2` models, and a custom corpus model without any Lindera
-  dictionary.
-- **Remaining conditions before any formal inclusion**: resolving `gemma2b.json`
-  (Gemma Terms of Use) and `wiki_tocken.json` provenance, transitive Rust crate
-  notice completeness (`Cargo.lock` is not pinned upstream), PG15-17/PG19
-  frames, catalog/registry integration, signing, and publication decisions.
+- **Smoke test**: `tests/smoke.sql` against a disposable cluster per PG major
+  covering `CREATE EXTENSION pg_tokenizer`, text analyzers (Unicode
+  segmentation, lowercase, NFKD, NLTK stopwords, Snowball Porter2 stemmer,
+  ngram, custom stopwords & synonyms), Jieba Chinese segmentation, builtin
+  `bert_base_uncased` and `llmlingua2` models, a custom corpus model without
+  any Lindera dictionary, `Model not found` for both removed models, and a
+  user-supplied `create_huggingface_model` tokenizer.json round-trip.
+- **Remaining conditions before any formal inclusion**: transitive Rust crate
+  notice completeness (`Cargo.lock` is not pinned upstream), PG19 frame
+  (pgrx major upgrade), catalog/registry integration, signing, and
+  publication decisions.

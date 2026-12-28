@@ -109,3 +109,46 @@ $$);
 SELECT 'custom_model_roundtrip=' || (
     array_length(tokenizer_catalog.tokenize('PostgreSQL database search', 'smoke_custom_tok'), 1) = 3
 )::text;
+
+-- 7. Removed builtin models must not be available (gemma2b: Gemma Terms of
+-- Use flow-down; wiki_tocken: WikiText-103 provenance unconfirmed). Both are
+-- stripped from the DLL by patches/drop-gemma2b-wiki-tocken-models.patch.
+DO $do$
+BEGIN
+    BEGIN
+        PERFORM tokenizer_catalog.create_tokenizer('smoke_gemma2b', $cfg$
+model = "gemma2b"
+$cfg$);
+        RAISE EXCEPTION 'gemma2b unexpectedly available';
+    EXCEPTION WHEN OTHERS THEN
+        IF SQLERRM NOT LIKE '%Model not found: gemma2b%' THEN RAISE; END IF;
+    END;
+END
+$do$;
+SELECT 'removed_gemma2b=true';
+
+DO $do$
+BEGIN
+    BEGIN
+        PERFORM tokenizer_catalog.create_tokenizer('smoke_wiki_tocken', $cfg$
+model = "wiki_tocken"
+$cfg$);
+        RAISE EXCEPTION 'wiki_tocken unexpectedly available';
+    EXCEPTION WHEN OTHERS THEN
+        IF SQLERRM NOT LIKE '%Model not found: wiki_tocken%' THEN RAISE; END IF;
+    END;
+END
+$do$;
+SELECT 'removed_wiki_tocken=true';
+
+-- 8. User-supplied Hugging Face model: create_huggingface_model takes the
+-- tokenizer.json CONTENTS as text (no network download in the function);
+-- the user obtains the file and complies with its licence themselves.
+-- Minimal WordLevel tokenizer.json supplied inline as the user would.
+SELECT tokenizer_catalog.create_huggingface_model('smoke_hf_model', $json$
+{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","unk_token":"[UNK]","vocab":{"hello":0,"world":1,"[UNK]":2}}}
+$json$);
+SELECT tokenizer_catalog.create_tokenizer('smoke_hf_tok', $$
+model = "smoke_hf_model"
+$$);
+SELECT 'hf_model_tokens=' || tokenizer_catalog.tokenize('hello world unknownword', 'smoke_hf_tok')::text;
