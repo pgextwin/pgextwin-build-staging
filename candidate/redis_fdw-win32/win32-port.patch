@@ -1,5 +1,5 @@
 diff --git a/redis_fdw.c b/redis_fdw.c
-index 6626f43..74d0c90 100644
+index 6626f43..aed626a 100644
 --- a/redis_fdw.c
 +++ b/redis_fdw.c
 @@ -28,9 +28,13 @@
@@ -17,6 +17,25 @@ index 6626f43..74d0c90 100644
  
  
  #include "funcapi.h"
+@@ -422,12 +426,12 @@ static List *RedisDeadContexts = NIL;
+ /*
+  * SQL functions
+  */
+-extern Datum redis_fdw_handler(PG_FUNCTION_ARGS);
+-extern Datum redis_fdw_validator(PG_FUNCTION_ARGS);
+-extern Datum redis_fdw_version(PG_FUNCTION_ARGS);
+-extern Datum redis_fdw_hiredis_version(PG_FUNCTION_ARGS);
+-extern Datum redis_fdw_sql_version(PG_FUNCTION_ARGS);
+-extern Datum redis_fdw_release(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum redis_fdw_handler(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum redis_fdw_validator(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum redis_fdw_version(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum redis_fdw_hiredis_version(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum redis_fdw_sql_version(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum redis_fdw_release(PG_FUNCTION_ARGS);
+ 
+ PG_FUNCTION_INFO_V1(redis_fdw_handler);
+ PG_FUNCTION_INFO_V1(redis_fdw_validator);
 @@ -861,22 +865,34 @@ redis_build_cache_key(RedisConnCacheKey *key, redisTableOptions *options)
  static bool
  redis_validate_connection(redisContext *context)
