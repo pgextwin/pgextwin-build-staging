@@ -1,0 +1,178 @@
+{
+  "bundleId": "group-c1-formal-inclusion-dispatch-input-v1",
+  "targetGroup": "C1",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "dispatchInputBefore": "0/3",
+    "dispatchInputAfter": "3/3",
+    "perItemDelta": "0/1 -> 1/1",
+    "groupCFormalCandidatesUnchanged": "0/3",
+    "formalIncludedUnchanged": "0/3"
+  },
+  "nonDuplicationReferences": {
+    "releaseCopyPr": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "number": 1828,
+      "branch": "rehearsal/group-c1-release-copy-direct-input-v1",
+      "headSha": "e280d2860dce3ea4b90c1dfcc5aa23a009a16694"
+    },
+    "unconfirmedResolutionCopyPr": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "number": 1860,
+      "branch": "rehearsal/group-c1-unconfirmed-resolution-direct-input-v1",
+      "headSha": "8cb9bf68a8310a1f8272d6758da9781b2e182e33"
+    }
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "billed": false,
+    "repoMutated": false,
+    "publicSafeOnly": true
+  },
+  "tickets": [
+    {
+      "id": "pg_jieba",
+      "officialUrl": "https://github.com/jaiminpan/pg_jieba",
+      "pinnedTag": "v2.0.1",
+      "pinnedCommit": "8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b",
+      "license": "BSD-3-Clause (+ MIT cppjieba v5.0.0, limonp, UTF-8 dictionaries)",
+      "dispatchInputs": {
+        "baseProbePr": 1780,
+        "baseProbeBranch": "candidate/pg_jieba-pg18-v1",
+        "baseProbeHeadSha": "d39473055534863176cbf9ebbf4b31ad9d625166",
+        "crossPgProbePr": 1792,
+        "crossPgProbeBranch": "candidate/pg-jieba-cross-pg-v1",
+        "crossPgProbeHeadSha": "f1108a008600a6c5353761414a4fd072eec8b53c",
+        "workflowFile": ".github/workflows/pg_jieba-candidate.yml",
+        "verifiedSuccessRuns": [52316716307, 52336549909, 52337383733, 52338113759, 52338420411],
+        "candidatePgMajors": [15, 16, 17, 18, 19],
+        "hasPatches": true,
+        "notIncludedRemovalRequired": false
+      },
+      "resolutionSteps": [
+        "Gate C1-J1: 同梱 UTF-8 辞書の再配布可否と THIRD-PARTY-NOTICES.md 記載内容をオーナーが確認・承認する。",
+        "Gate C1-J2: v2.0.1（control 1.1.0）表記・packagingRevision・PG 15–19 の正式採用枠をオーナーが承認する。",
+        "Gate C1-J3: 承認後のみ pgextwin/build へ正式ビルドを投入し、registry/current.json と site/data/package-meta.json へ反映する。"
+      ],
+      "handoffSummaryCopy": {
+        "en": "pg_jieba (v2.0.1, BSD-3-Clause + MIT cppjieba/dictionaries) has verified Windows x64 candidate probes across PG 15-19 (#1780/#1792). Formal build dispatch is gated on owner sign-off for dictionary-corpus redistribution, final PG major range, and packagingRevision.",
+        "ja": "pg_jieba（v2.0.1、BSD-3-Clause＋MIT cppjieba/辞書）は PG 15–19 の Windows x64 候補プローブ通過済み（#1780/#1792）です。辞書コーパス再配布可否・確定 PG メジャー範囲・packagingRevision のオーナー承認後に正式ビルドへ投入できます。"
+      },
+      "unconfirmedItems": [
+        {
+          "item": "辞書コーパス来歴の最終配布判断および THIRD-PARTY-NOTICES.md 同梱確認",
+          "resolutionCondition": "同梱 UTF-8 辞書の再配布可否確認および最終配布 ZIP 内 THIRD-PARTY-NOTICES.md の照合承認",
+          "verificationSource": "オーナー確認・最終配布 ZIP"
+        },
+        {
+          "item": "正式採用バージョン表記・packagingRevision・確定対応 PG メジャー範囲（PG 15–19 内）",
+          "resolutionCondition": "v2.0.1（control 1.1.0）表記・packagingRevision・PG 15–19 の採用枠に対するオーナー承認",
+          "verificationSource": "staging PR #1780/#1792 証跡・オーナー承認記録"
+        },
+        {
+          "item": "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant",
+          "resolutionCondition": "pgextwin/build での正式ビルド・署名・リリース公開完了",
+          "verificationSource": "pgextwin/build 正式リリース・registry/current.json"
+        }
+      ]
+    },
+    {
+      "id": "pg_tokenizer",
+      "officialUrl": "https://github.com/supervc-stack/pg_tokenizer.rs",
+      "pinnedTag": "0.1.1",
+      "pinnedCommit": "2a3afc523353eff623b56aa8f911637476eabaf9",
+      "license": "Apache-2.0 (+ Rust crate dependencies)",
+      "dispatchInputs": {
+        "baseProbePr": 1781,
+        "baseProbeBranch": "candidate/pg_tokenizer-pg18-v1",
+        "baseProbeHeadSha": "2cba8f3f7c89061f61befcccb439d75f03ae6907",
+        "workflowFile": ".github/workflows/pg_tokenizer-candidate.yml",
+        "verifiedSuccessRuns": [52327763873],
+        "candidatePgMajors": [15, 16, 17, 18],
+        "pg19Supported": false,
+        "hasPatches": true,
+        "requiresSharedPreloadLibraries": true,
+        "notIncludedRemovalRequired": false,
+        "packageLimitationsEntryRequired": true
+      },
+      "resolutionSteps": [
+        "Gate C1-T1: 最終配布 ZIP の Rust クレート通知（THIRD-PARTY-NOTICES.md）と Windows EXEC_BACKEND 制約記載範囲を確定する。",
+        "Gate C1-T2: 0.1.1・packagingRevision・PG 15–18 全 4 枠（PG 19 除外）の正式採用をオーナーが承認する。",
+        "Gate C1-T3: 承認後のみ pgextwin/build へ正式ビルドを投入し、registry/current.json・site/data/package-meta.json・site/data/package-limitations.json（#1860 文面）を同時反映する。"
+      ],
+      "handoffSummaryCopy": {
+        "en": "pg_tokenizer (0.1.1, Apache-2.0, pgrx 0.16.1) has a verified Windows x64 PG 15-18 candidate matrix (#1781; PG 19 unsupported). Formal build dispatch is gated on owner sign-off for bundled Rust crate notices, PG 15-18 scope, and packagingRevision.",
+        "ja": "pg_tokenizer（0.1.1、Apache-2.0、pgrx 0.16.1）は Windows x64 PG 15–18 マトリクス通過済み（#1781、PG 19 非対応確定）です。Rust クレート通知・PG 15–18 採用枠・packagingRevision のオーナー承認後に正式ビルドへ投入できます。"
+      },
+      "unconfirmedItems": [
+        {
+          "item": "Rust 依存クレート通知および Windows EXEC_BACKEND 制約詳細の最終確認",
+          "resolutionCondition": "最終配布 ZIP の THIRD-PARTY-NOTICES.md 網羅性および Windows バックエンド単位ロード挙動の注記確認",
+          "verificationSource": "正式ビルド成果物・オーナー確認"
+        },
+        {
+          "item": "正式採用バージョン・packagingRevision・確定対応 PG メジャー範囲（PG 15–18 内）",
+          "resolutionCondition": "0.1.1・packagingRevision・PG 15–18 採用枠（PG 19 非対応確定）のオーナー承認",
+          "verificationSource": "staging PR #1781 実測・オーナー承認記録"
+        },
+        {
+          "item": "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant",
+          "resolutionCondition": "pgextwin/build での正式ビルド・署名・リリース公開完了",
+          "verificationSource": "pgextwin/build 正式リリース・registry/current.json"
+        }
+      ]
+    },
+    {
+      "id": "zhparser",
+      "officialUrl": "https://github.com/amutu/zhparser",
+      "pinnedTag": "v2.3",
+      "pinnedCommit": "dd292fd591edbcb7ebee79d3c3cdc969e9cddced",
+      "license": "PostgreSQL (+ static SCWS 1.2.3 BSD-3-Clause, PHP-3.01 / UW subcomponent notices)",
+      "dispatchInputs": {
+        "baseProbePr": 1782,
+        "baseProbeBranch": "candidate/zhparser-pg18-v1",
+        "baseProbeHeadSha": "2c026c66df22a2687802425042375a70486238a9",
+        "crossPgProbePr": 1791,
+        "crossPgProbeBranch": "candidate/zhparser-cross-pg-single-v1",
+        "crossPgProbeHeadSha": "c6aa5f8aac5f0e20dd15dafa90020cebed4b331d",
+        "workflowFile": ".github/workflows/zhparser-candidate.yml",
+        "verifiedSuccessRuns": [52310653249, 52335680827, 52336542555, 52337376566, 52338106660],
+        "candidatePgMajors": [15, 16, 17, 18, 19],
+        "pg19UsesShim": true,
+        "notIncludedRemovalRequired": false
+      },
+      "resolutionSteps": [
+        "Gate C1-Z1: SCWS の PHP-3.01 / UW 通知および dict.utf8.xdb / rules.utf8.ini 来歴の再配布可否と THIRD-PARTY-NOTICES.md 記載をオーナーが承認する。",
+        "Gate C1-Z2: v2.3＋#1791 PG 19 shim（hasPatches: true）を採用するか、PG 15–18 限定または将来タグ待ちにするかをオーナーが決定する。",
+        "Gate C1-Z3: 承認後のみ pgextwin/build へ正式ビルドを投入し、registry/current.json と site/data/package-meta.json へ反映する。"
+      ],
+      "handoffSummaryCopy": {
+        "en": "zhparser (v2.3, PostgreSQL License + static SCWS 1.2.3) has verified Windows x64 candidate probes across PG 15-19 (#1782/#1791, using a PG 19 shim). Formal build dispatch is gated on owner sign-off for SCWS/dictionary notices, PG 19 shim adoption (hasPatches), and packagingRevision.",
+        "ja": "zhparser（v2.3、PostgreSQL License＋静的 SCWS 1.2.3）は PG 15–19 の Windows x64 候補プローブ通過済み（#1782/#1791、PG 19 は shim 適用）です。SCWS／辞書通知・PG 19 shim 採否（hasPatches）・packagingRevision のオーナー承認後に正式ビルドへ投入できます。"
+      },
+      "unconfirmedItems": [
+        {
+          "item": "SCWS サブコンポーネント通知（PHP-3.01 / UW）および辞書来歴の最終配布確認",
+          "resolutionCondition": "PHP-3.01 / UW 通知と dict.utf8.xdb / rules.utf8.ini 来歴の再配布承認および THIRD-PARTY-NOTICES.md 同梱確認",
+          "verificationSource": "オーナー確認・最終配布 ZIP"
+        },
+        {
+          "item": "PG 19 shim 採否・hasPatches・正式採用バージョン・packagingRevision・確定対応 PG 範囲",
+          "resolutionCondition": "v2.3＋#1791 PG 19 shim 採用か PG 15–18 限定／将来タグ待ちかのオーナー決定と hasPatches 確定",
+          "verificationSource": "staging PR #1782/#1791 証跡・オーナー承認記録"
+        },
+        {
+          "item": "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant",
+          "resolutionCondition": "pgextwin/build での正式ビルド・署名・リリース公開完了",
+          "verificationSource": "pgextwin/build 正式リリース・registry/current.json"
+        }
+      ]
+    }
+  ]
+}
