@@ -1,0 +1,127 @@
+{
+  "candidateOnly": true,
+  "extension": "pg_parquet",
+  "upstreamRepository": "CrunchyData/pg_parquet",
+  "upstreamTag": "v0.6.2",
+  "upstreamCommit": "65c5cef62a63c67a0852352f6cf78a9837320ea3",
+  "license": {
+    "designation": "PostgreSQL",
+    "file": "LICENSE",
+    "blob": "d39126ec704d6565de8b3fabc37b277c1c3bc390",
+    "transitiveNoticeComplete": false,
+    "distribution": false
+  },
+  "pgrx": "0.19.3",
+  "cargoLockBlob": "f73d7acb65ff793ee4716d8b1cc495bc0b30e06d",
+  "pgMajor": 16,
+  "sdk": {
+    "file": "postgresql-16.16-1-windows-x64-binaries.zip",
+    "sha256": "5c0d06f3d26a929ecb36dd931409f1e51a4181355794a259b90aae8bffc57a9f",
+    "validatedUse": {
+      "pr": 1787,
+      "head": "b627e5502b30d1946620f3ef9b0f55d2702a5157",
+      "run": 52323516529,
+      "scope": "PG16 SDK used in independent successful pgsodium candidate run; not pg_parquet PG16 proof"
+    }
+  },
+  "rustToolchain": "runner stable (upstream CI stable; exact version not fixed by upstream direct input)",
+  "proofScope": "scratch local file COPY round trip; no external service; result receipt only; no production redistribution",
+  "windowsPortPatch": {
+    "file": "../pg_parquet-win32/windows-port.patch",
+    "sha256": "363c8dbbb3dcf049eb31a95425c417e81003495e6efe351069ca2da3a00755bd",
+    "upstreamBaseCommit": "65c5cef62a63c67a0852352f6cf78a9837320ea3",
+    "upstreamLicenseCopy": "../pg_parquet-win32/UPSTREAM-PATCH-LICENSE.txt",
+    "sourcePreimageBlobs": {
+      "src/object_store/local_file.rs": "48f3cd9b3532b1a3dd9ee91088a97107c6312804",
+      "src/arrow_parquet/uri_utils.rs": "7e6bad174f57ff1c40a85272e6bab265ce327dd0",
+      "src/parquet_copy_hook/copy_to.rs": "2f2dcacc5b84e3126b12b1cb1baf72646ee9803b",
+      "src/parquet_copy_hook/hook.rs": "91ab3444b88ff43e1c9c911522c9933138bae584",
+      "src/parquet_copy_hook/parallel_copy_from.rs": "c38f13e7b263017eed5cca7c91428280a96bd473",
+      "src/parquet_copy_hook/copy_from_stdin.rs": "5d1321efe34e5622d12079bbda5cf6f028e9193f"
+    },
+    "scope": "Only the Windows compilation errors reproduced by Run 52306260316 and the MSVC data-import link failure reproduced by Run 52309832032. Native ABI type/OS handle ownership and PGDLLIMPORT indirection changes; locked dependencies and local file COPY proof unchanged. COPY PROGRAM and STDIN are not covered by the local fixture.",
+    "reproducedLinkFailure": {
+      "runId": 52309832032,
+      "head": "e87977239b53cfd6e61f78675d367f15ab9f39af",
+      "linker": "LNK2019/LNK1120",
+      "symbol": "PqCommMethods",
+      "repair": "MSVC IAT DATA import preserves original pq_flush dispatch; PG17 and PG18 native linking observed successful in Runs 52338108384 and 52341796194. PG16 compilation and link remain unmeasured.",
+      "upstreamApiEvidence": {
+        "header": "https://github.com/postgres/postgres/blob/REL_17_12/src/include/libpq/libpq.h",
+        "windowsImport": "https://github.com/postgres/postgres/blob/REL_17_12/src/include/port/win32.h",
+        "dataExport": "https://github.com/postgres/postgres/blob/REL_17_12/src/tools/msvc_gendef.pl",
+        "msvcDataImport": "https://learn.microsoft.com/en-us/cpp/build/importing-using-def-files?view=msvc-170",
+        "msvcImportIndirection": "https://learn.microsoft.com/en-us/cpp/build/importing-data-using-declspec-dllimport?view=msvc-170"
+      }
+    }
+  },
+  "windowsProbeProcessFix": {
+    "reproducedRunId": 52315529969,
+    "reproducedHead": "efe1884dbd4394cf81b96a1f35d4a7a69966e7b2",
+    "observedFailure": "Release build/link and extension installation, initdb, and pg_ctl server started observed; no subsequent SQL output or receipt before the existing 120-minute timeout.",
+    "provenAnalog": {
+      "pr": 1783,
+      "head": "14d79e7a1746bcdab0731ac1a6d5f623578159c8",
+      "run": 52321614021,
+      "scope": "File-redirected pg_ctl and bounded Process.WaitForExit; pg-start/smoke/stop passed."
+    },
+    "scope": "pg_ctl start/stop/cleanup only use bounded native process file redirection. Existing SQL fixture/psql invocation remains unchanged; explicit phase markers and failed receipt phase identify any subsequent stop."
+  },
+  "previousSuccessfulCandidate": {
+    "pr": 1794,
+    "head": "d23d1e0f8bd7c0635f59fba02151973f32da5adb",
+    "run": 52341796194,
+    "pgMajor": 18,
+    "receiptArtifact": {
+      "id": 18071101619,
+      "name": "pg-parquet-pg18-probe-receipt",
+      "bytes": 602,
+      "sha256": "cc41c860cece4662b5363d87188a32a5b523f160022de51ca4f817461cf31cd2"
+    },
+    "scope": "Successful Windows release build/install, CREATE EXTENSION and local two-row Parquet file COPY round trip; base implementation for PG16"
+  },
+  "upstreamSupportedRangeEvidence": {
+    "commit": "65c5cef62a63c67a0852352f6cf78a9837320ea3",
+    "readmeBlob": "412023590debc8e623025f70c7f1030ed6887833",
+    "ciBlob": "ebe0054fd4a411f5defd0283bc837d49b4525165",
+    "cargoTomlBlob": "ec27cce0e505c78b3e9c2a95b8b6655610690141",
+    "pgMajors": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "feature": "pg16",
+    "scope": "Upstream matrix explicitly lists PG16; upstream CI is Linux, not Windows proof"
+  },
+  "nativeMeasured": false,
+  "formalScopeChanged": false,
+  "earlierSuccessfulPg17": {
+    "pr": 1775,
+    "head": "380a0621cbab307c7956644c65f15cab00279024",
+    "run": 52338108384,
+    "pgMajor": 17,
+    "receiptArtifact": {
+      "id": 18067508580,
+      "name": "pg-parquet-pg17-probe-receipt",
+      "bytes": 582,
+      "sha256": "cead982d56f46c43545eb7e5f1f660b85a28c99c8a1de349c00adef87a74f5ca"
+    },
+    "scope": "Successful Windows release build/install, CREATE EXTENSION and local two-row Parquet file COPY round trip; not full suite"
+  },
+  "latestSuccessfulPg19": {
+    "pr": 1802,
+    "head": "27c409f60e4c5e4bcbe7dd7821d0d48ae366f60a",
+    "run": 52352277270,
+    "pgMajor": 19,
+    "receiptArtifact": {
+      "id": 18075112566,
+      "name": "pg-parquet-pg19-probe-receipt",
+      "bytes": 764,
+      "sha256": "800ad67e2d0ab0d74625f63cb97fddb9a40e71053dabef9550d8a2c6976213cf"
+    },
+    "scope": "PG19 local COPY proof uses PG19-only C11 and explicit pgrx scratch crate backport. Neither alteration is carried into PG16."
+  }
+}
