@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$PgRoot,
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
     [Parameter(Mandatory = $true)][string]$DistDir,
-    [ValidateSet(16)][int]$PgMajor = 16
+    [ValidateSet(17)][int]$PgMajor = 17
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
