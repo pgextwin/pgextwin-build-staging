@@ -1,0 +1,144 @@
+{
+  "schema_version": "1.0",
+  "pack_id": "cli-install-user-messages-direct-apply-v1",
+  "checked_date": "2026-12-28",
+  "status": "PRE_RELEASE_DIRECT_APPLY_INPUT",
+  "install_completion_claim": false,
+  "canonical_status_note": "CLI本番 install は 0/1 のまま未完了。現行 clean 候補（pgextwin/catalog@main + #1706）のユーザー向け出力文言（--help・V1Error・InvalidDataException の Fail() マッピング・成功／失敗／切り戻し出力）を実地確認し、#1703/#1705/#1707/#1708 との矛盾箇所のみを 1 対 1 差し替え hunk 化した直接適用入力。",
+  "verified_zero_contradiction_cli_strings": [
+    {
+      "source": "dotnet/src/PgExtWin.Cli/Program.cs:623-625",
+      "category": "--help",
+      "exact_text": [
+        "pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --proof-dir DIR [--apply [--replace]] [--json]",
+        "pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --offline (--cache DIR | --bundle DIR) --proof-dir DIR [--apply [--replace]] [--json]",
+        "Default is dry-run plan only. --apply writes verified files via protected NTFS journal when PostgreSQL is stopped."
+      ],
+      "contradictions": 0
+    },
+    {
+      "source": "dotnet/src/PgExtWin.Cli/InstallCommand.cs:56,63",
+      "category": "install_success_stdout",
+      "exact_text": [
+        "Verified plan only: {item.Name} {item.Version} (revision {item.PackagingRevision}), PG{target.Major}/{target.Architecture}, {plan.Length} file(s). No PostgreSQL file changed.",
+        "Applied: {item.Name} {item.Version} (revision {item.PackagingRevision}), PG{target.Major}/{target.Architecture}, {appliedCount} file(s) updated ({plan.Length} total)."
+      ],
+      "contradictions": 0
+    },
+    {
+      "source": "dotnet/src/PgExtWin.Cli/InstallTrust.cs:35-36; InstallCommand.cs:13-14,42,50; InstallCandidate.cs:78,169-174",
+      "category": "V1Error_verbatim_output",
+      "exact_codes": [
+        "install_trust_not_configured (exit 5)",
+        "install_proofs_required (exit 5)",
+        "install_asset_too_large (exit 5)",
+        "install_route_not_approved (exit 5)",
+        "unsupported_install_target (exit 6)",
+        "no_match (exit 3)",
+        "ambiguous_target (exit 2)",
+        "invalid_argument (exit 2)"
+      ],
+      "contradictions": 0
+    },
+    {
+      "source": "dotnet/src/PgExtWin.Cli/Program.cs:99-107",
+      "category": "catch_exception_mapping",
+      "exact_text": [
+        "exit 5 / verification_failed / The Catalog, receipt or asset failed verification. (maps all InvalidDataException from InstallTrust, InstallCandidate, and WindowsProtectedApplyCandidate)",
+        "exit 6 / local_io_error / Local input or output could not be opened safely. (maps IOException, UnauthorizedAccessException, ArgumentException)"
+      ],
+      "contradictions": 0
+    }
+  ],
+  "non_duplication_scope": {
+    "excluded_prs": [
+      "#1686 (site/README link defect pack)",
+      "#1691 (CLI download origin mismatch 4-hunk pack)",
+      "#1703 (install public docs 18-hunk pack — untouched; CLI-MSG-02..05 are downstream alignment hunks on #1703 output)",
+      "#1705 (Option-C flow docs 16-hunk pack)",
+      "#1706 (CLI v1 direct production chain workflows & scripts — no C# Program.cs/doc edits)",
+      "#1707 (Neon latest-decision correction 18-hunk pack — untouched; zero overlap with CORR-17/18)",
+      "#1708 (remaining catalog site & build README 18-hunk pack)"
+    ],
+    "overlap_before_strings_with_existing_prs": 0
+  },
+  "unconfirmed_tokens": [
+    {
+      "token": "{{CLI_INSTALL_VERSION}}",
+      "meaning": "Exact version string printed by pgextwin --version on the rebuilt install-enabled CLI binary (cli-v1.0.0 re-cut vs cli-v1.0.1 unconfirmed).",
+      "replacement_condition": "Substitute verbatim once the release version (1.0.0 re-cut vs 1.0.1) is finalized and the rebuilt install-enabled pgextwin.exe passes real Windows PG18 hypopg E2E."
+    }
+  ],
+  "verified_public_urls": [
+    "https://github.com/pgextwin/catalog/blob/main/dotnet/src/PgExtWin.Cli/Program.cs",
+    "https://github.com/pgextwin/catalog/blob/main/dotnet/src/PgExtWin.Cli/InstallCommand.cs",
+    "https://github.com/pgextwin/catalog/blob/main/dotnet/src/PgExtWin.Cli/InstallTrust.cs",
+    "https://github.com/pgextwin/catalog/blob/main/dotnet/src/PgExtWin.Cli/InstallCandidate.cs",
+    "https://github.com/pgextwin/catalog/blob/main/dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/install.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/install.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/cli-reference.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/cli-reference.md"
+  ],
+  "hunks": [
+    {
+      "id": "CLI-MSG-01",
+      "pair_id": "CLI-CODE-01",
+      "lang": "code",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "dotnet/src/PgExtWin.Cli/Program.cs",
+      "line_range": "45-49",
+      "contradiction": "Program.cs hardcodes \"1.0.0\" in pgextwin --version; must be tokenized until cli-v1.0.0 re-cut vs cli-v1.0.1 is confirmed.",
+      "before_string": "            if (args is [\"--version\"])\n            {\n                Console.WriteLine(\"1.0.0\");\n                return 0;\n            }",
+      "after_string": "            if (args is [\"--version\"])\n            {\n                Console.WriteLine(\"{{CLI_INSTALL_VERSION}}\");\n                return 0;\n            }"
+    },
+    {
+      "id": "CLI-MSG-02",
+      "pair_id": "CLI-DOC-PAIR-01",
+      "lang": "en",
+      "supersedes_pr": "#1703",
+      "supersedes_hunk_id": "INST-DOC-03",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/install.md",
+      "contradiction": "Listed internal InvalidDataException strings as if printed directly to users (Program.cs:99-103 maps all InvalidDataException to exit 5 verification_failed: \"The Catalog, receipt or asset failed verification.\"), omitted install_route_not_approved (exit 5), and omitted exact dry-run/apply success stdout lines.",
+      "before_string": "#### Error Handling, Ownership Protection, and Rollback\n\n- **Unenrolled policy (`install_trust_not_configured`, exit `5`)**: The CLI refuses to install if no independently pinned approval/build policy is enrolled in the binary; bundle files cannot grant trust.\n- **Missing or invalid proof (`install_proofs_required`, exit `5`)**: `--proof-dir DIR` is mandatory and must contain valid, matching authorization and provenance Sigstore bundles within the 30-day window and above the sequence watermark (`Previous authorization watermark cannot be replayed.`).\n- **Oversized asset (`install_asset_too_large`, exit `5`)** or **non-Windows target (`unsupported_install_target`, exit `6`)**: Protected `--apply` requires Windows NTFS and central ZIP archives `<= 128 MiB`.\n- **Running server or ownership conflict**: `--apply` refuses to proceed if `postgres` is running (`PostgreSQL must be stopped by the operator.`), refuses to overwrite unowned or externally modified files (`Unowned or modified destination.`), and requires `--replace` to update previously CLI-owned files (`Changing owned bytes requires --replace.`).\n- **Journaled rollback & interrupted-transaction recovery**: `--apply` records state in `<PGROOT>\\.pgextwin-install\\JOURNAL.json`, renames files via handle-bound NTFS operations, commits `OWNERS.json` last, and automatically rolls back on failure. If an interruption leaves `JOURNAL.json` or `pending`, subsequent runs stop with `Interrupted transaction requires reviewed recovery.` until an operator inspects and resolves the leftover state.",
+      "after_string": "#### CLI Output, Error Handling, Ownership Protection, and Rollback\n\n- **Success output (text mode)**:\n  - Dry-run: `Verified plan only: <NAME> <VERSION> (revision <N>), PG<MAJOR>/<ARCH>, <COUNT> file(s). No PostgreSQL file changed.`\n  - `--apply`: `Applied: <NAME> <VERSION> (revision <N>), PG<MAJOR>/<ARCH>, <APPLIED> file(s) updated (<TOTAL> total).`\n- **Direct `V1Error` codes (printed verbatim in text and `--json`)**:\n  - `install_trust_not_configured` (exit `5`): No independently pinned approval/build policy is enrolled in the binary; bundle files cannot grant trust.\n  - `install_proofs_required` (exit `5`): `--proof-dir DIR` is missing.\n  - `install_route_not_approved` (exit `5`): Selected package is not an approved central `pgextwin/build` extension ZIP (`external`, `standalone`, and MSI routes remain download-only).\n  - `install_asset_too_large` (exit `5`): Archive exceeds `128 MiB`.\n  - `unsupported_install_target` (exit `6`): Protected `--apply` requires a supported local Windows NTFS PostgreSQL target.\n  - `no_match` (exit `3`) / `ambiguous_target` (exit `2`) / `invalid_argument` (exit `2`): Package/version/revision selection or flag syntax mismatch.\n- **Verification, running-server, ownership, and rollback guards (`verification_failed`, exit `5`)**:\n  - In the current CLI error handler, all `InvalidDataException` guards surface to users as exit `5` with code `verification_failed` and message `The Catalog, receipt or asset failed verification.` (or exit `6` `local_io_error` on filesystem/ACL I/O failures). This includes invalid/expired/replayed proofs, a running `postgres` process, unowned or externally modified destination files, updating CLI-owned bytes without `--replace`, and leftover `<PGROOT>\\.pgextwin-install\\JOURNAL.json` or `pending` state from an interrupted transaction.\n- **Journaled rollback & recovery**: `--apply` writes `<PGROOT>\\.pgextwin-install\\JOURNAL.json`, renames files via handle-bound NTFS operations, commits `OWNERS.json` last, and automatically rolls back on mid-apply failure (cleaning up temp/backup files when rollback succeeds). If an abrupt interruption leaves `JOURNAL.json` or `pending`, subsequent runs refuse to proceed (`verification_failed`, exit `5`) until an operator inspects and resolves the leftover state."
+    },
+    {
+      "id": "CLI-MSG-03",
+      "pair_id": "CLI-DOC-PAIR-01",
+      "lang": "ja",
+      "supersedes_pr": "#1703",
+      "supersedes_hunk_id": "INST-DOC-04",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/install.md",
+      "contradiction": "内部 InvalidDataException 文字列がそのままユーザーへ表示されるかのように記載していた（実 CLI Program.cs:99-103 はすべて exit 5 / verification_failed に集約）ほか、install_route_not_approved（exit 5）およびドライラン／適用成功時の正確な標準出力文言が未記載だった。",
+      "before_string": "#### エラー対処・所有権保護・ロールバックと復旧\n\n- **ポリシー未登録（`install_trust_not_configured`、終了コード `5`）**: バイナリ内に独立固定された承認／ビルドポリシーが登録されていない場合、CLI はインストールを拒否します（バンドル内ファイルから信頼を付与することはできません）。\n- **証跡不足・検証失敗（`install_proofs_required`、終了コード `5`）**: `--proof-dir DIR` は必須であり、30 日以内の有効な認可・来歴 Sigstore バンドルおよびシーケンス下限以上の値が必要です（過去シーケンスの再送は `Previous authorization watermark cannot be replayed.` で拒否されます）。\n- **サイズ超過（`install_asset_too_large`、終了コード `5`）・非 Windows 環境（`unsupported_install_target`、終了コード `6`）**: 保護付き `--apply` は Windows NTFS かつ `128 MiB` 以下の中央ビルド ZIP が前提です。\n- **稼働中サーバーおよび所有権衝突**: `postgres` プロセス稼働中は拒否され（`PostgreSQL must be stopped by the operator.`）、CLI 未管理または外部改変されたファイルの上書きは拒否されます（`Unowned or modified destination.`）。既存 CLI 管理ファイルの更新には `--replace` が必要です（`Changing owned bytes requires --replace.`）。\n- **ジャーナル記録によるロールバックと中断時復旧**: `--apply` は `<PGROOT>\\.pgextwin-install\\JOURNAL.json` を記録し、ハンドル束縛 NTFS リネーム後に `OWNERS.json` を最後にコミットします。適用途中で失敗した場合は自動ロールバックされます。異常終了等で `JOURNAL.json` または `pending` が残存した場合、次回実行は `Interrupted transaction requires reviewed recovery.` で停止するため、運用者が残存状態を確認・解消してから再実行してください。",
+      "after_string": "#### CLI 出力文言・エラー対処・所有権保護・ロールバックと復旧\n\n- **成功時の標準出力（テキスト形式）**:\n  - ドライラン: `Verified plan only: <NAME> <VERSION> (revision <N>), PG<MAJOR>/<ARCH>, <COUNT> file(s). No PostgreSQL file changed.`\n  - `--apply` 成功: `Applied: <NAME> <VERSION> (revision <N>), PG<MAJOR>/<ARCH>, <APPLIED> file(s) updated (<TOTAL> total).`\n- **そのまま出力される `V1Error` コード（テキスト・`--json` 共通）**:\n  - `install_trust_not_configured`（終了コード `5`）: バイナリ内に独立固定された承認／ビルドポリシーが未登録（バンドル内ファイルから信頼付与不可）。\n  - `install_proofs_required`（終了コード `5`）: `--proof-dir DIR` 未指定。\n  - `install_route_not_approved`（終了コード `5`）: 対象が承認済み中央ビルド `pgextwin/build` 拡張 ZIP ではない（`external`・`standalone`・MSI 経路はダウンロード専用）。\n  - `install_asset_too_large`（終了コード `5`）: アーカイブが `128 MiB` 超過。\n  - `unsupported_install_target`（終了コード `6`）: 保護付き `--apply` は対応するローカル Windows NTFS 上の PostgreSQL が必須。\n  - `no_match`（終了コード `3`）・`ambiguous_target`（終了コード `2`）・`invalid_argument`（終了コード `2`）: パッケージ／版／リビジョン不一致または引数不正。\n- **検証・稼働中サーバー・所有権・中断復旧ガード（`verification_failed`、終了コード `5`）**:\n  - 現行 CLI の例外ハンドラでは、`InvalidDataException` に該当する内部ガード違反はすべて終了コード `5`・コード `verification_failed`・メッセージ `The Catalog, receipt or asset failed verification.` として出力されます（I/O・ACL 失敗時は終了コード `6` `local_io_error`）。証跡の期限切れ・不一致・過去シーケンス再送、`postgres` プロセス稼働中、CLI 未管理または外部改変ファイルとの衝突、`--replace` なしの既存 CLI 管理ファイル更新、中断トランザクションによる `<PGROOT>\\.pgextwin-install\\JOURNAL.json` / `pending` 残存がいずれも該当します。\n- **ジャーナル記録によるロールバックと復旧**: `--apply` は `<PGROOT>\\.pgextwin-install\\JOURNAL.json` を記録し、ハンドル束縛 NTFS リネーム後に `OWNERS.json` を最後にコミットします。適用途中で失敗した場合は自動ロールバックされ、切り戻し成功時は一時／バックアップファイルを整理します。異常終了等で `JOURNAL.json` または `pending` が残存した場合、次回実行は `verification_failed`（終了コード `5`）で停止するため、運用者が残存状態を確認・解消してから再実行してください。"
+    },
+    {
+      "id": "CLI-MSG-04",
+      "pair_id": "CLI-DOC-PAIR-02",
+      "lang": "en",
+      "supersedes_pr": "#1703",
+      "supersedes_hunk_id": "INST-DOC-07",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/cli-reference.md",
+      "contradiction": "Omitted install_route_not_approved (exit 5), verification_failed (exit 5) mapping for InvalidDataException guards, and exact dry-run/apply stdout messages.",
+      "before_string": "- Key error codes: `install_trust_not_configured` (exit `5`), `install_proofs_required` (exit `5`), `install_asset_too_large` (exit `5`), `unsupported_install_target` (exit `6`). See [Install Guide](install.md) for ownership protection and interrupted-transaction recovery.",
+      "after_string": "- Success stdout: dry-run prints `Verified plan only: ... No PostgreSQL file changed.`; `--apply` prints `Applied: ... file(s) updated (... total).`.\n- Key error codes: `install_trust_not_configured` (exit `5`), `install_proofs_required` (exit `5`), `install_route_not_approved` (exit `5`), `install_asset_too_large` (exit `5`), `verification_failed` (exit `5`, covers proof/running-PG/ownership/watermark/interrupted-journal guards), `unsupported_install_target` (exit `6`), `local_io_error` (exit `6`). See [Install Guide](install.md) for details and recovery."
+    },
+    {
+      "id": "CLI-MSG-05",
+      "pair_id": "CLI-DOC-PAIR-02",
+      "lang": "ja",
+      "supersedes_pr": "#1703",
+      "supersedes_hunk_id": "INST-DOC-08",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/cli-reference.md",
+      "contradiction": "install_route_not_approved（exit 5）・InvalidDataException の verification_failed（exit 5）集約・ドライラン／適用成功の標準出力文言が未記載だった。",
+      "before_string": "- 主なエラーコード: `install_trust_not_configured`（終了コード `5`）、`install_proofs_required`（終了コード `5`）、`install_asset_too_large`（終了コード `5`）、`unsupported_install_target`（終了コード `6`）。所有権保護と中断時復旧は [インストールガイド](install.md) を参照してください。",
+      "after_string": "- 成功時標準出力: ドライランは `Verified plan only: ... No PostgreSQL file changed.`、`--apply` は `Applied: ... file(s) updated (... total).` を出力します。\n- 主なエラーコード: `install_trust_not_configured`（終了コード `5`）、`install_proofs_required`（終了コード `5`）、`install_route_not_approved`（終了コード `5`）、`install_asset_too_large`（終了コード `5`）、`verification_failed`（終了コード `5`、証跡・稼働中 PG・所有権・シーケンス・中断ジャーナルの各ガードを集約）、`unsupported_install_target`（終了コード `6`）、`local_io_error`（終了コード `6`）。詳細と復旧手順は [インストールガイド](install.md) を参照してください。"
+    }
+  ]
+}
