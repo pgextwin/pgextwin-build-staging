@@ -90,7 +90,7 @@ jobs:
           $portSrcs += "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32\win32-compat.c"
           $genInc = "$out\geninc"
           New-Item -ItemType Directory -Path $genInc -Force | Out-Null
-          @('#define PGSHAREDIR "share"','#define SYSCONFDIR "etc"','#define INCLUDEDIR "include"','#define PKGINCLUDEDIR "include"','#define INCLUDEDIRSERVER "include/server"','#define LIBDIR "lib"','#define PKGLIBDIR "lib"','#define LOCALEDIR "share/locale"','#define DOCDIR "doc"','#define HTMLDIR "doc"','#define MANDIR "man"','#define BINDIR "bin"','#define DATADIR "share"') | Set-Content "$genInc\pg_config_paths.h" -Encoding ascii
+          @('#define PGSHAREDIR "share"','#define SYSCONFDIR "etc"','#define INCLUDEDIR "include"','#define PKGINCLUDEDIR "include"','#define INCLUDEDIRSERVER "include/server"','#define LIBDIR "lib"','#define PKGLIBDIR "lib"','#define LOCALEDIR "share/locale"','#define DOCDIR "doc"','#define HTMLDIR "doc"','#define MANDIR "man"','#define BINDIR "bin"','#define PGBINDIR "bin"','#define DATADIR "share"') | Set-Content "$genInc\pg_config_paths.h" -Encoding ascii
           $portObjs = Compile-Set 'port' $portSrcs $feIncs @('/DFRONTEND') @("/I$genInc")
           Write-Host "FAILED_COUNT $($failed.Count)"
           $failed | ForEach-Object { Write-Host "FAILED $_" }
