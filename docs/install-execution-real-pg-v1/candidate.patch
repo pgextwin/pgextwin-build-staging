@@ -1,0 +1,436 @@
+diff --git a/.github/workflows/cli-install-execution.yml b/.github/workflows/cli-install-execution.yml
+new file mode 100644
+--- /dev/null
++++ b/.github/workflows/cli-install-execution.yml
+@@ -0,0 +1,176 @@
++name: CLI install unsigned preparation or isolated real PG E2E
++on:
++  workflow_dispatch:
++    inputs:
++      mode:
++        type: choice
++        options: [unsigned-grant, real-pg-e2e]
++        required: true
++      expected_commit:
++        type: string
++        required: true
++      input_artifact_id:
++        type: string
++        required: true
++      input_artifact_sha256:
++        type: string
++        required: true
++      reviewed_approval_workflow:
++        type: string
++        required: true
++      reviewed_build_workflow:
++        type: string
++        required: true
++      reviewed_sequence_floor:
++        type: string
++        required: true
++      offline_root_sha256:
++        type: string
++        required: false
++      pg_sdk_url:
++        type: string
++        required: false
++      pg_sdk_sha256:
++        type: string
++        required: false
++permissions:
++  contents: read
++  actions: read
++jobs:
++  install:
++    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' && github.sha == inputs.expected_commit && github.run_attempt == 1 }}
++    runs-on: windows-2022
++    timeout-minutes: 45
++    env:
++      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
++      INPUT_ID: ${{ inputs.input_artifact_id }}
++      INPUT_HASH: ${{ inputs.input_artifact_sha256 }}
++      APPROVAL_WF: ${{ inputs.reviewed_approval_workflow }}
++      BUILD_WF: ${{ inputs.reviewed_build_workflow }}
++      FLOOR: ${{ inputs.reviewed_sequence_floor }}
++      ROOT_SHA: ${{ inputs.offline_root_sha256 }}
++      SDK_URL: ${{ inputs.pg_sdk_url }}
++      SDK_SHA: ${{ inputs.pg_sdk_sha256 }}
++      INSTALL_MODE: ${{ inputs.mode }}
++      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
++      DOTNET_NOLOGO: '1'
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
++        with:
++          ref: ${{ github.sha }}
++          persist-credentials: false
++          fetch-depth: 1
++      - name: Verify manual reviewed commit and explicit independent policy pins
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = 'Stop'
++          if ($env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or (git rev-parse HEAD).Trim() -cne $env:EXPECTED_COMMIT -or
++              $env:INPUT_ID -cnotmatch '^[1-9][0-9]*$' -or $env:INPUT_HASH -cnotmatch '^[0-9a-f]{64}$' -or
++              $env:APPROVAL_WF -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.ya?ml$' -or
++              $env:BUILD_WF -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.ya?ml$' -or
++              $env:FLOOR -cnotmatch '^[1-9][0-9]{0,18}$') { throw 'Reviewed commit / independent policy pins required.' }
++          $parsedFloor = [long]::Parse($env:FLOOR)
++          if ($parsedFloor -lt 1) { throw 'Independent sequence floor required.' }
++          $work = Join-Path $env:RUNNER_TEMP ('install-e2e-input-' + [Guid]::NewGuid().ToString('N'))
++          New-Item -ItemType Directory -Path $work | Out-Null
++          "INSTALL_WORK=$work" >> $env:GITHUB_ENV
++          $receipt = Join-Path $work 'result.json'
++          @{schema='pgextwin.install-execution-result/v1';mode=$env:INSTALL_MODE;status='not_started';commit=$env:GITHUB_SHA;actualSignature=$false;formalBindingCount=0} | ConvertTo-Json | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
++      - name: Fetch only the separately reviewed input artifact by immutable ID
++        shell: pwsh
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          $ErrorActionPreference = 'Stop'
++          if ($PSVersionTable.PSVersion -lt [version]'7.4') { throw 'Binary native redirection requires PowerShell 7.4+.' }
++          $api = "repos/pgextwin/catalog/actions/artifacts/$env:INPUT_ID"
++          $meta = gh api $api | ConvertFrom-Json
++          if ($LASTEXITCODE -ne 0 -or $meta.id.ToString() -cne $env:INPUT_ID -or $meta.expired -or
++              $meta.digest -cne "sha256:$env:INPUT_HASH") { throw 'Input artifact identity or digest differs.' }
++          $zip = Join-Path $env:INSTALL_WORK 'inputs.zip'
++          gh api "$api/zip" > $zip
++          if ($LASTEXITCODE -ne 0) { throw 'Reviewed input not available.' }
++          python -B tools/registry-v1/extract-reviewed-install-input.py --zip $zip --output (Join-Path $env:INSTALL_WORK 'inputs') --sha256 $env:INPUT_HASH
++          if ($LASTEXITCODE -ne 0) { throw 'Reviewed input archive validation failed.' }
++      - name: Generate unsigned grant from separately supplied policy and genuine provenance
++        if: inputs.mode == 'unsigned-grant'
++        shell: pwsh
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          $ErrorActionPreference = 'Stop'
++          python -m pip install --disable-pip-version-check --only-binary=:all: --no-deps cryptography==50.0.0 cffi==2.1.1 pycparser==3.0
++          if ($LASTEXITCODE -ne 0) { throw 'Existing pinned verification dependencies unavailable.' }
++          $p = Join-Path $env:INSTALL_WORK 'inputs/grant'
++          $policy = Get-Content -LiteralPath (Join-Path $p 'reviewed-policy.json') -Raw | ConvertFrom-Json
++          if ($policy.catalogApprovalWorkflow -cne $env:APPROVAL_WF -or $policy.buildWorkflow -cne $env:BUILD_WF -or
++              $policy.sequenceFloor.ToString() -cne $env:FLOOR -or $policy.catalogCommit -cne $env:EXPECTED_COMMIT) {
++            throw 'Independent policy / exact Catalog source differs.'
++          }
++          python -B tools/registry-v1/prepare_install_policy_review.py --name hypopg --pg 18 --envelope (Join-Path $p 'envelope.json') --zip (Join-Path $p 'package.zip') --proof (Join-Path $p 'proof.json') --producer-subject (Join-Path $p 'producer-subject.json') --reviewed-build-workflow $env:BUILD_WF --output (Join-Path $env:INSTALL_WORK 'UNAPPROVED-INSTALL-POLICY-INPUT.json')
++          if ($LASTEXITCODE -ne 0) { throw 'Exact current producer / signed published inputs not available.' }
++          $out=Join-Path $env:INSTALL_WORK 'unsigned'
++          New-Item -ItemType Directory -Path $out | Out-Null
++          python -B tools/registry-v1/prepare_install_authorization.py --mode grant --name hypopg --pg 18 --envelope (Join-Path $p 'envelope.json') --zip (Join-Path $p 'package.zip') --proof (Join-Path $p 'proof.json') --policy (Join-Path $p 'reviewed-policy.json') --output (Join-Path $out 'INSTALL-AUTHORIZATION.json')
++          if ($LASTEXITCODE -ne 0) { throw 'Unsigned exact grant generation failed.' }
++          @{schema='pgextwin.install-execution-result/v1';mode='unsigned-grant';status='pass';commit=$env:GITHUB_SHA;actualSignature=$false;formalBindingCount=0} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $env:INSTALL_WORK 'result.json') -Encoding utf8NoBOM
++      - name: Upload only unsigned manifest for separately authorized signing decision
++        if: inputs.mode == 'unsigned-grant'
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: unsigned-install-authorization-${{ github.run_id }}
++          path: ${{ env.INSTALL_WORK }}/unsigned/INSTALL-AUTHORIZATION.json
++          if-no-files-found: error
++      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
++        if: inputs.mode == 'real-pg-e2e'
++        with:
++          dotnet-version: '11.0.100'
++          cache: false
++      - name: Restore independently pinned root and actual PG binary ZIP
++        if: inputs.mode == 'real-pg-e2e'
++        shell: pwsh
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          $ErrorActionPreference = 'Stop'
++          if ($env:ROOT_SHA -cnotmatch '^[0-9a-f]{64}$' -or $env:SDK_SHA -cnotmatch '^[0-9a-f]{64}$' -or
++              $env:SDK_URL -cnotmatch '^https://get\.enterprisedb\.com/postgresql/postgresql-18\.[0-9]+-[0-9]+-windows-x64-binaries\.zip$') { throw 'Independent trust root and PG18 SDK pins required.' }
++          $root=Join-Path $env:INSTALL_WORK 'trusted-root.json'
++          gh attestation trusted-root --verify-only
++          if ($LASTEXITCODE -ne 0) { throw 'Trusted public root verification failed.' }
++          gh attestation trusted-root | Set-Content -LiteralPath $root -Encoding utf8NoBOM
++          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $root -Algorithm SHA256).Hash.ToLowerInvariant() -cne $env:ROOT_SHA) { throw 'Independent root pin differs.' }
++          $zip=Join-Path $env:INSTALL_WORK 'pg.zip'
++          Invoke-WebRequest -Uri $env:SDK_URL -OutFile $zip
++          python -B tools/registry-v1/extract-reviewed-install-input.py --zip $zip --output (Join-Path $env:INSTALL_WORK 'sdk') --sha256 $env:SDK_SHA
++          if ($LASTEXITCODE -ne 0) { throw 'Reviewed PG binary ZIP absent or differs.' }
++          "OFFLINE_ROOT=$root" >> $env:GITHUB_ENV
++      - name: Build actual independently configured install-enabled candidate and test runner
++        if: inputs.mode == 'real-pg-e2e'
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = 'Stop'
++          $project='dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj'
++          dotnet build $project -c Release --disable-build-servers -p:EnablePgExtWinInstallPlan=true "-p:InstallApprovalWorkflow=$env:APPROVAL_WF" "-p:InstallBuildWorkflow=$env:BUILD_WF" "-p:InstallSequenceFloor=$env:FLOOR" "-p:OfflineTrustRootPath=$env:OFFLINE_ROOT" "-p:OfflineTrustRootSha256=$env:ROOT_SHA"
++          if ($LASTEXITCODE -ne 0) { throw 'Install-enabled candidate build failed.' }
++      - name: Execute signed-proof actual PG install CREATE EXTENSION and rollback
++        if: inputs.mode == 'real-pg-e2e'
++        shell: pwsh
++        run: |
++          $ErrorActionPreference = 'Stop'
++          $exe='dotnet/tests/PgExtWin.Contract.Tests/bin/Release/net11.0/PgExtWin.Contract.Tests.exe'
++          $sdk=Join-Path $env:INSTALL_WORK 'sdk/pgsql'
++          $inputs=Join-Path $env:INSTALL_WORK 'inputs/e2e'
++          # The hook enforces the generated owned prefix under the process temp.
++          $env:TEMP=$env:INSTALL_WORK
++          $env:TMP=$env:INSTALL_WORK
++          $result = & $exe --real-pg-install-e2e $sdk $inputs
++          if ($LASTEXITCODE -ne 0 -or @($result | Where-Object { $_ -ceq 'PGEXTWIN_REAL_PG_INSTALL_E2E_PASS' }).Count -ne 1) { throw 'Actual install E2E did not pass.' }
++          @{schema='pgextwin.install-execution-result/v1';mode='real-pg-e2e';status='pass';commit=$env:GITHUB_SHA;actualSignature=$false;isolatedRealPgApply=$true;createExtension=$true;replace=$true;rollback=$true;ownersLedger=$true;formalBindingCount=0} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $env:INSTALL_WORK 'result.json') -Encoding utf8NoBOM
++      - name: Upload sanitized result only
++        if: always() && env.INSTALL_WORK != ''
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: install-execution-result-${{ github.run_id }}
++          path: ${{ env.INSTALL_WORK }}/result.json
++          if-no-files-found: error
+diff --git a/tools/registry-v1/extract-reviewed-install-input.py b/tools/registry-v1/extract-reviewed-install-input.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/extract-reviewed-install-input.py
+@@ -0,0 +1,34 @@
++"""Extract a reviewed ZIP into a newly owned directory without running inputs."""
++import argparse,hashlib,re,stat,zipfile
++from pathlib import Path
++MAX_ARCHIVE=2*1024**3
++MAX_EXPANDED=4*1024**3
++DEVICE=re.compile(r"(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])",re.I)
++def require(x):
++    if not x: raise ValueError("Invalid reviewed archive input")
++def safe(name):
++    parts=name.rstrip("/").split("/")
++    require(not name.startswith("/") and "\\" not in name and all(p not in ("",".","..") and
++        not any(ord(c)<32 or c in '<>:"|?*' for c in p) and not p.endswith((".", " ")) and
++        not DEVICE.fullmatch(p.split(".")[0]) for p in parts))
++    return parts
++def extract(path,destination,digest):
++    require(re.fullmatch(r"[0-9a-f]{64}",digest) and 0<path.stat().st_size<=MAX_ARCHIVE)
++    with path.open("rb") as f: require(hashlib.file_digest(f,"sha256").hexdigest()==digest)
++    require(not destination.exists())
++    with zipfile.ZipFile(path) as z:
++        seen=set();total=0
++        for ent in z.infolist():
++            parts=safe(ent.filename);key="/".join(parts).casefold()
++            require(key not in seen and ((ent.external_attr>>16)&0xf000) in (0,stat.S_IFREG,stat.S_IFDIR) and not(ent.external_attr&0x400))
++            seen.add(key);total+=ent.file_size;require(total<=MAX_EXPANDED)
++        destination.mkdir()
++        for ent in z.infolist():
++            target=destination.joinpath(*safe(ent.filename))
++            if ent.is_dir():target.mkdir(parents=True,exist_ok=True);continue
++            target.parent.mkdir(parents=True,exist_ok=True)
++            with z.open(ent) as source,target.open("xb") as out:
++                while block:=source.read(1024*1024):out.write(block)
++if __name__=="__main__":
++    a=argparse.ArgumentParser();a.add_argument("--zip",type=Path,required=True);a.add_argument("--output",type=Path,required=True);a.add_argument("--sha256",required=True)
++    p=a.parse_args();extract(p.zip,p.output,p.sha256)
+diff --git a/tools/registry-v1/test-extract-reviewed-install-input.py b/tools/registry-v1/test-extract-reviewed-install-input.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test-extract-reviewed-install-input.py
+@@ -0,0 +1,32 @@
++"""Actual public ZIP bounded extraction and offline negative tests."""
++import argparse,hashlib,importlib.util,io,stat,tempfile,unittest,zipfile
++from pathlib import Path
++spec=importlib.util.spec_from_file_location("reader",Path(__file__).with_name("extract-reviewed-install-input.py"))
++reader=importlib.util.module_from_spec(spec);spec.loader.exec_module(reader)
++def zipped(entries):
++    b=io.BytesIO()
++    with zipfile.ZipFile(b,"w") as z:
++        for name,content in entries:z.writestr(name,content)
++    return b.getvalue()
++class Tests(unittest.TestCase):
++    def runraw(self,raw,expected=None):
++        with tempfile.TemporaryDirectory() as d:
++            p=Path(d)/"a.zip";p.write_bytes(raw)
++            reader.extract(p,Path(d)/"out",expected or hashlib.sha256(raw).hexdigest())
++    def test_actual_published_zip(self):
++        self.assertEqual(hashlib.sha256(actual).hexdigest(),"cfb66736520f6f8df2446d3e6bc4eda92e52771a03c460f07df08b1026ee447d")
++        self.runraw(actual)
++    def test_wrong_digest(self):
++        with self.assertRaises(ValueError):self.runraw(zipped([("a","b")]),"0"*64)
++    def test_parent(self):
++        with self.assertRaises(ValueError):self.runraw(zipped([("../bad","b")]))
++    def test_drive(self):
++        with self.assertRaises(ValueError):self.runraw(zipped([("C:/bad","b")]))
++    def test_collision(self):
++        with self.assertRaises(ValueError):self.runraw(zipped([("foo","a"),("FOO","b")]))
++    def test_link(self):
++        e=zipfile.ZipInfo("link");e.create_system=3;e.external_attr=(stat.S_IFLNK|0o777)<<16
++        with self.assertRaises(ValueError):self.runraw(zipped([(e,"target")]))
++if __name__=="__main__":
++    a=argparse.ArgumentParser();a.add_argument("--actual-zip",type=Path,required=True);args=a.parse_args();actual=args.actual_zip.read_bytes()
++    unittest.main(argv=["test"],verbosity=2)
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+@@ -25,6 +25,12 @@
+ }
+ 
+ #if PGEXTWIN_INSTALL_PLAN
++if (args is ["--real-pg-install-e2e", var sdk, var input])
++{
++    try { await RealPgInstallE2E.RunAsync(sdk,input); Console.WriteLine("PGEXTWIN_REAL_PG_INSTALL_E2E_PASS"); }
++    catch (Exception) { Console.Error.WriteLine("PGEXTWIN_REAL_PG_INSTALL_E2E_FAIL"); Environment.ExitCode=1; }
++    return;
++}
+ if (args is ["--full-roster-native-fixture", var fixtureInput])
+ {
+     int bridgeChecks=0;
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/RealPgInstallE2E.cs b/dotnet/tests/PgExtWin.Contract.Tests/RealPgInstallE2E.cs
+new file mode 100644
+--- /dev/null
++++ b/dotnet/tests/PgExtWin.Contract.Tests/RealPgInstallE2E.cs
+@@ -0,0 +1,144 @@
++#if PGEXTWIN_INSTALL_PLAN
++using System.Diagnostics;
++using System.Globalization;
++using System.Net;
++using System.Net.Sockets;
++using System.Text.Json;
++using PgExtWin.Cli;
++using PgExtWin.Core;
++
++// Test-only entry. Actual independently signed inputs are mandatory; no trust or
++// proof substitution. PostgreSQL runs only in this test's newly owned temp prefix.
++internal static class RealPgInstallE2E
++{
++    private const string Name="hypopg";
++    private static void Check(bool ok) { if(!ok) throw new InvalidDataException("Real install E2E check failed."); }
++    private static void CopyTree(string source,string target)
++    {
++        foreach(var path in Directory.EnumerateFileSystemEntries(source))
++        {
++            var attr=File.GetAttributes(path);
++            Check((attr&(FileAttributes.ReparsePoint|FileAttributes.Device))==0);
++            var dest=Path.Combine(target,Path.GetFileName(path));
++            if((attr&FileAttributes.Directory)!=0)
++            { Directory.CreateDirectory(dest); CopyTree(path,dest); }
++            else File.Copy(path,dest,false);
++        }
++    }
++    private static async Task<string> Exec(string exe, params string[] arguments)
++    {
++        var start=new ProcessStartInfo(exe) { UseShellExecute=false, RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true };
++        foreach(var a in arguments) start.ArgumentList.Add(a);
++        foreach(var name in new[]{"PGHOST","PGHOSTADDR","PGPORT","PGDATABASE","PGUSER","PGPASSWORD","PGSERVICE","PGSERVICEFILE","PGOPTIONS","PGPASSFILE"})
++            start.Environment.Remove(name);
++        using var proc=Process.Start(start)??throw new IOException("Child not started.");
++        var o=proc.StandardOutput.ReadToEndAsync();var e=proc.StandardError.ReadToEndAsync();
++        using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(3));
++        try { await proc.WaitForExitAsync(timeout.Token); }
++        catch(OperationCanceledException) { proc.Kill(true);await proc.WaitForExitAsync();throw; }
++        string output=await o;_=await e;Check(proc.ExitCode==0);return output;
++    }
++    internal static async Task RunAsync(string sdkPrefix,string inputs)
++    {
++        Check(OperatingSystem.IsWindows()&&Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"&&
++              Environment.GetEnvironmentVariable("GITHUB_REPOSITORY_ID")=="1512723737"&&
++              Environment.GetEnvironmentVariable("GITHUB_REPOSITORY")=="pgextwin/catalog");
++        _=InstallTrust.Policy.FromTrustedAssembly();
++        sdkPrefix=Path.GetFullPath(sdkPrefix);inputs=Path.GetFullPath(inputs);
++        var temp=Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
++        Check(sdkPrefix.StartsWith(temp+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&
++              inputs.StartsWith(temp+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase));
++        AtomicStageGuard.RequireNoReparsePointsInAncestors(sdkPrefix);
++        AtomicStageGuard.RequireNoReparsePointsInAncestors(inputs);
++        var root=Directory.CreateTempSubdirectory("pgextwin-native-execute-fixture-").FullName;
++        var data=Path.Combine(root,"e2e-data");var log=Path.Combine(root,"e2e-postgres.log");
++        string Bin(string file)=>Path.Combine(root,"bin",file+".exe");
++        string Local(string path)=>Path.Combine(root,path.Replace('/',Path.DirectorySeparatorChar));
++        string ledger=Local(".pgextwin-install/OWNERS.json");
++        bool started=false;
++        async Task Stop()
++        {
++            if(!started)return;
++            await Exec(Bin("pg_ctl"),"-D",data,"-m","fast","-w","stop");started=false;
++        }
++        try
++        {
++            AtomicStageGuard.InitializeStageDirectory(root);
++            CopyTree(sdkPrefix,root);
++            Check(!Directory.Exists(data)&&!File.Exists(ledger));
++            var target=InstallCandidate.ReadWindowsTarget(Bin("pg_config"));
++            Check(target.Root==Path.TrimEndingDirectorySeparator(root)&&target.Architecture=="x64"&&target.Major==18);
++            // Use the same existing native checks, but actual PG binaries from the
++            // independently pinned SDK. Three distinct approved revisions are
++            // supplied as test data; they are not additional production slots.
++            async Task<(VerifiedWindowsApplyInput Input,string[] Args)> Prepare(int i)
++            {
++                var dir=Path.Combine(inputs,"rev"+i.ToString(CultureInfo.InvariantCulture));
++                var bundle=Path.Combine(dir,"bundle");var proof=Path.Combine(dir,"proof");
++                Check(await V1Program.Main(["verify",bundle])==0);
++                var env=await InstallCandidate.ReadFileBounded(Path.Combine(bundle,V1Feed.EnvelopeFile),V1Feed.MaxEnvelope,CancellationToken.None);
++                var catalog=await V1Feed.VerifyEnvelopeAsync(env,V1Feed.ConfiguredIds(),CancellationToken.None,offline:true);
++                using var grantDoc=StrictJson.Parse(await InstallCandidate.ReadFileBounded(Path.Combine(proof,"INSTALL-AUTHORIZATION.json"),V1Feed.MaxEnvelope,CancellationToken.None));
++                var manifest=grantDoc.RootElement;
++                string version=manifest.GetProperty("version").GetString()??throw new InvalidDataException();
++                int revision=manifest.GetProperty("packagingRevision").GetInt32();
++                string[] argv=["install",Name,"--version",version,"--revision",revision.ToString(CultureInfo.InvariantCulture),
++                    "--pg-config",Bin("pg_config"),"--offline","--bundle",bundle,"--proof-dir",proof,"--apply","--json"];
++                var request=InstallCandidate.Parse(argv);
++                var item=InstallCandidate.Choose(request,target,catalog.Items);
++                var path=Path.Combine(bundle,item.Slot,item.Architecture,item.Name,item.AssetName);
++                var original=await InstallCandidate.ReadFileBounded(path,checked((int)item.Bytes),CancellationToken.None);
++                var grant=await InstallTrust.VerifyAsync(proof,catalog,item,original,DateTimeOffset.UtcNow,CancellationToken.None);
++                return (VerifiedWindowsApplyInput.Prepare(target,item,grant,original),argv);
++            }
++            bool Files(VerifiedWindowsApplyInput x)=>x.Files.All(f=>File.Exists(Local(f.RelativePath))&&StrictJson.Sha256(File.ReadAllBytes(Local(f.RelativePath)))==f.Sha256);
++            bool Ledger(VerifiedWindowsApplyInput x)
++            {
++                var l=ProtectedApplyLedger.Parse(File.ReadAllBytes(ledger));
++                return l.Sequence==x.Grant.Sequence&&l.LastGrant==ProtectedApplyLedger.GrantKey(x.Grant)&&l.Owners.Count==x.Files.Length&&
++                    x.Files.All(f=>l.Owners.TryGetValue(f.RelativePath,out var o)&&o.Extension==x.Grant.Name&&o.Hash==f.Sha256&&o.Sequence==x.Grant.Sequence&&o.Asset==x.Grant.AssetSha256);
++            }
++            // Verify all three real proofs and pin distinct payloads before touching the PG prefix.
++            var one=await Prepare(1);var two=await Prepare(2);var three=await Prepare(3);
++            Check(one.Input.Grant.Sequence<two.Input.Grant.Sequence&&two.Input.Grant.Sequence<three.Input.Grant.Sequence&&
++                  one.Input.Grant.Revision<two.Input.Grant.Revision&&two.Input.Grant.Revision<three.Input.Grant.Revision&&
++                  one.Input.Grant.AssetSha256!=two.Input.Grant.AssetSha256&&two.Input.Grant.AssetSha256!=three.Input.Grant.AssetSha256);
++            Check(await V1Program.Main(one.Args)==0&&Files(one.Input)&&Ledger(one.Input));
++            await Exec(Bin("initdb"),"-D",data,"--auth=trust","--username=postgres","--no-locale");
++            var listener=new TcpListener(IPAddress.Loopback,0);listener.Start();
++            var port=((IPEndPoint)listener.LocalEndpoint).Port.ToString(CultureInfo.InvariantCulture);listener.Stop();
++            async Task SqlFresh(string expected)
++            {
++                // pg_ctl only starts this owned temp cluster, listening on loopback.
++                started=true;
++                try
++                {
++                    await Exec(Bin("pg_ctl"),"-D",data,"-l",log,"-o","-h 127.0.0.1 -p "+port,"-w","start");
++                    var result=await Exec(Bin("psql"),"-X","-qAt","-v","ON_ERROR_STOP=1","-h","127.0.0.1","-p",port,
++                        "-U","postgres","-d","postgres","-c","DROP EXTENSION IF EXISTS hypopg; CREATE EXTENSION hypopg; SELECT extversion FROM pg_extension WHERE extname='hypopg';");
++                    Check(result.Trim()==expected);
++                }
++                finally { await Stop(); }
++            }
++            await SqlFresh(one.Input.Grant.Version);
++            Check(await V1Program.Main([..two.Args,"--replace"])==0&&Files(two.Input)&&Ledger(two.Input));
++            await SqlFresh(two.Input.Grant.Version);
++            var oldLedger=File.ReadAllBytes(ledger);bool hit=false;
++            try
++            {
++                _=WindowsProtectedApplyCandidate.ExecuteFixtureOnly(three.Input,true,n=>
++                { if(n==1){hit=true;throw new IOException("test interruption");} });
++            }
++            catch(IOException e) when(e.Message=="test interruption"){}
++            Check(hit&&Files(two.Input)&&!Files(three.Input)&&Ledger(two.Input)&&File.ReadAllBytes(ledger).SequenceEqual(oldLedger));
++            await SqlFresh(two.Input.Grant.Version);
++        }
++        finally
++        {
++            await Stop();
++            AtomicStageGuard.RestoreWritablePermissions(root,writableFiles:true);
++            Directory.Delete(root,recursive:true);
++        }
++    }
++}
++#endif
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -75,7 +75,9 @@
+     "dotnet/src/PgExtWin.Cli/WindowsProtectedApplyCandidate.cs": "8285427dbf6e2cd9abf645235dad86f0b9778362519c31c88a15dfa36bb10694",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "47e12c4083132a08e44dfe96c3da96a156ddb67eff57aec1db86866bd16cf1c2",
+     "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "b49c0e5fa30fe3838521d7b1b86a114e4d7cc94b03714424b86e8af2b2c66826",
+-    "dotnet/src/PgExtWin.Cli/V1Feed.cs": "24641bfe3e776480906643e1b1249a320f39d64d4a3ec7847134319e77c30aca"
++    "dotnet/src/PgExtWin.Cli/V1Feed.cs": "24641bfe3e776480906643e1b1249a320f39d64d4a3ec7847134319e77c30aca",
++    "dotnet/tests/PgExtWin.Contract.Tests/Program.cs": "6e719b05aaf2f25b8012f5b93c13f2fe8cf79ab309f755416373ee8e23ed9823",
++    "dotnet/tests/PgExtWin.Contract.Tests/RealPgInstallE2E.cs": "eede6c2a204d6b4d2d55e224a90f67ffdad6fc0497bc683327f0db83b45c7cce"
+   },
+   "sdkVersion": "11.0.100",
+   "source": "https://api.nuget.org/v3/index.json",
