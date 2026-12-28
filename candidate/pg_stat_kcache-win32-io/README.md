@@ -48,6 +48,11 @@ the OS cache**. So on Windows:
   values; a fully cached scan still reports reads.
 - Only the backend process is measured (same as Linux): writes performed
   by the checkpointer/background writer are not attributed to a query.
+  Likewise, with PostgreSQL 18 `io_method=worker` (the default), heap
+  reads are performed by AIO worker processes and are **not** attributed
+  to the query backend (measured: `exec_reads=0` for a cold scan with the
+  default, `exec_reads=5242880` for the same scan with `io_method=sync`).
+  WAL writes by the backend itself are attributed in both cases.
 - `minflts`, `majflts`, `nswaps`, `msgsnds`, `msgrcvs`, `nsignals`,
   `nvcsws`, `nivcsws` remain NULL on Windows (no equivalent split;
   `GetProcessMemoryInfo` only gives a combined page-fault count).
