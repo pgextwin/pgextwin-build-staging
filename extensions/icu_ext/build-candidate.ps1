@@ -14,15 +14,20 @@ $ExpectedTree   = '42b115c459334314351cf2899531ff1260bed772'
 $Version        = '1.11.0'
 $ControlVersion = '1.11'
 
-# ICU build-time archive pinned to the ICU major that the EDB
-# PostgreSQL 18 Windows install bundles in its bin directory (77.1).
-# Only headers + import libraries are used; the candidate DLL links
-# icuuc77.dll / icuin77.dll by name and resolves at runtime to the
-# PostgreSQL-bundled copies. ICU binaries are not redistributed.
-$IcuMajor       = 77
-$IcuVersion     = '77.1'
-$IcuArchiveUrl  = 'https://github.com/unicode-org/icu/releases/download/release-77-1/icu4c-77_1-Win64-MSVC2022.zip'
-$IcuArchiveSha256 = '6b62471ed2895959d6a85c64c58572ac677734547fe8383e6e3fd706a06dc3fa'
+# ICU build-time archives pinned per ICU major. The EDB PostgreSQL
+# Windows install bundles ICU DLLs in its bin directory (PG18: 77.1);
+# the script detects that major and downloads the matching ICU4C
+# archive for headers + import libraries only. The candidate DLL
+# links icuuc<major>.dll / icuin<major>.dll by name and resolves at
+# runtime to the PostgreSQL-bundled copies. ICU binaries are not
+# redistributed.
+$IcuArchives = @{
+    71 = @{ Version = '71.1'; Url = 'https://github.com/unicode-org/icu/releases/download/release-71-1/icu4c-71_1-Win64-MSVC2019.zip'; Sha256 = 'ce33c94226155052220e7629ea27f00812b824b51be7ad73f9c9e6682fc2a511' }
+    73 = @{ Version = '73.2'; Url = 'https://github.com/unicode-org/icu/releases/download/release-73-2/icu4c-73_2-Win64-MSVC2019.zip'; Sha256 = '27e3794025eac675ed5cff2921062baca547291dc5ad623aa36ebd5eadc54f77' }
+    74 = @{ Version = '74.2'; Url = 'https://github.com/unicode-org/icu/releases/download/release-74-2/icu4c-74_2-Win64-MSVC2019.zip'; Sha256 = '7d86f7911ea16eabc1ab4f57c2904fa97dada16cad39fa0630edbfe457c35ae6' }
+    76 = @{ Version = '76.1'; Url = 'https://github.com/unicode-org/icu/releases/download/release-76-1/icu4c-76_1-Win64-MSVC2022.zip'; Sha256 = 'bedba77dd1feca09e9ae9922109a285c0ecf46d09c80b65eae6eae63a4e155dc' }
+    77 = @{ Version = '77.1'; Url = 'https://github.com/unicode-org/icu/releases/download/release-77-1/icu4c-77_1-Win64-MSVC2022.zip'; Sha256 = '6b62471ed2895959d6a85c64c58572ac677734547fe8383e6e3fd706a06dc3fa' }
+}
 
 function Assert-LastExit([string]$What) {
     if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
@@ -70,7 +75,7 @@ $pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
 if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
 $pgVersion = (& $pgConfig --version).Trim()
 Assert-LastExit 'pg_config --version'
-if ($pgVersion -notmatch "^PostgreSQL $PgMajor\.") {
+if ($pgVersion -notmatch "^PostgreSQL $PgMajor(\.|beta|rc)") {
     throw "Expected PostgreSQL $PgMajor, got: $pgVersion"
 }
 $includedirServer = (& $pgConfig --includedir-server).Trim()
@@ -98,9 +103,16 @@ if ($icuUc.Count -ne 1 -or $icuIn.Count -ne 1) {
 $bundledIcuMajor = [int]([regex]::Match($icuUc[0], '^icuuc(\d+)\.dll$').Groups[1].Value)
 $bundledIcuInMajor = [int]([regex]::Match($icuIn[0], '^icuin(\d+)\.dll$').Groups[1].Value)
 Write-Host "PostgreSQL-bundled ICU: $($icuUc[0]) / $($icuIn[0]) (major $bundledIcuMajor)"
-if ($bundledIcuMajor -ne $IcuMajor -or $bundledIcuInMajor -ne $IcuMajor) {
-    throw "PostgreSQL-bundled ICU major $bundledIcuMajor/$bundledIcuInMajor does not match pinned build-time ICU $IcuVersion; pin the matching ICU4C archive for this PostgreSQL major first"
+if ($bundledIcuMajor -ne $bundledIcuInMajor) {
+    throw "PostgreSQL-bundled ICU majors differ: icuuc $bundledIcuMajor vs icuin $bundledIcuInMajor"
 }
+if (-not $IcuArchives.ContainsKey($bundledIcuMajor)) {
+    throw "No pinned ICU4C build-time archive for PostgreSQL-bundled ICU major $bundledIcuMajor; pin it in build-candidate.ps1 first"
+}
+$IcuMajor = $bundledIcuMajor
+$IcuVersion = $IcuArchives[$IcuMajor].Version
+$IcuArchiveUrl = $IcuArchives[$IcuMajor].Url
+$IcuArchiveSha256 = $IcuArchives[$IcuMajor].Sha256
 
 $work = Join-Path $env:RUNNER_TEMP 'icu_ext-candidate-work'
 if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
@@ -298,7 +310,7 @@ Third-party notices for the icu_ext $Version Windows x64 candidate
    PostgreSQL Windows installation (bin directory) at runtime, i.e.
    the same ICU the PostgreSQL server itself uses. ICU $IcuVersion
    headers and import libraries from the official ICU4C Win64 MSVC2022
-   release archive (unicode-org/icu, release-77-1) were used at build
+   release archive (unicode-org/icu) were used at build
    time only.
    Copyright and permission notice: Unicode License v3,
    Copyright (c) 2016-2025 Unicode, Inc. The verbatim license text

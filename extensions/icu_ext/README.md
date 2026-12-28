@@ -1,4 +1,4 @@
-# icu_ext candidate (PG18, Windows x64)
+# icu_ext candidate (PG15-19, Windows x64)
 
 Candidate-only staging work (hold group B1). This is not a formal
 pgextwin inclusion, not a publication, and not an official upstream
@@ -14,8 +14,8 @@ release. No upstream contact has been made for this candidate.
   permission/disclaimer paragraphs to appear in all copies, so the
   candidate ZIP carries `LICENSE.md` verbatim at its root.
 - Upstream ships source only; there is no official Windows DLL.
-- Scope of this frame: one PostgreSQL 18 Windows x64 candidate build
-  with SQL smoke. PG15-17 and PG19 are later frames.
+- Scope: PostgreSQL 15-19 Windows x64 candidate builds (matrix;
+  PG18 first, verified, then extended) with SQL smoke.
 
 ## ICU linkage (the bundled-component question)
 
@@ -29,16 +29,18 @@ itself is linked against them.
 This candidate therefore does **not** bundle ICU. `build-candidate.ps1`:
 
 1. detects the `icuuc<major>.dll` / `icuin<major>.dll` pair actually
-   present in the PostgreSQL `bin` directory and fails if it is not
-   the pinned major (77);
-2. downloads the matching ICU4C 77.1 Win64 MSVC2022 release archive
-   from `unicode-org/icu` (SHA-256 pinned) and uses only its headers
-   and import libraries (`lib64/icuuc.lib`, `lib64/icuin.lib`) to
-   compile and link;
+   present in the PostgreSQL `bin` directory (PG18: ICU 77) and
+   fails if no ICU4C archive is pinned for that major;
+2. downloads the matching ICU4C Win64 release archive from
+   `unicode-org/icu` (71.1/73.2/74.2/76.1/77.1 pinned by SHA-256)
+   and uses only its headers and import libraries
+   (`lib64/icuuc.lib`, `lib64/icuin.lib`) to compile and link;
 3. verifies with `dumpbin /dependents` that the produced
-   `icu_ext.dll` depends on `icuuc77.dll` and `icuin77.dll` by those
-   names, so at runtime it resolves to the PostgreSQL-bundled copies
-   (same ICU data, same version as the server).
+   `icu_ext.dll` depends on `icuuc<major>.dll` and
+   `icuin<major>.dll` by those names, so at runtime it resolves to
+   the PostgreSQL-bundled copies (same ICU data, same version as
+   the server). The smoke also asserts `icu_version()` reports the
+   bundled ICU major.
 
 Because ICU is not redistributed, no ICU binary notice is strictly
 required in the ZIP; the ZIP still carries `THIRD-PARTY-NOTICES.md`
@@ -48,10 +50,8 @@ its copyright notice, which satisfies the Unicode License condition
 that the copyright and permission notice appear with copies or in
 associated documentation.
 
-Remaining conditions before any formal inclusion: PG15-17/PG19 frames
-(each PostgreSQL major bundles a different ICU major, so the pinned
-ICU4C build-time archive must be matched per major), the usual
-formal-inclusion review, and owner approval. Nothing here is
+Remaining conditions before any formal inclusion: the usual
+formal-inclusion review and owner approval. Nothing here is
 published or announced.
 
 One MSVC shim is force-included (`compat/windows-compat.h`):
