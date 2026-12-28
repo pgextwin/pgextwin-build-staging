@@ -47,6 +47,7 @@ jobs:
           # while JNI_CreateJavaVM alone succeeds. PL/Java selects MSVC only
           # when VCINSTALLDIR is set, so keep it unset and put MinGW first.
           Remove-Item Env:VCINSTALLDIR -ErrorAction SilentlyContinue
+          $env:MSYSTEM = 'MINGW64'
           $mingw = @('C:\msys64\mingw64\bin','C:\mingw64\bin',
                      'C:\ProgramData\mingw64\mingw64\bin','C:\tools\mingw64\bin') |
                    Where-Object { Test-Path "$_\gcc.exe" } | Select-Object -First 1
