@@ -8,7 +8,7 @@ Candidate only; no formal inclusion, publication, or upstream contact.
   `d29f8f902fe85674afee68bd23d26ee1344e189c` (tada/pljava, latest stable
   release; upstream states 1.6.10 built/run with PostgreSQL 18 down to 9.5).
 - EDB PostgreSQL `postgresql-17.12-4-windows-x64-binaries.zip`,
-  SHA-256 `82a9b62ca7de0e5d5f02f4af4e6d37e1f8efc8ecf6e8c8ecf26a04db0a4f0e2e`
+  SHA-256 `a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08`
   (measured by streaming download; workflow re-verifies before use).
 
 ## Runtime bundling decision: JVM is NOT bundled

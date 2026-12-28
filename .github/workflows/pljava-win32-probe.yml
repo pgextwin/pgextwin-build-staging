@@ -19,7 +19,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $file = 'postgresql-17.12-4-windows-x64-binaries.zip'
-          $sha  = '82a9b62ca7de0e5d5f02f4af4e6d37e1f8efc8ecf6e8c8ecf26a04db0a4f0e2e'
+          $sha  = 'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'
           Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 600
           $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
           Write-Host "EDB_ZIP_SHA256 $got"
