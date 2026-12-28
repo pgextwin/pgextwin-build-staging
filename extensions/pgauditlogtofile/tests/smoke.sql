@@ -15,6 +15,7 @@ BEGIN
   RAISE LOG 'AUDIT: SESSION,1,1,READ,SELECT,,,SELECT 1,<not logged>';
 END
 $$;
+SELECT pg_sleep(3);
 SELECT 'audit_file_exists=' ||
        (pg_stat_file(current_setting('data_directory') ||
                      '/auditlog/audit-smoke.log') IS NOT NULL);
