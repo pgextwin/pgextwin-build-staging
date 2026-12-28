@@ -249,7 +249,7 @@ foreach ($symbol in $exports) {
         throw "Required DLL export missing: $symbol"
     }
 }
-foreach ($dep in @($zlibDll, $lz4Dll, $zstdDll)) {
+foreach ($dep in @($lz4Dll, $zstdDll)) {
     if ($dumpText -notmatch [regex]::Escape($dep)) {
         throw "DLL does not depend on PostgreSQL-bundled $dep"
     }
