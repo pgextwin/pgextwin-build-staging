@@ -77,6 +77,29 @@ def file_capture(command, *, cwd, env, timeout, label):
         stderr.seek(0)
         return subprocess.CompletedProcess(command,p.returncode,stdout.read(),stderr.read())
 
+def daemon_failure_logs(root,data):
+    # Keep the existing receipt-only upload policy. Capture a bounded tail
+    # of the disposable cluster logs to CI console before scratch removal.
+    try:
+        files=[root/"pg.log"]
+        logdir=data/"log"
+        if logdir.is_dir():
+            files+=sorted(p for p in logdir.iterdir() if p.suffix.lower() in {".log",".csv"} and p.is_file())[-2:]
+        for path in files:
+            if not path.is_file():
+                continue
+            try:
+                with path.open("rb") as f:
+                    f.seek(0,2)
+                    f.seek(max(0,f.tell()-4096))
+                    tail=f.read(4096)
+                print(f"DAEMON_DIAGNOSTIC {path.name} TAIL_BYTES {len(tail)}",flush=True)
+                print(tail.decode("utf-8",errors="replace"),flush=True)
+            except OSError as exc:
+                print(f"DAEMON_DIAGNOSTIC READ_FAILED {path.name} {type(exc).__name__}",flush=True)
+    except OSError as exc:
+        print(f"DAEMON_DIAGNOSTIC UNAVAILABLE {type(exc).__name__}",flush=True)
+
 def run(args):
     receipt={"candidateOnly":True,"officialInclusion":False,"publication":False,"signature":False,
              "commit":os.environ.get("GITHUB_SHA"),"runId":os.environ.get("GITHUB_RUN_ID"),
@@ -199,7 +222,9 @@ def run(args):
             if not daemon_pids():raise RuntimeError("daemon disappeared during Summary")
             receipt["phase"]="complete";receipt["status"]="PASS"
         except Exception as exc:
-            receipt["errorType"]=type(exc).__name__;raise
+            receipt["errorType"]=type(exc).__name__
+            if receipt["phase"]=="daemon":daemon_failure_logs(root,data)
+            raise
         finally:
             try:
                 if start_attempted:
