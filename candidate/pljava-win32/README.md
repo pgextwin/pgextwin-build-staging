@@ -45,6 +45,10 @@ arise from this candidate.
 
 `.github/workflows/pljava-win32-probe.yml` builds with Maven + MSVC against
 the pinned EDB PG17, installs via the packaging jar, starts PostgreSQL with
-`pljava.libjvm_location` pointing at the runner JDK 21, creates the
-extension, installs a trivial Java jar with `sqlj.install_jar`, and calls
-the Java function from SQL.
+`pljava.libjvm_location` pointing at the runner JDK 21
+(`-Djava.security.manager=allow`), creates the extension, installs a
+trivial Java jar with `sqlj.install_jar`, and calls the Java function from
+SQL. Verified green: run 52320057390 (`CREATE_EXTENSION_OK`,
+`GREET_RESULT hello, pgextwin`, `PROBE_OK`). Note for future probes: do not
+pipe `pg_ctl start` output in PowerShell; the daemon inherits the pipe and
+the pipeline never sees EOF, which looks exactly like a hung extension.
