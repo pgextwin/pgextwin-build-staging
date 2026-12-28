@@ -90,7 +90,7 @@ jobs:
           Copy-Item "$up\pg_stat_kcache.control" "$pg\share\extension\"
           Copy-Item "$up\pg_stat_kcache--2.3.2.sql" "$pg\share\extension\"
       - name: Run PostgreSQL and I/O probe SQL
-        timeout-minutes: 8
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -106,16 +106,40 @@ jobs:
           pg_stat_kcache.linux_hz = 64
           compute_query_id = on
           max_parallel_workers_per_gather = 0
+          log_connections = on
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log"; throw 'pg_ctl start failed' }
+          function Invoke-Psql([string]$label, [string[]]$psqlArgs, [int]$timeoutSec) {
+            $outFile = "$env:RUNNER_TEMP\psql-$label.out"
+            $errFile = "$env:RUNNER_TEMP\psql-$label.err"
+            $proc = Start-Process -FilePath "$pg\bin\psql.exe" -ArgumentList $psqlArgs -PassThru -NoNewWindow `
+                      -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+            if (-not $proc.WaitForExit($timeoutSec * 1000)) {
+              Write-Host "PSQL_TIMEOUT label=$label after=${timeoutSec}s"
+              try { $proc.Kill($true) } catch {}
+              Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
+              Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
+              Write-Host '--- pg.log tail ---'
+              Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 60 | Out-Host
+              Write-Host '--- postgres processes ---'
+              Get-Process postgres -ErrorAction SilentlyContinue |
+                Select-Object Id, CPU, StartTime | Format-Table | Out-Host
+              throw "psql $label timed out"
+            }
+            Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
+            Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
+            if ($proc.ExitCode -ne 0) { throw "psql $label failed ($($proc.ExitCode))" }
+          }
           try {
             $env:PGCONNECT_TIMEOUT = '10'
-            & "$pg\bin\psql.exe" -w -a -h 127.0.0.1 -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 `
-                -f "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql" | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "psql probe failed ($LASTEXITCODE)" }
+            Invoke-Psql 'ping' @('-w','-h','127.0.0.1','-p','55432','-U','postgres','-d','postgres',
+                                  '-v','ON_ERROR_STOP=1','-c','SELECT 1 AS ping') 60
+            Invoke-Psql 'probe' @('-w','-a','-h','127.0.0.1','-p','55432','-U','postgres','-d','postgres',
+                                   '-v','ON_ERROR_STOP=1','-f',
+                                   "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql") 240
           } finally {
             Write-Host '--- pg.log tail ---'
-            Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m fast -t 30 -w stop | Out-Host
+            Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop | Out-Host
           }
