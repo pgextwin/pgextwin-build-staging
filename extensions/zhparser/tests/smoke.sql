@@ -25,10 +25,11 @@ SELECT 'rules_special_cpp=' || EXISTS (
 
 SELECT 'fts_match=' || (
     to_tsvector('testzhcfg', '“今年保障房新开工数量虽然有所下调，但实际的年度在建规模以及竣工规模会超以往年份，相对应的对资金的需求也会创历史纪录。”陈国强说。在他看来，与2011年相比，2012年的保障房建设在资金配套上的压力将更为严峻。')
-    @@ to_tsquery('testzhcfg', '保障房资金压力')
+    @@ plainto_tsquery('testzhcfg', '保障 资金 压力')
 );
 
 SELECT 'fts_tsquery=' || to_tsquery('testzhcfg', '保障房资金压力')::text;
+SELECT 'fts_tsvector=' || to_tsvector('testzhcfg', '保障房建设在全国范围内全面启动')::text;
 
 SET zhparser.punctuation_ignore = true;
 SELECT 'punct_ignored=' || NOT EXISTS (
