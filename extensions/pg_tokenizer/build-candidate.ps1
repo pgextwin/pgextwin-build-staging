@@ -116,10 +116,23 @@ if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -For
 [void][IO.Directory]::CreateDirectory($work)
 [void][IO.Directory]::CreateDirectory($DistDir)
 
-# Copy unmodified upstream tree into work\src so Cargo.lock generation never
+# Copy verified unmodified upstream tree into work\src, apply separate Windows
+# compatibility patch(es) there, and remove .git so Cargo.lock generation never
 # mutates the verified upstream checkout.
 $buildSrc = Join-Path $work 'src'
 Copy-Item -LiteralPath $UpstreamDir -Destination $buildSrc -Recurse -Force
+
+$appliedPatches = @('patches/win32-exec-backend-pg-init.patch')
+foreach ($patchRel in $appliedPatches) {
+    $patchPath = Join-Path $PSScriptRoot ($patchRel -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) {
+        throw "Required patch missing: $patchPath"
+    }
+    Write-Host "Applying CI patch to build copy: $patchRel"
+    & git -C $buildSrc apply --ignore-space-change $patchPath
+    Assert-LastExit "git apply $patchRel"
+}
+
 $buildSrcGit = Join-Path $buildSrc '.git'
 if (Test-Path -LiteralPath $buildSrcGit) {
     Remove-Item -LiteralPath $buildSrcGit -Recurse -Force
@@ -306,6 +319,7 @@ PostgreSQL tested: $pgVersion
 Architecture: x64
 Rust toolchain: $rustcVer ; $pgrxVer
 Cargo features: --no-default-features --features $PgFeature (no embedded Lindera dictionaries)
+Applied Windows patches (separate from pinned upstream): $($appliedPatches -join ', ')
 License: $LicenseSpdx (see LICENSE and THIRD-PARTY-NOTICES.md; NOTE: unmodified upstream embeds assets/model/gemma2b.json under Gemma Terms of Use - blocking for public redistribution)
 pg_tokenizer.dll sha256: $dllHash
 Install by copying lib/pg_tokenizer.dll to the PostgreSQL lib directory and
@@ -359,6 +373,7 @@ $info = [ordered]@{
     rustc                 = $rustcVer
     cargoPgrx             = $pgrxVer
     cargoFeatures         = @($PgFeature)
+    appliedPatches        = $appliedPatches
     linderaEmbeddedDicts  = $false
     cargoLockSha256       = $lockSha256
     resolvedKeyCrates     = $resolvedKeyCrates

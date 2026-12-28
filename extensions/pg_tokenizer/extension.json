@@ -16,6 +16,12 @@
     ],
     "kind": "pgrx",
     "noDefaultFeatures": true,
+    "patches": [
+      {
+        "path": "patches/win32-exec-backend-pg-init.patch",
+        "reason": "Windows EXEC_BACKEND child processes run SubPostmasterMain() -> process_shared_preload_libraries() with IsUnderPostmaster=true; check !process_shared_preload_libraries_in_progress instead of IsUnderPostmaster in _PG_init()."
+      }
+    ],
     "pgrxVersion": "0.16.1",
     "sharedPreloadRequired": true,
     "upstreamSourceModified": false

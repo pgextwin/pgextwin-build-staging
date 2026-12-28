@@ -17,7 +17,11 @@ are resolved.
   is reproduced byte-identically in `LICENSE` at the root of this ZIP and in
   `extensions/pg_tokenizer/licenses/LICENSE` in the staging repository (upstream
   blob `f49a4e16e68b128803cc2dcea614603632b04eac`).
-- **Source modifications**: None. Only `@CARGO_VERSION@` in
+- **Source modifications**: The pinned upstream checkout is kept unmodified;
+  one minimal Windows compatibility patch (`patches/win32-exec-backend-pg-init.patch`)
+  is applied in CI to the temporary build copy (`src/lib.rs`: check
+  `!process_shared_preload_libraries_in_progress` instead of `IsUnderPostmaster`
+  for Windows `EXEC_BACKEND` compatibility). In addition, `@CARGO_VERSION@` in
   `pg_tokenizer.control` is substituted with `0.1.1` during packaging (matching
   upstream `tools/package.sh`).
 
@@ -25,8 +29,8 @@ are resolved.
 
 ## 2. Dictionary Data Decision (Lindera vs. Jieba)
 
-### Lindera (`lindera` 0.42.2) — Built WITHOUT embedded dictionaries
-- **Crate**: `lindera` 0.42.2 (`https://github.com/lindera/lindera`), License:
+### Lindera (`lindera` 0.42.4, Cargo.toml `0.42.2`) — Built WITHOUT embedded dictionaries
+- **Crate**: `lindera` 0.42.4 / `lindera-dictionary` 0.42.4 (`https://github.com/lindera/lindera`), License:
   MIT (`Copyright (c) 2019 by the project authors`).
 - **Decision**: This candidate is built with `--no-default-features --features pg18`,
   **excluding** `lindera-ipadic`, `lindera-ipadic-neologd`, `lindera-unidic`,
@@ -44,8 +48,8 @@ are resolved.
   available in this build; external Lindera dictionary paths remain supported by
   `lindera`.
 
-### Jieba (`jieba-rs` 0.7.2) — Embedded MIT dictionary
-- **Crate**: `jieba-rs` 0.7.2 (`https://github.com/messense/jieba-rs`), License:
+### Jieba (`jieba-rs` 0.7.4, Cargo.toml `0.7.2`) — Embedded MIT dictionary
+- **Crate**: `jieba-rs` 0.7.4 (`https://github.com/messense/jieba-rs`), License:
   MIT.
   - `Copyright (c) 2018 - 2019 messense`
   - `Copyright (c) 2019 Paul Meng`
@@ -119,21 +123,21 @@ compiled components include:
   (`Copyright (c) 2017 Jakob Demler`; embeds generated Snowball stemming
   algorithms under `BSD-3-Clause`, `Copyright (c) 2001, Dr Martin Porter` and
   contributors).
-- **`tokenizers` 0.21.0** (`huggingface/tokenizers`) — License: `Apache-2.0`.
+- **`tokenizers` 0.21.4** (Cargo.toml `0.21.0`, `huggingface/tokenizers`) — License: `Apache-2.0`.
   Default features compile:
-  - `onig` / `onig_sys` (Oniguruma C library) — License: `MIT` (Rust bindings) /
+  - `onig` 6.5.3 / `onig_sys` 69.9.3 (Oniguruma C library) — License: `MIT` (Rust bindings) /
     `BSD-2-Clause` (Oniguruma, Copyright (c) 2002-2023 K.Kosako).
-  - `esaxx-rs` (with `cpp` feature, derived from `esaxx` C++ suffix array
+  - `esaxx-rs` 0.1.10 (with `cpp` feature, derived from `esaxx` C++ suffix array
     library) — License: `MIT OR Apache-2.0` (`esaxx` by Daisuke Okanohara,
     MIT).
   - `spm_precompiled` — License: `Apache-2.0`.
 - **`tocken` 0.1.0** (`kemingy/tocken`) — License: `Apache-2.0`.
-- **`regex` 1.11.x** (`rust-lang/regex`) — License: `MIT OR Apache-2.0`
+- **`regex` 1.13.2** (Cargo.toml `1.11.1`, `rust-lang/regex`) — License: `MIT OR Apache-2.0`
   (embeds Unicode character property tables under `Unicode-3.0`).
-- **`unicode-normalization` 0.1.24** (`unicode-rs/unicode-normalization`) —
+- **`unicode-normalization` 0.1.26** (Cargo.toml `0.1.24`, `unicode-rs/unicode-normalization`) —
   License: `MIT OR Apache-2.0` (embeds Unicode normalization tables under
   `Unicode-3.0`).
-- **`unicode-segmentation` 1.12.0** (`unicode-rs/unicode-segmentation`) —
+- **`unicode-segmentation` 1.14.0** (Cargo.toml `1.12.0`, `unicode-rs/unicode-segmentation`) —
   License: `MIT OR Apache-2.0` (embeds Unicode UAX #29 tables under
   `Unicode-3.0`).
 - **`dashmap` 6.1.x** — License: `MIT`.

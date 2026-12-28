@@ -37,6 +37,19 @@ not published anywhere; the CI artifact is the only output.
   `.github/workflows/pg_tokenizer-candidate.yml` (`windows-2022`, Chocolatey
   `postgresql18` 18.7.1, Rust + `cargo-pgrx` 0.16.1 + MSVC x64 + LLVM
   `libclang`). Requires `shared_preload_libraries = 'pg_tokenizer'`.
+- **Windows compatibility patch (applied in CI to a build copy; pinned upstream
+  checkout remains unmodified)**:
+  `patches/win32-exec-backend-pg-init.patch` — changes `_PG_init()` in
+  `src/lib.rs` from checking `IsUnderPostmaster` to checking
+  `!process_shared_preload_libraries_in_progress`. On Windows (`EXEC_BACKEND`),
+  PostgreSQL spawns each child process via `SubPostmasterMain()` with
+  `IsUnderPostmaster = true` before calling `process_shared_preload_libraries()`,
+  which caused unmodified upstream to abort cluster startup with
+  `FATAL: pg_tokenizer must be loaded via shared_preload_libraries.` (observed
+  in staging CI run `52312947230`). Note also that because Windows uses
+  `EXEC_BACKEND` without Unix copy-on-write `fork()`, preloaded models
+  (`llmlingua2` by default) and `Jieba` are loaded per PostgreSQL backend
+  process.
 - **Smoke test**: `tests/smoke.sql` against a disposable PG18 cluster covering
   `CREATE EXTENSION pg_tokenizer`, text analyzers (Unicode segmentation,
   lowercase, NFKD, NLTK stopwords, Snowball Porter2 stemmer, ngram, custom
