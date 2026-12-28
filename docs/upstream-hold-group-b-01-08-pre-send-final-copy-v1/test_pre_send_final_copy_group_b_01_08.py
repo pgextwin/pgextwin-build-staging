@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Self-check test suite for upstream-hold-group-b-01-08-pre-send-final-copy-v1."""
+
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+JSON_PATH = BASE_DIR / "pre-send-final-copy-group-b-01-08.json"
+MD_PATH = BASE_DIR / "PRE-SEND-FINAL-COPY-GROUP-B-01-08.md"
+
+EXPECTED_IDS = [f"HOLD-GROUP-B-{i:02d}" for i in range(1, 9)]
+JA_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+FORBIDDEN_TOKENS = ("hold48", "private-prep", "TBD", "TODO", "FIXME")
+
+
+class TestUpstreamHoldGroupB0108PreSendFinalCopy(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.md_text = MD_PATH.read_text(encoding="utf-8")
+        cls.json_text = JSON_PATH.read_text(encoding="utf-8")
+        cls.data = json.loads(cls.json_text)
+
+    def test_safety_flags_and_counts(self) -> None:
+        self.assertEqual(
+            self.data["bundleId"], "upstream-hold-group-b-01-08-pre-send-final-copy-v1"
+        )
+        self.assertTrue(self.data["draftOnly"])
+        self.assertFalse(self.data["formallyIncluded"])
+        self.assertFalse(self.data["published"])
+        self.assertFalse(self.data["sendUpstream"])
+        self.assertEqual(
+            self.data["counts"],
+            {
+                "groupBTotal": 26,
+                "thisBundleCount": 8,
+                "remainingGroupBCount": 18,
+                "publicVerified": 0,
+                "privateMasterMasked": 8,
+            },
+        )
+
+    def test_exact_8_masked_items(self) -> None:
+        items = self.data["items"]
+        self.assertEqual(len(items), 8)
+        self.assertEqual([it["canonicalId"] for it in items], EXPECTED_IDS)
+
+        for it in items:
+            cid = it["canonicalId"]
+            self.assertEqual(it["visibility"], "private_master_masked")
+            self.assertEqual(it["upstreamProject"], "PRIVATE_MASTER_MASKED")
+            self.assertEqual(it["sqlExtensionName"], "{{PRIVATE_MASTER_SQL_EXTENSION}}")
+            self.assertEqual(it["destinationUrl"], "{{PRIVATE_MASTER_DESTINATION_URL}}")
+            self.assertTrue(it["doNotSendByDefault"])
+            self.assertFalse(it["approved"])
+            self.assertFalse(it["sent"])
+            self.assertEqual(len(it["requiredPlaceholders"]), 5)
+            self.assertTrue(it["subjectEn"].strip())
+            self.assertIsNone(JA_CHAR_RE.search(it["subjectEn"]), f"{cid} subjectEn has JA")
+            self.assertTrue(it["bodyEn"].strip())
+            self.assertIsNone(JA_CHAR_RE.search(it["bodyEn"]), f"{cid} bodyEn has JA")
+            self.assertGreaterEqual(len(it["referenceLinks"]), 3)
+            self.assertIn(cid, self.md_text)
+            combined = it["destinationUrl"] + "\n" + it["subjectEn"] + "\n" + it["bodyEn"]
+            for ph in it["requiredPlaceholders"]:
+                self.assertIn(ph, combined)
+
+    def test_unconfirmed_items_checklist_and_hygiene(self) -> None:
+        self.assertGreaterEqual(len(self.data["unconfirmedItems"]), 4)
+        self.assertGreaterEqual(len(self.data["preSendChecklist"]), 5)
+
+        for label, text in (("markdown", self.md_text), ("json", self.json_text)):
+            self.assertNotIn("\ufffd", text, f"{label} contains U+FFFD")
+            lowered = text.lower()
+            for token in FORBIDDEN_TOKENS:
+                self.assertNotIn(
+                    token.lower(),
+                    lowered,
+                    f"{label} contains forbidden token {token}",
+                )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
