@@ -1,0 +1,280 @@
+diff --git a/src/common.cpp b/src/common.cpp
+--- a/src/common.cpp
++++ b/src/common.cpp
+@@ -23,22 +23,15 @@
+ void *
+ exc_palloc(std::size_t size)
+ {
+-	/* duplicates MemoryContextAllocZero to avoid increased overhead */
+-	void	   *ret;
+-	MemoryContext context = CurrentMemoryContext;
+-
+-	AssertArg(MemoryContextIsValid(context));
+-
+-	if (!AllocSizeIsValid(size))
+-		throw std::bad_alloc();
+-
+-	context->isReset = false;
+-
+-	ret = context->methods->alloc(context, size);
+-	if (unlikely(ret == NULL))
+-		throw std::bad_alloc();
+-
+-	VALGRIND_MEMPOOL_ALLOC(context, ret, size);
++    MemoryContext context = CurrentMemoryContext;
++    Assert(MemoryContextIsValid(context));
++    if (!AllocSizeIsValid(size))
++        throw std::bad_alloc();
++
++    /* PG17's public no-OOM API preserves C++ unwinding and its accounting. */
++    void *ret = MemoryContextAllocExtended(context, size, MCXT_ALLOC_NO_OOM);
++    if (ret == NULL)
++        throw std::bad_alloc();
+ 
+ 	return ret;
+ }
+@@ -118,7 +111,7 @@
+ arrow::Type::type
+ get_arrow_list_elem_type(arrow::DataType *type)
+ {
+-    auto children = type->children();
++    auto children = type->fields();
+ 
+     Assert(children.size() == 1);
+     return children[0]->type()->id();
+diff --git a/src/common.hpp b/src/common.hpp
+--- a/src/common.hpp
++++ b/src/common.hpp
+@@ -39,7 +39,7 @@
+ {
+     char text[ERROR_STR_LEN];
+ 
+-    Error(char const* fmt, ...) __attribute__((format(printf,2,3))) {
++    Error(char const* fmt, ...) pg_attribute_printf(2,3) {
+         va_list ap;
+         va_start(ap, fmt);
+         vsnprintf(text, sizeof text, fmt, ap);
+diff --git a/src/parquet_impl.cpp b/src/parquet_impl.cpp
+--- a/src/parquet_impl.cpp
++++ b/src/parquet_impl.cpp
+@@ -3,7 +3,7 @@
+  */
+ // basename comes from string.h on Linux,
+ // but from libgen.h on other POSIX systems (see man basename)
+-#ifndef GNU_SOURCE
++#if !defined(GNU_SOURCE) && !defined(_WIN32)
+ #include <libgen.h>
+ #endif
+ 
+@@ -47,6 +47,7 @@
+ #include "nodes/execnodes.h"
+ #include "nodes/nodeFuncs.h"
+ #include "nodes/makefuncs.h"
++#include "nodes/value.h"
+ #include "optimizer/cost.h"
+ #include "optimizer/pathnode.h"
+ #include "optimizer/paths.h"
+@@ -584,7 +585,7 @@
+                     Oid     pg_subtype;
+                     bool    error = false;
+ 
+-                    if (type->children().size() != 1)
++                    if (type->fields().size() != 1)
+                         throw std::runtime_error("lists of structs are not supported");
+ 
+                     subtype_id = get_arrow_list_elem_type(type.get());
+@@ -783,7 +784,7 @@
+ {
+     Jsonb      *j = NULL;
+     Oid         funcid;
+-    List       *f = stringToQualifiedNameList(funcname);
++    List       *f = stringToQualifiedNameList(funcname, NULL);
+     Datum       filenames;
+     Oid         jsonboid = JSONBOID;
+     Datum      *values;
+@@ -868,7 +869,7 @@
+         else if (strcmp(def->defname, "max_open_files") == 0)
+         {
+             /* check that int value is valid */
+-            fdw_private->max_open_files = pg_atoi(defGetString(def), sizeof(int32), '\0');
++            fdw_private->max_open_files = pg_strtoint32(defGetString(def));
+         }
+         else if (strcmp(def->defname, "files_in_order") == 0)
+         {
+@@ -1034,7 +1035,7 @@
+      */
+     foreach (lc, fdw_private->filenames)
+     {
+-        char *filename = strVal((Value *) lfirst(lc));
++        char *filename = strVal(lfirst(lc));
+         List *rowgroups = extract_rowgroups_list(filename, tupleDesc,
+                                                  filters, &fdw_private->ntuples);
+ 
+@@ -1075,7 +1076,7 @@
+                                  &sort_op, NULL, NULL,
+                                  NULL);
+ 
+-        attr_pathkey = build_expression_pathkey(root, (Expr *) var, NULL,
++        attr_pathkey = build_expression_pathkey(root, (Expr *) var,
+                                                 sort_op, baserel->relids,
+                                                 true);
+         pathkeys = list_concat(pathkeys, attr_pathkey);
+@@ -1098,6 +1099,7 @@
+                                                 pathkeys,
+                                                 NULL,	/* no outer rel either */
+                                                 NULL,	/* no extra plan */
++                                                NIL, /* no fdw_restrictinfo list */
+                                                 (List *) private_sort);
+ 
+         /* For multifile case calculate the cost of merging files */
+@@ -1120,6 +1122,7 @@
+                                                     NULL,   /* no pathkeys */
+                                                     NULL,	/* no outer rel either */
+                                                     NULL,	/* no extra plan */
++                                                    NIL, /* no fdw_restrictinfo list */
+                                                     (List *) fdw_private);
+ 	add_path(baserel, (Path *) foreign_path);
+ 
+@@ -1144,6 +1147,7 @@
+                                          use_pathkeys ? pathkeys : NULL,
+                                          NULL,	/* no outer rel either */
+                                          NULL,	/* no extra plan */
++                                         NIL, /* no fdw_restrictinfo list */
+                                          (List *) private_parallel);
+ 
+         int num_workers = max_parallel_workers_per_gather;
+@@ -1257,16 +1261,16 @@
+                 attrs_sorted = (List *) lfirst(lc);
+                 break;
+             case 3:
+-                use_mmap = (bool) intVal((Value *) lfirst(lc));
++                use_mmap = (bool) intVal(lfirst(lc));
+                 break;
+             case 4:
+-                use_threads = (bool) intVal((Value *) lfirst(lc));
++                use_threads = (bool) intVal(lfirst(lc));
+                 break;
+             case 5:
+-                reader_type = (ReaderType) intVal((Value *) lfirst(lc));
++                reader_type = (ReaderType) intVal(lfirst(lc));
+                 break;
+             case 6:
+-                max_open_files = intVal((Value *) lfirst(lc));
++                max_open_files = intVal(lfirst(lc));
+                 break;
+             case 7:
+                 rowgroups_list = (List *) lfirst(lc);
+@@ -1332,7 +1336,7 @@
+ 
+         forboth (lc, filenames, lc2, rowgroups_list)
+         {
+-            char *filename = strVal((Value *) lfirst(lc));
++            char *filename = strVal(lfirst(lc));
+             List *rowgroups = (List *) lfirst(lc2);
+ 
+             festate->add_file(filename, rowgroups);
+@@ -1448,7 +1452,7 @@
+ 
+     foreach (lc, fdw_private.filenames)
+     {
+-        char *filename = strVal((Value *) lfirst(lc));
++        char *filename = strVal(lfirst(lc));
+ 
+         try
+         {
+@@ -1567,7 +1571,7 @@
+ 
+ 	fdw_private = ((ForeignScan *) node->ss.ps.plan)->fdw_private;
+     filenames = (List *) linitial(fdw_private);
+-    reader_type = (ReaderType) intVal((Value *) list_nth(fdw_private, 5));
++    reader_type = (ReaderType) intVal(list_nth(fdw_private, 5));
+     rowgroups_list = (List *) llast(fdw_private);
+ 
+     switch (reader_type)
+@@ -1588,7 +1592,7 @@
+ 
+     forboth(lc, filenames, lc2, rowgroups_list)
+     {
+-        char   *filename = strVal((Value *) lfirst(lc));
++        char   *filename = strVal(lfirst(lc));
+         List   *rowgroups = (List *) lfirst(lc2);
+         bool    is_first = true;
+ 
+@@ -1598,7 +1602,10 @@
+             appendStringInfoChar(&str, '\n');
+             appendStringInfoSpaces(&str, (es->indent + 1) * 2);
+ 
+-#ifdef _GNU_SOURCE
++#if defined(_WIN32)
++        const char *sep = last_dir_separator(filename);
++        appendStringInfo(&str, "%s: ", sep ? sep + 1 : filename);
++#elif defined(_GNU_SOURCE)
+         appendStringInfo(&str, "%s: ", basename(filename));
+ #else
+         appendStringInfo(&str, "%s: ", basename(pstrdup(filename)));
+@@ -1799,7 +1806,7 @@
+             foreach(lc, filenames)
+             {
+                 struct stat stat_buf;
+-                char       *fn = strVal((Value *) lfirst(lc));
++                char       *fn = strVal(lfirst(lc));
+ 
+                 if (stat(fn, &stat_buf) != 0)
+                 {
+@@ -1817,7 +1824,7 @@
+         else if (strcmp(def->defname, "files_func") == 0)
+         {
+             Oid     jsonboid = JSONBOID;
+-            List   *funcname = stringToQualifiedNameList(defGetString(def)); 
++            List   *funcname = stringToQualifiedNameList(defGetString(def), NULL);
+             Oid     funcoid;
+             Oid     rettype;
+ 
+@@ -1856,7 +1863,7 @@
+         else if (strcmp(def->defname, "max_open_files") == 0)
+         {
+             /* check that int value is valid */
+-            pg_atoi(defGetString(def), sizeof(int32), '\0');
++            pg_strtoint32(defGetString(def));
+         }
+         else if (strcmp(def->defname, "files_in_order") == 0)
+         {
+diff --git a/src/reader.cpp b/src/reader.cpp
+--- a/src/reader.cpp
++++ b/src/reader.cpp
+@@ -28,7 +28,9 @@
+ #define SEGMENT_SIZE (1024 * 1024)
+ 
+ 
+-bool parquet_fdw_use_threads = true;
++extern "C" {
++bool parquet_fdw_use_threads = true;
++}
+ 
+ 
+ /*
+@@ -81,7 +83,7 @@
+      *      on the next executor's iteration. If requested size is bigger that
+      *      SEGMENT_SIZE then just palloc is used.
+      */
+-    inline void *fast_alloc(long size)
++    inline void *fast_alloc(int64_t size)
+     {
+         void   *ret;
+ 
+diff --git a/src/exec_state.cpp b/src/exec_state.cpp
+--- a/src/exec_state.cpp
++++ b/src/exec_state.cpp
+@@ -1,9 +1,9 @@
++#include <functional>
++#include <list>
++
+ #include "exec_state.hpp"
+ #include "heap.hpp"
+-
+ #include <sys/time.h>
+-#include <functional>
+-#include <list>
+ 
+ 
+ #if PG_VERSION_NUM < 110000
