@@ -1,0 +1,84 @@
+{
+  "packVersion": 1,
+  "scope": "signed_feed_and_real_asset_0_1_owner_approval_pack",
+  "status": "PRESENTATION_ONLY_NOT_EXECUTED",
+  "priorityDeduplicationCheck": {
+    "candidate1SignedFeedAndRealAsset": {
+      "status": "SELECTED_NEW",
+      "existingTechnicalPrs": [1114, 1219, 1578, 1589, 1606],
+      "candidateCiRun": 52199960324,
+      "reason": "Technical signing/feed readiness and candidate generator PRs exist, but no Japanese 1-page owner batch-approval presentation pack existed."
+    }
+  },
+  "reusedArtifacts": {
+    "registryGenuineGenerationApprovalPr": {"number": 1632, "head": "43763672a99418aca1a408336acdcedc7999f3bc"},
+    "signedFeedCandidateGeneratorPr": {"number": 1578, "head": "8ae69c79cb5cb6171bb5ef929cbb967d712cc18b"},
+    "centralSigningTargetProofPr": {"number": 1606, "head": "d0769f740790338824223946d2e1df133ffd9c6b"},
+    "g1FinalIntegratedOnepagerPr": {"number": 1630, "head": "318c71a49335fd84069a0eb742906be2b22eb09a"},
+    "candidateFeedCiRun": {
+      "repo": "pgextwin/catalog-clean-candidate",
+      "runId": 52199960324,
+      "head": "cb69dec71895e6d49288a3dcc39a8495f72a3394",
+      "conclusion": "success"
+    }
+  },
+  "metrics": {
+    "signedFeedAndRealAssetApprovalPresentationBefore": 0,
+    "signedFeedAndRealAssetApprovalPresentationAfter": 1,
+    "signedFeedAndRealAssetApprovalPresentationDenominator": 1,
+    "signedFeedAndRealAssetExecuted": 0,
+    "signedFeedAndRealAssetDenominator": 1,
+    "cliProductionVerificationExecuted": 0,
+    "cliProductionVerificationDenominator": 6,
+    "registryGenuineGenerationExecuted": 0,
+    "registryGenuineGenerationDenominator": 1,
+    "phaseBCutoverExecuted": 0,
+    "phaseBCutoverDenominator": 2,
+    "g1ActualVerification": 0,
+    "g1ActualVerificationDenominator": 1
+  },
+  "totalEstimatedMinutes": {
+    "min": 20,
+    "max": 35
+  },
+  "steps": [
+    {
+      "order": 1,
+      "id": "FEED-1",
+      "nameJa": "実 Release アセット最終照合（全296枠＋pgextwin.exe＋SHA256SUMS）",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 2,
+      "id": "FEED-2",
+      "nameJa": "真正署名 feed 生成＆Sigstore 署名実行",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 10,
+      "executed": false
+    },
+    {
+      "order": 3,
+      "id": "FEED-3",
+      "nameJa": "陽性（終了コード0）／陰性（1バイト改変・終了コード5）の署名検証",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 10,
+      "executed": false
+    },
+    {
+      "order": 4,
+      "id": "FEED-4",
+      "nameJa": "確定ログ保存・次工程（CLI本番動作6件）への引き渡し",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 10,
+      "executed": false
+    }
+  ],
+  "hardStopConditions": [
+    "Any slot in registry/current.json has releaseAsset=null or SHA mismatch",
+    "Sigstore signing/attestation fails or claims mismatch production repository/workflow",
+    "Positive verification exits non-zero or 1-byte tampered negative verification fails to exit 5",
+    "Any legacy repo name (-staging/-clean-candidate) or non-200 anonymous URL appears in feed/assets"
+  ]
+}
