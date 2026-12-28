@@ -203,13 +203,28 @@ jobs:
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $data = "$env:RUNNER_TEMP\data"
           $env:PGCONNECT_TIMEOUT = '10'
+          Write-Host 'STAGE initdb'
           & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
           $conf = @('port = 55441', "listen_addresses = '127.0.0.1'", 'logging_collector = on', "log_directory = 'log'", "log_filename = 'postgresql.log'")
           Add-Content -LiteralPath "$data\postgresql.conf" -Value $conf -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w -t 60 start *> "$env:RUNNER_TEMP\pgctl-start.log"
-          Get-Content "$env:RUNNER_TEMP\pgctl-start.log" -ErrorAction SilentlyContinue | Out-Host
-          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          Write-Host 'STAGE start postgres.exe directly'
+          $server = Start-Process -FilePath "$pg\bin\postgres.exe" -ArgumentList @('-D', $data) -NoNewWindow -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\pg-out.log" -RedirectStandardError "$env:RUNNER_TEMP\pg-err.log"
+          Write-Host "SERVER_PID $($server.Id)"
+          $ready = $false
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 2
+            & "$pg\bin\pg_isready.exe" -h 127.0.0.1 -p 55441 | Out-Host
+            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            if ($server.HasExited) { Write-Host "SERVER_EXITED $($server.ExitCode)"; break }
+          }
+          if (-not $ready) {
+            Get-Content "$env:RUNNER_TEMP\pg-out.log" -ErrorAction SilentlyContinue | Out-Host
+            Get-Content "$env:RUNNER_TEMP\pg-err.log" -ErrorAction SilentlyContinue | Out-Host
+            Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
+            throw 'postgres did not become ready'
+          }
+          Write-Host 'SERVER_READY'
           try {
             Write-Host 'PSQL_BEGIN select1'
             & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55441 -U postgres -d postgres -w -v ON_ERROR_STOP=1 -t -A -c 'SELECT 1;' | Out-Host
@@ -230,5 +245,5 @@ jobs:
             Write-Host 'PROBE_OK'
           } finally {
             Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -w -t 30 stop | Out-Host
+            if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
           }
