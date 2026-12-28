@@ -219,7 +219,7 @@ jobs:
           log_directory = 'log'
           log_filename = 'postgresql.log'
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
             $psql = "$pg\bin\psql.exe"
@@ -240,5 +240,5 @@ jobs:
             Write-Host 'PROBE_OK'
           } finally {
             Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop
           }
