@@ -139,11 +139,13 @@ jobs:
           pg_statsinfo.syslog_min_messages = disable
           logging_collector = on
           log_directory = 'log'
-          log_filename = 'postgresql.log'
+          log_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55433 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$pg\share\contrib\pg_statsinfo.sql" | Out-Host
+            Write-Host "EXTENSION_SQL_EXIT $LASTEXITCODE"
             Start-Sleep -Seconds 20
             $daemon = Get-Process pg_statsinfod -ErrorAction SilentlyContinue
             if ($daemon) { Write-Host "DAEMON_SPAWN_OK pid=$($daemon.Id)" }
@@ -156,6 +158,6 @@ jobs:
             if (-not $daemon) { throw 'pg_statsinfod daemon did not spawn' }
             Write-Host 'PROBE_OK'
           } finally {
-            Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
+            Get-ChildItem "$data\log" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 60 } -ErrorAction SilentlyContinue | Out-Host
             & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
           }
