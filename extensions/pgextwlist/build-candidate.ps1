@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$PgRoot,
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
-    [Parameter(Mandatory = $true)][string]$DistDir
+    [Parameter(Mandatory = $true)][string]$DistDir,
+    [ValidateSet(15)][int]$PgMajor = 15
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -25,7 +26,7 @@ function Assert-Pinned([string]$Commit, [string]$Tree, [hashtable]$Blobs) {
 $pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
 if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
 $pgVersion = (& $pgConfig --version).Trim(); Assert-LastExit 'pg_config --version'
-if ($pgVersion -notmatch '^PostgreSQL 18\.') { throw "Expected PostgreSQL 18, got: $pgVersion" }
+if ($pgVersion -notmatch "^PostgreSQL $PgMajor\.") { throw "Expected PostgreSQL $PgMajor, got: $pgVersion" }
 $includedirServer = (& $pgConfig --includedir-server).Trim()
 $includedir = (& $pgConfig --includedir).Trim()
 $libdir = (& $pgConfig --libdir).Trim()
@@ -139,7 +140,7 @@ pgextwlist $Version - unofficial Windows x64 candidate build by pgextwin
 Upstream: dimitri/pgextwlist, tag v$Version
 Upstream commit: $ExpectedCommit
 Upstream tree: $ExpectedTree
-PostgreSQL: $pgVersion (major 18), Windows x64
+PostgreSQL: $pgVersion (major $PgMajor), Windows x64
 License: PostgreSQL Licence (declared in upstream README.md and source
 headers; Copyright Dimitri Fontaine, 2011-2013). See LICENSE.
 The only source modification is patches/windows-stat-include.patch
@@ -171,7 +172,7 @@ Copy-Item -LiteralPath $dll -Destination (Join-Path $pkgStage 'lib\plugins\pgext
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses\LICENSE') -Destination (Join-Path $pkgStage 'LICENSE') -Force
 [IO.File]::WriteAllText((Join-Path $pkgStage 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $pkgStage 'package-info.txt'), $notice + "`npgextwlist.dll sha256: $dllHash`n", [Text.UTF8Encoding]::new($false))
-$zipName = "pgextwlist-$Version-pg18-windows-x64-candidate.zip"
+$zipName = "pgextwlist-$Version-pg$PgMajor-windows-x64-candidate.zip"
 $zipPath = Join-Path $DistDir $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $pkgStage '*') -DestinationPath $zipPath -Force
@@ -189,7 +190,7 @@ $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerIn
 [IO.File]::WriteAllText((Join-Path $DistDir 'SHA256SUMS.txt'), "$zipHash  $zipName`n", [Text.Encoding]::ASCII)
 $info = [ordered]@{ extension='pgextwlist'; version=$Version; candidateOnly=$true
     upstreamRepository='dimitri/pgextwlist'; upstreamTag="v$Version"; upstreamCommit=$ExpectedCommit; upstreamTree=$ExpectedTree
-    postgresql=$pgVersion; architecture='x64'; license='PostgreSQL'
+    postgresql=$pgVersion; postgresqlMajor=$PgMajor; architecture='x64'; license='PostgreSQL'
     dllBytes=$dllSize; dllSha256=$dllHash; exportsVerified=$exports.Count; smokeChecksTrue=9
     zip=$zipName; zipSha256=$zipHash; zipEntries=$entries; sourceZipEntries=$sourceEntries }
 [IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'), ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
