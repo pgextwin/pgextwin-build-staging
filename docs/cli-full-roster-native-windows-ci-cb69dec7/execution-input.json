@@ -1,0 +1,109 @@
+{
+  "schema": "pgextwin.candidate-execution-input/v1",
+  "target": {
+    "repository": "pgextwin/catalog-clean-candidate",
+    "branch": "cli-v1-integrated-candidate",
+    "baseHead": "cb69dec71895e6d49288a3dcc39a8495f72a3394"
+  },
+  "prerequisites": [
+    {
+      "pr": 1640,
+      "head": "1ebc15769f007a8e8526087045b993d984ae01e4",
+      "patchSha256": "674a2e96da52180c7897953b087ed8d369fe2b92ee52d071ac6090962cd46543"
+    },
+    {
+      "pr": 1644,
+      "head": "99444f52c4444f3845d78941d63b742450b97f03",
+      "patchSha256": "47d6a255dbf5bbddc89c810de13d9628c74193b1b06f6d63b8de98c92ed74d48"
+    }
+  ],
+  "patch": {
+    "file": "candidate.patch",
+    "bytes": 14938,
+    "sha256": "a4103946e983cd38cd756c9239cd8bcd0555d4df372c28e8621f10fd2b5cced8"
+  },
+  "order": "1640 → 1644 → this patch; source-pins preimage is exact post-1644",
+  "files": [
+    {
+      "path": "tools/cli-fixture/run-signed-feed-connection.ps1",
+      "preimageSha256": "310c8e65999deccfb6d31b4272a77584d4069aaeaa5fef90458041d6eccd4745",
+      "postSha256": "458caf030bd7c061b31c424eb7940295ebf9fe181ad67d07ed29dcebc05292a3"
+    },
+    {
+      "path": ".github/workflows/cli-contract-fixtures.yml",
+      "preimageSha256": "87268878c114c1df689ee66ba1166cb6c1a3fd47bc253137a8795545014c26bf",
+      "postSha256": "3f71930f7be6c7bab9cd09b69c8c94f5c07af44e742c79c57634cf34c1abf1a9"
+    },
+    {
+      "path": "tools/cli-fixture/source-pins.json",
+      "preimageSha256": "95831c01d07e66bc9dcd52fde8613613b35ac0d8aa709352e157f701424cdc18",
+      "postSha256": "b299e8d012ef45cbbb9e6870f6930307c2fa85b1a7e1c504dec2ca94def7f2be"
+    }
+  ],
+  "observed": {
+    "yamlParsed": true,
+    "existingPermissionsAndExpectedCommitAndUploadUnchanged": true,
+    "sourcePins": {
+      "dotnet": 33,
+      "bridge": 8,
+      "signedFixture": 6
+    },
+    "applyCheck": true,
+    "reverseCheck": true,
+    "postimage": "3/3",
+    "staticInvariantCheck": "PASS",
+    "windowsRuntime": false,
+    "pwshParser": false
+  },
+  "dispatch": {
+    "workflow": "CLI v1 contract fixtures (Windows only)",
+    "path": ".github/workflows/cli-contract-fixtures.yml",
+    "ref": "cli-v1-integrated-candidate",
+    "inputs": {
+      "expected_commit": null
+    },
+    "note": "Use exact actual new candidate commit; registered workflow must be present on default branch for manual dispatch (existing registration already observed). Muse dispatch only."
+  },
+  "expectedReceipt": {
+    "path": "pgextwin-cli-fixture-receipt.json",
+    "status": "pass",
+    "fullRosterNativeBridgeFixture": {
+      "status": "pass",
+      "exportExitCode": 0,
+      "restoreExitCode": 0,
+      "dotnetSourcePins": 33,
+      "bridgeSourcePins": 8,
+      "nativeModes": [
+        {
+          "pgMajor": 15,
+          "buildExitCode": 0,
+          "nativeExitCode": 0,
+          "status": "pass",
+          "checks": "positive bounded marker count"
+        },
+        {
+          "pgMajor": 16,
+          "buildExitCode": 0,
+          "nativeExitCode": 0,
+          "status": "pass",
+          "checks": "positive bounded marker count"
+        }
+      ],
+      "temporaryFirewallBlocked": true,
+      "temporaryFirewallCleanup": true,
+      "scratchCleanup": true
+    },
+    "realPgApply": false,
+    "realSignature": false,
+    "formalBindingCount": 0
+  },
+  "scope": {
+    "fixtureOnly": true,
+    "productionSigning": false,
+    "realRelease": false,
+    "publication": false,
+    "actualRunPending": true,
+    "completion": "0/1"
+  },
+  "note": "No new formal gate. Existing Python wheel-only isolated runner reused with explicit mode; restores only pinned public fixture dependencies before temporary outbound block, exports within runner temp, then rebuilds and tests both versions with no restore. Only prior receipt path uploaded."
+}
