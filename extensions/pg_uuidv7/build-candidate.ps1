@@ -96,13 +96,13 @@ if (-not $vsPath) { throw 'Visual Studio C++ tools not found' }
 $vsDevCmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
 Write-Host "VsDevCmd: $vsDevCmd"
 
-$stdFlag = if ($PostgreSqlMajor -ge 19) { '/std:c11 ' } else { '' }
+$clPrefix = if ($PostgreSqlMajor -ge 19) { 'cl /nologo /std:c11 ' } else { 'cl /nologo ' }
 $cmdLines = @(
     '@echo off',
     ('call "{0}" -arch=x64 -host_arch=x64 >nul' -f $vsDevCmd),
     'if errorlevel 1 exit /b %errorlevel%',
     'cl 2>&1 | findstr /C:"Version"',
-    (('cl /nologo ' + $stdFlag + '/O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" /I"{1}" /I"{2}" /I"{3}" /I"{4}" /I"{5}" /c "{6}" /Fo"{7}"' -f
+    ($clPrefix + '/O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" /I"{1}" /I"{2}" /I"{3}" /I"{4}" /I"{5}" /c "{6}" /Fo"{7}"' -f
         $shim,
         (Join-Path $includedirServer 'port\win32_msvc'),
         (Join-Path $includedirServer 'port\win32'),
