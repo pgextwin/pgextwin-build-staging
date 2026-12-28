@@ -7,7 +7,9 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import tempfile
+import shutil
+import uuid
+from contextlib import contextmanager
 import time
 from decimal import Decimal
 
@@ -46,6 +48,20 @@ def verify_list(output, ids, instid):
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
+@contextmanager
+def runner_scratch(runner_temp):
+    # tempfile.mkdtemp uses mode 0700; on modern Windows Python this
+    # creates a special owner/admin-only DACL. PostgreSQL initdb launches
+    # with a restricted token. Inherit the runner's existing ACL instead,
+    # as in the known-good RUNNER_TEMP/data probe. Do not change any ACL.
+    parent=Path(runner_temp).resolve(strict=True)
+    root=parent/("statsinfo-summary-"+uuid.uuid4().hex)
+    root.mkdir(mode=0o777,parents=False,exist_ok=False)
+    try:
+        yield root
+    finally:
+        shutil.rmtree(root)
+
 def run(args):
     receipt={"candidateOnly":True,"officialInclusion":False,"publication":False,"signature":False,
              "commit":os.environ.get("GITHUB_SHA"),"runId":os.environ.get("GITHUB_RUN_ID"),
@@ -65,8 +81,8 @@ def run(args):
              PGOPTIONS="-c statement_timeout=30000 -c DateStyle=ISO,YMD -c IntervalStyle=postgres",
              PGEXTWIN_STATSINFOD_EXE=str(bin/"pg_statsinfod.exe"))
     conn=["-h","127.0.0.1","-p","55433","-U","postgres","-d","postgres"]
-    with tempfile.TemporaryDirectory(prefix="statsinfo-summary-",dir=os.environ.get("RUNNER_TEMP")) as t:
-        root=Path(t);data=root/"data"
+    with runner_scratch(os.environ["RUNNER_TEMP"]) as root:
+        data=root/"data"
         started=False;start_attempted=False
         def checked(name,exe,argv,seconds=45):
             p=subprocess.run([str(exe),*map(str,argv)],cwd=root,env=env,stdout=subprocess.PIPE,
@@ -174,7 +190,7 @@ def run(args):
                 receipt["status"]="HOLD";receipt["cleanup"]=False;raise
             finally:
                 save()
-    # TemporaryDirectory has been removed, not just marked for later cleanup.
+    # The exclusively created runner scratch has been removed.
     receipt["cleanup"]=True;save()
     if receipt["status"]!="PASS":raise RuntimeError("probe not PASS")
 
