@@ -1,0 +1,57 @@
+# Draft workflow proposal for ShutenOishi/odbc_fdw (NOT yet applied to the fork)
+# Triggered manually until owner approves Windows CI placement.
+name: windows-x64-build-proposal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pg_major: [15, 16, 17, 18, 19]
+
+    steps:
+      - name: Checkout ShutenOishi/odbc_fdw
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC x64 developer environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Verify LICENSE presence (PostgreSQL License)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "LICENSE")) {
+            throw "LICENSE file missing"
+          }
+
+      - name: Build odbc_fdw.dll (PG ${{ matrix.pg_major }} placeholder path)
+        shell: pwsh
+        run: |
+          # Replace $env:PG_ROOT with the provisioned PostgreSQL ${{ matrix.pg_major }} x64 SDK root
+          if (-not $env:PG_ROOT) {
+            Write-Host "Dry-run proposal: set PG_ROOT to PostgreSQL ${{ matrix.pg_major }} x64 SDK path."
+            exit 0
+          }
+          cl /nologo /O2 /MD /LD /W3 `
+            "/I$env:PG_ROOT\include\server" `
+            "/I$env:PG_ROOT\include\server\port\win32" `
+            "/I$env:PG_ROOT\include\server\port\win32_msvc" `
+            "/I$env:PG_ROOT\include" `
+            odbc_fdw.c `
+            /Fe:odbc_fdw.dll `
+            /link "/LIBPATH:$env:PG_ROOT\lib" postgres.lib odbc32.lib
+
+      - name: Check DLL dependencies (when built)
+        shell: pwsh
+        run: |
+          if (Test-Path "odbc_fdw.dll") {
+            dumpbin /dependents odbc_fdw.dll
+          }
