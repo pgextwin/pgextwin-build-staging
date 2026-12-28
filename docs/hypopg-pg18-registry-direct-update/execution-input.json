@@ -1,0 +1,80 @@
+{
+  "schema": "pgextwin.hypopg-pg18-registry-update-candidate/v1",
+  "target": {
+    "repository": "pgextwin/catalog",
+    "repositoryId": 1512723737,
+    "head": "3adcf64ee8f2e768021e8dee6084c8288e77c1c2",
+    "registry": "registry/current.json",
+    "registryBytes": 377654,
+    "registrySha256": "0995c0c15344125d08b1ecedd85567adec099c5106bd0522ca01764880078aa1"
+  },
+  "patch": {
+    "sha256": "fe434f62367107b3b2d6771169eb924e6d59626c5b051f639ebe8ef82bcf7332",
+    "bytes": 13240,
+    "files": {
+      "tools/registry-v1/update_hypopg_pg18_registry.py": {
+        "preSha256": null,
+        "postSha256": "d9284428631e0fb6ebd5c398c5a741c88191b2e78fce25152821782a0f616f61"
+      },
+      "tools/registry-v1/test_update_hypopg_pg18_registry.py": {
+        "preSha256": null,
+        "postSha256": "333d5ae46a4578e9b5daf064e12c107168cdc3a61d81934d81da7404202a3222"
+      }
+    }
+  },
+  "actualCurrent": {
+    "releaseId": 500332675,
+    "assetId": 956100272,
+    "bytes": 40012,
+    "sha256": "cfb66736520f6f8df2446d3e6bc4eda92e52771a03c460f07df08b1026ee447d",
+    "tag": "hypopg/v1.4.6-windows.1",
+    "assetName": "hypopg-1.4.6-pg18-windows-x64.zip",
+    "url": "https://github.com/pgextwin/build/releases/download/hypopg/v1.4.6-windows.1/hypopg-1.4.6-pg18-windows-x64.zip",
+    "proofSha256": "1796d66c81ffdaacf6d478ed0d339267622bc2ffc79a753c86db3e6f48f5ed1a",
+    "sbomSha256": "7a12e241adbc7a8d71fe6d54b6254458b8fcca2942fb3aa8620b8f0fa92bb4d9"
+  },
+  "newActual": {
+    "releaseId": null,
+    "assetId": null,
+    "bytes": null,
+    "sha256": null,
+    "tag": null,
+    "assetName": null,
+    "url": null,
+    "proofSha256": null,
+    "sbomSha256": null,
+    "reviewRecords": null
+  },
+  "commands": {
+    "test": "python -B tools/registry-v1/test_update_hypopg_pg18_registry.py --registry registry/current.json --catalog-commit 3adcf64ee8f2e768021e8dee6084c8288e77c1c2",
+    "newPlan": "python -B tools/registry-v1/update_hypopg_pg18_registry.py --registry registry/current.json --catalog-commit \"$CATALOG_HEAD\" --release-id \"$RELEASE_ID\" --asset-id \"$ASSET_ID\" --bytes \"$ASSET_BYTES\" --sha256 \"$ASSET_SHA\" --tag \"$RELEASE_TAG\" --asset-name \"$ASSET_NAME\" --url \"$ASSET_URL\" --proof-sha256 \"$PROVENANCE_SHA\" --sbom-sha256 \"$SBOM_SHA\" --dry-run",
+    "approvedCandidate": "Same arguments, after existing independent review; replace --dry-run with --review-file \"$ACTUAL_REVIEW_RECORDS\" --output \"$NEW_UNSIGNED_CANDIDATE_PATH\". Do not overwrite registry/current.json or sign."
+  },
+  "tests": {
+    "currentActualDryRun": {
+      "byteIdentical": true,
+      "selectedChanged": 0,
+      "selectedUnchanged": 318,
+      "reviewScopeChanges": []
+    },
+    "fixtureUnit": "5/5 PASS",
+    "fixtureSelectedChanged": 1,
+    "fixtureSelectedUnchanged": 317,
+    "fixtureOnlyOtherApprovalScopeAffected": [
+      15,
+      16,
+      17,
+      19
+    ],
+    "fixtureWithoutReviewEmitted": false,
+    "fixtureActualRegistryWritten": false,
+    "applyReverse": "PASS"
+  },
+  "proposal": {
+    "reason": "Existing compiler binds packagingRevision and approval digest to shared route scope. Directly changing the five-PG route revision or refs changes other selected rows. Leaving the old entire route as fallback would violate existing one-central-asset-per-slot inventory. Split within existing schema preserves all selected rows outside target but necessarily changes the scope of approval for remaining PG15/16/17/19 (four slots).",
+    "effect": "Actual adoption is not approved; current no-op only. Test-only reviewed bindings show selected output equality but are never real approval. Two actual review records for the new target and narrowed remainder are required by existing approval binding, not a new formal gate. Alternative must be adjudicated by Muse/agy."
+  },
+  "noRegistryWrite": true,
+  "noSigning": true,
+  "noRelease": true
+}
