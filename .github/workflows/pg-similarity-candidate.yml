@@ -1,0 +1,70 @@
+name: pg_similarity PG18 Windows candidate
+run-name: "pg_similarity candidate PG18 / ${{ github.ref_name }}"
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/pg-similarity-candidate.yml"
+      - "extensions/pg_similarity/**"
+permissions:
+  contents: read
+concurrency:
+  group: pg-similarity-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-pg18:
+    name: Windows PG18 candidate
+    if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Checkout pinned upstream pg_similarity master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: eulerto/pg_similarity
+          ref: 3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6
+          path: upstream
+          persist-credentials: false
+      - name: Install PostgreSQL 18.7 (Chocolatey 18.7.1)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install postgresql18 --version=18.7.1 -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
+          $pgConfig = 'C:\Program Files\PostgreSQL\18\bin\pg_config.exe'
+          if (-not (Test-Path -LiteralPath $pgConfig)) {
+            $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
+            if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
+            $pgConfig = $found[0].FullName
+          }
+          & $pgConfig --version
+          "PG_ROOT=$(Split-Path -Parent (Split-Path -Parent $pgConfig))" |
+            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build, smoke and package candidate ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./extensions/pg_similarity/build-candidate.ps1 `
+            -PgRoot $env:PG_ROOT `
+            -UpstreamDir (Join-Path $PWD 'upstream') `
+            -DistDir (Join-Path $PWD 'dist')
+      - name: Show candidate outputs
+        shell: pwsh
+        run: |
+          Get-ChildItem -File dist | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+          Get-Content -LiteralPath dist/build-info.json
+          Get-Content -LiteralPath dist/smoke-output.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pg-similarity-1.0-pg18-windows-x64-candidate
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+            dist/build-info.json
+            dist/smoke-output.txt
+          retention-days: 14
+          if-no-files-found: error
