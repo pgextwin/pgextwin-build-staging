@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Run the existing candidate monitoring-set in a disposable Windows PG tree."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+from decimal import Decimal
+
+LABELS = (
+    "Database System ID", "Host", "Port", "PostgreSQL Version",
+    "Snapshot Begin", "Snapshot End", "Snapshot Duration",
+    "Total Database Size", "Total Commits", "Total Rollbacks",
+)
+
+def verify_summary(report, sql_values):
+    if len(sql_values) != len(LABELS) or any(not isinstance(v,str) or not v for v in sql_values):
+        raise ValueError("statsrepo.get_summary did not supply ten nonempty values")
+    if not re.search(r"(?m)^STATSINFO Report \(host: ", report) or len(re.findall(r"(?m)^/\* Summary \*/\s*$",report)) != 1:
+        raise ValueError("reporter returned no unique Summary section")
+    actual=[]
+    for label in LABELS:
+        matches=re.findall(r"(?m)^"+re.escape(label)+r"[ \t]*:[ \t]*(.*?)\r?$",report)
+        if len(matches)!=1 or not matches[0].strip():
+            raise ValueError(f"report missing or repeats {label}")
+        actual.append(matches[0].strip())
+    for label,got,expected in zip(LABELS,actual,sql_values):
+        if got!=expected.strip():
+            raise ValueError(f"report SQL mismatch: {label}")
+    if Decimal(actual[8])<0 or Decimal(actual[9])<0:
+        raise ValueError("negative transaction summary count")
+    return len(actual)
+
+def verify_list(output, ids, instid):
+    if "Snapshot List" not in output:
+        raise ValueError("reporter list header missing")
+    for snap in ids:
+        if len(re.findall(r"(?m)^\s*"+str(snap)+r"\s+"+str(instid)+r"\s+\S",output))!=1:
+            raise ValueError("reporter list missing unique requested snapshot ID")
+    return len(ids)
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def run(args):
+    receipt={"candidateOnly":True,"officialInclusion":False,"publication":False,"signature":False,
+             "commit":os.environ.get("GITHUB_SHA"),"runId":os.environ.get("GITHUB_RUN_ID"),
+             "pgMajor":args.major,"phase":"initialize","status":"HOLD","snapshotIds":None,
+             "sameInstance":False,"summarySQLRows":0,"summaryFieldsMatched":0,
+             "reporterListRowsMatched":0,"reporterExit":None,"summaryBytes":None,"summarySHA256":None,
+             "daemonSpawn":False,"cleanup":False}
+    receipt_path=Path(args.receipt)
+    evidence=Path(args.build_observation)
+    if not evidence.is_file():raise RuntimeError("build input observation missing")
+    receipt["buildObservation"]=json.loads(evidence.read_text(encoding="utf-8-sig"))
+    def save():
+        receipt_path.write_text(json.dumps(receipt,sort_keys=True,indent=2)+"\n",encoding="utf-8")
+    save()
+    pg=Path(args.pg_root).resolve();bin=pg/"bin"
+    env=dict(os.environ,PGCONNECT_TIMEOUT="5",PGCLIENTENCODING="UTF8",PGTZ="UTC",
+             PGOPTIONS="-c statement_timeout=30000 -c DateStyle=ISO,YMD -c IntervalStyle=postgres",
+             PGEXTWIN_STATSINFOD_EXE=str(bin/"pg_statsinfod.exe"))
+    conn=["-h","127.0.0.1","-p","55433","-U","postgres","-d","postgres"]
+    with tempfile.TemporaryDirectory(prefix="statsinfo-summary-",dir=os.environ.get("RUNNER_TEMP")) as t:
+        root=Path(t);data=root/"data"
+        started=False;start_attempted=False
+        def checked(name,exe,argv,seconds=45):
+            p=subprocess.run([str(exe),*map(str,argv)],cwd=root,env=env,stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE,timeout=seconds,check=False)
+            print(f"{name} EXIT {p.returncode}")
+            if p.returncode:
+                print(p.stderr.decode("utf-8",errors="replace")[-3000:])
+                raise RuntimeError(f"{name} failed with exit {p.returncode}")
+            return p.stdout
+        def sql(statement):
+            return checked("psql",bin/"psql.exe",["-X","-qAt","-v","ON_ERROR_STOP=1",*conn,"-c",statement]).decode("utf-8").strip()
+        def daemon_pids():
+            # Match this runner's exact daemon executable, not another service.
+            query="@(Get-Process -Name pg_statsinfod -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:PGEXTWIN_STATSINFOD_EXE } | ForEach-Object Id) | ConvertTo-Json -Compress"
+            out=checked("daemon-check","pwsh",["-NoProfile","-NonInteractive","-Command",query],20).decode("utf-8-sig").strip()
+            if not out:return []
+            value=json.loads(out);return value if isinstance(value,list) else [value]
+        def until(fn,seconds=80):
+            deadline=time.monotonic()+seconds
+            while time.monotonic()<deadline:
+                value=fn()
+                if value:return value
+                time.sleep(1)
+            raise TimeoutError("bounded readiness/snapshot poll expired")
+        def ready():
+            return sql("SELECT (to_regprocedure('statsinfo.snapshot(text)') IS NOT NULL AND to_regclass('statsrepo.snapshot') IS NOT NULL AND to_regprocedure('statsrepo.get_summary(bigint,bigint)') IS NOT NULL)::int")=="1"
+        def snapshot(label):
+            # The comment identifies only the requested real repository row.
+            sql(f"SELECT statsinfo.snapshot('{label}')")
+            def poll():
+                value=sql(f"SELECT json_build_array(snapid,instid)::text FROM statsrepo.snapshot WHERE comment='{label}' ORDER BY snapid")
+                lines=value.splitlines()
+                if len(lines)>1:raise ValueError("duplicate named snapshot")
+                if not lines:return None
+                snap,inst=json.loads(lines[0])
+                if not isinstance(snap,int) or not isinstance(inst,int) or min(snap,inst)<1:
+                    raise ValueError("invalid repository snapshot identity")
+                return snap,inst
+            return until(poll)
+        try:
+            receipt["phase"]="initdb";save()
+            checked("initdb",bin/"initdb.exe",["-D",data,"-U","postgres","--auth=trust","-E","UTF8"],90)
+            with (data/"postgresql.conf").open("a",encoding="ascii") as f:
+                f.write(
+                    "\nport = 55433\nlisten_addresses = '127.0.0.1'\n"
+                    "shared_preload_libraries = 'pg_statsinfo'\n"
+                    "pg_statsinfo.snapshot_interval = 1min\n"
+                    "pg_statsinfo.enable_maintenance = 'off'\n"
+                    "pg_statsinfo.textlog_min_messages = log\n"
+                    "pg_statsinfo.repolog_min_messages = log\n"
+                    "pg_statsinfo.syslog_min_messages = log\n"
+                    "logging_collector = on\nlog_destination = 'stderr,csvlog'\n"
+                    "log_directory = 'log'\nlog_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'\n"
+                )
+            receipt["phase"]="daemon";save()
+            start_attempted=True
+            checked("pg_ctl-start",bin/"pg_ctl.exe",["-D",data,"-l",root/"pg.log","-t","60","-w","start"],90)
+            started=True
+            until(daemon_pids,30);receipt["daemonSpawn"]=True
+            if int(sql("SELECT current_setting('server_version_num')"))//10000 != args.major:
+                raise ValueError("live PostgreSQL major mismatch")
+            until(ready,80)
+            receipt["phase"]="snapshot-begin";save()
+            b,i=snapshot("pgextwin-summary-begin")
+            # Real transaction activity between snapshots; do not fabricate repository rows.
+            checked("workload",bin/"psql.exe",["-X","-q","-v","ON_ERROR_STOP=1",*conn,
+                "-c","BEGIN; CREATE TEMP TABLE statsinfo_summary_probe(x integer); INSERT INTO statsinfo_summary_probe VALUES (1),(2); COMMIT;",
+                "-c","BEGIN; INSERT INTO statsinfo_summary_probe VALUES (3); ROLLBACK;",
+                "-c","SELECT pg_stat_force_next_flush();"],45)
+            time.sleep(2)
+            receipt["phase"]="snapshot-end";save()
+            e,j=snapshot("pgextwin-summary-end")
+            if e<=b or i!=j:raise ValueError("snapshot IDs not strictly increasing in same instance")
+            elapsed=sql(f"SELECT extract(epoch FROM (e.time-b.time))::text FROM statsrepo.snapshot b JOIN statsrepo.snapshot e ON e.instid=b.instid WHERE b.snapid={b} AND e.snapid={e}")
+            if Decimal(elapsed)<=0:raise ValueError("snapshot duration not positive")
+            receipt.update(snapshotIds=[b,e],sameInstance=True,snapshotIntervalSeconds=elapsed)
+            receipt["phase"]="reporter-list";save()
+            listed=checked("reporter-list",bin/"pg_statsinfo.exe",["-l","-i",i,*conn])
+            receipt["reporterListRowsMatched"]=verify_list(listed.decode("utf-8"),(b,e),i)
+            receipt["phase"]="reporter-summary";save()
+            # Exact upstream SQL_SELECT_SUMMARY field order. Cast to text to
+            # compare the same libpq wire text that the upstream C reporter prints.
+            lines=sql(f"SELECT json_build_array(instname::text,hostname::text,port::text,pg_version::text,snap_begin::text,snap_end::text,duration::text,total_dbsize::text,total_commits::text,total_rollbacks::text)::text FROM statsrepo.get_summary({b},{e})").splitlines()
+            if len(lines)!=1:raise ValueError("get_summary did not return exactly one row")
+            values=json.loads(lines[0]);receipt["summarySQLRows"]=1
+            report=checked("reporter-summary",bin/"pg_statsinfo.exe",["-r","Summary","-i",i,"-b",b,"-e",e,*conn],60)
+            receipt["reporterExit"]=0;receipt["summaryBytes"]=len(report);receipt["summarySHA256"]=digest(report)
+            receipt["summaryFieldsMatched"]=verify_summary(report.decode("utf-8"),values)
+            print(f"SUMMARY_FIELDS_MATCHED {receipt['summaryFieldsMatched']} SNAPSHOTS {b},{e}")
+            if not daemon_pids():raise RuntimeError("daemon disappeared during Summary")
+            receipt["phase"]="complete";receipt["status"]="PASS"
+        except Exception as exc:
+            receipt["errorType"]=type(exc).__name__;raise
+        finally:
+            try:
+                if start_attempted:
+                    # No action outside this disposable data directory.
+                    stop=subprocess.run([str(bin/"pg_ctl.exe"),"-D",str(data),"-m","immediate","-t","30","-w","stop"],cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=45,check=False)
+                    if started and stop.returncode!=0:raise RuntimeError("pg_ctl-stop failed")
+                for pid in daemon_pids():
+                    # Only IDs re-measured against this runner executable path.
+                    checked("daemon-stop","pwsh",["-NoProfile","-NonInteractive","-Command",f"Stop-Process -Id {int(pid)} -Force -ErrorAction Stop"],20)
+                if daemon_pids():raise RuntimeError("candidate daemon still running")
+            except Exception:
+                receipt["status"]="HOLD";receipt["cleanup"]=False;raise
+            finally:
+                save()
+    # TemporaryDirectory has been removed, not just marked for later cleanup.
+    receipt["cleanup"]=True;save()
+    if receipt["status"]!="PASS":raise RuntimeError("probe not PASS")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--pg-root",required=True)
+    p.add_argument("--major",type=int,required=True,choices=(15,16,17,18,19))
+    p.add_argument("--receipt",required=True)
+    p.add_argument("--build-observation",required=True)
+    run(p.parse_args())
