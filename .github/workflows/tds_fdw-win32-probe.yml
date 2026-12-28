@@ -208,15 +208,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
           $conf = @('port = 55441', "listen_addresses = '127.0.0.1'", 'logging_collector = on', "log_directory = 'log'", "log_filename = 'postgresql.log'")
           Add-Content -LiteralPath "$data\postgresql.conf" -Value $conf -Encoding ascii
-          Write-Host 'STAGE start postgres.exe directly'
-          $server = Start-Process -FilePath "$pg\bin\postgres.exe" -ArgumentList @('-D', $data) -NoNewWindow -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\pg-out.log" -RedirectStandardError "$env:RUNNER_TEMP\pg-err.log"
-          Write-Host "SERVER_PID $($server.Id)"
+          Write-Host 'STAGE pg_ctl start via Start-Process -Wait'
+          $ctl = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList @('-D', $data, '-l', "$env:RUNNER_TEMP\pg.log", '-w', '-t', '60', 'start') -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\pg-out.log" -RedirectStandardError "$env:RUNNER_TEMP\pg-err.log"
+          Write-Host "PGCTL_EXIT $($ctl.ExitCode)"
+          Get-Content "$env:RUNNER_TEMP\pg-out.log" -ErrorAction SilentlyContinue | Out-Host
+          Get-Content "$env:RUNNER_TEMP\pg-err.log" -ErrorAction SilentlyContinue | Out-Host
+          $server = Get-Process postgres -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($server) { Write-Host "SERVER_PID $($server.Id)" }
           $ready = $false
           foreach ($i in 1..30) {
             Start-Sleep -Seconds 2
             & "$pg\bin\pg_isready.exe" -h 127.0.0.1 -p 55441 | Out-Host
             if ($LASTEXITCODE -eq 0) { $ready = $true; break }
-            if ($server.HasExited) { Write-Host "SERVER_EXITED $($server.ExitCode)"; break }
+            if (-not (Get-Process postgres -ErrorAction SilentlyContinue)) { Write-Host 'SERVER_EXITED'; break }
           }
           if (-not $ready) {
             Get-Content "$env:RUNNER_TEMP\pg-out.log" -ErrorAction SilentlyContinue | Out-Host
@@ -245,5 +249,5 @@ jobs:
             Write-Host 'PROBE_OK'
           } finally {
             Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
-            if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue }
+            Get-Process postgres -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           }
