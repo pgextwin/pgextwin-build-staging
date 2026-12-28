@@ -1,0 +1,125 @@
+name: pljava Windows candidate probe (PG17)
+on:
+  workflow_dispatch:
+  push:
+    branches: [candidate/pljava-win32-probe]
+    paths:
+      - '.github/workflows/pljava-win32-probe.yml'
+      - 'candidate/pljava-win32/**'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Download pinned EDB PostgreSQL 17.12 Windows binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = 'postgresql-17.12-4-windows-x64-binaries.zip'
+          $sha  = '82a9b62ca7de0e5d5f02f4af4e6d37e1f8efc8ecf6e8c8ecf26a04db0a4f0e2e'
+          Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 600
+          $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "EDB_ZIP_SHA256 $got"
+          if ($got -cne $sha) { throw "EDB ZIP SHA-256 mismatch: $got" }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\$file" -DestinationPath "$env:RUNNER_TEMP\edb"
+          & "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version
+      - name: Clone pinned upstream PL/Java 1.6.10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git clone --quiet https://github.com/tada/pljava.git "$env:RUNNER_TEMP\upstream"
+          git -C "$env:RUNNER_TEMP\upstream" checkout --quiet d29f8f902fe85674afee68bd23d26ee1344e189c
+          git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
+          Get-Content "$env:RUNNER_TEMP\upstream\COPYRIGHT" -TotalCount 5 | Out-Host
+      - name: Build PL/Java with Maven and MSVC (user-side JDK 21, JVM not bundled)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          if ($env:JAVA_HOME_21_X64) { $env:JAVA_HOME = $env:JAVA_HOME_21_X64 }
+          Write-Host "JAVA_HOME $env:JAVA_HOME"
+          if (-not (Test-Path "$env:JAVA_HOME\bin\server\jvm.dll")) { throw 'jvm.dll not found under JAVA_HOME' }
+          & "$env:JAVA_HOME\bin\java.exe" -version
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC toolchain not found' }
+          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
+          foreach ($line in $envDump) {
+            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
+          }
+          $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+          $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+          cl.exe 2>&1 | Select-Object -First 2 | Out-Host
+          mvn -version | Out-Host
+          $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          Push-Location "$env:RUNNER_TEMP\upstream"
+          mvn -B clean install -DskipTests "-Dpgsql.pgconfig=$pg\bin\pg_config.exe" 2>&1 |
+            Tee-Object -FilePath "$env:RUNNER_TEMP\mvn.log" | Select-Object -Last 40 | Out-Host
+          $code = $LASTEXITCODE
+          Pop-Location
+          Write-Host "MVN_EXIT $code"
+          if ($code -ne 0) {
+            Select-String -Path "$env:RUNNER_TEMP\mvn.log" -Pattern 'ERROR|BUILD' | Select-Object -Last 40 | Out-Host
+            throw "Maven build failed ($code)"
+          }
+          $jar = Get-ChildItem "$env:RUNNER_TEMP\upstream\pljava-packaging\target" -Filter 'pljava-pg*.jar' |
+                 Select-Object -First 1
+          if (-not $jar) { throw 'packaging jar not produced' }
+          Write-Host "PACKAGING_JAR $($jar.Name) $($jar.Length)"
+          & "$env:JAVA_HOME\bin\java.exe" "-Dpgconfig=$pg\bin\pg_config.exe" -jar $jar.FullName | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "packaging jar install failed ($LASTEXITCODE)" }
+          Get-ChildItem "$pg\lib" -Filter '*pljava*' | Select-Object Name,Length | Format-Table | Out-Host
+          Get-ChildItem "$pg\share\extension" -Filter 'pljava*' | Select-Object Name,Length | Format-Table | Out-Host
+          Write-Host 'BUILD_INSTALL_OK'
+      - name: Run PostgreSQL, CREATE EXTENSION and Java function smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          $data = "$env:RUNNER_TEMP\data"
+          $jdk = $env:JAVA_HOME_21_X64
+          & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
+          $jvm = ("$jdk\bin\server\jvm.dll") -replace '\\','\\'
+          @"
+          port = 55434
+          listen_addresses = '127.0.0.1'
+          pljava.libjvm_location = '$jvm'
+          pljava.vmoptions = '-Djava.security.manager=allow'
+          logging_collector = on
+          log_directory = 'log'
+          log_filename = 'postgresql.log'
+          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
+          # trivial Java function jar, installed via sqlj.install_jar
+          $helloDir = "$env:RUNNER_TEMP\hello"
+          New-Item -ItemType Directory -Path $helloDir -Force | Out-Null
+          'public class Hello { public static String greet(String n) { return "hello, " + n; } }' |
+            Set-Content -LiteralPath "$helloDir\Hello.java" -Encoding ascii
+          & "$jdk\bin\javac.exe" "$helloDir\Hello.java"
+          & "$jdk\bin\jar.exe" --create --file "$helloDir\hello.jar" -C $helloDir Hello.class
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          try {
+            $psql = "$pg\bin\psql.exe"
+            $base = @('-h','127.0.0.1','-p','55434','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At')
+            & $psql @base -c 'CREATE EXTENSION pljava;' | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'CREATE EXTENSION pljava failed' }
+            Write-Host 'CREATE_EXTENSION_OK'
+            & $psql @base -c "SELECT extname, extversion FROM pg_extension WHERE extname='pljava';" | Out-Host
+            $jarUrl = 'file:///' + ("$helloDir\hello.jar" -replace '\\','/')
+            & $psql @base -c "SELECT sqlj.install_jar('$jarUrl', 'hello', true);" | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'install_jar failed' }
+            & $psql @base -c "SELECT sqlj.set_classpath('public', 'hello');" | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'set_classpath failed' }
+            & $psql @base -c "CREATE FUNCTION greet(text) RETURNS text LANGUAGE java AS 'Hello.greet';" | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'CREATE FUNCTION greet failed' }
+            $out = & $psql @base -c "SELECT greet('pgextwin');"
+            Write-Host "GREET_RESULT $out"
+            if ($out -notmatch 'hello, pgextwin') { throw "unexpected greet result: $out" }
+            Write-Host 'PROBE_OK'
+          } finally {
+            Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+          }
