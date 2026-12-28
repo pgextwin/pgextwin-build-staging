@@ -68,3 +68,11 @@ strptime(const char *buf, const char *fmt, struct tm *tm)
 	}
 	return (char *) buf;
 }
+
+#include <io.h>
+extern int pg_pwrite(int fd, const void *buf, size_t size, long offset);
+int
+pwrite(int fd, const void *buf, size_t size, long offset)
+{
+	return pg_pwrite(fd, buf, size, offset);
+}
