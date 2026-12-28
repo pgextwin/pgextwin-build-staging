@@ -144,7 +144,7 @@ $requiredSymbols = @{
     $lz4Dll  = @('LZ4F_compressFrame', 'LZ4F_compressFrameBound', 'LZ4F_isError', 'LZ4F_getErrorName')
     $zstdDll = @('ZSTD_compressBound', 'ZSTD_compressCCtx', 'ZSTD_isError', 'ZSTD_getErrorName')
 }
-$importLibs = $bundledImportLibs
+$importLibs = $bundledImportLibs + @((Join-Path $libdir 'libintl.lib'))
 $zstdAdvancedExported = $false
 foreach ($dllName in @($zlibDll, $lz4Dll, $zstdDll)) {
     $exportsFile = Join-Path $work "$dllName.exports.txt"
