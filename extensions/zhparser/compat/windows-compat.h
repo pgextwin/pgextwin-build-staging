@@ -13,6 +13,10 @@
 #pragma once
 #include "postgres.h"
 #include "fmgr.h"
+#if PG_VERSION_NUM >= 190000
+/* amutu/zhparser@2e995c4df672563992b4d7a147b8fa2d0d4cda6c */
+#include "utils/lsyscache.h"
+#endif
 extern PGDLLEXPORT Datum zhprs_start(PG_FUNCTION_ARGS);
 extern PGDLLEXPORT Datum zhprs_getlexeme(PG_FUNCTION_ARGS);
 extern PGDLLEXPORT Datum zhprs_end(PG_FUNCTION_ARGS);

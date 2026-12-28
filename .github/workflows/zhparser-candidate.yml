@@ -1,23 +1,36 @@
-name: zhparser PG18 Windows candidate
-run-name: "zhparser candidate PG18 / ${{ github.ref_name }}"
+name: zhparser Windows single-slot candidate
+run-name: "zhparser PG${{ inputs.pg_major }} / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - ".github/workflows/zhparser-candidate.yml"
-      - "extensions/zhparser/**"
+    inputs:
+      pg_major:
+        description: PostgreSQL major
+        required: true
+        type: choice
+        options: ['15', '16', '17', '19']
+      expected_commit:
+        description: Candidate HEAD (40 hex)
+        required: true
+        type: string
 permissions:
   contents: read
-concurrency:
-  group: zhparser-candidate-${{ github.ref }}
-  cancel-in-progress: false
 jobs:
-  windows-pg18:
-    name: Windows PG18 candidate
-    if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
+  windows:
+    name: Windows PG${{ inputs.pg_major }} build and smoke
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
     steps:
+      - name: Check single-slot input before checkout
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or
+              $env:GITHUB_REF -cne 'refs/heads/candidate/zhparser-cross-pg-single-v1' -or
+              $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or
+              $env:EXPECTED_COMMIT -cne $env:GITHUB_SHA -or
+              $env:PG_MAJOR -notin @('15','16','17','19')) { throw 'Unexpected candidate input' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -39,45 +52,54 @@ jobs:
           ref: a04ef5e655213eb6b07fb57761d0eac72c281ad4
           path: upstream-scws
           persist-credentials: false
-      - name: Install PostgreSQL 18.7 (Chocolatey 18.7.1)
+      - name: Build and smoke against a hash-pinned Windows x64 SDK
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          choco install postgresql18 --version=18.7.1 -y --no-progress
-          if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
-          $pgConfig = 'C:\Program Files\PostgreSQL\18\bin\pg_config.exe'
-          if (-not (Test-Path -LiteralPath $pgConfig)) {
-            $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
-            if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
-            $pgConfig = $found[0].FullName
+          $sdk = @{
+            '15' = @{file='postgresql-15.20-1-windows-x64-binaries.zip'; sha='6fbe06a1c3d63494baa7a76ad6426968fa5b6cfdd37fbfd5c2febd3be748eb09'}
+            '16' = @{file='postgresql-16.16-1-windows-x64-binaries.zip'; sha='5c0d06f3d26a929ecb36dd931409f1e51a4181355794a259b90aae8bffc57a9f'}
+            '17' = @{file='postgresql-17.12-4-windows-x64-binaries.zip'; sha='a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'}
+            '19' = @{file='postgresql-19.0-1-windows-x64-binaries.zip'; sha='bc397f1e58f018e364262074c2e9d960f6169e7436892dbe6e73313d1bb201ff'}
+          }[$env:PG_MAJOR]
+          $scratch = Join-Path $env:RUNNER_TEMP 'zhparser-cross-slot'
+          $work = Join-Path $env:RUNNER_TEMP 'zhparser-candidate-work'
+          New-Item $scratch -ItemType Directory -ErrorAction Stop | Out-Null
+          try {
+            $archive = Join-Path $scratch $sdk.file
+            Invoke-WebRequest -Uri ("https://get.enterprisedb.com/postgresql/" + $sdk.file) -OutFile $archive -TimeoutSec 300
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne $sdk.sha) { throw 'SDK SHA mismatch' }
+            $edb = Join-Path $scratch 'edb'
+            Expand-Archive -LiteralPath $archive -DestinationPath $edb
+            $root = Join-Path $edb 'pgsql'
+            $dist = Join-Path $scratch 'dist'
+            $params = @{
+              PgRoot=$root; PgMajor=[int]$env:PG_MAJOR; DistDir=$dist
+              UpstreamDir=(Join-Path $PWD 'upstream'); ScwsDir=(Join-Path $PWD 'upstream-scws')
+            }
+            & ./extensions/zhparser/build-candidate.ps1 @params
+            $b = Get-Content -LiteralPath (Join-Path $dist 'build-info.json') -Raw | ConvertFrom-Json
+            $zip = Get-Item -LiteralPath (Join-Path $dist $b.zip)
+            $hash = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($zip.Length -le 0 -or $hash -cne $b.zipSha256 -or $b.postgresqlMajor -ne [int]$env:PG_MAJOR -or
+                $b.smokeChecksTrue -ne 8 -or $b.scwsLinkage -cne 'static') { throw 'Candidate readback mismatch' }
+            $receipt = [ordered]@{
+              status='PASS'; candidateOnly=$true; head=$env:GITHUB_SHA; pgMajor=$b.postgresqlMajor
+              postgresql=$b.postgresql; architecture=$b.architecture; sdkFile=$sdk.file; sdkSha256=$sdk.sha
+              upstreamCommit=$b.upstreamCommit; scwsCommit=$b.scwsCommit; scwsLinkage=$b.scwsLinkage
+              dictSha256=$b.dictXdbSha256; rulesSha256=$b.rulesIniSha256; dllSha256=$b.dllSha256
+              smokeChecks=$b.smokeChecksTrue; exports=$b.exportsVerified; zipBytes=$zip.Length; zipSha256=$hash
+              originalUpload=$false; formalRedistribution=$false
+            }
+          } finally {
+            foreach ($path in @($scratch,$work)) {
+              if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop }
+            }
           }
-          & $pgConfig --version
-          "PG_ROOT=$(Split-Path -Parent (Split-Path -Parent $pgConfig))" |
-            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-      - name: Build, smoke and package candidate ZIP
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          & ./extensions/zhparser/build-candidate.ps1 `
-            -PgRoot $env:PG_ROOT `
-            -UpstreamDir (Join-Path $PWD 'upstream') `
-            -ScwsDir (Join-Path $PWD 'upstream-scws') `
-            -DistDir (Join-Path $PWD 'dist') `
-            -PgMajor 18
-      - name: Show candidate outputs
-        shell: pwsh
-        run: |
-          [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-          Get-ChildItem -File dist | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
-          Get-Content -LiteralPath dist/build-info.json -Encoding utf8
-          Get-Content -LiteralPath dist/smoke-output.txt -Encoding utf8
+          $receipt | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'zhparser-receipt.json') -Encoding utf8NoBOM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: zhparser-2.3-pg18-windows-x64-candidate
-          path: |
-            dist/*.zip
-            dist/SHA256SUMS.txt
-            dist/build-info.json
-            dist/smoke-output.txt
-          retention-days: 14
+          name: zhparser-pg${{ inputs.pg_major }}-receipt-${{ github.run_id }}-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/zhparser-receipt.json
+          retention-days: 7
           if-no-files-found: error
