@@ -1,0 +1,347 @@
+{
+  "schema_version": "1.0",
+  "pack_id": "cli-install-neon-correction-direct-apply-v1",
+  "design_decision": "agy_neon_latest",
+  "checked_date": "2026-12-28",
+  "status": "PRE_RELEASE_CORRECTION_DIRECT_APPLY_INPUT",
+  "install_completion_claim": false,
+  "legacy_pin_required": false,
+  "cli_rebuild_and_rerelease_required": true,
+  "canonical_status_note": "CLI本番 install は 0/1 のまま未完了。確定条件は公開済み pgextwin.exe 本体 + 真正 proof + 実 Windows PG18 での hypopg download -> verify -> install -> install --apply -> CREATE EXTENSION -> OWNERS.json 台帳確認の完走（合成 fixture は本番成立に含めない）。",
+  "neon_ground_truth": {
+    "build_repo_id": "1512723678",
+    "build_provenance_ref_pattern": "refs/tags/<releaseTag>",
+    "example_new_release_tag": "hypopg/v1.4.6-windows.2",
+    "legacy_build_repo_id_1405931353_used": false,
+    "legacy_pin_owner_decision_required": false,
+    "cli_rebuild_rerelease_required": true,
+    "cli_release_tag_status": "UNCONFIRMED (cli-v1.0.0 re-cut or cli-v1.0.1)",
+    "catalog_same_head_feed_and_grant_signing": true,
+    "policy_pin_names": [
+      "InstallApprovalWorkflow",
+      "InstallBuildWorkflow",
+      "InstallSequenceFloor"
+    ],
+    "policy_pin_values_status": "UNCONFIRMED (awaiting dot implementation candidate confirmation)",
+    "real_e2e_sequence": [
+      "download",
+      "verify",
+      "install",
+      "install --apply",
+      "CREATE EXTENSION hypopg;",
+      "OWNERS.json ledger check"
+    ]
+  },
+  "audited_prs": {
+    "pr_1703": {
+      "head": "180ba74fa36bf1690570f3c3b0988ea9526d880b",
+      "total_hunks": 18,
+      "consistent_hunks": 16,
+      "correction_needed_hunks": 2,
+      "correction_needed_ids": ["INST-DOC-03", "INST-DOC-04"]
+    },
+    "pr_1705": {
+      "head": "cb2762791cf090d4f42be39f23f7f913475b6c1f",
+      "total_hunks": 16,
+      "consistent_hunks": 0,
+      "correction_needed_hunks": 16,
+      "correction_needed_ids": [
+        "FLOW-DOC-01", "FLOW-DOC-02", "FLOW-DOC-03", "FLOW-DOC-04",
+        "FLOW-DOC-05", "FLOW-DOC-06", "FLOW-DOC-07", "FLOW-DOC-08",
+        "FLOW-DOC-09", "FLOW-DOC-10", "FLOW-DOC-11", "FLOW-DOC-12",
+        "FLOW-DOC-13", "FLOW-DOC-14", "FLOW-DOC-15", "FLOW-DOC-16"
+      ],
+      "superseded_metadata_premises": [
+        "OWNER-DECISION-LEGACY-PIN-01 (old build repo ID 1405931353 / central-extension-attested.yml / refs/heads/main legacy pin is no longer used or needed)",
+        "rebuild_or_rerelease_required: false (superseded: CLI rebuild & re-release with install enabled is mandatory)",
+        "cli_target_version: 1.0.1 and online_proof_auto_fetch: true (superseded: release tag cli-v1.0.0 re-cut vs cli-v1.0.1 is unconfirmed; do not assert online proof auto-fetch)"
+      ]
+    }
+  },
+  "non_duplication_scope": {
+    "excluded_prs": [
+      "#1686 (site/README link defect pack)",
+      "#1691 (CLI download origin mismatch 4-hunk pack)",
+      "#1703 (install public docs 18-hunk pack — untouched; only 2 downstream correction hunks on INST-DOC-03/04 output)",
+      "#1704 (candidate unsigned grant handoff and isolated Windows PG install E2E)",
+      "#1705 (Option-C flow docs 16-hunk pack — untouched; 16 downstream correction hunks on FLOW-DOC-01..16 output)"
+    ],
+    "overlap_before_strings_with_existing_prs": 0
+  },
+  "unconfirmed_tokens": [
+    {
+      "token": "{{CLI_INSTALL_RELEASE_TAG}}",
+      "meaning": "Rebuilt and re-published CLI release tag with install enabled (unconfirmed whether cli-v1.0.0 re-cut or cli-v1.0.1).",
+      "replacement_condition": "Replace only after install-enabled pgextwin.exe is rebuilt, re-published, and passes real Windows PG18 hypopg E2E."
+    },
+    {
+      "token": "{{CLI_INSTALL_VERSION}}",
+      "meaning": "Version string reported by pgextwin --version on the rebuilt install-enabled CLI binary.",
+      "replacement_condition": "Copy verbatim from pgextwin --version output of the published install-enabled pgextwin.exe."
+    },
+    {
+      "token": "{{CLI_INSTALL_SHA256}}",
+      "meaning": "Measured 64-hex SHA-256 checksum of the rebuilt and re-published pgextwin.exe.",
+      "replacement_condition": "Compute directly from the published pgextwin.exe release asset and match against the release checksum manifest."
+    },
+    {
+      "token": "{{INSTALL_APPROVAL_WORKFLOW}}",
+      "meaning": "Pinned InstallApprovalWorkflow value on catalog@main (final value pending dot implementation candidate confirmation).",
+      "replacement_condition": "Copy verbatim after dot confirms the policy pin implementation and approval workflow is added to catalog@main."
+    },
+    {
+      "token": "{{INSTALL_BUILD_WORKFLOW}}",
+      "meaning": "Pinned InstallBuildWorkflow value for current pgextwin/build (repo ID 1512723678) refs/tags/<releaseTag> provenance.",
+      "replacement_condition": "Copy verbatim after dot confirms the policy pin implementation and genuine tag provenance is issued on repo ID 1512723678."
+    },
+    {
+      "token": "{{INSTALL_SEQUENCE_FLOOR}}",
+      "meaning": "Pinned integer InstallSequenceFloor (>= 1) value (final value pending dot implementation candidate confirmation).",
+      "replacement_condition": "Copy verbatim after dot confirms the policy pin implementation and same-HEAD catalog@main grant signing."
+    },
+    {
+      "token": "{{HYPOPG_PG18_VERSION}}",
+      "meaning": "Verified central hypopg version string for PostgreSQL 18 from genuine tag release (e.g. hypopg/v1.4.6-windows.2).",
+      "replacement_condition": "Copy verbatim from same-HEAD re-signed pgextwin.catalog.feed/v1 and real Windows PG18 E2E log."
+    },
+    {
+      "token": "{{HYPOPG_PG18_REVISION}}",
+      "meaning": "Verified central hypopg integer revision number for PostgreSQL 18.",
+      "replacement_condition": "Copy verbatim from same-HEAD re-signed pgextwin.catalog.feed/v1 and real Windows PG18 E2E log."
+    }
+  ],
+  "verified_public_urls": [
+    "https://pgextwin.github.io/catalog/en/",
+    "https://pgextwin.github.io/catalog/ja/",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/index.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/index.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/quickstart.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/quickstart.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/cli-quick-reference.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/cli-quick-reference.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/upgrade-uninstall.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/upgrade-uninstall.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/faq.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/faq.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/install.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/install.md"
+  ],
+  "hunks": [
+    {
+      "id": "CORR-01",
+      "pair_id": "CORR-PAIR-01",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-01",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/index.md",
+      "contradiction": "Hardcoded cli-v1.0.1 instead of tokenized release tag (cli-v1.0.0 re-cut vs cli-v1.0.1 unconfirmed).",
+      "before_string": "- Documentation Site: `https://pgextwin.github.io/catalog` | CLI Release: `cli-v1.0.1` | Last Reviewed: `2026-12-28`",
+      "after_string": "- Documentation Site: `https://pgextwin.github.io/catalog` | CLI Release: `{{CLI_INSTALL_RELEASE_TAG}}` | Last Reviewed: `2026-12-28`"
+    },
+    {
+      "id": "CORR-02",
+      "pair_id": "CORR-PAIR-01",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-02",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/index.md",
+      "contradiction": "cli-v1.0.1 断定（cli-v1.0.0 再カットか cli-v1.0.1 か未確定のためトークン化が必要）。",
+      "before_string": "- ドキュメントサイト: `https://pgextwin.github.io/catalog` | CLI リリース: `cli-v1.0.1` | 最終確認日: `2026-12-28`",
+      "after_string": "- ドキュメントサイト: `https://pgextwin.github.io/catalog` | CLI リリース: `{{CLI_INSTALL_RELEASE_TAG}}` | 最終確認日: `2026-12-28`"
+    },
+    {
+      "id": "CORR-03",
+      "pair_id": "CORR-PAIR-02",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-03",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/index.md",
+      "contradiction": "Hardcoded 1.0.1, asserted online proof auto-fetching (--proof-dir as offline override), and referenced superseded Option-C 296-slot legacy-pin framing.",
+      "before_string": "`pgextwin` (`1.0.1`) is a Windows CLI for listing, downloading, verifying, and optionally installing PostgreSQL extension packages from the signed `pgextwin.catalog.feed/v1` catalog (keeping feed `installAuthorized=false` unchanged). `list`, `download`, `verify`, and default `install` (dry-run) are non-invasive; opt-in `pgextwin install --apply` covers all 296 central slots with automatic online proof fetching (`--proof-dir DIR` as an offline override) and `InstallTrust` verification into a stopped Windows NTFS PostgreSQL target without modifying Windows services, the Windows Registry, databases, external configuration files, or custom `PGEXTWIN_*` environment variables.",
+      "after_string": "`pgextwin` (`{{CLI_INSTALL_VERSION}}`) is a Windows CLI for listing, downloading, verifying, and optionally installing PostgreSQL extension packages from the signed `pgextwin.catalog.feed/v1` catalog. `list`, `download`, `verify`, and default `install` (dry-run) are non-invasive; opt-in `pgextwin install --apply` verifies genuine `pgextwin/build` (repo ID `1512723678`, `refs/tags/<releaseTag>`) provenance and same-HEAD `catalog@main` `INSTALL-AUTHORIZATION` proofs from `--proof-dir DIR` before applying verified central ZIP files into a stopped Windows NTFS PostgreSQL target without modifying Windows services, the Windows Registry, databases, external configuration files, or custom `PGEXTWIN_*` environment variables."
+    },
+    {
+      "id": "CORR-04",
+      "pair_id": "CORR-PAIR-02",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-04",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/index.md",
+      "contradiction": "1.0.1 断定・オンライン proof 自動取得断定・--proof-dir オフライン限定・旧案 C 296 枠記述を除去し、現 build (1512723678) タグ来歴＋catalog@main 同一 HEAD 署名＋--proof-dir 必須へ訂正。",
+      "before_string": "`pgextwin`（`1.0.1`）は、署名済みカタログ（`pgextwin.catalog.feed/v1`、フィードの `installAuthorized=false` は維持）から Windows 版 PostgreSQL 拡張機能パッケージ等を一覧表示・ダウンロード・検証し、必要に応じて保護付きインストールを行う Windows CLI です。`list`・`download`・`verify` および既定の `install`（ドライラン）は非侵襲であり、明示指定の `pgextwin install --apply` は中央 296 枠すべてを対象にオンラインで proof を自動取得（オフライン時は `--proof-dir DIR` で上書き指定）し、既存の `InstallTrust` 検証を経て停止済み Windows NTFS 上の PostgreSQL へ適用します（Windows サービス・Windows レジストリ・データベース・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数は変更しません）。",
+      "after_string": "`pgextwin`（`{{CLI_INSTALL_VERSION}}`）は、署名済みカタログ（`pgextwin.catalog.feed/v1`）から Windows 版 PostgreSQL 拡張機能パッケージ等を一覧表示・ダウンロード・検証し、必要に応じて保護付きインストールを行う Windows CLI です。`list`・`download`・`verify` および既定の `install`（ドライラン）は非侵襲であり、明示指定の `pgextwin install --apply` は `--proof-dir DIR` 上の現 `pgextwin/build`（repo ID `1512723678`、`refs/tags/<releaseTag>`）真正来歴および同一 HEAD の `catalog@main` `INSTALL-AUTHORIZATION` 証跡を検証した上で、停止済み Windows NTFS 上の PostgreSQL へ中央ビルド ZIP 拡張を適用します（Windows サービス・Windows レジストリ・データベース・外部設定ファイル・独自の `PGEXTWIN_*` 環境変数は変更しません）。"
+    },
+    {
+      "id": "CORR-05",
+      "pair_id": "CORR-PAIR-03",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-05",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/quickstart.md",
+      "contradiction": "Hardcoded 1.0.1, cli-v1.0.1 URL, and {{CLI_101_SHA256}} instead of unconfirmed release/version/SHA-256 tokens.",
+      "before_string": "> **Reminder:** `list`, `download`, `verify`, and default `install` (dry-run) never modify PostgreSQL. Only opt-in `pgextwin install --apply` writes verified central extension files into a stopped Windows NTFS PostgreSQL target; no command alters Windows services, the Windows Registry, or your databases.\n\n## 1. Confirm the CLI Binary\n\nPlace the `pgextwin` executable (`1.0.1`, download URL: `https://github.com/pgextwin/catalog/releases/download/cli-v1.0.1/pgextwin.exe`, SHA-256: `{{CLI_101_SHA256}}`) in a folder on your `PATH` (or run it directly) and confirm it responds:",
+      "after_string": "> **Reminder:** `list`, `download`, `verify`, and default `install` (dry-run) never modify PostgreSQL. Only opt-in `pgextwin install --apply` writes verified central extension files into a stopped Windows NTFS PostgreSQL target; no command alters Windows services, the Windows Registry, or your databases.\n\n## 1. Confirm the CLI Binary\n\nPlace the rebuilt, install-enabled `pgextwin` executable (`{{CLI_INSTALL_VERSION}}`, download URL: `https://github.com/pgextwin/catalog/releases/download/{{CLI_INSTALL_RELEASE_TAG}}/pgextwin.exe`, SHA-256: `{{CLI_INSTALL_SHA256}}`) in a folder on your `PATH` (or run it directly) and confirm it responds:"
+    },
+    {
+      "id": "CORR-06",
+      "pair_id": "CORR-PAIR-03",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-06",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/quickstart.md",
+      "contradiction": "1.0.1・cli-v1.0.1 URL・{{CLI_101_SHA256}} の断定を除去し、install 有効化再ビルド・再公開版トークンへ訂正。",
+      "before_string": "> **注意:** `list`・`download`・`verify` および既定の `install`（ドライラン）は PostgreSQL を一切変更しません。明示的に `--apply` を指定した `pgextwin install` のみが停止済み Windows NTFS 上の PostgreSQL へ検証済み中央ビルド拡張を適用します（Windows サービス・Windows レジストリ・データベースは変更しません）。\n\n## 1. CLI バイナリの動作確認\n\n`pgextwin` 実行ファイル（`1.0.1`、配布 URL: `https://github.com/pgextwin/catalog/releases/download/cli-v1.0.1/pgextwin.exe`、SHA-256: `{{CLI_101_SHA256}}`）を `PATH` の通ったフォルダへ配置（または直接実行）し、応答を確認します。",
+      "after_string": "> **注意:** `list`・`download`・`verify` および既定の `install`（ドライラン）は PostgreSQL を一切変更しません。明示的に `--apply` を指定した `pgextwin install` のみが停止済み Windows NTFS 上の PostgreSQL へ検証済み中央ビルド拡張を適用します（Windows サービス・Windows レジストリ・データベースは変更しません）。\n\n## 1. CLI バイナリの動作確認\n\n`install` 有効化済みで再ビルド・再公開された `pgextwin` 実行ファイル（`{{CLI_INSTALL_VERSION}}`、配布 URL: `https://github.com/pgextwin/catalog/releases/download/{{CLI_INSTALL_RELEASE_TAG}}/pgextwin.exe`、SHA-256: `{{CLI_INSTALL_SHA256}}`）を `PATH` の通ったフォルダへ配置（または直接実行）し、応答を確認します。"
+    },
+    {
+      "id": "CORR-07",
+      "pair_id": "CORR-PAIR-04",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-07",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/quickstart.md",
+      "contradiction": "Hardcoded CLI 1.0.1, asserted online proof auto-fetch, omitted mandatory --proof-dir DIR from hypopg PG18 commands.",
+      "before_string": "Add `--json` to `list`, `download`, `verify`, or `install` for machine-readable output in scripts or CI pipelines.\n\n## 5. Optional: Install a Central Extension (`pgextwin install`, CLI 1.0.1)\n\nFor any of the 296 central `pgextwin/build` ZIP slots, `pgextwin install` automatically fetches signed authorization and provenance proofs online (`--proof-dir DIR` is an offline override). Run a dry-run first (example baseline: `hypopg` on PostgreSQL `18`), then stop PostgreSQL and pass `--apply`:\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\"\n# Stop PostgreSQL, then apply:\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --apply\n```\n\nStart PostgreSQL and run `CREATE EXTENSION hypopg;`. For offline `--proof-dir`, `--replace`, ownership (`OWNERS.json`), and rollback details, see the [Install Guide](install.md).\n\n## 6. Next Steps & Related Documents",
+      "after_string": "Add `--json` to `list`, `download`, `verify`, or `install` for machine-readable output in scripts or CI pipelines.\n\n## 5. Optional: Install a Central Extension (`pgextwin install`)\n\nFor eligible central `pgextwin/build` ZIP extensions (with genuine provenance issued on repo ID `1512723678` `refs/tags/<releaseTag>` and a same-HEAD `catalog@main` signed grant), place the three proof files in a local `--proof-dir DIR`, run a dry-run first (baseline: `hypopg` on PostgreSQL `18`), then stop PostgreSQL and pass `--apply`:\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18\n# Stop PostgreSQL, then apply:\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18 --apply\n```\n\nStart PostgreSQL, run `CREATE EXTENSION hypopg;`, and confirm `.pgextwin-install\\OWNERS.json`. For `--offline`, `--replace`, policy pins, and rollback details, see the [Install Guide](install.md).\n\n## 6. Next Steps & Related Documents"
+    },
+    {
+      "id": "CORR-08",
+      "pair_id": "CORR-PAIR-04",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-08",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/quickstart.md",
+      "contradiction": "CLI 1.0.1 断定・オンライン proof 自動取得断定・296 枠断定・--proof-dir 省略を除去し、--proof-dir 必須＋hypopg PG18 実 E2E フローへ訂正。",
+      "before_string": "`list` / `download` / `verify` / `install` はいずれも `--json` を付けることで、スクリプトや CI パイプライン向けの JSON 出力を取得できます。\n\n## 5. 任意: 中央ビルド拡張の保護付きインストール（`pgextwin install`、CLI 1.0.1）\n\n中央ビルド 296 枠の ZIP 拡張では、`pgextwin install` がオンラインで署名済み認可・来歴 proof を自動取得します（オフライン環境では `--proof-dir DIR` で上書き指定します）。まずドライランを実行し（基準例: PostgreSQL `18` の `hypopg`）、PostgreSQL を停止してから `--apply` を実行します。\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\"\n# PostgreSQL 停止後に適用:\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --apply\n```\n\nPostgreSQL を起動して `CREATE EXTENSION hypopg;` を実行します。オフライン `--proof-dir`、`--replace`、所有権台帳（`OWNERS.json`）、ロールバック詳細は [インストールガイド](install.md) を参照してください。\n\n## 6. 次のステップおよび関連文書",
+      "after_string": "`list` / `download` / `verify` / `install` はいずれも `--json` を付けることで、スクリプトや CI パイプライン向けの JSON 出力を取得できます。\n\n## 5. 任意: 中央ビルド拡張の保護付きインストール（`pgextwin install`）\n\n現 `pgextwin/build`（repo ID `1512723678`、`refs/tags/<releaseTag>`）の真正来歴と同一 HEAD の `catalog@main` 署名 grant が揃った中央ビルド ZIP 拡張では、ローカルの `--proof-dir DIR` に 3 証跡を配置してまずドライランを実行し（基準例: PostgreSQL `18` の `hypopg`）、PostgreSQL を停止してから `--apply` を実行します。\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18\n# PostgreSQL 停止後に適用:\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18 --apply\n```\n\nPostgreSQL を起動して `CREATE EXTENSION hypopg;` を実行し、`.pgextwin-install\\OWNERS.json` 台帳を確認します。`--offline`、`--replace`、ポリシー固定値、ロールバック詳細は [インストールガイド](install.md) を参照してください。\n\n## 6. 次のステップおよび関連文書"
+    },
+    {
+      "id": "CORR-09",
+      "pair_id": "CORR-PAIR-05",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-09",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/cli-quick-reference.md",
+      "contradiction": "Marked [--proof-dir DIR] as optional on online pgextwin install instead of mandatory --proof-dir DIR.",
+      "before_string": "pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH [--proof-dir DIR] [--apply [--replace]] [--json]",
+      "after_string": "pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --proof-dir DIR [--apply [--replace]] [--json]"
+    },
+    {
+      "id": "CORR-10",
+      "pair_id": "CORR-PAIR-05",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-10",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/cli-quick-reference.md",
+      "contradiction": "オンライン pgextwin install の [--proof-dir DIR] 任意表記を必須の --proof-dir DIR へ訂正。",
+      "before_string": "pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH [--proof-dir DIR] [--apply [--replace]] [--json]",
+      "after_string": "pgextwin install NAME --version VERSION --revision NUMBER --pg-config ABSOLUTE_PATH --proof-dir DIR [--apply [--replace]] [--json]"
+    },
+    {
+      "id": "CORR-11",
+      "pair_id": "CORR-PAIR-06",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-11",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/cli-quick-reference.md",
+      "contradiction": "Hardcoded 1.0.1, described --proof-dir as offline override with online auto-fetch, and referenced 296 central slots.",
+      "before_string": "| `--proof-dir DIR` | Local absolute path | Offline override for `pgextwin install` proofs (`INSTALL-AUTHORIZATION.json`, `.sigstore.json` bundles); online `1.0.1` installs fetch proofs automatically. |\n| `--apply` / `--replace` | Flags | Opt-in protected Windows NTFS apply for stopped PostgreSQL (`--replace` requires `--apply` to update CLI-owned files tracked in `OWNERS.json`). |\n| `--json` | Flag | Machine-readable JSON output for automation. |\n\n## 3. First-Run Checklist\n\n- [ ] Confirmed `pgextwin --version` matches expected release (`1.0.1`).\n- [ ] Confirmed target PostgreSQL major version (`15`–`19`) and architecture (`x64` / `x86`) before running `pgextwin download` or `pgextwin install`.\n- [ ] Used a brand-new `--output DIR` folder name obeying ASCII naming rules (or `--cache DIR` for offline `install`).\n- [ ] Ran `pgextwin verify DIR` (checks entire directory with no architecture filter) or `pgextwin install` dry-run and confirmed verification succeeded.\n- [ ] Reviewed [Install Guide](install.md) before running `pgextwin install --apply` (with PostgreSQL stopped, covering all 296 central slots; `hypopg` PG18 E2E baseline) or manually copying files.",
+      "after_string": "| `--proof-dir DIR` | Local absolute path | Required directory for `pgextwin install` proofs (`INSTALL-AUTHORIZATION.json`, `INSTALL-AUTHORIZATION.sigstore.json`, `ARTIFACT-PROVENANCE.sigstore.json`). |\n| `--apply` / `--replace` | Flags | Opt-in protected Windows NTFS apply for stopped PostgreSQL (`--replace` requires `--apply` to update CLI-owned files tracked in `OWNERS.json`). |\n| `--json` | Flag | Machine-readable JSON output for automation. |\n\n## 3. First-Run Checklist\n\n- [ ] Confirmed `pgextwin --version` matches expected install-enabled release (`{{CLI_INSTALL_VERSION}}`).\n- [ ] Confirmed target PostgreSQL major version (`15`–`19`) and architecture (`x64` / `x86`) before running `pgextwin download` or `pgextwin install`.\n- [ ] Used a brand-new `--output DIR` folder name obeying ASCII naming rules (or `--cache DIR` for offline `install`).\n- [ ] Ran `pgextwin verify DIR` (checks entire directory with no architecture filter) and `pgextwin install` dry-run and confirmed verification succeeded.\n- [ ] Reviewed [Install Guide](install.md) before running `pgextwin install --apply` (with PostgreSQL stopped; `hypopg` PG18 real E2E baseline through `CREATE EXTENSION` and `OWNERS.json`) or manually copying files."
+    },
+    {
+      "id": "CORR-12",
+      "pair_id": "CORR-PAIR-06",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-12",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/cli-quick-reference.md",
+      "contradiction": "1.0.1 断定・オンライン proof 自動取得断定・296 枠断定を除去し、{{CLI_INSTALL_VERSION}}・--proof-dir 必須・hypopg PG18 実 E2E 基準へ訂正。",
+      "before_string": "| `--proof-dir DIR` | ローカル絶対パス | `pgextwin install` 用のオフライン上書き指定（`INSTALL-AUTHORIZATION.json` および `.sigstore.json` 証跡）。CLI `1.0.1` のオンライン実行では proof を自動取得します。 |\n| `--apply` / `--replace` | フラグ | 停止済み PostgreSQL への明示的な保護付き Windows NTFS 適用（`OWNERS.json` 管理下ファイルの更新には `--apply --replace` を併用）。 |\n| `--json` | フラグ | 自動化・CI 向けの JSON 形式出力。 |\n\n## 3. 初回チェックリスト\n\n- [ ] `pgextwin --version` が想定リリース（`1.0.1`）と一致することを確認した。\n- [ ] `pgextwin download` または `pgextwin install` 実行前に、対象 PostgreSQL メジャーバージョン（`15`〜`19`）とアーキテクチャ（`x64` / `x86`）を確認した。\n- [ ] ASCII 命名規則を満たす新規の `--output DIR` フォルダ名（オフライン `install` 時は `--cache DIR`）を指定した。\n- [ ] `pgextwin verify DIR`（アーキテクチャフィルタなしで全体検証）または `pgextwin install` ドライランを実行し、検証成功を確認した。\n- [ ] PostgreSQL 停止状態での `pgextwin install --apply`（中央 296 枠対象、`hypopg` PG18 E2E 基準）または手動配置の前に [インストールガイド](install.md) を確認した。",
+      "after_string": "| `--proof-dir DIR` | ローカル絶対パス | `pgextwin install` に必須の証跡ディレクトリ（`INSTALL-AUTHORIZATION.json`・`INSTALL-AUTHORIZATION.sigstore.json`・`ARTIFACT-PROVENANCE.sigstore.json`）。 |\n| `--apply` / `--replace` | フラグ | 停止済み PostgreSQL への明示的な保護付き Windows NTFS 適用（`OWNERS.json` 管理下ファイルの更新には `--apply --replace` を併用）。 |\n| `--json` | フラグ | 自動化・CI 向けの JSON 形式出力。 |\n\n## 3. 初回チェックリスト\n\n- [ ] `pgextwin --version` が `install` 有効化済みリリース（`{{CLI_INSTALL_VERSION}}`）と一致することを確認した。\n- [ ] `pgextwin download` または `pgextwin install` 実行前に、対象 PostgreSQL メジャーバージョン（`15`〜`19`）とアーキテクチャ（`x64` / `x86`）を確認した。\n- [ ] ASCII 命名規則を満たす新規の `--output DIR` フォルダ名（オフライン `install` 時は `--cache DIR`）を指定した。\n- [ ] `pgextwin verify DIR`（アーキテクチャフィルタなしで全体検証）および `pgextwin install` ドライランを実行し、検証成功を確認した。\n- [ ] PostgreSQL 停止状態での `pgextwin install --apply`（`hypopg` PG18 実 E2E 基準: `CREATE EXTENSION` および `OWNERS.json` 台帳確認まで）または手動配置の前に [インストールガイド](install.md) を確認した。"
+    },
+    {
+      "id": "CORR-13",
+      "pair_id": "CORR-PAIR-07",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-13",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/upgrade-uninstall.md",
+      "contradiction": "Hardcoded CLI 1.0.1, asserted online proof auto-fetching, and referenced 296 central slots.",
+      "before_string": "> **Important:** Under CLI `1.0.1`, `list`, `download`, `verify`, and default `install` (dry-run) never modify PostgreSQL. For any of the 296 central `pgextwin/build` ZIP slots, opt-in `pgextwin install --apply --replace` (with automatic online proof fetching, or `--proof-dir DIR` offline) can replace previously CLI-owned files tracked in `.pgextwin-install\\OWNERS.json` while PostgreSQL is stopped. SQL upgrades (`ALTER EXTENSION ... UPDATE`), `DROP EXTENSION`, and file removal remain administrator-controlled.",
+      "after_string": "> **Important:** Under the install-enabled CLI (`{{CLI_INSTALL_VERSION}}`), `list`, `download`, `verify`, and default `install` (dry-run) never modify PostgreSQL. For eligible central `pgextwin/build` ZIP extensions with verified `--proof-dir DIR` proofs, opt-in `pgextwin install --apply --replace` can replace previously CLI-owned files tracked in `.pgextwin-install\\OWNERS.json` while PostgreSQL is stopped. SQL upgrades (`ALTER EXTENSION ... UPDATE`), `DROP EXTENSION`, and file removal remain administrator-controlled."
+    },
+    {
+      "id": "CORR-14",
+      "pair_id": "CORR-PAIR-07",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-14",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/upgrade-uninstall.md",
+      "contradiction": "CLI 1.0.1 断定・オンライン proof 自動取得断定・296 枠断定を除去し、{{CLI_INSTALL_VERSION}}・--proof-dir 必須へ訂正。",
+      "before_string": "> **重要:** CLI `1.0.1` では、`list`・`download`・`verify` および既定の `install`（ドライラン）は PostgreSQL を一切変更しません。中央ビルド 296 枠の ZIP 拡張については、PostgreSQL 停止状態で明示的に `pgextwin install --apply --replace`（オンライン proof 自動取得、オフライン時は `--proof-dir DIR` 上書き）を実行することで、`.pgextwin-install\\OWNERS.json` 管理下の既存ファイルを安全に置換できます。SQL アップグレード（`ALTER EXTENSION ... UPDATE`）・`DROP EXTENSION`・ファイル削除は引き続き管理者が実施します。",
+      "after_string": "> **重要:** `install` 有効化済み CLI（`{{CLI_INSTALL_VERSION}}`）では、`list`・`download`・`verify` および既定の `install`（ドライラン）は PostgreSQL を一切変更しません。検証済み `--proof-dir DIR` 証跡が揃った中央ビルド ZIP 拡張については、PostgreSQL 停止状態で明示的に `pgextwin install --apply --replace` を実行することで、`.pgextwin-install\\OWNERS.json` 管理下の既存ファイルを安全に置換できます。SQL アップグレード（`ALTER EXTENSION ... UPDATE`）・`DROP EXTENSION`・ファイル削除は引き続き管理者が実施します。"
+    },
+    {
+      "id": "CORR-15",
+      "pair_id": "CORR-PAIR-08",
+      "lang": "en",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-15",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/faq.md",
+      "contradiction": "Hardcoded 1.0.1, asserted online proof auto-fetch, and referenced superseded Option-C 296-slot / installAuthorized=false framing.",
+      "before_string": "### What is pgextwin?\n`pgextwin` is an unofficial Windows PostgreSQL extension catalog, build pipeline (`pgextwin/build`), and standalone CLI (`1.0.1`: `list`, `download`, `verify`, `install`, `--version`, `COMMAND --help`) backed by the signed `pgextwin.catalog.feed/v1` feed (with feed `installAuthorized=false` unchanged).\n\n### Which PostgreSQL versions are supported?\nPostgreSQL **15, 16, 17, 18, and 19** on Windows (`x64` for central builds across all 296 central slots; CLI catalog filtering also supports `--arch x86|all` and `standalone` tools). Because PostgreSQL extension binaries are major-version-specific, always match `--pg MAJOR` to your server.\n\n### Does `pgextwin` modify my PostgreSQL installation or database?\nBy default, no: `list`, `download`, `verify`, and default `install` (dry-run) never touch your PostgreSQL directory. Only opt-in `pgextwin install --apply [--replace]` writes verified central extension files and `.pgextwin-install` (`JOURNAL.json` / `OWNERS.json`) into a stopped Windows NTFS PostgreSQL target using `InstallTrust` verification (online proof auto-fetch, or `--proof-dir DIR` offline). No command modifies Windows services, edits the Windows Registry, reads external config files or custom `PGEXTWIN_*` environment variables, or alters any database.",
+      "after_string": "### What is pgextwin?\n`pgextwin` is an unofficial Windows PostgreSQL extension catalog, build pipeline (`pgextwin/build`, repo ID `1512723678`), and standalone CLI (`{{CLI_INSTALL_VERSION}}`: `list`, `download`, `verify`, `install`, `--version`, `COMMAND --help`) backed by the signed `pgextwin.catalog.feed/v1` feed.\n\n### Which PostgreSQL versions are supported?\nPostgreSQL **15, 16, 17, 18, and 19** on Windows (`x64` for central builds; CLI catalog filtering also supports `--arch x86|all` and `standalone` tools). Because PostgreSQL extension binaries are major-version-specific, always match `--pg MAJOR` to your server.\n\n### Does `pgextwin` modify my PostgreSQL installation or database?\nBy default, no: `list`, `download`, `verify`, and default `install` (dry-run) never touch your PostgreSQL directory. Only opt-in `pgextwin install --apply [--replace]` writes verified central extension files and `.pgextwin-install` (`JOURNAL.json` / `OWNERS.json`) into a stopped Windows NTFS PostgreSQL target after verifying genuine `refs/tags/<releaseTag>` provenance (repo ID `1512723678`) and a same-HEAD `catalog@main` signed grant in `--proof-dir DIR`. No command modifies Windows services, edits the Windows Registry, reads external config files or custom `PGEXTWIN_*` environment variables, or alters any database."
+    },
+    {
+      "id": "CORR-16",
+      "pair_id": "CORR-PAIR-08",
+      "lang": "ja",
+      "supersedes_pr": "#1705",
+      "supersedes_hunk_id": "FLOW-DOC-16",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/faq.md",
+      "contradiction": "1.0.1 断定・オンライン proof 自動取得断定・296 枠・installAuthorized=false 固定記述を除去し、現 build (1512723678) タグ来歴＋catalog@main 同一 HEAD 署名＋--proof-dir 必須へ訂正。",
+      "before_string": "### pgextwin とは何ですか？\n`pgextwin` は、署名済みカタログ（`pgextwin.catalog.feed/v1`、フィードの `installAuthorized=false` は維持）を基盤とする非公式の Windows 版 PostgreSQL 拡張機能カタログ、ビルドパイプライン（`pgextwin/build`）、および単体 CLI（`1.0.1`: `list` / `download` / `verify` / `install` / `--version` / `COMMAND --help`）です。\n\n### 対応している PostgreSQL バージョンは？\nWindows 版 PostgreSQL **15・16・17・18・19** です（中央ビルドは全 296 枠の `x64`。CLI のカタログフィルタは `--arch x86|all` および `standalone` ツールにも対応）。拡張機能バイナリは PostgreSQL メジャーバージョンごとに異なるため、必ずサーバーに合わせて `--pg MAJOR` を指定してください。\n\n### `pgextwin` は PostgreSQL 本体やデータベースを書き換えますか？\n既定動作では書き換えません（`list`・`download`・`verify` および既定の `install` ドライランは PostgreSQL ディレクトリに一切触れません）。明示的に `pgextwin install --apply [--replace]` を指定した場合のみ、既存の `InstallTrust` 検証（オンライン proof 自動取得、オフライン時は `--proof-dir DIR` 上書き）を経て停止済み Windows NTFS 上の PostgreSQL へ検証済み中央ビルド拡張と `.pgextwin-install`（`JOURNAL.json` / `OWNERS.json`）を適用します。いずれのコマンドも Windows サービス変更、Windows レジストリ変更、外部設定ファイルや独自の `PGEXTWIN_*` 環境変数の参照、データベース変更は一切行いません。",
+      "after_string": "### pgextwin とは何ですか？\n`pgextwin` は、署名済みカタログ（`pgextwin.catalog.feed/v1`）を基盤とする非公式の Windows 版 PostgreSQL 拡張機能カタログ、ビルドパイプライン（`pgextwin/build`、repo ID `1512723678`）、および単体 CLI（`{{CLI_INSTALL_VERSION}}`: `list` / `download` / `verify` / `install` / `--version` / `COMMAND --help`）です。\n\n### 対応している PostgreSQL バージョンは？\nWindows 版 PostgreSQL **15・16・17・18・19** です（中央ビルドは `x64`。CLI のカタログフィルタは `--arch x86|all` および `standalone` ツールにも対応）。拡張機能バイナリは PostgreSQL メジャーバージョンごとに異なるため、必ずサーバーに合わせて `--pg MAJOR` を指定してください。\n\n### `pgextwin` は PostgreSQL 本体やデータベースを書き換えますか？\n既定動作では書き換えません（`list`・`download`・`verify` および既定の `install` ドライランは PostgreSQL ディレクトリに一切触れません）。明示的に `pgextwin install --apply [--replace]` を指定した場合のみ、`--proof-dir DIR` 内の現 `pgextwin/build`（repo ID `1512723678`、`refs/tags/<releaseTag>`）真正来歴および同一 HEAD の `catalog@main` 署名 grant を検証した上で、停止済み Windows NTFS 上の PostgreSQL へ検証済み中央ビルド拡張と `.pgextwin-install`（`JOURNAL.json` / `OWNERS.json`）を適用します。いずれのコマンドも Windows サービス変更、Windows レジストリ変更、外部設定ファイルや独自の `PGEXTWIN_*` 環境変数の参照、データベース変更は一切行いません。"
+    },
+    {
+      "id": "CORR-17",
+      "pair_id": "CORR-PAIR-09",
+      "lang": "en",
+      "supersedes_pr": "#1703",
+      "supersedes_hunk_id": "INST-DOC-03",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/install.md",
+      "contradiction": "Used PG17 vector example instead of canonical PG18 hypopg E2E baseline and omitted current build repo ID 1512723678 new tag provenance + same-HEAD catalog@main feed/grant signing.",
+      "before_string": "1. **Prepare `--proof-dir DIR`** (must be an absolute local directory separate from the bundle/cache) containing all three signed proof files:\n   - `INSTALL-AUTHORIZATION.json` (`schemaVersion`: `pgextwin.install-authorization/v1`, validity window `<= 30 days`, authorization sequence `>= {{INSTALL_SEQUENCE_FLOOR}}`)\n   - `INSTALL-AUTHORIZATION.sigstore.json` (verified offline against `pgextwin/catalog` `refs/heads/main` and enrolled approval workflow `{{INSTALL_APPROVAL_WORKFLOW}}`)\n   - `ARTIFACT-PROVENANCE.sigstore.json` (verified offline against `pgextwin/build` `refs/tags/<releaseTag>` and enrolled build workflow `{{INSTALL_BUILD_WORKFLOW}}`)\n2. **Run a dry-run verification plan first** (no PostgreSQL file changed):\n\n```powershell\npgextwin install vector --version {{EXAMPLE_VECTOR_VERSION}} --revision {{EXAMPLE_VECTOR_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\vector-pg17\n```\n\n   For air-gapped or pre-cached installations, pass `--offline` with either `--cache DIR` or `--bundle DIR`:\n\n```powershell\npgextwin install vector --version {{EXAMPLE_VECTOR_VERSION}} --revision {{EXAMPLE_VECTOR_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe\" --offline --cache C:\\pgextwin-cache --proof-dir C:\\pgextwin-proofs\\vector-pg17\n```\n\n3. **Stop the PostgreSQL service**, then run with `--apply` to execute the protected NTFS transaction (add `--replace` only when intentionally updating files already owned by `pgextwin`):\n\n```powershell\npgextwin install vector --version {{EXAMPLE_VECTOR_VERSION}} --revision {{EXAMPLE_VECTOR_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\vector-pg17 --apply\n```\n\n4. **Start PostgreSQL**, connect with `psql`, and run `CREATE EXTENSION <extension_name>;` (configure `shared_preload_libraries` first if required by the extension).",
+      "after_string": "1. **Prepare `--proof-dir DIR`** (must be an absolute local directory separate from the bundle/cache) containing all three signed proof files:\n   - `INSTALL-AUTHORIZATION.json` (`schemaVersion`: `pgextwin.install-authorization/v1`, validity window `<= 30 days`, authorization sequence `>= {{INSTALL_SEQUENCE_FLOOR}}`, signed at the same `catalog@main` HEAD as the re-signed feed)\n   - `INSTALL-AUTHORIZATION.sigstore.json` (verified offline against `pgextwin/catalog` `refs/heads/main` and pinned `InstallApprovalWorkflow` `{{INSTALL_APPROVAL_WORKFLOW}}`)\n   - `ARTIFACT-PROVENANCE.sigstore.json` (verified offline against current `pgextwin/build` repo ID `1512723678` `refs/tags/<releaseTag>` — e.g. `hypopg/v1.4.6-windows.2` — and pinned `InstallBuildWorkflow` `{{INSTALL_BUILD_WORKFLOW}}`; no legacy attestation pin is used)\n2. **Run a dry-run verification plan first** (no PostgreSQL file changed; baseline example: `hypopg` on PostgreSQL `18`):\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18\n```\n\n   For air-gapped or pre-cached installations, pass `--offline` with either `--cache DIR` or `--bundle DIR`:\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --offline --cache C:\\pgextwin-cache --proof-dir C:\\pgextwin-proofs\\hypopg-pg18\n```\n\n3. **Stop the PostgreSQL service**, then run with `--apply` to execute the protected NTFS transaction (add `--replace` only when intentionally updating files already owned by `pgextwin`):\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18 --apply\n```\n\n4. **Start PostgreSQL**, connect with `psql`, run `CREATE EXTENSION hypopg;` (configure `shared_preload_libraries` first if required by the extension), and confirm `.pgextwin-install\\OWNERS.json` records the installed files."
+    },
+    {
+      "id": "CORR-18",
+      "pair_id": "CORR-PAIR-09",
+      "lang": "ja",
+      "supersedes_pr": "#1703",
+      "supersedes_hunk_id": "INST-DOC-04",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/install.md",
+      "contradiction": "PG17 vector 例示を PG18 hypopg 実 E2E 基準（CREATE EXTENSION・OWNERS.json 確認）へ統一し、現 build repo ID 1512723678 新規タグ来歴＋catalog@main 同一 HEAD 署名を明記（legacy pin 不要）。",
+      "before_string": "1. **独立したローカル絶対パスに `--proof-dir DIR` を準備**し、以下の署名付き証跡 3 ファイルを配置します。\n   - `INSTALL-AUTHORIZATION.json`（`schemaVersion`: `pgextwin.install-authorization/v1`、有効期限 `<= 30 日`、認可シーケンス `>= {{INSTALL_SEQUENCE_FLOOR}}`）\n   - `INSTALL-AUTHORIZATION.sigstore.json`（`pgextwin/catalog` `refs/heads/main` および登録済み承認ワークフロー `{{INSTALL_APPROVAL_WORKFLOW}}` に対してオフライン検証）\n   - `ARTIFACT-PROVENANCE.sigstore.json`（`pgextwin/build` `refs/tags/<releaseTag>` および登録済みビルドワークフロー `{{INSTALL_BUILD_WORKFLOW}}` に対してオフライン検証）\n2. **まずドライラン検証計画を実行**します（PostgreSQL ファイルは変更されません）。\n\n```powershell\npgextwin install vector --version {{EXAMPLE_VECTOR_VERSION}} --revision {{EXAMPLE_VECTOR_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\vector-pg17\n```\n\n   エアギャップ環境や事前キャッシュ済みパッケージを利用する場合は、`--offline` と `--cache DIR` または `--bundle DIR` を指定します。\n\n```powershell\npgextwin install vector --version {{EXAMPLE_VECTOR_VERSION}} --revision {{EXAMPLE_VECTOR_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe\" --offline --cache C:\\pgextwin-cache --proof-dir C:\\pgextwin-proofs\\vector-pg17\n```\n\n3. **PostgreSQL サービスを停止**した上で、`--apply` を付けて保護付き NTFS トランザクションを実行します（既存の `pgextwin` 管理下ファイルを意図的に更新する場合のみ `--replace` を併用します）。\n\n```powershell\npgextwin install vector --version {{EXAMPLE_VECTOR_VERSION}} --revision {{EXAMPLE_VECTOR_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\vector-pg17 --apply\n```\n\n4. **PostgreSQL を起動**し、`psql` で接続して `CREATE EXTENSION <extension_name>;` を実行します（`shared_preload_libraries` が必要な拡張では事前に設定します）。",
+      "after_string": "1. **独立したローカル絶対パスに `--proof-dir DIR` を準備**し、以下の署名付き証跡 3 ファイルを配置します。\n   - `INSTALL-AUTHORIZATION.json`（`schemaVersion`: `pgextwin.install-authorization/v1`、有効期限 `<= 30 日`、認可シーケンス `>= {{INSTALL_SEQUENCE_FLOOR}}`、feed 再署名と同一の `catalog@main` HEAD で署名）\n   - `INSTALL-AUTHORIZATION.sigstore.json`（`pgextwin/catalog` `refs/heads/main` および固定値 `InstallApprovalWorkflow` `{{INSTALL_APPROVAL_WORKFLOW}}` に対してオフライン検証）\n   - `ARTIFACT-PROVENANCE.sigstore.json`（現 `pgextwin/build` repo ID `1512723678` の `refs/tags/<releaseTag>`［例: `hypopg/v1.4.6-windows.2`］および固定値 `InstallBuildWorkflow` `{{INSTALL_BUILD_WORKFLOW}}` に対してオフライン検証。旧リポジトリの legacy pin は使用しません）\n2. **まずドライラン検証計画を実行**します（PostgreSQL ファイルは変更されません。基準例: PostgreSQL `18` の `hypopg`）。\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18\n```\n\n   エアギャップ環境や事前キャッシュ済みパッケージを利用する場合は、`--offline` と `--cache DIR` または `--bundle DIR` を指定します。\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --offline --cache C:\\pgextwin-cache --proof-dir C:\\pgextwin-proofs\\hypopg-pg18\n```\n\n3. **PostgreSQL サービスを停止**した上で、`--apply` を付けて保護付き NTFS トランザクションを実行します（既存の `pgextwin` 管理下ファイルを意図的に更新する場合のみ `--replace` を併用します）。\n\n```powershell\npgextwin install hypopg --version {{HYPOPG_PG18_VERSION}} --revision {{HYPOPG_PG18_REVISION}} --pg-config \"C:\\Program Files\\PostgreSQL\\18\\bin\\pg_config.exe\" --proof-dir C:\\pgextwin-proofs\\hypopg-pg18 --apply\n```\n\n4. **PostgreSQL を起動**し、`psql` で接続して `CREATE EXTENSION hypopg;` を実行し（`shared_preload_libraries` が必要な拡張では事前に設定）、`.pgextwin-install\\OWNERS.json` 台帳に導入ファイルが記録されたことを確認します。"
+    }
+  ]
+}
