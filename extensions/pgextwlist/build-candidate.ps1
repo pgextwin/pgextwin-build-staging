@@ -127,7 +127,7 @@ try {
 $smokeText = $smokeOutput -join "`n"
 foreach ($check in @('guc_extensions=dblink', 'smoke_user_is_super=false', 'whitelisted_dblink_installed=true',
                      'dblink_works=true', 'dblink_query=42', 'dblink_disconnect=true',
-                     'nonwhitelisted_postgres_fdw_blocked=true', 'nonwhitelisted_not_installed=true',
+                     'nonwhitelisted_postgres_fdw_blocked=t', 'nonwhitelisted_not_installed=true',
                      'whitelisted_dblink_dropped=true')) {
     if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
 }
