@@ -51,10 +51,14 @@ Write-Host "ICONV_HEADER $(Test-Path "$pg\include\iconv.h")"
     $receipt.phase='sources'
     $ErrorActionPreference='Stop'
 function Get-PinnedSource([string]$Url,[string]$Path,[string]$Commit){
-    git -c core.autocrlf=false clone --no-checkout --quiet $Url $Path
+    git -c core.autocrlf=false -c core.eol=lf clone --no-checkout --quiet $Url $Path
     if($LASTEXITCODE -ne 0){throw "Clone failed: $Url"}
     git -C $Path config core.autocrlf false
     if($LASTEXITCODE -ne 0){throw 'Config failed'}
+    # MariaDB .gitattributes: '* text=auto'. Pin LF before checkout on Windows
+    # so worktree COPYING.LIB matches the exact committed license blob.
+    git -C $Path config core.eol lf
+    if($LASTEXITCODE -ne 0){throw 'EOL config failed'}
     git -C $Path checkout --detach --quiet $Commit
     if($LASTEXITCODE -ne 0){throw "Checkout failed: $Url"}
     $fixed=(& git -C $Path rev-parse HEAD).Trim()
