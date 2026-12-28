@@ -11,6 +11,7 @@ import importlib.util
 import json
 from pathlib import Path
 import muse_admin_readback as admin
+import archive27_presentation as archive_input
 
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
@@ -57,7 +58,7 @@ def observed_for(kind,m,current):
 def semantic_archive(row):
     return (row["repositoryId"],row["fullName"],row["visibility"],row["archived"])
 
-def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL,protection_path=admin.PROTECTION,namespace_path=admin.NAMESPACE):
+def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additional_path=admin.ADDITIONAL,protection_path=admin.PROTECTION,namespace_path=admin.NAMESPACE,archive_path=archive_input.PROJECTION):
     # Existing #1608 invariant checker validates its historical source, not a
     # newly imposed live condition. Its status/counters remain immutable.
     readiness=json.loads(bound(readiness_dir/"phase-b-cutover-readiness.json",BASE_SHA))
@@ -99,6 +100,7 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
     plan_arch={(r["id"],r["full_name"],r["visibility"],r["archived"]) for r in plan["archive_expectations"]}
     if set(map(semantic_archive,archive))!=plan_arch or len(archive)!=len(plan_arch):raise ValueError("archive identity mismatch")
     if set(plan["archive_ids"])&{x["repository_id"] for x in plan["steps"]}:raise ValueError("archive action overlap")
+    archive_presentation=archive_input.join_archive(archive_input.load(archive_path),readiness,targets,plan)
     # The previous comparators own their comparisons. Bind every resulting
     # field to the existing Phase B step, rather than running another parity audit.
     clean_fields={}
@@ -180,7 +182,7 @@ def compose(readiness_dir,measurement_path,admin_path=admin.PROJECTION,additiona
                 "publicProjectionSha256":admin.NAMESPACE_SHA,"independentlyRetrieved":False,
                 "namespaceObservations":namespace["namespaceObservations"],"executionTimeRecheck":"existing Phase B preflight unchanged"},
             "existingPlanSha256":plan["plan_sha256"],"lines":lines,
-            "archive27":{"count":len(archive),"rows":archive,"actionTargetOverlap":0,"laterDecision":None},
+            "archive27":archive_presentation,
             "legacyCatalogPagesStop":{"step":"C-2","observedEnabled":admin_by_id[1405939279]["pages"]["present"],
                                       "conditionalGoalEnabled":False,"actualStopObserved":False,"observedSource":"Muse 09:02 current Pages readback"},
             "existingPlannerUnsupplied":plan["unsupplied"],"existingPlannerSettingsReady":plan["settings_ready"],
@@ -198,6 +200,7 @@ def main():
     p.add_argument("--additional-admin-readback",type=Path,default=admin.ADDITIONAL)
     p.add_argument("--protection-readback",type=Path,default=admin.PROTECTION)
     p.add_argument("--namespace-readback",type=Path,default=admin.NAMESPACE)
+    p.add_argument("--archive-readback",type=Path,default=archive_input.PROJECTION)
     a=p.parse_args()
-    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback,a.protection_readback,a.namespace_readback),ensure_ascii=False,indent=2))
+    print(json.dumps(compose(a.readiness_dir,a.measurement,a.admin_readback,a.additional_admin_readback,a.protection_readback,a.namespace_readback,a.archive_readback),ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
