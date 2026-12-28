@@ -151,25 +151,35 @@ $generatedSqlItem = Get-ChildItem -LiteralPath $pkgRoot -Recurse -Filter 'pg_tok
 if (-not $generatedSqlItem) { throw "Generated SQL file not found under $pkgRoot" }
 Write-Host "Generated SQL: $($generatedSqlItem.FullName) ($($generatedSqlItem.Length) bytes)"
 
-# Verify generated Cargo.lock inventory (upstream does not commit Cargo.lock)
+# Verify active compiled dependency graph (Cargo.lock lists optional deps even when disabled;
+# cargo tree --no-default-features --features pg18 shows the actual compiled crates).
 $lockPath = Join-Path $buildSrc 'Cargo.lock'
 $lockSha256 = ''
-$resolvedKeyCrates = [ordered]@{}
 if (Test-Path -LiteralPath $lockPath) {
     $lockSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $lockPath).Hash.ToLowerInvariant()
-    $lockRaw = [IO.File]::ReadAllText($lockPath)
-    $keyNames = @('pgrx', 'lindera', 'lindera-ipadic', 'jieba-rs', 'tokenizers', 'tocken', 'rust-stemmers', 'onig', 'onig_sys', 'esaxx-rs', 'regex', 'unicode-normalization', 'unicode-segmentation')
-    foreach ($kn in $keyNames) {
-        $m = [regex]::Match($lockRaw, '(?ms)\[\[package\]\]\r?\nname = "' + [regex]::Escape($kn) + '"\r?\nversion = "([^"]+)"')
-        if ($m.Success) {
-            $resolvedKeyCrates[$kn] = $m.Groups[1].Value
-        }
-    }
-    if ($resolvedKeyCrates.Contains('lindera-ipadic')) {
-        throw "Unexpected lindera-ipadic resolved into build despite excluded lindera-* features!"
-    }
-    Write-Host ("Resolved key crates: " + (($resolvedKeyCrates.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', '))
 }
+$resolvedKeyCrates = [ordered]@{}
+Push-Location -LiteralPath $buildSrc
+try {
+    $treeLines = @(& cargo tree --no-default-features --features $PgFeature --edges normal --prefix none --format '{p}' 2>&1)
+    Assert-LastExit 'cargo tree'
+} finally {
+    Pop-Location
+}
+$treeText = $treeLines -join "`n"
+foreach ($excluded in @('lindera-ipadic', 'lindera-ipadic-neologd', 'lindera-unidic', 'lindera-ko-dic', 'lindera-cc-cedict')) {
+    if ($treeText -match ('(?m)^' + [regex]::Escape($excluded) + '\s+v')) {
+        throw "Excluded Lindera dictionary crate compiled into build: $excluded"
+    }
+}
+$keyNames = @('pgrx', 'lindera', 'lindera-dictionary', 'jieba-rs', 'tokenizers', 'tocken', 'rust-stemmers', 'onig', 'onig_sys', 'esaxx-rs', 'regex', 'unicode-normalization', 'unicode-segmentation')
+foreach ($kn in $keyNames) {
+    $m = [regex]::Match($treeText, '(?m)^' + [regex]::Escape($kn) + '\s+v([^\s]+)')
+    if ($m.Success) {
+        $resolvedKeyCrates[$kn] = $m.Groups[1].Value
+    }
+}
+Write-Host ("Compiled key crates: " + (($resolvedKeyCrates.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', '))
 
 # Verify DLL exports and dependents
 $exportsOut = @(& dumpbin /nologo /exports $dll 2>&1)
