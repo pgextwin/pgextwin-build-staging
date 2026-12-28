@@ -1,9 +1,9 @@
-name: wrappers Windows candidate probe (PG18 x64)
+name: wrappers Windows candidate probe (PG19 x64)
 on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Exact PG18 candidate commit SHA
+        description: Exact PG19 candidate commit SHA
         required: true
         type: string
       probe_feature:
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Execute one PG18 x64 candidate frame
+      - name: Execute one PG19 x64 candidate frame
         shell: pwsh
         env:
           PROBE_FEATURE: ${{ inputs.probe_feature }}
@@ -36,7 +36,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: wrappers-pg18-receipt
+          name: wrappers-pg19-receipt
           path: ${{ runner.temp }}/candidate-probe-receipt.json
           if-no-files-found: error
           retention-days: 7
