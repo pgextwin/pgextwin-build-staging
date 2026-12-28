@@ -90,6 +90,7 @@ jobs:
           listen_addresses = '127.0.0.1'
           pljava.libjvm_location = '$jvm'
           pljava.vmoptions = '-Djava.security.manager=allow -Xshare:off'
+          client_min_messages = debug1
           logging_collector = on
           log_directory = 'log'
           log_filename = 'postgresql.log'
@@ -106,8 +107,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
             $psql = "$pg\bin\psql.exe"
-            $base = @('-h','127.0.0.1','-p','55434','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At',
-                      '-c',"SET statement_timeout = '90s'; SET client_min_messages = 'debug1';")
+            $base = @('-h','127.0.0.1','-p','55434','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At')
             $ceOut = "$env:RUNNER_TEMP\create-ext.out"; $ceErr = "$env:RUNNER_TEMP\create-ext.err"
             $ceArgs = @base + @('-c','CREATE EXTENSION pljava;')
             $proc = Start-Process -FilePath $psql -ArgumentList $ceArgs -PassThru -NoNewWindow `
