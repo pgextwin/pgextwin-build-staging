@@ -143,9 +143,11 @@ jobs:
           log_directory = 'log'
           log_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start > "$env:RUNNER_TEMP\pgctl.out" 2>&1
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -t 60 -w start > "$env:RUNNER_TEMP\pgctl.out" 2>&1
           Get-Content "$env:RUNNER_TEMP\pgctl.out" -ErrorAction SilentlyContinue | Out-Host
-          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          Write-Host "PGCTL_START_EXIT $LASTEXITCODE"
+          Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'pg_ctl start failed' }
           function Run-Timed([string]$label, [string]$exe, [string[]]$argv, [int]$sec) {
             $o = "$env:RUNNER_TEMP\$label.out"; $e = "$env:RUNNER_TEMP\$label.err"
             $proc = Start-Process -FilePath $exe -ArgumentList $argv -PassThru -NoNewWindow -RedirectStandardOutput $o -RedirectStandardError $e
