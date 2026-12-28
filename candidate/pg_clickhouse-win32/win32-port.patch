@@ -1,0 +1,492 @@
+diff --git a/src/binary/binary.c b/src/binary/binary.c
+index 35859f6..2973e97 100644
+--- a/src/binary/binary.c
++++ b/src/binary/binary.c
+@@ -20,7 +20,9 @@
+ #define CHC_NO_ASYNC
+ #include "clickhouse-client.h"
+ #include "clickhouse-compression.h"
++#ifndef WIN32
+ #include "clickhouse-openssl.h"
++#endif
+ #include "clickhouse-posix-io.h"
+ #include "clickhouse.h"
+ 
+diff --git a/src/binary/binary_internal.h b/src/binary/binary_internal.h
+index 3124195..e40e344 100644
+--- a/src/binary/binary_internal.h
++++ b/src/binary/binary_internal.h
+@@ -10,10 +10,14 @@
+ 
+ #include "postgres.h"
+ 
++#ifndef WIN32
+ #include <openssl/ssl.h>
++#endif
+ 
+ #include "clickhouse-client.h"
++#ifndef WIN32
+ #include "clickhouse-openssl.h"
++#endif
+ #include "clickhouse-posix-io.h"
+ #include "clickhouse.h"
+ 
+@@ -55,12 +59,18 @@ struct ch_binary_connection_t {
+     /* Compression codec used by chc_client. */
+     chc_codec codec;
+ 
++#ifdef WIN32
++    intptr_t fd; /* INVALID_SOCKET once closed by reset_cb */
++#else
+     int fd; /* -1 once closed by reset_cb */
+     SSL_CTX* ssl_ctx;
+     SSL* ssl;
++#endif
+     bool tls;
+     chc_posix_io posix_state;
++#ifndef WIN32
+     chc_openssl_io openssl_state;
++#endif
+ 
+     /* Per-query cancel callback (no userdata). */
+     bool (*check_cancel_fn)(void);
+diff --git a/src/binary/connection.c b/src/binary/connection.c
+index c292cd7..fd0c238 100644
+--- a/src/binary/connection.c
++++ b/src/binary/connection.c
+@@ -10,21 +10,28 @@
+ #include "postgres.h"
+ 
+ #include <errno.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/types.h>
++#ifdef WIN32
++#include <winsock2.h>
++#include <ws2tcpip.h>
++#else
+ #include <netdb.h>
+ #include <netinet/in.h>
+ #include <netinet/tcp.h>
+-#include <stdio.h>
+-#include <string.h>
+ #include <sys/socket.h>
+-#include <sys/types.h>
+ #include <unistd.h>
++#endif
+ 
+ #include "utils/memutils.h"
+ #include "utils/palloc.h"
+ 
++#ifndef WIN32
+ #include <openssl/err.h>
+ #include <openssl/ssl.h>
+ #include <openssl/x509v3.h>
++#endif
+ 
+ #include "binary_internal.h"
+ #include "engine.h"
+@@ -74,6 +81,7 @@ binary_conn_reset_cb(void* arg) {
+         chc_client_close(conn->client);
+         conn->client = NULL;
+     }
++#ifndef WIN32
+     if (conn->ssl) {
+         SSL_shutdown(conn->ssl);
+         SSL_free(conn->ssl);
+@@ -83,22 +91,36 @@ binary_conn_reset_cb(void* arg) {
+         SSL_CTX_free(conn->ssl_ctx);
+         conn->ssl_ctx = NULL;
+     }
++#endif
++#ifdef WIN32
++    if (conn->fd != (intptr_t) INVALID_SOCKET) {
++        closesocket((SOCKET) conn->fd);
++        conn->fd = (intptr_t) INVALID_SOCKET;
++    }
++#else
+     if (conn->fd >= 0) {
+         close(conn->fd);
+         conn->fd = -1;
+     }
++#endif
+ }
+ 
+ void
+ ch_binary_set_deadline(ch_binary_connection_t* conn, int64_t deadline_us) {
++#ifndef WIN32
+     if (conn->tls) {
+         chc_openssl_io_set_deadline(&conn->openssl_state, deadline_us);
+-    } else {
+-        chc_posix_io_set_deadline(&conn->posix_state, deadline_us);
++        return;
+     }
++#endif
++    chc_posix_io_set_deadline(&conn->posix_state, deadline_us);
+ }
+ 
++#ifdef WIN32
++static intptr_t
++#else
+ static int
++#endif
+ tcp_connect(const char* host, int port) {
+     struct addrinfo hints = {};
+     struct addrinfo* res  = NULL;
+@@ -119,11 +141,28 @@ tcp_connect(const char* host, int port) {
+         );
+     }
+ 
++#ifdef WIN32
++    SOCKET fd      = INVALID_SOCKET;
++    int save_errno = WSAECONNREFUSED;
++#else
+     int fd         = -1;
+     int save_errno = ECONNREFUSED;
++#endif
+ 
+     for (struct addrinfo* ai = res; ai; ai = ai->ai_next) {
+         fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
++#ifdef WIN32
++        if (fd == INVALID_SOCKET) {
++            save_errno = WSAGetLastError();
++            continue;
++        }
++        if (connect(fd, ai->ai_addr, (int) ai->ai_addrlen) == 0) {
++            break;
++        }
++        save_errno = WSAGetLastError();
++        closesocket(fd);
++        fd = INVALID_SOCKET;
++#else
+         if (fd < 0) {
+             save_errno = errno;
+             continue;
+@@ -134,9 +173,14 @@ tcp_connect(const char* host, int port) {
+         save_errno = errno;
+         close(fd);
+         fd = -1;
++#endif
+     }
+     freeaddrinfo(res);
++#ifdef WIN32
++    if (fd == INVALID_SOCKET) {
++#else
+     if (fd < 0) {
++#endif
+         ereport(
+             ERROR,
+             errcode(ERRCODE_FDW_UNABLE_TO_ESTABLISH_CONNECTION),
+@@ -148,11 +192,18 @@ tcp_connect(const char* host, int port) {
+ 
+     int one = 1;
+ 
++#ifdef WIN32
++    (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, (const char*) &one, sizeof(one));
++    (void)setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, (const char*) &one, sizeof(one));
++    return (intptr_t) fd;
++#else
+     (void)setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+     (void)setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, sizeof(one));
+     return fd;
++#endif
+ }
+ 
++#ifndef WIN32
+ /*
+  * Map the min_tls_version option to an OpenSSL protocol-version constant.
+  * Returns 0 to leave OpenSSL's default (no minimum forced).
+@@ -264,6 +315,29 @@ tls_connect(ch_binary_connection_t* conn, const char* host, tls_version min_vers
+     }
+ }
+ 
++#else  /* WIN32 */
++/*
++ * The Windows candidate build carries no OpenSSL: HTTP(S) goes through
++ * libcurl with Windows Schannel, and the native (binary) driver is
++ * plain-TCP only for now.  Fail loudly instead of silently downgrading
++ * a secure native connection to plaintext.
++ */
++static void
++tls_connect(ch_binary_connection_t* conn, const char* host, tls_version min_version) {
++    (void) conn;
++    (void) host;
++    (void) min_version;
++    ereport(
++        ERROR,
++        errcode(ERRCODE_FDW_UNABLE_TO_ESTABLISH_CONNECTION),
++        errmsg("pg_clickhouse: secure native (binary) connections are not "
++               "supported in the Windows build"),
++        errhint("Use the HTTP driver (libcurl with Windows Schannel) for TLS, "
++                "or a plain native connection.")
++    );
++}
++#endif /* WIN32 */
++
+ ch_binary_connection_t*
+ ch_binary_connect(ch_connection_details* details) {
+     int port;
+@@ -283,7 +357,11 @@ ch_binary_connect(ch_connection_details* details) {
+     {
+         conn                = palloc0(sizeof(*conn));
+         conn->cxt           = cxt;
++#ifdef WIN32
++        conn->fd            = (intptr_t) INVALID_SOCKET;
++#else
+         conn->fd            = -1;
++#endif
+         conn->tls           = tls;
+         conn->reset_cb.func = binary_conn_reset_cb;
+         conn->reset_cb.arg  = conn;
+@@ -294,9 +372,11 @@ ch_binary_connect(ch_connection_details* details) {
+         conn->fd = tcp_connect(host, port);
+         if (tls) {
+             tls_connect(conn, host, details->min_tls_version);
++#ifndef WIN32
+             chc_openssl_io_init(
+                 &conn->openssl_state, &conn->io, conn->ssl, cancel_adapter, conn
+             );
++#endif
+         } else {
+             chc_posix_io_init(
+                 &conn->posix_state, &conn->io, conn->fd, cancel_adapter, conn
+diff --git a/src/binary/select.c b/src/binary/select.c
+index 8ede414..62a0a08 100644
+--- a/src/binary/select.c
++++ b/src/binary/select.c
+@@ -17,6 +17,9 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <time.h>
++#ifdef WIN32
++#include <windows.h>
++#endif
+ 
+ #include "utils/memutils.h"
+ #include "utils/palloc.h"
+@@ -126,10 +129,21 @@ pump_one(ch_binary_response_t* resp) {
+ 
+ static int64_t
+ drain_now_us(void) {
++#ifdef WIN32
++    /* Same QueryPerformanceCounter base as chc__posix_now_us on Windows. */
++    LARGE_INTEGER freq, counter;
++
++    QueryPerformanceFrequency(&freq);
++    QueryPerformanceCounter(&counter);
++    return (int64_t) ((counter.QuadPart / freq.QuadPart) * 1000000 +
++                      ((counter.QuadPart % freq.QuadPart) * 1000000) /
++                          freq.QuadPart);
++#else
+     struct timespec ts;
+ 
+     clock_gettime(CLOCK_MONOTONIC, &ts);
+     return (int64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
++#endif
+ }
+ 
+ /*
+diff --git a/src/http.c b/src/http.c
+index f34afbb..82fefb5 100644
+--- a/src/http.c
++++ b/src/http.c
+@@ -22,7 +22,12 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++#ifdef WIN32
++#include <windows.h>
++#include <rpc.h>
++#else
+ #include <uuid/uuid.h>
++#endif
+ 
+ #include "postgres.h"
+ 
+@@ -560,7 +565,9 @@ ch_http_stream_end(HttpStream* stream) {
+ HttpStream*
+ ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
+     HttpStream* stream;
++#ifndef WIN32
+     uuid_t id;
++#endif
+ 
+     stream = calloc(1, sizeof(HttpStream));
+     if (!stream) {
+@@ -572,8 +579,25 @@ ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
+     stream->streaming = req->stream_chunks;
+ 
+     /* Generate query ID */
++#ifdef WIN32
++    {
++        UUID        win_id;
++        RPC_CSTR    win_id_str = NULL;
++
++        if (UuidCreate(&win_id) == RPC_S_OK &&
++            UuidToStringA(&win_id, &win_id_str) == RPC_S_OK && win_id_str) {
++            snprintf(stream->query_id, sizeof(stream->query_id), "%s",
++                     (const char*) win_id_str);
++            RpcStringFreeA(&win_id_str);
++        } else {
++            snprintf(stream->query_id, sizeof(stream->query_id), "%s",
++                     "00000000-0000-0000-0000-000000000000");
++        }
++    }
++#else
+     uuid_generate(id);
+     uuid_unparse(id, stream->query_id);
++#endif
+ 
+     /*
+      * Each HttpStream owns its easy handle, so concurrent foreign scans in
+diff --git a/vendor/pg-clickhouse-c/clickhouse-c/clickhouse-posix-io.h b/vendor/pg-clickhouse-c/clickhouse-c/clickhouse-posix-io.h
+index 073a08d..665040c 100644
+--- a/vendor/pg-clickhouse-c/clickhouse-c/clickhouse-posix-io.h
++++ b/vendor/pg-clickhouse-c/clickhouse-c/clickhouse-posix-io.h
+@@ -10,6 +10,7 @@
+ #define CLICKHOUSE_POSIX_IO_H
+ 
+ #include <stdbool.h>
++#include <stdint.h>
+ 
+ #include "clickhouse.h"
+ 
+@@ -18,14 +19,15 @@ extern "C" {
+ #endif
+ 
+ typedef struct chc_posix_io {
+-    int   fd;
++    /* POSIX fd, or a Winsock SOCKET widened to intptr_t on Windows. */
++    intptr_t fd;
+     bool (*check_cancel)(void *ud);
+     void *cancel_ud;
+     /* Monotonic-us deadline applied to each blocking read. 0 disables. */
+     int64_t deadline_us;
+ } chc_posix_io;
+ 
+-void chc_posix_io_init(chc_posix_io *state, chc_io *out_io, int fd,
++void chc_posix_io_init(chc_posix_io *state, chc_io *out_io, intptr_t fd,
+                        bool (*check_cancel)(void *), void *cancel_ud);
+ 
+ /* Bound subsequent reads by absolute CLOCK_MONOTONIC microseconds; 0 = none. */
+@@ -35,21 +37,35 @@ void chc_posix_io_set_deadline(chc_posix_io *state, int64_t deadline_us);
+ 
+ #include <errno.h>
+ #include <limits.h>
+-#include <poll.h>
+ #include <string.h>
+ #include <time.h>
++#if defined(_WIN32)
++#include <winsock2.h>
++#include <windows.h>
++#else
++#include <poll.h>
+ #include <unistd.h>
++#endif
+ 
+ static int64_t
+ chc__posix_now_us(void)
+ {
++#if defined(_WIN32)
++    LARGE_INTEGER freq, counter;
++    QueryPerformanceFrequency(&freq);
++    QueryPerformanceCounter(&counter);
++    return (int64_t) ((counter.QuadPart / freq.QuadPart) * 1000000 +
++                      ((counter.QuadPart % freq.QuadPart) * 1000000) /
++                          freq.QuadPart);
++#else
+     struct timespec ts;
+     clock_gettime(CLOCK_MONOTONIC, &ts);
+     return (int64_t) ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
++#endif
+ }
+ 
+ static int
+-chc__posix_wait_readable(int fd, int64_t deadline_us, chc_err *err)
++chc__posix_wait_readable(intptr_t fd, int64_t deadline_us, chc_err *err)
+ {
+     if (deadline_us == 0) return CHC_OK;
+     for (;;) {
+@@ -58,14 +74,25 @@ chc__posix_wait_readable(int fd, int64_t deadline_us, chc_err *err)
+             return chc__err_set(err, CHC_ERR_IO, "read timeout");
+         int64_t rem_ms = (deadline_us - now + 999) / 1000;
+         if (rem_ms > INT_MAX) rem_ms = INT_MAX;
+-        struct pollfd pfd = { .fd = fd, .events = POLLIN, .revents = 0 };
++#if defined(_WIN32)
++        WSAPOLLFD pfd = { .fd = (SOCKET) fd, .events = POLLIN, .revents = 0 };
++        int pr = WSAPoll(&pfd, 1, (int) rem_ms);
++        if (pr > 0) return CHC_OK;
++        if (pr == 0)
++            return chc__err_set(err, CHC_ERR_IO, "read timeout");
++        if (WSAGetLastError() == WSAEINTR) continue;
++        return chc__err_set(err, CHC_ERR_IO, "WSAPoll: WSA error %d",
++                            WSAGetLastError());
++#else
++        struct pollfd pfd = { .fd = (int) fd, .events = POLLIN, .revents = 0 };
+         int pr = poll(&pfd, 1, (int) rem_ms);
+         if (pr > 0) return CHC_OK;
+         if (pr == 0)
+             return chc__err_set(err, CHC_ERR_IO, "read timeout");
+         if (errno == EINTR) continue;
+         return chc__err_set(err, CHC_ERR_IO, "poll(fd=%d): %s",
+-                            fd, strerror(errno));
++                            (int) fd, strerror(errno));
++#endif
+     }
+ }
+ 
+@@ -76,11 +103,20 @@ chc__posix_read(void *ud, void *buf, size_t len, size_t *out_n, chc_err *err)
+     for (;;) {
+         int rc = chc__posix_wait_readable(s->fd, s->deadline_us, err);
+         if (rc != CHC_OK) return rc;
+-        ssize_t n = read(s->fd, buf, len);
++#if defined(_WIN32)
++        int chunk = len > (size_t) INT_MAX ? INT_MAX : (int) len;
++        int n = recv((SOCKET) s->fd, (char *) buf, chunk, 0);
++        if (n >= 0) { *out_n = (size_t) n; return CHC_OK; }
++        if (WSAGetLastError() == WSAEINTR) continue;
++        return chc__err_set(err, CHC_ERR_IO, "recv: WSA error %d",
++                            WSAGetLastError());
++#else
++        ssize_t n = read((int) s->fd, buf, len);
+         if (n >= 0) { *out_n = (size_t) n; return CHC_OK; }
+         if (errno == EINTR) continue;
+         return chc__err_set(err, CHC_ERR_IO, "read(fd=%d): %s",
+-                            s->fd, strerror(errno));
++                            (int) s->fd, strerror(errno));
++#endif
+     }
+ }
+ 
+@@ -90,11 +126,20 @@ chc__posix_write(void *ud, const void *buf, size_t len, chc_err *err)
+     chc_posix_io *s = ud;
+     const unsigned char *p = buf;
+     while (len) {
+-        ssize_t n = write(s->fd, p, len);
++#if defined(_WIN32)
++        int chunk = len > (size_t) INT_MAX ? INT_MAX : (int) len;
++        int n = send((SOCKET) s->fd, (const char *) p, chunk, 0);
++        if (n > 0) { p += n; len -= (size_t) n; continue; }
++        if (n == SOCKET_ERROR && WSAGetLastError() == WSAEINTR) continue;
++        return chc__err_set(err, CHC_ERR_IO, "send: WSA error %d",
++                            WSAGetLastError());
++#else
++        ssize_t n = write((int) s->fd, p, len);
+         if (n > 0) { p += n; len -= (size_t) n; continue; }
+         if (n < 0 && errno == EINTR) continue;
+         return chc__err_set(err, CHC_ERR_IO, "write(fd=%d): %s",
+-                            s->fd, strerror(errno));
++                            (int) s->fd, strerror(errno));
++#endif
+     }
+     return CHC_OK;
+ }
+@@ -107,7 +152,7 @@ chc__posix_cancel(void *ud)
+ }
+ 
+ void
+-chc_posix_io_init(chc_posix_io *state, chc_io *out_io, int fd,
++chc_posix_io_init(chc_posix_io *state, chc_io *out_io, intptr_t fd,
+                   bool (*check_cancel)(void *), void *cancel_ud)
+ {
+     *state = (chc_posix_io) {
