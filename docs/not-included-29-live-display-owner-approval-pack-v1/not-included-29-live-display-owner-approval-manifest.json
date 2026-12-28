@@ -1,0 +1,84 @@
+{
+  "packVersion": 1,
+  "scope": "not_included_29_live_display_owner_approval_pack",
+  "status": "PRESENTATION_ONLY_NOT_EXECUTED",
+  "priorityDeduplicationCheck": {
+    "candidate1PublicDocs68": {
+      "status": "DUPLICATE_SKIPPED",
+      "existingPr": 1636,
+      "existingHead": "8d9b368927c479d72f4246d2f115961ea8fdc401",
+      "reason": "PUBLIC-DOCS-68-OWNER-APPROVAL-ONEPAGER.md already covers the 1-page Japanese owner approval pack for public docs 68 / 84 placements."
+    },
+    "candidate2NotIncludedLiveDisplay": {
+      "status": "SELECTED_NEW",
+      "existingTechnicalPrs": [1621, 1625],
+      "reason": "PR #1621 (candidate EN/JA audit + nav link patch) and PR #1625 (21-item direct-apply input + live patch) exist, but no Japanese 1-page owner approval presentation pack existed."
+    }
+  },
+  "reusedArtifacts": {
+    "publicDocs68ApprovalPr": {"number": 1636, "head": "8d9b368927c479d72f4246d2f115961ea8fdc401"},
+    "notIncluded21DirectApplyPr": {"number": 1625, "head": "e1be9660124bf17e35986b1a54a162ac35dd2d8c"},
+    "notIncluded21CandidateAuditPr": {"number": 1621, "head": "ee8d9a3af00ba1ef30e28575ea68e86b551d1f5d"},
+    "externalVerificationApprovalPr": {"number": 1629, "head": "1c8910f6e6fd1eac25f2443b49c96a78192aa7bd"},
+    "g1FinalIntegratedOnepagerPr": {"number": 1630, "head": "318c71a49335fd84069a0eb742906be2b22eb09a"}
+  },
+  "metrics": {
+    "notIncludedLiveDisplayApprovalPresentationBefore": 0,
+    "notIncludedLiveDisplayApprovalPresentationAfter": 1,
+    "notIncludedLiveDisplayApprovalPresentationDenominator": 1,
+    "notIncludedLiveDisplayed": 8,
+    "notIncludedTotal": 29,
+    "notIncludedLivePageCutover": 0,
+    "notIncludedLivePageCutoverDenominator": 21,
+    "g1ActualVerification": 0,
+    "phaseBCutoverExecuted": 0,
+    "registryGenuineGenerationExecuted": 0,
+    "signedFeedAndRealAssetExecuted": 0,
+    "cliProductionVerificationExecuted": 0,
+    "publicDocsCandidateApplied": 60,
+    "publicDocsCleanMainApplied": 0,
+    "externalVerificationExecuted": 0,
+    "seoExternalMeasuresExecuted": 0,
+    "upstreamOutreachApproved": 0,
+    "upstreamOutreachSent": 0
+  },
+  "totalEstimatedMinutes": {
+    "min": 10,
+    "max": 15
+  },
+  "steps": [
+    {
+      "order": 1,
+      "id": "NI-1",
+      "nameJa": "正本 site/data/not-included.json へ #1625 パッチ適用（Phase B index.json 切替と同時）",
+      "estimatedMinutesMin": 2,
+      "estimatedMinutesMax": 2,
+      "executed": false
+    },
+    {
+      "order": 2,
+      "id": "NI-2",
+      "nameJa": "build_pages.py ＆ sync_not_included_readme.py で4面一括同期",
+      "estimatedMinutesMin": 3,
+      "estimatedMinutesMax": 3,
+      "executed": false
+    },
+    {
+      "order": 3,
+      "id": "NI-3",
+      "nameJa": "test_not_included.py（期待値 8→29 更新）および契約テスト実行",
+      "estimatedMinutesMin": 3,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 4,
+      "id": "NI-4",
+      "nameJa": "未ログイン公開4面の 29/29 件表示・非露出項目確認（#1629 S1-3 連動）",
+      "estimatedMinutesMin": 2,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    }
+  ],
+  "sequencingConstraint": "sslutils is present in current live pgextwin/catalog:index.json; apply #1625 patch atomically with Phase B index.json cutover."
+}
