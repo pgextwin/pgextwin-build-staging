@@ -180,8 +180,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
           $conf = @('port = 55443', "listen_addresses = '127.0.0.1'", 'logging_collector = on', "log_directory = 'log'", "log_filename = 'postgresql.log'")
           Add-Content -LiteralPath "$data\postgresql.conf" -Value $conf -Encoding ascii
-          Write-Host 'STAGE pg_ctl start via Start-Process -Wait'
-          $ctl = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList @('-D', $data, '-l', "$env:RUNNER_TEMP\pg.log", '-w', '-t', '60', 'start') -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\pg-out.log" -RedirectStandardError "$env:RUNNER_TEMP\pg-err.log"
+          Write-Host 'STAGE pg_ctl start via Start-Process'
+          $ctl = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList @('-D', $data, '-l', "$env:RUNNER_TEMP\pg.log", '-w', '-t', '60', 'start') -NoNewWindow -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\pg-out.log" -RedirectStandardError "$env:RUNNER_TEMP\pg-err.log"
+          if (-not $ctl.WaitForExit(90000)) { Write-Host 'PGCTL_TIMEOUT'; $ctl.Kill() }
           Write-Host "PGCTL_EXIT $($ctl.ExitCode)"
           Get-Content "$env:RUNNER_TEMP\pg-out.log" -ErrorAction SilentlyContinue | Out-Host
           Get-Content "$env:RUNNER_TEMP\pg-err.log" -ErrorAction SilentlyContinue | Out-Host
