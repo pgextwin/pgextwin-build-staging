@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "name": "pg_graphql",
+  "upstream": {
+    "repository": "supabase/pg_graphql",
+    "ref": "v1.6.3",
+    "version": "1.6.3",
+    "commit": "b0f17eb181ada671a6902a429796a7cee5c49d1d"
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18
+    ]
+  },
+  "windows": {
+    "architecture": "x64"
+  },
+  "build": {
+    "distribution": "dll-sql",
+    "toolchain": {
+      "kind": "pgrx",
+      "pgrxVersion": "0.19.2",
+      "rustToolchain": "1.96.0"
+    }
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "lib/pg_graphql.dll",
+        "destination": "lib/pg_graphql.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "share/extension/pg_graphql.control",
+        "destination": "share/extension/pg_graphql.control",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "share/extension/pg_graphql--1.6.3.sql",
+        "destination": "share/extension/pg_graphql--1.6.3.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      }
+    ],
+    "packageInfo": [
+      "pg_graphql {version}",
+      "Upstream repository: {upstreamRepository}",
+      "Upstream commit: {upstreamCommit}",
+      "PostgreSQL: {pgTested}",
+      "Architecture: {architecture}"
+    ]
+  },
+  "tests": {
+    "contract": "tests/test-contract.json",
+    "smokeTest": "tests/smoke-test.ps1"
+  },
+  "license": {
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/UPSTREAM-LICENSE",
+        "upstreamPath": "LICENSE"
+      },
+      {
+        "repositoryPath": "licenses/THIRD_PARTY_NOTICES.txt",
+        "origin": "build",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/THIRD_PARTY_NOTICES.txt",
+        "sha256": "c346b34347c6ea832c908c9e081222f2f5cf24614b32b409b5d60c4be992c3cc"
+      }
+    ]
+  }
+}
