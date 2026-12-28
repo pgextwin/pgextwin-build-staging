@@ -1,21 +1,22 @@
-# pg_statsinfo 公開用文面 直接入力（ドラフト）
+# pg_statsinfo 公開用文面 直接入力（0/1 → 1/1, Draft Only）
 
 - **対象**: `pg_statsinfo`（第5手・Windows 移植候補 1/1 件）
+- **区分**: **新規正式収録**（`pgextwin/catalog` `registry/current.json` 未収録を確認済み・既収録拡張の更新ではない）
 - **ステータス**: ドラフト／候補段階（**未正式収録・未公開・未署名・未マージ・上流未送信**）
 - **照合済み一次記録**:
+  - `pgextwin/catalog` `registry/current.json`（`pg_statsinfo` 未収録＝新規正式収録であることを確認）
   - `pgextwin/pgextwin-build-staging` PR `#1748`（`candidate/pg-statsinfo-win32-probe`：監視セット `pg_statsinfo.dll` + `pg_statsinfod.exe` + `pg_statsinfo.exe` の Windows ビルド・デーモン起動・スナップショット確認）
   - `pgextwin/pgextwin-build-staging` PR `#1790`（`candidate/pg-statsinfo-summary-cross-pg-v1`：PG15–18 での 2 スナップショット取得および Summary 10/10 項目試行 PASS、PG19 は上流非宣言の実験フォワードポートで検証継続中）
   - `pgextwin/catalog` PR `#32`（`site/data/catalog-summaries.json` の正規化紹介文 EN/JA および `category: monitoring`）
   - `pgextwin/catalog` PR `#33`（`site/data/not-included.json` の `in-progress` 掲載エントリおよび公式 URL `https://github.com/ossc-db/pg_statsinfo`）
 
-> **重要**: 未確定の正式収録版・対応 PostgreSQL メジャーバージョン範囲・PG19 収録可否・Windows 機能制限の最終文言・ライセンス通知構成・公開日・アセット URL・SHA-256 は推測で埋めず、すべて **`要確認・真正値へ差し替え`** として明記しています。
+> **重要**: 未確定の正式収録版・対応 PostgreSQL メジャーバージョン範囲・PG19 収録可否・Windows 機能制限の最終文言・ライセンス通知構成・公開日・アセット URL・SHA-256 は推測で埋めず、すべて **`要確認・真正値へ差し替え`** として分離しています。私的マスタや非公開の準備内容は一切含みません。
 
----
-
-## 1. Website / catalog 紹介文（EN / JA）
+## 1. Website / Catalog 紹介文（EN / JA）と個別収録告知の短文（EN / JA）
 
 ### 基本メタデータ（照合済み・候補段階）
 - **拡張 ID**: `pg_statsinfo`
+- **区分**: 新規正式収録（`registry/current.json` 未収録を確認済み）
 - **表示名**: `pg_statsinfo`（JA: `pg_statsinfo（NTT）` ※最終表記は既存カタログ規則に合わせ要確認）
 - **カテゴリ**: `monitoring`
 - **公式リポジトリ**: `https://github.com/ossc-db/pg_statsinfo`
@@ -34,9 +35,13 @@
 - **JA**:
   > PostgreSQL の統計情報やサーバーの稼働状況を定期的に収集・記録するための監視拡張機能です。`shared_preload_libraries = 'pg_statsinfo'` の設定が必要で、サーバーエージェント（`pg_statsinfo.dll`）、デーモン（`pg_statsinfod.exe`）、レポーター CLI（`pg_statsinfo.exe`）を同梱します（`[要確認・真正値へ差し替え: 確定対応 PG メジャー範囲・正式バージョン・Windows 固有 OS 統計制限の最終表記]`）。
 
----
+### 個別収録告知の短文（EN / JA・各 2 文）
+- **EN**:
+  `pg_statsinfo` has been added to the pgextwin Windows x64 catalog as a native Windows monitoring set (`pg_statsinfo.dll`, `pg_statsinfod.exe`, `pg_statsinfo.exe`, and repository SQL scripts; requires `shared_preload_libraries = 'pg_statsinfo'`). Signed packages for `[要確認・真正値へ差し替え: confirmed PG major versions (PG 15–18 candidate pass; PG 19 unconfirmed)]`, SHA-256 checksums, and Windows OS-metric limitation notes are listed on the catalog page (`https://pgextwin.github.io/catalog/en/`).
+- **JA**:
+  PostgreSQL の統計情報・稼働状況を収集・記録する監視セット `pg_statsinfo`（`pg_statsinfo.dll`・`pg_statsinfod.exe`・`pg_statsinfo.exe`・SQL スクリプト群、`shared_preload_libraries = 'pg_statsinfo'` 必須）を pgextwin Windows x64 カタログへ新たに収録しました。対応する PostgreSQL メジャーバージョン（`[要確認・真正値へ差し替え: 確定 PG メジャー範囲（PG15–18 候補試行 PASS、PG19 未確定）]`）、SHA-256 チェックサム、および Windows 固有の OS 統計制限はカタログページ（`https://pgextwin.github.io/catalog/ja/`）に掲載しています。
 
-## 2. GitHub Discussions 告知用短文テンプレート（EN / JA・各 4 文）
+## 2. GitHub Discussions 詳細告知用短文テンプレート（EN / JA・各 4 文）
 
 > **用途**: 正式収録・署名・カタログ反映が完了した後に、`pgextwin/catalog` の GitHub Discussions へ投稿するためのテンプレートです。`[要確認・真正値へ差し替え: ...]` をすべて真正値へ置換してから使用してください。
 
@@ -52,8 +57,6 @@
 3. Windows 移植版のため、一部 Linux 固有の OS 統計項目は取得不可または挙動が異なります（`[要確認・真正値へ差し替え: loadavg・diskstats・cpuinfo 一部項目などの最終制限表記]`）。導入前にカタログ上の注意点をご確認ください。
 4. 署名付きパッケージ、SHA-256 チェックサム、ライセンス表記および導入手順（`pgextwin install` は既定ドライラン、`--apply` 指定時に配置）はカタログページ（`https://pgextwin.github.io/catalog/ja/`）に掲載しています。
 
----
-
 ## 3. 未確認事項一覧（推測禁止・正式公開前に確定必須）
 
 1. **正式収録版バージョン・各 PG メジャー別の上流タグ／コミット・`packagingRevision`**（候補試行では PG15 `REL15_3-2` / PG16 `REL16_1` / PG17 `REL17_0-2` / PG18 `18.0` を使用しているが、正式採用版は `要確認・真正値へ差し替え`）
@@ -63,8 +66,6 @@
 5. **正式パッケージの ZIP 配置構成・同梱ファイル一覧**（`pg_statsinfo.dll`、`pg_statsinfod.exe`、`pg_statsinfo.exe`、`pg_statsinfo.sql`、`pg_statsrepo.sql`、`pg_statsrepo_alert.sql` およびアンインストール SQL の最終確認）
 6. **正式パッケージ公開日・ダウンロード URL・アセット名・SHA-256・署名付き install grant**（すべて未確定、`要確認・真正値へ差し替え`）
 7. **`site/data/not-included.json` からの除外および非収録 4 分類件数（対応中 10 件等）の更新整合**（正式収録時の `build_site.py --check` 確認）
-
----
 
 ## 4. 公開直前チェックリスト（真正値差し替え・整合確認）
 

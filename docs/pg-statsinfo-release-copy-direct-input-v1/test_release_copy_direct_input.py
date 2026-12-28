@@ -13,7 +13,7 @@ JSON_PATH = BASE_DIR / "release-copy-direct-input.json"
 MD_PATH = BASE_DIR / "RELEASE-COPY-DIRECT-INPUT.md"
 
 JA_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
-FORBIDDEN_TOKENS = ("hold48", "private-prep", "TBD", "TODO", "FIXME")
+FORBIDDEN_TOKENS = ("hold48", "private-prep", "private_master", "hold-group-", "TBD", "TODO", "FIXME")
 
 
 class TestPgStatsinfoReleaseCopyDirectInput(unittest.TestCase):
@@ -25,14 +25,24 @@ class TestPgStatsinfoReleaseCopyDirectInput(unittest.TestCase):
 
     def test_safety_flags(self) -> None:
         self.assertEqual(self.data["bundleId"], "pg-statsinfo-release-copy-direct-input-v1")
-        self.assertTrue(self.data["draftOnly"])
-        self.assertFalse(self.data["formallyIncluded"])
-        self.assertFalse(self.data["published"])
-        self.assertFalse(self.data["sendUpstream"])
+        self.assertEqual(self.data["progressDelta"], {"before": "0/1", "after": "1/1"})
+        guards = self.data["safetyGuards"]
+        self.assertTrue(guards["draftOnly"])
+        self.assertFalse(guards["formallyIncluded"])
+        self.assertFalse(guards["published"])
+        self.assertFalse(guards["merged"])
+        self.assertFalse(guards["signed"])
+        self.assertFalse(guards["sendUpstream"])
+        self.assertFalse(guards["containsPrivateMaster"])
+        self.assertEqual(self.data["catalogRegistryCheck"]["newAdditionsCount"], 1)
+        self.assertEqual(self.data["catalogRegistryCheck"]["existingUpdatesCount"], 0)
 
-    def test_extension_metadata_and_summaries(self) -> None:
+    def test_extension_metadata_summaries_and_announcements(self) -> None:
         ext = self.data["extension"]
         self.assertEqual(ext["id"], "pg_statsinfo")
+        self.assertEqual(ext["releaseAction"], "new_formal_inclusion")
+        self.assertTrue(ext["isNewAddition"])
+        self.assertFalse(ext["existingCatalogExtension"])
         self.assertEqual(ext["candidateStatus"], "candidate_only_not_formally_included")
         self.assertEqual(ext["category"], "monitoring")
         self.assertEqual(ext["officialUrl"], "https://github.com/ossc-db/pg_statsinfo")
@@ -49,9 +59,17 @@ class TestPgStatsinfoReleaseCopyDirectInput(unittest.TestCase):
             "summary_ja must contain Japanese characters",
         )
 
+        self.assertTrue(ext["announcement_en"].strip())
+        self.assertIn("pg_statsinfo", ext["announcement_en"])
+        self.assertTrue(ext["announcement_ja"].strip())
+        self.assertIn("pg_statsinfo", ext["announcement_ja"])
+        self.assertIsNotNone(JA_CHAR_RE.search(ext["announcement_ja"]))
+
         self.assertIn(ext["summary_en"], self.md_text)
         self.assertIn(ext["summary_ja"], self.md_text)
-        self.assertGreaterEqual(len(ext["verifiedSourcePrs"]), 4)
+        self.assertIn(ext["announcement_en"], self.md_text)
+        self.assertIn(ext["announcement_ja"], self.md_text)
+        self.assertGreaterEqual(len(ext["verifiedSourcePrs"]), 5)
         self.assertGreaterEqual(len(ext["needsConfirmation"]), 7)
         self.assertTrue(
             any("要確認・真正値へ差し替え" in item for item in ext["needsConfirmation"])
