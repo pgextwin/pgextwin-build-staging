@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "pack_id": "cli-install-recovery-flow-direct-apply-v1",
+  "checked_date": "2026-12-28",
+  "status": "PRE_RELEASE_DIRECT_APPLY_INPUT",
+  "install_completion_claim": false,
+  "canonical_status_note": "CLI本番動作 5/6件・install 0/1件のまま未完了（真正 grant/provenance + install 有効化 EXE + 実 Windows PG18 hypopg E2E 成立まで 0/1 維持。合成 fixture 成功は本番 install 成立に数えない）。",
+  "non_duplication_scope": {
+    "excluded_prs": [
+      "#1686 (catalog/README* and build/README* lines 3, 20, 30-33)",
+      "#1691 (catalog/site/*/docs/index.md:17 and build/README*:16)",
+      "#1703 (catalog/site/*/docs/{install,cli-reference,download,getting-started}.md and build/README*:11)",
+      "#1705 (catalog/site/*/docs/{index,quickstart,cli-quick-reference,upgrade-uninstall,faq}.md)",
+      "#1707 (Neon correction hunks downstream of #1703/#1705)",
+      "#1708 (catalog/site/*/docs/{architecture-overview,concepts,glossary,recipes,reference-catalog-feed,terms,use-cases,verify}.md and build/README*:7)",
+      "#1710 (catalog/Program.cs:45-49 and downstream error/output hunks on #1703 install.md/cli-reference.md)"
+    ],
+    "target_files_untouched_by_all_prior_prs": [
+      "pgextwin/catalog:site/en/docs/troubleshooting.md",
+      "pgextwin/catalog:site/ja/docs/troubleshooting.md",
+      "pgextwin/build:SUPPORT.md",
+      "pgextwin/build:SUPPORT_ja.md"
+    ],
+    "overlap_hunks": 0
+  },
+  "unconfirmed_tokens": [
+    {
+      "token": "{{CLI_INSTALL_RELEASE_TAG}}",
+      "meaning": "Rebuilt and re-published CLI release tag with install enabled (cli-v1.0.0 re-cut vs cli-v1.0.1 unconfirmed).",
+      "replacement_condition": "Replace after install-enabled pgextwin.exe is rebuilt, re-published, and passes real Windows PG18 hypopg E2E."
+    },
+    {
+      "token": "{{CLI_INSTALL_VERSION}}",
+      "meaning": "Exact version string printed by pgextwin --version on the published install-enabled binary.",
+      "replacement_condition": "Copy verbatim from pgextwin --version output of the published install-enabled pgextwin.exe."
+    }
+  ],
+  "verified_public_urls": [
+    "https://github.com/pgextwin/catalog/blob/main/site/en/docs/troubleshooting.md",
+    "https://github.com/pgextwin/catalog/blob/main/site/ja/docs/troubleshooting.md",
+    "https://github.com/pgextwin/build/blob/main/SUPPORT.md",
+    "https://github.com/pgextwin/build/blob/main/SUPPORT_ja.md",
+    "https://github.com/pgextwin/catalog/issues",
+    "https://github.com/pgextwin/build/issues",
+    "https://github.com/pgextwin/catalog/discussions",
+    "https://github.com/pgextwin/build/blob/main/SECURITY.md",
+    "https://github.com/pgextwin/build/blob/main/SECURITY_ja.md"
+  ],
+  "hunks": [
+    {
+      "id": "RECOV-01",
+      "pair_id": "RECOV-PAIR-01",
+      "lang": "en",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/en/docs/troubleshooting.md",
+      "line_range": "21-36",
+      "summary": "Add dedicated CLI install failure recovery section (rollback steps, OWNERS.json ledger inspection, re-run eligibility matrix, and consolidated support escalation routing).",
+      "before_string": "## 2. PostgreSQL Loading Issues\n\n### `ERROR: could not load library ...` or missing DLL\n- Confirm the downloaded package matches your exact PostgreSQL major version (`15`–`19`) and architecture (`x64`).\n- Confirm all bundled dependency DLLs from the verified archive were copied alongside the extension DLL.\n- Check whether the extension requires adding its library name to `shared_preload_libraries` in `postgresql.conf` followed by a PostgreSQL service restart.\n\n## 3. Escalation and Support Channels\n\nBefore opening an issue, collect `pgextwin --version` and `pgextwin verify DIR --json` output as described in `https://github.com/pgextwin/build/blob/main/SUPPORT.md` (in the build repository). No personal email address is published for support or security contact:\n\n- **CLI / Catalog bugs**: `https://github.com/pgextwin/catalog/issues`\n- **Build / Packaging bugs**: `https://github.com/pgextwin/build/issues`\n- **Community Q&A & general support**: GitHub Discussions (`https://github.com/pgextwin/catalog/discussions`, enabled at official cutover)\n- **Security vulnerabilities**: Never post in public issues; report via GitHub Private Vulnerability Reporting as described in `https://github.com/pgextwin/build/blob/main/SECURITY.md` (initial response within 7 days, best-effort).",
+      "after_string": "## 2. CLI Install Failure, Rollback, `OWNERS.json` & Re-Run Recovery\n\n### Rollback and Interrupted-Transaction Recovery\n- **Automatic rollback on mid-apply failure**: `pgextwin install --apply` writes `<PGROOT>\\.pgextwin-install\\JOURNAL.json`, renames files via handle-bound NTFS operations, commits `OWNERS.json` last, and automatically rolls back original files and cleans temporary/backup files if a write fails mid-transaction.\n- **Interrupted transaction (`JOURNAL.json` or `pending` leftover)**: If power loss or abrupt process termination leaves `JOURNAL.json` or `pending` under `<PGROOT>\\.pgextwin-install`, subsequent `pgextwin install --apply` runs refuse to proceed (`verification_failed`, exit `5`). Recover in order:\n  1. Confirm the `postgres` service/process is stopped.\n  2. Inspect `<PGROOT>\\.pgextwin-install\\JOURNAL.json` and `<PGROOT>\\.pgextwin-install\\OWNERS.json` and compare SHA-256 hashes of target files under `lib\\` and `share\\extension\\`.\n  3. Restore any original files from backup entries or remove incomplete staged files so the filesystem matches `OWNERS.json`.\n  4. Remove the resolved `JOURNAL.json` / `pending` state only after target file hashes match `OWNERS.json`.\n  5. Run a dry-run `pgextwin install ... --proof-dir DIR --json` and confirm `Verified plan only` before retrying `--apply`.\n\n### Checking the `OWNERS.json` Ownership Ledger\n- Inspect `<PGROOT>\\.pgextwin-install\\OWNERS.json` (`sequence`, `lastGrant`, and `owners[]` entries containing `path`, `extension`, `hash`, `sequence`, and `assetSha256`) to confirm which files are CLI-owned and what authorization sequence watermark is active.\n- Updating already CLI-owned files without `--replace`, or colliding with unowned or externally modified files, is rejected (`verification_failed`, exit `5`) to protect operator-managed files.\n\n### Re-Run Eligibility\n- **Safe to re-run after fixing inputs**: Any dry-run failure (no PostgreSQL file changed); `install_proofs_required`, `install_trust_not_configured`, `install_route_not_approved`, `install_asset_too_large`, `no_match`, `ambiguous_target`, `invalid_argument`, or `unsupported_install_target`; running `postgres` process (stop PostgreSQL first); or missing `--replace` on CLI-owned files (re-run with `--apply --replace`).\n- **Do NOT re-run `--apply` before operator review**: Leftover `JOURNAL.json` or `pending` state; `local_io_error` (exit `6`, NTFS ACL/lock failure); unowned or externally modified destination conflict; or a replayed/expired sequence watermark (`sequence < OWNERS.json.sequence`, which requires a newer signed `INSTALL-AUTHORIZATION.json` from `catalog@main`).\n\n## 3. PostgreSQL Loading Issues\n\n### `ERROR: could not load library ...` or missing DLL\n- Confirm the downloaded package matches your exact PostgreSQL major version (`15`–`19`) and architecture (`x64`).\n- Confirm all bundled dependency DLLs from the verified archive were copied alongside the extension DLL.\n- Check whether the extension requires adding its library name to `shared_preload_libraries` in `postgresql.conf` followed by a PostgreSQL service restart.\n\n## 4. Escalation and Support Channels\n\nBefore opening an issue, collect `pgextwin --version` (`{{CLI_INSTALL_VERSION}}`), `pgextwin verify DIR --json`, dry-run `pgextwin install ... --json` exit/error code output, and whether `<PGROOT>\\.pgextwin-install\\JOURNAL.json` / `pending` exists (plus non-secret `OWNERS.json` summary) as described in [SUPPORT.md](https://github.com/pgextwin/build/blob/main/SUPPORT.md). No personal email address is published for support or security contact:\n\n- **CLI / `install` / `OWNERS.json` / Catalog / Grant issues**: [pgextwin/catalog Issues](https://github.com/pgextwin/catalog/issues)\n- **Build / Packaging / `pgextwin/build` (repo ID `1512723678`) Provenance issues**: [pgextwin/build Issues](https://github.com/pgextwin/build/issues)\n- **Community Q&A & general support**: [pgextwin/catalog Discussions](https://github.com/pgextwin/catalog/discussions)\n- **Security vulnerabilities**: Never post in public issues; report via GitHub Private Vulnerability Reporting as described in [SECURITY.md](https://github.com/pgextwin/build/blob/main/SECURITY.md) (initial response within 7 days, best-effort)."
+    },
+    {
+      "id": "RECOV-02",
+      "pair_id": "RECOV-PAIR-01",
+      "lang": "ja",
+      "target_repo": "pgextwin/catalog",
+      "file_path": "site/ja/docs/troubleshooting.md",
+      "line_range": "21-36",
+      "summary": "CLI install 失敗時の復旧導線（切り戻し手順・OWNERS.json 台帳確認・再実行可否・問い合わせ先集約）を専用セクションとして追記。",
+      "before_string": "## 2. PostgreSQL 読み込み時の問題\n\n### `ERROR: could not load library ...` または DLL 不足\n- 取得パッケージが対象 PostgreSQL メジャーバージョン（`15`–`19`）およびアーキテクチャ（`x64`）と一致しているか確認してください。\n- 検証済みアーカイブに含まれる依存 DLL がすべて拡張 DLL とあわせて配置されているか確認してください。\n- 拡張機能が `postgresql.conf` の `shared_preload_libraries` 設定と PostgreSQL サービス再起動を必要とするか確認してください。\n\n## 3. 解決しない場合の問い合わせ先\n\nIssue 起票前に、ビルド側リポジトリの `https://github.com/pgextwin/build/blob/main/SUPPORT_ja.md` の案内に従い `pgextwin --version` および `pgextwin verify DIR --json` の出力を控えてください。サポート・セキュリティ連絡先として個人メールアドレスは公開していません。\n\n- **CLI・カタログの不具合**: `https://github.com/pgextwin/catalog/issues`\n- **ビルド・パッケージの不具合**: `https://github.com/pgextwin/build/issues`\n- **コミュニティ Q&A・一般的な問い合わせ**: GitHub Discussions（`https://github.com/pgextwin/catalog/discussions`、正式切替時に有効化）\n- **セキュリティ脆弱性**: 公開 Issue には投稿せず、ビルド側リポジトリの `https://github.com/pgextwin/build/blob/main/SECURITY_ja.md` に従い GitHub Private Vulnerability Reporting から報告してください（初回応答は 7 日以内のベストエフォート）。",
+      "after_string": "## 2. CLI `install` 失敗時の切り戻し・`OWNERS.json` 確認・再実行可否\n\n### 切り戻し手順と中断トランザクションからの復旧\n- **適用途中失敗時の自動ロールバック**: `pgextwin install --apply` は `<PGROOT>\\.pgextwin-install\\JOURNAL.json` を記録し、ハンドル束縛 NTFS リネーム後に `OWNERS.json` を最後にコミットします。適用途中で失敗した場合は自動ロールバックにより元ファイルを復元し、切り戻し成功時は一時／バックアップファイルを整理します。\n- **異常中断（`JOURNAL.json` または `pending` 残存）時の手動復旧**: 電源断や強制終了等で `<PGROOT>\\.pgextwin-install` 配下に `JOURNAL.json` または `pending` が残存した場合、以降の `pgextwin install --apply` は `verification_failed`（終了コード `5`）で停止します。次の順で復旧してください。\n  1. `postgres` サービス／プロセスが停止していることを確認する。\n  2. `<PGROOT>\\.pgextwin-install\\JOURNAL.json` と `<PGROOT>\\.pgextwin-install\\OWNERS.json` を確認し、`lib\\`・`share\\extension\\` 配下ファイルの SHA-256 と突合する。\n  3. バックアップから元ファイルを復元、または未完了の配置残骸を除去し、実ファイル状態を `OWNERS.json` と一致させる。\n  4. 突合完了後にのみ、解消済みの `JOURNAL.json` / `pending` を削除する。\n  5. `--apply` を再試行する前にドライラン `pgextwin install ... --proof-dir DIR --json` を実行し、`Verified plan only` を確認する。\n\n### `OWNERS.json` 台帳の確認\n- `<PGROOT>\\.pgextwin-install\\OWNERS.json`（`sequence`・`lastGrant` および `owners[]` 内の `path`・`extension`・`hash`・`sequence`・`assetSha256`）を確認し、CLI 管理対象ファイルと現在の認可シーケンス下限を把握します。\n- 既存 CLI 管理ファイルを `--replace` なしで更新しようとした場合や、CLI 未管理／外部改変ファイルと衝突した場合は、保護のため `verification_failed`（終了コード `5`）で拒否されます。\n\n### 再実行可否の判断基準\n- **入力修正後にそのまま再実行可能**: ドライラン失敗（PostgreSQL ファイル未変更）、`install_proofs_required` / `install_trust_not_configured` / `install_route_not_approved` / `install_asset_too_large` / `no_match` / `ambiguous_target` / `invalid_argument` / `unsupported_install_target`、`postgres` 稼働中（停止後に再実行）、既存 CLI 管理ファイルへの `--replace` 未指定（`--apply --replace` で再実行）。\n- **運用者確認なしに `--apply` を再実行しないこと**: `JOURNAL.json` / `pending` 残存、`local_io_error`（終了コード `6`、NTFS ACL／ロック失敗）、未管理／外部改変ファイル衝突、過去シーケンス再送または期限切れ（`sequence < OWNERS.json.sequence` — `catalog@main` からの新しい署名済み `INSTALL-AUTHORIZATION.json` が必要）。\n\n## 3. PostgreSQL 読み込み時の問題\n\n### `ERROR: could not load library ...` または DLL 不足\n- 取得パッケージが対象 PostgreSQL メジャーバージョン（`15`–`19`）およびアーキテクチャ（`x64`）と一致しているか確認してください。\n- 検証済みアーカイブに含まれる依存 DLL がすべて拡張 DLL とあわせて配置されているか確認してください。\n- 拡張機能が `postgresql.conf` の `shared_preload_libraries` 設定と PostgreSQL サービス再起動を必要とするか確認してください。\n\n## 4. 解決しない場合の問い合わせ先集約\n\nIssue 起票前に、[SUPPORT_ja.md](https://github.com/pgextwin/build/blob/main/SUPPORT_ja.md) の案内に従い `pgextwin --version`（`{{CLI_INSTALL_VERSION}}`）・`pgextwin verify DIR --json`・ドライラン `pgextwin install ... --json` の終了／エラーコード・`<PGROOT>\\.pgextwin-install\\JOURNAL.json` / `pending` の有無および秘密情報を含まない `OWNERS.json` 概要を控えてください。サポート・セキュリティ連絡先として個人メールアドレスは公開していません。\n\n- **CLI・`install`・`OWNERS.json`・カタログ・認可 grant の不具合**: [pgextwin/catalog Issues](https://github.com/pgextwin/catalog/issues)\n- **ビルド・パッケージ・`pgextwin/build`（repo ID `1512723678`）来歴の不具合**: [pgextwin/build Issues](https://github.com/pgextwin/build/issues)\n- **コミュニティ Q&A・一般的な問い合わせ**: [pgextwin/catalog Discussions](https://github.com/pgextwin/catalog/discussions)\n- **セキュリティ脆弱性**: 公開 Issue には投稿せず、[SECURITY_ja.md](https://github.com/pgextwin/build/blob/main/SECURITY_ja.md) に従い GitHub Private Vulnerability Reporting から報告してください（初回応答は 7 日以内のベストエフォート）。"
+    },
+    {
+      "id": "RECOV-03",
+      "pair_id": "RECOV-PAIR-02",
+      "lang": "en",
+      "target_repo": "pgextwin/build",
+      "file_path": "SUPPORT.md",
+      "line_range": "12-21",
+      "summary": "Update SUPPORT.md diagnostic checklist to tokenize CLI release tag/version and include pgextwin install failure/rollback/OWNERS.json escalation fields.",
+      "before_string": "## 2. What to Include in a Support Request\n\nTo help diagnose Windows packaging or extension loading issues quickly, include:\n\n1. Windows version and architecture (`x64` or `x86`)\n2. PostgreSQL major and minor version (`15`–`19`)\n3. Extension name, package version, and package SHA-256\n4. If staged via CLI: `pgextwin --version` (`cli-v1.0.0`) and `pgextwin verify DIR --json` output (run `pgextwin COMMAND --help` to confirm flags)\n5. Exact error message or `CREATE EXTENSION` output",
+      "after_string": "## 2. What to Include in a Support Request\n\nTo help diagnose Windows packaging, extension loading, or `pgextwin install` recovery issues quickly, include:\n\n1. Windows version and architecture (`x64` or `x86`)\n2. PostgreSQL major and minor version (`15`–`19`)\n3. Extension name, package version, and package SHA-256\n4. If using the CLI: `pgextwin --version` (`{{CLI_INSTALL_RELEASE_TAG}}` / `{{CLI_INSTALL_VERSION}}`), `pgextwin verify DIR --json`, and (for `install` failures) dry-run `pgextwin install ... --json` exit/error code plus whether `<PGROOT>\\.pgextwin-install\\JOURNAL.json` or `pending` exists and a non-secret `OWNERS.json` summary (see [Troubleshooting](https://github.com/pgextwin/catalog/blob/main/site/en/docs/troubleshooting.md) for rollback and re-run criteria)\n5. Exact error message or `CREATE EXTENSION` output"
+    },
+    {
+      "id": "RECOV-04",
+      "pair_id": "RECOV-PAIR-02",
+      "lang": "ja",
+      "target_repo": "pgextwin/build",
+      "file_path": "SUPPORT_ja.md",
+      "line_range": "12-21",
+      "summary": "SUPPORT_ja.md の問い合わせ時添付項目を CLI トークン化し、pgextwin install 失敗時の復旧・切り戻し・OWNERS.json 情報を追記。",
+      "before_string": "## 2. 問い合わせ時に添えていただきたい情報\n\nWindows 向けパッケージや読み込みエラーの調査を円滑に進めるため、以下をご記載ください:\n\n1. Windows のバージョンおよびアーキテクチャ（`x64` / `x86`）\n2. PostgreSQL のメジャー・マイナーバージョン（`15`–`19`）\n3. 拡張機能名・パッケージバージョン・パッケージの SHA-256\n4. CLI 経由でステージングした場合: `pgextwin --version`（`cli-v1.0.0`）および `pgextwin verify DIR --json` の出力（オプション確認は `pgextwin COMMAND --help`）\n5. 発生したエラーメッセージまたは `CREATE EXTENSION` の出力全文",
+      "after_string": "## 2. 問い合わせ時に添えていただきたい情報\n\nWindows 向けパッケージ・読み込みエラー・`pgextwin install` 復旧の調査を円滑に進めるため、以下をご記載ください:\n\n1. Windows のバージョンおよびアーキテクチャ（`x64` / `x86`）\n2. PostgreSQL のメジャー・マイナーバージョン（`15`–`19`）\n3. 拡張機能名・パッケージバージョン・パッケージの SHA-256\n4. CLI を使用した場合: `pgextwin --version`（`{{CLI_INSTALL_RELEASE_TAG}}` / `{{CLI_INSTALL_VERSION}}`）、`pgextwin verify DIR --json`、および `install` 失敗時はドライラン `pgextwin install ... --json` の終了／エラーコード・`<PGROOT>\\.pgextwin-install\\JOURNAL.json` / `pending` の有無・秘密情報を含まない `OWNERS.json` 概要（切り戻し・再実行可否は [トラブルシューティング](https://github.com/pgextwin/catalog/blob/main/site/ja/docs/troubleshooting.md) 参照）\n5. 発生したエラーメッセージまたは `CREATE EXTENSION` の出力全文"
+    }
+  ]
+}
