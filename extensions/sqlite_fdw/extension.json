@@ -1,7 +1,8 @@
 {
   "build": {
     "additions": [
-      "SQLite amalgamation 3.46.0 (sqlite3.c) statically linked into sqlite_fdw.dll; no runtime sqlite3.dll dependency"
+      "SQLite amalgamation 3.46.0 (sqlite3.c) statically linked into sqlite_fdw.dll; no runtime sqlite3.dll dependency",
+      "patches/pg18-comparetype.patch (PG18 CompareType API adaptation of deparse.c, applied to a copy at build time)"
     ],
     "bundledComponents": [
       {
@@ -13,7 +14,7 @@
       }
     ],
     "distribution": "dll-sql",
-    "upstreamSourceModified": false
+    "upstreamSourceModified": true
   },
   "candidateOnly": true,
   "license": {
@@ -37,7 +38,7 @@
     "majors": [
       18
     ],
-    "note": "PG18 single-frame candidate first. Upstream v2.5.0 Makefile PGXS gate lists PG13-17 only; this candidate compiles the unmodified sources directly with MSVC against PG18 headers and smoke-tests them. PG15-17,19 are later frames.",
+    "note": "PG18 single-frame candidate first. Upstream v2.5.0 Makefile PGXS gate lists PG13-17 only and deparse.c uses pre-PG18 PathKey.pk_strategy; candidate applies patches/pg18-comparetype.patch to a copy and smoke-tests against PG18. PG15-17,19 are later frames.",
     "testedMinor": "18.7"
   },
   "schemaVersion": 1,

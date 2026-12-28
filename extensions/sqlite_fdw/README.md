@@ -19,10 +19,15 @@ not a publication, and not an official upstream release.
   `licenses/SQLite-PUBLIC-DOMAIN.txt`. The amalgamation zip is pinned
   by SHA-256 in `build-candidate.ps1` and embedded in the candidate
   ZIP under `source/` for provenance.
-- PG18 note: upstream v2.5.0's Makefile PGXS gate lists PG13-17 only.
-  This candidate compiles the unmodified upstream sources directly
-  with MSVC against PostgreSQL 18 headers and smoke-tests the result;
-  upstream PG18 support is not claimed.
+- PG18 note: upstream v2.5.0's Makefile PGXS gate lists PG13-17 only,
+  and its `deparse.c` uses `PathKey.pk_strategy`, replaced in
+  PostgreSQL 18 by `pk_cmptype` (CompareType). The only source
+  modification is `patches/pg18-comparetype.patch`
+  (`pk_strategy` -> `pk_cmptype`, `get_opfamily_member` ->
+  `get_opfamily_member_for_cmptype`, `BTLessStrategyNumber` ->
+  `COMPARE_LT`), applied at build time to a copy of the pinned tree;
+  the pinned checkout itself stays byte-exact. Upstream PG18 support
+  is not claimed.
 - Scope of this frame: one PostgreSQL 18 Windows x64 candidate build
   with a disposable-cluster smoke (CREATE EXTENSION, version, foreign
   table SELECT/INSERT/UPDATE/DELETE/aggregate against a real SQLite
