@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "packId": "group-b3-unconfirmed-resolution-direct-input-v1",
+  "title": "Group B3 (parquet_fdw, parquet_s3_fdw, pg_parquet, pg_mooncake) Unconfirmed-Item Resolution Direct Input",
+  "progressDelta": {
+    "before": "0/4",
+    "after": "4/4"
+  },
+  "formalInclusionState": "0/4",
+  "safetyGuards": {
+    "draftOnly": true,
+    "published": false,
+    "merged": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "sendUpstream": false,
+    "containsPrivateMaster": false
+  },
+  "nonDuplicationReferences": {
+    "releaseCopyPr": "pgextwin/pgextwin-build-staging#1837",
+    "componentInputPr": "pgextwin/pgextwin-build-staging#1762"
+  },
+  "notIncludedSyncConfirmation": {
+    "checkedRepo": "pgextwin/catalog",
+    "checkedFile": "site/data/not-included.json",
+    "presentIds": ["pg_mooncake"],
+    "notListedIds": ["parquet_fdw", "parquet_s3_fdw", "pg_parquet"],
+    "note_en": "Among B3 extensions, parquet_fdw, parquet_s3_fdw, and pg_parquet are not listed in site/data/not-included.json (no non-included removal needed upon promotion). Only pg_mooncake is listed as out-of-scope and remains out-of-scope unless native Windows support and packaging policy change.",
+    "note_ja": "B3 4 件のうち、parquet_fdw・parquet_s3_fdw・pg_parquet は site/data/not-included.json に元々未掲載のため、正式収録時の非収録リスト除外は不要です。pg_mooncake のみ対象外（out-of-scope）として掲載中であり、標準 Windows 対応と方針変更がない限り現行区分を維持します。"
+  },
+  "extensions": [
+    {
+      "id": "parquet_fdw",
+      "progress": "0/1 -> 1/1",
+      "releaseAction": "new_formal_inclusion",
+      "verifiedEvidencePrs": [
+        "pgextwin/pgextwin-build-staging#1762",
+        "pgextwin/pgextwin-build-staging#1837",
+        "pgextwin/catalog#32"
+      ],
+      "confirmedFacts": {
+        "officialUrl": "https://github.com/adjust/parquet_fdw",
+        "candidateUpstreamTag": "v0.2.1",
+        "candidateUpstreamCommit": "086e567bdb0f2ce33602e9d290172c93e5053988",
+        "licenseSummary": "PostgreSQL License",
+        "buildSystem": "C/C++11 PGXS (needs MSVC build definition)",
+        "linkModeRecommendation": "dynamic recommended (vcpkg DLLs)",
+        "dispatchReady": true,
+        "notIncludedRemovalRequired": false
+      },
+      "licenseNoticeCopy": {
+        "en": "Licensed under the PostgreSQL License (adjust/parquet_fdw). Depends on Apache Arrow and Parquet C++ libraries; see bundled THIRD-PARTY-NOTICES.md for third-party notices.",
+        "ja": "PostgreSQL License（adjust/parquet_fdw）で提供されます。Apache Arrow および Parquet C++ ライブラリに依存しており、第三者ライセンス表記は同梱の THIRD-PARTY-NOTICES.md を参照してください。"
+      },
+      "unconfirmedItems": [
+        {
+          "item": "Windows 候補ビルド・スモーク検証完了",
+          "resolutionCondition": "Windows x64 MSVC ビルドおよびローカル Parquet 読み取りスモーク試験の PASS",
+          "verificationSource": "B3 候補ビルド PR・CI レシート"
+        },
+        {
+          "item": "正式採用バージョン・hasPatches・packagingRevision",
+          "resolutionCondition": "候補ビルド完了後の採用版・パッチ有無・packagingRevision のオーナー承認",
+          "verificationSource": "正式ビルドワークフロー・オーナー承認記録"
+        },
+        {
+          "item": "確定対応 PostgreSQL メジャーバージョン範囲",
+          "resolutionCondition": "PG 15–19 各枠でのビルド・スモーク結果に基づくオーナー承認",
+          "verificationSource": "候補ビルド証跡・オーナー承認"
+        },
+        {
+          "item": "Apache Arrow/Parquet 依存通知および package-limitations.json 要否",
+          "resolutionCondition": "同梱 DLL 構成の確定および THIRD-PARTY-NOTICES.md・Windows 固有制限有無の確認",
+          "verificationSource": "最終配布 ZIP"
+        },
+        {
+          "item": "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant",
+          "resolutionCondition": "正式ビルド・署名・リリース公開完了",
+          "verificationSource": "pgextwin/build 正式リリース・registry/current.json"
+        }
+      ]
+    },
+    {
+      "id": "parquet_s3_fdw",
+      "progress": "0/1 -> 1/1",
+      "releaseAction": "new_formal_inclusion",
+      "verifiedEvidencePrs": [
+        "pgextwin/pgextwin-build-staging#1762",
+        "pgextwin/pgextwin-build-staging#1837",
+        "pgextwin/catalog#32"
+      ],
+      "confirmedFacts": {
+        "officialUrl": "https://github.com/pgspider/parquet_s3_fdw",
+        "candidateUpstreamTag": "v1.1.1",
+        "candidateUpstreamCommit": "73c5ae540910b1d85378aad4e7133d568648653c",
+        "licenseSummary": "PostgreSQL-equivalent (Toshiba + adjust)",
+        "buildSystem": "C/C++17 PGXS (needs MSVC build definition)",
+        "linkModeRecommendation": "dynamic recommended (prefer Windows WinHTTP/Schannel TLS)",
+        "dispatchReady": true,
+        "notIncludedRemovalRequired": false
+      },
+      "licenseNoticeCopy": {
+        "en": "Licensed under a PostgreSQL-equivalent license (pgspider/parquet_s3_fdw, Toshiba and adjust). Depends on Apache Arrow/Parquet and AWS SDK for C++; see bundled THIRD-PARTY-NOTICES.md for third-party notices.",
+        "ja": "PostgreSQL 互換ライセンス（pgspider/parquet_s3_fdw、Toshiba および adjust）で提供されます。Apache Arrow/Parquet および AWS SDK for C++ に依存しており、第三者ライセンス表記は同梱の THIRD-PARTY-NOTICES.md を参照してください。"
+      },
+      "unconfirmedItems": [
+        {
+          "item": "Windows 候補ビルド・スモーク検証完了",
+          "resolutionCondition": "Windows x64 MSVC ビルドおよびローカル／S3 経路スモーク試験の PASS",
+          "verificationSource": "B3 候補ビルド PR・CI レシート"
+        },
+        {
+          "item": "正式採用バージョン・hasPatches・packagingRevision",
+          "resolutionCondition": "候補ビルド完了後の採用版・パッチ有無・packagingRevision のオーナー承認",
+          "verificationSource": "正式ビルドワークフロー・オーナー承認記録"
+        },
+        {
+          "item": "確定対応 PostgreSQL メジャーバージョン範囲",
+          "resolutionCondition": "PG 15–19 各枠でのビルド・スモーク結果に基づくオーナー承認",
+          "verificationSource": "候補ビルド証跡・オーナー承認"
+        },
+        {
+          "item": "Arrow/Parquet＋AWS SDK 依存通知および package-limitations.json 要否",
+          "resolutionCondition": "同梱 DLL・TLS バックエンド（WinHTTP/Schannel）構成と THIRD-PARTY-NOTICES.md・S3 制約注記の確認",
+          "verificationSource": "最終配布 ZIP"
+        },
+        {
+          "item": "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant",
+          "resolutionCondition": "正式ビルド・署名・リリース公開完了",
+          "verificationSource": "pgextwin/build 正式リリース・registry/current.json"
+        }
+      ]
+    },
+    {
+      "id": "pg_parquet",
+      "progress": "0/1 -> 1/1",
+      "releaseAction": "new_formal_inclusion",
+      "verifiedEvidencePrs": [
+        "pgextwin/pgextwin-build-staging#1762",
+        "pgextwin/pgextwin-build-staging#1775",
+        "pgextwin/pgextwin-build-staging#1794",
+        "pgextwin/pgextwin-build-staging#1802",
+        "pgextwin/pgextwin-build-staging#1817",
+        "pgextwin/pgextwin-build-staging#1822",
+        "pgextwin/pgextwin-build-staging#1837",
+        "pgextwin/catalog#32"
+      ],
+      "confirmedFacts": {
+        "officialUrl": "https://github.com/CrunchyData/pg_parquet",
+        "candidateUpstreamTag": "v0.6.2",
+        "candidateUpstreamCommit": "65c5cef62a63c67a0852352f6cf78a9837320ea3",
+        "licenseSummary": "PostgreSQL License",
+        "buildSystem": "Rust / pgrx =0.19.3",
+        "linkMode": "static (Rust crate into cdylib)",
+        "hasPatches": true,
+        "candidateLocalCopyProbeRunsPassed": {
+          "pg16": "52355854574 (PR #1817)",
+          "pg17": "52338108384 (PR #1775)",
+          "pg18": "52341796194 (PR #1794)",
+          "pg19": "52352277270 (PR #1802)"
+        },
+        "pg15ProbePr": "pgextwin/pgextwin-build-staging#1822",
+        "dispatchReady": true,
+        "notIncludedRemovalRequired": false
+      },
+      "licenseNoticeCopy": {
+        "en": "Licensed under the PostgreSQL License (CrunchyData/pg_parquet). Built with Rust/pgrx with statically linked Arrow, Parquet, and object-store crates plus Windows compatibility patches; see bundled THIRD-PARTY-NOTICES.md for Rust crate licenses.",
+        "ja": "PostgreSQL License（CrunchyData/pg_parquet）で提供されます。Rust/pgrx により Arrow・Parquet・object-store クレート群を静的リンクし Windows 向け互換パッチを適用しています。Rust 依存クレートのライセンスは同梱の THIRD-PARTY-NOTICES.md を参照してください。"
+      },
+      "unconfirmedItems": [
+        {
+          "item": "PG 15 候補プローブ（#1822）完了および確定対応 PostgreSQL メジャーバージョン範囲",
+          "resolutionCondition": "staging PR #1822 の実測結果確認および PG 15–19 採用枠のオーナー承認",
+          "verificationSource": "staging PR #1822 実行レシート・オーナー承認"
+        },
+        {
+          "item": "オブジェクトストレージ経路検証と package-limitations.json 要否",
+          "resolutionCondition": "ローカルファイル COPY 以外のクラウドストレージ経路検証または制限注記要否の判断",
+          "verificationSource": "オーナー確認・追加試験結果"
+        },
+        {
+          "item": "正式採用バージョン・packagingRevision・Rust クレート通知",
+          "resolutionCondition": "採用版・packagingRevision の承認および arrow/parquet/object_store 等 Rust クレートの THIRD-PARTY-NOTICES.md 同梱確認",
+          "verificationSource": "正式ビルド成果物・オーナー承認"
+        },
+        {
+          "item": "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant",
+          "resolutionCondition": "正式ビルド・署名・リリース公開完了",
+          "verificationSource": "pgextwin/build 正式リリース・registry/current.json"
+        }
+      ]
+    },
+    {
+      "id": "pg_mooncake",
+      "progress": "0/1 -> 1/1",
+      "releaseAction": "remain_out_of_scope_unless_policy_changes",
+      "verifiedEvidencePrs": [
+        "pgextwin/pgextwin-build-staging#1762",
+        "pgextwin/pgextwin-build-staging#1837",
+        "pgextwin/catalog#32",
+        "pgextwin/catalog#33"
+      ],
+      "confirmedFacts": {
+        "officialUrl": "https://github.com/Mooncake-Labs/pg_mooncake",
+        "candidateUpstreamTag": "v0.3",
+        "candidateUpstreamCommit": "cc86f5fe845c8e65e2bb2a15bc80f819c3899db7",
+        "licenseSummary": "MIT",
+        "buildSystem": "Rust / pgrx =0.16.1 + DuckDB C++ v1.4.1 (Ninja) + 3 submodules",
+        "linkMode": "multi-artifact (Rust cdylib + pg_duckdb + duckdb_mooncake)",
+        "dispatchReady": false,
+        "catalogPr33NotIncludedCategory": "out-of-scope",
+        "notIncludedRemovalRequired": false,
+        "notIncludedRemovalIfEverPromoted": true
+      },
+      "licenseNoticeCopy": {
+        "en": "Currently classified as out-of-scope in site/data/not-included.json because upstream v0.3 targets a Linux PG18 container workflow and native Windows binaries/ABI for Moonlink, pg_duckdb, and the DuckDB extension are unverified.",
+        "ja": "現行の site/data/not-included.json では対象外（out-of-scope）として掲載しています（公式 v0.3 は Linux PG18 コンテナ経路であり、Moonlink・pg_duckdb・DuckDB 用拡張の標準 Windows 原本・ABI が未確認のため）。"
+      },
+      "unconfirmedItems": [
+        {
+          "item": "上流による標準 Windows ネイティブ対応・ABI 公開および収録方針変更有無",
+          "resolutionCondition": "上流による標準 Windows ネイティブビルド・ABI 公開、またはオーナーによる複合構成収録方針の改定",
+          "verificationSource": "Mooncake-Labs/pg_mooncake 公式リリース・オーナー判断"
+        },
+        {
+          "item": "将来昇格する場合の採用版・PG メジャー範囲・依存通知・公開アセット",
+          "resolutionCondition": "上記前提解消後の Windows 候補ビルド完了・複合ライセンス通知・正式署名",
+          "verificationSource": "将来の候補 PR・pgextwin/build・オーナー承認"
+        }
+      ]
+    }
+  ]
+}
