@@ -69,7 +69,7 @@ jobs:
           Pop-Location
           Write-Host "MVN_EXIT $code"
           if ($code -ne 0) {
-            Select-String -Path "$env:RUNNER_TEMP\mvn.log" -Pattern 'ERROR|BUILD' | Select-Object -Last 40 | Out-Host
+            Get-Content "$env:RUNNER_TEMP\mvn.log" -Tail 120 | Out-Host
             throw "Maven build failed ($code)"
           }
           $jar = Get-ChildItem "$env:RUNNER_TEMP\upstream\pljava-packaging\target" -Filter 'pljava-pg*.jar' |
