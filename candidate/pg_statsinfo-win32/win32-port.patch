@@ -1,0 +1,53 @@
+diff --git a/agent/common.h b/agent/common.h
+index 4d21018..7129aff 100644
+--- a/agent/common.h
++++ b/agent/common.h
+@@ -16,11 +16,16 @@
+ #include "linux/version.h"
+ #endif
+ 
++#ifdef WIN32
++#define LINUX_VERSION_AT_LEAST(major, minor, patch) (0)
++#define GLIBC_VERSION_AT_LEAST(major, minor) (0)
++#else
+ #define LINUX_VERSION_AT_LEAST(major, minor, patch) \
+ 	(LINUX_VERSION_CODE >= KERNEL_VERSION(major, minor, patch))
+ 
+ #define GLIBC_VERSION_AT_LEAST(major, minor) \
+ 	(__GLIBC__ > major || (__GLIBC__ == major && __GLIBC_MINOR__ >= minor))
++#endif
+ 
+ #ifndef HAVE_SYNC_FILE_RANGE
+ #if (LINUX_VERSION_AT_LEAST(2,6,17) && GLIBC_VERSION_AT_LEAST(2,6))
+diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
+index 212c063..43d42f0 100644
+--- a/agent/lib/libstatsinfo.c
++++ b/agent/lib/libstatsinfo.c
+@@ -7,11 +7,13 @@
+ #include "libstatsinfo.h"
+ 
+ #include <fcntl.h>
++#ifndef WIN32
+ #include <unistd.h>
+-#include <sys/stat.h>
+-#include <sys/types.h>
+ #include <sys/sysmacros.h>
+ #include <sys/wait.h>
++#endif
++#include <sys/stat.h>
++#include <sys/types.h>
+ #include <time.h>
+ #include <float.h>
+ 
+diff --git a/agent/lib/libstatsinfo.h b/agent/lib/libstatsinfo.h
+index 4a5d684..83140a5 100644
+--- a/agent/lib/libstatsinfo.h
++++ b/agent/lib/libstatsinfo.h
+@@ -11,7 +11,6 @@
+ #include "access/hash.h"
+ 
+ #ifdef WIN32
+-extern ssize_t readlink(const char *path, char *target, size_t size);
+ extern pid_t getppid(void);
+ #endif
+ 

@@ -49,7 +49,9 @@ jobs:
           New-Item -ItemType Directory -Path $out -Force | Out-Null
           $srvIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
                      ForEach-Object { '/I' + (Join-Path $pg $_) }
-          $feIncs = @('include') | ForEach-Object { '/I' + (Join-Path $pg $_) }
+          $feIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') | ForEach-Object { '/I' + (Join-Path $pg $_) }
+          git -C $up apply "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32\win32-port.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
           $failed = @()
           function Compile-Set([string]$label, [string[]]$srcs, [string[]]$incs, [string[]]$defs, [string[]]$extraIncs) {
             $objs = @()
