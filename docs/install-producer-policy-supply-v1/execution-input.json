@@ -1,0 +1,87 @@
+{
+  "schema": "pgextwin.install-producer-supply-candidate/v1",
+  "targets": [
+    {
+      "repo": "pgextwin/build",
+      "id": 1512723678,
+      "head": "aa9678c3fafbc8c88bd5c31a2a056046a7753e0c",
+      "patch": "build-candidate.patch",
+      "sha256": "3da7e7de7a723fa610dbe2ae7184c8208cfc22ac03881e29beb4464cfa05e2cd",
+      "bytes": 13412,
+      "files": {
+        ".github/workflows/build-extension.yml": {
+          "preSha256": "212b91a1ffc7a39d0055984edc1a1e9b1bd4054a872c7d5cecd915226c3d0dc1",
+          "postSha256": "49eb95fb7fe168a7fb4549590be5ffcd897dbf74baae39cc3fd2cb961f7a456c"
+        },
+        "scripts/prepare-install-producer-subject.py": {
+          "preSha256": null,
+          "postSha256": "5cd1c957b3ed2a5ecca5519db038c611ad4d5368e2ddff7cfad30369edebe0d5"
+        },
+        "scripts/test-prepare-install-producer-subject.py": {
+          "preSha256": null,
+          "postSha256": "8fb5d74ffd5a65778997f9cec9507644c55be09b4a9d300d9f4fd09166f8e735"
+        }
+      }
+    },
+    {
+      "repo": "pgextwin/catalog",
+      "id": 1512723737,
+      "head": "3adcf64ee8f2e768021e8dee6084c8288e77c1c2",
+      "priorPr": 1680,
+      "priorGeneratorSha256": "7a169f6d66309671cebe9ae34e634c103b4d63a18dc28efd629c6ff978efd7ac",
+      "patch": "catalog-candidate.patch",
+      "sha256": "591d5de931c68b90f8b9ee59fe67f2419d22068b7315cb96752f63f009733b66",
+      "bytes": 7041,
+      "files": {
+        "tools/registry-v1/prepare_install_policy_review.py": {
+          "preSha256": null,
+          "postSha256": "2bb0caf2b9b4a23518cc270ce07a371677c7fc278bea6da635592021078fc987"
+        },
+        "tools/registry-v1/test_prepare_install_policy_review.py": {
+          "preSha256": null,
+          "postSha256": "50108afd1a4091864fffd8411b4ca503ee1e0cd5eaeccc96671fa78b52a35112"
+        }
+      }
+    }
+  ],
+  "dispatch": {
+    "workflow": "build-extension.yml",
+    "name": "Build PostgreSQL extension for Windows",
+    "ref": null,
+    "refCondition": "new separately reviewed actual Build release tag pointing to the candidate-bearing full implementation commit; do not reuse/move old tag",
+    "inputs": {
+      "extension": "hypopg",
+      "pg_majors": "18",
+      "install_producer_subject": true,
+      "install_expected_commit": null,
+      "notice_producer_observation": false,
+      "bridge_providers": ""
+    },
+    "expectedArtifact": "unsigned-install-subject-hypopg-pg18-<attempt>/UNSIGNED-PRODUCER-SUBJECT.json",
+    "ordinaryPackageArtifact": "hypopg-pg18-windows-x64",
+    "actualSigning": false,
+    "actualRelease": false
+  },
+  "actualInputs": {
+    "feedUrl": "https://pgextwin.github.io/catalog/feed/v1/current.json",
+    "feedEnvelopeSha256": "f887ec27d5080432125db6311b227439c3fae522080116127c90ebc1ae3fa09b",
+    "oldPackageUrl": "https://github.com/pgextwin/build/releases/download/hypopg/v1.4.6-windows.1/hypopg-1.4.6-pg18-windows-x64.zip",
+    "bytes": 40012,
+    "sha256": "cfb66736520f6f8df2446d3e6bc4eda92e52771a03c460f07df08b1026ee447d",
+    "oldTagCommit": "f1917184938a4721825950c89cc1eaf385719c77",
+    "oldProducerRepositoryId": 1405931353,
+    "oldProducerRef": "refs/heads/main"
+  },
+  "tests": {
+    "build": "6/6 PASS actual old ZIP + isolated unit",
+    "catalog": "5/5 PASS actual public feed and old ZIP rejection",
+    "yaml": true,
+    "applyReverse": true,
+    "actualNewBuild": false,
+    "realProofVerification": false,
+    "realPolicy": false
+  },
+  "pending": "One determination for Muse/agy: independently enroll the actual Build tag production / Catalog approval policy workflow identities, sequence floor and grant review, and authorize the corresponding new reviewed asset/feed update separately if the new bytes differ. No old-tag rewrite, proof mint or real Release performed.",
+  "productionInstall": false,
+  "productionSummary": "5/6 as supplied by Muse, unchanged"
+}
