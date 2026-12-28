@@ -87,7 +87,42 @@
  									makeInteger(0),
  									retrieved_attrs,
  									makeInteger(plan->canSetTag));
-@@ -3521,6 +3525,7 @@
+@@ -2544,7 +2548,7 @@
+ 
+ 	elog(DEBUG1, "sqlite_fdw : %s", __func__);
+ 
+-	if (es->verbose)
++	if ((es->flags & EXPLAIN_FLAG_VERBOSE))
+ 	{
+ 		fdw_private = ((ForeignScan *) node->ss.ps.plan)->fdw_private;
+ 		sql = strVal(list_nth(fdw_private, FdwDirectModifyPrivateUpdateSql));
+@@ -2799,7 +2803,7 @@
+ 
+ 	elog(DEBUG1, "sqlite_fdw : %s", __func__);
+ 
+-	if (es->verbose)
++	if ((es->flags & EXPLAIN_FLAG_VERBOSE))
+ 	{
+ 		ExplainPropertyText("SQLite query", sql, es);
+ 	}
+@@ -2815,7 +2819,7 @@
+ 	elog(DEBUG1, "sqlite_fdw : %s", __func__);
+ 
+ #if PG_VERSION_NUM >= 140000
+-	if (es->verbose)
++	if ((es->flags & EXPLAIN_FLAG_VERBOSE))
+ 	{
+ 		/*
+ 		 * For INSERT we should always have batch size >= 1, but UPDATE and
+@@ -3370,6 +3374,7 @@
+ 		cost_sort(&sort_path,
+ 				  root,
+ 				  pathkeys,
++				  0,
+ 				  *p_startup_cost + *p_run_cost,
+ 				  retrieved_rows,
+ 				  width,
+@@ -3521,6 +3526,7 @@
  									   joinrel,
  									   NULL,	/* default pathtarget */
  									   rows,
@@ -95,7 +130,7 @@
  									   startup_cost,
  									   total_cost,
  									   NIL, /* no pathkeys */
-@@ -3949,6 +3954,7 @@
+@@ -3949,6 +3955,7 @@
  										  grouped_rel,
  										  grouped_rel->reltarget,
  										  rows,
@@ -103,7 +138,7 @@
  										  startup_cost,
  										  total_cost,
  										  NIL,	/* no pathkeys */
-@@ -4107,6 +4113,7 @@
+@@ -4107,6 +4114,7 @@
  											 input_rel,
  											 root->upper_targets[UPPERREL_ORDERED],
  											 rows,
@@ -111,7 +146,7 @@
  											 startup_cost,
  											 total_cost,
  											 root->sort_pathkeys,
-@@ -4317,6 +4324,7 @@
+@@ -4317,6 +4325,7 @@
  										   input_rel,
  										   root->upper_targets[UPPERREL_FINAL],
  										   rows,

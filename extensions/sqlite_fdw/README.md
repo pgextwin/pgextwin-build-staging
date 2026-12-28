@@ -27,7 +27,8 @@ not a publication, and not an official upstream release.
   `get_opfamily_member_for_cmptype` / `COMPARE_LT`, the new `width`
   argument of `create_foreignscan_path` / `create_foreign_join_path`
   / `create_foreign_upper_path`, and hoisting a `#if` out of
-  `list_make4()` arguments for MSVC), applied at build time to a
+  `list_make4()` arguments for MSVC, `cost_sort` parallel_workers,
+  `ExplainState` verbose flag), applied at build time to a
   copy of the pinned tree;
   the pinned checkout itself stays byte-exact. Upstream PG18 support
   is not claimed.
