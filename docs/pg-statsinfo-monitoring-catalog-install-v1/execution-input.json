@@ -152,8 +152,8 @@
     "dispatchCommand": "gh workflow run cli-contract-fixtures.yml --repo pgextwin/catalog --ref candidate/pg-statsinfo-monitoring-catalog-install-v1 -f expected_commit=fc412a34691ff72870d37da7b6b388901b59a61c",
     "refPolicy": "Muse only; do not force or overwrite existing ref; if catalog main drifts, re-evaluate before push.",
     "verifiedWith": "Two independent temporary Git indexes, exact raw commit object hash, apply/reverse, 11 postimages; no checkout/ref changed.",
-    "prepareScriptSha256": "640ee8eb2517e60e748631232ee61f7056e8ce5171b349e0139b1d8f8c1b7926",
-    "prepareScriptBytes": 5509,
+    "prepareScriptSha256": "1f98168546ac9490e90c534560f5a7e3457204b687b9829ea52d855d1de5e4fa",
+    "prepareScriptBytes": 6343,
     "repeatExecution": "2/2 same commit and tree",
     "rejectedMutations": [
       "patch byte",
@@ -161,6 +161,116 @@
       "preimage",
       "postimage"
     ],
-    "detachedCandidateValidation": "Catalog validate 6/6 PASS; install-grant unit 6/6 PASS; both isolated checkouts clean"
+    "detachedCandidateValidation": "Catalog validate 6/6 PASS; install-grant unit 6/6 PASS; both isolated checkouts clean",
+    "previousPrepareScriptSha256": "640ee8eb2517e60e748631232ee61f7056e8ce5171b349e0139b1d8f8c1b7926"
+  },
+  "retry": {
+    "catalogRepository": "pgextwin/catalog",
+    "catalogRepositoryId": 1512723737,
+    "baseCommit": "fc412a34691ff72870d37da7b6b388901b59a61c",
+    "patchFile": "retry-candidate.patch",
+    "patchSha256": "09c8228fb328fa6dc575e6a23b50113ff2cbc450b6f61bc5127c2f77b2c0d5b4",
+    "patchBytes": 2146,
+    "files": [
+      {
+        "path": "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs",
+        "preSha256": "b6225b4d8e212b14c1a7bf48e562a3419c98f12289009cceeacaee37017f98d4",
+        "postSha256": "50df5a0e99694c838c2f123db5773bb0f00b36f2718eac900e5ce2aec7de341e",
+        "postBytes": 25839
+      },
+      {
+        "path": "tools/cli-fixture/source-pins.json",
+        "preSha256": "dcddce3cc983d5f4b01e6c6658e075ee16b6e5108af8c53c07c083b993f703d4",
+        "postSha256": "bc16e6de6f7bc16e1e820e86826f36133f8998d57d748f8dbbb43889c2c4ee0a",
+        "postBytes": 9833
+      }
+    ],
+    "observedFailure": {
+      "runId": 52393045989,
+      "jobId": 162062201704,
+      "artifactId": 18089693695,
+      "head": "fc412a34691ff72870d37da7b6b388901b59a61c",
+      "outerSha256": "eec439cda6df6bb776abb9812aa733ea0837a0bdf926d29cf278d5fbc1bdab19",
+      "outerBytes": 1313,
+      "receiptSha256": "d025edeb6b005361a9f9cf571275860eaf065530024eadeb925c017be12c2401",
+      "receiptBytes": 3330,
+      "memberCrc32": "98b6d28d",
+      "memberName": "pgextwin-cli-fixture-receipt.json",
+      "crcVerified": true,
+      "sourcePins": "33/33",
+      "installPlanFalse": {
+        "status": "pass",
+        "checks": 1091,
+        "restoreExitCode": 0,
+        "buildExitCode": 0,
+        "fixtureExitCode": 0
+      },
+      "installPlanTrue": {
+        "status": "fail",
+        "phase": "build",
+        "restoreExitCode": 0,
+        "buildExitCode": 1,
+        "diagnosticCodes": [
+          "CS1729"
+        ],
+        "fixtureExecuted": false
+      },
+      "fixtureOnly": true,
+      "scratchCleanup": true,
+      "formalBindingCount": 0
+    },
+    "correction": "Existing test-only call to private VerifiedWindowsApplyInput constructor replaced by existing verified Prepare(target,item,grant,original) factory. Production implementation and test criteria unchanged; single measured source pin updated.",
+    "dispatch": {
+      "repository": "pgextwin/catalog",
+      "workflow": "cli-contract-fixtures.yml",
+      "ref": "candidate/pg-statsinfo-monitoring-catalog-install-v1",
+      "inputs": {
+        "expected_commit": "fd7ad614101962b7665bb41591ca488b37c8daa5"
+      },
+      "manualOnly": true,
+      "dispatched": false,
+      "remoteRefCreated": false,
+      "remoteRefObserved": "fc412a34691ff72870d37da7b6b388901b59a61c"
+    },
+    "localVerification": {
+      "sourcePins": "33/33 PASS",
+      "diffCheck": "PASS",
+      "dotnetCompile": "NOT_RUN local SDK unavailable",
+      "windowsNative": "NOT_RUN",
+      "catalogValidate": "6/6 PASS",
+      "grantUnit": "6/6 PASS",
+      "factoryCall": "Exact existing Prepare factory and private constructor signatures checked",
+      "postimages": "2/2 PASS",
+      "forwardReverse": "PASS",
+      "fastForward": "PASS exact parent",
+      "historicalMaterialization": "Original fc412a34 and e24f0af7 tree reproduced unchanged in fresh isolated base",
+      "retryMaterialization": "2/2 same commit and tree",
+      "originalBranchChangedByDot": false
+    },
+    "reproducibleCommit": {
+      "base": "fc412a34691ff72870d37da7b6b388901b59a61c",
+      "tree": "4318d18b632db883534fc7eb94d3368be05ad229",
+      "commit": "fd7ad614101962b7665bb41591ca488b37c8daa5",
+      "ref": "candidate/pg-statsinfo-monitoring-catalog-install-v1",
+      "author": {
+        "name": "pgextwin fixture candidate",
+        "email": "candidate@example.invalid",
+        "date": "2026-12-28T21:52:06+00:00"
+      },
+      "committer": {
+        "name": "pgextwin fixture candidate",
+        "email": "candidate@example.invalid",
+        "date": "2026-12-28T21:52:06+00:00"
+      },
+      "message": "candidate: use the existing verified input factory in the monitoring fixture\n",
+      "prepareScript": "prepare_catalog_candidate.py",
+      "prepareScriptSha256": "1f98168546ac9490e90c534560f5a7e3457204b687b9829ea52d855d1de5e4fa",
+      "prepareScriptBytes": 6343,
+      "materializeCommand": "python -B prepare_catalog_candidate.py --retry --repo <isolated-catalog-checkout-at-fc412a34>",
+      "pushCommand": "git -C <isolated-catalog-checkout-at-fc412a34> push origin fd7ad614101962b7665bb41591ca488b37c8daa5:refs/heads/candidate/pg-statsinfo-monitoring-catalog-install-v1",
+      "dispatchCommand": "gh workflow run cli-contract-fixtures.yml --repo pgextwin/catalog --ref candidate/pg-statsinfo-monitoring-catalog-install-v1 -f expected_commit=fd7ad614101962b7665bb41591ca488b37c8daa5",
+      "refPolicy": "Muse only; fast-forward the existing expected parent. No force, no main change, no other branch.",
+      "verification": "Independent temporary-index materializations 2/2 same commit and tree; postimages 2/2; raw commit hash and reverse exact parent; source pins 33/33."
+    }
   }
 }
