@@ -1,0 +1,190 @@
+diff --git a/tools/registry-v1/plan_install_grants.py b/tools/registry-v1/plan_install_grants.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/plan_install_grants.py
+@@ -0,0 +1,129 @@
++"""Compare two *unapproved* install review plans. Never emit/sign a grant.
++
++This tool has no production switch. Both modes leave InstallTrust and the
++published CLI untouched. The compiler's fixed roster, observed Actions ledger,
++and exact published feed/asset identity are checked using existing validators.
++"""
++import argparse
++import json
++from pathlib import Path
++from collections import Counter
++from compile_feed import compile_feed, canonical
++from materialize_current_registry import production_observations, legacy_comparisons
++from test_inventory_consistency import verify_baseline,verify_registry
++from prepare_install_authorization import (strict,sha,require,feed_parts,inspect_members,
++    observed_proof,require_identity,BUILD_ID,CATALOG_ID)
++
++MODES=("legacy-observed-review","strict-current")
++def slot(row):return f"{row['name']}|{row['pgMajor']}"
++def sample(row,samples,kind,proof_ref):
++    """Measure explicitly locally supplied public sample only; no network fallback."""
++    path=samples/row["assetName"] if samples else None
++    if path is None or not path.is_file():
++        return {"zipBytesVerified":False,"placementFiles":None,"legacyProofIdentityObserved":None,
++            "legacyProofBytesVerified":False,"currentProofVerified":False}
++    raw=path.read_bytes()
++    require(sha(raw)==row["sha256"] and len(raw)==row["bytes"],"sample published ZIP differs")
++    files,info=inspect_members(raw,row)
++    result={"zipBytesVerified":True,"placementFiles":files,"legacyProofIdentityObserved":None,
++        "legacyProofBytesVerified":False,"currentProofVerified":False}
++    if kind=="legacy-slsa" and proof_ref:
++        proofpath=path.with_suffix(".slsa.sigstore.json")
++        if proofpath.is_file():
++            proofraw=proofpath.read_bytes()
++            require(sha(proofraw)==proof_ref["sha256"],"sample legacy public proof bytes differ")
++            observed=observed_proof(strict(proofraw),raw,row["assetName"])
++            result["legacyProofIdentityObserved"]=observed
++            result["legacyProofBytesVerified"]=True
++            # This is a structural identity observation only. Never infer an
++            # approved pin from certificate text; a real proof verifier is not
++            # invoked by this unsigned planner.
++            try:
++                require_identity(observed,"pgextwin/build",BUILD_ID,
++                    "install-artifact-provenance.yml","refs/tags/"+row["releaseTag"],
++                    info["source"]["packagingCommit"])
++            except ValueError:
++                result["currentIdentityStructuralMatch"]=False
++            else:
++                result["currentIdentityStructuralMatch"]=True
++    return result
++
++def plan(mode,registry_raw,envelope_raw,baseline_raw,observed_raw,legacy_raw,samples=None):
++    require(mode in MODES,"unknown review plan mode")
++    registry=strict(registry_raw)
++    inventory=verify_baseline(strict(baseline_raw))
++    verify_registry(registry,inventory)
++    roster=inventory[1]
++    observations=production_observations(strict(observed_raw),roster)
++    comparisons=legacy_comparisons(strict(legacy_raw),roster)
++    signed_feed,payload,bundle=feed_parts(envelope_raw)
++    actual=compile_feed(registry,catalog_commit=signed_feed["catalogCommit"],
++        catalog_repository_id=CATALOG_ID,build_repository_id=BUILD_ID)
++    require(canonical(actual)==payload,"registry does not compile to exact published signed feed bytes")
++    rows=[x for x in actual["items"] if x["origin"]=="central"]
++    require(len(rows)==296 and {slot(x) for x in rows}==roster,"central frozen roster differs")
++    observed_sha=sha(observed_raw)
++    entries=[];kinds=Counter();comparison_count=0
++    for row in rows:
++        key=slot(row);record=observations.get(key)
++        expected_proof_url=row["downloadUrl"].removesuffix(".zip")+".slsa.sigstore.json"
++        exact_proofs=[x for x in row["evidenceRefs"] if x["kind"]=="provenance" and x["url"]==expected_proof_url]
++        if record is not None:
++            require(not exact_proofs,"observed slot unexpectedly has a distinct SLSA route")
++            receipt=record["packageReceipt"]
++            require(receipt is not None and receipt["finalPackageSha256"]==row["sha256"] and
++                receipt["finalPackageBytes"]==row["bytes"],"published asset pin differs from observed production bytes")
++            ledger_refs=[x for x in row["evidenceRefs"] if x["kind"]=="provenance" and
++                x["url"].endswith("/tools/registry-v1/production-evidence-46.json") and x["sha256"]==observed_sha]
++            require(len(ledger_refs)==1,"published observation ledger pin differs")
++            kind="observed-production";ref=ledger_refs[0];proof=None
++            evidence={"ledger":ref,"observedKind":receipt["kind"],"runId":record["runId"],"buildHead":record["buildHead"],
++                "actionsArtifactId":record["artifact"]["id"],"observedInnerSha256":receipt["finalPackageSha256"],
++                "observedInnerBytes":receipt["finalPackageBytes"],"samePublishedPin":True,
++                "isSignedProvenance":False,"independentExceptionApproval":None}
++        else:
++            require(len(exact_proofs)==1,"legacy slot lacks one exact published SLSA reference")
++            kind="legacy-slsa";proof=exact_proofs[0]
++            evidence={"proofReference":proof,"independentLegacyAuthorityPin":None,
++                "proofCryptographicallyVerified":False}
++        if key in comparisons:
++            cmp=comparisons[key]["observation"]
++            require(cmp["legacyReleaseSha256"]==row["sha256"] and cmp["legacyReleaseBytes"]==row["bytes"],
++                "legacy compared public Release pin differs")
++            comparison_count+=1
++        checks=sample(row,samples,kind,proof)
++        kinds[kind]+=1
++        entries.append({"slot":key,"asset":{k:row[k] for k in ("repositoryId","releaseId","assetId","assetName","bytes","sha256","releaseTag")},
++            "evidenceClass":kind,"evidence":evidence,"measurement":checks,
++            "reviewPlanDisposition":"review-candidate-only" if mode=="legacy-observed-review" else
++                ("current-tag-proof-required" if kind=="legacy-slsa" else "current-tag-production-and-proof-required"),
++            "grantEligible":False,"authorization":False})
++    require(kinds==Counter({"legacy-slsa":250,"observed-production":46}) and comparison_count==18,"existing evidence partition differs")
++    measured=[x for x in entries if x["measurement"]["zipBytesVerified"]]
++    return {"schema":"pgextwin.install-grant-dry-run-plan/v1","mode":mode,
++        "ownerDecisionPending":True,"approval":False,"signature":False,"grantEligibleCount":0,
++        "status":"classification-ready-for-review-only" if mode=="legacy-observed-review" else "rejected-current-provenance-not-supplied",
++        "registrySha256":sha(registry_raw),"feedSha256":sha(payload),"envelopeSha256":sha(envelope_raw),
++        "registryCompilesToExactPublishedFeedBytes":True,"feedSignatureCryptographicallyVerifiedByThisPlanner":False,
++        "centralEntries":len(entries),"legacySlsaReferenceCount":kinds["legacy-slsa"],"observedProductionCount":kinds["observed-production"],
++        "observedPublishedShaBytesMatch":kinds["observed-production"],"legacyComparisonPublishedShaBytesMatch":comparison_count,
++        "reviewCandidateEntries":len(entries) if mode=="legacy-observed-review" else 0,
++        "strictBlockedEntries":len(entries) if mode=="strict-current" else 0,
++        "actualSampleZipShaBytesMatch":len(measured),"unmeasuredZipCount":len(entries)-len(measured),
++        "actualSamplePlacementFileCount":sum(len(x["measurement"]["placementFiles"]) for x in measured),
++        "unmeasuredPlacementSlotCount":len(entries)-len(measured),"entries":entries}
++
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--mode",choices=MODES,required=True)
++    for n in ("registry","envelope","baseline","observed","legacy"):p.add_argument("--"+n,type=Path,required=True)
++    p.add_argument("--samples",type=Path);p.add_argument("--output",type=Path)
++    a=p.parse_args()
++    require(a.output is None or a.output.name=="INSTALL-GRANT-PLAN.json","never emit an authorization manifest")
++    doc=plan(a.mode,*[getattr(a,n).read_bytes() for n in ("registry","envelope","baseline","observed","legacy")],a.samples)
++    raw=canonical(doc)
++    if a.output is not None:
++        with a.output.open("xb") as f:f.write(raw)
++    print(json.dumps({**{k:v for k,v in doc.items() if k!="entries"},"manifestBytes":len(raw),"manifestSha256":sha(raw)},sort_keys=True))
++    return 5 if a.mode=="strict-current" else 0
++if __name__=="__main__":raise SystemExit(main())
+diff --git a/tools/registry-v1/test_plan_install_grants.py b/tools/registry-v1/test_plan_install_grants.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_plan_install_grants.py
+@@ -0,0 +1,51 @@
++"""Actual public baseline, representative ZIPs, and isolated rejection fixtures."""
++import argparse,copy,json,subprocess,sys,tempfile,unittest
++from pathlib import Path
++from plan_install_grants import plan,MODES,strict,canonical
++class Tests(unittest.TestCase):
++    def test_review_mode_candidate_only(self):
++        d=plan(MODES[0],*raw,args.samples)
++        self.assertEqual((d["centralEntries"],d["legacySlsaReferenceCount"],d["observedProductionCount"]),(296,250,46))
++        self.assertEqual(d["reviewCandidateEntries"],296)
++        self.assertEqual(d["grantEligibleCount"],0)
++        self.assertFalse(d["approval"]);self.assertFalse(d["signature"])
++        self.assertTrue(d["registryCompilesToExactPublishedFeedBytes"])
++        self.assertEqual(d["observedPublishedShaBytesMatch"],46)
++        self.assertEqual(d["legacyComparisonPublishedShaBytesMatch"],18)
++    def test_strict_mode_rejects_current(self):
++        d=plan(MODES[1],*raw,args.samples)
++        self.assertEqual(d["strictBlockedEntries"],296)
++        self.assertEqual(d["reviewCandidateEntries"],0)
++        self.assertEqual(d["grantEligibleCount"],0)
++        self.assertTrue(all(not x["grantEligible"] for x in d["entries"]))
++    def test_actual_samples_not_authority(self):
++        d=plan(MODES[0],*raw,args.samples)
++        self.assertEqual(d["actualSampleZipShaBytesMatch"],2)
++        self.assertEqual(d["unmeasuredZipCount"],294)
++        entries={x["slot"]:x for x in d["entries"]}
++        legacy=entries["hypopg|18"]["measurement"]
++        self.assertEqual(legacy["legacyProofIdentityObserved"]["repositoryId"],"1405931353")
++        self.assertEqual(legacy["legacyProofIdentityObserved"]["ref"],"refs/heads/main")
++        self.assertFalse(legacy["currentIdentityStructuralMatch"])
++        self.assertFalse(entries["ip4r|15"]["evidence"]["isSignedProvenance"])
++        self.assertTrue(all(not x["measurement"]["currentProofVerified"] for x in d["entries"]))
++    def test_observation_tampering_rejected(self):
++        altered=strict(raw[3]);altered["records"][0]["packageReceipt"]["finalPackageSha256"]="0"*64
++        with self.assertRaises(Exception):plan(MODES[0],*raw[:3],canonical(altered),raw[4])
++    def test_single_switch_cli(self):
++        with tempfile.TemporaryDirectory() as td:
++            out=Path(td)/"INSTALL-GRANT-PLAN.json"
++            common=[sys.executable,"-B",str(Path(__file__).with_name("plan_install_grants.py"))]
++            for key in ("registry","envelope","baseline","observed","legacy","samples"):
++                common+=["--"+key,str(getattr(args,key))]
++            review=subprocess.run(common+["--mode",MODES[0],"--output",str(out)],capture_output=True,check=True)
++            p=json.loads(out.read_bytes());self.assertEqual(p["schema"],"pgextwin.install-grant-dry-run-plan/v1")
++            self.assertEqual(json.loads(review.stdout)["manifestBytes"],len(out.read_bytes()))
++            strict_run=subprocess.run(common+["--mode",MODES[1]],capture_output=True)
++            self.assertEqual(strict_run.returncode,5);self.assertEqual(json.loads(strict_run.stdout)["strictBlockedEntries"],296)
++            self.assertNotEqual(subprocess.run(common+["--mode",MODES[0],"--output",str(Path(td)/"INSTALL-AUTHORIZATION.json")],capture_output=True).returncode,0)
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    for n in ("registry","envelope","baseline","observed","legacy","samples"):p.add_argument("--"+n,type=Path,required=True)
++    args=p.parse_args();raw=[getattr(args,n).read_bytes() for n in ("registry","envelope","baseline","observed","legacy")]
++    unittest.main(argv=["test"],verbosity=2)
