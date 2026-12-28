@@ -1,7 +1,13 @@
 import unittest
+import io
+import os
+import subprocess
+import sys
+import time
+import tempfile
 from unittest.mock import patch
 from pathlib import Path
-from summary_probe import LABELS,verify_summary,verify_list,runner_scratch
+from summary_probe import LABELS,verify_summary,verify_list,runner_scratch,file_capture
 VALUES=["123456","fixture-host","55433","18.7","2026-12-28 00:00:00","2026-12-28 00:00:05","00:00:05","16 MiB","12","1"]
 def report(values=VALUES):
     return "STATSINFO Report (host: fixture-host, port: 55433)\n/* Summary */\n"+"\n".join(f"{k:<22}: {v}" for k,v in zip(LABELS,values))+"\n"
@@ -46,4 +52,45 @@ class ScratchTests(unittest.TestCase):
                 with runner_scratch(Path.cwd()):
                     self.fail("existing path must not be accepted")
             remove.assert_not_called()
+class FileCaptureTests(unittest.TestCase):
+    def test_regular_files_not_pipes(self):
+        out=io.BytesIO()
+        err=io.BytesIO()
+        def fake_run(args,**kwargs):
+            self.assertIs(kwargs["stdout"],out)
+            self.assertIs(kwargs["stderr"],err)
+            self.assertEqual(kwargs["stdin"],subprocess.DEVNULL)
+            self.assertEqual(kwargs["timeout"],7)
+            kwargs["stdout"].write(b"actual stdout")
+            kwargs["stderr"].write(b"actual stderr")
+            return subprocess.CompletedProcess(args,0)
+        with patch("summary_probe.Path.open",side_effect=[out,err]) as opened, patch("summary_probe.subprocess.run",side_effect=fake_run):
+            result=file_capture(["tool"],cwd=Path.cwd(),env={},timeout=7,label="probe")
+        self.assertEqual((result.returncode,result.stdout,result.stderr),(0,b"actual stdout",b"actual stderr"))
+        self.assertEqual(opened.call_count,2)
+    def test_timeout_propagates_no_pipe_retry(self):
+        with patch("summary_probe.Path.open",side_effect=[io.BytesIO(),io.BytesIO()]), patch("summary_probe.subprocess.run",side_effect=subprocess.TimeoutExpired(["tool"],1)) as proc:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                file_capture(["tool"],cwd=Path.cwd(),env={},timeout=1,label="probe")
+            proc.assert_called_once()
+    def test_real_inherited_handle_parent_can_return(self):
+        # A child retains stdout/stderr until a marker appears. A pipe-based
+        # wrapper cannot reach marker creation without waiting for pipe EOF.
+        with tempfile.TemporaryDirectory(prefix="summary-file-capture-test-") as work:
+            root=Path(work)
+            marker=root/"release"
+            done=root/"done"
+            child="import pathlib,time,sys; marker=pathlib.Path(sys.argv[1]); deadline=time.monotonic()+8; \\nwhile not marker.exists() and time.monotonic()<deadline: time.sleep(.05)\\npathlib.Path(sys.argv[2]).touch()"
+            child=child.replace("\\n","\n")
+            parent="import subprocess,sys; subprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[2],sys.argv[3]],close_fds=False); print('parent-returned')"
+            try:
+                result=file_capture([sys.executable,"-c",parent,child,str(marker),str(done)],cwd=root,env=dict(os.environ),timeout=5,label="parent")
+                self.assertEqual(result.returncode,0)
+                self.assertIn(b"parent-returned",result.stdout)
+                self.assertFalse(done.exists(),"parent wrapper waited for inherited handles")
+            finally:
+                marker.touch()
+                deadline=time.monotonic()+10
+                while not done.exists() and time.monotonic()<deadline:time.sleep(.05)
+            self.assertTrue(done.exists(),"test child did not stop")
 if __name__=="__main__":unittest.main()
