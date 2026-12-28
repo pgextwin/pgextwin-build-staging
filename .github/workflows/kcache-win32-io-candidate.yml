@@ -111,6 +111,7 @@ jobs:
           New-Item -ItemType Directory -Path $stage | Out-Null
           Copy-Item -LiteralPath $pg -Destination "$stage\pgsql" -Recurse
           Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql" "$stage\test.sql"
+          Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\phase1.sql" "$stage\phase1.sql"
           Copy-Item "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\child.ps1" "$stage\child.ps1"
           & icacls.exe $stage /grant:r '*S-1-5-19:(OI)(CI)M' | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'icacls failed' }
