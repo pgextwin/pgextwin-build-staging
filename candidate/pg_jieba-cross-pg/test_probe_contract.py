@@ -84,7 +84,7 @@ if __name__ == "__main__":
     repo = folder.parents[1]
     result = unittest.TextTestRunner(verbosity=2).run(suite(
         (folder/"pins.json").read_text(encoding="utf-8"),
-        (repo/".github/workflows/pg-jieba-cross-pg-win32-probe.yml").read_text(encoding="utf-8"),
+        (repo/".github/workflows/pg_jieba-candidate.yml").read_text(encoding="utf-8"),
         (folder/"probe.ps1").read_text(encoding="utf-8"),
         (repo/"extensions/pg_jieba/build-candidate.ps1").read_text(encoding="utf-8-sig"),
     ))
