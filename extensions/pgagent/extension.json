@@ -1,0 +1,93 @@
+{
+  "build": {
+    "additions": [
+      "windows-compat.h (force-included winsock2.h, windows.h with WIN32_LEAN_AND_MEAN, and boost/predef/os/windows.h)",
+      "direct MSVC compilation with _WIN32_WINNT=0x0601 (upstream CMakeLists.txt uses 0x0501)",
+      "statically linked Boost 1.93.0 (filesystem, thread, date_time, chrono, atomic)",
+      "upstream cmake/MakeExt.cmake invoked unmodified for pgagent--4.2.sql and pgagent.control"
+    ],
+    "distribution": "daemon-exe-sql",
+    "upstreamSourceModified": false
+  },
+  "candidateOnly": true,
+  "inclusionJudgment": {
+    "candidateArtifactForm": "extension SQL/control (share/extension/*) + daemon executable (bin/pgagent.exe) + Event Log message DLL (bin/pgaevent.dll) bundled in ZIP; Windows service registration and scheduled-task setup NOT included",
+    "formalInclusionRecommendation": "not-recommended-without-override",
+    "reasons": [
+      "Upstream pgadmin-org/pgagent is archived and marked [DEPRECATED] with no further updates or security fixes (final master commit recommends pg_cron, which is already in pgextwin).",
+      "pgAgent is a resident external daemon requiring database credentials and optional OS-level Windows service registration, outside the scope of ordinary PostgreSQL extension ZIP installation."
+    ]
+  },
+  "license": {
+    "bundled": [
+      {
+        "copyright": "Copyright (C) 2002 - 2024, The pgAdmin Development Team (adapted from PostgreSQL src/bin/pgevent)",
+        "files": [
+          "pgaevent/pgaevent.c",
+          "pgaevent/pgaevent.def",
+          "pgaevent/pgamsgevent.mc",
+          "pgaevent/pgamsgevent.h",
+          "pgaevent/pgamsgevent.rc",
+          "pgaevent/MSG00001.bin"
+        ],
+        "name": "pgaevent",
+        "notice": "Windows Event Log message resource DLL adapted from PostgreSQL src/bin/pgevent; PostgreSQL License.",
+        "spdx": "PostgreSQL",
+        "version": "4.2.3"
+      },
+      {
+        "copyright": "Boost Software License 1.0 contributors",
+        "files": [
+          "boost-1.93.0-b2-nodocs.7z (statically linked into bin/pgagent.exe)"
+        ],
+        "name": "Boost",
+        "notice": "Statically linked into bin/pgagent.exe (filesystem, thread, date_time, chrono, atomic + headers). BSL-1.0 text reproduced in licenses/boost-LICENSE_1_0.txt.",
+        "spdx": "BSL-1.0",
+        "version": "1.93.0"
+      }
+    ],
+    "dictionaries": [],
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamBlob": "34e41f0c924afe3471c4b859778558e930381868",
+        "upstreamPath": "LICENSE"
+      },
+      {
+        "repositoryPath": "licenses/boost-LICENSE_1_0.txt",
+        "upstreamBlob": "36b7cd93cdfbac762f5be4c6ce276df2ea6305c2",
+        "upstreamPath": null
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamBlob": null,
+        "upstreamPath": null
+      }
+    ],
+    "spdx": "PostgreSQL",
+    "verifyAgainstUpstream": true
+  },
+  "name": "pgagent",
+  "postgresql": {
+    "majors": [
+      18
+    ],
+    "note": "PG18 single-frame candidate probe only; formal inclusion and other PG frames are blocked pending owner decision on archived/deprecated upstream risk.",
+    "testedMinor": "18.7"
+  },
+  "schemaVersion": 1,
+  "upstream": {
+    "archived": true,
+    "commit": "5b10c3d435d3f92ccc2f05b69ff10516ef3154e0",
+    "controlVersion": "4.2",
+    "deprecated": true,
+    "ref": "pgagent-4.2.3",
+    "repository": "pgadmin-org/pgagent",
+    "tree": "19a74e50635b7c43f6ee132ca8be50232ffc8abe",
+    "version": "4.2.3"
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false
+  }
+}

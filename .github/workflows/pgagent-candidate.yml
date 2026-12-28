@@ -1,0 +1,99 @@
+name: pgagent PG18 Windows candidate
+run-name: "pgagent candidate PG18 / ${{ github.ref_name }}"
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/pgagent-candidate.yml"
+      - "extensions/pgagent/**"
+permissions:
+  contents: read
+concurrency:
+  group: pgagent-candidate-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  windows-pg18:
+    name: Windows PG18 candidate
+    if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Disable CRLF conversion for byte-exact upstream source
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - name: Checkout pinned upstream pgagent pgagent-4.2.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgadmin-org/pgagent
+          ref: 5b10c3d435d3f92ccc2f05b69ff10516ef3154e0
+          path: upstream
+          persist-credentials: false
+      - name: Install PostgreSQL 18.7 (Chocolatey 18.7.1)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install postgresql18 --version=18.7.1 -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
+          $pgConfig = 'C:\Program Files\PostgreSQL\18\bin\pg_config.exe'
+          if (-not (Test-Path -LiteralPath $pgConfig)) {
+            $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
+            if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
+            $pgConfig = $found[0].FullName
+          }
+          & $pgConfig --version
+          "PG_ROOT=$(Split-Path -Parent (Split-Path -Parent $pgConfig))" |
+            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Download and verify pinned Boost 1.93.0 source archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $boostUrl = 'https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-b2-nodocs.7z'
+          $expectedSha = '44916d00f6c45a61d621188a09f43c36aad8e2dd84b275930bc986f7414fbd34'
+          $archivePath = Join-Path $env:RUNNER_TEMP 'boost-1.93.0-b2-nodocs.7z'
+          $extractRoot = Join-Path $env:RUNNER_TEMP 'boost-src'
+          if (Test-Path -LiteralPath $extractRoot) { Remove-Item -LiteralPath $extractRoot -Recurse -Force }
+          [void][IO.Directory]::CreateDirectory($extractRoot)
+          & curl.exe -fsSL --retry 3 --retry-delay 5 -o $archivePath $boostUrl
+          if ($LASTEXITCODE -ne 0) { throw "curl Boost download failed: $LASTEXITCODE" }
+          $actualSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $archivePath).Hash.ToLowerInvariant()
+          if ($actualSha -cne $expectedSha) {
+            throw "Boost archive SHA256 mismatch: got $actualSha expected $expectedSha"
+          }
+          Write-Host "Boost archive SHA256 verified: $actualSha"
+          & 7z x $archivePath "-o$extractRoot" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z extract failed: $LASTEXITCODE" }
+          $bootstrap = @(Get-ChildItem -LiteralPath $extractRoot -Recurse -Depth 2 -Filter bootstrap.bat)
+          if ($bootstrap.Count -ne 1) { throw "bootstrap.bat not uniquely found: $($bootstrap.FullName -join '; ')" }
+          $boostDir = Split-Path -Parent $bootstrap[0].FullName
+          Write-Host "BOOST_DIR=$boostDir"
+          "BOOST_DIR=$boostDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build, smoke and package candidate ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./extensions/pgagent/build-candidate.ps1 `
+            -PgRoot $env:PG_ROOT `
+            -UpstreamDir (Join-Path $PWD 'upstream') `
+            -BoostDir $env:BOOST_DIR `
+            -DistDir (Join-Path $PWD 'dist') `
+            -PgMajor 18
+      - name: Show candidate outputs
+        shell: pwsh
+        run: |
+          Get-ChildItem -File dist | ForEach-Object { Write-Host "$($_.Name) $($_.Length) bytes" }
+          Get-Content -LiteralPath dist/build-info.json
+          Get-Content -LiteralPath dist/smoke-output.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pgagent-4.2.3-pg18-windows-x64-candidate
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+            dist/build-info.json
+            dist/smoke-output.txt
+          retention-days: 14
+          if-no-files-found: error
