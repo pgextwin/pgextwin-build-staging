@@ -1,0 +1,57 @@
+{
+  "schema": "pgextwin.candidate-execution-input/v1",
+  "target": {
+    "repository": "pgextwin/catalog-clean-candidate",
+    "branch": "cli-v1-integrated-candidate",
+    "head": "cb69dec71895e6d49288a3dcc39a8495f72a3394"
+  },
+  "patch": {
+    "file": "candidate.patch",
+    "sha256": "674a2e96da52180c7897953b087ed8d369fe2b92ee52d071ac6090962cd46543",
+    "bytes": 8785
+  },
+  "files": [
+    {
+      "path": "tools/registry-v1/test_full_roster_offline.py",
+      "preimage": null,
+      "postSha256": "aae9f31f929f8c272389dba563db50f3250b64daedfdf2c44ebb9b2e7bcdeb59"
+    }
+  ],
+  "test": {
+    "command": "python -B tools/registry-v1/test_full_roster_offline.py -v",
+    "dependency": "cryptography==50.0.0 (existing #1603 test dependency)",
+    "scope": "offline disposable fixture; no network transport; standalone test, existing Windows suite unchanged",
+    "observed": {
+      "tests": 6,
+      "passed": 6,
+      "fullRoster": 296,
+      "missingSlotRejected": true,
+      "missingAssetIdRejected": true,
+      "tamperedFeedRejected": true,
+      "unsignedRejected": true,
+      "sameLengthShaMismatchRejected": true,
+      "applyCheck": true,
+      "reverseCheck": true
+    }
+  },
+  "production": {
+    "registryGenerated": false,
+    "signature": false,
+    "release": false,
+    "published": false,
+    "realAsset": false,
+    "realPg": false,
+    "registryCurrentUnchanged": true
+  },
+  "remaining": {
+    "genuineRegistry": "0/1",
+    "genuineSignature": "0/1",
+    "cliCandidate": "0/1"
+  },
+  "limitations": [
+    "Existing raw-key signature fixture is not Sigstore verification or C# production authentication.",
+    "Compiler fixes GitHub URL shape; fixture URLs are never contacted.",
+    "Synthetic IDs, test approval labels and fixture bytes must never be substituted for actual reviewed inputs.",
+    "Production unsigned bytes stop before formal signing."
+  ]
+}
