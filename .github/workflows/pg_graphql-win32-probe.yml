@@ -1,12 +1,11 @@
-name: pg_graphql Windows candidate probe (PG17 x64)
+name: pg_graphql Windows candidate probe (PG15 x64)
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'candidate/pg-graphql-win32-probe'
-    paths:
-      - '.github/workflows/pg_graphql-win32-probe.yml'
-      - 'candidate/pg_graphql-win32/**'
+    inputs:
+      expected_commit:
+        description: Exact PG15 candidate commit SHA
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -14,17 +13,24 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
+      - name: Verify selected candidate HEAD
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          ACTUAL_COMMIT: ${{ github.sha }}
+        run: |
+          if ($env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_COMMIT -cne $env:ACTUAL_COMMIT) { throw 'candidate commit mismatch' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Execute one PG17 x64 candidate frame
+      - name: Execute one PG15 x64 candidate frame
         shell: pwsh
         run: ./candidate/pg_graphql-win32/probe.ps1 -ConfigPath ./candidate/pg_graphql-win32/input.json
       - name: Upload receipt only
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pg-graphql-pg17-receipt
+          name: pg-graphql-pg15-receipt
           path: ${{ runner.temp }}/candidate-probe-receipt.json
           if-no-files-found: error
           retention-days: 7
