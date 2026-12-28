@@ -1,0 +1,111 @@
+name: pg_stat_kcache Windows I/O counters candidate (PG18)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download pinned EDB PostgreSQL 18.7 Windows binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = 'postgresql-18.7-4-windows-x64-binaries.zip'
+          $sha  = 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'
+          Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 300
+          $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($got -cne $sha) { throw "EDB ZIP SHA-256 mismatch: $got" }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\$file" -DestinationPath "$env:RUNNER_TEMP\edb"
+          & "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version
+      - name: Clone pinned upstream pg_stat_kcache 2.3.2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git clone --quiet https://github.com/powa-team/pg_stat_kcache.git "$env:RUNNER_TEMP\upstream"
+          git -C "$env:RUNNER_TEMP\upstream" checkout --quiet 1e39814453ab747a3817cfdf4f6f6bd5c0fb9507
+          git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
+      - name: Build unpatched (capture C4273), then patched DLL with MSVC
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC toolchain not found' }
+          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
+          foreach ($line in $envDump) {
+            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
+          }
+          $pg  = "$env:RUNNER_TEMP\edb\pgsql"
+          $up  = "$env:RUNNER_TEMP\upstream"
+          $out = "$env:RUNNER_TEMP\build"
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $incs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
+                  ForEach-Object { '/I' + (Join-Path $pg $_) }
+          function Invoke-Compile([string]$obj, [string]$log) {
+            $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W3 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS @incs /c "$up\pg_stat_kcache.c" "/Fo$obj" 2>&1 | Out-String
+            Write-Host $text
+            [IO.File]::WriteAllText($log, $text)
+            if ($LASTEXITCODE -ne 0) { throw "cl.exe failed ($LASTEXITCODE)" }
+            return $text
+          }
+          Write-Host '=== unpatched compile (expect C4273) ==='
+          $before = Invoke-Compile "$out\before.obj" "$out\before.log"
+          if ($before -match 'C4273') { Write-Host 'C4273_REPRODUCED unpatched=true' }
+          else { Write-Host 'C4273_NOT_SEEN unpatched=true' }
+          git -C $up apply --check "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\pg_stat_kcache-win32-io.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'patch does not apply cleanly' }
+          git -C $up apply "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\pg_stat_kcache-win32-io.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'patch apply failed' }
+          Write-Host '=== patched compile (expect no C4273) ==='
+          $after = Invoke-Compile "$out\pg_stat_kcache.obj" "$out\after.log"
+          if ($after -match 'C4273') { throw 'C4273 still present after patch' }
+          Write-Host 'C4273_FIXED patched=true'
+          $exports = @('Pg_magic_func','_PG_init','pg_stat_kcache_reset','pg_stat_kcache',
+                       'pg_stat_kcache_2_1','pg_stat_kcache_2_2','pg_stat_kcache_2_3',
+                       'pg_finfo_pg_stat_kcache_reset','pg_finfo_pg_stat_kcache',
+                       'pg_finfo_pg_stat_kcache_2_1','pg_finfo_pg_stat_kcache_2_2',
+                       'pg_finfo_pg_stat_kcache_2_3','pgsk_counters_hook')
+          @('LIBRARY pg_stat_kcache','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
+            Set-Content -LiteralPath "$out\pg_stat_kcache.def" -Encoding ascii
+          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\pg_stat_kcache.def" `
+              "/OUT:$out\pg_stat_kcache.dll" "$out\pg_stat_kcache.obj" "$pg\lib\postgres.lib"
+          if ($LASTEXITCODE -ne 0) { throw "link.exe failed ($LASTEXITCODE)" }
+          $dump = & dumpbin.exe /nologo /exports "$out\pg_stat_kcache.dll" | Out-String
+          Write-Host $dump
+          foreach ($n in $exports) {
+            if ($dump -notmatch "(?m)\s$([regex]::Escape($n))\s*$") { throw "missing export: $n" }
+          }
+          $imports = & dumpbin.exe /nologo /imports "$out\pg_stat_kcache.dll" | Out-String
+          if ($imports -match 'GetProcessIoCounters') { Write-Host 'IMPORT_OK GetProcessIoCounters' }
+          else { Write-Host $imports; throw 'GetProcessIoCounters not imported' }
+          Copy-Item "$out\pg_stat_kcache.dll" "$pg\lib\pg_stat_kcache.dll"
+          Copy-Item "$up\pg_stat_kcache.control" "$pg\share\extension\"
+          Copy-Item "$up\pg_stat_kcache--2.3.2.sql" "$pg\share\extension\"
+      - name: Run PostgreSQL and I/O probe SQL
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          $data = "$env:RUNNER_TEMP\data"
+          & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
+          @"
+          port = 55432
+          listen_addresses = '127.0.0.1'
+          shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'
+          pg_stat_kcache.track_planning = on
+          compute_query_id = on
+          max_parallel_workers_per_gather = 0
+          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log"; throw 'pg_ctl start failed' }
+          try {
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55432 -U postgres -d postgres -v ON_ERROR_STOP=1 `
+                -f "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\test.sql" | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "psql probe failed ($LASTEXITCODE)" }
+          } finally {
+            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+          }
