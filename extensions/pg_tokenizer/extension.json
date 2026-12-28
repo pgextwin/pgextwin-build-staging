@@ -1,0 +1,147 @@
+{
+  "build": {
+    "additions": [
+      "control version substitution (@CARGO_VERSION@ -> 0.1.1, matching upstream tools/package.sh)"
+    ],
+    "cargoFeatures": [
+      "pg18"
+    ],
+    "distribution": "dll-sql",
+    "excludedFeatures": [
+      "lindera-ipadic",
+      "lindera-ipadic-neologd",
+      "lindera-unidic",
+      "lindera-ko-dic",
+      "lindera-cc-cedict"
+    ],
+    "kind": "pgrx",
+    "noDefaultFeatures": true,
+    "pgrxVersion": "0.16.1",
+    "sharedPreloadRequired": true,
+    "upstreamSourceModified": false
+  },
+  "candidateOnly": true,
+  "license": {
+    "blockingFindingsForRedistribution": [
+      "Unmodified upstream src/model/builtin.rs unconditionally embeds assets/model/gemma2b.json (11 MB, from google/gemma-2b under the non-OSI Gemma Terms of Use with Prohibited Use Policy and flow-down terms requirements) without including those terms.",
+      "Unmodified upstream src/model/builtin.rs unconditionally embeds assets/model/wiki_tocken.json (1.4 MB, trained on iohadrubin/wikitext-103-raw-v1; WikiText-103 is typically CC BY-SA 3.0 and HF card omits explicit license).",
+      "Upstream repository does not commit Cargo.lock; full transitive Rust dependency notice pack requires lockfile pinning before any public distribution."
+    ],
+    "bundled": [
+      {
+        "name": "bert_base_uncased.json",
+        "files": [
+          "assets/model/bert_base_uncased.json"
+        ],
+        "notice": "Embedded via include_bytes! in src/model/builtin.rs from google-bert/bert-base-uncased.",
+        "spdx": "Apache-2.0"
+      },
+      {
+        "name": "llmlingua2.json",
+        "files": [
+          "assets/model/llmlingua2.json"
+        ],
+        "notice": "Embedded via include_bytes! in src/model/builtin.rs from microsoft/llmlingua-2-xlm-roberta-large-meetingbank (default preloaded model).",
+        "spdx": "MIT"
+      },
+      {
+        "name": "wiki_tocken.json",
+        "files": [
+          "assets/model/wiki_tocken.json"
+        ],
+        "notice": "Embedded via include_str! in src/model/builtin.rs; vocabulary trained on iohadrubin/wikitext-103-raw-v1 (WikiText-103 / CC BY-SA 3.0 provenance needs owner verification before redistribution).",
+        "spdx": "NOASSERTION"
+      },
+      {
+        "name": "gemma2b.json",
+        "files": [
+          "assets/model/gemma2b.json"
+        ],
+        "notice": "Embedded via include_bytes! in src/model/builtin.rs from google/gemma-2b (gated, Gemma Terms of Use - non-OSI, use-restricted). Blocking for public redistribution unless removed or licensed per Gemma Terms.",
+        "spdx": "LicenseRef-Gemma-Terms-of-Use"
+      },
+      {
+        "name": "assets/stopwords (lucene_english, nltk_english, iso_english)",
+        "files": [
+          "assets/stopwords/lucene_english",
+          "assets/stopwords/nltk_english",
+          "assets/stopwords/iso_english"
+        ],
+        "notice": "Embedded via include_str! in src/token_filter/stopwords.rs (Apache Lucene Apache-2.0, NLTK Apache-2.0, stopwords-iso MIT).",
+        "spdx": "Apache-2.0 AND MIT"
+      },
+      {
+        "name": "jieba-rs (with embedded dict.txt)",
+        "notice": "Cargo dependency jieba-rs 0.7.2 enables default-dict and embeds src/data/dict.txt (5.07 MB compressed via include-flate).",
+        "spdx": "MIT",
+        "version": "0.7.2"
+      },
+      {
+        "name": "lindera (without embedded dictionaries)",
+        "notice": "Cargo dependency lindera 0.42.2 built without lindera-ipadic or other lindera-* features; IPADIC (NAIST/ICOT) is NOT embedded.",
+        "spdx": "MIT",
+        "version": "0.42.2"
+      },
+      {
+        "name": "rust-stemmers",
+        "notice": "Git dependency https://github.com/tensorchord/rust-stemmers.git rev 51696378e352688b7ffd4fface615370ff5e8768 (Snowball stemming algorithms).",
+        "spdx": "MIT OR BSD-3-Clause",
+        "version": "1.2.0"
+      },
+      {
+        "name": "tokenizers",
+        "notice": "Cargo dependency tokenizers 0.21.0 (default features include onig/Oniguruma BSD-2-Clause and esaxx-rs MIT/Apache-2.0).",
+        "spdx": "Apache-2.0",
+        "version": "0.21.0"
+      },
+      {
+        "name": "tocken",
+        "notice": "Cargo dependency tocken 0.1.0 (kemingy/tocken).",
+        "spdx": "Apache-2.0",
+        "version": "0.1.0"
+      },
+      {
+        "name": "pgrx",
+        "notice": "Cargo dependency pgrx =0.16.1.",
+        "spdx": "MIT",
+        "version": "0.16.1"
+      }
+    ],
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamBlob": "f49a4e16e68b128803cc2dcea614603632b04eac",
+        "upstreamPath": "LICENSE"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamBlob": null,
+        "upstreamPath": null
+      }
+    ],
+    "spdx": "Apache-2.0",
+    "verifyAgainstUpstream": true
+  },
+  "name": "pg_tokenizer",
+  "postgresql": {
+    "majors": [
+      18
+    ],
+    "note": "PG18 single-frame candidate first; PG15-17 and PG19 are later frames.",
+    "testedMinor": "18.7"
+  },
+  "schemaVersion": 1,
+  "upstream": {
+    "commit": "2a3afc523353eff623b56aa8f911637476eabaf9",
+    "controlVersion": "0.1.1",
+    "formerly": "tensorchord/pg_tokenizer.rs",
+    "ref": "0.1.1",
+    "repository": "supervc-stack/pg_tokenizer.rs",
+    "tree": "239a33dba4b77d432d29a61d8c8ad6dc78989fb4",
+    "version": "0.1.1"
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false
+  }
+}
