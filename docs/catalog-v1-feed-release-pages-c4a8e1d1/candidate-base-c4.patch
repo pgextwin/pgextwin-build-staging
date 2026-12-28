@@ -1,0 +1,212 @@
+diff --git a/.github/workflows/cli-signed-catalog-feed.yml b/.github/workflows/cli-signed-catalog-feed.yml
+index 8c33353..e73ea13 100644
+--- a/.github/workflows/cli-signed-catalog-feed.yml
++++ b/.github/workflows/cli-signed-catalog-feed.yml
+@@ -67,7 +67,9 @@ jobs:
+   attest-v1-feed:
+     needs: offline-validate-and-dryrun
+     if: >-
+-      github.event_name == 'push' &&
++      github.event_name == 'workflow_dispatch' &&
++      inputs.dry_run_only == false &&
++      github.ref_protected == true &&
+       github.repository == 'pgextwin/catalog' &&
+       github.repository_id == '1512723737' &&
+       github.ref == 'refs/heads/main' &&
+@@ -85,6 +87,14 @@ jobs:
+           ref: ${{ github.sha }}
+           fetch-depth: 1
+           persist-credentials: false
++      - name: Require exact protected Catalog main
++        env:
++          GH_TOKEN: ${{ github.token }}
++          SOURCE: ${{ github.sha }}
++        run: |
++          set -euo pipefail
++          [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
++          gh api repos/pgextwin/catalog/branches/main | jq -e --arg sha "$SOURCE" '.protected == true and .commit.sha == $sha'
+       - name: Require registry/current.json and compile deterministic v1 feed
+         env:
+           SOURCE: ${{ github.sha }}
+@@ -130,3 +140,80 @@ jobs:
+             ${{ runner.temp }}/current.json
+           if-no-files-found: error
+           retention-days: 7
++
++  publish-feed-release:
++    needs: attest-v1-feed
++    if: >-
++      github.event_name == 'workflow_dispatch' &&
++      inputs.dry_run_only == false &&
++      github.ref_protected == true &&
++      github.repository == 'pgextwin/catalog' &&
++      github.repository_id == '1512723737' &&
++      github.ref == 'refs/heads/main' &&
++      github.run_attempt == 1 &&
++      needs.attest-v1-feed.result == 'success'
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    permissions:
++      contents: write
++      attestations: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
++        with:
++          ref: ${{ github.sha }}
++          fetch-depth: 1
++          persist-credentials: false
++      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
++        with:
++          name: verified-catalog-feed-v1-${{ github.sha }}
++          path: ${{ runner.temp }}/verified-catalog-feed
++      - name: Independently verify same-run feed and canonical envelope
++        env:
++          GH_TOKEN: ${{ github.token }}
++          SOURCE: ${{ github.sha }}
++        run: |
++          set -euo pipefail
++          [[ "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
++          dir="$RUNNER_TEMP/verified-catalog-feed"
++          expected=(catalog-latest.json catalog-latest.sigstore.json current.json)
++          [[ "$(find "$dir" -type f | wc -l)" -eq 3 ]]
++          for name in "${expected[@]}"; do [[ -f "$dir/$name" && ! -L "$dir/$name" && -s "$dir/$name" ]]; done
++          # Recompile from the exact checkout, never trust a substituted artifact.
++          python3 tools/registry-v1/compile_feed.py --registry registry/current.json \
++            --catalog-commit "$SOURCE" --catalog-repository-id 1512723737 \
++            --build-repository-id 1512723678 --output "$RUNNER_TEMP/recompiled-feed.json"
++          cmp "$dir/catalog-latest.json" "$RUNNER_TEMP/recompiled-feed.json"
++          gh attestation verify "$dir/catalog-latest.json" \
++            --repo pgextwin/catalog --bundle "$dir/catalog-latest.sigstore.json" \
++            --signer-workflow pgextwin/catalog/.github/workflows/cli-signed-catalog-feed.yml \
++            --source-ref refs/heads/main --source-digest "$SOURCE" \
++            --deny-self-hosted-runners --format json > "$RUNNER_TEMP/publisher-verified.json"
++          jq -e 'length>=1' "$RUNNER_TEMP/publisher-verified.json" >/dev/null
++          python3 tools/registry-v1/pack_envelope.py \
++            --feed "$dir/catalog-latest.json" --bundle "$dir/catalog-latest.sigstore.json" \
++            --output "$RUNNER_TEMP/repacked-current.json"
++          cmp "$dir/current.json" "$RUNNER_TEMP/repacked-current.json"
++      - name: Create-only draft, read back all bytes, then publish metadata
++        env:
++          GH_TOKEN: ${{ github.token }}
++          SOURCE: ${{ github.sha }}
++        run: |
++          set -euo pipefail
++          tag="catalog-feed-$SOURCE"
++          dir="$RUNNER_TEMP/verified-catalog-feed"
++          gh api repos/pgextwin/catalog/branches/main | jq -e --arg sha "$SOURCE" '.protected == true and .commit.sha == $sha'
++          # Create-only exact tag. A collision or failure stops; no overwrite,
++          # clobber, deletion, tag movement, or automatic retry.
++          gh api --method POST repos/pgextwin/catalog/git/refs -f "ref=refs/tags/$tag" -f "sha=$SOURCE" >/dev/null
++          gh release create "$tag" "$dir/catalog-latest.json" "$dir/catalog-latest.sigstore.json" "$dir/current.json" \
++            --repo pgextwin/catalog --verify-tag --draft --latest=false --title "$tag" --notes ""
++          gh release view "$tag" --repo pgextwin/catalog --json isDraft,tagName,assets \
++            | jq -e --arg tag "$tag" '.isDraft == true and .tagName == $tag and ([.assets[].name] | sort) == ["catalog-latest.json","catalog-latest.sigstore.json","current.json"]'
++          mkdir "$RUNNER_TEMP/feed-draft-audit"
++          for name in catalog-latest.json catalog-latest.sigstore.json current.json; do
++            gh release download "$tag" --repo pgextwin/catalog --pattern "$name" --dir "$RUNNER_TEMP/feed-draft-audit"
++            cmp "$dir/$name" "$RUNNER_TEMP/feed-draft-audit/$name"
++          done
++          gh api repos/pgextwin/catalog/branches/main | jq -e --arg sha "$SOURCE" '.protected == true and .commit.sha == $sha'
++          gh api "repos/pgextwin/catalog/git/ref/tags/$tag" | jq -e --arg sha "$SOURCE" '.object.type == "commit" and .object.sha == $sha'
++          gh release edit "$tag" --repo pgextwin/catalog --draft=false --latest=false
+diff --git a/.github/workflows/pages-deploy.yml b/.github/workflows/pages-deploy.yml
+index d447023..e846749 100644
+--- a/.github/workflows/pages-deploy.yml
++++ b/.github/workflows/pages-deploy.yml
+@@ -11,8 +11,6 @@ on:
+ 
+ permissions:
+   contents: read
+-  pages: write
+-  id-token: write
+ 
+ concurrency:
+   group: pages
+@@ -21,6 +19,11 @@ concurrency:
+ jobs:
+   build-and-deploy:
+     if: ${{ github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' }}
++    permissions:
++      contents: read
++      pages: write
++      id-token: write
++      attestations: read
+     runs-on: ubuntu-latest
+     timeout-minutes: 15
+     environment:
+@@ -44,6 +47,55 @@ jobs:
+           test -f build/pages-output/ja/index.html
+           test -f build/pages-output/data/not-included.json
+ 
++      - name: Install only the latest independently verified published v1 feed
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          set -euo pipefail
++          # Published timestamp (not GitHub's latest Release flag, which is
++          # deliberately false for feed metadata). No fallback to older feed.
++          releases="$RUNNER_TEMP/catalog-feed-releases.json"
++          gh api --paginate 'repos/pgextwin/catalog/releases?per_page=100' | jq -s '
++            [.[][] | select(.draft == false and .prerelease == false and
++              (.published_at | type == "string") and
++              (.tag_name | test("^catalog-feed-[0-9a-f]{40}$")))] |
++              sort_by(.published_at,.id)' > "$releases"
++          if ! tag="$(jq -er 'last | .tag_name // empty' "$releases")"; then
++            echo 'No published v1 feed Release exists; refusing partial or stale Pages deployment.'
++            exit 1
++          fi
++          [[ "$tag" =~ ^catalog-feed-[0-9a-f]{40}$ ]]
++          source="${tag#catalog-feed-}"
++          # Reject a malformed newest release rather than silently choosing older.
++          jq -e 'last | ([.assets[].name] | sort) == ["catalog-latest.json","catalog-latest.sigstore.json","current.json"]' "$releases"
++          gh api "repos/pgextwin/catalog/git/ref/tags/$tag" | jq -e --arg sha "$source" '.object.type == "commit" and .object.sha == $sha'
++          dir="$(mktemp -d "$RUNNER_TEMP/pages-feed.XXXXXXXX")"
++          for name in catalog-latest.json catalog-latest.sigstore.json current.json; do
++            gh release download "$tag" --repo pgextwin/catalog --pattern "$name" --dir "$dir"
++            [[ -f "$dir/$name" && ! -L "$dir/$name" && -s "$dir/$name" ]]
++          done
++          gh attestation verify "$dir/catalog-latest.json" \
++            --repo pgextwin/catalog --bundle "$dir/catalog-latest.sigstore.json" \
++            --signer-workflow pgextwin/catalog/.github/workflows/cli-signed-catalog-feed.yml \
++            --source-ref refs/heads/main --source-digest "$source" \
++            --deny-self-hosted-runners --format json > "$dir/verified.json"
++          jq -e 'length>=1' "$dir/verified.json" >/dev/null
++          jq -e --arg sha "$source" '.schemaVersion == "pgextwin.catalog.feed/v1" and
++            .repository == "pgextwin/catalog" and .catalogRepositoryId == 1512723737 and
++            .buildRepositoryId == 1512723678 and .catalogCommit == $sha and
++            .publicationAuthorized == false and .installAuthorized == false and
++            .extensionSignatureVerified == false' "$dir/catalog-latest.json"
++          python3 tools/registry-v1/pack_envelope.py \
++            --feed "$dir/catalog-latest.json" --bundle "$dir/catalog-latest.sigstore.json" \
++            --output "$dir/repacked-current.json"
++          cmp "$dir/current.json" "$dir/repacked-current.json"
++          dest=build/pages-output/feed/v1/current.json
++          # Never deploy a checked-in or cached old envelope.
++          test ! -e "$dest"
++          mkdir -p "$(dirname "$dest")"
++          cp "$dir/current.json" "$dest"
++          cmp "$dir/current.json" "$dest"
++
+       - name: Package Pages artifact
+         run: tar --dereference --hard-dereference --directory build/pages-output -cvf artifact.tar .
+ 
+diff --git a/site/en/index.html b/site/en/index.html
+index 1f25079..8e9a441 100644
+--- a/site/en/index.html
++++ b/site/en/index.html
+@@ -1,4 +1,4 @@
+-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><title>pgextwin</title><pre style="white-space:pre-wrap"># pgextwin · Private preview only
++<!doctype html><html lang="en"><meta charset="utf-8"><title>pgextwin</title><pre style="white-space:pre-wrap"># pgextwin
+ 
+ ## Non-included
+ 
+diff --git a/site/ja/index.html b/site/ja/index.html
+index 4c16801..01ecd80 100644
+--- a/site/ja/index.html
++++ b/site/ja/index.html
+@@ -1,4 +1,4 @@
+-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="robots" content="noindex"><title>pgextwin</title><pre style="white-space:pre-wrap"># pgextwin · 非公開プレビュー
++<!doctype html><html lang="ja"><meta charset="utf-8"><title>pgextwin</title><pre style="white-space:pre-wrap"># pgextwin
+ 
+ ## 非収録
+ 
