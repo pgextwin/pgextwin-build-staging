@@ -132,7 +132,7 @@ try {
  ('accepted = ['+$quoted+"]") | Set-Content -LiteralPath $aboutCfg -Encoding utf8
  # cargo-about clarification is limited to exact copied license bytes and the two pinned local crates.
  foreach ($crate in @('vectorscale','pgvectorscale_derive')) {
-  @("[$crate.clarify]",'license = "PostgreSQL"',"[[crate.clarify.files]]",'path = "LICENSE"',('checksum = "'+$rootLicenseSha+'"')) | Add-Content -LiteralPath $aboutCfg -Encoding utf8
+  @("[$crate.clarify]",'license = "PostgreSQL"',('[['+$crate+'.clarify.files]]'),'path = "LICENSE"',('checksum = "'+$rootLicenseSha+'"')) | Add-Content -LiteralPath $aboutCfg -Encoding utf8
  }
  $denyCfg=Join-Path $root 'deny.toml'
  ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
