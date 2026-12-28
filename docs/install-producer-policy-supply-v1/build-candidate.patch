@@ -1,0 +1,225 @@
+diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -18,6 +18,16 @@
+         type: boolean
+         required: false
+         default: false
++      install_producer_subject:
++        description: Prepare unsigned same-tag producer input for the selected slot
++        type: boolean
++        required: false
++        default: false
++      install_expected_commit:
++        description: Full reviewed Build tag commit for unsigned producer input
++        type: string
++        required: false
++        default: ""
+       bridge_providers:
+         description: Reviewed same-major provider Run, artifact, HEAD and digest references for a single bridge consumer
+         type: string
+@@ -54,6 +64,17 @@
+           fi
+           test -f "extensions/$EXTENSION/extension.json"
+           test -f "extensions/$EXTENSION/tests/test-contract.json"
++
++      - name: Verify reviewed single-slot Build tag before producer build
++        if: inputs.install_producer_subject
++        shell: bash
++        env:
++          EXTENSION: ${{ inputs.extension }}
++          PG_MAJOR: ${{ inputs.pg_majors }}
++          EXPECTED_COMMIT: ${{ inputs.install_expected_commit }}
++        run: |
++          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
++          python3 scripts/prepare-install-producer-subject.py --preflight --extension "$EXTENSION" --pg-major "$PG_MAJOR" --expected-commit "$EXPECTED_COMMIT"
+ 
+       - name: Validate test contract
+         shell: bash
+@@ -366,6 +387,32 @@
+             dist/*.spdx.json
+           if-no-files-found: error
+ 
++      - name: Generate unsigned same-tag install producer subject
++        if: inputs.install_producer_subject
++        shell: pwsh
++        env:
++          EXTENSION: ${{ needs.matrix.outputs.extension_name }}
++          PG_MAJOR: ${{ matrix.major }}
++          EXPECTED_COMMIT: ${{ inputs.install_expected_commit }}
++          PACKAGE_ID: ${{ steps.package.outputs.artifact-id }}
++          PACKAGE_DIGEST: ${{ steps.package.outputs.artifact-digest }}
++        run: |
++          $zip = @(Get-ChildItem -Path "dist" -Filter "*.zip" -File)
++          if ($zip.Count -ne 1) { throw "Expected one exact package." }
++          python scripts/prepare-install-producer-subject.py --extension $env:EXTENSION --pg-major $env:PG_MAJOR `
++            --expected-commit $env:EXPECTED_COMMIT --zip $zip[0].FullName --sidecar "$($zip[0].FullName).sha256" `
++            --artifact-id $env:PACKAGE_ID --artifact-digest $env:PACKAGE_DIGEST `
++            --out (Join-Path $env:RUNNER_TEMP "UNSIGNED-PRODUCER-SUBJECT.json")
++          if ($LASTEXITCODE -ne 0) { throw "Unsigned producer subject generation failed." }
++
++      - name: Retain unsigned producer subject separately
++        if: inputs.install_producer_subject
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        with:
++          name: unsigned-install-subject-${{ needs.matrix.outputs.extension_name }}-pg${{ matrix.major }}-${{ github.run_attempt }}
++          path: ${{ runner.temp }}/UNSIGNED-PRODUCER-SUBJECT.json
++          if-no-files-found: error
++
+       - name: Complete NOTICE producer receipt
+         if: inputs.notice_producer_observation && (contains(fromJSON('["h3","http","hypopg","odbc_fdw","orafce","pg_cron","pg_show_plans","pg_squeeze","pg_stat_monitor","pg_tle","pglogical","pgmq","pgq","pldebugger","roaringbitmap","set_user"]'), needs.matrix.outputs.extension_name) || (needs.matrix.outputs.extension_name == 'pg_hint_plan' && matrix.major >= 17 && matrix.major <= 19)) && matrix.major >= 15 && matrix.major <= 19
+         continue-on-error: true
+diff --git a/scripts/prepare-install-producer-subject.py b/scripts/prepare-install-producer-subject.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/prepare-install-producer-subject.py
+@@ -0,0 +1,93 @@
++"""Produce unsigned exact-byte handoff from a NEW Build-tag run.
++
++This stops before attestation, release, registry update or install approval.
++No old package can be re-labeled: package producer identity and actual run
++metadata must match the reviewed tag checkout, including retry attempt.
++"""
++import argparse
++import hashlib
++import io
++import json
++import os
++import re
++import zipfile
++from pathlib import Path
++
++BUILD_ID="1512723678"
++WORKFLOW=".github/workflows/build-extension.yml"
++HEX40=re.compile(r"[0-9a-f]{40}")
++HEX64=re.compile(r"[0-9a-f]{64}")
++EXT=re.compile(r"[a-z0-9_]+")
++MAJOR=re.compile(r"(?:15|16|17|18|19)")
++MAX_ZIP=128*1024*1024
++def require(ok,reason):
++    if not ok: raise ValueError(reason)
++def sha(b): return hashlib.sha256(b).hexdigest()
++def read(path,max_bytes):
++    with Path(path).open("rb") as f: data=f.read(max_bytes+1)
++    require(0<len(data)<=max_bytes,"invalid bounded input")
++    return data
++def strict(raw):
++    def pairs(xs):
++        out={}
++        for k,v in xs:
++            require(k not in out,"duplicate JSON property")
++            out[k]=v
++        return out
++    return json.loads(raw,object_pairs_hook=pairs)
++def checked_run(env,extension,major,expected_commit):
++    require(EXT.fullmatch(extension) and MAJOR.fullmatch(major) and HEX40.fullmatch(expected_commit),"single reviewed slot and commit required")
++    ref=env.get("GITHUB_REF","")
++    require(re.fullmatch(r"refs/tags/"+re.escape(extension)+r"/v[^/\s]+-windows\.[1-9][0-9]*",ref),"reviewed new release tag required")
++    require(env.get("GITHUB_ACTIONS")=="true" and env.get("GITHUB_REPOSITORY")=="pgextwin/build" and
++        env.get("GITHUB_REPOSITORY_ID")==BUILD_ID and env.get("GITHUB_EVENT_NAME")=="workflow_dispatch" and
++        env.get("GITHUB_SHA")==expected_commit and env.get("GITHUB_WORKFLOW_REF")=="pgextwin/build/"+WORKFLOW+"@"+ref,
++        "current Build tag workflow context differs")
++    require(re.fullmatch(r"[1-9][0-9]*",env.get("GITHUB_RUN_ID","")) and
++        re.fullmatch(r"[1-9][0-9]*",env.get("GITHUB_RUN_ATTEMPT","")),"actual run context required")
++    return dict(repositoryId=int(BUILD_ID),commit=expected_commit,ref=ref,workflow=WORKFLOW,
++                runId=int(env["GITHUB_RUN_ID"]),runAttempt=int(env["GITHUB_RUN_ATTEMPT"]),
++                extension=extension,pgMajor=int(major))
++def prepare(raw,basename,sidecar,run,artifact_id,artifact_digest):
++    require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,159}\.zip",basename),"invalid original ZIP basename")
++    require(0<len(raw)<=MAX_ZIP,"existing install ZIP bound exceeded")
++    digest=sha(raw)
++    require(sidecar==f"{digest}  {basename}".encode("ascii"),"same-run ZIP sidecar differs")
++    with zipfile.ZipFile(io.BytesIO(raw)) as z:
++        names=[e.filename for e in z.infolist()]
++        require(len(names)==len(set(names)) and names.count("PACKAGE-INFO.json")==1,"package metadata ambiguous")
++        p=z.getinfo("PACKAGE-INFO.json")
++        require(p.file_size<=1024*1024,"package metadata exceeds bound")
++        info=strict(z.read(p))
++    require(info["schemaVersion"]==1 and info["buildMode"] in ("normal","release-attested") and
++        info["package"]=={"name":run["extension"],"platform":"windows","architecture":"x64"} and
++        info["postgresql"]["major"]==run["pgMajor"] and
++        info["source"]=={"packagingRepository":"pgextwin/build","packagingCommit":run["commit"]} and
++        info["buildInfrastructure"]=={"repository":"pgextwin/build","commit":run["commit"],"workflow":run["workflow"]} and
++        info["workflowRun"]=={"id":run["runId"],"attempt":run["runAttempt"],
++            "url":"https://github.com/pgextwin/build/actions/runs/"+str(run["runId"]),
++            "event":"workflow_dispatch","ref":run["ref"]},
++        "historical or different producer: never reattest copied ZIP")
++    require(re.fullmatch(r"[1-9][0-9]*",artifact_id),"actual upload artifact ID required")
++    require(HEX64.fullmatch(artifact_digest.removeprefix("sha256:")),"actual outer artifact digest required")
++    return {"schema":"pgextwin.unsigned-producer-subject/v1",
++        "subject":{"name":basename,"sha256":digest,"bytes":len(raw)},
++        "repositoryId":run["repositoryId"],"commit":run["commit"],"ref":run["ref"],
++        "workflow":run["workflow"],"runId":run["runId"],"runAttempt":run["runAttempt"],
++        "slot":{"extension":run["extension"],"pgMajor":run["pgMajor"]},
++        "actionsArtifact":{"id":int(artifact_id),"sha256":artifact_digest.removeprefix("sha256:")},
++        "signature":False,"authorization":False,"releaseAsset":None}
++def main():
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--extension",required=True);p.add_argument("--pg-major",required=True);p.add_argument("--expected-commit",required=True)
++    p.add_argument("--preflight",action="store_true")
++    p.add_argument("--zip",type=Path);p.add_argument("--sidecar",type=Path);p.add_argument("--artifact-id");p.add_argument("--artifact-digest");p.add_argument("--out",type=Path)
++    a=p.parse_args()
++    run=checked_run(os.environ,a.extension,a.pg_major,a.expected_commit)
++    if a.preflight:
++        require(all(x is None for x in (a.zip,a.sidecar,a.artifact_id,a.artifact_digest,a.out)),"preflight does not accept outputs")
++        return
++    require(all(x is not None for x in (a.zip,a.sidecar,a.artifact_id,a.artifact_digest,a.out)) and a.out.name=="UNSIGNED-PRODUCER-SUBJECT.json","unsigned exact output required")
++    result=prepare(read(a.zip,MAX_ZIP),a.zip.name,read(a.sidecar,1024),run,a.artifact_id,a.artifact_digest)
++    with a.out.open("xb") as f:f.write((json.dumps(result,sort_keys=True,separators=(",",":"))+"\n").encode())
++if __name__=="__main__":main()
+diff --git a/scripts/test-prepare-install-producer-subject.py b/scripts/test-prepare-install-producer-subject.py
+new file mode 100644
+--- /dev/null
++++ b/scripts/test-prepare-install-producer-subject.py
+@@ -0,0 +1,51 @@
++"""Actual historical public package rejection and isolated producer input tests."""
++import argparse
++import importlib.util
++import io
++import json
++import unittest
++import zipfile
++from pathlib import Path
++spec=importlib.util.spec_from_file_location("producer",Path(__file__).with_name("prepare-install-producer-subject.py"))
++p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
++def context(extension,commit,ref):
++    return {"GITHUB_ACTIONS":"true","GITHUB_REPOSITORY":"pgextwin/build","GITHUB_REPOSITORY_ID":p.BUILD_ID,
++        "GITHUB_EVENT_NAME":"workflow_dispatch","GITHUB_SHA":commit,"GITHUB_WORKFLOW_REF":"pgextwin/build/"+p.WORKFLOW+"@"+ref,
++        "GITHUB_REF":ref,"GITHUB_RUN_ID":"1","GITHUB_RUN_ATTEMPT":"1"}
++class Tests(unittest.TestCase):
++    def fixture(self):
++        run=p.checked_run(context("fixture_only","a"*40,"refs/tags/fixture_only/v0.0.0-windows.1"),"fixture_only","15","a"*40)
++        meta={"schemaVersion":1,"buildMode":"normal","package":{"name":"fixture_only","platform":"windows","architecture":"x64"},
++          "postgresql":{"major":15},"source":{"packagingRepository":"pgextwin/build","packagingCommit":run["commit"]},
++          "buildInfrastructure":{"repository":"pgextwin/build","commit":run["commit"],"workflow":run["workflow"]},
++          "workflowRun":{"id":1,"attempt":1,"url":"https://github.com/pgextwin/build/actions/runs/1","event":"workflow_dispatch","ref":run["ref"]}}
++        stream=io.BytesIO()
++        with zipfile.ZipFile(stream,"w") as z:z.writestr("PACKAGE-INFO.json",json.dumps(meta))
++        raw=stream.getvalue();name="fixture-only.zip";side=(p.sha(raw)+"  "+name).encode()
++        return raw,name,side,run
++    def test_actual_public_old_zip_rejected(self):
++        self.assertEqual(p.sha(actual),"cfb66736520f6f8df2446d3e6bc4eda92e52771a03c460f07df08b1026ee447d")
++        tag="refs/tags/hypopg/v1.4.6-windows.1";commit="f1917184938a4721825950c89cc1eaf385719c77"
++        run=p.checked_run(context("hypopg",commit,tag),"hypopg","18",commit)
++        name="hypopg-1.4.6-pg18-windows-x64.zip"
++        with self.assertRaisesRegex(ValueError,"historical or different producer"):
++            p.prepare(actual,name,(p.sha(actual)+"  "+name).encode(),run,"1","b"*64)
++    def test_fixture_only_unsigned(self):
++        v=p.prepare(*self.fixture(),"1","b"*64)
++        self.assertIs(v["releaseAsset"],None);self.assertFalse(v["signature"]);self.assertFalse(v["authorization"])
++    def test_sidecar_mismatch(self):
++        raw,name,_,run=self.fixture()
++        with self.assertRaises(ValueError):p.prepare(raw,name,b"wrong",run,"1","b"*64)
++    def test_context_wrong_repo(self):
++        e=context("fixture_only","a"*40,"refs/tags/fixture_only/v0.0.0-windows.1");e["GITHUB_REPOSITORY_ID"]="1405931353"
++        with self.assertRaises(ValueError):p.checked_run(e,"fixture_only","15","a"*40)
++    def test_context_branch(self):
++        e=context("fixture_only","a"*40,"refs/heads/main")
++        with self.assertRaises(ValueError):p.checked_run(e,"fixture_only","15","a"*40)
++    def test_context_multimajor(self):
++        e=context("fixture_only","a"*40,"refs/tags/fixture_only/v0.0.0-windows.1")
++        with self.assertRaises(ValueError):p.checked_run(e,"fixture_only","15,16","a"*40)
++if __name__=="__main__":
++    a=argparse.ArgumentParser();a.add_argument("--actual-old-zip",type=Path,required=True);args=a.parse_args()
++    actual=args.actual_old_zip.read_bytes()
++    unittest.main(argv=["test"],verbosity=2)
