@@ -14,8 +14,10 @@ official upstream release and not yet a formal pgextwin inclusion.
   condition is to include the copyright notice and permission notice in all
   copies or substantial portions of the software; both are reproduced in
   that `LICENSE` file.
-- No upstream source file was modified. The only build addition is a
-  generated linker .def export list.
+- No upstream source file was modified. Build additions by pgextwin:
+  `windows-compat.h` (force-included PGDLLEXPORT declarations for the
+  four entry points; MSVC C2375 otherwise) and a generated linker .def
+  export list.
 
 ## hashids.c 1.1.3 (bundled in upstream)
 

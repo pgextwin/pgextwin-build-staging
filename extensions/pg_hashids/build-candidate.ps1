@@ -116,9 +116,12 @@ $includes = @(
     $includedir,
     $UpstreamDir
 )
+$compat = Join-Path $PSScriptRoot 'windows-compat.h'
 $units = @(
-    @{ Source = (Join-Path $UpstreamDir 'pg_hashids.c'); Obj = (Join-Path $work 'pg_hashids.obj') },
-    @{ Source = (Join-Path $UpstreamDir 'hashids.c');    Obj = (Join-Path $work 'hashids.obj') }
+    @{ Source = (Join-Path $UpstreamDir 'pg_hashids.c'); Obj = (Join-Path $work 'pg_hashids.obj');
+       Extra = "/FI`"$compat`"" },
+    @{ Source = (Join-Path $UpstreamDir 'hashids.c');    Obj = (Join-Path $work 'hashids.obj');
+       Extra = '' }
 )
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -136,8 +139,8 @@ $cmdLines = @(
     'cl 2>&1 | findstr /C:"Version"'
 )
 foreach ($unit in $units) {
-    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f
-        $includeArgs, $unit.Source, $unit.Obj)
+    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} {1} /c "{2}" /Fo"{3}"' -f
+        $unit.Extra, $includeArgs, $unit.Source, $unit.Obj)
     $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
 }
 $objArgs = ($units | ForEach-Object { '"' + $_.Obj + '"' }) -join ' '
