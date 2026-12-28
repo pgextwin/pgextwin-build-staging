@@ -58,6 +58,14 @@ jobs:
           $pyExe = (Get-Command python).Source
           Write-Host "PYTHON_EXE $pyExe"
           $up = "$env:RUNNER_TEMP\upstream"
+          # V8CMAKE_FIND_PYTHON=OFF (CMake 4.x removed FindPythonInterp) leaves
+          # no Python::Interpreter target; point the inspector codegen at the
+          # interpreter directly.
+          $cm = "$up\deps\v8-cmake\CMakeLists.txt"
+          (Get-Content $cm -Raw) -replace 'Python::Interpreter','"${Python_EXECUTABLE}"' |
+            Set-Content $cm -Encoding ascii
+          Select-String -Path $cm -Pattern 'Python_EXECUTABLE' | Out-Host
+          & $pyExe -m pip install --quiet jinja2 markupsafe
           $bld = "$env:RUNNER_TEMP\build-v8"
           $sw = [Diagnostics.Stopwatch]::StartNew()
           cmake -S "$up\deps\v8-cmake" -B $bld -G Ninja `
@@ -79,8 +87,8 @@ jobs:
           $sw.Stop()
           Write-Host "V8_BUILD_EXIT $code ELAPSED_MIN $([math]::Round($sw.Elapsed.TotalMinutes,1))"
           if ($code -ne 0) {
-            Select-String -Path "$env:RUNNER_TEMP\v8-build.log" -Pattern 'error|FAILED' |
-              Select-Object -Last 40 | Out-Host
+            Select-String -Path "$env:RUNNER_TEMP\v8-build.log" -Pattern 'FAILED:|error C[0-9]+|fatal error' -Context 0,25 |
+              Select-Object -Last 5 | Out-Host
             throw "V8 build failed ($code)"
           }
           Get-ChildItem $bld -Filter *.lib | Select-Object Name,Length | Format-Table | Out-Host
@@ -97,6 +105,14 @@ jobs:
           }
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $up = "$env:RUNNER_TEMP\upstream"
+          # V8CMAKE_FIND_PYTHON=OFF (CMake 4.x removed FindPythonInterp) leaves
+          # no Python::Interpreter target; point the inspector codegen at the
+          # interpreter directly.
+          $cm = "$up\deps\v8-cmake\CMakeLists.txt"
+          (Get-Content $cm -Raw) -replace 'Python::Interpreter','"${Python_EXECUTABLE}"' |
+            Set-Content $cm -Encoding ascii
+          Select-String -Path $cm -Pattern 'Python_EXECUTABLE' | Out-Host
+          & $pyExe -m pip install --quiet jinja2 markupsafe
           $bld = "$env:RUNNER_TEMP\build-v8"
           $out = "$env:RUNNER_TEMP\build"
           New-Item -ItemType Directory -Path $out -Force | Out-Null
