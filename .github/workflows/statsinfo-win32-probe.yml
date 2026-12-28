@@ -1,0 +1,145 @@
+name: pg_statsinfo monitoring-set Windows probe (PG18)
+on:
+  workflow_dispatch:
+  push:
+    branches: [candidate/pg-statsinfo-win32-probe]
+    paths:
+      - '.github/workflows/statsinfo-win32-probe.yml'
+      - 'candidate/pg_statsinfo-win32/**'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download pinned EDB PostgreSQL 18.7 Windows binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = 'postgresql-18.7-4-windows-x64-binaries.zip'
+          $sha  = 'c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347'
+          Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 300
+          $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($got -cne $sha) { throw "EDB ZIP SHA-256 mismatch: $got" }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\$file" -DestinationPath "$env:RUNNER_TEMP\edb"
+          & "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version
+      - name: Clone pinned upstream pg_statsinfo 18.0
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git clone --quiet https://github.com/ossc-db/pg_statsinfo.git "$env:RUNNER_TEMP\upstream"
+          git -C "$env:RUNNER_TEMP\upstream" checkout --quiet add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7
+          git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
+      - name: Build agent DLL, daemon EXE, reporter EXE with MSVC
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC toolchain not found' }
+          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
+          foreach ($line in $envDump) {
+            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
+          }
+          $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          $up = "$env:RUNNER_TEMP\upstream"
+          $out = "$env:RUNNER_TEMP\build"
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          $srvIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
+                     ForEach-Object { '/I' + (Join-Path $pg $_) }
+          $feIncs = @('include') | ForEach-Object { '/I' + (Join-Path $pg $_) }
+          $failed = @()
+          function Compile-Set([string]$label, [string[]]$srcs, [string[]]$incs, [string[]]$defs, [string[]]$extraIncs) {
+            $objs = @()
+            foreach ($s in $srcs) {
+              $obj = Join-Path $out ($label + '_' + [IO.Path]::GetFileNameWithoutExtension($s) + '.obj')
+              $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W1 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS @defs @incs @extraIncs /c $s "/Fo$obj" 2>&1 | Out-String
+              if ($LASTEXITCODE -ne 0) {
+                Write-Host "COMPILE_FAIL $label $s"
+                Write-Host $text
+                $script:failed += "$label/$([IO.Path]::GetFileName($s))"
+              } else { $objs += $obj }
+            }
+            return $objs
+          }
+          # agent/lib -> pg_statsinfo.dll (backend)
+          $libSrcs = @('libstatsinfo.c','last_xact_activity.c','wait_sampling.c','pg_control.c','port.c','pgut\pgut-spi.c') |
+                     ForEach-Object { Join-Path "$up\agent\lib" $_ }
+          $libObjs = Compile-Set 'lib' $libSrcs $srvIncs @() @("/I$up\agent", "/I$up\agent\lib")
+          # agent/bin -> pg_statsinfod.exe (frontend, threaded)
+          $binSrcs = @('pg_statsinfod.c','autovacuum.c','checkpoint.c','collector.c','collector_wait_sampling.c','logger.c','logger_send.c','logger_common.c','logger_in.c','logger_out.c','maintenance.c','snapshot.c','writer.c','pg_control.c','pgut\pgut.c','pgut\pgut-pthread.c','pgut\pgut-list.c') |
+                     ForEach-Object { Join-Path "$up\agent\bin" $_ }
+          $binObjs = Compile-Set 'bin' $binSrcs $feIncs @('/DFRONTEND','/DPGUT_MULTI_THREADED','/DPGUT_OVERRIDE_ELOG') @("/I$up\agent", "/I$up\agent\bin")
+          # reporter -> pg_statsinfo.exe (frontend)
+          $repSrcs = @('pg_statsinfo.c','snapshot.c','report.c','control.c','pgut\pgut.c','pgut\pgut-fe.c','pgut\pgut-list.c') |
+                     ForEach-Object { Join-Path "$up\reporter" $_ }
+          $repObjs = Compile-Set 'rep' $repSrcs $feIncs @('/DFRONTEND') @("/I$up\reporter")
+          Write-Host "FAILED_COUNT $($failed.Count)"
+          $failed | ForEach-Object { Write-Host "FAILED $_" }
+          if ($failed.Count -gt 0) { throw "compile failures: $($failed -join ', ')" }
+          # link DLL with exports discovered from PG_FUNCTION_INFO_V1
+          $exports = @('Pg_magic_func','_PG_init')
+          Get-ChildItem "$up\agent\lib" -Recurse -Filter *.c | ForEach-Object {
+            Select-String -Path $_.FullName -Pattern 'PG_FUNCTION_INFO_V1\((\w+)\)' -AllMatches |
+              ForEach-Object { $_.Matches | ForEach-Object { $exports += $_.Groups[1].Value; $exports += ('pg_finfo_' + $_.Groups[1].Value) } }
+          }
+          $exports = $exports | Sort-Object -Unique
+          @('LIBRARY pg_statsinfo','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
+            Set-Content -LiteralPath "$out\pg_statsinfo.def" -Encoding ascii
+          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\pg_statsinfo.def" "/OUT:$out\pg_statsinfo.dll" @libObjs "$pg\lib\postgres.lib" ws2_32.lib advapi32.lib
+          if ($LASTEXITCODE -ne 0) { throw "DLL link failed ($LASTEXITCODE)" }
+          Write-Host 'DLL_LINK_OK'
+          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfod.exe" @binObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
+          if ($LASTEXITCODE -ne 0) { throw "daemon link failed ($LASTEXITCODE)" }
+          Write-Host 'DAEMON_LINK_OK'
+          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfo.exe" @repObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
+          if ($LASTEXITCODE -ne 0) { throw "reporter link failed ($LASTEXITCODE)" }
+          Write-Host 'REPORTER_LINK_OK'
+          Copy-Item "$out\pg_statsinfo.dll" "$pg\lib\"
+          Copy-Item "$out\pg_statsinfod.exe" "$pg\bin\"
+          Copy-Item "$out\pg_statsinfo.exe" "$pg\bin\"
+          (Get-Content "$up\agent\lib\pg_statsinfo.sql.in" -Raw) -replace 'MODULE_PATHNAME','pg_statsinfo' |
+            Set-Content "$pg\share\contrib\pg_statsinfo.sql" -Encoding ascii
+          Copy-Item "$up\agent\bin\pg_statsrepo.sql" "$pg\share\contrib\"
+          Copy-Item "$up\agent\bin\pg_statsrepo_alert.sql" "$pg\share\contrib\"
+          Get-ChildItem $out | Select-Object Name,Length | Format-Table | Out-Host
+      - name: Run PostgreSQL, check daemon spawn and snapshot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          $data = "$env:RUNNER_TEMP\data"
+          & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
+          @"
+          port = 55433
+          listen_addresses = '127.0.0.1'
+          shared_preload_libraries = 'pg_statsinfo'
+          pg_statsinfo.snapshot_interval = 1min
+          pg_statsinfo.enable_maintenance = 'off'
+          pg_statsinfo.repolog_min_messages = disable
+          pg_statsinfo.syslog_min_messages = disable
+          logging_collector = on
+          log_directory = 'log'
+          log_filename = 'postgresql.log'
+          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          try {
+            Start-Sleep -Seconds 20
+            $daemon = Get-Process pg_statsinfod -ErrorAction SilentlyContinue
+            if ($daemon) { Write-Host "DAEMON_SPAWN_OK pid=$($daemon.Id)" }
+            else { Write-Host 'DAEMON_SPAWN_MISSING' }
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55433 -U postgres -d postgres -v ON_ERROR_STOP=0 -c "SELECT statsinfo.snapshot();" | Out-Host
+            Start-Sleep -Seconds 10
+            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55433 -U postgres -d postgres -v ON_ERROR_STOP=0 -c "SELECT count(*) AS snapshots FROM statsrepo.snapshot;" | Out-Host
+            & "$pg\bin\pg_statsinfo.exe" --help | Select-Object -First 5 | Out-Host
+            Write-Host "REPORTER_EXIT $LASTEXITCODE"
+            if (-not $daemon) { throw 'pg_statsinfod daemon did not spawn' }
+            Write-Host 'PROBE_OK'
+          } finally {
+            Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+          }
