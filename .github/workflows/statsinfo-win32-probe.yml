@@ -94,13 +94,13 @@ jobs:
           $exports = $exports | Sort-Object -Unique
           @('LIBRARY pg_statsinfo','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
             Set-Content -LiteralPath "$out\pg_statsinfo.def" -Encoding ascii
-          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\pg_statsinfo.def" "/OUT:$out\pg_statsinfo.dll" @libObjs "$pg\lib\postgres.lib" ws2_32.lib advapi32.lib
+          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\pg_statsinfo.def" "/OUT:$out\pg_statsinfo.dll" @libObjs "$pg\lib\postgres.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib
           if ($LASTEXITCODE -ne 0) { throw "DLL link failed ($LASTEXITCODE)" }
           Write-Host 'DLL_LINK_OK'
-          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfod.exe" @binObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
+          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfod.exe" @binObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
           if ($LASTEXITCODE -ne 0) { throw "daemon link failed ($LASTEXITCODE)" }
           Write-Host 'DAEMON_LINK_OK'
-          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfo.exe" @repObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
+          & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfo.exe" @repObjs "$pg\lib\libpq.lib" "$pg\lib\libpgcommon.lib" "$pg\lib\libpgport.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
           if ($LASTEXITCODE -ne 0) { throw "reporter link failed ($LASTEXITCODE)" }
           Write-Host 'REPORTER_LINK_OK'
           Copy-Item "$out\pg_statsinfo.dll" "$pg\lib\"
