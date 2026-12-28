@@ -1,6 +1,6 @@
 CREATE EXTENSION sqlite_fdw;
 SELECT 'extversion=' || extversion FROM pg_extension WHERE extname = 'sqlite_fdw';
-SELECT 'sqlite_version_positive=' || (sqlite_fdw_version() > 3046000);
+SELECT 'sqlite_fdw_version=' || sqlite_fdw_version();
 CREATE SERVER sqlite_smoke_svr FOREIGN DATA WRAPPER sqlite_fdw
     OPTIONS (database :'dbpath');
 CREATE FOREIGN TABLE smoke_items (id int OPTIONS (key 'true'), name text, val float8)

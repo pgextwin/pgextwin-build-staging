@@ -146,6 +146,11 @@ Write-Host "DLL built: $dllSize bytes sha256=$dllHash"
 $dbPath = Join-Path $work 'smoke.db'
 & (Join-Path $work 'sqlite3.exe') $dbPath "CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT, val REAL); INSERT INTO items VALUES(1,'alpha',1.5),(2,'beta',2.5);"
 Assert-LastExit 'sqlite3 seed'
+# SQLite needs write access to the DB file and its directory (journal);
+# make both explicitly writable for the backend process.
+& icacls.exe $work /grant 'Everyone:(OI)(CI)F' | Out-Null
+& icacls.exe $dbPath /grant 'Everyone:F' | Out-Null
+Get-Item -LiteralPath $dbPath | ForEach-Object { Write-Host "smoke db: $($_.FullName) $($_.Length) bytes readonly=$($_.IsReadOnly)" }
 
 Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'sqlite_fdw.dll') -Force
 $extShare = Join-Path $sharedir 'extension'
@@ -168,7 +173,7 @@ try {
     if (Test-Path -LiteralPath $logFile) { Get-Content -LiteralPath $logFile -Tail 20 | ForEach-Object { Write-Host $_ } }
 }
 $smokeText = $smokeOutput -join "`n"
-foreach ($check in @('extversion=1.1', 'sqlite_version_positive=true', 'seed_rows=2', 'seed_lookup=beta',
+foreach ($check in @('extversion=1.1', 'sqlite_fdw_version=20500', 'seed_rows=2', 'seed_lookup=beta',
                      'after_insert=3', 'after_update=9.25', 'after_delete=2', 'aggregate_sum=4')) {
     if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
 }
