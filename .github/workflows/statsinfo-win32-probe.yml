@@ -11,7 +11,7 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Download pinned EDB PostgreSQL 18.7 Windows binaries
@@ -125,6 +125,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
+          $env:PGCONNECT_TIMEOUT = '10'
+          $env:PGOPTIONS = '-c statement_timeout=30000'
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $data = "$env:RUNNER_TEMP\data"
           & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
@@ -159,5 +161,5 @@ jobs:
             Write-Host 'PROBE_OK'
           } finally {
             Get-ChildItem "$data\log" -Filter *.log | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 60 } -ErrorAction SilentlyContinue | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop | Out-Host
           }
