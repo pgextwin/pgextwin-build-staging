@@ -1,0 +1,165 @@
+name: pg_statsinfo PG18 central package candidate probe (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        options: ['18']
+        required: true
+      expected_commit:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Require the existing single-frame candidate identity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/pg-statsinfo-central-build-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
+          git config --global core.autocrlf false
+          git config --global core.symlinks false
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=18;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='93f49fe5102a19fe524049d520467feab73571eb';patchSha256='973978b85db8a8a0970cf7a45a02ff90d1818ae68b28a187d878c6f47cd9b851';scratchOverlay=$true;packageMemberCount=0;placementChecks=0;nativeSmokeCompleted=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-central-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check out the exact public Build preimage
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '93f49fe5102a19fe524049d520467feab73571eb'
+          path: build-overlay
+          persist-credentials: false
+      - name: Apply and test temporary Build overlay
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $patch = (Resolve-Path -LiteralPath 'candidate/pg-statsinfo-central-build-input/candidate.patch').Path
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '973978b85db8a8a0970cf7a45a02ff90d1818ae68b28a187d878c6f47cd9b851') { throw 'candidate patch bytes differ' }
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '93f49fe5102a19fe524049d520467feab73571eb') { throw 'Build preimage differs' }
+          git -C build-overlay apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Build patch preimage differs' }
+          git -C build-overlay apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Build patch failed' }
+          git -C build-overlay apply --reverse --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Build patch reverse check failed' }
+          $expected = Get-Content -LiteralPath 'candidate/pg-statsinfo-central-build-input/execution-input.json' -Raw | ConvertFrom-Json
+          foreach ($row in $expected.localVerification.files) {
+            $path = Join-Path 'build-overlay' $row.path
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -cne $row.afterSha256) { throw 'Build overlay postimage differs' }
+          }
+          # The fixture needs tracked license blobs. This is an unsigned scratch-local commit only, never pushed.
+          git -C build-overlay add -A
+          if ($LASTEXITCODE -ne 0) { throw 'scratch git add failed' }
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary pg_statsinfo PG18 fixture overlay'
+          if ($LASTEXITCODE -ne 0) { throw 'scratch Git commit failed' }
+          $overlay = (git -C build-overlay rev-parse HEAD).Trim()
+          "PG_STATSINFO_OVERLAY_COMMIT=$overlay" >> $env:GITHUB_ENV
+          & pwsh -NoProfile -File 'candidate/pg-statsinfo-central-build-input/test-placement.ps1' -BuildRoot (Resolve-Path build-overlay).Path
+          if ($LASTEXITCODE -ne 0) { throw 'Windows package placement fixture failed' }
+          $receiptPath = "$env:RUNNER_TEMP\statsinfo-central-receipt.json"
+          $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.placementChecks = 18
+          $receipt.localOverlayCommit = $overlay
+          $receipt.phase = 'resolve-matrix'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+      - name: Check out the exact upstream source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ossc-db/pg_statsinfo
+          ref: 'add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7'
+          path: build-overlay/upstream
+          persist-credentials: false
+      - name: Resolve existing matrix, contract and prepare the central SDK
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git -C upstream rev-parse HEAD).Trim() -cne 'add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7') { throw 'upstream SHA mismatch' }
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) { throw 'schema validator setup failed' }
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/pg_statsinfo/tests/test-contract.json --extension-config extensions/pg_statsinfo/extension.json --repository-root extensions/pg_statsinfo
+          if ($LASTEXITCODE -ne 0) { throw 'Test Contract v2 failed' }
+          $oldOutput = $env:GITHUB_OUTPUT
+          $resolveFile = Join-Path $env:RUNNER_TEMP 'statsinfo-central-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT = $resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_statsinfo/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+          } finally { $env:GITHUB_OUTPUT = $oldOutput }
+          $line = @(Get-Content -LiteralPath $resolveFile | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'matrix output differs' }
+          $rows = @((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 18 -or $rows[0].minor -cne '18.7' -or $rows[0].upstreamCommit -cne 'add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7') { throw 'PG18 matrix differs' }
+          $row = $rows[0]
+          "PG_STATSINFO_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Use the existing exact-source supply entry point
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python scripts/fetch-pinned-supply.py --extension pg_statsinfo --pg-major 18 --dest-dir (Join-Path $env:RUNNER_TEMP 'pgextwin-pinned-supply')
+          if ($LASTEXITCODE -ne 0) { throw 'pinned PG18 source supply failed' }
+      - name: Run existing central build, smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $receiptPath = "$env:RUNNER_TEMP\statsinfo-central-receipt.json"
+          $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase = 'build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+          if ($env:PGEXTWIN_PINNED_SUPPLY_KEY -cne 'pg-core:18.7' -or $env:PGEXTWIN_PINNED_SUPPLY_PARAMETER -cne 'PinnedPgCoreSourceArchivePath') { throw 'PG18 supply binding differs' }
+          $buildRoot = $PWD.Path
+          # Only the existing normal package finalizer is invoked; no attestation/signing workflow or publication.
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir (Join-Path $buildRoot 'upstream') -ExtensionPath 'extensions/pg_statsinfo' -ExtensionConfigPath 'extensions/pg_statsinfo/extension.json' -ExtensionName pg_statsinfo -UpstreamRepository ossc-db/pg_statsinfo -MatrixJson $env:PG_STATSINFO_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:PG_STATSINFO_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/statsinfo-win32-probe.yml' -VerifyLicense $true -ValidateMetadata -PinnedPgCoreSourceArchivePath $env:PGEXTWIN_PINNED_SUPPLY_PATH
+          $receipt.nativeSmokeCompleted = $true
+          $zip = Join-Path $buildRoot 'dist/pg_statsinfo-18.0-pg18-windows-x64.zip'
+          $item = Get-Item -LiteralPath $zip
+          $archive = [IO.Compression.ZipFile]::OpenRead($item.FullName)
+          try {
+            $names = @($archive.Entries | ForEach-Object FullName)
+            $manifest = Get-Content -LiteralPath 'extensions/pg_statsinfo/extension.json' -Raw | ConvertFrom-Json
+            $expected = @($manifest.packaging.files | Where-Object { 'install' -cin $_.targets } | ForEach-Object destination)
+            $payload = @($names | Where-Object { $_ -match '^(?:lib|bin|share/(?:contrib|extension))/' })
+            if ($expected.Count -ne 6 -or $payload.Count -ne 6 -or @($expected | Where-Object { $_ -cnotin $payload }).Count) { throw 'candidate exact-six package differs' }
+            $receipt.packageMemberCount = $payload.Count
+          } finally { $archive.Dispose() }
+          $receipt.packageBytes = $item.Length
+          $receipt.packageSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.phase = 'complete'
+          $receipt.status = 'PASS'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+      - name: Remove exact scratch package and supplied source, preserve receipt only
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $receiptPath = "$env:RUNNER_TEMP\statsinfo-central-receipt.json"
+          if (!(Test-Path -LiteralPath $receiptPath -PathType Leaf)) { throw 'receipt missing' }
+          $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/pg_statsinfo-18.0-pg18-windows-x64.zip'
+          $source = Join-Path $env:RUNNER_TEMP 'pgextwin-pinned-supply/postgresql-18.7.tar.gz'
+          foreach ($path in @($zip,$source)) {
+            if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+          }
+          $receipt.cleanup = !(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $source)
+          if (!$receipt.cleanup) { $receipt.status='HOLD' }
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+          if (!$receipt.cleanup) { throw 'exact scratch source/package cleanup incomplete' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg-statsinfo-pg18-central-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/statsinfo-central-receipt.json
+          if-no-files-found: error
+          retention-days: 7

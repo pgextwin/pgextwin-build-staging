@@ -1,0 +1,2020 @@
+diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -203,7 +203,7 @@
+           "PGEXTWIN_BRIDGE_RECEIPT_SHA256=$hash" >> $env:GITHUB_ENV
+ 
+       - name: Fetch pinned supply archive
+-        if: contains(fromJSON('["pg_tle", "pg_hint_plan", "http"]'), needs.matrix.outputs.extension_name)
++        if: contains(fromJSON('["pg_tle", "pg_hint_plan", "http"]'), needs.matrix.outputs.extension_name) || (needs.matrix.outputs.extension_name == 'pg_statsinfo' && matrix.major == 18)
+         shell: pwsh
+         env:
+           EXTENSION_NAME: ${{ needs.matrix.outputs.extension_name }}
+diff --git a/extensions/pg_statsinfo/adapter.ps1 b/extensions/pg_statsinfo/adapter.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/adapter.ps1
+@@ -0,0 +1,123 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)][string]$PgRoot,
++    [Parameter(Mandatory = $true)][string]$UpstreamDir,
++    [Parameter(Mandatory = $true)][string]$BuildOutputDir,
++    [Parameter(Mandatory = $true)][ValidateSet(18)][int]$PostgreSqlMajor
++)
++Set-StrictMode -Version Latest
++$ErrorActionPreference = 'Stop'
++$PSNativeCommandUseErrorActionPreference = $false
++$config = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'pg18-pins.json') -Raw | ConvertFrom-Json
++if ($config.pgMajor -ne 18 -or $PostgreSqlMajor -ne 18) { throw 'pg_statsinfo PG18 required' }
++$pg = $PgRoot
++$up = $UpstreamDir
++$out = $BuildOutputDir
++$head = (& git -C $up rev-parse HEAD).Trim()
++if ($LASTEXITCODE -ne 0 -or $head -cne $config.upstreamCommit) { throw 'upstream commit differs' }
++$tree = (& git -C $up rev-parse 'HEAD^{tree}').Trim()
++if ($LASTEXITCODE -ne 0 -or $tree -cne $config.upstreamTree) { throw 'upstream tree differs' }
++$version = (& (Join-Path $pg 'bin\pg_config.exe') --version).Trim()
++if ($LASTEXITCODE -ne 0 -or $version -cne "PostgreSQL $($config.postgresqlVersion)") { throw 'PostgreSQL SDK minor mismatch' }
++$archive = [Environment]::GetEnvironmentVariable('PGEXTWIN_PINNED_PG_CORE_SOURCE_ARCHIVE')
++if (!$archive -or !(Test-Path -LiteralPath $archive -PathType Leaf)) { throw 'HOLD_REQUIRED_LOCAL_ORIGINAL_PROVISIONING: pg-core' }
++$srcSha = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
++if ($srcSha -cne $config.pgSourceSha256 -or (Get-Item -LiteralPath $archive).Length -ne $config.pgSourceBytes) { throw 'PostgreSQL source archive pin mismatch' }
++$patch = Join-Path $PSScriptRoot 'patches/win32-port.patch'
++if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne $config.patchSha256) { throw 'port patch bytes differ' }
++$upLicense = (Get-FileHash -LiteralPath (Join-Path $up 'LICENSE') -Algorithm SHA256).Hash.ToLowerInvariant()
++if ($upLicense -cne $config.upstreamLicenseSha256) { throw 'fixed upstream license preimage differs' }
++& git -C $up apply --check $patch
++if ($LASTEXITCODE -ne 0) { throw 'win32 patch preimage differs' }
++& git -C $up apply $patch
++if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
++& git -C $up apply --reverse --check $patch
++if ($LASTEXITCODE -ne 0) { throw 'win32 patch reverse preimage differs' }
++. (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
++[void](Initialize-MsvcEnvironment -RequiredTools @("cl.exe","link.exe","dumpbin.exe"))
++[void][IO.Directory]::CreateDirectory($out)
++$srcWork = Join-Path $out 'pg-core-owned'
++if (Test-Path -LiteralPath $srcWork) { throw 'Nonfresh pg_statsinfo PostgreSQL source workspace' }
++[void][IO.Directory]::CreateDirectory($srcWork)
++try {
++    & tar.exe -xzf $archive -C $srcWork
++    if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL source tar extraction failed' }
++    $pgsrcRoot = Join-Path $srcWork "postgresql-$($config.postgresqlVersion)"
++    $pgLicense = (Get-FileHash -LiteralPath (Join-Path $pgsrcRoot 'COPYRIGHT') -Algorithm SHA256).Hash.ToLowerInvariant()
++    if ($pgLicense -cne $config.pgCopyrightSha256) { throw 'PostgreSQL license preimage differs' }
++    $srvIncs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
++                 ForEach-Object { '/I' + (Join-Path $pg $_) }
++    $feIncs = @($srvIncs)
++    $feIncs += "/I$pgsrcRoot\src\include"
++    $feIncs += "/I$pgsrcRoot\src\interfaces\libpq"
++    $script:failed = @()
++    function Compile-Set([string]$label, [string[]]$srcs, [string[]]$incs, [string[]]$defs, [string[]]$extraIncs) {
++      $objs = @()
++      foreach ($s in $srcs) {
++        $obj = Join-Path $out ($label + '_' + [IO.Path]::GetFileNameWithoutExtension($s) + '.obj')
++        $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W1 /DWIN32 /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS @defs @incs @extraIncs /c $s "/Fo$obj" 2>&1 | Out-String
++        if ($LASTEXITCODE -ne 0) {
++          Write-Host "COMPILE_FAIL $label $s"
++          Write-Host $text
++          $script:failed += "$label/$([IO.Path]::GetFileName($s))"
++        } else { $objs += $obj }
++      }
++      return $objs
++    }
++    # agent/lib -> pg_statsinfo.dll (backend)
++    $libSrcs = @('libstatsinfo.c','last_xact_activity.c','wait_sampling.c','pg_control.c','port.c','pgut\pgut-spi.c') |
++               ForEach-Object { Join-Path "$up\agent\lib" $_ }
++    $libObjs = Compile-Set 'lib' $libSrcs $srvIncs @() @("/I$up\agent", "/I$up\agent\lib")
++    # agent/bin -> pg_statsinfod.exe (frontend, threaded)
++    $binSrcs = @('pg_statsinfod.c','autovacuum.c','checkpoint.c','collector.c','collector_wait_sampling.c','logger.c','logger_send.c','logger_common.c','logger_in.c','logger_out.c','maintenance.c','snapshot.c','writer.c','pg_control.c','pgut\pgut.c','pgut\pgut-pthread.c','pgut\pgut-list.c') |
++               ForEach-Object { Join-Path "$up\agent\bin" $_ }
++    $binObjs = Compile-Set 'bin' $binSrcs $feIncs @('/DFRONTEND','/DPGUT_MULTI_THREADED','/DPGUT_OVERRIDE_ELOG') @("/I$up\agent", "/I$up\agent\bin")
++    # reporter -> pg_statsinfo.exe (frontend)
++    $repSrcs = @('pg_statsinfo.c','snapshot.c','report.c','control.c','pgut\pgut.c','pgut\pgut-fe.c','pgut\pgut-list.c') |
++               ForEach-Object { Join-Path "$up\reporter" $_ }
++    $repObjs = Compile-Set 'rep' $repSrcs $feIncs @('/DFRONTEND') @("/I$up\reporter")
++    # PG18.7 source subset from exact same original as #1790 successful PG18.
++    $pgsrc = Join-Path $pgsrcRoot 'src'
++    $portSrcs = @($config.portSources | ForEach-Object { Join-Path $pgsrc $_ })
++    foreach ($source in $portSrcs) { if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'pinned port source missing' } }
++    $portSrcs += Join-Path $PSScriptRoot 'patches/win32-compat.c'
++    $genInc = "$out\geninc"
++    New-Item -ItemType Directory -Path $genInc -Force | Out-Null
++    @('#define PGSHAREDIR "share"','#define SYSCONFDIR "etc"','#define INCLUDEDIR "include"','#define PKGINCLUDEDIR "include"','#define INCLUDEDIRSERVER "include/server"','#define LIBDIR "lib"','#define PKGLIBDIR "lib"','#define LOCALEDIR "share/locale"','#define DOCDIR "doc"','#define HTMLDIR "doc"','#define MANDIR "man"','#define BINDIR "bin"','#define PGBINDIR "bin"','#define DATADIR "share"') | Set-Content "$genInc\pg_config_paths.h" -Encoding ascii
++    $portObjs = Compile-Set 'port' $portSrcs $feIncs @('/DFRONTEND') @("/I$genInc")
++    Write-Host "FAILED_COUNT $($failed.Count)"
++    $failed | ForEach-Object { Write-Host "FAILED $_" }
++    if ($failed.Count -gt 0) { throw "compile failures: $($failed -join ', ')" }
++    # link DLL with exports discovered from PG_FUNCTION_INFO_V1
++    $exports = @('Pg_magic_func','_PG_init')
++    Get-ChildItem "$up\agent\lib" -Recurse -Filter *.c | ForEach-Object {
++      Select-String -Path $_.FullName -Pattern 'PG_FUNCTION_INFO_V1\((\w+)\)' -AllMatches |
++        ForEach-Object { $_.Matches | ForEach-Object { $exports += $_.Groups[1].Value; $exports += ('pg_finfo_' + $_.Groups[1].Value) } }
++    }
++    $exports = $exports | Sort-Object -Unique
++    @('LIBRARY pg_statsinfo','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
++      Set-Content -LiteralPath "$out\pg_statsinfo.def" -Encoding ascii
++    & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\pg_statsinfo.def" "/OUT:$out\pg_statsinfo.dll" @libObjs "$pg\lib\postgres.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib
++    if ($LASTEXITCODE -ne 0) { throw "DLL link failed ($LASTEXITCODE)" }
++    Write-Host 'DLL_LINK_OK'
++    & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfod.exe" @binObjs @portObjs "$pg\lib\libpq.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
++    if ($LASTEXITCODE -ne 0) { throw "daemon link failed ($LASTEXITCODE)" }
++    Write-Host 'DAEMON_LINK_OK'
++    & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfo.exe" @repObjs @portObjs "$pg\lib\libpq.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
++    if ($LASTEXITCODE -ne 0) { throw "reporter link failed ($LASTEXITCODE)" }
++    Write-Host 'REPORTER_LINK_OK'
++    # Common package resolver, not this adapter, will perform the six placements.
++    (Get-Content -LiteralPath (Join-Path $up 'agent/lib/pg_statsinfo.sql.in') -Raw) -replace 'MODULE_PATHNAME','pg_statsinfo' |
++        Set-Content -LiteralPath (Join-Path $out 'pg_statsinfo.sql') -Encoding ascii
++    [void][IO.Directory]::CreateDirectory((Join-Path $out 'licenses'))
++    [IO.File]::Copy((Join-Path $pgsrcRoot 'COPYRIGHT'), (Join-Path $out 'licenses/POSTGRESQL-COPYRIGHT'), $false)
++    [ordered]@{
++        pgMajor=18;upstreamCommit=$config.upstreamCommit;upstreamTag=$config.upstreamTag;upstreamDeclaredSupport=$true
++        upstreamLicenseSHA256=$upLicense;postgresCopyrightSHA256=$pgLicense;postgresSourceSHA256=$srcSha
++        patchSHA256=$config.patchSha256;pgConfigVersion=$version
++        agentBuild=$true;daemonBuild=$true;reporterBuild=$true
++    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $out 'statsinfo-build-observation.json') -Encoding utf8NoBOM
++} finally {
++    # This is the fresh source directory owned by this adapter only.
++    if (Test-Path -LiteralPath $srcWork) { Remove-Item -LiteralPath $srcWork -Recurse -Force }
++}
+diff --git a/extensions/pg_statsinfo/extension.json b/extensions/pg_statsinfo/extension.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/extension.json
+@@ -0,0 +1,164 @@
++{
++  "schemaVersion": 1,
++  "name": "pg_statsinfo",
++  "upstream": {
++    "repository": "ossc-db/pg_statsinfo",
++    "ref": "18.0",
++    "version": "18.0",
++    "commit": "add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7"
++  },
++  "postgresql": {
++    "majors": [
++      18
++    ]
++  },
++  "windows": {
++    "architecture": "x64"
++  },
++  "build": {
++    "distribution": "dll-sql",
++    "toolchain": {
++      "kind": "pg-statsinfo-pg18-local-original",
++      "version": "18.7"
++    }
++  },
++  "adapter": {
++    "path": "adapter.ps1"
++  },
++  "packaging": {
++    "files": [
++      {
++        "source": "buildOutput",
++        "path": "pg_statsinfo.dll",
++        "destination": "lib/pg_statsinfo.dll",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "pg_statsinfod.exe",
++        "destination": "bin/pg_statsinfod.exe",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "pg_statsinfo.exe",
++        "destination": "bin/pg_statsinfo.exe",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "pg_statsinfo.sql",
++        "destination": "share/contrib/pg_statsinfo.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "upstream",
++        "path": "agent/bin/pg_statsrepo.sql",
++        "destination": "share/contrib/pg_statsrepo.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "upstream",
++        "path": "agent/bin/pg_statsrepo_alert.sql",
++        "destination": "share/contrib/pg_statsrepo_alert.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/PG_STATSINFO-LICENSE",
++        "destination": "LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/POSTGRESQL-COPYRIGHT",
++        "destination": "LICENSES/POSTGRESQL-COPYRIGHT",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "upstream",
++        "path": "README.md",
++        "destination": "UPSTREAM-README.md",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "packaging",
++        "path": "patches/win32-port.patch",
++        "destination": "patches/win32-port.patch",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "packaging",
++        "path": "patches/win32-compat.c",
++        "destination": "patches/win32-compat.c",
++        "targets": [
++          "zip"
++        ]
++      }
++    ],
++    "packageInfo": [
++      "pg_statsinfo Windows package",
++      "Upstream repository: {upstreamRepository}",
++      "Upstream ref:        {upstreamRef}",
++      "Upstream commit:     {upstreamCommit}",
++      "pg_statsinfo version: {version}",
++      "PostgreSQL major:    {pgMajor}",
++      "PostgreSQL tested:   {pgTested}",
++      "Architecture:        {architecture}",
++      "Compiler:            MSVC x64",
++      "License:             PostgreSQL-derived/BSD-style; see LICENSE and LICENSES/POSTGRESQL-COPYRIGHT"
++    ],
++    "packageInfoFinalNewline": true
++  },
++  "tests": {
++    "contract": "tests/test-contract.json",
++    "smokeTest": "tests/smoke-test.ps1"
++  },
++  "license": {
++    "verifyAgainstUpstream": true,
++    "files": [
++      {
++        "repositoryPath": "licenses/PG_STATSINFO-LICENSE",
++        "upstreamPath": "LICENSE"
++      },
++      {
++        "repositoryPath": "licenses/POSTGRESQL-COPYRIGHT",
++        "origin": "build",
++        "generatedSource": "buildOutput",
++        "generatedPath": "licenses/POSTGRESQL-COPYRIGHT",
++        "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
++      }
++    ]
++  },
++  "watch": {
++    "strategy": "tags",
++    "prereleases": false,
++    "stableTagPattern": "^(?P<version>[0-9]+\\.[0-9]+)$"
++  }
++}
+diff --git a/extensions/pg_statsinfo/licenses/PG_STATSINFO-LICENSE b/extensions/pg_statsinfo/licenses/PG_STATSINFO-LICENSE
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/licenses/PG_STATSINFO-LICENSE
+@@ -0,0 +1,27 @@
++Copyright (c) 2009-2026, NTT, Inc.
++
++Portions Copyright (c) 1996-2025, PostgreSQL Global Development Group
++Portions Copyright (c) 1994, The Regents of the University of California
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++    * Redistributions of source code must retain the above copyright notice,
++      this list of conditions and the following disclaimer.
++    * Redistributions in binary form must reproduce the above copyright
++      notice, this list of conditions and the following disclaimer in the
++      documentation and/or other materials provided with the distribution.
++    * Neither the name of NTT, Inc. nor the names of its contributors may
++      be used to endorse or promote products derived from this software
++      without specific prior written permission.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
++FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
++SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
++OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+diff --git a/extensions/pg_statsinfo/licenses/POSTGRESQL-COPYRIGHT b/extensions/pg_statsinfo/licenses/POSTGRESQL-COPYRIGHT
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/licenses/POSTGRESQL-COPYRIGHT
+@@ -0,0 +1,23 @@
++PostgreSQL Database Management System
++(also known as Postgres, formerly known as Postgres95)
++
++Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group
++
++Portions Copyright (c) 1994, The Regents of the University of California
++
++Permission to use, copy, modify, and distribute this software and its
++documentation for any purpose, without fee, and without a written agreement
++is hereby granted, provided that the above copyright notice and this
++paragraph and the following two paragraphs appear in all copies.
++
++IN NO EVENT SHALL THE UNIVERSITY OF CALIFORNIA BE LIABLE TO ANY PARTY FOR
++DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING
++LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS
++DOCUMENTATION, EVEN IF THE UNIVERSITY OF CALIFORNIA HAS BEEN ADVISED OF THE
++POSSIBILITY OF SUCH DAMAGE.
++
++THE UNIVERSITY OF CALIFORNIA SPECIFICALLY DISCLAIMS ANY WARRANTIES,
++INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY
++AND FITNESS FOR A PARTICULAR PURPOSE.  THE SOFTWARE PROVIDED HEREUNDER IS
++ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
++PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
+diff --git a/extensions/pg_statsinfo/patches/win32-compat.c b/extensions/pg_statsinfo/patches/win32-compat.c
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/patches/win32-compat.c
+@@ -0,0 +1,78 @@
++/* Minimal strptime for MSVC (supports the formats pg_statsinfo uses). */
++#include <time.h>
++#include <ctype.h>
++#include <stdlib.h>
++#include <string.h>
++
++char *
++strptime(const char *buf, const char *fmt, struct tm *tm)
++{
++	while (*fmt)
++	{
++		if (*fmt == '%')
++		{
++			fmt++;
++			if (*fmt == 'Y')
++			{
++				char *end;
++				long v = strtol(buf, &end, 10);
++				if (end == buf)
++					return NULL;
++				tm->tm_year = (int) v - 1900;
++				buf = end;
++			}
++			else if (*fmt == 'm' || *fmt == 'd' || *fmt == 'H' ||
++					 *fmt == 'M' || *fmt == 'S')
++			{
++				char *end;
++				long v = strtol(buf, &end, 10);
++				if (end == buf)
++					return NULL;
++				if (*fmt == 'm')
++					tm->tm_mon = (int) v - 1;
++				else if (*fmt == 'd')
++					tm->tm_mday = (int) v;
++				else if (*fmt == 'H')
++					tm->tm_hour = (int) v;
++				else if (*fmt == 'M')
++					tm->tm_min = (int) v;
++				else
++					tm->tm_sec = (int) v;
++				buf = end;
++			}
++			else if (*fmt == '%')
++			{
++				if (*buf != '%')
++					return NULL;
++				buf++;
++			}
++			else
++			{
++				return NULL;
++			}
++			fmt++;
++		}
++		else if (isspace((unsigned char) *fmt))
++		{
++			while (isspace((unsigned char) *buf))
++				buf++;
++			fmt++;
++		}
++		else
++		{
++			if (*buf != *fmt)
++				return NULL;
++			buf++;
++			fmt++;
++		}
++	}
++	return (char *) buf;
++}
++
++#include <io.h>
++extern int pg_pwrite(int fd, const void *buf, size_t size, long offset);
++int
++pwrite(int fd, const void *buf, size_t size, long offset)
++{
++	return pg_pwrite(fd, buf, size, offset);
++}
+diff --git a/extensions/pg_statsinfo/patches/win32-port.patch b/extensions/pg_statsinfo/patches/win32-port.patch
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/patches/win32-port.patch
+@@ -0,0 +1,780 @@
++diff --git a/agent/bin/maintenance.c b/agent/bin/maintenance.c
++index 2258811..9ff3c8d 100644
++--- a/agent/bin/maintenance.c
+++++ b/agent/bin/maintenance.c
++@@ -7,7 +7,33 @@
++ #include "pg_statsinfod.h"
++ 
++ #include <sys/types.h>
+++#ifndef WIN32
++ #include <sys/wait.h>
+++#else
+++#include <io.h>
+++#include <fcntl.h>
+++static pid_t
+++win_waitpid(pid_t pid, int *status, int options)
+++{
+++	HANDLE h = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, (DWORD) pid);
+++	DWORD code;
+++	(void) options;
+++	if (h == NULL)
+++		return -1;
+++	if (!GetExitCodeProcess(h, &code))
+++	{
+++		CloseHandle(h);
+++		return -1;
+++	}
+++	CloseHandle(h);
+++	if (code == 259) /* STILL_ACTIVE */
+++		return 0;
+++	*status = (int) code;
+++	return pid;
+++}
+++#define waitpid win_waitpid
+++#define WNOHANG 1
+++#endif
++ 
++ #define SQL_DELETE_SNAPSHOT		"SELECT statsrepo.del_snapshot2(CAST($1 AS TIMESTAMPTZ))"
++ #define SQL_DELETE_REPOLOG		"SELECT statsrepo.del_repolog2(CAST($1 AS TIMESTAMPTZ))"
++@@ -225,6 +251,39 @@ Maintenance_free(Maintenance *maintenance)
++ static pid_t
++ forkexec(const char *command, int *fd_err)
++ {
+++#ifdef WIN32
+++	SECURITY_ATTRIBUTES sa = {sizeof(sa), NULL, TRUE};
+++	HANDLE hRead, hWrite;
+++	STARTUPINFOA si;
+++	PROCESS_INFORMATION pi;
+++	char cmdline[8192];
+++
+++	if (!CreatePipe(&hRead, &hWrite, &sa, 0))
+++	{
+++		elog(ERROR, "could not create pipe");
+++		return -1;
+++	}
+++	SetHandleInformation(hRead, HANDLE_FLAG_INHERIT, 0);
+++	ZeroMemory(&si, sizeof(si));
+++	si.cb = sizeof(si);
+++	si.dwFlags = STARTF_USESTDHANDLES;
+++	si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+++	si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
+++	si.hStdError = hWrite;
+++	snprintf(cmdline, sizeof(cmdline), "cmd.exe /c %s", command);
+++	if (!CreateProcessA(NULL, cmdline, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi))
+++	{
+++		CloseHandle(hRead);
+++		CloseHandle(hWrite);
+++		elog(ERROR, "could not execute log maintenance command");
+++		return -1;
+++	}
+++	CloseHandle(hWrite);
+++	CloseHandle(pi.hThread);
+++	CloseHandle(pi.hProcess);
+++	*fd_err = _open_osfhandle((intptr_t) hRead, _O_RDONLY | _O_TEXT);
+++	return (pid_t) pi.dwProcessId;
+++#else
++ 	pid_t	cpid;
++ 	int		pipe_fd_err[2];
++ 
++@@ -259,4 +318,5 @@ forkexec(const char *command, int *fd_err)
++ 
++ 	*fd_err = pipe_fd_err[R];
++ 	return cpid;
+++#endif
++ }
++diff --git a/agent/bin/pg_control.c b/agent/bin/pg_control.c
++index 0c4f775..64c0efa 100644
++--- a/agent/bin/pg_control.c
+++++ b/agent/bin/pg_control.c
++@@ -11,7 +11,9 @@
++ #include "../common.h"
++ 
++ #include <fcntl.h>
+++#ifndef WIN32
++ #include <unistd.h>
+++#endif
++ 
++ bool
++ readControlFile(ControlFileData *ctrl, const char *pgdata)
++diff --git a/agent/bin/pg_statsinfod.c b/agent/bin/pg_statsinfod.c
++index 7f30894..c1d6d5b 100644
++--- a/agent/bin/pg_statsinfod.c
+++++ b/agent/bin/pg_statsinfod.c
++@@ -251,6 +251,9 @@ main(int argc, char *argv[])
++ 	shutdown_state = STARTUP;
++ 
++ 	pgut_init(argc, argv);
+++#ifdef WIN32
+++	_setmode(_fileno(stdin), _O_BINARY);
+++#endif
++ 
++ 	/* stdin must be pipe from server */
++ 	if (isTTY(fileno(stdin)))
++@@ -1026,7 +1029,13 @@ getlocaltime_ms(void)
++ 
++ 	SystemTimeToFileTime(&stTime, &fTime);
++ 
++-	q.tim = (fTime - 0x19DB1DED53E8000) / 10000000;
+++	{
+++		ULARGE_INTEGER ft;
+++
+++		ft.LowPart = fTime.dwLowDateTime;
+++		ft.HighPart = fTime.dwHighDateTime;
+++		q.tim = (time_t) ((ft.QuadPart - 0x19DB1DED53E8000ULL) / 10000000ULL);
+++	}
++ 	q.msec = stTime.wMilliseconds;
++ 
++ #endif   /* WIN32 */
++@@ -1154,7 +1163,11 @@ create_lock_file(void)
++ 	my_pid = getpid();
++ 
++ 	sprintf(buffer, "%s.pid", postmaster_port);
+++	#ifndef WIN32
++ 	join_path_components(lockfile, TEMP_DIR, buffer);
+++#else
+++	join_path_components(lockfile, data_directory, buffer);
+++#endif
++ 
++ 	/* create the lock file */
++ 	fd = open(lockfile, O_WRONLY | O_CREAT | O_EXCL, 0600);
++@@ -1235,7 +1248,11 @@ unlink_lock_file(void)
++ 	char	buffer[64];
++ 
++ 	sprintf(buffer, "%s.pid", postmaster_port);
+++	#ifndef WIN32
++ 	join_path_components(lockfile, TEMP_DIR, buffer);
+++#else
+++	join_path_components(lockfile, data_directory, buffer);
+++#endif
++ 
++ 	if (unlink(lockfile) != 0)
++ 	{
++diff --git a/agent/bin/pgut/pgut.h b/agent/bin/pgut/pgut.h
++index 92c3be5..51fe99f 100644
++--- a/agent/bin/pgut/pgut.h
+++++ b/agent/bin/pgut/pgut.h
++@@ -16,6 +16,8 @@
++ #ifndef WIN32
++ #include <sys/time.h>
++ #include <unistd.h>
+++#else
+++#include <time.h>
++ #endif
++ 
++ #include "libpq-fe.h"
++@@ -100,7 +102,10 @@ extern bool pgut_mkdir(const char *path);
++ 	(pgut_errstart(elevel) ? (pgut_errfinish rest) : (void) 0)
++ 
++ extern void elog(int elevel, const char *fmt, ...)
++-__attribute__((format(printf, 2, 3)));
+++#ifndef _MSC_VER
+++__attribute__((format(printf, 2, 3)))
+++#endif
+++;
++ extern const char *format_elevel(int elevel);
++ extern int parse_elevel(const char *value);
++ extern int errcode_errno(void);
++@@ -152,7 +157,10 @@ extern void CHECK_FOR_INTERRUPTS(void);
++ #define appendBinaryStringInfo	appendBinaryPQExpBuffer
++ 
++ extern bool appendStringInfoVA2(StringInfo str, const char *fmt, va_list args)
++-__attribute__((format(PG_PRINTF_ATTRIBUTE, 2, 0)));
+++#ifndef _MSC_VER
+++__attribute__((format(PG_PRINTF_ATTRIBUTE, 2, 0)))
+++#endif
+++;
++ extern int appendStringInfoFile(StringInfo str, FILE *fp);
++ extern int appendStringInfoFd(StringInfo str, int fd);
++ 
++diff --git a/agent/common.h b/agent/common.h
++index 4d21018..b1dcb28 100644
++--- a/agent/common.h
+++++ b/agent/common.h
++@@ -16,11 +16,24 @@
++ #include "linux/version.h"
++ #endif
++ 
+++#ifdef WIN32
+++#define WIFEXITED(s) (1)
+++#define WEXITSTATUS(s) (s)
+++#ifndef WIFSIGNALED
+++#define WIFSIGNALED(s) (0)
+++#endif
+++#ifndef WTERMSIG
+++#define WTERMSIG(s) (0)
+++#endif
+++#define LINUX_VERSION_AT_LEAST(major, minor, patch) (0)
+++#define GLIBC_VERSION_AT_LEAST(major, minor) (0)
+++#else
++ #define LINUX_VERSION_AT_LEAST(major, minor, patch) \
++ 	(LINUX_VERSION_CODE >= KERNEL_VERSION(major, minor, patch))
++ 
++ #define GLIBC_VERSION_AT_LEAST(major, minor) \
++ 	(__GLIBC__ > major || (__GLIBC__ == major && __GLIBC_MINOR__ >= minor))
+++#endif
++ 
++ #ifndef HAVE_SYNC_FILE_RANGE
++ #if (LINUX_VERSION_AT_LEAST(2,6,17) && GLIBC_VERSION_AT_LEAST(2,6))
++diff --git a/agent/lib/last_xact_activity.c b/agent/lib/last_xact_activity.c
++index 69a6132..3539bbd 100644
++--- a/agent/lib/last_xact_activity.c
+++++ b/agent/lib/last_xact_activity.c
++@@ -26,7 +26,9 @@
++ #include "rusage.h"
++ 
++ /* For rusage */
+++#ifndef WIN32
++ #include <unistd.h>
+++#endif
++ 
++ #ifdef HAVE_SYS_RESOURCE_H
++ #include <sys/time.h>
++@@ -214,6 +216,9 @@ static bool immediate_exit_xact = false;
++ 
++ /* Module callbacks */
++ void        request_last_xact_activity(void);
+++void		attach_last_xact_activity(void);
+++void		install_last_xact_hooks(void);
+++void		install_last_xact_shmem_hook(void);
++ void		init_last_xact_activity(void);
++ void		fini_last_xact_activity(void);
++ Datum		statsinfo_last_xact_activity(PG_FUNCTION_ARGS);
++@@ -325,6 +330,19 @@ init_last_xact_activity(void)
++ 							NULL,
++ 							NULL);
++ 
+++	install_last_xact_shmem_hook();
+++	install_last_xact_hooks();
+++}
+++
+++void
+++install_last_xact_shmem_hook(void)
+++{
+++	TAKE_HOOK1(shmem_startup);
+++}
+++
+++void
+++install_last_xact_hooks(void)
+++{
++ 	DefineCustomIntVariable(GUC_PREFIX ".query_length_limit",
++ 							"Sets the limit of the length of each query to store.",
++ 							NULL,
++@@ -352,7 +370,6 @@ init_last_xact_activity(void)
++ 
++ 	ru_check_stat_statements();
++ 
++-	TAKE_HOOK1(shmem_startup);
++ 	TAKE_HOOK2(planner, myPlanner);
++ 	TAKE_HOOK2(ExecutorStart, myExecutorStart);
++ 	TAKE_HOOK2(ExecutorRun, myExecutorRun);
++@@ -404,6 +421,26 @@ request_last_xact_activity(void)
++ static void
++ shmem_startup(void)
++ {
+++	if (prev_shmem_startup_hook)
+++		prev_shmem_startup_hook();
+++
+++	attach_last_xact_activity();
+++}
+++
+++/*
+++ * attach_last_xact_activity() -
+++ *
+++ * Attach to shared memory in this process.  On Windows there is no
+++ * fork inheritance, so each backend must attach explicitly.
+++ */
+++void
+++attach_last_xact_activity(void)
+++{
+++	const char *bs = GetConfigOptionByName(GUC_PREFIX ".buffer_size", NULL, true);
+++
+++	if (bs != NULL)
+++		buffer_size_per_backend = atoi(bs);
+++
++ 	bool		found;
++ 	HASHCTL		info;
++ 	FILE		*file;
++@@ -411,9 +448,6 @@ shmem_startup(void)
++ 	uint32		header;
++ 	int32		num;
++ 
++-	if (prev_shmem_startup_hook)
++-		prev_shmem_startup_hook();
++-
++ 	attatch_shmem();
++ 
++ 	ru_ss = NULL;
++@@ -1858,12 +1892,12 @@ attatch_shmem(void)
++ 											  bufsize,
++ 											  &found);
++ 
+++	query_buffer = (char*)(&stat_buffer->entries[max_backends]);
++ 	if (!found)
++ 	{
++ 		int beid;
++ 
++ 		MemSet(stat_buffer, 0, bufsize);
++-		query_buffer = (char*)(&stat_buffer->entries[max_backends]);
++ 		stat_buffer->max_id = max_backends;
++ 		for (beid = 0 ; beid < max_backends ; beid++)
++ 			init_entry(beid, 0);
++diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
++index 212c063..94761c4 100644
++--- a/agent/lib/libstatsinfo.c
+++++ b/agent/lib/libstatsinfo.c
++@@ -7,11 +7,13 @@
++ #include "libstatsinfo.h"
++ 
++ #include <fcntl.h>
+++#ifndef WIN32
++ #include <unistd.h>
++-#include <sys/stat.h>
++-#include <sys/types.h>
++ #include <sys/sysmacros.h>
++ #include <sys/wait.h>
+++#endif
+++#include <sys/stat.h>
+++#include <sys/types.h>
++ #include <time.h>
++ #include <float.h>
++ 
++@@ -64,7 +66,7 @@
++ #ifndef WIN32
++ #define PROGRAM_NAME		"pg_statsinfod"
++ #else
++-#define PROGRAM_NAME		"pg_statsinfo.exe"
+++#define PROGRAM_NAME		"pg_statsinfod.exe"
++ #endif
++ 
++ #define TAKE_HOOK(func, replace) \
++@@ -138,7 +140,7 @@
++ 	"sync files=%d, longest=%ld.%03d s, average=%ld.%03d s; " \
++ 	"distance=%d kB, estimate=%d kB; lsn=%X/%X, redo lsn=%X/%X"
++ 
++-PG_MODULE_MAGIC;
+++PG_MODULE_MAGIC_EXT(.name = "pg_statsinfo", .version = "18.0");
++ 
++ static const char *
++ default_log_maintenance_command(void)
++@@ -358,6 +360,9 @@ extern PGUT_EXPORT void	_PG_init(void);
++ extern PGUT_EXPORT void	_PG_fini(void);
++ extern PGUT_EXPORT void	request_last_xact_activity(void);
++ extern PGUT_EXPORT void	init_last_xact_activity(void);
+++extern PGUT_EXPORT void	attach_last_xact_activity(void);
+++extern PGUT_EXPORT void	install_last_xact_hooks(void);
+++extern PGUT_EXPORT void	install_last_xact_shmem_hook(void);
++ extern PGUT_EXPORT void	fini_last_xact_activity(void);
++ extern PGUT_EXPORT void	init_wait_sampling(void);
++ extern PGUT_EXPORT void	fini_wait_sampling(void);
++@@ -820,6 +825,11 @@ check_io_overflow(DiskStatsEntry *entry, unsigned long rd_sec,
++ static void
++ parse_diskstats(HTAB *htab)
++ {
+++#ifdef WIN32
+++	/* No /proc/diskstats on Windows; device I/O sampling is unavailable. */
+++	(void) htab;
+++	return;
+++#else
++ 	FILE			*fp;
++ 	char			 line[256];
++ 	char			 dev_name[128];
++@@ -930,6 +940,7 @@ parse_diskstats(HTAB *htab)
++ 	}
++ 
++ 	fclose(fp);
+++#endif	/* WIN32 */
++ }
++ 
++ #define NUM_ACTIVITY_COLS		5
++@@ -1753,7 +1764,18 @@ _PG_init(void)
++ 	MarkGUCPrefixReserved("pg_statsinfo");
++ 
++ 	if (IsUnderPostmaster)
+++	{
+++		/*
+++		 * On Windows there is no fork inheritance: attach to the shared
+++		 * memory structures created by the postmaster and install the
+++		 * backend hooks in this process.
+++		 */
+++		TAKE_HOOK(emit_log, pg_statsinfo_emit_log_hook);
+++		TAKE_HOOK(shmem_startup, pg_statsinfo_shmem_startup_hook);
+++		install_last_xact_shmem_hook();
+++		install_last_xact_hooks();
++ 		return;
+++	}
++ 
++ 	/*
++ 	 * Check supported parameters combinations.
++@@ -1868,7 +1890,11 @@ statsinfo_start(PG_FUNCTION_ARGS)
++ 	Assert(sil_state && sil_state->pid != INVALID_PID);
++ 
++ 	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
+++	#ifndef WIN32
++ 	join_path_components(pid_file, TEMP_DIR, buffer);
+++#else
+++	join_path_components(pid_file, DataDir, buffer);
+++#endif
++ 
++ 	if ((pid = get_statsinfo_pid(pid_file)) != 0)	/* pid file exists */
++ 	{
++@@ -1952,7 +1978,11 @@ statsinfo_stop(PG_FUNCTION_ARGS)
++ 	Assert(sil_state && sil_state->pid != INVALID_PID);
++ 
++ 	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
+++	#ifndef WIN32
++ 	join_path_components(pid_file, TEMP_DIR, buffer);
+++#else
+++	join_path_components(pid_file, DataDir, buffer);
+++#endif
++ 
++ 	if ((pid = get_statsinfo_pid(pid_file)) == 0)	/* no pid file */
++ 	{
++@@ -1999,7 +2029,7 @@ done:
++ #define NUM_STAT_FIELDS_MIN		6
++ 
++ /* not support a kernel that does not have the required fields at "/proc/stat" */
++-#if !LINUX_VERSION_AT_LEAST(2,5,41)
+++#if !defined(WIN32) && !LINUX_VERSION_AT_LEAST(2,5,41)
++ #error kernel version 2.5.41 or later is required
++ #endif
++ 
++@@ -2068,6 +2098,42 @@ get_cpustats(FunctionCallInfo fcinfo,
++ 	Assert(tupdesc->natts == lengthof(values));
++ 
++ 	/* extract cpu information */
+++#ifdef WIN32
+++	{
+++		FILETIME idle_ft, kernel_ft, user_ft;
+++		ULARGE_INTEGER idle_u, kernel_u, user_u;
+++
+++		if (!GetSystemTimes(&idle_ft, &kernel_ft, &user_ft))
+++			ereport(ERROR,
+++				(errcode(ERRCODE_DATA_EXCEPTION),
+++				 errmsg("could not get system CPU times")));
+++		idle_u.LowPart = idle_ft.dwLowDateTime;
+++		idle_u.HighPart = idle_ft.dwHighDateTime;
+++		kernel_u.LowPart = kernel_ft.dwLowDateTime;
+++		kernel_u.HighPart = kernel_ft.dwHighDateTime;
+++		user_u.LowPart = user_ft.dwLowDateTime;
+++		user_u.HighPart = user_ft.dwHighDateTime;
+++		/* FILETIME is 100ns units; convert to 10ms jiffy-like units.
+++		 * Kernel time includes idle time on Windows. */
+++		cpu_idle = (int64) (idle_u.QuadPart / 100000);
+++		cpu_system = (int64) ((kernel_u.QuadPart - idle_u.QuadPart) / 100000);
+++		cpu_user = (int64) (user_u.QuadPart / 100000);
+++		cpu_iowait = 0;
+++		memset(nulls, 0, sizeof(nulls));
+++		memset(values, 0, sizeof(values));
+++		values[0] = CStringGetTextDatum("cpu");
+++		values[1] = Int64GetDatum(cpu_user);
+++		values[2] = Int64GetDatum(cpu_system);
+++		values[3] = Int64GetDatum(cpu_idle);
+++		values[4] = Int64GetDatum(cpu_iowait);
+++		values[5] = Int16GetDatum(cpu_user < prev_cpu_user ? 1 : 0);
+++		values[6] = Int16GetDatum(cpu_system < prev_cpu_system ? 1 : 0);
+++		values[7] = Int16GetDatum(cpu_idle < prev_cpu_idle ? 1 : 0);
+++		values[8] = Int16GetDatum(cpu_iowait < prev_cpu_iowait ? 1 : 0);
+++		tuple = heap_form_tuple(tupdesc, values, nulls);
+++		return HeapTupleGetDatum(tuple);
+++	}
+++#else
++ 	if (exec_grep(FILE_CPUSTAT, "^cpu\\s+", &records) <= 0)
++ 		ereport(ERROR,
++ 			(errcode(ERRCODE_DATA_EXCEPTION),
++@@ -2123,6 +2189,7 @@ get_cpustats(FunctionCallInfo fcinfo,
++ 	tuple = heap_form_tuple(tupdesc, values, nulls);
++ 
++ 	return HeapTupleGetDatum(tuple);
+++#endif	/* WIN32 */
++ }
++ 
++ #define NUM_DEVICESTATS_COLS			17
++@@ -2318,6 +2385,13 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
++ 	Assert(tupdesc->natts == lengthof(values));
++ 
++ 	/* extract loadavg information */
+++#ifdef WIN32
+++	/* Windows has no load average; return NULLs. */
+++	memset(values, 0, sizeof(values));
+++	nulls[0] = nulls[1] = nulls[2] = true;
+++	tuple = heap_form_tuple(tupdesc, values, nulls);
+++	return HeapTupleGetDatum(tuple);
+++#else
++ 	if ((fd = open(FILE_LOADAVG, O_RDONLY)) < 0)
++ 		ereport(ERROR,
++ 			(errcode_for_file_access(),
++@@ -2356,6 +2430,7 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
++ 	tuple = heap_form_tuple(tupdesc, values, nulls);
++ 
++ 	return HeapTupleGetDatum(tuple);
+++#endif	/* WIN32 */
++ }
++ 
++ #define FILE_MEMINFO		"/proc/meminfo"
++@@ -2417,6 +2492,33 @@ statsinfo_memory(PG_FUNCTION_ARGS)
++ 	Assert(tupdesc->natts == lengthof(values));
++ 
++ 	/* extract memory information */
+++#ifdef WIN32
+++	{
+++		MEMORYSTATUSEX ms;
+++
+++		ms.dwLength = sizeof(ms);
+++		if (!GlobalMemoryStatusEx(&ms))
+++			ereport(ERROR,
+++				(errcode(ERRCODE_DATA_EXCEPTION),
+++				 errmsg("could not get memory status")));
+++		/* values are in kB, matching /proc/meminfo units */
+++		main_free = (int64) (ms.ullAvailPhys / 1024);
+++		buffers = 0;
+++		cached = 0;
+++		swap_total = (int64) (ms.ullTotalPageFile / 1024);
+++		swap_free = (int64) (ms.ullAvailPageFile / 1024);
+++		dirty = 0;
+++		memset(nulls, 0, sizeof(nulls));
+++		memset(values, 0, sizeof(values));
+++		values[0] = Int64GetDatum(main_free);
+++		values[1] = Int64GetDatum(buffers);
+++		values[2] = Int64GetDatum(cached);
+++		values[3] = Int64GetDatum(swap_total - swap_free);
+++		values[4] = Int64GetDatum(dirty);
+++		tuple = heap_form_tuple(tupdesc, values, nulls);
+++		return HeapTupleGetDatum(tuple);
+++	}
+++#else
++ 	if ((fd = open(FILE_MEMINFO, O_RDONLY)) < 0)
++ 		ereport(ERROR,
++ 			(errcode_for_file_access(),
++@@ -2480,6 +2582,7 @@ nextline:
++ 	tuple = heap_form_tuple(tupdesc, values, nulls);
++ 
++ 	return HeapTupleGetDatum(tuple);
+++#endif	/* WIN32 */
++ }
++ 
++ #define FILE_PROFILE		"/proc/systemtap/statsinfo_prof/profile"
++@@ -2657,6 +2760,41 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
++ 	Assert(tupdesc->natts == lengthof(values));
++ 
++ 	/* cpuinfo open */
+++#ifdef WIN32
+++	{
+++		SYSTEM_INFO si;
+++		HKEY hkey;
+++		char model[VALUE_LEN + 1];
+++		DWORD model_len = sizeof(model);
+++		DWORD mhz = 0;
+++		DWORD mhz_len = sizeof(mhz);
+++
+++		GetSystemInfo(&si);
+++		processors = (int) si.dwNumberOfProcessors;
+++		model[0] = '\0';
+++		if (RegOpenKeyExA(HKEY_LOCAL_MACHINE,
+++						  "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
+++						  0, KEY_READ, &hkey) == ERROR_SUCCESS)
+++		{
+++			RegQueryValueExA(hkey, "ProcessorNameString", NULL, NULL,
+++							 (LPBYTE) model, &model_len);
+++			RegQueryValueExA(hkey, "~MHz", NULL, NULL,
+++							 (LPBYTE) &mhz, &mhz_len);
+++			RegCloseKey(hkey);
+++		}
+++		memset(nulls, 0, sizeof(nulls));
+++		memset(values, 0, sizeof(values));
+++		values[0] = CStringGetTextDatum("");
+++		values[1] = CStringGetTextDatum(model);
+++		values[2] = Float4GetDatum((float4) mhz);
+++		values[3] = Int32GetDatum(processors);
+++		values[4] = Int32GetDatum(0);	/* threads_per_core unknown */
+++		values[5] = Int32GetDatum(0);	/* cores_per_socket unknown */
+++		values[6] = Int32GetDatum(1);	/* sockets */
+++		tuple = heap_form_tuple(tupdesc, values, nulls);
+++		PG_RETURN_DATUM(HeapTupleGetDatum(tuple));
+++	}
+++#else
++ 	if ((fp = fopen(FILE_CPUINFO, "r")) == NULL)
++ 		ereport(ERROR,
++ 			(errcode_for_file_access(),
++@@ -2741,6 +2879,7 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
++ 	tuple = heap_form_tuple(tupdesc, values, nulls);
++ 
++ 	PG_RETURN_DATUM(HeapTupleGetDatum(tuple));
+++#endif	/* WIN32 */
++ }
++ 
++ #define FILE_MEMINFO		"/proc/meminfo"
++@@ -2761,6 +2900,18 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
++ 	char			*unit;
++ 
++ 	/* meminfo open */
+++#ifdef WIN32
+++	{
+++		MEMORYSTATUSEX ms;
+++
+++		ms.dwLength = sizeof(ms);
+++		if (!GlobalMemoryStatusEx(&ms))
+++			ereport(ERROR,
+++				(errcode(ERRCODE_DATA_EXCEPTION),
+++				 errmsg("could not get memory status")));
+++		PG_RETURN_INT64((int64) ms.ullTotalPhys);
+++	}
+++#else
++ 	if ((fp = fopen(FILE_MEMINFO, "r")) == NULL)
++ 		ereport(ERROR,
++ 			(errcode_for_file_access(),
++@@ -2796,6 +2947,7 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
++ 	fclose(fp);
++ 
++ 	PG_RETURN_INT64(mem_total);
+++#endif	/* WIN32 */
++ }
++ 
++ static bool
++@@ -2928,6 +3080,9 @@ StatsinfoLauncherMain(Datum main_arg)
++ 	pqsignal(SIGHUP, sil_sighup_handler);
++ 
++ 	/* setup the pg_statsinfo launcher state */
+++	/* On Windows there is no fork inheritance; attach to shmem first. */
+++	if (sil_state == NULL)
+++		silShmemInit();
++ 	LWLockAcquire(sil_state->lockid, LW_EXCLUSIVE);
++ 	sil_state = ShmemInitStruct("pg_statsinfo",
++ 								silShmemSize(),
++@@ -3068,7 +3223,11 @@ StatsinfoLauncherMainLoop(void)
++ 				/* close pipe  */
++ 				close(StatsinfoFD);
++ 
+++#ifndef WIN32
++ 				waitpid(StatsinfoPID, &status, WNOHANG);
+++#else
+++				status = 0;
+++#endif
++ 				StatsinfoPID = 0;
++ 
++ 				if (WIFEXITED(status))
++@@ -3332,7 +3491,11 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
++ 	/* append pg_xlog if symlink */
++ 	join_path_components(pg_xlog, DataDir, "pg_wal");
++ 
+++#ifndef WIN32
++ 	if ((len = readlink(pg_xlog, location, lengthof(location))) > 0)
+++#else
+++	if (false)
+++#endif
++ 	{
++ 		location[len] = '\0';
++ 		memset(values, 0, sizeof(values));
++@@ -3475,9 +3638,12 @@ adjust_log_destination(GucContext context, GucSource source)
++ 		{
++ 			char	   *tok = (char *) lfirst(l);
++ 
++-			if (pg_strcasecmp(tok, "stderr") == 0 ||
++-				pg_strcasecmp(tok, "csvlog") == 0)
+++			if (pg_strcasecmp(tok, "csvlog") == 0)
+++				continue;
+++#ifndef WIN32
+++		if (pg_strcasecmp(tok, "stderr") == 0)
++ 				continue;
+++#endif
++ 
++ 			appendStringInfoChar(&buf, ',');
++ 			appendStringInfoString(&buf, tok);
++@@ -4342,6 +4508,8 @@ lookup_sil_state(void)
++ 	bool	found;
++ 
++ 	/* lookup the pg_statsinfo launcher state with shared lock */
+++	if (sil_state == NULL)
+++		silShmemInit();
++ 	LWLockAcquire(sil_state->lockid, LW_SHARED);
++ 	sil_state = ShmemInitStruct("pg_statsinfo",
++ 								silShmemSize(),
++diff --git a/agent/lib/libstatsinfo.h b/agent/lib/libstatsinfo.h
++index 4a5d684..83140a5 100644
++--- a/agent/lib/libstatsinfo.h
+++++ b/agent/lib/libstatsinfo.h
++@@ -11,7 +11,6 @@
++ #include "access/hash.h"
++ 
++ #ifdef WIN32
++-extern ssize_t readlink(const char *path, char *target, size_t size);
++ extern pid_t getppid(void);
++ #endif
++ 
++diff --git a/agent/lib/pg_control.c b/agent/lib/pg_control.c
++index 0c4f775..64c0efa 100644
++--- a/agent/lib/pg_control.c
+++++ b/agent/lib/pg_control.c
++@@ -11,7 +11,9 @@
++ #include "../common.h"
++ 
++ #include <fcntl.h>
+++#ifndef WIN32
++ #include <unistd.h>
+++#endif
++ 
++ bool
++ readControlFile(ControlFileData *ctrl, const char *pgdata)
++diff --git a/agent/lib/port.c b/agent/lib/port.c
++index 68c51c5..cfa5bc1 100644
++--- a/agent/lib/port.c
+++++ b/agent/lib/port.c
++@@ -277,7 +277,7 @@ done:
++ 	{
++ 		int		fd;
++ 		CloseHandle(hRead);
++-		if ((fd = _open_osfhandle((intptr_t) hWrite, O_WRONLY | O_TEXT)) != -1)
+++		if ((fd = _open_osfhandle((intptr_t) hWrite, O_WRONLY | O_BINARY)) != -1)
++ 			return fd;
++ 		else
++ 			CloseHandle(hWrite);
++diff --git a/agent/lib/wait_sampling.c b/agent/lib/wait_sampling.c
++index 22368ed..89a2569 100644
++--- a/agent/lib/wait_sampling.c
+++++ b/agent/lib/wait_sampling.c
++@@ -7,7 +7,9 @@
++ 
++ #include "postgres.h"
++ 
+++#ifndef WIN32
++ #include <unistd.h>
+++#endif
++ 
++ 
++ #include "storage/proc.h"
++diff --git a/reporter/pgut/pgut.h b/reporter/pgut/pgut.h
++index 55c0f07..ef0b323 100644
++--- a/reporter/pgut/pgut.h
+++++ b/reporter/pgut/pgut.h
++@@ -16,6 +16,8 @@
++ #ifndef WIN32
++ #include <sys/time.h>
++ #include <unistd.h>
+++#else
+++#include <time.h>
++ #endif
++ 
++ #include "libpq-fe.h"
++@@ -99,7 +101,10 @@ extern bool pgut_mkdir(const char *path);
++ 	(pgut_errstart(elevel) ? (pgut_errfinish rest) : (void) 0)
++ 
++ extern void elog(int elevel, const char *fmt, ...)
++-__attribute__((format(printf, 2, 3)));
+++#ifndef _MSC_VER
+++__attribute__((format(printf, 2, 3)))
+++#endif
+++;
++ extern const char *format_elevel(int elevel);
++ extern int parse_elevel(const char *value);
++ extern int errcode_errno(void);
++@@ -151,7 +156,10 @@ extern void CHECK_FOR_INTERRUPTS(void);
++ #define appendBinaryStringInfo	appendBinaryPQExpBuffer
++ 
++ extern bool appendStringInfoVA2(StringInfo str, const char *fmt, va_list args)
++-__attribute__((format(PG_PRINTF_ATTRIBUTE, 2, 0)));
+++#ifndef _MSC_VER
+++__attribute__((format(PG_PRINTF_ATTRIBUTE, 2, 0)))
+++#endif
+++;
++ extern int appendStringInfoFile(StringInfo str, FILE *fp);
++ extern int appendStringInfoFd(StringInfo str, int fd);
++ 
+diff --git a/extensions/pg_statsinfo/pg18-pins.json b/extensions/pg_statsinfo/pg18-pins.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/pg18-pins.json
+@@ -0,0 +1,68 @@
++{
++  "pgMajor": 18,
++  "postgresqlVersion": "18.7",
++  "pgSourceFile": "postgresql-18.7.tar.gz",
++  "pgSourceSha256": "19c2dc7d8520e10532d082b43c36c4d2dcc6cd9e40506c6f598e7338f84bbde7",
++  "pgSourceBytes": 30399584,
++  "pgCopyrightSha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd",
++  "upstreamRepo": "ossc-db/pg_statsinfo",
++  "upstreamTag": "18.0",
++  "upstreamCommit": "add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7",
++  "upstreamLicenseSha256": "b728d0e79b9efc16324ef70848f5d496c85629c5ea77b5af72e13dc81b62d1f9",
++  "upstreamDeclaredPgMajor": 18,
++  "upstreamDeclaredSupport": true,
++  "patchFile": "win32-port.patch",
++  "patchSha256": "d5417b743544af5bc9c65eb361f06fb608eeaa3cd09f7a4b2b69f47918c44799",
++  "portSources": [
++    "port/path.c",
++    "port/snprintf.c",
++    "port/strlcpy.c",
++    "port/strlcat.c",
++    "port/pgstrcasecmp.c",
++    "port/strerror.c",
++    "port/dirent.c",
++    "port/kill.c",
++    "port/pqsignal.c",
++    "port/open.c",
++    "port/win32common.c",
++    "port/win32env.c",
++    "port/win32error.c",
++    "port/win32stat.c",
++    "port/win32link.c",
++    "port/win32security.c",
++    "port/win32setlocale.c",
++    "port/win32gettimeofday.c",
++    "port/win32pwrite.c",
++    "port/pg_crc32c_sb8.c",
++    "port/pg_crc32c_sse42.c",
++    "port/pg_crc32c_sse42_choose.c",
++    "port/noblock.c",
++    "port/pgsleep.c",
++    "port/pgmkdirp.c",
++    "port/dirmod.c",
++    "port/chklocale.c",
++    "common/exec.c",
++    "common/sprompt.c",
++    "common/logging.c",
++    "common/stringinfo.c",
++    "common/psprintf.c",
++    "common/fe_memutils.c",
++    "common/string.c",
++    "port/win32ntdll.c",
++    "port/system.c",
++    "port/strsep.c",
++    "common/pg_get_line.c",
++    "common/wait_error.c",
++    "port/getopt.c",
++    "port/getopt_long.c"
++  ],
++  "portSourceDifferences": [],
++  "portSourceNote": null,
++  "upstreamTree": "e0f93c3cbd083703dfcbaa6ba20ad7ad3a478961",
++  "edbCandidateReference": {
++    "file": "postgresql-18.7-4-windows-x64-binaries.zip",
++    "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
++    "run": 52339153832
++  },
++  "centralTestedSdk": "Existing central host metadata postgresql18 18.7.1; native central not yet measured"
++}
+diff --git a/extensions/pg_statsinfo/tests/smoke-test.ps1 b/extensions/pg_statsinfo/tests/smoke-test.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/tests/smoke-test.ps1
+@@ -0,0 +1,18 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)][string]$PgRoot,
++    [Parameter(Mandatory = $true)][ValidateRange(1,65535)][int]$PgPort,
++    [Parameter(Mandatory = $true)][ValidateSet(18)][int]$PostgreSqlMajor
++)
++$ErrorActionPreference = 'Stop'
++$receiptPath = Join-Path $env:TEMP ('statsinfo-central-summary-' + [Guid]::NewGuid().ToString('N') + '.json')
++try {
++    & python -B (Join-Path $PSScriptRoot 'test_summary_probe.py')
++    if ($LASTEXITCODE -ne 0) { throw 'Summary probe tests failed.' }
++    & python -B (Join-Path $PSScriptRoot 'summary_probe.py') --pg-root $PgRoot --major $PostgreSqlMajor --port $PgPort --receipt $receiptPath --build-observation (Join-Path $PSScriptRoot '../build/statsinfo-build-observation.json')
++    if ($LASTEXITCODE -ne 0) { throw 'pg_statsinfo native Summary probe failed.' }
++    $result = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
++    [ordered]@{status=$result.status;pgMajor=$result.pgMajor;snapshotIds=$result.snapshotIds;sameInstance=$result.sameInstance;summarySQLRows=$result.summarySQLRows;summaryFieldsMatched=$result.summaryFieldsMatched;reporterListRowsMatched=$result.reporterListRowsMatched;reporterExit=$result.reporterExit;cleanup=$result.cleanup} | ConvertTo-Json -Compress
++} finally {
++    if (Test-Path -LiteralPath $receiptPath -PathType Leaf) { Remove-Item -LiteralPath $receiptPath -Force }
++}
+diff --git a/extensions/pg_statsinfo/tests/summary_probe.py b/extensions/pg_statsinfo/tests/summary_probe.py
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/tests/summary_probe.py
+@@ -0,0 +1,259 @@
++#!/usr/bin/env python3
++"""Run the existing candidate monitoring-set in a disposable Windows PG tree."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import subprocess
++import shutil
++import uuid
++from contextlib import contextmanager
++import time
++from decimal import Decimal
++
++LABELS = (
++    "Database System ID", "Host", "Port", "PostgreSQL Version",
++    "Snapshot Begin", "Snapshot End", "Snapshot Duration",
++    "Total Database Size", "Total Commits", "Total Rollbacks",
++)
++
++def verify_summary(report, sql_values):
++    if len(sql_values) != len(LABELS) or any(not isinstance(v,str) or not v for v in sql_values):
++        raise ValueError("statsrepo.get_summary did not supply ten nonempty values")
++    if not re.search(r"(?m)^STATSINFO Report \(host: ", report) or len(re.findall(r"(?m)^/\* Summary \*/\s*$",report)) != 1:
++        raise ValueError("reporter returned no unique Summary section")
++    actual=[]
++    for label in LABELS:
++        matches=re.findall(r"(?m)^"+re.escape(label)+r"[ \t]*:[ \t]*(.*?)\r?$",report)
++        if len(matches)!=1 or not matches[0].strip():
++            raise ValueError(f"report missing or repeats {label}")
++        actual.append(matches[0].strip())
++    for label,got,expected in zip(LABELS,actual,sql_values):
++        if got!=expected.strip():
++            raise ValueError(f"report SQL mismatch: {label}")
++    if Decimal(actual[8])<0 or Decimal(actual[9])<0:
++        raise ValueError("negative transaction summary count")
++    return len(actual)
++
++def verify_list(output, ids, instid):
++    if "Snapshot List" not in output:
++        raise ValueError("reporter list header missing")
++    for snap in ids:
++        if len(re.findall(r"(?m)^\s*"+str(snap)+r"\s+"+str(instid)+r"\s+\S",output))!=1:
++            raise ValueError("reporter list missing unique requested snapshot ID")
++    return len(ids)
++
++def digest(data):
++    return hashlib.sha256(data).hexdigest()
++
++@contextmanager
++def runner_scratch(runner_temp):
++    # tempfile.mkdtemp uses mode 0700; on modern Windows Python this
++    # creates a special owner/admin-only DACL. PostgreSQL initdb launches
++    # with a restricted token. Inherit the runner's existing ACL instead,
++    # as in the known-good RUNNER_TEMP/data probe. Do not change any ACL.
++    parent=Path(runner_temp).resolve(strict=True)
++    root=parent/("statsinfo-summary-"+uuid.uuid4().hex)
++    root.mkdir(mode=0o777,parents=False,exist_ok=False)
++    try:
++        yield root
++    finally:
++        shutil.rmtree(root)
++
++def file_capture(command, *, cwd, env, timeout, label):
++    # pg_ctl starts a long-lived child which may retain stdout/stderr
++    # handles. PIPE makes subprocess.communicate wait for EOF even after
++    # pg_ctl exits (the Windows timeout handler also joins pipe threads).
++    # Capture to ordinary scratch files, as in the known-good #1748 probe.
++    token=uuid.uuid4().hex
++    stdout_path=cwd/(label+"-"+token+".stdout")
++    stderr_path=cwd/(label+"-"+token+".stderr")
++    with stdout_path.open("w+b") as stdout, stderr_path.open("w+b") as stderr:
++        p=subprocess.run(command,cwd=cwd,env=env,stdin=subprocess.DEVNULL,
++                         stdout=stdout,stderr=stderr,timeout=timeout,check=False)
++        stdout.seek(0)
++        stderr.seek(0)
++        return subprocess.CompletedProcess(command,p.returncode,stdout.read(),stderr.read())
++
++def daemon_failure_logs(root,data):
++    # Keep the existing receipt-only upload policy. Capture a bounded tail
++    # of the disposable cluster logs to CI console before scratch removal.
++    try:
++        files=[root/"pg.log"]
++        logdir=data/"log"
++        if logdir.is_dir():
++            files+=sorted(p for p in logdir.iterdir() if p.suffix.lower() in {".log",".csv"} and p.is_file())[-2:]
++        for path in files:
++            if not path.is_file():
++                continue
++            try:
++                with path.open("rb") as f:
++                    f.seek(0,2)
++                    f.seek(max(0,f.tell()-4096))
++                    tail=f.read(4096)
++                print(f"DAEMON_DIAGNOSTIC {path.name} TAIL_BYTES {len(tail)}",flush=True)
++                print(tail.decode("utf-8",errors="replace"),flush=True)
++            except OSError as exc:
++                print(f"DAEMON_DIAGNOSTIC READ_FAILED {path.name} {type(exc).__name__}",flush=True)
++    except OSError as exc:
++        print(f"DAEMON_DIAGNOSTIC UNAVAILABLE {type(exc).__name__}",flush=True)
++
++def run(args):
++    receipt={"candidateOnly":True,"officialInclusion":False,"publication":False,"signature":False,
++             "commit":os.environ.get("GITHUB_SHA"),"runId":os.environ.get("GITHUB_RUN_ID"),
++             "pgMajor":args.major,"phase":"initialize","status":"HOLD","snapshotIds":None,
++             "sameInstance":False,"summarySQLRows":0,"summaryFieldsMatched":0,
++             "reporterListRowsMatched":0,"reporterExit":None,"summaryBytes":None,"summarySHA256":None,
++             "daemonSpawn":False,"cleanup":False}
++    receipt_path=Path(args.receipt)
++    evidence=Path(args.build_observation)
++    if not evidence.is_file():raise RuntimeError("build input observation missing")
++    receipt["buildObservation"]=json.loads(evidence.read_text(encoding="utf-8-sig"))
++    def save():
++        receipt_path.write_text(json.dumps(receipt,sort_keys=True,indent=2)+"\n",encoding="utf-8")
++    save()
++    pg=Path(args.pg_root).resolve();bin=pg/"bin"
++    env=dict(os.environ,PGCONNECT_TIMEOUT="5",PGCLIENTENCODING="UTF8",PGTZ="UTC",
++             PGOPTIONS="-c statement_timeout=30000 -c DateStyle=ISO,YMD -c IntervalStyle=postgres",
++             PGEXTWIN_STATSINFOD_EXE=str(bin/"pg_statsinfod.exe"))
++    conn=["-h","127.0.0.1","-p",str(args.port),"-U","postgres","-d","postgres"]
++    with runner_scratch(os.environ["TEMP"]) as root:
++        data=root/"data"
++        started=False;start_attempted=False
++        def checked(name,exe,argv,seconds=45):
++            print(f"{name} BEGIN",flush=True)
++            try:
++                p=file_capture([str(exe),*map(str,argv)],cwd=root,env=env,timeout=seconds,label=name)
++            except subprocess.TimeoutExpired:
++                print(f"{name} TIMEOUT {seconds}s",flush=True)
++                if name.startswith("pg_ctl") and (root/"pg.log").exists():
++                    print((root/"pg.log").read_text(encoding="utf-8",errors="replace")[-3000:],flush=True)
++                raise
++            print(f"{name} EXIT {p.returncode}",flush=True)
++            if p.returncode:
++                print(p.stdout.decode("utf-8",errors="replace")[-3000:],flush=True)
++                print(p.stderr.decode("utf-8",errors="replace")[-3000:],flush=True)
++                if name.startswith("pg_ctl") and (root/"pg.log").exists():
++                    print((root/"pg.log").read_text(encoding="utf-8",errors="replace")[-3000:],flush=True)
++                raise RuntimeError(f"{name} failed with exit {p.returncode}")
++            return p.stdout
++        def sql(statement):
++            return checked("psql",bin/"psql.exe",["-X","-qAt","-v","ON_ERROR_STOP=1",*conn,"-c",statement]).decode("utf-8").strip()
++        def daemon_pids():
++            # Match this runner's exact daemon executable, not another service.
++            query="@(Get-Process -Name pg_statsinfod -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:PGEXTWIN_STATSINFOD_EXE } | ForEach-Object Id) | ConvertTo-Json -Compress"
++            out=checked("daemon-check","pwsh",["-NoProfile","-NonInteractive","-Command",query],20).decode("utf-8-sig").strip()
++            if not out:return []
++            value=json.loads(out);return value if isinstance(value,list) else [value]
++        def until(fn,seconds=80):
++            deadline=time.monotonic()+seconds
++            while time.monotonic()<deadline:
++                value=fn()
++                if value:return value
++                time.sleep(1)
++            raise TimeoutError("bounded readiness/snapshot poll expired")
++        def ready():
++            return sql("SELECT (to_regprocedure('statsinfo.snapshot(text)') IS NOT NULL AND to_regclass('statsrepo.snapshot') IS NOT NULL AND to_regprocedure('statsrepo.get_summary(bigint,bigint)') IS NOT NULL)::int")=="1"
++        def snapshot(label):
++            # The comment identifies only the requested real repository row.
++            sql(f"SELECT statsinfo.snapshot('{label}')")
++            def poll():
++                value=sql(f"SELECT json_build_array(snapid,instid)::text FROM statsrepo.snapshot WHERE comment='{label}' ORDER BY snapid")
++                lines=value.splitlines()
++                if len(lines)>1:raise ValueError("duplicate named snapshot")
++                if not lines:return None
++                snap,inst=json.loads(lines[0])
++                if not isinstance(snap,int) or not isinstance(inst,int) or min(snap,inst)<1:
++                    raise ValueError("invalid repository snapshot identity")
++                return snap,inst
++            return until(poll)
++        if daemon_pids():
++            raise RuntimeError("pre-existing daemon matches installed executable; no process was stopped")
++        try:
++            receipt["phase"]="initdb";save()
++            checked("initdb",bin/"initdb.exe",["-D",data,"-U","postgres","--auth=trust","-E","UTF8"],90)
++            with (data/"postgresql.conf").open("a",encoding="ascii") as f:
++                f.write(
++                    f"\nport = {args.port}\nlisten_addresses = '127.0.0.1'\n"
++                    "shared_preload_libraries = 'pg_statsinfo'\n"
++                    "pg_statsinfo.snapshot_interval = 1min\n"
++                    "pg_statsinfo.enable_maintenance = 'off'\n"
++                    "pg_statsinfo.textlog_min_messages = log\n"
++                    "pg_statsinfo.repolog_min_messages = log\n"
++                    "pg_statsinfo.syslog_min_messages = log\n"
++                    "logging_collector = on\nlog_destination = 'stderr,csvlog'\n"
++                    "log_directory = 'log'\nlog_filename = 'postgresql-%Y-%m-%d_%H%M%S.log'\n"
++                )
++            receipt["phase"]="daemon";save()
++            start_attempted=True
++            checked("pg_ctl-start",bin/"pg_ctl.exe",["-D",data,"-l",root/"pg.log","-t","60","-w","start"],90)
++            started=True
++            until(daemon_pids,30);receipt["daemonSpawn"]=True
++            if int(sql("SELECT current_setting('server_version_num')"))//10000 != args.major:
++                raise ValueError("live PostgreSQL major mismatch")
++            until(ready,80)
++            receipt["phase"]="snapshot-begin";save()
++            b,i=snapshot("pgextwin-summary-begin")
++            # Real transaction activity between snapshots; do not fabricate repository rows.
++            checked("workload",bin/"psql.exe",["-X","-q","-v","ON_ERROR_STOP=1",*conn,
++                "-c","BEGIN; CREATE TEMP TABLE statsinfo_summary_probe(x integer); INSERT INTO statsinfo_summary_probe VALUES (1),(2); COMMIT;",
++                "-c","BEGIN; INSERT INTO statsinfo_summary_probe VALUES (3); ROLLBACK;",
++                "-c","SELECT pg_stat_force_next_flush();"],45)
++            time.sleep(2)
++            receipt["phase"]="snapshot-end";save()
++            e,j=snapshot("pgextwin-summary-end")
++            if e<=b or i!=j:raise ValueError("snapshot IDs not strictly increasing in same instance")
++            elapsed=sql(f"SELECT extract(epoch FROM (e.time-b.time))::text FROM statsrepo.snapshot b JOIN statsrepo.snapshot e ON e.instid=b.instid WHERE b.snapid={b} AND e.snapid={e}")
++            if Decimal(elapsed)<=0:raise ValueError("snapshot duration not positive")
++            receipt.update(snapshotIds=[b,e],sameInstance=True,snapshotIntervalSeconds=elapsed)
++            receipt["phase"]="reporter-list";save()
++            listed=checked("reporter-list",bin/"pg_statsinfo.exe",["-l","-i",i,*conn])
++            receipt["reporterListRowsMatched"]=verify_list(listed.decode("utf-8"),(b,e),i)
++            receipt["phase"]="reporter-summary";save()
++            # Exact upstream SQL_SELECT_SUMMARY field order. Cast to text to
++            # compare the same libpq wire text that the upstream C reporter prints.
++            lines=sql(f"SELECT json_build_array(instname::text,hostname::text,port::text,pg_version::text,snap_begin::text,snap_end::text,duration::text,total_dbsize::text,total_commits::text,total_rollbacks::text)::text FROM statsrepo.get_summary({b},{e})").splitlines()
++            if len(lines)!=1:raise ValueError("get_summary did not return exactly one row")
++            values=json.loads(lines[0]);receipt["summarySQLRows"]=1
++            report=checked("reporter-summary",bin/"pg_statsinfo.exe",["-r","Summary","-i",i,"-b",b,"-e",e,*conn],60)
++            receipt["reporterExit"]=0;receipt["summaryBytes"]=len(report);receipt["summarySHA256"]=digest(report)
++            receipt["summaryFieldsMatched"]=verify_summary(report.decode("utf-8"),values)
++            print(f"SUMMARY_FIELDS_MATCHED {receipt['summaryFieldsMatched']} SNAPSHOTS {b},{e}",flush=True)
++            if not daemon_pids():raise RuntimeError("daemon disappeared during Summary")
++            receipt["phase"]="complete";receipt["status"]="PASS"
++        except Exception as exc:
++            receipt["errorType"]=type(exc).__name__
++            if receipt["phase"]=="daemon":daemon_failure_logs(root,data)
++            raise
++        finally:
++            try:
++                if start_attempted:
++                    # No action outside this disposable data directory.
++                    stop=file_capture([str(bin/"pg_ctl.exe"),"-D",str(data),"-m","immediate","-t","30","-w","stop"],cwd=root,env=env,timeout=45,label="pg_ctl-stop")
++                    print(f"pg_ctl-stop EXIT {stop.returncode}",flush=True)
++                    if started and stop.returncode!=0:raise RuntimeError("pg_ctl-stop failed")
++                if start_attempted:
++                    for pid in daemon_pids():
++                        # Only IDs re-measured against this runner executable path, after a fresh start attempt.
++                        checked("daemon-stop","pwsh",["-NoProfile","-NonInteractive","-Command",f"Stop-Process -Id {int(pid)} -Force -ErrorAction Stop"],20)
++                    if daemon_pids():raise RuntimeError("candidate daemon still running")
++            except Exception:
++                receipt["status"]="HOLD";receipt["cleanup"]=False;raise
++            finally:
++                save()
++    # The exclusively created runner scratch has been removed.
++    receipt["cleanup"]=True;save()
++    if receipt["status"]!="PASS":raise RuntimeError("probe not PASS")
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser()
++    p.add_argument("--pg-root",required=True)
++    p.add_argument("--major",type=int,required=True,choices=(18,))
++    p.add_argument("--port",type=int,required=True)
++    p.add_argument("--receipt",required=True)
++    p.add_argument("--build-observation",required=True)
++    args=p.parse_args()
++    if not 1 <= args.port <= 65535: p.error("invalid port")
++    run(args)
+diff --git a/extensions/pg_statsinfo/tests/test-contract.json b/extensions/pg_statsinfo/tests/test-contract.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/tests/test-contract.json
+@@ -0,0 +1,78 @@
++{
++  "contractVersion": 2,
++  "extension": "pg_statsinfo",
++  "smokeTest": {
++    "script": "tests/smoke-test.ps1"
++  },
++  "runtimeRequirements": {
++    "extensionCreation": "not-required",
++    "preload": "shared",
++    "backgroundWorker": true,
++    "clientExecutable": {
++      "required": true,
++      "packagePaths": [
++        "bin/pg_statsinfod.exe",
++        "bin/pg_statsinfo.exe"
++      ]
++    }
++  },
++  "testSetup": {
++    "preload": "shared",
++    "backgroundWorker": true,
++    "settings": [
++      {
++        "name": "shared_preload_libraries",
++        "value": "pg_statsinfo"
++      },
++      {
++        "name": "pg_statsinfo.snapshot_interval",
++        "value": "1min"
++      },
++      {
++        "name": "pg_statsinfo.enable_maintenance",
++        "value": "off"
++      }
++    ]
++  },
++  "coverage": {
++    "createExtension": "not-applicable",
++    "backgroundWorker": "covered",
++    "clientExecutable": "covered",
++    "serverLogAssertions": "not-covered",
++    "upgrade": "not-covered"
++  },
++  "functionalScenarios": [
++    {
++      "id": "same-instance-snapshots",
++      "description": "Two real ordered snapshots, one repository instance",
++      "evidence": [
++        "sql-result",
++        "background-worker-side-effect"
++      ],
++      "postgresqlMajors": [
++        18
++      ]
++    },
++    {
++      "id": "reporter-list",
++      "description": "Reporter lists the two requested snapshot IDs",
++      "evidence": [
++        "client-executable"
++      ],
++      "postgresqlMajors": [
++        18
++      ]
++    },
++    {
++      "id": "reporter-summary",
++      "description": "Reporter Summary matches all ten SQL values",
++      "evidence": [
++        "sql-result",
++        "client-executable"
++      ],
++      "postgresqlMajors": [
++        18
++      ]
++    }
++  ]
++}
+diff --git a/extensions/pg_statsinfo/tests/test_summary_probe.py b/extensions/pg_statsinfo/tests/test_summary_probe.py
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_statsinfo/tests/test_summary_probe.py
+@@ -0,0 +1,108 @@
++import unittest
++import io
++from contextlib import redirect_stdout
++import os
++import subprocess
++import sys
++import time
++import tempfile
++from unittest.mock import patch
++from pathlib import Path
++from summary_probe import LABELS,verify_summary,verify_list,runner_scratch,file_capture,daemon_failure_logs
++VALUES=["123456","fixture-host","55433","18.7","2026-12-28 00:00:00","2026-12-28 00:00:05","00:00:05","16 MiB","12","1"]
++def report(values=VALUES):
++    return "STATSINFO Report (host: fixture-host, port: 55433)\n/* Summary */\n"+"\n".join(f"{k:<22}: {v}" for k,v in zip(LABELS,values))+"\n"
++class SummaryTests(unittest.TestCase):
++    def test_summary_fields(self): self.assertEqual(verify_summary(report(),VALUES),10)
++    def test_summary_crlf(self): self.assertEqual(verify_summary(report().replace("\n","\r\n"),VALUES),10)
++    def test_blank(self):
++        with self.assertRaises(ValueError):verify_summary("",VALUES)
++    def test_header_only(self):
++        with self.assertRaises(ValueError):verify_summary("STATSINFO Report (host: fixture-host, port: 55433)\n/* Summary */\n",VALUES)
++    def test_mismatch(self):
++        with self.assertRaises(ValueError):verify_summary(report(),VALUES[:-1]+["2"])
++    def test_duplicate(self):
++        with self.assertRaises(ValueError):verify_summary(report()+"Total Commits: 12\n",VALUES)
++    def test_missing_sql_value(self):
++        with self.assertRaises(ValueError):verify_summary(report(),VALUES[:-1]+[None])
++    def test_negative(self):
++        v=VALUES[:-1]+["-1"]
++        with self.assertRaises(ValueError):verify_summary(report(v),v)
++    def test_list_scope(self):
++        self.assertEqual(verify_list("Snapshot List\n  1  3 localhost 55433\n  2  3 localhost 55433\n",(1,2),3),2)
++        with self.assertRaises(ValueError):verify_list("Snapshot List\n  1  3 localhost 55433\n  2  4 localhost 55433\n",(1,2),3)
++class ScratchTests(unittest.TestCase):
++    def test_inherited_acl_owned_unique_path(self):
++        parent=Path.cwd().resolve()
++        with patch("summary_probe.Path.mkdir") as mkdir, patch("summary_probe.shutil.rmtree") as remove:
++            with runner_scratch(parent) as root:
++                self.assertEqual(root.parent,parent)
++                self.assertTrue(root.name.startswith("statsinfo-summary-"))
++                mkdir.assert_called_once_with(mode=0o777,parents=False,exist_ok=False)
++                remove.assert_not_called()
++            remove.assert_called_once_with(root)
++    def test_cleanup_on_inner_failure(self):
++        with patch("summary_probe.Path.mkdir"), patch("summary_probe.shutil.rmtree") as remove:
++            with self.assertRaisesRegex(RuntimeError,"fixture failure"):
++                with runner_scratch(Path.cwd()) as root:
++                    raise RuntimeError("fixture failure")
++            remove.assert_called_once_with(root)
++    def test_collision_not_removed(self):
++        with patch("summary_probe.Path.mkdir",side_effect=FileExistsError), patch("summary_probe.shutil.rmtree") as remove:
++            with self.assertRaises(FileExistsError):
++                with runner_scratch(Path.cwd()):
++                    self.fail("existing path must not be accepted")
++            remove.assert_not_called()
++class FileCaptureTests(unittest.TestCase):
++    def test_regular_files_not_pipes(self):
++        out=io.BytesIO()
++        err=io.BytesIO()
++        def fake_run(args,**kwargs):
++            self.assertIs(kwargs["stdout"],out)
++            self.assertIs(kwargs["stderr"],err)
++            self.assertEqual(kwargs["stdin"],subprocess.DEVNULL)
++            self.assertEqual(kwargs["timeout"],7)
++            kwargs["stdout"].write(b"actual stdout")
++            kwargs["stderr"].write(b"actual stderr")
++            return subprocess.CompletedProcess(args,0)
++        with patch("summary_probe.Path.open",side_effect=[out,err]) as opened, patch("summary_probe.subprocess.run",side_effect=fake_run):
++            result=file_capture(["tool"],cwd=Path.cwd(),env={},timeout=7,label="probe")
++        self.assertEqual((result.returncode,result.stdout,result.stderr),(0,b"actual stdout",b"actual stderr"))
++        self.assertEqual(opened.call_count,2)
++    def test_timeout_propagates_no_pipe_retry(self):
++        with patch("summary_probe.Path.open",side_effect=[io.BytesIO(),io.BytesIO()]), patch("summary_probe.subprocess.run",side_effect=subprocess.TimeoutExpired(["tool"],1)) as proc:
++            with self.assertRaises(subprocess.TimeoutExpired):
++                file_capture(["tool"],cwd=Path.cwd(),env={},timeout=1,label="probe")
++            proc.assert_called_once()
++    def test_real_inherited_handle_parent_can_return(self):
++        # A child retains stdout/stderr until a marker appears. A pipe-based
++        # wrapper cannot reach marker creation without waiting for pipe EOF.
++        with tempfile.TemporaryDirectory(prefix="summary-file-capture-test-") as work:
++            root=Path(work)
++            marker=root/"release"
++            done=root/"done"
++            child="import pathlib,time,sys; marker=pathlib.Path(sys.argv[1]); deadline=time.monotonic()+8; \\nwhile not marker.exists() and time.monotonic()<deadline: time.sleep(.05)\\npathlib.Path(sys.argv[2]).touch()"
++            child=child.replace("\\n","\n")
++            parent="import subprocess,sys; subprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[2],sys.argv[3]],close_fds=False); print('parent-returned')"
++            try:
++                result=file_capture([sys.executable,"-c",parent,child,str(marker),str(done)],cwd=root,env=dict(os.environ),timeout=5,label="parent")
++                self.assertEqual(result.returncode,0)
++                self.assertIn(b"parent-returned",result.stdout)
++                self.assertFalse(done.exists(),"parent wrapper waited for inherited handles")
++            finally:
++                marker.touch()
++                deadline=time.monotonic()+10
++                while not done.exists() and time.monotonic()<deadline:time.sleep(.05)
++            self.assertTrue(done.exists(),"test child did not stop")
++class DaemonDiagnosticsTests(unittest.TestCase):
++    def test_tail_is_bounded_and_missing_logs_safe(self):
++        with tempfile.TemporaryDirectory(prefix="summary-daemon-log-test-") as work:
++            root=Path(work)
++            data=root/"data"
++            (root/"pg.log").write_bytes(b"OLD_PREFIX"+b"x"*5000+b"END_MARKER")
++            out=io.StringIO()
++            with redirect_stdout(out): daemon_failure_logs(root,data)
++            self.assertIn("DAEMON_DIAGNOSTIC pg.log TAIL_BYTES 4096",out.getvalue())
++            self.assertIn("END_MARKER",out.getvalue())
++            self.assertNotIn("OLD_PREFIX",out.getvalue())
++if __name__=="__main__":unittest.main()
+diff --git a/scripts/fetch-pinned-supply.py b/scripts/fetch-pinned-supply.py
+--- a/scripts/fetch-pinned-supply.py
++++ b/scripts/fetch-pinned-supply.py
+@@ -43,6 +43,14 @@
+         "parameter": "PinnedPgCoreSourceArchivePath",
+         "verifier": ["verify-final-local-tar-original.py", "--kind", "pg-core", "--pg-version", "16.16"],
+     },
++    "pg-core:18.7": {
++        "filename": "postgresql-18.7.tar.gz",
++        "url": "https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.gz",
++        "bytes": 30399584,
++        "sha256": "19c2dc7d8520e10532d082b43c36c4d2dcc6cd9e40506c6f598e7338f84bbde7",
++        "parameter": "PinnedPgCoreSourceArchivePath",
++        "verifier": ["verify-final-local-tar-original.py", "--kind", "pg-core", "--pg-version", "18.7"],
++    },
+     "curl": {
+         "filename": "curl-8.24.0.tar.gz",
+         "url": "https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.gz",
+@@ -65,6 +73,8 @@
+         if pg_major == 16:
+             return "pg-core:16.16"
+         return "winflex"
++    if extension == "pg_statsinfo" and pg_major == 18:
++        return "pg-core:18.7"
+     if extension == "http":
+         return "curl"
+     raise ValueError("no pinned supply archive for extension: %r" % (extension,))
+diff --git a/scripts/invoke-central-build.ps1 b/scripts/invoke-central-build.ps1
+--- a/scripts/invoke-central-build.ps1
++++ b/scripts/invoke-central-build.ps1
+@@ -132,6 +132,16 @@
+     Join-Path $SourceDir $ExtensionConfigPath
+ }
+ $declaration = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json -AsHashtable
++# Bind the exact approved monitoring set to its own name/path and original PG18 slot.
++if ($ExtensionName -ceq 'pg_statsinfo' -or $declaration["name"] -ceq 'pg_statsinfo' -or $normExtPath -ceq 'extensions/pg_statsinfo') {
++    if ($ExtensionName -cne 'pg_statsinfo' -or $declaration["name"] -cne 'pg_statsinfo' -or
++        $normExtPath -cne 'extensions/pg_statsinfo' -or [int]$row.major -ne 18 -or
++        [string]$row.minor -cne '18.7' -or $row.upstreamCommit -cne 'add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7' -or
++        !$declaration["build"].ContainsKey("toolchain") -or
++        $declaration["build"]["toolchain"]["kind"] -cne 'pg-statsinfo-pg18-local-original') {
++        throw 'Invalid pg_statsinfo PG18 monitoring-set declaration'
++    }
++}
+ $localOriginalMode = ""
+ $declaredToolchain = ""
+ if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
+@@ -151,6 +161,14 @@
+             $declaration["build"]["toolchain"]["coreSourceMode"] -cne "pinned-exact-pg-config" -or
+             [int]$row.major -notin @(15,16,17,18,19)) { throw "Invalid hint local-source declaration" }
+         $localOriginalMode = if ([int]$row.major -ge 17) { "winflex" } else { "pg-core" }
++    }
++    "pg-statsinfo-pg18-local-original" {
++        if ($ExtensionName -cne 'pg_statsinfo' -or $declaration["name"] -cne 'pg_statsinfo' -or
++            $normExtPath -cne 'extensions/pg_statsinfo' -or [int]$row.major -ne 18 -or
++            [string]$row.minor -cne '18.7' -or $declaration["build"]["toolchain"]["version"] -cne '18.7') {
++            throw "Invalid pg_statsinfo pinned PostgreSQL original declaration"
++        }
++        $localOriginalMode = "pg-core"
+     }
+     "http-curl-local-original" {
+         if ($ExtensionName -cne 'http' -or $declaration["name"] -cne 'http' -or
+diff --git a/scripts/verify-final-local-tar-original.py b/scripts/verify-final-local-tar-original.py
+--- a/scripts/verify-final-local-tar-original.py
++++ b/scripts/verify-final-local-tar-original.py
+@@ -27,6 +27,54 @@
+         need(not pg_version, "UNEXPECTED_PG_VERSION")
+         return ("curl-8.24.0.tar.gz", "curl-8.24.0", CURL_SHA, "r:gz",
+                 {"COPYING": COPYING_SHA, "CMakeLists.txt": None})
++    # The existing pg_statsinfo PG18 candidate uses this exact official gzip
++    # archive and the named pgport/pgcommon members. No other selector is widened.
++    if kind == "pg-core" and pg_version == "18.7":
++        required = {
++            "COPYRIGHT": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd",
++            "src/port/path.c": None,
++            "src/port/snprintf.c": None,
++            "src/port/strlcpy.c": None,
++            "src/port/strlcat.c": None,
++            "src/port/pgstrcasecmp.c": None,
++            "src/port/strerror.c": None,
++            "src/port/dirent.c": None,
++            "src/port/kill.c": None,
++            "src/port/pqsignal.c": None,
++            "src/port/open.c": None,
++            "src/port/win32common.c": None,
++            "src/port/win32env.c": None,
++            "src/port/win32error.c": None,
++            "src/port/win32stat.c": None,
++            "src/port/win32link.c": None,
++            "src/port/win32security.c": None,
++            "src/port/win32setlocale.c": None,
++            "src/port/win32gettimeofday.c": None,
++            "src/port/win32pwrite.c": None,
++            "src/port/pg_crc32c_sb8.c": None,
++            "src/port/pg_crc32c_sse42.c": None,
++            "src/port/pg_crc32c_sse42_choose.c": None,
++            "src/port/noblock.c": None,
++            "src/port/pgsleep.c": None,
++            "src/port/pgmkdirp.c": None,
++            "src/port/dirmod.c": None,
++            "src/port/chklocale.c": None,
++            "src/common/exec.c": None,
++            "src/common/sprompt.c": None,
++            "src/common/logging.c": None,
++            "src/common/stringinfo.c": None,
++            "src/common/psprintf.c": None,
++            "src/common/fe_memutils.c": None,
++            "src/common/string.c": None,
++            "src/port/win32ntdll.c": None,
++            "src/port/system.c": None,
++            "src/port/strsep.c": None,
++            "src/common/pg_get_line.c": None,
++            "src/common/wait_error.c": None,
++            "src/port/getopt.c": None,
++            "src/port/getopt_long.c": None,
++        }
++        return ("postgresql-18.7.tar.gz", "postgresql-18.7", "19c2dc7d8520e10532d082b43c36c4d2dcc6cd9e40506c6f598e7338f84bbde7", "r:gz", required)
+     need(kind == "pg-core" and pg_version in PG_SHA, "UNREVIEWED_SOURCE_VERSION")
+     root = "postgresql-" + pg_version
+     if int(pg_version.split(".")[0]) <= 15:
+diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
+--- a/scripts/windows-package.ps1
++++ b/scripts/windows-package.ps1
+@@ -118,6 +118,30 @@
+         $name = if ($Label) { $Label } else { $License.repositoryPath }
+         throw "Verified license bytes changed for '$name'."
+     }
++}
++
++# Only the explicitly approved pg_statsinfo monitoring-set binaries use this PE check.
++function Assert-StatsinfoPe {
++    param([IO.FileInfo]$File, [bool]$MustBeDll)
++    $stream = [IO.File]::Open($File.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
++    try {
++        $reader = [IO.BinaryReader]::new($stream)
++        try {
++            if ($stream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5a4d) { throw 'pg_statsinfo PE DOS header mismatch.' }
++            $stream.Position = 0x3c
++            $pe = [long]$reader.ReadUInt32()
++            if ($pe -lt 64 -or $pe -gt ($stream.Length - 26)) { throw 'pg_statsinfo PE offset invalid.' }
++            $stream.Position = $pe
++            if ($reader.ReadUInt32() -ne 0x00004550 -or $reader.ReadUInt16() -ne 0x8664) { throw 'pg_statsinfo PE signature or x64 architecture mismatch.' }
++            $stream.Position = $pe + 20
++            $optionalSize = [long]$reader.ReadUInt16()
++            $characteristics = $reader.ReadUInt16()
++            $isDll = ($characteristics -band 0x2000) -ne 0
++            if ($optionalSize -lt 2 -or ($pe + 24 + $optionalSize) -gt $stream.Length -or
++                ($characteristics -band 0x0002) -eq 0 -or $isDll -ne $MustBeDll -or
++                $reader.ReadUInt16() -ne 0x20b) { throw 'pg_statsinfo PE executable kind or optional header mismatch.' }
++        } finally { $reader.Dispose() }
++    } finally { $stream.Dispose() }
+ }
+ 
+ function Resolve-WindowsPackage {
+@@ -136,6 +160,13 @@
+         $map.distribution -cnotin @('sql-only', 'dll-sql', 'dll-only') -or
+         $map.files -isnot [array] -or !$map.files.Count -or $map.packageInfo -isnot [array] -or !$map.packageInfo.Count) {
+         throw 'Invalid schema version, distribution, files or packageInfo in package map.'
++    }
++    $isStatsinfo = $Tokens.extensionName -ceq 'pg_statsinfo'
++    $statsinfoFiles = @('lib/pg_statsinfo.dll','bin/pg_statsinfod.exe','bin/pg_statsinfo.exe',
++        'share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql')
++    $statsinfoContrib = @('share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql')
++    if ($isStatsinfo -and ($map.distribution -cne 'dll-sql' -or $Tokens.architecture -cne 'Windows x64')) {
++        throw 'Invalid pg_statsinfo monitoring-set distribution or architecture.'
+     }
+     $filesForMajor = $map.files
+     if ($map.Contains('perPostgresql')) {
+@@ -316,6 +347,23 @@
+             }
+             $destination = Expand-PackageTokens $row.destination ($Tokens + @{ fileName = $match.name })
+             Assert-PackagePath $destination
++            if (!$isStatsinfo -and $destination -iin $statsinfoFiles) {
++                throw "pg_statsinfo package path is not admitted for this extension."
++            }
++            if ($isStatsinfo -and (('install' -cin $row.targets) -or $destination -match '^(?:lib|bin|share/(?:contrib|extension))/') -and
++                $destination -cnotin $statsinfoFiles) {
++                throw "Unexpected pg_statsinfo install path '$destination'."
++            }
++            if ($isStatsinfo -and $destination -iin $statsinfoFiles) {
++                if ($destination -cnotin $statsinfoFiles -or $row.targets.Count -ne 2 -or
++                    'install' -cnotin $row.targets -or 'zip' -cnotin $row.targets) {
++                    throw "Invalid pg_statsinfo exact path or target set."
++                }
++                if ($destination -ceq 'lib/pg_statsinfo.dll') { Assert-StatsinfoPe $file $true }
++                elseif ($destination -cin @('bin/pg_statsinfod.exe','bin/pg_statsinfo.exe')) {
++                    Assert-StatsinfoPe $file $false
++                }
++            }
+             if ($destination -match '^PACKAGE-INFO\.(?:txt|json)(?:/|$)') { throw "Reserved package destination '$destination'." }
+             $relative = [IO.Path]::GetRelativePath($roots[$row.source], $file.FullName).Replace('\', '/')
+             if ($row.source -ne 'license') {
+@@ -335,7 +383,8 @@
+             if (($file.Extension -ieq '.dll' -or $destination -match '\.dll$') -and $destination -notmatch '^lib/[^/]+$') {
+                 throw "DLL destination must be under lib/: '$destination'."
+             }
+-            if ($destination -match '\.(?:sql|control)$' -and $destination -notmatch '^share/extension/[^/]+$') {
++            if ($destination -match '\.(?:sql|control)$' -and $destination -notmatch '^share/extension/[^/]+$' -and
++                !($isStatsinfo -and $destination -cin $statsinfoContrib)) {
+                 throw "SQL/control destination must be under share/extension/: '$destination'."
+             }
+             $verifiedFile = $null
+@@ -365,6 +414,7 @@
+             }
+             foreach ($target in $row.targets) {
+                 if ($target -eq 'install' -and $destination -notmatch '^(?:share/extension|lib|bin)/' -and
++                    !($isStatsinfo -and $destination -cin $statsinfoContrib) -and
+                     !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$')) {
+                     throw "Invalid install destination '$destination'."
+                 }
+@@ -381,7 +431,15 @@
+         }
+     }
+     if ($matchedLicenses.Count -ne $licenses.Count) { throw 'Package map must place every verified license.' }
+-    if ($map.distribution -ne 'dll-only') {
++    if ($isStatsinfo) {
++        # Existing install map and ZIP placement must both carry the exact six members.
++        # Additional ZIP-only license/package metadata remain on the common contract.
++        if ($destinations.install.Count -ne $statsinfoFiles.Count -or
++            @($statsinfoFiles | Where-Object { !$destinations.install.ContainsKey($_) -or !$destinations.zip.ContainsKey($_) }).Count -or
++            $map.Contains('sqlExtensionName') -or $map.Contains('sqlVersion') -or $map.Contains('sqlInstallPath')) {
++            throw 'pg_statsinfo requires the six exact install/ZIP paths, without an extension control/SQL-version declaration.'
++        }
++    } elseif ($map.distribution -ne 'dll-only') {
+         $controlPath = 'share/extension/' + $sqlExtensionName + '.control'
+         $sqlPath = 'share/extension/' + $sqlExtensionName + '--' + $sqlVersion + '.sql'
+         $controls = @($destinations.Values | ForEach-Object { if ($_.ContainsKey($controlPath)) { $_[$controlPath] } } | Select-Object -Unique)
