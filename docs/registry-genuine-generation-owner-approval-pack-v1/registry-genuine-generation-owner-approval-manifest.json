@@ -1,0 +1,82 @@
+{
+  "packVersion": 1,
+  "scope": "registry_genuine_generation_0_1_owner_approval_pack",
+  "status": "PRESENTATION_ONLY_NOT_EXECUTED",
+  "priorityDeduplicationCheck": {
+    "candidate1PhaseBCutover": {
+      "status": "DUPLICATE_SKIPPED",
+      "existingPr": 1574,
+      "existingHead": "4c9bbda21dd853bfce0099b7a7ffbf3fdb2bbf2f",
+      "reason": "OWNER-PHASE-B-CUTOVER-APPROVAL-SUMMARY-JA.md already provides the 1-page Japanese owner approval summary for Phase B cutover (0/1 -> 1/1 ready)."
+    },
+    "candidate2RegistryGenuineGeneration": {
+      "status": "SELECTED_NEW",
+      "existingTechnicalPrs": [1585, 1609, 1611, 1612, 1613, 1628],
+      "reason": "Deterministic materializer (#1585) and 296/296 closed evidence (#1628) exist, but no Japanese 1-page owner approval presentation pack existed."
+    }
+  },
+  "reusedArtifacts": {
+    "phaseBApprovalSummaryPr": {"number": 1574, "head": "4c9bbda21dd853bfce0099b7a7ffbf3fdb2bbf2f"},
+    "registryMaterializerPr": {"number": 1585, "head": "4016af8788ed12e33acbe6d97ad646df5f97c34b"},
+    "cliEvidence296RegressionPr": {"number": 1628, "head": "8d97a5afdabb1d935ddc39b8a05f46f228d8bbe9"},
+    "g1FinalIntegratedOnepagerPr": {"number": 1630, "head": "318c71a49335fd84069a0eb742906be2b22eb09a"}
+  },
+  "metrics": {
+    "registryGenuineGenerationApprovalPresentationBefore": 0,
+    "registryGenuineGenerationApprovalPresentationAfter": 1,
+    "registryGenuineGenerationApprovalPresentationDenominator": 1,
+    "registryGenuineGenerationExecuted": 0,
+    "registryGenuineGenerationDenominator": 1,
+    "phaseBCutoverExecuted": 0,
+    "phaseBCutoverDenominator": 2,
+    "signedFeedAndRealAssetExecuted": 0,
+    "cliProductionVerificationExecuted": 0,
+    "cliProductionVerificationDenominator": 6,
+    "g1ActualVerification": 0,
+    "cliEvidenceClosedSlots": 296,
+    "cliEvidenceTotalSlots": 296
+  },
+  "totalEstimatedMinutes": {
+    "min": 15,
+    "max": 25
+  },
+  "steps": [
+    {
+      "order": 1,
+      "id": "REG-1",
+      "nameJa": "正式 Release 棚卸し取得",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 2,
+      "id": "REG-2",
+      "nameJa": "決定的生成（#1585 マテリアライザ）",
+      "estimatedMinutesMin": 3,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    },
+    {
+      "order": 3,
+      "id": "REG-3",
+      "nameJa": "機械照合・回帰テスト（296/296独立ロースター・スキーマ・旧リポ名検査）",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 10,
+      "executed": false
+    },
+    {
+      "order": 4,
+      "id": "REG-4",
+      "nameJa": "確定記録・次工程引き渡し（真正署名feed・実assetへ）",
+      "estimatedMinutesMin": 2,
+      "estimatedMinutesMax": 5,
+      "executed": false
+    }
+  ],
+  "hardStopConditions": [
+    "Any of the 296 slots has releaseAsset=null, missing asset, or non-200 anonymous HTTP readback",
+    "Any real asset SHA-256 mismatches closed evidence (#1612 / #1628)",
+    "Schema validation, disjoint roster check, or legacy repo-name scan fails"
+  ]
+}
