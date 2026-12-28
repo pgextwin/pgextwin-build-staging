@@ -14,10 +14,12 @@ official upstream release and not yet a formal pgextwin inclusion.
   repository, byte-identical to the upstream `LICENSE` file (blob
   `61d60f8999dbfb02b790c25c5248543abf749746`, verified in CI).
 - No upstream source file was modified. Build additions by pgextwin:
-  `windows-compat.h` (force-included header defining `NOMINMAX`, pre-including
-  `cppjieba/Jieba.hpp` ahead of `postgres.h` so PostgreSQL Win32 C macros do
-  not collide with MSVC C++ STL / cppjieba headers, and undefining limonp's
-  `print` macro) and a generated linker `.def` export list.
+  `windows-compat.h` (force-included header defining `NOMINMAX`, guarding
+  `<sys/stat.h>` to match PostgreSQL's `win32_port.h`, pre-including
+  `cppjieba/Jieba.hpp` ahead of `postgres.h`, and undefining limonp's
+  `print` macro), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1` (for PG18
+  `PG_MODULE_MAGIC` designated initializers alongside `limonp` C++11
+  functional adaptors), and a generated linker `.def` export list.
 
 ## cppjieba v5.0.0 (`libjieba` git submodule)
 

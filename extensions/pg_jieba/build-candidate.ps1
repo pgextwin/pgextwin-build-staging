@@ -171,7 +171,7 @@ $cmdLines = @(
     ('call "{0}" -arch=x64 -host_arch=x64 >nul' -f $vsDevCmd),
     'if errorlevel 1 exit /b %errorlevel%',
     'cl 2>&1 | findstr /C:"Version"',
-    ('cl /nologo /O2 /MD /EHsc /std:c++14 /utf-8 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
+    ('cl /nologo /O2 /MD /EHsc /std:c++20 /utf-8 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /DNOMINMAX /D_HAS_AUTO_PTR_ETC=1 /D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
         $compat, $includeArgs, (Join-Path $UpstreamDir 'pg_jieba.cpp'), $obj),
     'if errorlevel 1 exit /b %errorlevel%',
     ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}"' -f

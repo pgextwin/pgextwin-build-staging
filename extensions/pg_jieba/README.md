@@ -18,9 +18,11 @@ the CI artifact is the only output.
   `deps/gtest`, `deps/limonp/Md5.hpp`, `dict/pos_dict`, and the dictionary
   training-corpus provenance note).
 - Upstream source is unmodified. Build additions: `windows-compat.h`
-  (force-included header defining `NOMINMAX` and pre-including
-  `cppjieba/Jieba.hpp` ahead of `postgres.h` to isolate C++ STL/cppjieba
-  from PostgreSQL Win32 C macros) and a generated `.def` export list.
+  (force-included header defining `NOMINMAX`, guarding `<sys/stat.h>` for
+  PostgreSQL `win32_port.h`, and pre-including `cppjieba/Jieba.hpp` ahead
+  of `postgres.h`), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1` (for PG18
+  `PG_MODULE_MAGIC` designated initializers plus `limonp` C++11 adaptors),
+  and a generated `.def` export list.
 - Dictionaries: installed into `share/tsearch_data/` matching upstream
   `CMakeLists.txt` and `pg_jieba.cpp` / `pg_jieba.sql` paths
   (`jieba.dict.utf8`, `jieba.hmm_model.utf8`, `jieba.user.dict.utf8`,
