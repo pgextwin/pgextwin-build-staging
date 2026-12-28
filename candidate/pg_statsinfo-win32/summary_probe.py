@@ -62,6 +62,21 @@ def runner_scratch(runner_temp):
     finally:
         shutil.rmtree(root)
 
+def file_capture(command, *, cwd, env, timeout, label):
+    # pg_ctl starts a long-lived child which may retain stdout/stderr
+    # handles. PIPE makes subprocess.communicate wait for EOF even after
+    # pg_ctl exits (the Windows timeout handler also joins pipe threads).
+    # Capture to ordinary scratch files, as in the known-good #1748 probe.
+    token=uuid.uuid4().hex
+    stdout_path=cwd/(label+"-"+token+".stdout")
+    stderr_path=cwd/(label+"-"+token+".stderr")
+    with stdout_path.open("w+b") as stdout, stderr_path.open("w+b") as stderr:
+        p=subprocess.run(command,cwd=cwd,env=env,stdin=subprocess.DEVNULL,
+                         stdout=stdout,stderr=stderr,timeout=timeout,check=False)
+        stdout.seek(0)
+        stderr.seek(0)
+        return subprocess.CompletedProcess(command,p.returncode,stdout.read(),stderr.read())
+
 def run(args):
     receipt={"candidateOnly":True,"officialInclusion":False,"publication":False,"signature":False,
              "commit":os.environ.get("GITHUB_SHA"),"runId":os.environ.get("GITHUB_RUN_ID"),
@@ -85,11 +100,20 @@ def run(args):
         data=root/"data"
         started=False;start_attempted=False
         def checked(name,exe,argv,seconds=45):
-            p=subprocess.run([str(exe),*map(str,argv)],cwd=root,env=env,stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE,timeout=seconds,check=False)
-            print(f"{name} EXIT {p.returncode}")
+            print(f"{name} BEGIN",flush=True)
+            try:
+                p=file_capture([str(exe),*map(str,argv)],cwd=root,env=env,timeout=seconds,label=name)
+            except subprocess.TimeoutExpired:
+                print(f"{name} TIMEOUT {seconds}s",flush=True)
+                if name.startswith("pg_ctl") and (root/"pg.log").exists():
+                    print((root/"pg.log").read_text(encoding="utf-8",errors="replace")[-3000:],flush=True)
+                raise
+            print(f"{name} EXIT {p.returncode}",flush=True)
             if p.returncode:
-                print(p.stderr.decode("utf-8",errors="replace")[-3000:])
+                print(p.stdout.decode("utf-8",errors="replace")[-3000:],flush=True)
+                print(p.stderr.decode("utf-8",errors="replace")[-3000:],flush=True)
+                if name.startswith("pg_ctl") and (root/"pg.log").exists():
+                    print((root/"pg.log").read_text(encoding="utf-8",errors="replace")[-3000:],flush=True)
                 raise RuntimeError(f"{name} failed with exit {p.returncode}")
             return p.stdout
         def sql(statement):
@@ -171,7 +195,7 @@ def run(args):
             report=checked("reporter-summary",bin/"pg_statsinfo.exe",["-r","Summary","-i",i,"-b",b,"-e",e,*conn],60)
             receipt["reporterExit"]=0;receipt["summaryBytes"]=len(report);receipt["summarySHA256"]=digest(report)
             receipt["summaryFieldsMatched"]=verify_summary(report.decode("utf-8"),values)
-            print(f"SUMMARY_FIELDS_MATCHED {receipt['summaryFieldsMatched']} SNAPSHOTS {b},{e}")
+            print(f"SUMMARY_FIELDS_MATCHED {receipt['summaryFieldsMatched']} SNAPSHOTS {b},{e}",flush=True)
             if not daemon_pids():raise RuntimeError("daemon disappeared during Summary")
             receipt["phase"]="complete";receipt["status"]="PASS"
         except Exception as exc:
@@ -180,7 +204,8 @@ def run(args):
             try:
                 if start_attempted:
                     # No action outside this disposable data directory.
-                    stop=subprocess.run([str(bin/"pg_ctl.exe"),"-D",str(data),"-m","immediate","-t","30","-w","stop"],cwd=root,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=45,check=False)
+                    stop=file_capture([str(bin/"pg_ctl.exe"),"-D",str(data),"-m","immediate","-t","30","-w","stop"],cwd=root,env=env,timeout=45,label="pg_ctl-stop")
+                    print(f"pg_ctl-stop EXIT {stop.returncode}",flush=True)
                     if started and stop.returncode!=0:raise RuntimeError("pg_ctl-stop failed")
                 for pid in daemon_pids():
                     # Only IDs re-measured against this runner executable path.
