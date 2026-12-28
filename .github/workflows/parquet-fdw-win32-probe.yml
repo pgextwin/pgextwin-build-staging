@@ -1,0 +1,51 @@
+name: parquet_fdw Windows candidate probe (single-frame x64)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        description: Target PostgreSQL major version (single frame; PG 17 first)
+        required: true
+        default: "17"
+        type: choice
+        options:
+          - "17"
+          - "18"
+          - "16"
+          - "15"
+          - "19"
+      expected_commit:
+        description: Exact candidate PR HEAD commit SHA (40 hex chars)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - name: Verify selected candidate HEAD
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          ACTUAL_COMMIT: ${{ github.sha }}
+        run: |
+          if ($env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_COMMIT -cne $env:ACTUAL_COMMIT) {
+            throw 'candidate commit mismatch'
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Execute one Windows x64 candidate frame
+        shell: pwsh
+        env:
+          PG_MAJOR: ${{ inputs.pg_major }}
+        run: ./candidate/parquet-fdw-win32/probe.ps1 -ConfigPath ./candidate/parquet-fdw-win32/input.json -PgMajor $env:PG_MAJOR
+      - name: Upload receipt only
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parquet-fdw-pg${{ inputs.pg_major }}-receipt
+          path: ${{ runner.temp }}/candidate-probe-receipt.json
+          if-no-files-found: error
+          retention-days: 7
