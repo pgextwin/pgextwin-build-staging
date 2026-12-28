@@ -1,0 +1,36 @@
+--- a/dotnet/src/PgExtWin.Cli/InstallTrust.cs
++++ b/dotnet/src/PgExtWin.Cli/InstallTrust.cs
+@@ -34,9 +34,10 @@
+     private const long LegacyBuildRepositoryId = 1405931353;
+     private const string LegacyBuildWorkflow = "central-extension-attested.yml";
+     // The legacy attestation was minted by a reusable workflow: the SAN is
+-    // central-extension-attested.yml@<commit>. That exact workflow path in
+-    // the frozen legacy repository, plus repository ID/ref/URI below, is the
+-    // pinned identity.
++    // central-extension-attested.yml@<commit> (BuildSignerUri, OID .9).
++    // The frozen calling workflow is BuildConfigUri (OID .18).
++    private const string LegacyBuildConfigUri =
++        "https://github.com/pgextwin/build/.github/workflows/central-signed-main.yml@refs/heads/main";
+     // Frozen observed-production evidence for the 46 slots without individual
+     // attestation (owner decision 2026-12-28).
+     private const string ObservedEvidenceSha256 =
+@@ -312,7 +313,8 @@
+                             SourceRepositoryUri = "https://github.com/" + repo,
+                             SourceRepositoryRef = reference,
+                             SourceRepositoryIdentifier = repoId.ToString(CultureInfo.InvariantCulture),
+-                            RunnerEnvironment = "github-hosted"
++                            RunnerEnvironment = "github-hosted",
++                            BuildConfigUri = legacyReusableWorkflow ? LegacyBuildConfigUri : null
+                         }
+                     }
+                 }, token);
+@@ -322,7 +324,8 @@
+             var actualSan = result.SignerIdentity?.SubjectAlternativeName;
+             if (digest is null || !GitCommit.IsMatch(digest) ||
+                 (sanPattern is null ? actualSan != san
+-                    : actualSan is null || !sanPattern.IsMatch(actualSan)) ||
++                    : actualSan is null || !sanPattern.IsMatch(actualSan) ||
++                      result.SignerIdentity?.Extensions?.BuildSignerUri != actualSan) ||
+                 result.VerifiedTimestamps.Count == 0 ||
+                 result.Statement?.PredicateType != Slsa || subjects is not { Length: 1 } || subjects[0].Name != name ||
+                 !subjects[0].Digest.TryGetValue("sha256", out var sha) || sha != StrictJson.Sha256(subject))
