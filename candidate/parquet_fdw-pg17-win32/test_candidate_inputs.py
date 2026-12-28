@@ -54,6 +54,23 @@ class CandidateInputs(unittest.TestCase):
         self.assertEqual([p["name"] for p in by_name.values() if not p["license"]], ["snappy"])
         self.assertEqual(by_name["snappy"]["supplementaryOriginalLicense"]["designation"], "BSD-3-Clause")
 
+    def test_host_pkgconfig_is_separately_pinned(self):
+        host = SPEC["registry"]["hostPkgConfig"]
+        self.assertEqual(host["originalUnavailable"]["run"], 52410447151)
+        self.assertEqual(host["replacement"]["version"], "2.3.0")
+        self.assertEqual(host["replacement"]["bytes"], 87800)
+        self.assertEqual(host["replacement"]["machine"], "0x8664")
+        self.assertRegex(host["originalUnavailable"]["sha512"], "^[0-9a-f]{128}$")
+        self.assertRegex(host["replacement"]["sha512"], "^[0-9a-f]{128}$")
+        self.assertNotEqual(host["originalUnavailable"]["sha512"], host["replacement"]["sha512"])
+        self.assertEqual(len(SPEC["registry"]["ports"]), 80)
+        self.assertNotIn("pkgconf", [p["name"] for p in SPEC["registry"]["ports"]])
+        script = (ROOT / "probe.ps1").read_text(encoding="utf-8")
+        self.assertIn("Download-Pinned $hostPin $hostArchive 'SHA512'", script)
+        self.assertIn("$env:PKG_CONFIG", script)
+        self.assertIn("$env:VCPKG_KEEP_ENV_VARS", script)
+        self.assertIn("Match-Sha256 (Join-Path $hostRoot $entry.Name) $entry.Value", script)
+
     def test_native_build_definition(self):
         cm = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         for f in ("common.cpp", "reader.cpp", "exec_state.cpp", "parquet_impl.cpp", "parquet_fdw.c"):
