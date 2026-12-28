@@ -23,13 +23,9 @@ from the temporary build copy and scans the DLL for the model names,
 so any regression that re-embeds them fails the build.
 
 ---
- src/model/builtin.rs | 10 +---------
- 1 file changed, 1 insertion(+), 9 deletions(-)
-
-diff --git a/src/model/builtin.rs b/src/model/builtin.rs
 --- a/src/model/builtin.rs
 +++ b/src/model/builtin.rs
-@@ -11,14 +11,8 @@ static BERT_BASE_UNCASED_BYTES: &[u8] =
+@@ -12,12 +12,6 @@
      include_bytes!(concat!(MODEL_DIR!(), "/bert_base_uncased.json"));
  static BERT_BASE_UNCASED: LazyLock<Arc<tokenizers::Tokenizer>> =
      LazyLock::new(|| Arc::new(tokenizers::Tokenizer::from_bytes(BERT_BASE_UNCASED_BYTES).unwrap()));
@@ -42,7 +38,7 @@ diff --git a/src/model/builtin.rs b/src/model/builtin.rs
  static LLMLINGUA2_BYTES: &[u8] = include_bytes!(concat!(MODEL_DIR!(), "/llmlingua2.json"));
  static LLMLINGUA2: LazyLock<Arc<tokenizers::Tokenizer>> =
      LazyLock::new(|| Arc::new(tokenizers::Tokenizer::from_bytes(LLMLINGUA2_BYTES).unwrap()));
-@@ -28,6 +22,6 @@ pub const PRELOAD_MODELS: &[&str] = &["llmlingua2"];
+@@ -27,15 +21,13 @@
  pub fn is_builtin_model(name: &str) -> bool {
      matches!(
          name,
@@ -50,7 +46,7 @@ diff --git a/src/model/builtin.rs b/src/model/builtin.rs
 +        "bert_base_uncased" | "llmlingua2"
      )
  }
-@@ -35,9 +29,7 @@ pub fn is_builtin_model(name: &str) -> bool {
+ 
  pub fn get_builtin_model(name: &str) -> Option<TokenizerModelPtr> {
      match name {
          "bert_base_uncased" => Some(BERT_BASE_UNCASED.clone()),
@@ -59,4 +55,3 @@ diff --git a/src/model/builtin.rs b/src/model/builtin.rs
          "llmlingua2" => Some(LLMLINGUA2.clone()),
          _ => None,
      }
- }
