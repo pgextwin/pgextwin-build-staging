@@ -127,8 +127,8 @@ jobs:
           $portSrcs = @($config.portSources | ForEach-Object { Join-Path $pgsrc $_ })
           foreach ($source in $portSrcs) { if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "pinned port source missing: $source" } }
           # PG19 folds the former sse42 chooser into pg_crc32c_sse42.c.
-          # An additional EDB-configured CRC backend is not invented here;
-          # its actual compiler/link error remains observable in this trial.
+          # Its fixed pg_cpu_x86.c supplies X86Features and set_x86_features
+          # used by the chooser; compile that matching source with pgport.
           $portSrcs += "$env:GITHUB_WORKSPACE\candidate\pg_statsinfo-win32\win32-compat.c"
           $genInc = "$out\geninc"
           New-Item -ItemType Directory -Path $genInc -Force | Out-Null
@@ -149,12 +149,17 @@ jobs:
           $exports = $exports | Sort-Object -Unique
           @('LIBRARY pg_statsinfo','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
             Set-Content -LiteralPath "$out\pg_statsinfo.def" -Encoding ascii
-          # PG15/PG16/PG17 EDB postgres.lib does not resolve pg_comp_crc32c (Runs 52339777573/52342595049/52344926674).
-          # Link only the already compiled, fixed matching-major runtime CRC dispatcher
-          # and its two implementations; no other frontend objects enter the DLL.
+          # PG15/PG16/PG17/PG19 EDB postgres.lib does not resolve pg_comp_crc32c
+          # (Runs 52339777573/52342595049/52344926674/52350357552).
+          # Link only the fixed matching-major CRC dispatcher and direct dependencies.
           $backendCrcObjs = @()
-          if ([int]$config.pgMajor -in @(15,16,17)) {
-            foreach ($name in @('port_pg_crc32c_sse42_choose.obj','port_pg_crc32c_sse42.obj','port_pg_crc32c_sb8.obj')) {
+          if ([int]$config.pgMajor -in @(15,16,17,19)) {
+            $backendCrcNames = @('port_pg_crc32c_sse42_choose.obj','port_pg_crc32c_sse42.obj','port_pg_crc32c_sb8.obj')
+            if ([int]$config.pgMajor -eq 19) {
+              # PG19 chooser is in sse42; its CPU feature object references strlcat.
+              $backendCrcNames = @('port_pg_crc32c_sse42.obj','port_pg_crc32c_sb8.obj','port_pg_cpu_x86.obj','port_strlcat.obj')
+            }
+            foreach ($name in $backendCrcNames) {
               $foundCrc = @($portObjs | Where-Object { [IO.Path]::GetFileName($_) -ceq $name })
               if ($foundCrc.Count -ne 1 -or -not (Test-Path -LiteralPath $foundCrc[0] -PathType Leaf)) { throw "compiled PG$($config.pgMajor) CRC object missing: $name" }
               $backendCrcObjs += $foundCrc[0]
