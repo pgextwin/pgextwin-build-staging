@@ -91,7 +91,7 @@ $incs = @($compat, $srcCopy, (Join-Path $includedirServer 'port\win32_msvc'), (J
 $lines = @('cl 2>&1 | findstr /C:"Version"')
 foreach ($src in @('pgextwlist.c', 'utils.c')) {
     $obj = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
-    $lines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f ($incs -join ' '), (Join-Path $srcCopy $src), $obj)
+    $lines += ('cl /nologo /O2 /MD /TC /std:c17 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f ($incs -join ' '), (Join-Path $srcCopy $src), $obj)
     $lines += 'if errorlevel 1 exit /b %errorlevel%'
 }
 $lines += ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}" "{4}"' -f $dll, $defPath, (Join-Path $work 'pgextwlist.obj'), (Join-Path $work 'utils.obj'), (Join-Path $libdir 'postgres.lib'))
