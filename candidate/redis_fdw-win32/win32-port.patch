@@ -1,0 +1,55 @@
+diff --git a/redis_fdw.c b/redis_fdw.c
+index 6626f43..74d0c90 100644
+--- a/redis_fdw.c
++++ b/redis_fdw.c
+@@ -28,9 +28,13 @@
+ 
+ #include <ctype.h>
+ #include <stdio.h>
++#ifdef WIN32
++#include <winsock2.h>
++#else
+ #include <poll.h>
+-#include <sys/stat.h>
+ #include <unistd.h>
++#endif
++#include <sys/stat.h>
+ 
+ 
+ #include "funcapi.h"
+@@ -861,22 +865,34 @@ redis_build_cache_key(RedisConnCacheKey *key, redisTableOptions *options)
+ static bool
+ redis_validate_connection(redisContext *context)
+ {
++#ifdef WIN32
++	WSAPOLLFD	pfd;
++#else
+ 	struct pollfd pfd;
++#endif
+ 	int			rc;
+ 
+-	if (!context || context->err || context->fd < 0)
++	if (!context || context->err || context->fd == REDIS_INVALID_FD)
+ 		return false;
+ 
+ 	if (context->reader && context->reader->len > context->reader->pos)
+ 		return false;
+ 
++#ifdef WIN32
++	pfd.fd = (SOCKET) context->fd;
++#else
+ 	pfd.fd = context->fd;
++#endif
+ 	pfd.events = POLLIN;
+ 	pfd.revents = 0;
+ 
++#ifdef WIN32
++	rc = WSAPoll(&pfd, 1, 0);
++#else
+ 	do
+ 		rc = poll(&pfd, 1, 0);
+ 	while (rc < 0 && errno == EINTR);
++#endif
+ 
+ 	if (rc < 0)
+ 		return false;
