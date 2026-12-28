@@ -11,7 +11,9 @@ Input: staging PR #1760 component B2 direct input (mongo_fdw section).
   json-c 0.18-20240915 (commit
   41a55cfcedb54d9c1874f2f0eb07b504091d7e37), MIT.  Both are built
   from source and shipped as separate dynamic DLLs
-  (`mongoc-1.0.dll`, `bson-1.0.dll`, `json-c.dll`).
+  (`mongoc-1.0.dll`, `bson-1.0.dll`, `json-c.dll`, installed into
+  `bin/` because PostgreSQL's library directory is not in the
+  Windows DLL search path).
 - TLS: Windows Schannel (`ENABLE_SSL=WINDOWS`); no OpenSSL
   dependency and no OpenSSL DLL redistributed.  SASL, Snappy,
   zlib and zstd compression are disabled in this probe.

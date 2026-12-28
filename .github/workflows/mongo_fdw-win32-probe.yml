@@ -159,7 +159,7 @@ jobs:
 
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           Copy-Item "$out\mongo_fdw.dll" "$pg\lib\"
-          $depDlls | Copy-Item -Destination "$pg\lib\"
+          $depDlls | Copy-Item -Destination "$pg\bin\"  # dependency DLLs must be in bin (postgres.exe dir); lib is not in the DLL search path
           Copy-Item "$up\mongo_fdw.control" "$pg\share\extension\"
           Copy-Item "$up\mongo_fdw--1.1.sql" "$pg\share\extension\"
           Copy-Item "$up\mongo_fdw--1.0.sql" "$pg\share\extension\"
