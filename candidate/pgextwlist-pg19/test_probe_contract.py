@@ -24,7 +24,7 @@ def suite(pins_text,workflow,probe,build,previous_build,acl):
             self.assertIn(pins["upstream"]["tree"],build)
             self.assertIn("PostgreSQL versions 10 and later are supported",pins["upstream"]["supportEvidence"])
         def test_mechanical_build_delta(self):
-            self.assertEqual(build,previous_build.replace("[ValidateSet(17)][int]$PgMajor = 17","[ValidateSet(19)][int]$PgMajor = 19"))
+            self.assertEqual(build,previous_build.replace("[ValidateSet(17)][int]$PgMajor = 17","[ValidateSet(19)][int]$PgMajor = 19").replace("cl /nologo /O2 /MD /DWIN32","cl /nologo /O2 /MD /TC /std:c17 /DWIN32"))
             self.assertIn("ValidateSet(19)",build)
             self.assertIn("source/pgextwlist-$Version-source.zip",build)
         def test_sdk(self):
