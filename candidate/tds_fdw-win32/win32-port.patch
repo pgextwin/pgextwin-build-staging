@@ -1,14 +1,50 @@
+diff --git a/include/tds_fdw.h b/include/tds_fdw.h
+index 8078b01..b0923a8 100644
+--- a/include/tds_fdw.h
++++ b/include/tds_fdw.h
+@@ -131,8 +131,8 @@ typedef struct
+ 
+ /* functions called via SQL */
+ 
+-extern Datum tds_fdw_handler(PG_FUNCTION_ARGS);
+-extern Datum tds_fdw_validator(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum tds_fdw_handler(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum tds_fdw_validator(PG_FUNCTION_ARGS);
+ 
+ /* FDW callback routines */
+ 
 diff --git a/src/tds_fdw.c b/src/tds_fdw.c
-index 81aac12..a89458a 100644
+index 81aac12..cf36cb1 100644
 --- a/src/tds_fdw.c
 +++ b/src/tds_fdw.c
-@@ -21,7 +21,9 @@
+@@ -20,8 +20,10 @@
+ 
  #include <stdio.h>
  #include <string.h>
- #include <sys/stat.h>
 +#ifndef _WIN32
+ #include <sys/stat.h>
  #include <unistd.h>
 +#endif
  
  /* Override PGDLLEXPORT for visibility */
  
+@@ -1305,16 +1307,16 @@ char* tdsConvertToCString(DBPROCESS* dbproc, int srctype, const BYTE* src, DBINT
+     switch(srctype)
+     {
+         case SYBCHAR:
+-            __attribute__ ((fallthrough));
++            pg_fallthrough;
+         case SYBVARCHAR:
+-            __attribute__ ((fallthrough));
++            pg_fallthrough;
+         case SYBTEXT:
+             real_destlen = srclen + 1; /* the size of the array */
+             destlen = -2; /* the size to pass to dbconvert (-2 means to null terminate it) */
+             desttype = SYBCHAR;
+             break;
+         case SYBBINARY:
+-            __attribute__ ((fallthrough));
++            pg_fallthrough;
+         case SYBVARBINARY:
+             real_destlen = srclen;
+             destlen = srclen;
