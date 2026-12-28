@@ -34,7 +34,7 @@ jobs:
           git -C "$env:RUNNER_TEMP\upstream" checkout --quiet d29f8f902fe85674afee68bd23d26ee1344e189c
           git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
           Get-Content "$env:RUNNER_TEMP\upstream\COPYRIGHT" -TotalCount 5 | Out-Host
-      - name: Build PL/Java with Maven and MinGW-w64 (user-side JDK 21, JVM not bundled)
+      - name: Build PL/Java with Maven and MSVC (user-side JDK 21, JVM not bundled)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
@@ -42,39 +42,18 @@ jobs:
           Write-Host "JAVA_HOME $env:JAVA_HOME"
           if (-not (Test-Path "$env:JAVA_HOME\bin\server\jvm.dll")) { throw 'jvm.dll not found under JAVA_HOME' }
           & "$env:JAVA_HOME\bin\java.exe" -version
-          # MinGW-w64 build (upstream-supported): the MSVC-built DLL hangs in
-          # CREATE EXTENSION against EDB PG17 on this runner (JDK 11/17/21),
-          # while JNI_CreateJavaVM alone succeeds. PL/Java selects MSVC only
-          # when VCINSTALLDIR is set, so keep it unset and put MinGW first.
-          Remove-Item Env:VCINSTALLDIR -ErrorAction SilentlyContinue
-          $env:MSYSTEM = 'MINGW64'
-          $mingw = @('C:\msys64\mingw64\bin','C:\mingw64\bin',
-                     'C:\ProgramData\mingw64\mingw64\bin','C:\tools\mingw64\bin') |
-                   Where-Object { Test-Path "$_\gcc.exe" } | Select-Object -First 1
-          if (-not $mingw) {
-            Get-ChildItem C:\ -Directory | Select-Object -ExpandProperty FullName | Out-Host
-            where.exe gcc 2>&1 | Out-Host
-            throw 'MinGW gcc not found'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC toolchain not found' }
+          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
+          foreach ($line in $envDump) {
+            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
           }
-          Write-Host "MINGW $mingw"
           $env:JAVA_HOME = $env:JAVA_HOME_21_X64
-          $env:Path = "$mingw;$env:JAVA_HOME\bin;$env:Path"
-          gcc --version | Select-Object -First 1 | Out-Host
+          $env:Path = "$env:JAVA_HOME\bin;$env:Path"
+          cl.exe 2>&1 | Select-Object -First 2 | Out-Host
           mvn -version | Out-Host
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
-          # EDB pg_config reports MSVC cc/cflags; for the MinGW build, point
-          # pljava-so at gcc with GCC flags (candidate-local pom patch).
-          $pom = "$env:RUNNER_TEMP\upstream\pljava-so\pom.xml"
-          (Get-Content $pom -Raw) `
-            -replace 'var cc = getPgConfigProperty\("--cc"\);','var cc = "gcc";' `
-            -replace 'var cflags = getPgConfigProperty\("--cflags"\);','var cflags = "-O2 -fno-strict-aliasing -fwrapv";' `
-            -replace 'var cppflags = getPgConfigProperty\("--cppflags"\);','var cppflags = "-DWIN32 -D__WINDOWS__";' `
-            -replace 'var cflags_sl = getPgConfigProperty\("--cflags_sl"\);','var cflags_sl = "-fno-common";' `
-            -replace 'var ldflags = getPgConfigProperty\("--ldflags"\);','var ldflags = "";' `
-            -replace 'var ldflags_sl = getPgConfigProperty\("--ldflags_sl"\);','var ldflags_sl = "";' `
-            -replace 'var ldflags_ex = getPgConfigProperty\("--ldflags_ex"\);','var ldflags_ex = "";' |
-            Set-Content $pom -Encoding utf8
-          Select-String -Path $pom -Pattern 'var (cc|cflags|cppflags) =' | Out-Host
           Push-Location "$env:RUNNER_TEMP\upstream"
           mvn -B clean install -DskipTests "-Dpgsql.pgconfig=$pg\bin\pg_config.exe" 2>&1 |
             Tee-Object -FilePath "$env:RUNNER_TEMP\mvn.log" | Select-Object -Last 40 | Out-Host
