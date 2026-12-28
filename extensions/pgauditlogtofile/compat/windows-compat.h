@@ -1,0 +1,73 @@
+/*
+ * windows-compat.h - force-included MSVC compatibility shim for the
+ * pgauditlogtofile candidate. pgextwin addition; no upstream source
+ * file is modified. Each item covers a POSIX/GNU surface upstream
+ * uses that MSVC + the PostgreSQL Windows headers do not provide:
+ *
+ *  - __attribute__((unused)) / __attribute__((always_inline)):
+ *    dropped (MSVC has no GNU attribute syntax here).
+ *  - sleep(seconds): mapped to Win32 Sleep.
+ *  - umask / mode_t / S_I* permission bits: mapped to the MSVC CRT
+ *    _umask and the POSIX octal values upstream passes as the audit
+ *    file mode. On Windows the mode only selects read/write bits via
+ *    the CRT; the GUC default 0600 keeps the file owner-writable.
+ *  - ZSTD_createCCtx_advanced: only when the build script proves the
+ *    PostgreSQL-bundled libzstd DLL does not export it
+ *    (PGAUDITLOGTOFILE_ZSTD_NO_ADVANCED), fall back to
+ *    ZSTD_createCCtx(), i.e. zstd's default allocator instead of the
+ *    PostgreSQL memory-context allocator. Compression behaviour is
+ *    unchanged.
+ */
+#ifndef PGAUDITLOGTOFILE_WINDOWS_COMPAT_H
+#define PGAUDITLOGTOFILE_WINDOWS_COMPAT_H
+
+#if defined(_MSC_VER) && !defined(__attribute__)
+#define __attribute__(x)
+#endif
+
+#ifndef _MODE_T_DEFINED
+#define _MODE_T_DEFINED
+typedef int mode_t;
+#endif
+
+#ifndef S_IRWXU
+#define S_IRWXU 0700
+#define S_IRUSR 0400
+#define S_IWUSR 0200
+#define S_IXUSR 0100
+#define S_IRWXG 0070
+#define S_IRGRP 0040
+#define S_IWGRP 0020
+#define S_IXGRP 0010
+#define S_IRWXO 0007
+#define S_IROTH 0004
+#define S_IWOTH 0002
+#define S_IXOTH 0001
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+int _umask(int pmode);
+
+static __inline unsigned int
+pgauditlogtofile_sleep_shim(unsigned int seconds)
+{
+    Sleep((unsigned long)seconds * 1000UL);
+    return 0;
+}
+
+#ifdef __cplusplus
+}
+#endif
+
+#define sleep pgauditlogtofile_sleep_shim
+#define umask _umask
+
+#ifdef PGAUDITLOGTOFILE_ZSTD_NO_ADVANCED
+#define ZSTD_createCCtx_advanced(customMem) ZSTD_createCCtx()
+#endif
+
+#endif /* PGAUDITLOGTOFILE_WINDOWS_COMPAT_H */
