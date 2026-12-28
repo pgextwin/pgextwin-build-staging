@@ -1,0 +1,38 @@
+name: parquet_fdw PG17 Windows candidate probe
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Exact candidate commit
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify exact checkout
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          if ($env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$' -or
+              (git rev-parse HEAD).Trim() -cne $env:EXPECTED_COMMIT) {
+            throw 'Expected candidate commit mismatch'
+          }
+      - name: Build and probe pinned PG17 and Arrow C++ 17
+        shell: pwsh
+        run: ./candidate/parquet_fdw-pg17-win32/probe.ps1
+      - name: Upload result receipt only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: parquet-fdw-pg17-probe-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/parquet-fdw-pg17-receipt.json
+          if-no-files-found: error
+          retention-days: 7
