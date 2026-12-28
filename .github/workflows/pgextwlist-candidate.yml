@@ -1,12 +1,12 @@
-name: pgextwlist Windows PG15 single-frame candidate
-run-name: "pgextwlist PG15 / ${{ github.ref_name }}"
+name: pgextwlist Windows PG16 single-frame candidate
+run-name: "pgextwlist PG16 / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
     inputs:
       pg_major:
         type: choice
         required: true
-        options: ['15']
+        options: ['16']
       expected_commit:
         description: Exact candidate commit
         required: true
@@ -24,18 +24,18 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 10
           persist-credentials: false
-      - name: Build, smoke, ACL and scratch package PG15
+      - name: Build, smoke, ACL and scratch package PG16
         shell: pwsh
         env:
           TARGET_PG_MAJOR: ${{ inputs.pg_major }}
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
         run: |
-          ./candidate/pgextwlist-pg15/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
+          ./candidate/pgextwlist-pg16/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
       - name: Upload result receipt only
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pgextwlist-pg15-probe-receipt
-          path: ${{ runner.temp }}/pgextwlist-pg15-receipt.json
+          name: pgextwlist-pg16-probe-receipt
+          path: ${{ runner.temp }}/pgextwlist-pg16-receipt.json
           retention-days: 7
           if-no-files-found: error
