@@ -100,8 +100,8 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $data = "$env:RUNNER_TEMP\data"
-          $jdk = $env:JAVA_HOME_11_X64
-          if (-not $jdk) { $jdk = $env:JAVA_HOME_21_X64 }
+          $jdk = $env:JAVA_HOME_21_X64
+          if (-not $jdk) { $jdk = $env:JAVA_HOME_17_X64 }
           Write-Host "RUNTIME_JDK $jdk"
           & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
@@ -110,7 +110,7 @@ jobs:
           port = 55434
           listen_addresses = '127.0.0.1'
           pljava.libjvm_location = '$jvm'
-          pljava.vmoptions = '-Xshare:off'
+          pljava.vmoptions = '-Djava.security.manager=allow -Xshare:off'
           client_min_messages = debug1
           logging_collector = on
           log_directory = 'log'
@@ -168,7 +168,7 @@ jobs:
             $psql = "$pg\bin\psql.exe"
             $base = @('-h','127.0.0.1','-p','55434','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At')
             $ceOut = "$env:RUNNER_TEMP\create-ext.out"; $ceErr = "$env:RUNNER_TEMP\create-ext.err"
-            $ceArgs = $base + @('-c','CREATE EXTENSION pljava;')
+            $ceArgs = $base + @('-c','"CREATE EXTENSION pljava;"')
             Write-Host 'CE_STARTING'
             $proc = Start-Process -FilePath $psql -ArgumentList $ceArgs -PassThru -NoNewWindow `
                       -RedirectStandardOutput $ceOut -RedirectStandardError $ceErr
