@@ -29,15 +29,30 @@ function Ping([string]$label) {
   return Run-Psql $label 45 @('-w','-h','127.0.0.1','-p','55432','-U','postgres','-d','postgres',
                                '-v','ON_ERROR_STOP=1','-c','SELECT 1 AS ping')
 }
+function Invoke-PgCtl([string]$label, [string[]]$ctlArgs) {
+  # Redirect to files, not a PowerShell pipe: the postmaster inherits the
+  # handle and a pipe would never reach EOF, hanging the caller forever.
+  $outFile = Join-Path $stage "pgctl-$label.out"
+  $errFile = Join-Path $stage "pgctl-$label.err"
+  $proc = Start-Process -FilePath "$pg\bin\pg_ctl.exe" -ArgumentList $ctlArgs -PassThru -NoNewWindow `
+            -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+  if (-not $proc.WaitForExit(90000)) {
+    Log "PGCTL_TIMEOUT label=$label"
+    try { $proc.Kill($true) } catch {}
+    return $false
+  }
+  Get-Content $outFile -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+  Get-Content $errFile -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+  Log "pg_ctl $label exit=$($proc.ExitCode)"
+  return ($proc.ExitCode -eq 0)
+}
 function Start-Server([string[]]$extraConf) {
   $extraConf | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-  & "$pg\bin\pg_ctl.exe" -D $data -l "$stage\pg.log" -w -t 60 start *>> $log
-  Log "pg_ctl start exit=$LASTEXITCODE conf=$($extraConf -join '; ')"
-  return ($LASTEXITCODE -eq 0)
+  Log "start conf: $($extraConf -join '; ')"
+  return Invoke-PgCtl 'start' @('-D', $data, '-l', "$stage\pg.log", '-w', '-t', '60', 'start')
 }
 function Stop-Server {
-  & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop *>> $log
-  Log "pg_ctl stop exit=$LASTEXITCODE"
+  [void](Invoke-PgCtl 'stop' @('-D', $data, '-m', 'immediate', '-t', '30', '-w', 'stop'))
   Start-Sleep -Seconds 2
 }
 try {
