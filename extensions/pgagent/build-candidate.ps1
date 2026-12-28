@@ -70,7 +70,7 @@ $expectedBlobs = [ordered]@{
     'sql/pgagent.sql'                  = '25207d2aa4201234086b4c0b05de892d743fdbf6'
     'sql/pgagent--3.4--4.2.sql'        = '9aba667fb0506e8790b4e3ccf8172247b4fcc5f6'
     'sql/pgagent--4.0--4.2.sql'        = 'cd95f51e2247838088466ca4787e03f39d7846b4'
-    'sql/pgagent--4.1--4.2.sql'        = 'c9158be2131c93f8a4db76d457b1440907aaf499f'
+    'sql/pgagent--4.1--4.2.sql'        = 'c9158be2131c93f8a4db76d457b840907aaf499f'
     'sql/pgagent--unpackaged--4.2.sql' = '187bf26522814c933310a125ca36c6a0c68d66b8'
 }
 foreach ($rel in $expectedBlobs.Keys) {
@@ -235,7 +235,8 @@ $shareStage = Join-Path $work 'share-extension'
 [void][IO.Directory]::CreateDirectory($shareStage)
 Push-Location -LiteralPath $shareStage
 try {
-    & cmake "-DMAJOR_VERSION=$VersionMajor" "-DMINOR_VERSION=$VersionMinor" "-DPGAGENT_SOURCE_DIR=$UpstreamDir" -P (Join-Path $UpstreamDir 'cmake\MakeExt.cmake')
+    $cmakeSourceDir = $UpstreamDir -replace '\\', '/'
+    & cmake "-DMAJOR_VERSION=$VersionMajor" "-DMINOR_VERSION=$VersionMinor" "-DPGAGENT_SOURCE_DIR=$cmakeSourceDir" -P (Join-Path $UpstreamDir 'cmake\MakeExt.cmake')
     Assert-LastExit 'cmake MakeExt.cmake'
 } finally {
     Pop-Location
