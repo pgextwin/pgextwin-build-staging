@@ -94,7 +94,7 @@ try {
  ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
  $aboutJson=Join-Path $root 'about.json'
  N cargo @('about','generate','--locked','--offline','--fail','--manifest-path',$c.manifestPath,'--config',$aboutCfg,'--target',$c.target,'--no-default-features','--features','pg17','--format','json','--output-file',$aboutJson)
- N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features','pg17','--exclude-dev','--locked','--offline','check','--config',$denyCfg,'licenses')
+ N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features','pg17','--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
  $about=Get-Content -Raw -LiteralPath $aboutJson | ConvertFrom-Json
  if (@($about.licenses).Count -lt 1) { throw 'license text missing' }
  $notice=Join-Path $payload 'licenses\THIRD_PARTY_NOTICES.txt'
