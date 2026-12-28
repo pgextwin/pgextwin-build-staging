@@ -11,10 +11,10 @@ SELECT pg_stat_statements_reset();
 SELECT pg_stat_kcache_reset();
 -- write probe: WAL is flushed by this backend on commit
 INSERT INTO kcache_io_probe
-  SELECT 1000000 + i, repeat('y', 200) FROM generate_series(1, 5000) AS i; /*kcache_write_probe*/
+  SELECT 1000000 + i AS kcache_write_probe, repeat('y', 200) FROM generate_series(1, 5000) AS i;
 -- read probe: full scan (OS-cache reads still go through ReadFile on Windows)
-SELECT count(*) AS rows_seen, sum(length(payload)) AS payload_bytes
-  FROM kcache_io_probe; /*kcache_read_probe*/
+SELECT count(*) AS kcache_read_probe, sum(length(payload)) AS payload_bytes
+  FROM kcache_io_probe;
 SELECT CASE WHEN s.query LIKE '%kcache_write_probe%' THEN 'write'
             WHEN s.query LIKE '%kcache_read_probe%'  THEN 'read' END AS probe,
        k.plan_reads, k.plan_writes, k.exec_reads, k.exec_writes,
