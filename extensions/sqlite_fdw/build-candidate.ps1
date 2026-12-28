@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$PgRoot,
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
-    [Parameter(Mandatory = $true)][string]$DistDir
+    [Parameter(Mandatory = $true)][string]$DistDir,
+    [Parameter(Mandatory = $true)][ValidateSet(15,16,17)][int]$PgMajor
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -25,7 +26,7 @@ function Assert-Pinned([string]$Commit, [string]$Tree, [hashtable]$Blobs) {
 $pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
 if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
 $pgVersion = (& $pgConfig --version).Trim(); Assert-LastExit 'pg_config --version'
-if ($pgVersion -notmatch '^PostgreSQL 18\.') { throw "Expected PostgreSQL 18, got: $pgVersion" }
+if ($pgVersion -notmatch "^PostgreSQL $PgMajor\.") { throw "Expected PostgreSQL $PgMajor, got: $pgVersion" }
 $includedirServer = (& $pgConfig --includedir-server).Trim()
 $includedir = (& $pgConfig --includedir).Trim()
 $libdir = (& $pgConfig --libdir).Trim()
@@ -86,21 +87,17 @@ Expand-Archive -LiteralPath $sqliteZip -DestinationPath $work -Force
 $sqliteDir = Join-Path $work 'sqlite-amalgamation-3460000'
 if (-not (Test-Path -LiteralPath (Join-Path $sqliteDir 'sqlite3.c'))) { throw 'sqlite3.c not found after expand' }
 
-# PG18 candidate patch (patches/pg18-api.patch): PathKey.pk_strategy ->
-# pk_cmptype (CompareType) + get_opfamily_member_for_cmptype();
-# create_foreignscan/join/upper_path gained an int width argument,
-# cost_sort gained a parallel_workers argument, ExplainState definition
-# moved to commands/explain_state.h;
-# a #if inside list_make4() arguments (rejected by MSVC) is hoisted.
-# Applied to a copy; the pinned upstream checkout stays byte-exact.
+# Apply the MSVC preprocessor hoist only; PG15-17 retain their original API.
+# Applied in scratch; the pinned upstream checkout stays byte-exact.
 $srcCopy = Join-Path $work 'src'
 [void][IO.Directory]::CreateDirectory($srcCopy)
 Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.git' } |
     ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $srcCopy -Recurse -Force }
-& git -C $srcCopy apply --whitespace=nowarn (Join-Path $PSScriptRoot 'patches\pg18-api.patch')
-Assert-LastExit 'git apply pg18-api.patch'
-if ((Get-Content -LiteralPath (Join-Path $srcCopy 'deparse.c') -Raw) -match 'pk_strategy') { throw 'pk_strategy remains after PG18 patch' }
-Write-Host 'PG18 API patch applied to source copy'
+& git -C $srcCopy apply --check --whitespace=nowarn (Join-Path $PSScriptRoot 'patches\msvc-list-make4.patch')
+Assert-LastExit 'git apply --check msvc-list-make4.patch'
+& git -C $srcCopy apply --whitespace=nowarn (Join-Path $PSScriptRoot 'patches\msvc-list-make4.patch')
+Assert-LastExit 'git apply msvc-list-make4.patch'
+Write-Host 'MSVC list_make4 preprocessor hoist applied to source copy'
 $exports = @('Pg_magic_func',
     'sqlite_fdw_handler', 'pg_finfo_sqlite_fdw_handler',
     'sqlite_fdw_validator', 'pg_finfo_sqlite_fdw_validator',
@@ -186,13 +183,12 @@ sqlite_fdw $Version - unofficial Windows x64 candidate build by pgextwin
 Upstream: pgspider/sqlite_fdw, tag v$Version
 Upstream commit: $ExpectedCommit
 Upstream tree: $ExpectedTree
-PostgreSQL: $pgVersion (major 18), Windows x64
+PostgreSQL: $pgVersion (major $PgMajor), Windows x64
 License: PostgreSQL-style licence; see License (Copyright (c) 2018
 TOSHIBA CORPORATION; Copyright (c) 2011-2016 EnterpriseDB Corporation).
 Upstream v$Version lists PG13-17 in its Makefile PGXS gate. The only
-source modification is patches/pg18-api.patch (PostgreSQL 18 API
-adaptation: PathKey pk_cmptype/CompareType, width argument of
-create_foreignscan/join/upper_path, MSVC list_make4 hoist), applied
+source modification is patches/msvc-list-make4.patch (MSVC list_make4
+preprocessor hoist, preserving the PG15-17 API), applied
 at build time to a copy and included in the embedded source ZIP
 under pgextwin/patches/.
 
@@ -213,7 +209,7 @@ Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.g
 $addDir = Join-Path $srcRoot 'pgextwin'; [void][IO.Directory]::CreateDirectory($addDir)
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-candidate.ps1') -Destination $addDir -Force
 [void][IO.Directory]::CreateDirectory((Join-Path $addDir 'patches'))
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\pg18-api.patch') -Destination (Join-Path $addDir 'patches') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\msvc-list-make4.patch') -Destination (Join-Path $addDir 'patches') -Force
 [IO.File]::WriteAllText((Join-Path $addDir 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
 $pkgStage = Join-Path $work 'pkg-stage'
 foreach ($d in @('lib', 'share\extension', 'source', 'licenses')) { [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d)) }
@@ -228,7 +224,7 @@ Copy-Item -LiteralPath (Join-Path $UpstreamDir 'License') -Destination (Join-Pat
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses\SQLite-PUBLIC-DOMAIN.txt') -Destination (Join-Path $pkgStage 'licenses\SQLite-PUBLIC-DOMAIN.txt') -Force
 [IO.File]::WriteAllText((Join-Path $pkgStage 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
 [IO.File]::WriteAllText((Join-Path $pkgStage 'package-info.txt'), $notice + "`nsqlite_fdw.dll sha256: $dllHash`n", [Text.UTF8Encoding]::new($false))
-$zipName = "sqlite_fdw-$Version-pg18-windows-x64-candidate.zip"
+$zipName = "sqlite_fdw-$Version-pg$PgMajor-windows-x64-candidate.zip"
 $zipPath = Join-Path $DistDir $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $pkgStage '*') -DestinationPath $zipPath -Force
@@ -241,7 +237,7 @@ foreach ($required in @('lib/sqlite_fdw.dll', 'share/extension/sqlite_fdw.contro
 }
 $sourceEntries = Get-ZipEntries $sourceZipInPkg
 foreach ($required in @("sqlite_fdw-$Version/License", "sqlite_fdw-$Version/sqlite_fdw.c",
-                        "sqlite_fdw-$Version/sqlite_fdw.control", "sqlite_fdw-$Version/pgextwin/build-candidate.ps1", "sqlite_fdw-$Version/pgextwin/patches/pg18-api.patch")) {
+                        "sqlite_fdw-$Version/sqlite_fdw.control", "sqlite_fdw-$Version/pgextwin/build-candidate.ps1", "sqlite_fdw-$Version/pgextwin/patches/msvc-list-make4.patch")) {
     if ($sourceEntries -notcontains $required) { throw "Source ZIP missing entry: $required" }
 }
 $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
@@ -249,7 +245,7 @@ $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerIn
 [IO.File]::WriteAllText((Join-Path $DistDir 'SHA256SUMS.txt'), "$zipHash  $zipName`n", [Text.Encoding]::ASCII)
 $info = [ordered]@{ extension='sqlite_fdw'; version=$Version; candidateOnly=$true
     upstreamRepository='pgspider/sqlite_fdw'; upstreamTag="v$Version"; upstreamCommit=$ExpectedCommit; upstreamTree=$ExpectedTree
-    postgresql=$pgVersion; architecture='x64'; license='PostgreSQL'
+    postgresql=$pgVersion; postgresqlMajor=$PgMajor; architecture='x64'; license='PostgreSQL'
     bundledSqlite=$SqliteVersion; sqliteAmalgamationSha256=$SqliteZipSha256
     dllBytes=$dllSize; dllSha256=$dllHash; exportsVerified=$exports.Count; smokeChecksTrue=8
     zip=$zipName; zipSha256=$zipHash; zipEntries=$entries; sourceZipEntries=$sourceEntries }

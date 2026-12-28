@@ -2,7 +2,7 @@
   "build": {
     "additions": [
       "SQLite amalgamation 3.46.0 (sqlite3.c) statically linked into sqlite_fdw.dll; no runtime sqlite3.dll dependency",
-      "patches/pg18-api.patch (PG18 CompareType API adaptation of deparse.c, applied to a copy at build time)"
+      "patches/msvc-list-make4.patch (MSVC preprocessor hoist, preserving PostgreSQL 15-17 API; scratch only)"
     ],
     "bundledComponents": [
       {
@@ -36,10 +36,12 @@
   "name": "sqlite_fdw",
   "postgresql": {
     "majors": [
-      18
+      15,
+      16,
+      17
     ],
-    "note": "PG18 single-frame candidate first. Upstream v2.5.0 Makefile PGXS gate lists PG13-17 only and deparse.c uses pre-PG18 PathKey.pk_strategy; candidate applies patches/pg18-api.patch to a copy and smoke-tests against PG18. PG15-17,19 are later frames.",
-    "testedMinor": "18.7"
+    "note": "Follow-on candidate probes; PG15 first. PG18 successful in #1754; upstream v2.5.0 Makefile PG13-17. PG19 outside this workflow.",
+    "testedMinor": null
   },
   "schemaVersion": 1,
   "upstream": {

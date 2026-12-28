@@ -1,0 +1,17 @@
+--- a/sqlite_fdw.c
++++ b/sqlite_fdw.c
+@@ -2341,12 +2341,13 @@
+ 	 * Update the fdw_private list that will be available to the executor.
+ 	 * Items in the list must match enum FdwDirectModifyPrivateIndex, above.
+ 	 */
+-	fscan->fdw_private = list_make4(makeString(sql.data),
+ #if PG_VERSION_NUM >= 150000
++	fscan->fdw_private = list_make4(makeString(sql.data),
+ 									makeBoolean((retrieved_attrs != NIL)),
+ 									retrieved_attrs,
+ 									makeBoolean(plan->canSetTag));
+ #else
++	fscan->fdw_private = list_make4(makeString(sql.data),
+ 									makeInteger(0),
+ 									retrieved_attrs,
+ 									makeInteger(plan->canSetTag));
