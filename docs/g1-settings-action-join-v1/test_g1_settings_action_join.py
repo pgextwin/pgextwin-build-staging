@@ -8,22 +8,26 @@ import unittest
 from pathlib import Path
 import g1_settings_action_join as j
 import archive27_presentation as ar
+import g1_triage_binding as tr
 
 HERE=Path(__file__).resolve().parent
 BASE=Path(os.environ["PGEXTWIN_1608_INPUT_DIR"])
 MEASUREMENT=Path(os.environ["PGEXTWIN_1594_MEASUREMENT"])
+TRIAGE=Path(os.environ["PGEXTWIN_1623_TRIAGE"])
+TRIAGE_BASELINE=Path(os.environ["PGEXTWIN_1622_TRIAGE_BASELINE"])
 
 class ConvergenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.result=j.compose(BASE,MEASUREMENT)
+        cls.result=j.compose(BASE,MEASUREMENT,triage_path=TRIAGE,triage_baseline_path=TRIAGE_BASELINE)
         cls.targets={r["repositoryId"]:r for l in cls.result["lines"] for r in l["targets"]}
         cls.actions=[a for l in cls.result["lines"] for a in l["actionInputs"]]
         cls.readiness=json.loads((BASE/"phase-b-cutover-readiness.json").read_text(encoding="utf-8"))
         engine=j.existing("engine");build=j.existing("build");cls.exact_targets,snapshot=engine.load_inputs()
         _,current=j.admin.load();_,current=j.admin.merge_additional(current);_,current=j.admin.merge_protection(current)
         _,current,availability=j.admin.merge_namespace(current)
-        cls.actual_plan,_=j.admin.target_inputs(build.load(build.SETTINGS),current,availability,engine,cls.exact_targets,snapshot)
+        cls.settings=build.load(build.SETTINGS)
+        cls.actual_plan,cls.input_delta=j.admin.target_inputs(cls.settings,current,availability,engine,cls.exact_targets,snapshot)
     def test_existing_scope_and_order(self):
         self.assertEqual([x["line"] for x in self.result["lines"]],["BUILD_LINE","CATALOG_LINE"])
         self.assertEqual(set(self.targets),{1405931353,1512723678,1405939279,1512723737})
@@ -78,6 +82,43 @@ class ConvergenceTests(unittest.TestCase):
         bad_plan=copy.deepcopy(self.actual_plan)
         bad_plan["steps"][0]["repository_id"]=self.actual_plan["archive_ids"][0]
         with self.assertRaises(ValueError):ar.join_archive(ar.load(),self.readiness,self.exact_targets,bad_plan)
+    def test_actual_planner_to_triage_join_without_approval(self):
+        b=self.result["existingPlannerTriageBinding"]
+        self.assertEqual((b["existingUnsuppliedBefore"],b["existingUnsuppliedAfter"]),(17,17))
+        self.assertEqual(b["existingCategoryCounts"],{"owner_batch_approval":16,"pre_approval_measurable":0,"phase_b_execution_time_observed":1})
+        self.assertEqual({x["key"] for x in b["mappedRows"]},set(self.actual_plan["unsupplied"]))
+        self.assertEqual(b["actualKeyMatches"],17)
+        self.assertEqual(b["ownerApprovedTargetCount"],0)
+        self.assertEqual(b["newlySuppliedKeys"],[])
+        for row in b["mappedRows"]:
+            self.assertTrue(row["currentObservationAvailable"])
+            self.assertFalse(row["targetPayloadSupplied"])
+            self.assertFalse(row["canResolveFromPreApprovalMeasurement"])
+            self.assertIsNone(row["ownerApprovedValue"])
+        runtime=next(x for x in b["mappedRows"] if x["category"]=="phase_b_execution_time_observed")
+        self.assertEqual(runtime["key"],"legacy_catalog.existing_pages_stop_observed")
+        self.assertEqual(runtime["existingPlannerStep"],"C-2")
+        self.assertEqual(runtime["basis"],"existing_C2_Pages_currently_enabled_stop_not_observed")
+        self.assertTrue(all(b["g1ExactTargetPresentationMaterials"].values()))
+        self.assertEqual(b["existingG1InputConvergence"],"1/1")
+        self.assertFalse(b["existingPlannerSettingsReady"])
+        self.assertIsNone(b["ownerSelection"]);self.assertIsNone(b["phaseBExecutionApproval"])
+        self.assertTrue(b["notAuthorizationOrFinalPrerequisiteClosure"])
+    def test_triage_binding_rejects_stale_or_promoted_inputs(self):
+        triage,source=tr.load(TRIAGE,TRIAGE_BASELINE)
+        archive=self.result["archive27"]
+        def evaluate(t,s,p,settings):
+            return tr.connect(t,s,p,settings,archive,self.input_delta)
+        bad=copy.deepcopy(triage);bad["categories"]["owner_batch_approval"][0]["ownerApprovedValue"]={"enabled":True}
+        with self.assertRaises(ValueError):evaluate(bad,source,self.actual_plan,self.settings)
+        bad=copy.deepcopy(triage);bad["categories"]["pre_approval_measurable"].append(bad["categories"]["owner_batch_approval"].pop())
+        with self.assertRaises(ValueError):evaluate(bad,source,self.actual_plan,self.settings)
+        bad=copy.deepcopy(self.actual_plan);bad["unsupplied"].pop()
+        with self.assertRaises(ValueError):evaluate(triage,source,bad,self.settings)
+        bad=copy.deepcopy(self.actual_plan)
+        next(a for a in bad["steps"] if a["step"]=="C-2" and a["kind"]=="require_pages_stopped")["currentObserved"]["present"]=False
+        with self.assertRaises(ValueError):evaluate(triage,source,bad,self.settings)
+        with self.assertRaises(ValueError):tr.load(TRIAGE_BASELINE,TRIAGE_BASELINE)
     def test_clean_specific_goals_from_existing_comparators(self):
         b={r["field"]:r for r in self.targets[1512723678]["goalComparisons"]}
         c={r["field"]:r for r in self.targets[1512723737]["goalComparisons"]}
@@ -243,12 +284,12 @@ class ConvergenceTests(unittest.TestCase):
         self.assertFalse(self.result["settingsChanged"])
     def test_cli_deterministic_and_candidate_matches(self):
         p=subprocess.run([sys.executable,"-B",str(HERE/"g1_settings_action_join.py"),
-                          "--readiness-dir",str(BASE),"--measurement",str(MEASUREMENT)],
+                          "--readiness-dir",str(BASE),"--measurement",str(MEASUREMENT),"--triage-input",str(TRIAGE),"--triage-baseline",str(TRIAGE_BASELINE)],
                          capture_output=True,text=True,check=True)
         self.assertEqual(json.loads(p.stdout),self.result)
         candidate=HERE/"g1-settings-action-input.json"
         if candidate.exists():self.assertEqual(candidate.read_text(encoding="utf-8"),p.stdout)
     def test_wrong_measured_source_rejected(self):
-        with self.assertRaises(ValueError):j.compose(BASE,BASE/"phase-b-cutover-readiness.json")
+        with self.assertRaises(ValueError):j.compose(BASE,BASE/"phase-b-cutover-readiness.json",triage_path=TRIAGE,triage_baseline_path=TRIAGE_BASELINE)
 
 if __name__=="__main__":unittest.main()
