@@ -179,7 +179,8 @@ $objPaths = @()
 foreach ($src in $sources) {
     $obj = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
     $objPaths += $obj
-    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS {0} /c "{1}" /Fo"{2}"' -f
+    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
+        (Join-Path $PSScriptRoot 'compat\windows-compat.h'),
         ($includeFlags -join ' '), (Join-Path $UpstreamDir $src), $obj)
     $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
 }

@@ -54,6 +54,13 @@ ICU4C build-time archive must be matched per major), the usual
 formal-inclusion review, and owner approval. Nothing here is
 published or announced.
 
+One MSVC shim is force-included (`compat/windows-compat.h`):
+PostgreSQL 18's `fmgrprotos.h` declares `icu_unicode_version()` as a
+plain extern while `PG_FUNCTION_INFO_V1` declares it `PGDLLEXPORT`,
+which MSVC rejects (C2375, different linkage). The shim defines
+`PGDLLEXPORT` empty; DLL exports come from the generated linker
+`.def` file. No upstream source file is modified.
+
 `build-candidate.ps1` performs the pinned-identity check, the ICU
 detection/download, the MSVC build of the unmodified upstream sources,
 export verification, disposable-cluster smoke (`tests/smoke.sql`) and
