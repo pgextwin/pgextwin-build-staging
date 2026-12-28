@@ -6,6 +6,8 @@ $receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
 $root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
 $running=$false
 $fixtureProcess=$null
+$cargoOverrideCreated=$false
+$cargoScratchConfig=$null
 $launcher=Join-Path $PSScriptRoot 'fixture_server.py'
 function N([string]$Exe,[string[]]$Argv) {
  & $Exe @Argv | Out-Host
@@ -134,6 +136,51 @@ try {
  if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
  $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
  N cargo @('fetch','--locked')
+ # Run 52382344496 passed the C11 shim then hit three E0308 root aliases in pgrx-pg-sys 0.19.2.
+ # Backport exactly the three casts from merged pgrx #2524 using the byte-pinned crate already fetched into this run's isolated CARGO_HOME.
+ # The official Cargo paths override keeps the dependency manifest and lock unchanged; registry bytes are never edited.
+ $aliasFix=$c.windowsPg19PgrxAliasBackport
+ $actualLockBlob=(& git hash-object --no-filters (Join-Path $src 'Cargo.lock')).Trim()
+ if ($LASTEXITCODE -ne 0 -or $actualLockBlob -cne $aliasFix.crate.lockBlob -or $c.pgrxVersion -cne $aliasFix.crate.version) { throw 'pgrx backport lock or crate version mismatch' }
+ $cachedCrates=@(Get-ChildItem -LiteralPath (Join-Path $env:CARGO_HOME 'registry\cache') -Recurse -File -Filter $aliasFix.crate.cacheFile)
+ if ($cachedCrates.Count -ne 1) { throw 'locked pgrx-pg-sys cached crate missing or ambiguous' }
+ $pgrxCrateHash=Get-ProbeSha256 $cachedCrates[0].FullName
+ if ($pgrxCrateHash -cne $aliasFix.crate.sha256) { throw 'locked pgrx-pg-sys cached crate SHA mismatch' }
+ N 'tar.exe' @('-xzf',$cachedCrates[0].FullName,'-C',$root)
+ $crateRoot=Join-Path $root 'pgrx-pg-sys-0.19.2'
+ $includeRs=Join-Path $crateRoot 'src\include.rs'
+ $pgrxIncludeBefore=Get-ProbeSha256 $includeRs
+ $includeBlob=(& git hash-object --no-filters $includeRs).Trim()
+ if ($LASTEXITCODE -ne 0 -or $includeBlob -cne $aliasFix.include.preimageBlob -or $pgrxIncludeBefore -cne $aliasFix.include.preimageSha256) { throw 'pgrx include.rs preimage mismatch' }
+ $utf8=[Text.UTF8Encoding]::new($false,$true)
+ $includeText=[IO.File]::ReadAllText($includeRs,$utf8)
+ $oldAliases=@(
+  '        pub const BUFFER_LOCK_UNLOCK: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_UNLOCK;',
+  '        pub const BUFFER_LOCK_SHARE: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_SHARE;',
+  '        pub const BUFFER_LOCK_EXCLUSIVE: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_EXCLUSIVE;'
+ ) -join "`n"
+ $newAliases=@(
+  '        pub const BUFFER_LOCK_UNLOCK: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_UNLOCK as u32;',
+  '        pub const BUFFER_LOCK_SHARE: u32 = crate::pg19::BufferLockMode::BUFFER_LOCK_SHARE as u32;',
+  '        pub const BUFFER_LOCK_EXCLUSIVE: u32 =',
+  '            crate::pg19::BufferLockMode::BUFFER_LOCK_EXCLUSIVE as u32;'
+ ) -join "`n"
+ $firstAlias=$includeText.IndexOf($oldAliases,[StringComparison]::Ordinal)
+ if ($firstAlias -lt 0 -or $firstAlias -ne $includeText.LastIndexOf($oldAliases,[StringComparison]::Ordinal)) { throw 'pgrx alias preimage not unique' }
+ $patchedInclude=$includeText.Replace($oldAliases,$newAliases)
+ if ($patchedInclude.Replace($newAliases,$oldAliases) -cne $includeText) { throw 'pgrx alias inverse mismatch' }
+ [IO.File]::WriteAllText($includeRs,$patchedInclude,$utf8)
+ $pgrxIncludeAfter=Get-ProbeSha256 $includeRs
+ $patchedBlob=(& git hash-object --no-filters $includeRs).Trim()
+ if ($LASTEXITCODE -ne 0 -or $patchedBlob -cne $aliasFix.include.postimageBlob -or $pgrxIncludeAfter -cne $aliasFix.include.postimageSha256) { throw 'pgrx include.rs postimage mismatch' }
+ $cargoScratch=Join-Path $root '.cargo'
+ New-Item -ItemType Directory -Path $cargoScratch | Out-Null
+ $cargoScratchConfig=Join-Path $cargoScratch 'config.toml'
+ [IO.File]::WriteAllText($cargoScratchConfig,'paths = ["pgrx-pg-sys-0.19.2"]' + [char]10,$utf8)
+ $cargoOverrideCreated=$true
+ $r.pgrxAliasBackport=@{sourceRun=52382344496;officialPr=2524;crateVersion=$aliasFix.crate.version;originalCrateSha256=$pgrxCrateHash;includeBeforeSha256=$pgrxIncludeBefore;includeAfterSha256=$pgrxIncludeAfter;casts=3;mode='scratch Cargo paths';registryMutated=$false;modifiedDependency=$true}
+ if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'pgrx alias backport changed lock' }
+ Write-Host 'PG19 pgrx-pg-sys 0.19.2 exact three-cast scratch backport prepared; original lock preserved'
  $env:CARGO_NET_OFFLINE='true'
  $r.stage='build';$out=Join-Path $root 'packages'
  New-Item -ItemType Directory -Path $out | Out-Null
@@ -208,6 +255,8 @@ try {
  $metaText=(& cargo metadata --locked --offline --format-version 1 --manifest-path $c.manifestPath --no-default-features --features $features --filter-platform $c.target | Out-String)
  if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
  $meta=$metaText | ConvertFrom-Json
+ $resolvedPgSys=@($meta.packages | Where-Object { $_.name -ceq 'pgrx-pg-sys' -and $_.version -ceq '0.19.2' })
+ $r.pgrxAliasBackport.scratchManifestObservedByMetadata=(@($resolvedPgSys | Where-Object { [IO.Path]::GetFullPath($_.manifest_path) -ieq [IO.Path]::GetFullPath((Join-Path $crateRoot 'Cargo.toml')) }).Count -eq 1)
  # The selected nonvirtual manifest is the graph root; avoid unrelated wasm/optional workspace members.
  if (-not $meta.resolve.root) { throw 'selected wrapper dependency root missing' }
  $pending=[System.Collections.Generic.Queue[string]]::new()
@@ -286,8 +335,11 @@ finally {
  } finally {
   try { if ($running) { & (Join-Path $pgBin 'pg_ctl.exe') -D $data -m immediate -w stop | Out-Host } }
   finally {
-   $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $receipt -Encoding utf8
-   if ($src -and (Get-Location).Path -eq $src) { Pop-Location }
+   try { if ($cargoOverrideCreated) { Remove-Item -LiteralPath $cargoScratchConfig -Force } }
+   finally {
+    $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $receipt -Encoding utf8
+    if ($src -and (Get-Location).Path -eq $src) { Pop-Location }
+   }
   }
  }
 }
