@@ -1,0 +1,74 @@
+{
+  "pack_id": "phase-b-c4-pages-enable-observation-pack-v1",
+  "doc_file": "docs/phase-b-c4-pages-enable-observation-pack-v1/C4-CLEAN-CATALOG-PAGES-ENABLE-OBSERVATION-PACK.md",
+  "phase_b_step": "C-4",
+  "prerequisite_step": "C-2 (#1653 legacy_catalog.existing_pages_stop_observed=true) & C-3",
+  "next_downstream_step": "registry/current.json genuine generation (#1632)",
+  "rollback_references": ["CR-1..6", "#1519"],
+  "related_prs_no_duplication": {
+    "c2_runtime_observation_pack": 1653,
+    "g1_final_presentation_integrated": 1652,
+    "g1_batch_decision_16_pack": 1651,
+    "rollback_decision_sheet": 1519,
+    "registry_genuine_generation_pack": 1632
+  },
+  "pass_criteria_all_required": [
+    "pages_api_enabled_url_match_and_https_enforced",
+    "initial_pages_deploy_completed_success",
+    "anonymous_http_200_en_ja_serving_clean_catalog",
+    "safety_boundary_violations_zero"
+  ],
+  "unresolved_policy": {
+    "fail_closed": true,
+    "max_retries": 3,
+    "retry_interval_seconds": 60,
+    "forbid_guessed_pass": true,
+    "halt_before_step": "registry/current.json (#1632)"
+  },
+  "rollback_triggers_any_one": [
+    "deploy_failure_or_persistent_404_5xx_after_3_retries",
+    "pages_url_collision_or_tls_https_failure",
+    "safety_boundary_leak_private_info_or_personal_email"
+  ],
+  "observation_record_template": {
+    "observed_at_utc": null,
+    "observed_at_jst": null,
+    "c2_prerequisite_ref": null,
+    "pages_api_status": null,
+    "pages_api_html_url": null,
+    "pages_api_https_enforced": null,
+    "initial_deploy_run_id": null,
+    "initial_deploy_conclusion": null,
+    "initial_deploy_commit_sha": null,
+    "anonymous_en_http_status": null,
+    "anonymous_ja_http_status": null,
+    "anonymous_checked_at_utc": null,
+    "safety_boundary_violation_count": null,
+    "retry_count": null,
+    "verdict": null,
+    "rollback_triggered": null,
+    "rollback_ref": null,
+    "recorded_by": null,
+    "notes": null
+  },
+  "numerator_movement": {
+    "phase_b_c4_runtime_observation_rollback_pack": "0/1 -> 1/1"
+  },
+  "real_process_numerators_unchanged": {
+    "g1_real_check": "0/1",
+    "phase_b_real_cutover": "0/2",
+    "registry_real_generation": "0/1",
+    "signed_feed_real_asset": "0/1",
+    "cli_production_verification": "0/6",
+    "public_docs_candidate_apply_docs": "60/68",
+    "public_docs_candidate_apply_placements": "74/84",
+    "public_docs_clean_main_apply_docs": "0/68",
+    "public_docs_clean_main_apply_placements": "0/84",
+    "not_included_live_display": "8/29",
+    "not_included_live_cutover": "0/21",
+    "external_verification_real": "0/1",
+    "seo_external_measures_real": "0/6",
+    "upstream_approved": "0/79",
+    "upstream_sent": "0/79"
+  }
+}
