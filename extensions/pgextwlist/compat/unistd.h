@@ -6,7 +6,11 @@
 #ifndef PGEXTWIN_COMPAT_UNISTD_H
 #define PGEXTWIN_COMPAT_UNISTD_H
 #include <io.h>
-#include <sys/stat.h>
+/* Do not include <sys/stat.h> here: this header is seen before postgres.h,
+ * and PostgreSQL's port/win32_port.h redefines struct stat for MSVC;
+ * including the CRT header first causes a redefinition error. The
+ * upstream files include <sys/stat.h> themselves where needed, and
+ * S_ISDIR is defined directly below. */
 #ifndef F_OK
 #define F_OK 0
 #endif
@@ -20,6 +24,6 @@
 #define X_OK 0
 #endif
 #ifndef S_ISDIR
-#define S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
+#define S_ISDIR(m) (((m) & 0170000) == 0040000)
 #endif
 #endif
