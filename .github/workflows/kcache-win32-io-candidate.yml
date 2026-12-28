@@ -60,6 +60,17 @@ jobs:
           $before = Invoke-Compile "$out\before.obj" "$out\before.log"
           if ($before -match 'C4273') { Write-Host 'C4273_REPRODUCED unpatched=true' }
           else { Write-Host 'C4273_NOT_SEEN unpatched=true' }
+          $exportsBase = @('Pg_magic_func','_PG_init','pg_stat_kcache_reset','pg_stat_kcache',
+                       'pg_stat_kcache_2_1','pg_stat_kcache_2_2','pg_stat_kcache_2_3',
+                       'pg_finfo_pg_stat_kcache_reset','pg_finfo_pg_stat_kcache',
+                       'pg_finfo_pg_stat_kcache_2_1','pg_finfo_pg_stat_kcache_2_2',
+                       'pg_finfo_pg_stat_kcache_2_3')
+          @('LIBRARY pg_stat_kcache','EXPORTS') + @($exportsBase | ForEach-Object { "  $_" }) |
+            Set-Content -LiteralPath "$out\unpatched.def" -Encoding ascii
+          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\unpatched.def" `
+              "/OUT:$out\pg_stat_kcache-unpatched.dll" "$out\before.obj" "$pg\lib\postgres.lib"
+          if ($LASTEXITCODE -ne 0) { throw "unpatched link failed ($LASTEXITCODE)" }
+          Copy-Item "$out\pg_stat_kcache-unpatched.dll" "$pg\lib\pg_stat_kcache-unpatched.dll"
           git -C $up apply --check "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\pg_stat_kcache-win32-io.patch"
           if ($LASTEXITCODE -ne 0) { throw 'patch does not apply cleanly' }
           git -C $up apply "$env:GITHUB_WORKSPACE\candidate\pg_stat_kcache-win32-io\pg_stat_kcache-win32-io.patch"
