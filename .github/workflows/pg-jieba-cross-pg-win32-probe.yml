@@ -1,0 +1,44 @@
+name: pg_jieba Windows single-PG follow-on candidate
+run-name: "pg_jieba PG${{ inputs.pg_major }} / ${{ github.ref_name }}"
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['15', '16', '17', '19']
+      expected_commit:
+        description: Exact candidate commit (40 hexadecimal characters)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pg-jieba-cross-pg-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  single-major:
+    if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Candidate build, smoke, scratch package
+        shell: pwsh
+        env:
+          TARGET_PG_MAJOR: ${{ inputs.pg_major }}
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          ./candidate/pg_jieba-cross-pg/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
+      - name: Upload result receipt only
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pg-jieba-pg${{ inputs.pg_major }}-probe-receipt
+          path: ${{ runner.temp }}/pg-jieba-cross-pg-receipt.json
+          retention-days: 7
+          if-no-files-found: error
