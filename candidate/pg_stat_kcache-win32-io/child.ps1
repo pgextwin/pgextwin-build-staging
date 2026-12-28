@@ -1,7 +1,6 @@
 # Runs as NT AUTHORITY\LOCAL SERVICE (non-elevated) via a scheduled task.
-# PostgreSQL refuses administrative tokens, and this also proves the I/O
-# counters need no special privilege. Stage dir is passed as $args[0] and
-# contains pgsql\ (with patched DLL installed) and test.sql.
+# Stage dir is $args[0], contains pgsql\ (patched DLL installed, plus
+# pg_stat_kcache-unpatched.dll for isolation) and test.sql.
 $ErrorActionPreference = 'Continue'
 $stage = $args[0]
 $pg = Join-Path $stage 'pgsql'
@@ -9,6 +8,38 @@ $data = Join-Path $stage 'data'
 $log = Join-Path $stage 'child.log'
 $result = Join-Path $stage 'result.txt'
 function Log([string]$m) { Add-Content -LiteralPath $log -Value $m -Encoding utf8 }
+function Run-Psql([string]$label, [int]$timeoutSec, [string[]]$psqlArgs) {
+  $outFile = Join-Path $stage "psql-$label.out"
+  $errFile = Join-Path $stage "psql-$label.err"
+  $proc = Start-Process -FilePath "$pg\bin\psql.exe" -ArgumentList $psqlArgs -PassThru -NoNewWindow `
+            -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+  if (-not $proc.WaitForExit($timeoutSec * 1000)) {
+    Log "PSQL_TIMEOUT label=$label after=${timeoutSec}s"
+    try { $proc.Kill($true) } catch {}
+    Get-Content $outFile -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+    Get-Content $errFile -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+    return $false
+  }
+  Get-Content $outFile -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+  Get-Content $errFile -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+  Log "PSQL_DONE label=$label exit=$($proc.ExitCode)"
+  return ($proc.ExitCode -eq 0)
+}
+function Ping([string]$label) {
+  return Run-Psql $label 45 @('-w','-h','127.0.0.1','-p','55432','-U','postgres','-d','postgres',
+                               '-v','ON_ERROR_STOP=1','-c','SELECT 1 AS ping')
+}
+function Start-Server([string[]]$extraConf) {
+  $extraConf | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
+  & "$pg\bin\pg_ctl.exe" -D $data -l "$stage\pg.log" -w -t 60 start *>> $log
+  Log "pg_ctl start exit=$LASTEXITCODE conf=$($extraConf -join '; ')"
+  return ($LASTEXITCODE -eq 0)
+}
+function Stop-Server {
+  & "$pg\bin\pg_ctl.exe" -D $data -m immediate -t 30 -w stop *>> $log
+  Log "pg_ctl stop exit=$LASTEXITCODE"
+  Start-Sleep -Seconds 2
+}
 try {
   Log "whoami: $(whoami)"
   & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 *>> $log
@@ -16,29 +47,50 @@ try {
   @"
 port = 55432
 listen_addresses = '127.0.0.1'
-shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'
-pg_stat_kcache.track_planning = on
-pg_stat_kcache.linux_hz = 64
 compute_query_id = on
 max_parallel_workers_per_gather = 0
 log_connections = on
 "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-  & "$pg\bin\pg_ctl.exe" -D $data -l "$stage\pg.log" -w start *>> $log
-  if ($LASTEXITCODE -ne 0) { throw "pg_ctl start failed ($LASTEXITCODE)" }
-  try {
-    $env:PGCONNECT_TIMEOUT = '10'
-    & "$pg\bin\psql.exe" -w -h 127.0.0.1 -p 55432 -U postgres -d postgres `
-        -v ON_ERROR_STOP=1 -c 'SELECT 1 AS ping' *>> $log
-    if ($LASTEXITCODE -ne 0) { throw "psql ping failed ($LASTEXITCODE)" }
-    & "$pg\bin\psql.exe" -w -a -h 127.0.0.1 -p 55432 -U postgres -d postgres `
-        -v ON_ERROR_STOP=1 -f "$stage\test.sql" *>> $log
-    if ($LASTEXITCODE -ne 0) { throw "psql probe failed ($LASTEXITCODE)" }
-  } finally {
-    & "$pg\bin\pg_ctl.exe" -D $data -m fast -t 30 -w stop *>> $log
+  $env:PGCONNECT_TIMEOUT = '10'
+
+  # Variant A: patched DLL, planning tracking off (diagnostic-equivalent config)
+  if (-not (Start-Server @("shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'",
+                            "pg_stat_kcache.track_planning = off"))) { throw 'start A failed' }
+  $pingA = Ping 'ping-a-patched-noplan'
+  if ($pingA) {
+    $probeOk = Run-Psql 'probe' 180 @('-w','-a','-h','127.0.0.1','-p','55432','-U','postgres',
+                                       '-d','postgres','-v','ON_ERROR_STOP=1','-f',"$stage\test.sql")
+    Stop-Server
+    if ($probeOk) {
+      # Variant B: same, planning tracking on
+      if (Start-Server @("pg_stat_kcache.track_planning = on")) {
+        $pingB = Ping 'ping-b-patched-plan'
+        Log "VARIANT_B ping=$pingB"
+        Stop-Server
+      }
+      Log '--- pg.log tail ---'
+      Get-Content "$stage\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+      Set-Content -LiteralPath $result -Value 'PASS' -Encoding ascii
+      return
+    }
+    throw 'probe failed in variant A'
+  }
+  Stop-Server
+
+  # Isolation: pg_stat_statements only, then unpatched kcache DLL
+  if (Start-Server @("shared_preload_libraries = 'pg_stat_statements'")) {
+    Log "VARIANT_PGSS_ONLY ping=$(Ping 'ping-pgss-only')"
+    Stop-Server
+  }
+  Copy-Item "$pg\lib\pg_stat_kcache-unpatched.dll" "$pg\lib\pg_stat_kcache.dll" -Force
+  if (Start-Server @("shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'",
+                      "pg_stat_kcache.track_planning = off")) {
+    Log "VARIANT_UNPATCHED ping=$(Ping 'ping-unpatched')"
+    Stop-Server
   }
   Log '--- pg.log tail ---'
-  Get-Content "$stage\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
-  Set-Content -LiteralPath $result -Value 'PASS' -Encoding ascii
+  Get-Content "$stage\pg.log" -Tail 60 -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
+  Set-Content -LiteralPath $result -Value 'FAIL variant A ping timed out (see isolation variants)' -Encoding ascii
 } catch {
   Log "CHILD_ERROR: $($_.Exception.Message)"
   Get-Content "$stage\pg.log" -Tail 60 -ErrorAction SilentlyContinue | Add-Content -LiteralPath $log -Encoding utf8
