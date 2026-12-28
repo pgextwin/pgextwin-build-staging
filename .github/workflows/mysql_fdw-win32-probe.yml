@@ -179,7 +179,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
           $conf = @('port = 55443', "listen_addresses = '127.0.0.1'", 'logging_collector = on', "log_directory = 'log'", "log_filename = 'postgresql.log'")
           Add-Content -LiteralPath "$data\postgresql.conf" -Value $conf -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w -t 60 start | Out-Host
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w -t 60 start *> "$env:RUNNER_TEMP\pgctl-start.log"
+          Get-Content "$env:RUNNER_TEMP\pgctl-start.log" -ErrorAction SilentlyContinue | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
             Write-Host 'PSQL_BEGIN select1'
