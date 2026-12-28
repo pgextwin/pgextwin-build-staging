@@ -176,15 +176,19 @@ $cmdLines = @(
     'if errorlevel 1 exit /b %errorlevel%',
     'cl 2>&1 | findstr /C:"Version"'
 )
+# PostgreSQL 19 headers use C11 _Noreturn/alignas; PG15-18 keep the
+# default standard of the already-verified build.
+$cStdFlag = if ($PgMajor -ge 19) { ' /std:c11' } else { '' }
 foreach ($src in $sources) {
-    $cmdLines += ('cl /nologo /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /I"{0}" /I"{1}" /I"{2}" /I"{3}" /I"{4}" /c "{5}" /Fo"{6}"' -f
+    $cmdLines += ('cl /nologo{7} /O2 /MD /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /I"{0}" /I"{1}" /I"{2}" /I"{3}" /I"{4}" /c "{5}" /Fo"{6}"' -f
         (Join-Path $includedirServer 'port\win32_msvc'),
         (Join-Path $includedirServer 'port\win32'),
         $includedirServer,
         $includedir,
         $UpstreamDir,
         (Join-Path $UpstreamDir "$src.c"),
-        (Join-Path $work "$src.obj"))
+        (Join-Path $work "$src.obj"),
+        $cStdFlag)
     $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
 }
 $objList = ($sources | ForEach-Object { '"' + (Join-Path $work "$_.obj") + '"' }) -join ' '
