@@ -1,4 +1,4 @@
-# pg_similarity candidate (PG18 Windows x64, single frame)
+# pg_similarity candidate (PG15-19 Windows x64)
 
 Candidate only: not a formal pgextwin inclusion, not an official
 upstream release, no upstream contact made from this candidate.
@@ -63,11 +63,12 @@ covering that prefix (e.g. `qgram('あ', 'い') = 0.4`). That is the
 upstream design, unchanged by the patch; it is pinned down by the
 new upstream regression test6 in the patch.
 
-Known separate issue, **not** changed here because it changes
-semantics: README says tokens are lowercase, but `PGS_IGNORE_CASE`
-is defined in `similarity.h`, which `tokenizer.c` does not include,
-so tokenization has always been case-sensitive
-(`block('EULER', 'euler') = 0`). Needs its own decision.
+## Known limitations
+
+- **Case-sensitive tokenization:** Although the upstream README states that tokens are lowercase, `PGS_IGNORE_CASE` never reaches `tokenizer.c` in the actual implementation. Uppercase and lowercase forms do not match each other (`block('EULER', 'euler') = 0`). This package ships with the current behaviour.
+- **Byte-by-byte UTF-8 tokenization for non-ASCII input:** By upstream design, non-ASCII input is tokenized byte by byte in UTF-8. Identical strings score `1`, while `qgram` scores `0.4` for single differing Japanese characters.
+- **`REINDEX` required for existing `gin_similarity_ops` indexes:** This build includes a pgextwin patch for empty/one-character `qgram` handling and GIN/sequential scan agreement. Existing `gin_similarity_ops` indexes built with an unpatched build must be `REINDEX`ed.
+- **Unofficial build:** This is an unofficial Windows x64 build by pgextwin (not an official upstream release), built from pinned upstream `master` commit `3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6` (control version `1.0`, BSD-3-Clause).
 
 ## Verification
 
@@ -77,10 +78,11 @@ so tokenization has always been case-sensitive
   sequential scan agreement) after it.
 - Windows: `.github/workflows/pg-similarity-candidate.yml` builds
   the pinned upstream plus the patch with MSVC against PostgreSQL
-  18, verifies all 83 DLL exports, runs `tests/smoke.sql` (12
-  checks, including GIN index scans) on a disposable cluster, and
-  packages a candidate ZIP (DLL, control/SQL, `COPYRIGHT`, the
-  patch, `NOTICE.md`).
+  15, 16, 17, 18 and 19 (matrix, `fail-fast: false`), verifies all
+  83 DLL exports, runs `tests/smoke.sql` (13 checks, including the
+  case-sensitive tokenization limitation and GIN index scans) on a
+  disposable cluster, and packages a candidate ZIP per major (DLL,
+  control/SQL, `COPYRIGHT`, the patch, `NOTICE.md`).
 
 ## Files
 

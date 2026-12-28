@@ -1,5 +1,5 @@
-name: pg_similarity PG18 Windows candidate
-run-name: "pg_similarity candidate PG18 / ${{ github.ref_name }}"
+name: pg_similarity PG15-19 Windows candidate
+run-name: "pg_similarity candidate PG15-19 / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
   pull_request:
@@ -12,11 +12,35 @@ concurrency:
   group: pg-similarity-candidate-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  windows-pg18:
-    name: Windows PG18 candidate
+  windows:
+    name: Windows PG${{ matrix.pgMajor }} candidate
     if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
     runs-on: windows-2022
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pgMajor: 15
+            chocolateyPackage: postgresql15
+            chocolateyVersion: 15.20.1
+            minor: "15.20"
+          - pgMajor: 16
+            chocolateyPackage: postgresql16
+            chocolateyVersion: 16.16.1
+            minor: "16.16"
+          - pgMajor: 17
+            chocolateyPackage: postgresql17
+            chocolateyVersion: 17.12.4
+            minor: "17.12"
+          - pgMajor: 18
+            chocolateyPackage: postgresql18
+            chocolateyVersion: 18.7.1
+            minor: "18.7"
+          - pgMajor: 19
+            chocolateyPackage: postgresql19
+            chocolateyVersion: 19.0.1
+            minor: "19.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -29,13 +53,13 @@ jobs:
           ref: 3a3ac5f5aaadce22d0dc303475f73ba90dfcd7a6
           path: upstream
           persist-credentials: false
-      - name: Install PostgreSQL 18.7 (Chocolatey 18.7.1)
+      - name: Install PostgreSQL ${{ matrix.minor }} (Chocolatey ${{ matrix.chocolateyVersion }})
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          choco install postgresql18 --version=18.7.1 -y --no-progress
+          choco install ${{ matrix.chocolateyPackage }} --version=${{ matrix.chocolateyVersion }} -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
-          $pgConfig = 'C:\Program Files\PostgreSQL\18\bin\pg_config.exe'
+          $pgConfig = 'C:\Program Files\PostgreSQL\${{ matrix.pgMajor }}\bin\pg_config.exe'
           if (-not (Test-Path -LiteralPath $pgConfig)) {
             $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
             if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
@@ -49,6 +73,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           & ./extensions/pg_similarity/build-candidate.ps1 `
+            -PgMajor ${{ matrix.pgMajor }} `
             -PgRoot $env:PG_ROOT `
             -UpstreamDir (Join-Path $PWD 'upstream') `
             -DistDir (Join-Path $PWD 'dist')
@@ -60,7 +85,7 @@ jobs:
           Get-Content -LiteralPath dist/smoke-output.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pg-similarity-1.0-pg18-windows-x64-candidate
+          name: pg-similarity-1.0-pg${{ matrix.pgMajor }}-windows-x64-candidate
           path: |
             dist/*.zip
             dist/SHA256SUMS.txt

@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+    [Parameter(Mandatory = $true)][ValidateSet(15, 16, 17, 18, 19)][int]$PgMajor,
     [Parameter(Mandatory = $true)][string]$PgRoot,
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
     [Parameter(Mandatory = $true)][string]$DistDir
@@ -49,12 +50,12 @@ Assert-LastExit 'git apply --check'
 Assert-LastExit 'git apply'
 Write-Host "Applied $PatchName"
 
-# ---- PostgreSQL 18 identity ---------------------------------------------
+# ---- PostgreSQL major identity ------------------------------------------
 $pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
 if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
 $pgVersion = (& $pgConfig --version).Trim()
 Assert-LastExit 'pg_config --version'
-if ($pgVersion -notmatch '^PostgreSQL 18\.') { throw "Expected PostgreSQL 18, got: $pgVersion" }
+if ($pgVersion -notmatch ('^PostgreSQL ' + $PgMajor + '\.')) { throw "Expected PostgreSQL $PgMajor, got: $pgVersion" }
 $includedirServer = (& $pgConfig --includedir-server).Trim()
 $includedir       = (& $pgConfig --includedir).Trim()
 $libdir           = (& $pgConfig --libdir).Trim()
@@ -246,7 +247,8 @@ $checks = @('extversion=1.0', 'qgram_vector=true', 'qgram_empty_empty=true',
             'qgram_empty_euler=true', 'qgram_a_b=true', 'qgram_a_a=true',
             'qgram_japanese_same=true', 'qgram_japanese_prefix=true',
             'gin_qgram_match=true', 'gin_qgram_empty=true',
-            'gin_qgram_japanese=true', 'gin_block_no_tokens=true')
+            'gin_qgram_japanese=true', 'gin_block_no_tokens=true',
+            'block_case_sensitive=true')
 foreach ($check in $checks) {
     if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
 }
@@ -261,7 +263,7 @@ Upstream: eulerto/pg_similarity
 Upstream ref: master (not the pg_similarity_1_0 tag)
 Upstream commit: $ExpectedCommit
 Upstream tree: $ExpectedTree
-PostgreSQL: $pgVersion (major 18)
+PostgreSQL: $pgVersion (major $PgMajor)
 Architecture: Windows x64
 License: BSD-3-Clause; see COPYRIGHT for the full text.
 
@@ -271,6 +273,15 @@ empty/one-character strings and GIN index/sequential scan agreement;
 see the patch header and README in the staging repository.
 Existing gin_similarity_ops indexes built with an unpatched build must
 be REINDEXed.
+
+Known limitation: Tokenization in this build is case-sensitive:
+although the upstream README states that tokens are lowercase,
+PGS_IGNORE_CASE never reaches tokenizer.c, so uppercase and lowercase
+forms do not match each other (block('EULER', 'euler') = 0). By
+upstream design, non-ASCII input is tokenized byte by byte (UTF-8),
+where identical strings score 1 and qgram returns 0.4 for single
+differing Japanese characters. This build is shipped with this
+current behaviour documented as a limitation.
 "@
 
 $pkgStage = Join-Path $work 'pkg-stage'
@@ -287,7 +298,7 @@ Copy-Item -LiteralPath (Join-Path $UpstreamDir 'COPYRIGHT') `
 Copy-Item -LiteralPath $patchPath -Destination (Join-Path $pkgStage "patches\$PatchName") -Force
 [IO.File]::WriteAllText((Join-Path $pkgStage 'NOTICE.md'), $notice, [Text.UTF8Encoding]::new($false))
 
-$zipName = "pg_similarity-$Version-pg18-windows-x64-candidate.zip"
+$zipName = "pg_similarity-$Version-pg$PgMajor-windows-x64-candidate.zip"
 $zipPath = Join-Path $DistDir $zipName
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
 Compress-Archive -Path (Join-Path $pkgStage '*') -DestinationPath $zipPath -Force
@@ -314,7 +325,7 @@ $info = [ordered]@{
     upstreamRepository = 'eulerto/pg_similarity'; upstreamRef = 'master'
     upstreamCommit = $ExpectedCommit; upstreamTree = $ExpectedTree
     patch = $PatchName
-    postgresql = $pgVersion; architecture = 'x64'; license = 'BSD-3-Clause'
+    postgresql = $pgVersion; pgMajor = $PgMajor; architecture = 'x64'; license = 'BSD-3-Clause'
     dllBytes = $dllSize; dllSha256 = $dllHash; exportsVerified = $exports.Count
     smokeChecksTrue = $checks.Count; zip = $zipName; zipSha256 = $zipHash
     zipEntries = $entries
