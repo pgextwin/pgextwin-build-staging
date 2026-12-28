@@ -1,5 +1,6 @@
 import unittest
 import io
+from contextlib import redirect_stdout
 import os
 import subprocess
 import sys
@@ -7,7 +8,7 @@ import time
 import tempfile
 from unittest.mock import patch
 from pathlib import Path
-from summary_probe import LABELS,verify_summary,verify_list,runner_scratch,file_capture
+from summary_probe import LABELS,verify_summary,verify_list,runner_scratch,file_capture,daemon_failure_logs
 VALUES=["123456","fixture-host","55433","18.7","2026-12-28 00:00:00","2026-12-28 00:00:05","00:00:05","16 MiB","12","1"]
 def report(values=VALUES):
     return "STATSINFO Report (host: fixture-host, port: 55433)\n/* Summary */\n"+"\n".join(f"{k:<22}: {v}" for k,v in zip(LABELS,values))+"\n"
@@ -93,4 +94,15 @@ class FileCaptureTests(unittest.TestCase):
                 deadline=time.monotonic()+10
                 while not done.exists() and time.monotonic()<deadline:time.sleep(.05)
             self.assertTrue(done.exists(),"test child did not stop")
+class DaemonDiagnosticsTests(unittest.TestCase):
+    def test_tail_is_bounded_and_missing_logs_safe(self):
+        with tempfile.TemporaryDirectory(prefix="summary-daemon-log-test-") as work:
+            root=Path(work)
+            data=root/"data"
+            (root/"pg.log").write_bytes(b"OLD_PREFIX"+b"x"*5000+b"END_MARKER")
+            out=io.StringIO()
+            with redirect_stdout(out): daemon_failure_logs(root,data)
+            self.assertIn("DAEMON_DIAGNOSTIC pg.log TAIL_BYTES 4096",out.getvalue())
+            self.assertIn("END_MARKER",out.getvalue())
+            self.assertNotIn("OLD_PREFIX",out.getvalue())
 if __name__=="__main__":unittest.main()
