@@ -44,7 +44,7 @@ EXPECTED_EXCLUDED_BY_BATCH = {
 }
 
 JA_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
-FORBIDDEN_TOKENS = ("hold48", "private-prep", "TBD", "TODO", "FIXME")
+FORBIDDEN_TOKENS = ("hold48", "private-prep", "private_master", "hold-group-", "TBD", "TODO", "FIXME")
 
 
 class TestGroupB14ReleaseCopyDirectInput(unittest.TestCase):
@@ -55,10 +55,18 @@ class TestGroupB14ReleaseCopyDirectInput(unittest.TestCase):
         cls.data = json.loads(cls.json_text)
 
     def test_safety_flags_and_scope_counts(self) -> None:
-        self.assertTrue(self.data["draftOnly"])
-        self.assertFalse(self.data["formallyIncluded"])
-        self.assertFalse(self.data["published"])
-        self.assertFalse(self.data["sendUpstream"])
+        self.assertEqual(self.data["progressDelta"], {"before": "0/14", "after": "14/14"})
+        guards = self.data["safetyGuards"]
+        self.assertTrue(guards["draftOnly"])
+        self.assertFalse(guards["formallyIncluded"])
+        self.assertFalse(guards["published"])
+        self.assertFalse(guards["merged"])
+        self.assertFalse(guards["signed"])
+        self.assertFalse(guards["sendUpstream"])
+        self.assertFalse(guards["containsPrivateMaster"])
+
+        self.assertEqual(self.data["catalogRegistryCheck"]["newAdditionsCount"], 14)
+        self.assertEqual(self.data["catalogRegistryCheck"]["existingUpdatesCount"], 0)
 
         scope = self.data["scopeSummary"]
         self.assertEqual(scope["groupBTotal"], 26)
@@ -74,7 +82,7 @@ class TestGroupB14ReleaseCopyDirectInput(unittest.TestCase):
         )
         self.assertEqual(scope["excludedByBatch"], EXPECTED_EXCLUDED_BY_BATCH)
 
-    def test_exact_14_extensions_and_summaries(self) -> None:
+    def test_exact_14_extensions_summaries_and_announcements(self) -> None:
         extensions = self.data["extensions"]
         self.assertEqual(len(extensions), 14)
 
@@ -98,9 +106,10 @@ class TestGroupB14ReleaseCopyDirectInput(unittest.TestCase):
 
         for item in extensions:
             ext_id = item["id"]
-            self.assertEqual(
-                item["candidateStatus"], "candidate_only_not_formally_included"
-            )
+            self.assertEqual(item["candidateStatus"], "candidate_only_not_formally_included")
+            self.assertEqual(item["releaseAction"], "new_formal_inclusion")
+            self.assertTrue(item["isNewAddition"])
+            self.assertFalse(item["existingCatalogExtension"])
             self.assertTrue(item["category"])
             self.assertTrue(item["summary_en"].strip())
             self.assertIsNone(
@@ -112,6 +121,14 @@ class TestGroupB14ReleaseCopyDirectInput(unittest.TestCase):
                 JA_CHAR_RE.search(item["summary_ja"]),
                 f"summary_ja for {ext_id} must contain Japanese characters",
             )
+            self.assertTrue(item["announcement_en"].strip())
+            self.assertIn(ext_id, item["announcement_en"])
+            self.assertTrue(item["announcement_ja"].strip())
+            self.assertIn(ext_id, item["announcement_ja"])
+            self.assertIsNotNone(
+                JA_CHAR_RE.search(item["announcement_ja"]),
+                f"announcement_ja for {ext_id} must contain Japanese characters",
+            )
             self.assertGreaterEqual(len(item["verifiedSourcePrs"]), 2)
             self.assertGreaterEqual(len(item["needsConfirmation"]), 4)
             self.assertTrue(
@@ -119,6 +136,8 @@ class TestGroupB14ReleaseCopyDirectInput(unittest.TestCase):
                 f"{ext_id} needsConfirmation must include 要確認・真正値へ差し替え",
             )
             self.assertIn(ext_id, self.md_text)
+            self.assertIn(item["announcement_en"], self.md_text)
+            self.assertIn(item["announcement_ja"], self.md_text)
 
         for ext_id in excluded_ids:
             self.assertIn(ext_id, self.md_text)
