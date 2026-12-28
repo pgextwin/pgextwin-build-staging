@@ -28,6 +28,23 @@ $dirty = @(& git -C $UpstreamDir status --porcelain)
 Assert-LastExit 'git status'
 if ($dirty.Count -ne 0) { throw "Upstream tree is dirty: $($dirty -join '; ')" }
 
+# byte-exactness of the files that enter the candidate/source ZIPs
+# (guards against CRLF conversion on the Windows runner)
+$expectedBlobs = [ordered]@{
+    'LICENSE'                = 'a612ad9813b006ce81d1ee438dd784da99a54007'
+    'pg_uuidv7.c'            = '9593999d6fae35ea3aff959e4c7742ef60442b7c'
+    'pg_uuidv7.control'      = '0b129591d162deee25384b91f81582cab5ece80b'
+    'sql/pg_uuidv7--1.8.sql' = '9a553cb86a18f4db519c7d417e2d642ae6953591'
+}
+foreach ($rel in $expectedBlobs.Keys) {
+    $blob = (& git -C $UpstreamDir hash-object -- $rel).Trim().ToLowerInvariant()
+    Assert-LastExit "git hash-object $rel"
+    if ($blob -cne $expectedBlobs[$rel]) {
+        throw "Upstream file is not byte-exact: $rel blob=$blob expected=$($expectedBlobs[$rel])"
+    }
+}
+Write-Host 'Upstream LICENSE/source/control/SQL blobs byte-exact (4/4)'
+
 $control = Get-Content -LiteralPath (Join-Path $UpstreamDir 'pg_uuidv7.control') -Raw
 if ($control -cnotmatch "(?m)^default_version\s*=\s*'$ControlVersion'\s*$") {
     throw 'Upstream control default_version is not 1.8'
