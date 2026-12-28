@@ -1,7 +1,7 @@
 param([Parameter(Mandatory=$true)][string]$ConfigPath)
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
-$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=17;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
+$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=15;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
 $receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
 $root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
 $running=$false
@@ -16,7 +16,7 @@ function Download($u,$p,$sha) {
  if ((Get-ProbeSha256 $p) -cne $sha) { throw 'download digest mismatch' }
 }
 try {
- if ($c.pgMajor -ne 17 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
+ if ($c.pgMajor -ne 15 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
  New-Item -ItemType Directory -Path $root | Out-Null
  $r.stage='postgresql'
  $pgZip=Join-Path $root 'postgresql.zip';$pgExtract=Join-Path $root 'pg'
@@ -26,7 +26,7 @@ try {
  if ($pgConfigs.Count -ne 1) { throw 'pg_config not unique' }
  $pgBin=$pgConfigs[0].DirectoryName;$pgHome=Split-Path -Parent $pgBin;$pgConfig=$pgConfigs[0].FullName
  $r.pgVersion=(& $pgConfig --version).Trim()
- if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 17[.]12\b') { throw 'PG version mismatch' }
+ if ($LASTEXITCODE -ne 0 -or $r.pgVersion -notmatch '^PostgreSQL 15[.]20\b') { throw 'PG version mismatch' }
  $vswhere=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
  $vs=(& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
  if (-not $vs) { throw 'MSVC unavailable' }
@@ -72,7 +72,7 @@ try {
  N cargo @('install','--locked','cargo-pgrx','--version',$c.pgrxVersion)
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)
- N cargo @('pgrx','init','--pg17',$pgConfig,'--no-run')
+ N cargo @('pgrx','init','--pg15',$pgConfig,'--no-run')
  $r.stage='dependency-resolution'
  if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
@@ -82,7 +82,7 @@ try {
  $env:CARGO_NET_OFFLINE='true'
  $r.stage='build';$out=Join-Path $root 'packages'
  New-Item -ItemType Directory -Path $out | Out-Null
- N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features','pg17')
+ N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features','pg15')
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
  $dllName=$c.extension+'-'+$c.packageVersion+'.dll'
  $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter $dllName)
@@ -137,8 +137,8 @@ try {
  $denyCfg=Join-Path $root 'deny.toml'
  ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
  $aboutJson=Join-Path $root 'about.json'
- N cargo @('about','generate','--locked','--offline','--fail','--manifest-path',$c.manifestPath,'--config',$aboutCfg,'--target',$c.target,'--no-default-features','--features','pg17','--format','json','--output-file',$aboutJson)
- N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features','pg17','--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
+ N cargo @('about','generate','--locked','--offline','--fail','--manifest-path',$c.manifestPath,'--config',$aboutCfg,'--target',$c.target,'--no-default-features','--features','pg15','--format','json','--output-file',$aboutJson)
+ N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features','pg15','--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
  $about=Get-Content -Raw -LiteralPath $aboutJson | ConvertFrom-Json
  if (@($about.licenses).Count -lt 1) { throw 'license text missing' }
  $notice=Join-Path $payload 'licenses\THIRD_PARTY_NOTICES.txt'
@@ -147,7 +147,7 @@ try {
   ($lic.id+" "+($lic.used_by | ConvertTo-Json -Depth 10 -Compress)+[Environment]::NewLine+$lic.text+[Environment]::NewLine) | Add-Content -LiteralPath $notice -Encoding utf8
  }
  $r.notices=@{licenseTexts=@($about.licenses).Count;licenseJsonSha256=(Get-ProbeSha256 $aboutJson);noticeSha256=(Get-ProbeSha256 $notice);candidatePolicyOnly=$true}
- $metaText=(& cargo metadata --locked --offline --format-version 1 --manifest-path $c.manifestPath --no-default-features --features pg17 --filter-platform $c.target | Out-String)
+ $metaText=(& cargo metadata --locked --offline --format-version 1 --manifest-path $c.manifestPath --no-default-features --features pg15 --filter-platform $c.target | Out-String)
  if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
  $meta=$metaText | ConvertFrom-Json
  $ids=@($meta.resolve.nodes | ForEach-Object id)
