@@ -312,7 +312,7 @@ index 69a6132..4677248 100644
  		for (beid = 0 ; beid < max_backends ; beid++)
  			init_entry(beid, 0);
 diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
-index 212c063..873a1f7 100644
+index 212c063..9b4a05c 100644
 --- a/agent/lib/libstatsinfo.c
 +++ b/agent/lib/libstatsinfo.c
 @@ -7,11 +7,13 @@
@@ -657,7 +657,22 @@ index 212c063..873a1f7 100644
  	{
  		location[len] = '\0';
  		memset(values, 0, sizeof(values));
-@@ -4342,6 +4505,8 @@ lookup_sil_state(void)
+@@ -3475,9 +3638,12 @@ adjust_log_destination(GucContext context, GucSource source)
+ 		{
+ 			char	   *tok = (char *) lfirst(l);
+ 
+-			if (pg_strcasecmp(tok, "stderr") == 0 ||
+-				pg_strcasecmp(tok, "csvlog") == 0)
++			if (pg_strcasecmp(tok, "csvlog") == 0)
++				continue;
++#ifndef WIN32
++		if (pg_strcasecmp(tok, "stderr") == 0)
+ 				continue;
++#endif
+ 
+ 			appendStringInfoChar(&buf, ',');
+ 			appendStringInfoString(&buf, tok);
+@@ -4342,6 +4508,8 @@ lookup_sil_state(void)
  	bool	found;
  
  	/* lookup the pg_statsinfo launcher state with shared lock */
