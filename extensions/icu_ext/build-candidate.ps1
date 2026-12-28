@@ -22,11 +22,13 @@ $ControlVersion = '1.11'
 # runtime to the PostgreSQL-bundled copies. ICU binaries are not
 # redistributed.
 $IcuArchives = @{
+    67 = @{ Version = '67.1'; Url = 'https://github.com/unicode-org/icu/releases/download/release-67-1/icu4c-67_1-Win64-MSVC2017.zip'; Sha256 = '11b883ba7d07bc690d96dc890315309793a76294b895e72680e1c58e8971c672' }
     71 = @{ Version = '71.1'; Url = 'https://github.com/unicode-org/icu/releases/download/release-71-1/icu4c-71_1-Win64-MSVC2019.zip'; Sha256 = 'ce33c94226155052220e7629ea27f00812b824b51be7ad73f9c9e6682fc2a511' }
     73 = @{ Version = '73.2'; Url = 'https://github.com/unicode-org/icu/releases/download/release-73-2/icu4c-73_2-Win64-MSVC2019.zip'; Sha256 = '27e3794025eac675ed5cff2921062baca547291dc5ad623aa36ebd5eadc54f77' }
     74 = @{ Version = '74.2'; Url = 'https://github.com/unicode-org/icu/releases/download/release-74-2/icu4c-74_2-Win64-MSVC2019.zip'; Sha256 = '7d86f7911ea16eabc1ab4f57c2904fa97dada16cad39fa0630edbfe457c35ae6' }
     76 = @{ Version = '76.1'; Url = 'https://github.com/unicode-org/icu/releases/download/release-76-1/icu4c-76_1-Win64-MSVC2022.zip'; Sha256 = 'bedba77dd1feca09e9ae9922109a285c0ecf46d09c80b65eae6eae63a4e155dc' }
     77 = @{ Version = '77.1'; Url = 'https://github.com/unicode-org/icu/releases/download/release-77-1/icu4c-77_1-Win64-MSVC2022.zip'; Sha256 = '6b62471ed2895959d6a85c64c58572ac677734547fe8383e6e3fd706a06dc3fa' }
+    78 = @{ Version = '78.3'; Url = 'https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-Win64-MSVC2022.zip'; Sha256 = '446b671f9437227daa79e221d4521d75793f9ecd65ac44c06e34dd848f201ac2' }
 }
 
 function Assert-LastExit([string]$What) {

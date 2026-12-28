@@ -32,7 +32,8 @@ This candidate therefore does **not** bundle ICU. `build-candidate.ps1`:
    present in the PostgreSQL `bin` directory (PG18: ICU 77) and
    fails if no ICU4C archive is pinned for that major;
 2. downloads the matching ICU4C Win64 release archive from
-   `unicode-org/icu` (71.1/73.2/74.2/76.1/77.1 pinned by SHA-256)
+   `unicode-org/icu` (67.1 for PG15-17, 77.1 for PG18, 78.3 for PG19;
+   71.1/73.2/74.2/76.1 also pinned, all by SHA-256)
    and uses only its headers and import libraries
    (`lib64/icuuc.lib`, `lib64/icuin.lib`) to compile and link;
 3. verifies with `dumpbin /dependents` that the produced
