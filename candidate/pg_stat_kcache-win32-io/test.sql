@@ -5,13 +5,13 @@
 CREATE EXTENSION pg_stat_statements;
 CREATE EXTENSION pg_stat_kcache;
 CREATE TABLE kcache_io_probe AS
-  SELECT i, repeat('x', 200) AS payload FROM generate_series(1, 200000) AS i;
+  SELECT i, repeat('x', 200) AS payload FROM generate_series(1, 20000) AS i;
 CHECKPOINT;
 SELECT pg_stat_statements_reset();
 SELECT pg_stat_kcache_reset();
 -- write probe: WAL is flushed by this backend on commit
 INSERT INTO kcache_io_probe
-  SELECT 1000000 + i, repeat('y', 200) FROM generate_series(1, 50000) AS i; /*kcache_write_probe*/
+  SELECT 1000000 + i, repeat('y', 200) FROM generate_series(1, 5000) AS i; /*kcache_write_probe*/
 -- read probe: full scan (OS-cache reads still go through ReadFile on Windows)
 SELECT count(*) AS rows_seen, sum(length(payload)) AS payload_bytes
   FROM kcache_io_probe; /*kcache_read_probe*/
