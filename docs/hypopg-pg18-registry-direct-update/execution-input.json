@@ -9,16 +9,16 @@
     "registrySha256": "0995c0c15344125d08b1ecedd85567adec099c5106bd0522ca01764880078aa1"
   },
   "patch": {
-    "sha256": "fe434f62367107b3b2d6771169eb924e6d59626c5b051f639ebe8ef82bcf7332",
-    "bytes": 13240,
+    "sha256": "10a8304600c0ac366c19eb80f194eb502e956ff1545751cd6eaa19afaf890a51",
+    "bytes": 15158,
     "files": {
       "tools/registry-v1/update_hypopg_pg18_registry.py": {
         "preSha256": null,
-        "postSha256": "d9284428631e0fb6ebd5c398c5a741c88191b2e78fce25152821782a0f616f61"
+        "postSha256": "747543fbbdba2ce4ce1e6dff8c05ba6710c6ca6fca94146a453c3052b05c8286"
       },
       "tools/registry-v1/test_update_hypopg_pg18_registry.py": {
         "preSha256": null,
-        "postSha256": "333d5ae46a4578e9b5daf064e12c107168cdc3a61d81934d81da7404202a3222"
+        "postSha256": "f2b1a08675c57abfabe67f3900beebf92bf68d457447c0aaafb5bf4db94b62b4"
       }
     }
   },
@@ -48,7 +48,7 @@
   "commands": {
     "test": "python -B tools/registry-v1/test_update_hypopg_pg18_registry.py --registry registry/current.json --catalog-commit 3adcf64ee8f2e768021e8dee6084c8288e77c1c2",
     "newPlan": "python -B tools/registry-v1/update_hypopg_pg18_registry.py --registry registry/current.json --catalog-commit \"$CATALOG_HEAD\" --release-id \"$RELEASE_ID\" --asset-id \"$ASSET_ID\" --bytes \"$ASSET_BYTES\" --sha256 \"$ASSET_SHA\" --tag \"$RELEASE_TAG\" --asset-name \"$ASSET_NAME\" --url \"$ASSET_URL\" --proof-sha256 \"$PROVENANCE_SHA\" --sbom-sha256 \"$SBOM_SHA\" --dry-run",
-    "approvedCandidate": "Same arguments, after existing independent review; replace --dry-run with --review-file \"$ACTUAL_REVIEW_RECORDS\" --output \"$NEW_UNSIGNED_CANDIDATE_PATH\". Do not overwrite registry/current.json or sign."
+    "approvedCandidate": "Same arguments. The same reviewed PG18 update supplies both target and remaining scope-specific approval records in one --review-file; replace --dry-run with --review-file \"$ACTUAL_REVIEW_RECORDS\" --output \"$NEW_UNSIGNED_CANDIDATE_PATH\" only for the separately authorized unsigned update. No source overwrite/signature."
   },
   "tests": {
     "currentActualDryRun": {
@@ -57,7 +57,7 @@
       "selectedUnchanged": 318,
       "reviewScopeChanges": []
     },
-    "fixtureUnit": "5/5 PASS",
+    "fixtureUnit": "6/6 PASS",
     "fixtureSelectedChanged": 1,
     "fixtureSelectedUnchanged": 317,
     "fixtureOnlyOtherApprovalScopeAffected": [
@@ -68,13 +68,38 @@
     ],
     "fixtureWithoutReviewEmitted": false,
     "fixtureActualRegistryWritten": false,
-    "applyReverse": "PASS"
-  },
-  "proposal": {
-    "reason": "Existing compiler binds packagingRevision and approval digest to shared route scope. Directly changing the five-PG route revision or refs changes other selected rows. Leaving the old entire route as fallback would violate existing one-central-asset-per-slot inventory. Split within existing schema preserves all selected rows outside target but necessarily changes the scope of approval for remaining PG15/16/17/19 (four slots).",
-    "effect": "Actual adoption is not approved; current no-op only. Test-only reviewed bindings show selected output equality but are never real approval. Two actual review records for the new target and narrowed remainder are required by existing approval binding, not a new formal gate. Alternative must be adjudicated by Muse/agy."
+    "applyReverse": "PASS",
+    "singleReviewFileCli": {
+      "status": "pass",
+      "reviewKeys": [
+        "target",
+        "remaining"
+      ],
+      "sameFixtureReviewerAndDate": true,
+      "selectedChanged": 1,
+      "selectedUnchanged": 317,
+      "compileFeed": "PASS",
+      "verifyRegistry": "PASS",
+      "actualRegistryUnchanged": true,
+      "fixtureRegistryEmitted": false
+    }
   },
   "noRegistryWrite": true,
   "noSigning": true,
-  "noRelease": true
+  "noRelease": true,
+  "agyDecision": {
+    "adopted": true,
+    "meaning": "Scope shrink rebind is the existing route contract consequence within one PG18 update approval; target and remaining keys are two cryptographic digests of that same decision, not independent review events.",
+    "affectedExistingSelectedRows": [
+      15,
+      16,
+      17,
+      19
+    ],
+    "selectedValuesUnchanged": true,
+    "newGateCount": 0,
+    "newApprovalCount": 0,
+    "actualApprovalSupplied": false,
+    "actualRegistryUpdatePerformed": false
+  }
 }
