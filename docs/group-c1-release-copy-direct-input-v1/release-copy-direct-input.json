@@ -1,6 +1,24 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "bundleId": "group-c1-release-copy-direct-input-v1",
+  "progressDelta": {
+    "before": "0/3",
+    "after": "3/3"
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "published": false,
+    "merged": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "sendUpstream": false,
+    "containsPrivateMaster": false
+  },
+  "catalogRegistryCheck": {
+    "source": "pgextwin/catalog registry/current.json",
+    "newAdditionsCount": 3,
+    "existingUpdatesCount": 0
+  },
   "draftOnly": true,
   "formallyIncluded": false,
   "published": false,
@@ -8,58 +26,87 @@
   "extensions": [
     {
       "id": "pg_jieba",
+      "releaseAction": "new_formal_inclusion",
+      "isNewAddition": true,
+      "existingCatalogExtension": false,
       "candidateStatus": "candidate_probe_pg15_19_success_not_formally_included",
       "category": "text-search",
       "summary_en": "A PostgreSQL full-text search tokenizer extension for Chinese text segmentation based on cppjieba, bundling standard UTF-8 dictionary files under share/tsearch_data/.",
       "summary_ja": "cppjieba を用いて中国語テキストの分かち書き・全文検索を行う PostgreSQL トークナイザ拡張機能です。標準の UTF-8 辞書ファイルを share/tsearch_data/ へ同梱します。",
+      "announcement_en": "`pg_jieba` has been added to the pgextwin Windows x64 catalog to provide Chinese full-text search segmentation based on `cppjieba`, with standard UTF-8 dictionaries bundled under `share/tsearch_data/`. Signed packages, supported PostgreSQL major versions (`[要確認・真正値へ差し替え: 確定 PG メジャー範囲（候補試験は PG 15–19 success）]`), and SHA-256 checksums are listed on the catalog page (`https://pgextwin.github.io/catalog/en/`).",
+      "announcement_ja": "`cppjieba` による中国語全文検索トークナイザ拡張機能 `pg_jieba`（標準 UTF-8 辞書同梱）を pgextwin Windows x64 カタログへ新たに収録しました。対応する PostgreSQL メジャーバージョン（`[要確認・真正値へ差し替え: 確定 PG メジャー範囲（候補試験は PG 15–19 success）]`）や SHA-256 チェックサムはカタログページ（`https://pgextwin.github.io/catalog/ja/`）に掲載しています。",
       "verifiedFacts": [
         "上流: jaiminpan/pg_jieba (候補検証版 v2.0.1, BSD-3-Clause; cppjieba v5.0.0 MIT / limonp MIT / 辞書 MIT 同梱)",
         "PG 15〜19 候補試験で success 済み（現時点は候補段階であり正式収録済みではない）"
       ],
-      "verifiedSources": ["staging PR #1780", "staging PR #1792", "catalog PR #32"],
+      "verifiedSources": [
+        "staging PR #1780",
+        "staging PR #1792",
+        "catalog PR #32",
+        "pgextwin/catalog registry/current.json"
+      ],
       "needsConfirmation": [
-        "正式収録版バージョン／タグ・コミット（要確認・真正値へ差し替え）",
+        "正式収録版バージョン／タグ・コミット・packagingRevision（要確認・真正値へ差し替え）",
         "確定対応 PostgreSQL メジャーバージョン範囲（候補試験は PG 15–19 success、正式採用枠は要確認）",
         "互換パッチ表記・辞書コーパス来歴および THIRD-PARTY-NOTICES.md / package-meta.json 整合",
-        "正式パッケージ公開日・アセット URL・SHA-256（要確認・真正値へ差し替え）"
+        "正式パッケージ公開日・アセット URL・SHA-256・署名証跡（要確認・真正値へ差し替え）"
       ]
     },
     {
       "id": "pg_tokenizer",
+      "releaseAction": "new_formal_inclusion",
+      "isNewAddition": true,
+      "existingCatalogExtension": false,
       "candidateStatus": "candidate_pg15_18_pg19_unsupported_not_formally_included",
       "category": "text-search",
       "summary_en": "A PostgreSQL full-text search extension for segmenting and tokenizing text (requiring shared_preload_libraries = 'pg_tokenizer'). In this Windows build, the upstream built-in gemma2b and wiki_tocken models are excluded, while bert_base_uncased and llmlingua2 remain available (users can also register custom models locally via tokenizer_catalog.create_huggingface_model); PostgreSQL 19 is currently unsupported because upstream pins pgrx =0.16.1.",
       "summary_ja": "PostgreSQL の全文検索向けにテキストの分かち書き・トークン化を行う拡張機能です（shared_preload_libraries = 'pg_tokenizer' が必要）。Windows 向け構成では組み込みモデルのうち gemma2b と wiki_tocken を除外しており、bert_base_uncased と llmlingua2 を利用できます（必要に応じて tokenizer_catalog.create_huggingface_model でローカル登録も可能）。なお、上流が pgrx =0.16.1 に固定されているため、PostgreSQL 19 は現状非対応です。",
+      "announcement_en": "`pg_tokenizer` has been added to the pgextwin Windows x64 catalog for full-text segmentation and tokenization (`shared_preload_libraries = 'pg_tokenizer'` required; built-in `gemma2b` and `wiki_tocken` models are excluded, while `bert_base_uncased` and `llmlingua2` remain available). Signed packages are provided for `[要確認・真正値へ差し替え: 確定 PG メジャー範囲（候補構成は PG 15–18、PG 19 は上流 pgrx =0.16.1 固定のため現状非対応）]`, with SHA-256 checksums and Windows notes on the catalog page (`https://pgextwin.github.io/catalog/en/`).",
+      "announcement_ja": "全文検索向けトークナイザ拡張機能 `pg_tokenizer`（`shared_preload_libraries = 'pg_tokenizer'` 必須・組み込みモデル `gemma2b` / `wiki_tocken` 除外、`bert_base_uncased` / `llmlingua2` 利用可能）を pgextwin Windows x64 カタログへ新たに収録しました。対応する PostgreSQL メジャーバージョン（`[要確認・真正値へ差し替え: 確定 PG メジャー範囲（候補構成は PG 15–18、PG 19 は上流 pgrx =0.16.1 固定のため現状非対応）]`）、SHA-256 チェックサム、および Windows 環境での注意点はカタログページ（`https://pgextwin.github.io/catalog/ja/`）に掲載しています。",
       "verifiedFacts": [
         "上流: supervc-stack/pg_tokenizer.rs (候補検証版 0.1.1, Apache-2.0, pgrx =0.16.1)",
         "PG 19 は上流 pgrx 固定のため現状不可（候補構成は PG 15–18）",
         "組み込みモデルの gemma2b と wiki_tocken は除外済み（bert_base_uncased / llmlingua2 は利用可能）",
         "現時点は候補段階であり正式収録済みではない"
       ],
-      "verifiedSources": ["staging PR #1781", "catalog PR #32"],
+      "verifiedSources": [
+        "staging PR #1781",
+        "catalog PR #32",
+        "pgextwin/catalog registry/current.json"
+      ],
       "needsConfirmation": [
-        "正式収録版バージョン／タグ・コミット（要確認・真正値へ差し替え）",
+        "正式収録版バージョン／タグ・コミット・packagingRevision（要確認・真正値へ差し替え）",
         "確定対応 PostgreSQL メジャーバージョン範囲（現状 PG 15–18、PG 19 は非対応）",
         "gemma2b / wiki_tocken 除外および Windows バックエンド単位ロードの package-limitations.json 反映",
-        "正式パッケージ公開日・アセット URL・SHA-256（要確認・真正値へ差し替え）"
+        "正式パッケージ公開日・アセット URL・SHA-256・署名証跡（要確認・真正値へ差し替え）"
       ]
     },
     {
       "id": "zhparser",
+      "releaseAction": "new_formal_inclusion",
+      "isNewAddition": true,
+      "existingCatalogExtension": false,
       "candidateStatus": "candidate_probe_pg15_19_success_not_formally_included",
       "category": "text-search",
       "summary_en": "A PostgreSQL full-text search parser extension for Chinese text segmentation built with statically linked SCWS, bundling dict.utf8.xdb and rules.utf8.ini under share/tsearch_data/.",
       "summary_ja": "SCWS を静的リンクして中国語テキストの分かち書き・全文検索を行う PostgreSQL パーサー拡張機能です。辞書 dict.utf8.xdb とルール rules.utf8.ini を share/tsearch_data/ へ同梱します。",
+      "announcement_en": "`zhparser` has been added to the pgextwin Windows x64 catalog as a Chinese full-text search parser built with statically linked SCWS and bundled `dict.utf8.xdb` / `rules.utf8.ini` under `share/tsearch_data/`. Signed packages, supported PostgreSQL major versions (`[要確認・真正値へ差し替え: 確定 PG メジャー範囲（候補試験は PG 15–19 success）]`), and SHA-256 checksums are listed on the catalog page (`https://pgextwin.github.io/catalog/en/`).",
+      "announcement_ja": "SCWS を静的リンクした中国語全文検索パーサー拡張機能 `zhparser`（`dict.utf8.xdb`・`rules.utf8.ini` 同梱）を pgextwin Windows x64 カタログへ新たに収録しました。対応する PostgreSQL メジャーバージョン（`[要確認・真正値へ差し替え: 確定 PG メジャー範囲（候補試験は PG 15–19 success）]`）や SHA-256 チェックサムはカタログページ（`https://pgextwin.github.io/catalog/ja/`）に掲載しています。",
       "verifiedFacts": [
         "上流: amutu/zhparser (候補検証版 v2.3, PostgreSQL License) + hightman/scws 1.2.3 静的リンク (BSD-3-Clause)",
         "PG 15〜19 候補試験で success 済み（現時点は候補段階であり正式収録済みではない）"
       ],
-      "verifiedSources": ["staging PR #1782", "staging PR #1791", "catalog PR #32"],
+      "verifiedSources": [
+        "staging PR #1782",
+        "staging PR #1791",
+        "catalog PR #32",
+        "pgextwin/catalog registry/current.json"
+      ],
       "needsConfirmation": [
-        "正式収録版バージョン／タグ・コミット（要確認・真正値へ差し替え）",
+        "正式収録版バージョン／タグ・コミット・packagingRevision（要確認・真正値へ差し替え）",
         "確定対応 PostgreSQL メジャーバージョン範囲（候補試験は PG 15–19 success、正式採用枠は要確認）",
         "SCWS 1.2.3・PHP-3.01 / UW 通知および辞書ファイル来歴の THIRD-PARTY-NOTICES.md / package-meta.json 整合",
-        "正式パッケージ公開日・アセット URL・SHA-256（要確認・真正値へ差し替え）"
+        "正式パッケージ公開日・アセット URL・SHA-256・署名証跡（要確認・真正値へ差し替え）"
       ]
     }
   ],
