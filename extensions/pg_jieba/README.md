@@ -20,7 +20,7 @@ the CI artifact is the only output.
 - Upstream source is unmodified. Build additions: `windows-compat.h`
   (force-included header defining `NOMINMAX`, guarding `<sys/stat.h>` for
   PostgreSQL `win32_port.h`, and pre-including `cppjieba/Jieba.hpp` ahead
-  of `postgres.h`), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1` (for PG18
+  of `postgres.h`), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1 /D_HAS_FEATURES_REMOVED_IN_CXX20=1` (for PG18
   `PG_MODULE_MAGIC` designated initializers plus `limonp` C++11 adaptors),
   and a generated `.def` export list.
 - Dictionaries: installed into `share/tsearch_data/` matching upstream

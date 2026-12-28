@@ -17,7 +17,7 @@ official upstream release and not yet a formal pgextwin inclusion.
   `windows-compat.h` (force-included header defining `NOMINMAX`, guarding
   `<sys/stat.h>` to match PostgreSQL's `win32_port.h`, pre-including
   `cppjieba/Jieba.hpp` ahead of `postgres.h`, and undefining limonp's
-  `print` macro), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1` (for PG18
+  `print` macro), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1 /D_HAS_FEATURES_REMOVED_IN_CXX20=1` (for PG18
   `PG_MODULE_MAGIC` designated initializers alongside `limonp` C++11
   functional adaptors), and a generated linker `.def` export list.
 
