@@ -1,0 +1,115 @@
+{
+  "packVersion": 1,
+  "scope": "seo_6_owner_approval_presentation_pack",
+  "status": "PRESENTATION_ONLY_NOT_EXECUTED",
+  "deduplicationRecord": {
+    "upstreamOutreach79AlreadyCoveredByPr": 1418,
+    "upstreamOutreach79PrHead": "460f6ecaf6b8c32b26138cff6d72290b5f67b07d",
+    "upstreamOutreach79DirectInputPr": 1092,
+    "reusedSeoRunbookPr": 1419,
+    "reusedSeoRunbookHead": "2b1e5a9c7cd247f9541d62c34d46cb666a0bc976",
+    "reusedSeoChecklistPr": 1508,
+    "reusedSeoChecklistHead": "1025e4c83fe05f27f2e050603607915be08d8250",
+    "waveBGa4DocsDirectInputPr": 1614,
+    "waveBGa4DocsDirectInputHead": "786d6d51923a8febc87f97c9585d81f317479657"
+  },
+  "metrics": {
+    "seoApprovalPresentationBefore": 0,
+    "seoApprovalPresentationAfter": 1,
+    "seoApprovalPresentationDenominator": 1,
+    "seoExternalMeasuresExecuted": 0,
+    "seoExternalMeasuresTotal": 6,
+    "upstreamOutreachApproved": 0,
+    "upstreamOutreachSent": 0,
+    "upstreamOutreachTotal": 79
+  },
+  "totalEstimatedOwnerMinutes": {
+    "min": 75,
+    "max": 115,
+    "note": "Excludes external PR review wait time for winget, Scoop (Path A), and awesome-postgres."
+  },
+  "requiredOwnerAccounts": [
+    "Google Account (Google Search Console, Google Analytics GA4)",
+    "Microsoft Account (Bing Webmaster Tools)",
+    "GitHub Account (microsoft/winget-pkgs, Scoop bucket/PR, dhamaniasad/awesome-postgres)"
+  ],
+  "measures": [
+    {
+      "order": 1,
+      "id": "SEO-1",
+      "slug": "google-search-console",
+      "name": "Google Search Console",
+      "account": "Google",
+      "estimatedMinutesMin": 10,
+      "estimatedMinutesMax": 15,
+      "ownerActionsJa": "URLプレフィックスで公開サイトを追加し、HTMLファイルまたはmetaタグで所有権確認後にsitemap.xmlを送信",
+      "prerequisite": "Phase B正式切替(2/2)完了、公開サイト・robots.txt・sitemap.xmlの匿名HTTP 200確認およびnoindex除去済み",
+      "executed": false
+    },
+    {
+      "order": 2,
+      "id": "SEO-2",
+      "slug": "bing-webmaster-tools",
+      "name": "Bing Webmaster Tools",
+      "account": "Microsoft",
+      "estimatedMinutesMin": 5,
+      "estimatedMinutesMax": 10,
+      "ownerActionsJa": "サインイン後、SEO-1完了済みのGoogle Search Consoleから公開サイトのみを選択してインポート（不可時はBingSiteAuth.xml）",
+      "prerequisite": "SEO-1（Google Search Console所有権確認）の完了",
+      "executed": false
+    },
+    {
+      "order": 3,
+      "id": "SEO-3",
+      "slug": "analytics",
+      "name": "Google Analytics (GA4)",
+      "account": "Google",
+      "estimatedMinutesMin": 15,
+      "estimatedMinutesMax": 20,
+      "ownerActionsJa": "GA4プロパティ・ウェブデータストリームを作成し、発行された実測定ID（G-...）を公開サイトheadとWave B 2文書2配置（#1614）へ反映してリアルタイム計測を確認",
+      "prerequisite": "GA4有効化およびプライバシー開示文言（#1414/#1416）のオーナー承認",
+      "executed": false
+    },
+    {
+      "order": 4,
+      "id": "SEO-4",
+      "slug": "winget",
+      "name": "winget",
+      "account": "GitHub",
+      "estimatedMinutesMin": 20,
+      "estimatedMinutesMax": 30,
+      "ownerActionsJa": "公開済みCLI 1.0の版・URL・SHA-256で3 YAMLを作成し、Windows実機でwingetcreate/winget validate後にmicrosoft/winget-pkgsへPR提出",
+      "prerequisite": "正式公開CLI 1.0の匿名HTTP 200およびSHA-256一致確認済み（#1507）",
+      "executed": false
+    },
+    {
+      "order": 5,
+      "id": "SEO-5",
+      "slug": "scoop",
+      "name": "Scoop",
+      "account": "GitHub",
+      "estimatedMinutesMin": 15,
+      "estimatedMinutesMax": 25,
+      "ownerActionsJa": "Windows実機でscoop install/checkverを検証し、オーナー選択に従いPath B（独自公開バケット）または要件到達後のPath A（MainへPR）で公開",
+      "prerequisite": "正式公開CLI 1.0確定済みおよびPath A（>=500 stars & >=150 forks）対Path B（独自公開バケット）のオーナー選択",
+      "executed": false
+    },
+    {
+      "order": 6,
+      "id": "SEO-6",
+      "slug": "awesome-postgres",
+      "name": "awesome-postgres",
+      "account": "GitHub",
+      "estimatedMinutesMin": 10,
+      "estimatedMinutesMax": 15,
+      "ownerActionsJa": "dhamaniasad/awesome-postgresで重複掲載・重複PRがないことを確認し、1 PR 1変更ルールに従い1行追加PRを提出",
+      "prerequisite": "SEO-1〜SEO-5の完了および公開URLの匿名HTTP 200確認済み",
+      "executed": false
+    }
+  ],
+  "ownerDecisionItems": [
+    "GA4計測（SEO-3）を有効化しWave B 2文書2配置（#1614）へ実測定IDを反映するか",
+    "Scoop（SEO-5）をPath B（独自公開バケット）で先行公開するか、Main要件到達まで保留するか",
+    "Phase B正式切替（2/2）と公開直後検証（#1507）PASS後にSEO-1→SEO-6の順で実施開始するか"
+  ]
+}
