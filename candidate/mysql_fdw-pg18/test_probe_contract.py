@@ -26,6 +26,14 @@ def suite(pins_text,workflow,probe,patch_bytes):
             self.assertIn("14, 15, 16, 17, 18, and 19",p["upstream"]["pgSupportEvidence"])
             self.assertIn("git -C $up apply --check",probe)
             self.assertIn("candidate/mysql_fdw-win32",probe)
+        def test_source_checkout_lf_for_text_attributes(self):
+            self.assertIn("-c core.autocrlf=false -c core.eol=lf clone",probe)
+            self.assertLess(probe.index("config core.eol lf"),
+                            probe.index("checkout --detach"))
+            self.assertIn("hash-object --no-filters COPYING.LIB",probe)
+            self.assertEqual(p["mariaDb"]["licenseBlob"],
+                             "4362b49151d7b34ef83b3067a8f9c9f877d72a0e")
+            self.assertIn("MariaDB license blob mismatch",probe)
         def test_sdk(self):
             self.assertEqual(p["sdk"],{"pgMajor":18,"version":"18.7","file":"postgresql-18.7-4-windows-x64-binaries.zip","sha256":"c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347","sourcePr":1785,"sourceRun":52322250222})
             self.assertIn(p["sdk"]["file"],probe)
