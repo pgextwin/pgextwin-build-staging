@@ -24,4 +24,13 @@
 
 extern PGDLLEXPORT Datum icu_unicode_version(PG_FUNCTION_ARGS);
 
+/*
+ * Same clash, upstream-internal: icu_ext.h declares these two
+ * plain extern, PG_FUNCTION_INFO_V1 in icu_interval.c declares
+ * them PGDLLEXPORT. Pre-declaring them PGDLLEXPORT here makes
+ * the icu_ext.h declarations inherit the dllexport linkage.
+ */
+extern PGDLLEXPORT Datum icu_timestamptz_add_interval(PG_FUNCTION_ARGS);
+extern PGDLLEXPORT Datum icu_timestamptz_sub_interval(PG_FUNCTION_ARGS);
+
 #endif /* ICU_EXT_WINDOWS_COMPAT_H */
