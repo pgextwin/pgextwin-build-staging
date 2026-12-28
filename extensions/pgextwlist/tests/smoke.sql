@@ -4,13 +4,14 @@
 -- trusted extension, so a non-superuser can only install it through
 -- pgextwlist's superuser-override path.
 SELECT 'guc_extensions=' || current_setting('extwlist.extensions');
+ALTER USER postgres PASSWORD 'smoke-pw';
 CREATE ROLE pgextwlist_smoke_user;
 SET ROLE pgextwlist_smoke_user;
 SELECT 'smoke_user_is_super=' || rolsuper FROM pg_roles WHERE rolname = current_user;
 -- whitelisted untrusted extension installs as if superuser
 CREATE EXTENSION dblink;
 SELECT 'whitelisted_dblink_installed=' || EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'dblink');
-SELECT 'dblink_works=' || (dblink_connect('host=127.0.0.1 port=55434 dbname=postgres user=postgres') = 'OK');
+SELECT 'dblink_works=' || (dblink_connect('host=127.0.0.1 port=55434 dbname=postgres user=postgres password=smoke-pw') = 'OK');
 SELECT 'dblink_query=' || t FROM dblink('SELECT 42', false) AS t(t int);
 SELECT 'dblink_disconnect=' || (dblink_disconnect() = 'OK');
 -- non-whitelisted untrusted extension falls through to PostgreSQL's
