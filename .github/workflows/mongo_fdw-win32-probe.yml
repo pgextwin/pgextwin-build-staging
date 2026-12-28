@@ -101,10 +101,13 @@ jobs:
 
           $ErrorActionPreference = 'Continue'
           $up = "$env:RUNNER_TEMP\upstream"
+          git -C $up apply "$env:GITHUB_WORKSPACE\candidate\mongo_fdw-win32\win32-port.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
+          Write-Host 'PATCH_APPLIED'
           $mongocLib = (Get-ChildItem "$env:RUNNER_TEMP\dep-mongoc" -Recurse -Filter mongoc-1.0.lib | Select-Object -First 1).FullName
           $bsonLib = (Get-ChildItem "$env:RUNNER_TEMP\dep-mongoc" -Recurse -Filter bson-1.0.lib | Select-Object -First 1).FullName
           $jsoncLib = (Get-ChildItem "$env:RUNNER_TEMP\dep-jsonc" -Recurse -Filter json-c.lib | Select-Object -First 1).FullName
-          $depDlls = @(Get-ChildItem "$env:RUNNER_TEMP\dep-mongoc","$env:RUNNER_TEMP\dep-jsonc" -Recurse -Filter *.dll | Select-Object -ExpandProperty FullName)
+          $depDlls = @(Get-ChildItem "$env:RUNNER_TEMP\dep-mongoc","$env:RUNNER_TEMP\dep-jsonc" -Recurse -Filter *.dll | Where-Object { $_.Name -notmatch '^(msvcp|vcruntime|concrt)' } | Select-Object -ExpandProperty FullName)
           Write-Host "MONGOC_LIB $mongocLib"
           Write-Host "BSON_LIB $bsonLib"
           Write-Host "JSONC_LIB $jsoncLib"

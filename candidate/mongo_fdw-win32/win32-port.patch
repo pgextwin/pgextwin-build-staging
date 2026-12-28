@@ -1,0 +1,52 @@
+diff --git a/mongo_fdw.c b/mongo_fdw.c
+index 6c1ec96..74283a8 100644
+--- a/mongo_fdw.c
++++ b/mongo_fdw.c
+@@ -4717,13 +4717,16 @@ mongo_is_default_sort_operator(EquivalenceMember *em, PathKey *pathkey)
+ #endif
+ 
+ 	if (!OidIsValid(oprid))
+-		elog(ERROR, "missing operator %d(%u,%u) in opfamily %u",
++	{
+ #if PG_VERSION_NUM >= 180000
+-			 pathkey->pk_cmptype, em->em_datatype, em->em_datatype,
++		int strategy = pathkey->pk_cmptype;
+ #else
+-			 pathkey->pk_strategy, em->em_datatype, em->em_datatype,
++		int strategy = pathkey->pk_strategy;
+ #endif
++		elog(ERROR, "missing operator %d(%u,%u) in opfamily %u",
++			 strategy, em->em_datatype, em->em_datatype,
+ 			 pathkey->pk_opfamily);
++	}
+ 
+ 	/* Can't push down the sort if the operator is not shippable. */
+ 	oprname = get_opname(oprid);
+diff --git a/mongo_fdw.h b/mongo_fdw.h
+index 5710208..3a028de 100644
+--- a/mongo_fdw.h
++++ b/mongo_fdw.h
+@@ -438,8 +438,8 @@ extern bool mongo_is_foreign_param(PlannerInfo *root, RelOptInfo *baserel,
+ 								   Expr *expr);
+ 
+ /* Function declarations for foreign data wrapper */
+-extern Datum mongo_fdw_handler(PG_FUNCTION_ARGS);
+-extern Datum mongo_fdw_validator(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum mongo_fdw_handler(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum mongo_fdw_validator(PG_FUNCTION_ARGS);
+ 
+ /* deparse.c headers */
+ extern void mongo_check_qual(Expr *node, MongoRelQualInfo *qual_info);
+diff --git a/option.c b/option.c
+index 9c14da2..6faabb1 100644
+--- a/option.c
++++ b/option.c
+@@ -23,7 +23,7 @@
+  *
+  * Raise an ERROR if the option or its value is considered invalid.
+  */
+-extern Datum mongo_fdw_validator(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum mongo_fdw_validator(PG_FUNCTION_ARGS);
+ 
+ PG_FUNCTION_INFO_V1(mongo_fdw_validator);
+ 
