@@ -1,0 +1,193 @@
+name: plv8 Windows candidate probe (PG17)
+on:
+  workflow_dispatch:
+  push:
+    branches: [candidate/plv8-win32-probe]
+    paths:
+      - '.github/workflows/plv8-win32-probe.yml'
+      - 'candidate/plv8-win32/**'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Download pinned EDB PostgreSQL 17.12 Windows binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = 'postgresql-17.12-4-windows-x64-binaries.zip'
+          $sha  = 'a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08'
+          Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/$file" -OutFile "$env:RUNNER_TEMP\$file" -TimeoutSec 600
+          $got = (Get-FileHash -LiteralPath "$env:RUNNER_TEMP\$file" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "EDB_ZIP_SHA256 $got"
+          if ($got -cne $sha) { throw "EDB ZIP SHA-256 mismatch: $got" }
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\$file" -DestinationPath "$env:RUNNER_TEMP\edb"
+          & "$env:RUNNER_TEMP\edb\pgsql\bin\pg_config.exe" --version
+      - name: Clone pinned upstream PLV8 3.2.5 with v8-cmake submodule
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git clone --quiet https://github.com/plv8/plv8.git "$env:RUNNER_TEMP\upstream"
+          git -C "$env:RUNNER_TEMP\upstream" checkout --quiet 094d10827d4626d0139ab296905fdada8ebe5b74
+          git -C "$env:RUNNER_TEMP\upstream" submodule update --init --depth 1
+          git -C "$env:RUNNER_TEMP\upstream" rev-parse HEAD
+          git -C "$env:RUNNER_TEMP\upstream" submodule status
+          Get-Content "$env:RUNNER_TEMP\upstream\COPYRIGHT" -TotalCount 5 | Out-Host
+          Write-Host 'LICENCE_FILES_PRESENT'
+          Get-ChildItem "$env:RUNNER_TEMP\upstream\deps\v8-cmake" -Recurse -Depth 3 -File |
+            Where-Object { $_.Name -match '^(LICENSE|LICENCE|COPYING)' } |
+            ForEach-Object { $_.FullName.Replace("$env:RUNNER_TEMP\upstream\",'') } | Out-Host
+      - name: Build V8 11.5 from source with MSVC (static, i18n off)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw 'MSVC toolchain not found' }
+          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
+          foreach ($line in $envDump) {
+            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
+          }
+          cl.exe 2>&1 | Select-Object -First 2 | Out-Host
+          cmake --version | Select-Object -First 1 | Out-Host
+          ninja --version | Out-Host
+          python --version | Out-Host
+          $up = "$env:RUNNER_TEMP\upstream"
+          $bld = "$env:RUNNER_TEMP\build-v8"
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          cmake -S "$up\deps\v8-cmake" -B $bld -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 `
+            -DV8_ENABLE_I18N=OFF 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\v8-cmake.log" |
+            Select-Object -Last 30 | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "v8 cmake configure failed ($LASTEXITCODE)" }
+          Write-Host 'V8_CONFIGURE_OK'
+          $targets = @('v8_base_without_compiler','v8_compiler','v8_snapshot',
+                       'v8_inspector','v8_libplatform','v8_libsampler',
+                       'v8_torque_generated','v8_libbase')
+          cmake --build $bld --parallel --target @targets 2>&1 |
+            Tee-Object -FilePath "$env:RUNNER_TEMP\v8-build.log" | Select-Object -Last 30 | Out-Host
+          $code = $LASTEXITCODE
+          $sw.Stop()
+          Write-Host "V8_BUILD_EXIT $code ELAPSED_MIN $([math]::Round($sw.Elapsed.TotalMinutes,1))"
+          if ($code -ne 0) {
+            Select-String -Path "$env:RUNNER_TEMP\v8-build.log" -Pattern 'error|FAILED' |
+              Select-Object -Last 40 | Out-Host
+            throw "V8 build failed ($code)"
+          }
+          Get-ChildItem $bld -Filter *.lib | Select-Object Name,Length | Format-Table | Out-Host
+          Write-Host 'V8_BUILD_OK'
+      - name: Compile PLV8 glue and link plv8-3.2.5.dll (V8 statically bundled)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $envDump = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul 2>&1 && set"
+          foreach ($line in $envDump) {
+            if ($line -match '^([^=]+)=(.*)$') { Set-Item -Path "Env:$($matches[1])" -Value $matches[2] }
+          }
+          $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          $up = "$env:RUNNER_TEMP\upstream"
+          $bld = "$env:RUNNER_TEMP\build-v8"
+          $out = "$env:RUNNER_TEMP\build"
+          New-Item -ItemType Directory -Path $out -Force | Out-Null
+          (Get-Content "$up\plv8_config.h.in" -Raw) -replace '#undef PLV8_VERSION','#define PLV8_VERSION "3.2.5"' |
+            Set-Content "$up\plv8_config.h" -Encoding ascii
+          $incs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
+                  ForEach-Object { '/I' + (Join-Path $pg $_) }
+          $incs += "/I$up"
+          $incs += "/I$up\deps\v8-cmake\v8\include"
+          $defs = @('/DWIN32','/D__WINDOWS__','/D_CRT_SECURE_NO_WARNINGS','/DNOMINMAX',
+                    '/DJSONB_DIRECT_CONVERSION','/DV8_ENABLE_WEBASSEMBLY',
+                    '/DV8_ADVANCED_BIGINT_ALGORITHMS','/DV8_ENABLE_WASM_SIMD256_REVEC',
+                    '/DV8_ENABLE_SYSTEM_INSTRUMENTATION','/DX86_WINDOWS','/D_WIN32_WINNT=0x0602',
+                    '/DV8_HAVE_TARGET_OS','/DV8_TARGET_OS_WIN','/DV8_TARGET_ARCH_X64',
+                    '/DV8_OS_WIN_X64','/DV8_CONCURRENT_MARKING','/DV8_OS_WIN32')
+          $srcs = @('plv8.cc','plv8_type.cc','plv8_func.cc','plv8_param.cc','plv8_allocator.cc','plv8_guc.cc')
+          $objs = @(); $failed = @()
+          foreach ($s in $srcs) {
+            $obj = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($s) + '.obj')
+            $text = & cl.exe /nologo /O2 /MD /EHsc /GR- /std:c++17 /W1 @defs @incs /c "$up\$s" "/Fo$obj" 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "COMPILE_FAIL $s"; Write-Host $text; $failed += $s
+            } else { $objs += $obj; Write-Host "COMPILE_OK $s" }
+          }
+          if ($failed.Count -gt 0) { throw "compile failures: $($failed -join ', ')" }
+          $exports = @('Pg_magic_func','_PG_init')
+          foreach ($s in $srcs) {
+            Select-String -Path "$up\$s" -Pattern 'PG_FUNCTION_INFO_V1\((\w+)\)' -AllMatches |
+              ForEach-Object { $_.Matches | ForEach-Object {
+                $exports += $_.Groups[1].Value; $exports += ('pg_finfo_' + $_.Groups[1].Value) } }
+          }
+          $exports = $exports | Sort-Object -Unique
+          @('LIBRARY plv8-3.2.5','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
+            Set-Content -LiteralPath "$out\plv8.def" -Encoding ascii
+          $v8libs = @('v8_base_without_compiler','v8_compiler','v8_snapshot','v8_inspector',
+                      'v8_libplatform','v8_base_without_compiler','v8_libsampler',
+                      'v8_torque_generated','v8_libbase') |
+                    ForEach-Object { "$bld\$_.lib" }
+          foreach ($l in $v8libs) { if (-not (Test-Path $l)) { throw "missing V8 lib $l" } }
+          & link.exe /nologo /DLL /MACHINE:X64 "/DEF:$out\plv8.def" "/OUT:$out\plv8-3.2.5.dll" `
+            @objs @v8libs "$pg\lib\postgres.lib" ws2_32.lib winmm.lib dbghelp.lib advapi32.lib 2>&1 | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "DLL link failed ($LASTEXITCODE)" }
+          Get-Item "$out\plv8-3.2.5.dll" | Select-Object Name,Length | Format-Table | Out-Host
+          Write-Host 'DLL_LINK_OK'
+          Copy-Item "$out\plv8-3.2.5.dll" "$pg\lib\"
+          (Get-Content "$up\plv8.control.common" -Raw) -replace '@PLV8_VERSION@','3.2.5' |
+            Set-Content "$pg\share\extension\plv8.control" -Encoding ascii
+          # plv8--3.2.5.sql from plv8.sql.common: evaluate its fixed
+          # preprocessor conditionals for PG17 (VERSION_NUM >= 90100, LANG_plv8)
+          $lines = Get-Content "$up\plv8.sql.common"
+          $keep = @(); $skip = $false
+          foreach ($line in $lines) {
+            if ($line -match '^#if PG_VERSION_NUM < 90100') { $skip = $true; continue }
+            if ($line -match '^#(if|ifdef|include)') { continue }
+            if ($line -match '^#endif') { $skip = $false; continue }
+            if (-not $skip) { $keep += $line }
+          }
+          ($keep -join "`n") -replace '@LANG_NAME@','plv8' -replace '@PLV8_VERSION@','3.2.5' |
+            Set-Content "$pg\share\extension\plv8--3.2.5.sql" -Encoding ascii
+          Get-Content "$pg\share\extension\plv8--3.2.5.sql" | Out-Host
+          Write-Host 'INSTALL_FILES_OK'
+      - name: Run PostgreSQL, CREATE EXTENSION and JavaScript function smoke
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $pg = "$env:RUNNER_TEMP\edb\pgsql"
+          $data = "$env:RUNNER_TEMP\data"
+          & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
+          @"
+          port = 55435
+          listen_addresses = '127.0.0.1'
+          logging_collector = on
+          log_directory = 'log'
+          log_filename = 'postgresql.log'
+          "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          try {
+            $psql = "$pg\bin\psql.exe"
+            $base = @('-h','127.0.0.1','-p','55435','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At')
+            & $psql @base -c 'CREATE EXTENSION plv8;' | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'CREATE EXTENSION plv8 failed' }
+            Write-Host 'CREATE_EXTENSION_OK'
+            $ver = & $psql @base -c 'SELECT plv8_version();'
+            Write-Host "PLV8_VERSION_RESULT $ver"
+            if ($ver -notmatch '3\.2\.5') { throw "unexpected plv8_version: $ver" }
+            & $psql @base -c 'CREATE FUNCTION add_js(a int, b int) RETURNS int LANGUAGE plv8 AS $$ return a + b; $$;' | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'CREATE FUNCTION add_js failed' }
+            $sum = & $psql @base -c 'SELECT add_js(20, 22);'
+            Write-Host "ADD_JS_RESULT $sum"
+            if ($sum -notmatch '^42$') { throw "unexpected add_js result: $sum" }
+            $info = & $psql @base -c 'SELECT plv8_info();'
+            Write-Host "PLV8_INFO $info"
+            Write-Host 'PROBE_OK'
+          } finally {
+            Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+          }
