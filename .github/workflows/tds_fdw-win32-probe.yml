@@ -201,6 +201,26 @@ jobs:
           $ErrorActionPreference = 'Continue'
           $pg = "$env:RUNNER_TEMP\edb\pgsql"
           $data = "$env:RUNNER_TEMP\data"
+          $env:PGCONNECT_TIMEOUT = '10'
+          function Invoke-Psql([string]$label, [string]$sql, [int]$timeoutSec) {
+            Write-Host "PSQL_BEGIN $label"
+            $outFile = "$env:RUNNER_TEMP\psql-$label.out"
+            $errFile = "$env:RUNNER_TEMP\psql-$label.err"
+            $args = @('-h','127.0.0.1','-p','55441','-U','postgres','-d','postgres','-w','-v','ON_ERROR_STOP=1','-t','-A','-c',$sql)
+            $proc = Start-Process -FilePath "$pg\bin\psql.exe" -ArgumentList $args -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+            if (-not $proc.WaitForExit($timeoutSec * 1000)) {
+              Write-Host "PSQL_TIMEOUT $label after $timeoutSec s; killing psql"
+              $proc.Kill()
+              Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
+              Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
+              Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
+              throw "psql $label timed out"
+            }
+            Get-Content $outFile -ErrorAction SilentlyContinue | Out-Host
+            Get-Content $errFile -ErrorAction SilentlyContinue | Out-Host
+            Write-Host "PSQL_EXIT $label $($proc.ExitCode)"
+            if ($proc.ExitCode -ne 0) { throw "psql $label failed ($($proc.ExitCode))" }
+          }
           & "$pg\bin\initdb.exe" -D $data -U postgres --auth=trust -E UTF8 | Out-Host
           if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
           @"
@@ -210,18 +230,18 @@ jobs:
           log_directory = 'log'
           log_filename = 'postgresql.log'
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
-          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
+          & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w -t 60 start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
           try {
-            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55441 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "LOAD 'tds_fdw';" | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw 'LOAD failed' }
-            Write-Host 'LOAD_OK'
-            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55441 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE EXTENSION tds_fdw;" | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw 'CREATE EXTENSION failed' }
+            Invoke-Psql 'select1' 'SELECT 1;' 30
+            Write-Host 'PSQL_OK'
+            Invoke-Psql 'createext' 'CREATE EXTENSION tds_fdw;' 60
             Write-Host 'CREATE_EXTENSION_OK'
-            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55441 -U postgres -d postgres -v ON_ERROR_STOP=1 -t -A -c "SELECT extname || ' ' || extversion FROM pg_extension WHERE extname = 'tds_fdw';" | Out-Host
+            Invoke-Psql 'load' "LOAD 'tds_fdw';" 60
+            Write-Host 'LOAD_OK'
+            Invoke-Psql 'extversion' "SELECT extname || ' ' || extversion FROM pg_extension WHERE extname = 'tds_fdw';" 30
             Write-Host 'PROBE_OK'
           } finally {
-            Get-Content "$data\log\postgresql.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
-            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w stop | Out-Host
+            Get-Content "$data\log\postgresql.log" -Tail 60 -ErrorAction SilentlyContinue | Out-Host
+            & "$pg\bin\pg_ctl.exe" -D $data -m fast -w -t 60 stop | Out-Host
           }
