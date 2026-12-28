@@ -101,9 +101,17 @@ if (-not $hiLib) { throw 'hiredis static library not found' }
 Write-Host "HIREDIS_LIB $($hiLib.FullName)"
 if (-not (Test-Path "$hiPrefix\include\hiredis\hiredis.h")) { throw 'hiredis.h not installed' }
 
-git -C $up apply --check "$env:GITHUB_WORKSPACE\candidate\redis_fdw-win32\win32-port.patch"
+# The pinned upstream checkout is LF. Windows checkout can materialize this patch as CRLF.
+# Normalize only line endings into scratch and require the exact existing Git blob.
+$patchSource="$env:GITHUB_WORKSPACE\candidate\redis_fdw-win32\win32-port.patch"
+$patchPath=Join-Path $root 'win32-port-lf.patch'
+$patchText=([IO.File]::ReadAllText($patchSource)).Replace("`r`n","`n")
+[IO.File]::WriteAllText($patchPath,$patchText,[Text.UTF8Encoding]::new($false))
+$patchBlob=(& git -C $up hash-object --no-filters $patchPath).Trim()
+if($LASTEXITCODE -ne 0 -or $patchBlob -cne 'ff2f83e46a5b26f323df9a847ff2f065595ae3b7'){throw 'Original win32 patch blob mismatch'}
+git -C $up apply --check $patchPath
 if ($LASTEXITCODE -ne 0) { throw 'win32 patch preimage mismatch' }
-git -C $up apply "$env:GITHUB_WORKSPACE\candidate\redis_fdw-win32\win32-port.patch"
+git -C $up apply $patchPath
 if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
 Write-Host 'PATCH_OK'
 
