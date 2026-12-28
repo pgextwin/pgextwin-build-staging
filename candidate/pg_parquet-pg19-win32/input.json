@@ -110,5 +110,30 @@
       "sha256": "cead982d56f46c43545eb7e5f1f660b85a28c99c8a1de349c00adef87a74f5ca"
     },
     "scope": "Successful Windows release build/install, CREATE EXTENSION and local two-row Parquet file COPY round trip; not full suite"
+  },
+  "windowsPg19CMode": {
+    "reproducedRunId": 52346893341,
+    "reproducedHead": "9eb60ace1888604faed6bd615b0bd1aa9e2360a4",
+    "failure": "pgrx-pg-sys 0.19.3 cc-rs C shim MSVC exit 2: first errors PG19 c.h(994) C2054 _Noreturn; c.h(1213) C2061 alignas; cascading parser/atomics diagnostics. Observed cl.exe invocation had no /std:c11 or /std:c17 and all CFLAGS keys were unset.",
+    "repair": "Set only CFLAGS_x86_64-pc-windows-msvc during cargo pgrx install to append /std:c11, preserving the observed default /W4 when all prior CFLAGS keys were unset (cc-rs otherwise suppresses its default warnings when CFLAGS is present); restore prior process value in finally; no source or Cargo.lock edits.",
+    "primaryEvidence": {
+      "pg19Meson": "https://github.com/postgres/postgres/blob/REL_19_0/meson.build#L623-L646",
+      "pg19MesonBlob": "30f6b67199c7f896cd9f32a22303b4f4cf596882",
+      "pg19Header": "https://github.com/postgres/postgres/blob/REL_19_0/src/include/c.h",
+      "pg19HeaderBlob": "2fd1782bf03c33199e1b89efaedcf94fb85eef80",
+      "pgrxBuild": "https://github.com/pgcentralfoundation/pgrx/blob/v0.19.3/pgrx-bindgen/src/build.rs#L1042-L1063",
+      "pgrxBuildBlob": "a16da4eaf7807174eb325920e27131a9109847f8",
+      "ccFlags": "https://github.com/rust-lang/cc-rs/blob/cc-v1.11.3/src/lib.rs#L5475-L5533",
+      "ccFlagsBlob": "cd2914e9353ba1c2485f644e04e3e286bf255bca",
+      "msvcStandard": "https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version?view=msvc-170",
+      "independentPg19CMode": {
+        "pr": 1786,
+        "run": 52323062198,
+        "flag": "/std:c17",
+        "scope": "Successful independent pgsodium PG19 C build, not pg_parquet evidence. PG19 Meson selects /std:c11 and MSVC documents C11/C17 support."
+      },
+      "ccDefaultWarnings": "https://github.com/rust-lang/cc-rs/blob/cc-v1.11.3/src/lib.rs#L2866-L2891"
+    },
+    "nativeMeasured": false
   }
 }

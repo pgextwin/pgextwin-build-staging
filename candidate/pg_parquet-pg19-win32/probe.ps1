@@ -79,7 +79,22 @@ try {
     Push-Location $src
     try {
         Invoke-Checked 'cargo' @('pgrx','init','--pg19',$pgConfig)
-        Invoke-Checked 'cargo' @('pgrx','install','--release','--pg-config',$pgConfig,'--features','pg19','--no-default-features','--cargo=--locked')
+        # PG19 requires C11. The reproduced pgrx C shim invocation used bare MSVC C mode.
+        # Use the exact cc-rs x64 MSVC CFLAGS key for this child build only;
+        # keep the existing source, SDK bytes, Cargo.lock and Rust/C++ flags unchanged.
+        $cflagsKey = 'CFLAGS_x86_64-pc-windows-msvc'
+        $savedCflags = [Environment]::GetEnvironmentVariable($cflagsKey,'Process')
+        # cc-rs stops supplying its default warning flags when any CFLAGS key is set.
+        # Preserve the prior MSVC /W4 default from the failed run when none was set.
+        $cflagsKeys = @($cflagsKey,'CFLAGS_x86_64_pc_windows_msvc','HOST_CFLAGS','CFLAGS')
+        $hadCflags = @($cflagsKeys | Where-Object { $null -ne [Environment]::GetEnvironmentVariable($_,'Process') }).Count -gt 0
+        $standardFlags = if ($hadCflags) { '/std:c11' } else { '/W4 /std:c11' }
+        try {
+            $pg19Cflags = ($savedCflags + ' ' + $standardFlags).Trim()
+            [Environment]::SetEnvironmentVariable($cflagsKey,$pg19Cflags,'Process')
+            Write-Host 'PG19 MSVC C standard: /std:c11 (isolated cargo pgrx install)'
+            Invoke-Checked 'cargo' @('pgrx','install','--release','--pg-config',$pgConfig,'--features','pg19','--no-default-features','--cargo=--locked')
+        } finally { [Environment]::SetEnvironmentVariable($cflagsKey,$savedCflags,'Process') }
     } finally { Pop-Location }
     if ((Get-FileHash $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $lockHash) { throw 'Cargo.lock changed' }
     $dll = Join-Path $lib 'pg_parquet.dll'
