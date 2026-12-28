@@ -7,10 +7,12 @@
  *  - __attribute__((unused)) / __attribute__((always_inline)):
  *    dropped (MSVC has no GNU attribute syntax here).
  *  - sleep(seconds): mapped to Win32 Sleep.
- *  - umask / mode_t / S_I* permission bits: mapped to the MSVC CRT
- *    _umask and the POSIX octal values upstream passes as the audit
- *    file mode. On Windows the mode only selects read/write bits via
- *    the CRT; the GUC default 0600 keeps the file owner-writable.
+ *  - umask / S_I* permission bits: umask is mapped to the MSVC CRT
+ *    _umask (declared by <io.h>, included below) and the S_I* bits
+ *    to the POSIX octal values upstream passes as the audit file
+ *    mode. mode_t itself comes from PostgreSQL's win32_port.h.
+ *    On Windows the mode only selects read/write bits via the CRT;
+ *    the GUC default 0600 keeps the file owner-writable.
  *  - ZSTD_createCCtx_advanced: only when the build script proves the
  *    PostgreSQL-bundled libzstd DLL does not export it
  *    (PGAUDITLOGTOFILE_ZSTD_NO_ADVANCED), fall back to
@@ -25,10 +27,7 @@
 #define __attribute__(x)
 #endif
 
-#ifndef _MODE_T_DEFINED
-#define _MODE_T_DEFINED
-typedef int mode_t;
-#endif
+#include <io.h> /* declares _umask with CRT linkage */
 
 #ifndef S_IRWXU
 #define S_IRWXU 0700
@@ -50,7 +49,6 @@ extern "C" {
 #endif
 
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
-int _umask(int pmode);
 
 static __inline unsigned int
 pgauditlogtofile_sleep_shim(unsigned int seconds)
