@@ -10,7 +10,7 @@ $root=Join-Path $runnerTemp ('tds-fdw-pg18-'+[Guid]::NewGuid().ToString('N'))
 $receiptPath=Join-Path $runnerTemp 'tds-fdw-pg18-receipt.json'
 $receipt=[ordered]@{
     status='fail';phase='preflight';pgMajor=18;candidateCommit=$null;sourceCommit=$null;sourceLicenseBlob=$null
-    freeTdsCommit=$null;freeTdsLicenseBlob=$null;sdkSha256=$null;sdkBytes=$null;postgres=$null
+    freeTdsCommit=$null;freeTdsLicenseBlob=$null;sdkSha256=$null;sdkBytes=$null;postgres=$null;portPatchBlob=$null
     gperfVersion=$null;iconvMode=$null;tlsMode=$null;dllSha256=$null;sybdbSha256=$null;dynamicDependencies=$false
     iconvSdkImportSha256=$null;iconvRuntimeSha256=$null;iconvGeneratedImportSha256=$null;iconvExports=@()
     load=$false;createExtension=$false;extensionVersion=$null
@@ -158,9 +158,28 @@ cmake --version | Select-Object -First 1 | Out-Host
 
 $ErrorActionPreference = 'Continue'
 $up = "$env:TDS_SCRATCH\upstream"
-git -C $up apply --check "$env:GITHUB_WORKSPACE\candidate\tds_fdw-win32\win32-port.patch"
+# The candidate checkout may convert the tracked patch to CRLF; the pinned
+# upstream tree uses LF. Restore the exact successful PG17 patch blob in scratch.
+$trackedPatch=Join-Path $env:GITHUB_WORKSPACE 'candidate\tds_fdw-win32\win32-port.patch'
+$patchPath=Join-Path $root 'win32-port.patch'
+$utf8=[Text.UTF8Encoding]::new($false,$true)
+$crlf=[string][char]13+[string][char]10
+$lf=[string][char]10
+$patchText=[IO.File]::ReadAllText($trackedPatch,$utf8).Replace($crlf,$lf)
+[IO.File]::WriteAllText($patchPath,$patchText,$utf8)
+$patchBlob=(& git hash-object --no-filters $patchPath).Trim()
+if($LASTEXITCODE -ne 0 -or $patchBlob -cne '440bb1e733c3303d126df3a3fb4a83a1dd4048bc'){throw 'PG17 successful patch blob mismatch'}
+$receipt.portPatchBlob=$patchBlob
+foreach($pre in @(
+    @{file='include/tds_fdw.h';sha='8078b017fc1e36c13bb4bc62187e7560bc479925'},
+    @{file='src/tds_fdw.c';sha='81aac1228217277170618c63fd7bb032fe690567'}
+)){
+    $actual=(& git -C $up hash-object --no-filters $pre.file).Trim()
+    if($LASTEXITCODE -ne 0 -or $actual -cne $pre.sha){throw "Win32 patch preimage blob mismatch: $($pre.file)"}
+}
+git -C $up apply --check $patchPath
 if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply --check failed' }
-git -C $up apply "$env:GITHUB_WORKSPACE\candidate\tds_fdw-win32\win32-port.patch"
+git -C $up apply $patchPath
 if ($LASTEXITCODE -ne 0) { throw 'win32 patch apply failed' }
 Write-Host 'PATCH_APPLIED'
 $sybDll = (Get-ChildItem "$env:TDS_SCRATCH\freetds-build" -Recurse -Filter sybdb.dll | Select-Object -First 1).FullName
