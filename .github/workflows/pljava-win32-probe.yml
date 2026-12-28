@@ -150,11 +150,21 @@ jobs:
             $ceArgs = $base + @('-c','CREATE EXTENSION pljava;')
             $proc = Start-Process -FilePath $psql -ArgumentList $ceArgs -PassThru -NoNewWindow `
                       -RedirectStandardOutput $ceOut -RedirectStandardError $ceErr
-            $deadline = (Get-Date).AddSeconds(90)
-            while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2 }
-            Write-Host "CE_WAIT_EXITED $($proc.HasExited)"
+            $deadline = (Get-Date).AddSeconds(90); $diagAt = (Get-Date).AddSeconds(30)
+            while ((Get-Process -Id $proc.Id -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 2
+              if ((Get-Date) -gt $diagAt) {
+                $diagAt = (Get-Date).AddSeconds(3600)
+                Write-Host 'DIAG_PG_STAT_ACTIVITY'
+                & $psql @base -c "SELECT pid, backend_type, state, wait_event_type, wait_event, left(query,80) FROM pg_stat_activity;" | Out-Host
+                Get-Process postgres -ErrorAction SilentlyContinue |
+                  Select-Object Id,CPU,WorkingSet64,Threads | Format-Table | Out-Host
+              }
+            }
+            $ceExited = -not (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue)
+            Write-Host "CE_WAIT_EXITED $ceExited"
             Get-Content $ceOut,$ceErr -ErrorAction SilentlyContinue | Out-Host
-            if (-not $proc.HasExited) {
+            if (-not $ceExited) {
               Write-Host 'CREATE_EXTENSION_TIMEOUT_90S'
               Get-Process postgres -ErrorAction SilentlyContinue |
                 Select-Object Id,CPU,WorkingSet64,StartTime | Format-Table | Out-Host
