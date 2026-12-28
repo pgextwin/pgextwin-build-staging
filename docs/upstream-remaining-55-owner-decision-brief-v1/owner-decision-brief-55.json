@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "upstream-remaining-55-owner-decision-brief-v1",
+  "draftOnly": true,
+  "sendUpstream": false,
+  "totals": {
+    "allUpstreamItems": 79,
+    "approvedReady": 24,
+    "remainingForDecision": 55,
+    "defer": 1,
+    "watch": 6,
+    "hold": 48
+  },
+  "groups": [
+    {
+      "id": "defer",
+      "label_ja": "defer（odbc_fdw）",
+      "count": 1,
+      "sourcePrs": [1723, 1751],
+      "decisionSummary_ja": "上流アーカイブ済みのため、自前フォーク ShutenOishi/odbc_fdw を保守・Windows CI 化の主体として進めるか保留するかを判断。",
+      "recommendation_ja": "自前フォーク ShutenOishi/odbc_fdw で Windows x64 ビルド/CI 整備を進める（PR #1751 の MSVC 直接ビルド案）。上流への連絡は不要。",
+      "needsConfirmation": ["フォーク側 CI 運用開始のタイミング"],
+      "numeratorImpact": {
+        "approvalDelta": "+1 (defer 0/1 -> 1/1)",
+        "actualSendDelta": "+0"
+      }
+    },
+    {
+      "id": "watch",
+      "label_ja": "watch（上流スレッド待機）",
+      "count": 6,
+      "subCounts": {"public": 4, "privateMasked": 2},
+      "sourcePrs": [1723, 1728],
+      "decisionSummary_ja": "回答・リリース待ちの 6 件について、このまま watch 継続とするか進捗確認のフォローアップ返信を送るかを判断。",
+      "recommendation_ja": "原則 watch 継続（今すぐの追加送信は見送り）とし、長期停滞している公開スレッドのみ優先確認。非公開 2 件は私的マスタ照合が前提のため要確認。",
+      "needsConfirmation": ["非公開 2 件（PERMISSION-20 / PERMISSION-24）の個別詳細と私的マスタ照合"],
+      "numeratorImpact": {
+        "approvalDelta": "方針確定で最大 +6 (watch 0/6 -> 6/6)",
+        "actualSendDelta": "watch継続なら +0、フォローアップ承認分のみ最大 +6"
+      }
+    },
+    {
+      "id": "hold-group-a",
+      "label_ja": "hold グループ A（技術・製品判断）",
+      "count": 8,
+      "sourcePrs": [1745, 1752],
+      "decisionSummary_ja": "先行 3 件への確認連絡と pldotnet の 3 択（フォーク収録/上流 RC 待ち/両方別件）の方針を決め、残り 4 件の対象・論点を確認。",
+      "recommendation_ja": "先行 3 件は PR #1745 の草案で上流確認連絡を承認、pldotnet は PR #1752 推奨案 (a) フォーク収録を選択。残り 4 件は公開資料未特定のため要確認。",
+      "needsConfirmation": ["グループ A 残り 4 件の個別対象と技術論点"],
+      "numeratorImpact": {
+        "approvalDelta": "確認済み 4 件判断で +4（グループ全体で最大 +8）",
+        "actualSendDelta": "先行 3 件連絡承認で最大 +3（pldotnet 案 a は +0、残 4 件は要確認後）"
+      }
+    },
+    {
+      "id": "hold-group-b",
+      "label_ja": "hold グループ B（構成部品条件）",
+      "count": 26,
+      "sourcePrs": [1756, 1760, 1762, 1763, 1768, 1772],
+      "decisionSummary_ja": "外部ライブラリ・ランタイム依存を伴う 26 件（B1〜B6）について、条件を満たしやすいバッチから段階的に検証・連絡へ進めるかを判断。",
+      "recommendation_ja": "一括承認せず、依存が比較的軽い C/FDW 系（B1・B2）などから段階的に着手。各件の最終送信要否と文案は個別精査が要確認。",
+      "needsConfirmation": ["B1〜B6 各件の最終的な上流連絡要否と送信文案"],
+      "numeratorImpact": {
+        "approvalDelta": "段階承認バッチ分のみ増加（最大 +26）",
+        "actualSendDelta": "技術条件通過かつ連絡必要と確定した件数分のみ増加"
+      }
+    },
+    {
+      "id": "hold-group-c",
+      "label_ja": "hold グループ C（ライセンス許可）",
+      "count": 12,
+      "sourcePrs": [],
+      "decisionSummary_ja": "ライセンス確認・再配布許可が必要な 12 件について、個別の権利者へ許可照会を行うか見送りとするかを判断。",
+      "recommendation_ja": "非公開側の正本資料をオーナーが直接確認し、許可見込みのある案件のみ個別承認、薄い案件は見送り。公開側には詳細がないため全 12 件要確認。",
+      "needsConfirmation": ["全 12 件の個別対象名・ライセンス条件・宛先・送信文面"],
+      "numeratorImpact": {
+        "approvalDelta": "個別確認後に判断確定した件数分（最大 +12）",
+        "actualSendDelta": "許可照会を承認した件数分のみ（最大 +12、見送り分は +0）"
+      }
+    },
+    {
+      "id": "hold-group-d",
+      "label_ja": "hold グループ D（スコープ外）",
+      "count": 2,
+      "sourcePrs": [],
+      "decisionSummary_ja": "対象範囲外の 2 件について、上流連絡を行わず「連絡対象外」として確定してよいかを判断。",
+      "recommendation_ja": "上流連絡は行わず「連絡対象外」として確定。ただし具体的な 2 件の項目名・理由は公開資料で未確認のため確定前に要確認。",
+      "needsConfirmation": ["対象外 2 件の具体的な項目名と対象外理由"],
+      "numeratorImpact": {
+        "approvalDelta": "対象外確定で +2",
+        "actualSendDelta": "+0"
+      }
+    }
+  ]
+}
