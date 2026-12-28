@@ -29,15 +29,15 @@ WINGET_DIR = "winget/manifests/p/pgextwin/pgextwin/1.0.0"
 SCOOP_FILE = "scoop/bucket/pgextwin.json"
 MANIFESTS = {
     WINGET_DIR + "/pgextwin.pgextwin.yaml": "996a6013bbcd222f873fd1d9ca4fb58b566fc3ae485510930f1e9d65bda67706",
-    WINGET_DIR + "/pgextwin.pgextwin.installer.yaml": "2f0dfab61120fee2fca3ae295756ffed0d4809a398ee186421e0639c7b65f5f8",
-    WINGET_DIR + "/pgextwin.pgextwin.locale.en-US.yaml": "8895d4557b70b7dec6e96d0063dc7b87c7ed5e42ca461816b07406002a6469b2",
-    SCOOP_FILE: "6952dd4dfa566c9f0b573c050b5f836110b0ac93e1ed67ab5a0bf51981636887",
+    WINGET_DIR + "/pgextwin.pgextwin.installer.yaml": "c5aea3761a705f48646a002231f9c8171485e7e277876c166212ca105f7dc05b",
+    WINGET_DIR + "/pgextwin.pgextwin.locale.en-US.yaml": "a86eb2fd484b1dfe32ee2a876268d8a54e4443251354f4e371fb0cd469277827",
+    SCOOP_FILE: "6d962f97cab57328971013ce2f3aa99f98846939692a1a78771626bf0e5aa197",
 }
 EXE_URL = "https://github.com/pgextwin/catalog/releases/download/cli-v1.0.0/pgextwin.exe"
-EXE_SHA = "c83dbc86efda9b4ec965127f636fbdaff1ee578eec33d05376ac1736d17f8233"
+EXE_SHA = "a86f8fc14f0ca887b039afe87c82d57ea523be8a0730d2d2a002eb36c878fbbe"
 SUMS_URL = EXE_URL.rsplit("/", 1)[0] + "/SHA256SUMS.txt"
 SUMS_SIZE = 368
-SUMS_SHA = "d9948afd0001a8bb8386f36eaa0d7a648f1d7933103b14e291564bbf0e41dd48"
+SUMS_SHA = "07d112b2b56b0b114af1272d800332268360be039c07c488ddf5fefd75131d64"
 WINGET_VERSION = "v1.30.320"
 WINGET_URL = ("https://github.com/microsoft/winget-cli/releases/download/v1.30.320/"
               "Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle")
