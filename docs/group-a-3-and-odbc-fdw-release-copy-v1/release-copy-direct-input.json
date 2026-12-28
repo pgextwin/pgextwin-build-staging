@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "group-a-3-and-odbc-fdw-release-copy-v1",
+  "draftOnly": true,
+  "published": false,
+  "sendUpstream": false,
+  "extensions": [
+    {
+      "id": "pg_stat_kcache",
+      "releaseAction": "new_formal_inclusion",
+      "category": "monitoring",
+      "summary_en": "A PostgreSQL extension that complements pg_stat_statements query statistics with OS-level CPU and I/O usage statistics.",
+      "summary_ja": "pg_stat_statements が収集するクエリ統計を、OS レベルの CPU・I/O 統計情報で補完する PostgreSQL 拡張機能です。",
+      "verifiedSources": ["powa-team/pg_stat_kcache", "staging PR #1745", "catalog PR #32"],
+      "needsConfirmation": [
+        "正式収録版バージョン／タグ・コミット",
+        "対応 PostgreSQL メジャーバージョン範囲",
+        "Windows 環境での一部機能制限・OS 統計取得範囲（package-limitations.json 要否）",
+        "互換パッチ有無・パッケージ公開日・SHA-256"
+      ]
+    },
+    {
+      "id": "pg_uuidv7",
+      "releaseAction": "new_formal_inclusion",
+      "category": "data-types",
+      "summary_en": "A PostgreSQL extension that provides functions for generating UUIDv7 values.",
+      "summary_ja": "PostgreSQL 上で UUIDv7 を生成するための関数を提供する拡張機能です。",
+      "verifiedSources": ["fboulnois/pg_uuidv7", "staging PR #1745", "catalog site/data/not-included.json", "catalog PR #32"],
+      "needsConfirmation": [
+        "正式収録版バージョン／タグ・コミット",
+        "対応 PostgreSQL メジャーバージョン範囲（PG 18 以降組み込み関数との補足要否含む）",
+        "互換パッチ有無・not-included.json からの除外および非収録件数更新タイミング",
+        "パッケージ公開日・SHA-256"
+      ]
+    },
+    {
+      "id": "pg_similarity",
+      "releaseAction": "new_formal_inclusion",
+      "category": "text-search",
+      "summary_en": "A PostgreSQL extension that provides functions and operators for measuring string similarity.",
+      "summary_ja": "PostgreSQL で文字列の類似度を判定するための関数および演算子を提供する拡張機能です。",
+      "verifiedSources": ["eulerto/pg_similarity", "staging PR #1745", "catalog site/data/not-included.json", "catalog PR #32"],
+      "needsConfirmation": [
+        "正式収録版の採用バージョン／コミット（タグ 1.0 か上流 main 由来か）",
+        "対応 PostgreSQL メジャーバージョン範囲（特に PG 19 対応可否）",
+        "公式回帰テスト残件と Windows 版の一部機能制限（package-limitations.json 要否）",
+        "互換パッチ有無・not-included.json 除外タイミング・パッケージ公開日・SHA-256"
+      ]
+    },
+    {
+      "id": "odbc_fdw",
+      "releaseAction": "formal_update",
+      "category": "fdw",
+      "summary_en": "A PostgreSQL foreign data wrapper (FDW) extension for querying tables in external databases (such as SQL Server, MySQL, or Oracle) through the Windows ODBC Driver Manager. No preload is required; an appropriate Windows ODBC driver for the target database is needed.",
+      "summary_ja": "Windows ODBC Driver Manager 経由で外部データベース（SQL Server、MySQL、Oracle など）のテーブルを参照できる外部データラッパー（FDW）拡張機能です。プリロードは不要ですが、接続先データベースに応じた Windows 用 ODBC ドライバーが必要です。",
+      "verifiedSources": ["catalog registry/current.json (0.5.2.3, PG 15-19)", "staging PR #1751", "catalog PR #32"],
+      "needsConfirmation": [
+        "更新後の新バージョン／リビジョン番号、参照リポジトリ・コミット表記",
+        "更新差分の要約（ビルド経路・互換パッチ・依存変更点）",
+        "更新後の対応 PostgreSQL メジャーバージョン範囲（PG 15–19 維持か）",
+        "一部機能制限注記（package-limitations.json 更新要否）・新パッケージ公開日・SHA-256"
+      ]
+    }
+  ],
+  "discussionAnnouncement": {
+    "target": "GitHub Discussions (pgextwin/catalog)",
+    "enSentences": [
+      "We have updated the pgextwin Windows x64 catalog to add `pg_stat_kcache`, `pg_uuidv7`, and `pg_similarity`, along with an updated build of `odbc_fdw`.",
+      "Each package is distributed through the signed catalog feed with provenance metadata and third-party license notices for supported PostgreSQL versions (`[要確認: exact PG major versions per extension]`).",
+      "You can inspect available versions and verify packages using `pgextwin list`, `pgextwin download`, and `pgextwin verify`, and preview installation with `pgextwin install` (dry-run by default; add `--apply` to write).",
+      "Release details, per-version checksums, and any Windows-specific notes are listed on the catalog page (`https://pgextwin.github.io/catalog/en/`)."
+    ],
+    "jaSentences": [
+      "Windows x64 向け pgextwin カタログを更新し、`pg_stat_kcache`・`pg_uuidv7`・`pg_similarity` の 3 拡張機能を新たに収録するとともに、`odbc_fdw` の更新版を公開しました。",
+      "各パッケージは、対応する PostgreSQL メジャーバージョン（`[要確認: 各拡張の確定 PG メジャー範囲]`）向けに、来歴情報と第三者ライセンス表記を添えて署名付きカタログフィードから配布しています。",
+      "`pgextwin list`・`download`・`verify` で収録版の確認と検証ができ、`pgextwin install` は既定ドライランで内容を確認したうえで `--apply` 指定時に配置できます。",
+      "各拡張の収録バージョン、SHA-256 チェックサム、および Windows 環境での注意点はカタログページ（`https://pgextwin.github.io/catalog/ja/`）に掲載しています。"
+    ]
+  },
+  "prePublishValueSwapChecklist": [
+    "各拡張の確定バージョン・packagingRevision・上流タグ/コミット SHA",
+    "odbc_fdw の旧 0.5.2.3 からの更新差分と参照リポジトリ表記",
+    "各拡張の確定対応 PostgreSQL メジャーバージョン範囲（告知文の要確認箇所を置換）",
+    "各スロットのダウンロード URL・アセット名・SHA-256・署名付き install grant",
+    "ライセンス表記・package-meta.json（hasPatches/日付/URL）・package-limitations.json",
+    "not-included.json からの除外整合・build_site.py --check 通過・オーナー最終承認"
+  ]
+}
