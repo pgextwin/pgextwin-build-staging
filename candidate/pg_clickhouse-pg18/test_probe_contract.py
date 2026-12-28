@@ -30,6 +30,15 @@ def suite(pins_text,workflow,probe,patch_bytes):
             self.assertIn("PG_VERSIONS ?= 19,18,17,16,15,14",p["upstream"]["pgSupportEvidence"])
             self.assertIn("git -C $up apply --check",probe)
             self.assertIn("candidate/pg_clickhouse-win32",probe)
+        def test_full_git_pins(self):
+            for key in ("upstream","lz4","zstd"):
+                self.assertRegex(p[key]["commit"],r"^[0-9a-f]{40}$")
+            for vendor in p["vendored"]:
+                self.assertRegex(vendor["commit"],r"^[0-9a-f]{40}$")
+            # Successful PG17 Run 52306532457 measured this exact full commit.
+            self.assertEqual(p["zstd"]["commit"],"916e8e70b33317d469a41ee837e47317807815c8")
+            self.assertIn("916e8e70b33317d469a41ee837e47317807815c8",probe)
+            self.assertNotIn("916e8e70b33317d469a41ee837e47317815c8",probe)
         def test_sdk(self):
             self.assertEqual(p["sdk"],{"pgMajor":18,"version":"18.7","file":"postgresql-18.7-4-windows-x64-binaries.zip","sha256":"c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347","sourcePr":1785,"sourceRun":52322250222})
             self.assertIn(p["sdk"]["file"],probe)
