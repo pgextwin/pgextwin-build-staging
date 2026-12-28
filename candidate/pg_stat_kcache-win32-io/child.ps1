@@ -65,6 +65,7 @@ listen_addresses = '127.0.0.1'
 compute_query_id = on
 max_parallel_workers_per_gather = 0
 log_connections = on
+io_method = sync
 "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
   $env:PGCONNECT_TIMEOUT = '10'
 
