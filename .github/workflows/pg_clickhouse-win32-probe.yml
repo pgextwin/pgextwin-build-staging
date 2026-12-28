@@ -197,7 +197,7 @@ jobs:
           Write-Host "SOURCES $($srcs.Count)"
           $objs = @(); $failed = @()
           foreach ($s in $srcs) {
-            $obj = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($s) + '.obj')
+            $obj = Join-Path $out ((Split-Path -Leaf (Split-Path -Parent $s)) + '_' + [IO.Path]::GetFileNameWithoutExtension($s) + '.obj')
             $text = & cl.exe /nologo /O2 /MD /TC /std:c17 /W1 /utf-8 /DWIN32 /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /DCURL_STATICLIB "/FI$forced" @incs /c $s "/Fo$obj" 2>&1 | Out-String
             if ($LASTEXITCODE -ne 0) {
               Write-Host "COMPILE_FAIL $s"

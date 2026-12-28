@@ -287,7 +287,7 @@ index 8ede414..62a0a08 100644
  
  /*
 diff --git a/src/custom_types.c b/src/custom_types.c
-index 7c9bb1b..d342c3e 100644
+index 7c9bb1b..a883afe 100644
 --- a/src/custom_types.c
 +++ b/src/custom_types.c
 @@ -10,7 +10,9 @@
@@ -300,15 +300,17 @@ index 7c9bb1b..d342c3e 100644
  #include "utils/builtins.h"
  #include "utils/fmgroids.h"
  #include "utils/hsearch.h"
-@@ -1195,7 +1197,7 @@ chfdw_apply_custom_table_options(CHFdwRelationInfo* fpinfo, Oid relid) {
+@@ -1195,8 +1197,8 @@ chfdw_apply_custom_table_options(CHFdwRelationInfo* fpinfo, Oid relid) {
  
              char* val = defGetString(def);
  
 -            if (strncasecmp(val, collapsing_text, strlen(collapsing_text)) == 0) {
+-                char *start = index(val, '('), *end = rindex(val, ')');
 +            if (pg_strncasecmp(val, collapsing_text, strlen(collapsing_text)) == 0) {
-                 char *start = index(val, '('), *end = rindex(val, ')');
++                char *start = strchr(val, '('), *end = strrchr(val, ')');
                  char sign[CH_ESCAPED_NAMEDATALEN];
                  Size sign_len;
+ 
 @@ -1232,7 +1234,7 @@ chfdw_apply_custom_table_options(CHFdwRelationInfo* fpinfo, Oid relid) {
                      );
                  }
@@ -351,7 +353,7 @@ index c2ea6c8..70cb1bb 100644
                 &opfuncid,
                 never_null_opfuncs,
 diff --git a/src/http.c b/src/http.c
-index f34afbb..5b0c5f2 100644
+index f34afbb..0b5a539 100644
 --- a/src/http.c
 +++ b/src/http.c
 @@ -22,7 +22,14 @@
@@ -369,7 +371,45 @@ index f34afbb..5b0c5f2 100644
  
  #include "postgres.h"
  
-@@ -560,7 +567,9 @@ ch_http_stream_end(HttpStream* stream) {
+@@ -472,6 +479,28 @@ ch_http_stream_next_chunk(void* ud, const void** data, size_t* len, char** error
+  * just append it. Either way it ends the body, so drain what little remains
+  * first. Returns false when the tail holds no exception.
+  */
++
++/* memmem is POSIX/GNU; MSVC does not provide it. */
++static const void*
++ch_memmem(const void* haystack, size_t haystack_len, const void* needle,
++          size_t needle_len) {
++    const unsigned char* h = haystack;
++    const unsigned char* n = needle;
++
++    if (needle_len == 0) {
++        return haystack;
++    }
++    if (haystack_len < needle_len) {
++        return NULL;
++    }
++    for (size_t i = 0; i + needle_len <= haystack_len; i++) {
++        if (memcmp(h + i, n, needle_len) == 0) {
++            return h + i;
++        }
++    }
++    return NULL;
++}
++
+ bool
+ ch_http_stream_exception(HttpStream* stream, char* buf, size_t bufsize) {
+     /* Stop short of draining a long result after some other decoding error. */
+@@ -486,7 +515,7 @@ ch_http_stream_exception(HttpStream* stream, char* buf, size_t bufsize) {
+ 
+     const char* end = stream->tail + stream->tail_len;
+     const char* exc = stream->tail;
+-    while ((exc = memmem(exc, end - exc, "Code: ", 6)) != NULL) {
++    while ((exc = ch_memmem(exc, end - exc, "Code: ", 6)) != NULL) {
+         if (exc + 6 < end && isdigit((unsigned char)exc[6])) {
+             ch_http_copy_error(buf, bufsize, exc, end - exc);
+             return true;
+@@ -560,7 +589,9 @@ ch_http_stream_end(HttpStream* stream) {
  HttpStream*
  ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
      HttpStream* stream;
@@ -379,7 +419,7 @@ index f34afbb..5b0c5f2 100644
  
      stream = calloc(1, sizeof(HttpStream));
      if (!stream) {
-@@ -572,8 +581,25 @@ ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
+@@ -572,8 +603,25 @@ ch_http_stream_begin(ch_http_connection_t* conn, const ch_http_request* req) {
      stream->streaming = req->stream_chunks;
  
      /* Generate query ID */
