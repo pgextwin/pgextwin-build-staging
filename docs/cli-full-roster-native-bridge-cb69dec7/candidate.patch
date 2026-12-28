@@ -1,0 +1,298 @@
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+@@ -210,10 +210,10 @@
+     }
+ 
+     private static async Task<string> StageFixtureAsync(string parent, string name, V1Catalog catalog,
+-        V1Item[] rows, FixtureTransport handler, string? requested, Action<bool,string> check)
++        V1Item[] rows, FixtureTransport handler, string? requested, Action<bool,string> check, long fixtureBuildId = FixtureBuildId)
+     {
+         using var transaction = new AtomicOriginalBatchDirectory(parent, name);
+-        using var downloader = new PinnedBrowserDownloader(FixtureBuildId, handler);
++        using var downloader = new PinnedBrowserDownloader(fixtureBuildId, handler);
+         var stage = transaction.StageDirectory;
+         foreach (var row in rows)
+         {
+@@ -290,8 +290,9 @@
+         var commit = new string('b',40);
+         var catalog = new V1Catalog(commit,"catalog-feed-"+commit,Digest(marker),[15,16,17,18,19],[item],marker);
+         V1Feed.CheckCanonicalMappings(catalog.Items);
+-        var listed=V1Program.Choose(V1Program.Parse(["list","--pg","15","--origin","central"]),catalog);
+-        var selected=V1Program.Choose(V1Program.Parse(["download",item.Name,"--pg","15"]),catalog);
++        var pg=target.Major.ToString(CultureInfo.InvariantCulture);
++        var listed=V1Program.Choose(V1Program.Parse(["list","--pg",pg,"--origin","central"]),catalog);
++        var selected=V1Program.Choose(V1Program.Parse(["download",item.Name,"--pg",pg]),catalog);
+         check(listed.SequenceEqual([item]) && selected.SequenceEqual(listed),
+             "connected native fixture synthetic inventory list and download select identical release asset");
+         bool markerDenied=false;
+@@ -304,7 +305,7 @@
+         {
+             var transport=new FixtureTransport(new Dictionary<string,byte[]>(StringComparer.Ordinal)
+                 { [item.DownloadUrl]=fixtureZip });
+-            var bundle=await StageFixtureAsync(parent,"original",catalog,selected,transport,item.Name,check);
++            var bundle=await StageFixtureAsync(parent,"original",catalog,selected,transport,item.Name,check,item.RepositoryId ?? FixtureBuildId);
+             check(transport.Requests.SequenceEqual([item.DownloadUrl]),
+                 "connected native fixture uses exactly one local closed download transport response");
+             var verified=CheckSavedFixtureComponents(bundle,catalog,check);
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+--- a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+@@ -25,6 +25,24 @@
+ }
+ 
+ #if PGEXTWIN_INSTALL_PLAN
++if (args is ["--full-roster-native-fixture", var fixtureInput])
++{
++    int bridgeChecks=0;
++    try
++    {
++        await FullRosterNativeBridgeTests.RunAsync(fixtureInput,(ok,_)=>{
++            if(!ok) throw new InvalidDataException("Native bridge fixture check failed");
++            bridgeChecks++;
++        });
++        Console.WriteLine($"PGEXTWIN_FULL_ROSTER_NATIVE_PASS:{bridgeChecks}");
++    }
++    catch(Exception)
++    {
++        Console.Error.WriteLine("PGEXTWIN_FULL_ROSTER_NATIVE_FAIL");
++        Environment.ExitCode=1;
++    }
++    return;
++}
+ if (args is ["--journal-readonly-preflight-fixture"])
+ {
+     int preflightChecks = 0;
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/FullRosterNativeBridgeTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/FullRosterNativeBridgeTests.cs
+new file mode 100644
+--- /dev/null
++++ b/dotnet/tests/PgExtWin.Contract.Tests/FullRosterNativeBridgeTests.cs
+@@ -0,0 +1,116 @@
++#if PGEXTWIN_INSTALL_PLAN
++using System.Globalization;
++using System.Reflection;
++using System.Text.Json;
++using PgExtWin.Cli;
++using PgExtWin.Core;
++using PgExtWin.Releases;
++
++// Test executable entry only. The Python test-only raw-key envelope is not a
++// production Sigstore credential. Existing downloader's marker is rejected by
++// production authentication; only a synthetic post-auth fixture reaches Execute.
++internal static class FullRosterNativeBridgeTests
++{
++    internal static async Task RunAsync(string fixtureFile, Action<bool,string> check)
++    {
++        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
++        if (Path.GetFileName(fixtureFile)!="fixture-native-bridge.json")
++            throw new InvalidDataException("Not the named fixture");
++        using var doc=StrictJson.Parse(await InstallCandidate.ReadFileBounded(fixtureFile,1024*1024,CancellationToken.None));
++        var input=doc.RootElement;
++        const string marker="FIXTURE-ONLY-NOT-A-RELEASE";
++        check(input.GetProperty("marker").GetString()==marker,"fixture marker");
++        var rows=input.GetProperty("records").EnumerateArray().ToArray();
++        check(rows.Length==6,"six fixture rows");
++        var root=Directory.CreateTempSubdirectory("pgextwin-native-execute-fixture-").FullName;
++        try
++        {
++            AtomicStageGuard.InitializeStageDirectory(root);
++            string Local(string path)=>Path.Combine(root,path.Replace('/',Path.DirectorySeparatorChar));
++            Directory.CreateDirectory(Local("bin"));
++            Directory.CreateDirectory(Local("lib"));
++            Directory.CreateDirectory(Local("share/extension"));
++            var apphost=Path.ChangeExtension(Assembly.GetExecutingAssembly().Location,".exe")!;
++            File.Copy(apphost,Local("bin/pg_config.exe"),false);
++            File.Copy(apphost,Local("bin/postgres.exe"),false);
++            var target=InstallCandidate.ReadWindowsTarget(Local("bin/pg_config.exe"));
++            string name=target.Major switch{15=>"vector",16=>"h3",_=>throw new InvalidDataException("Fixture apphost major must be 15 or 16")};
++            check(target.Root==Path.TrimEndingDirectorySeparator(root)&&target.Architecture=="x64","existing native target check");
++            string control="share/extension/"+name+".control";
++            string ledgerPath=Local(".pgextwin-install/OWNERS.json");
++            var records=rows.Where(r=>r.GetProperty("row").GetProperty("name").GetString()==name &&
++                r.GetProperty("row").GetProperty("pgMajor").GetInt32()==target.Major).ToArray();
++            check(records.Length==3 && records.Select(r=>r.GetProperty("revision").GetInt32()).Order().SequenceEqual([1,2,3]),"exact selected revisions");
++            async Task<VerifiedWindowsApplyInput> Make(int revision, bool corrupt=false)
++            {
++                var rec=records.Single(r=>r.GetProperty("revision").GetInt32()==revision);
++                var r=rec.GetProperty("row");
++                string S(string key)=>r.GetProperty(key).GetString()!;
++                long N(string key)=>r.GetProperty(key).GetInt64();
++                var original=rec.GetProperty("zipBase64").GetBytesFromBase64();
++                check(S("assetName").Contains("FIXTURE-ONLY",StringComparison.Ordinal)&&
++                    S("version")=="0.0.0"&& N("repositoryId")==9000000000000000001L &&
++                    S("origin")=="central"&& S("githubRepository")=="pgextwin/build"&&
++                    N("packagingRevision")==revision && original.LongLength==N("bytes") &&
++                    StrictJson.Sha256(original)==S("sha256"),"exact fixture-compiled data");
++                var item=new V1Item(name,S("displayName"),S("summary"),S("category"),S("origin"),
++                    target.Major,S("architecture"),S("assetKind"),S("providerId"),[],
++                    S("version"),revision,S("releaseTag"),S("assetName"),N("bytes"),S("sha256"),
++                    S("downloadUrl"),S("license"),S("zipProfile"),S("githubRepository"),
++                    N("repositoryId"),N("releaseId"),N("assetId"));
++                var pins=rec.GetProperty("members").EnumerateObject().ToDictionary(x=>x.Name,x=>x.Value.GetString()!,StringComparer.Ordinal);
++                var grant=new InstallGrant(name,item.Version,revision,item.Sha256,revision,pins);
++                if(corrupt) original[^1]^=1;
++                return await FixtureListDownloadVerifyCandidateTests.DownloadForNativeFixtureAsync(target,item,grant,original,check);
++            }
++            bool Matches(VerifiedWindowsApplyInput x)=>x.Files.All(f=>File.Exists(Local(f.RelativePath))&&
++                StrictJson.Sha256(File.ReadAllBytes(Local(f.RelativePath)))==f.Sha256);
++            bool Ledger(VerifiedWindowsApplyInput x)
++            {
++                var l=ProtectedApplyLedger.Parse(File.ReadAllBytes(ledgerPath));
++                return l.Sequence==x.Grant.Sequence&&l.LastGrant==ProtectedApplyLedger.GrantKey(x.Grant)&&
++                    l.Owners.Count==x.Files.Length&&x.Files.All(f=>l.Owners.TryGetValue(f.RelativePath,out var o)&&
++                        o.Extension==x.Grant.Name&&o.Hash==f.Sha256&&o.Sequence==x.Grant.Sequence&&o.Asset==x.Grant.AssetSha256);
++            }
++            var denied=false;
++            try { _=await Make(1,true); }
++            catch(InvalidDataException e) when(e.Message=="Original browser ZIP SHA256 or size mismatch"){denied=true;}
++            check(denied&&!File.Exists(Local(control))&&!File.Exists(ledgerPath),"SHA mismatch denied before apply");
++            var one=await Make(1);
++            File.WriteAllText(Local(control),marker+" unowned conflict");
++            var originalConflict=File.ReadAllBytes(Local(control));
++            denied=false;
++            try { _=WindowsProtectedApplyCandidate.Execute(one,true); }
++            catch(InvalidDataException){denied=true;}
++            check(denied&&File.ReadAllBytes(Local(control)).SequenceEqual(originalConflict)&&
++                !File.Exists(ledgerPath),"existing unowned file conflict stays unchanged");
++            File.Delete(Local(control)); // only this test's own synthetic conflict
++            check(WindowsProtectedApplyCandidate.Execute(one,false)==2&&Matches(one)&&Ledger(one),"native apply and ownership");
++            byte[] originalLedger=File.ReadAllBytes(ledgerPath);
++            var two=await Make(2);
++            denied=false;
++            try{_=WindowsProtectedApplyCandidate.Execute(two,false);}
++            catch(InvalidDataException){denied=true;}
++            check(denied&&Matches(one)&&File.ReadAllBytes(ledgerPath).SequenceEqual(originalLedger),"implicit replacement denied");
++            check(WindowsProtectedApplyCandidate.Execute(two,true)==2&&Matches(two)&&Ledger(two),"explicit replacement");
++            var before=File.ReadAllBytes(ledgerPath);
++            var three=await Make(3);
++            bool hit=false;
++            try
++            {
++                _=WindowsProtectedApplyCandidate.ExecuteFixtureOnly(three,true,n=>{
++                    if(n==1){hit=true;throw new IOException("synthetic bridge interruption");}
++                });
++            }
++            catch(IOException e) when(e.Message=="synthetic bridge interruption"){}
++            check(hit&&Matches(two)&&!Matches(three)&&Ledger(two)&&File.ReadAllBytes(ledgerPath).SequenceEqual(before),
++                "interrupted native apply restores exact payload and ownership");
++        }
++        finally
++        {
++            AtomicStageGuard.RestoreWritablePermissions(root,writableFiles:true);
++            Directory.Delete(root,recursive:true);
++        }
++    }
++}
++#endif
+diff --git a/tools/registry-v1/test_full_roster_native_bridge.py b/tools/registry-v1/test_full_roster_native_bridge.py
+new file mode 100644
+--- /dev/null
++++ b/tools/registry-v1/test_full_roster_native_bridge.py
+@@ -0,0 +1,85 @@
++"""Test-only bridge: exact #1640 compiled rows and install ZIP bytes for native tests."""
++import argparse
++import base64
++import copy
++import io
++import json
++import tempfile
++import unittest
++import zipfile
++from pathlib import Path
++from test_full_roster_offline import (FullRosterOffline, REVIEW, COMPILE, digest,
++    make_fixture, canonical, compile_feed, materialize_current, strict_json, ROOT, DATA, connector)
++
++SLOTS = (("vector", 15), ("h3", 16))
++MARKER = "FIXTURE-ONLY-NOT-A-RELEASE"
++def generate():
++    baseline = strict_json(ROOT/DATA)
++    records = []
++    for revision in (1,2,3):
++        inventory,_ = make_fixture(baseline)
++        payloads = {}
++        for package in inventory["packages"]:
++            name = package["name"]
++            route = package["routes"][0]
++            rel = route["release"]
++            rel["packagingRevision"] = revision
++            for asset in rel["assets"]:
++                pg = asset["pgMajor"]
++                asset["releaseTag"] = f"{name}/v0.0.0-windows.{revision}"
++                asset["downloadUrl"] = f"https://github.com/pgextwin/build/releases/download/{asset['releaseTag']}/{asset['assetName']}"
++                if (name, pg) not in SLOTS:
++                    continue
++                members = {f"share/extension/{name}.control":f"# {MARKER} {pg} {revision}".encode(),
++                           f"share/extension/{name}--0.0.0.sql":f"-- {MARKER} {pg} {revision}".encode()}
++                zbuf=io.BytesIO()
++                with zipfile.ZipFile(zbuf,"w") as z:
++                    for k,v in members.items():
++                        z.writestr(zipfile.ZipInfo(k),v)
++                raw=zbuf.getvalue()
++                asset.update(sha256=digest(raw),bytes=len(raw))
++                payloads[(name,pg)]=(raw,members)
++        registry=materialize_current(baseline,inventory,None,**REVIEW)
++        payload=canonical(compile_feed(json.loads(registry), **COMPILE))
++        # Exact byte authentication via existing test-only raw key code. Never export a key or envelope.
++        fixture=FullRosterOffline()
++        envelope,pin=fixture.ephemeral_envelope(payload)
++        auth=fixture.verified(envelope,pin)
++        assert auth==payload
++        parsed=json.loads(auth)
++        assert len(parsed["items"])==296
++        with tempfile.TemporaryDirectory(prefix="roster-native-FIXTURE-ONLY-") as tmp:
++            p=Path(tmp)/"fixture-feed.json";p.write_bytes(auth)
++            for row in parsed["items"]:
++                key=(row["name"],row["pgMajor"])
++                if key not in payloads: continue
++                raw,members=payloads[key]
++                a=Path(tmp)/row["assetName"];a.write_bytes(raw)
++                assert connector.verify_real_feed(p,asset_path=a,extension=key[0],pg_major=key[1])["assetVerification"]["matched"]
++                records.append({"revision":revision,"row":row,"zipBase64":base64.b64encode(raw).decode(),
++                    "members":{k:digest(v) for k,v in members.items()},"authenticatedFixtureFeedSha256":digest(auth)})
++    assert len(records)==6
++    return {"marker":MARKER,"records":records}
++
++class BridgeInputTests(unittest.TestCase):
++    def test_six_exact_install_inputs_two_pg_majors(self):
++        doc=generate()
++        self.assertEqual(doc,generate())
++        self.assertEqual({(x["row"]["name"],x["row"]["pgMajor"],x["revision"]) for x in doc["records"]},
++                         {(n,p,r) for n,p in SLOTS for r in (1,2,3)})
++        for record in doc["records"]:
++            raw=base64.b64decode(record["zipBase64"],validate=True)
++            self.assertEqual(digest(raw),record["row"]["sha256"])
++            with zipfile.ZipFile(io.BytesIO(raw)) as z:
++                self.assertIsNone(z.testzip())
++                self.assertEqual({n:digest(z.read(n)) for n in z.namelist()},record["members"])
++
++if __name__=="__main__":
++    import sys
++    if len(sys.argv)==3 and sys.argv[1]=="--export":
++        path=Path(sys.argv[2])
++        if path.name!="fixture-native-bridge.json":
++            raise ValueError("Only explicit fixture filenames allowed")
++        with path.open("xb") as f: f.write(canonical(generate()))
++    else:
++        unittest.main()
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -57,14 +57,15 @@
+     "dotnet/src/PgExtWin.Releases/PinnedBrowserDownloader.cs": "d11269fd8ed285490d7ee44e36da7a48fd615204e1b777bd73a4df72863a5b64",
+     "dotnet/src/PgExtWin.Releases/ReleasePins.cs": "af1fb9a5d38ce190095669335080a66c3849fefa07190f78ec2660d5ee1aeec7",
+     "dotnet/tests/PgExtWin.Contract.Tests/CliV1ContractTests.cs": "4408e65378bd2184d9f259b59dde79d06090a90cd30663e1aef8df4c699b4185",
+-    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "5749853b5248d4dd61d3cf3ebef48102331d1071fae305680e580f5fb005fe04",
++    "dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs": "71be5615a535dde77a1e6f967f94020d36727810a229196fe7c5441e487a3569",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallCandidateTests.cs": "0af312229d2f441d42d09db130fe27b289ebf2c8cf263925e6b2427c7d641778",
+     "dotnet/tests/PgExtWin.Contract.Tests/InstallTransactionCandidate.cs": "1641958cc044b67f2dd7cb87a649e69bde33d0e4d68076ce31b7da77634c9b02",
+     "dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs": "73f191ec46b74782494bd00fbcdae4b69bb29d08ebbb5a66d631b3f0f36694d4",
+     "dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj": "21ef780ac515bde575fdeefd5360ff7f97852a5582f59b93a00688b4be5af758",
+-    "dotnet/tests/PgExtWin.Contract.Tests/Program.cs": "fd209f7370b65e57f54cde45ea5386d40eaa7ae9c1e01ad82eb09dbac7e6424f",
++    "dotnet/tests/PgExtWin.Contract.Tests/Program.cs": "c823d0e487774ec28c71c40193b08a69dbbbcd78f4290444137db25609f0407b",
+     "dotnet/tests/PgExtWin.Contract.Tests/WindowsApplyJournalFixture.cs": "07d7d9115beb769c3c7996f3c48e62e12646adf5e68a3d06251aa34a42bd6e1e",
+-    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "1b62e805f3a320411f719496f642070d82b31bd254e10028bb205ef68ee9a610"
++    "dotnet/tests/PgExtWin.Contract.Tests/WindowsProtectedApplyCandidateTests.cs": "1b62e805f3a320411f719496f642070d82b31bd254e10028bb205ef68ee9a610",
++    "dotnet/tests/PgExtWin.Contract.Tests/FullRosterNativeBridgeTests.cs": "32651a40b6b2ffdb7800ad3fb0686f7df12992ff029a0a1f9cff3bdd5e953861"
+   },
+   "privateCleanRecordedOverrides": {
+     "dotnet/src/PgExtWin.Cli/InstallCommand.cs": "b1b5937bebb69e2b6e6941cac2a3cebec2aa840139254893b3e6dadf3c1a3695",
