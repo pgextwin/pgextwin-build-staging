@@ -118,6 +118,29 @@ jobs:
           New-Item -ItemType Directory -Path $out -Force | Out-Null
           (Get-Content "$up\plv8_config.h.in" -Raw) -replace '#undef PLV8_VERSION','#define PLV8_VERSION "3.2.5"' |
             Set-Content "$up\plv8_config.h" -Encoding ascii
+          # C++ compatibility patches to the EDB headers (candidate-local,
+          # same spirit as upstream's old windows/generic-msvc.h.patch):
+          # cast Interlocked64 args, and skip PG's struct stat redefinition
+          # when UCRT already defined it via V8 headers.
+          $gm = "$pg\include\server\port\atomics\generic-msvc.h"
+          (Get-Content $gm -Raw) `
+            -replace '_InterlockedCompareExchange64\(&ptr->value','_InterlockedCompareExchange64((volatile __int64 *)&ptr->value' `
+            -replace '_InterlockedExchange64\(&ptr->value','_InterlockedExchange64((volatile __int64 *)&ptr->value' `
+            -replace '_InterlockedExchangeAdd64\(&ptr->value','_InterlockedExchangeAdd64((volatile __int64 *)&ptr->value' |
+            Set-Content $gm -Encoding ascii
+          $wp = "$pg\include\server\port\win32_port.h"
+          (Get-Content $wp -Raw) `
+            -replace '(?m)^struct stat\t+\/\* This should match struct __stat64 \*\/',"#ifndef __cplusplus`nstruct stat`t`t`t`t`t`t`t/* This should match struct __stat64 */" `
+            -replace '(?m)^\};\r?\n\r?\nextern int\t_pgfstat64',"};`n#endif`n`nextern int`t_pgfstat64" |
+            Set-Content $wp -Encoding ascii
+          Select-String -Path $gm -Pattern 'Interlocked.*64\(' | Out-Host
+          Select-String -Path $wp -Pattern '__cplusplus|struct stat' | Out-Host
+          # VLA in GetJsonbValue is a GNU extension; use heap buffer under MSVC
+          $pt = "$up\plv8_type.cc"
+          (Get-Content $pt -Raw) `
+            -replace 'char t\[ scalarVal->val\.string\.len \+ 1 \];','char *t = (char *) palloc(scalarVal->val.string.len + 1);' |
+            Set-Content $pt -Encoding ascii
+          Select-String -Path $pt -Pattern 'palloc\(scalarVal' | Out-Host
           $incs = @('include/server/port/win32_msvc','include/server/port/win32','include/server','include') |
                   ForEach-Object { '/I' + (Join-Path $pg $_) }
           $incs += "/I$up"
@@ -132,7 +155,7 @@ jobs:
           $objs = @(); $failed = @()
           foreach ($s in $srcs) {
             $obj = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($s) + '.obj')
-            $text = & cl.exe /nologo /O2 /MD /EHsc /GR- /std:c++17 /W1 @defs @incs /c "$up\$s" "/Fo$obj" 2>&1 | Out-String
+            $text = & cl.exe /nologo /O2 /MD /EHsc /GR- /std:c++20 /W1 @defs @incs /c "$up\$s" "/Fo$obj" 2>&1 | Out-String
             if ($LASTEXITCODE -ne 0) {
               Write-Host "COMPILE_FAIL $s"; Write-Host $text; $failed += $s
             } else { $objs += $obj; Write-Host "COMPILE_OK $s" }
