@@ -1,0 +1,83 @@
+{
+  "pack_id": "phase-b-c3-runtime-observation-pack-v1",
+  "doc_file": "docs/phase-b-c3-runtime-observation-pack-v1/C3-CATALOG-RENAME-OBSERVATION-PACK.md",
+  "phase_b_step": "C-3",
+  "exact_targets": {
+    "promoted_repo_id": 1512723737,
+    "promoted_from": "pgextwin/catalog-clean-candidate",
+    "promoted_to": "pgextwin/catalog",
+    "promoted_expected_private": false,
+    "legacy_repo_id": 1405939279,
+    "legacy_expected_name": "pgextwin/catalog-dev",
+    "legacy_expected_private": true
+  },
+  "prerequisite_step": "C-2 (#1653 legacy_catalog.existing_pages_stop_observed=true)",
+  "next_downstream_step": "C-4 (#1655 clean catalog Pages enablement)",
+  "rollback_references": ["CR-2", "CR-6", "CR-1..6", "#1519"],
+  "related_prs_no_duplication": {
+    "c2_runtime_observation_pack": 1653,
+    "c4_runtime_observation_pack": 1655,
+    "g1_exact_target_onepager": 1616,
+    "rollback_decision_sheet": 1519
+  },
+  "pass_criteria_all_required": [
+    "catalog_repo_id_1512723737_public_unarchived",
+    "legacy_catalog_dev_repo_id_1405939279_private",
+    "default_branch_main_and_head_sha_matches_pre_rename_candidate",
+    "anonymous_http_200_readback_confirmed"
+  ],
+  "unresolved_policy": {
+    "fail_closed": true,
+    "max_retries": 2,
+    "retry_interval_seconds": 30,
+    "forbid_guessed_pass": true,
+    "halt_before_step": "C-4 (#1655)"
+  },
+  "rollback_triggers_any_one": [
+    "repo_id_mismatch_or_swap",
+    "visibility_or_archived_state_anomaly",
+    "persistent_404_name_collision_or_head_sha_mismatch"
+  ],
+  "observation_record_template": {
+    "observed_at_utc": null,
+    "observed_at_jst": null,
+    "c2_prerequisite_ref": null,
+    "catalog_repo_id": null,
+    "catalog_full_name": null,
+    "catalog_private": null,
+    "catalog_archived": null,
+    "catalog_default_branch": null,
+    "legacy_catalog_dev_repo_id": null,
+    "legacy_catalog_dev_private": null,
+    "catalog_main_head_sha": null,
+    "head_sha_matches_pre_rename_candidate": null,
+    "anonymous_http_status": null,
+    "anonymous_checked_at_utc": null,
+    "retry_count": null,
+    "verdict": null,
+    "rollback_triggered": null,
+    "rollback_ref": null,
+    "recorded_by": null,
+    "notes": null
+  },
+  "numerator_movement": {
+    "phase_b_c3_runtime_observation_rollback_pack": "0/1 -> 1/1"
+  },
+  "real_process_numerators_unchanged": {
+    "g1_real_check": "0/1",
+    "phase_b_real_cutover": "0/2",
+    "registry_real_generation": "0/1",
+    "signed_feed_real_asset": "0/1",
+    "cli_production_verification": "0/6",
+    "public_docs_candidate_apply_docs": "60/68",
+    "public_docs_candidate_apply_placements": "74/84",
+    "public_docs_clean_main_apply_docs": "0/68",
+    "public_docs_clean_main_apply_placements": "0/84",
+    "not_included_live_display": "8/29",
+    "not_included_live_cutover": "0/21",
+    "external_verification_real": "0/1",
+    "seo_external_measures_real": "0/6",
+    "upstream_approved": "0/79",
+    "upstream_sent": "0/79"
+  }
+}
