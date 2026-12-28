@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 import g1_settings_action_join as j
+import archive27_presentation as ar
 
 HERE=Path(__file__).resolve().parent
 BASE=Path(os.environ["PGEXTWIN_1608_INPUT_DIR"])
@@ -18,6 +19,11 @@ class ConvergenceTests(unittest.TestCase):
         cls.result=j.compose(BASE,MEASUREMENT)
         cls.targets={r["repositoryId"]:r for l in cls.result["lines"] for r in l["targets"]}
         cls.actions=[a for l in cls.result["lines"] for a in l["actionInputs"]]
+        cls.readiness=json.loads((BASE/"phase-b-cutover-readiness.json").read_text(encoding="utf-8"))
+        engine=j.existing("engine");build=j.existing("build");cls.exact_targets,snapshot=engine.load_inputs()
+        _,current=j.admin.load();_,current=j.admin.merge_additional(current);_,current=j.admin.merge_protection(current)
+        _,current,availability=j.admin.merge_namespace(current)
+        cls.actual_plan,_=j.admin.target_inputs(build.load(build.SETTINGS),current,availability,engine,cls.exact_targets,snapshot)
     def test_existing_scope_and_order(self):
         self.assertEqual([x["line"] for x in self.result["lines"]],["BUILD_LINE","CATALOG_LINE"])
         self.assertEqual(set(self.targets),{1405931353,1512723678,1405939279,1512723737})
@@ -31,6 +37,47 @@ class ConvergenceTests(unittest.TestCase):
         self.assertFalse({r["repositoryId"] for r in archive["rows"]}&{a["repositoryId"] for a in self.actions})
         self.assertTrue(all(r["visibility"]=="public" and r["archived"] and not r["actualOperation"] for r in archive["rows"]))
         self.assertIsNone(archive["laterDecision"])
+    def test_archive_current_readback_and_existing_immutable_ids(self):
+        a=self.result["archive27"];obs=a["ownerReadback"]
+        self.assertEqual(obs["observedAtJst"],"2026-12-28T09:26+09:00")
+        self.assertEqual((obs["observedNameStateMatches"],obs["boundExistingRepositoryIds"]),(27,27))
+        self.assertFalse(obs["independentlyRetrieved"]);self.assertFalse(obs["repositoryIdsRemeasuredAt0926"])
+        self.assertEqual(obs["repositoryIdSourcePR"],1587)
+        by={r["fullName"]:r["repositoryId"] for r in a["rows"]}
+        self.assertEqual(by["pgextwin/pg_bigm"],1405047175)
+        self.assertEqual(by["pgextwin/odbc_fdw"],1463729372)
+        self.assertEqual(set(by),{r["currentName"] for r in self.exact_targets["archiveProtection"]["rows"]})
+        self.assertEqual(self.result["existingPlanSha256"],"d59ce63ded78fc271ae56348a3d82f2a59f742fc3ad3753c83c8164fe2b7af67")
+        self.assertEqual(len(self.result["existingPlannerUnsupplied"]),17)
+    def test_archive_policy_is_separate_conditional_not_approval(self):
+        a=self.result["archive27"];p=a["conditionalLaterArchiveHandling"]
+        self.assertTrue(p["phaseBMutationScopeExcluded"])
+        self.assertEqual(p["conditionalSequence"],["separate_owner_authorized_private_stage","verify_after_private","separate_owner_deletion_decision"])
+        self.assertIsNone(p["actualPrivateAuthorization"]);self.assertIsNone(p["separateDeletionDecision"])
+        self.assertIsNone(p["verificationResult"]);self.assertFalse(p["actualPrivateExecuted"]);self.assertFalse(p["actualDeletionExecuted"])
+        for r in a["rows"]:
+            self.assertEqual(r["visibility"],"public")
+            self.assertEqual(r["conditionalLaterPrivateVisibility"],"private")
+            self.assertIsNone(r["laterPrivateAuthorized"]);self.assertIsNone(r["laterDeletionDecision"])
+            self.assertFalse(r["laterPrivateExecuted"]);self.assertFalse(r["laterDeletionExecuted"])
+    def test_existing_g1_options_are_source_scoped_and_unselected(self):
+        p=self.result["archive27"]["g1Presentation"]
+        self.assertEqual(p["choiceSourcePR"],1608);self.assertEqual(p["existingRecommendedOption"],1)
+        self.assertEqual([(o["number"],o["sourceLabel"]) for o in p["choices"]],
+                        [(o["number"],o["label"]) for o in self.readiness["ownerDecision"]["options"]])
+        self.assertIsNone(p["currentOwnerSelection"])
+        self.assertTrue(all(o["archivePrivateAuthorization"] is None and o["archiveDeletionAuthorization"] is None for o in p["choices"]))
+        self.assertFalse(p["phaseBActualMutationAuthorized"])
+    def test_mismatched_current_archive_readback_and_overlap_rejected(self):
+        for edit in (lambda x:x["rows"].pop(),lambda x:x["rows"].append(copy.deepcopy(x["rows"][0])),
+                     lambda x:x["rows"][0].update(visibility="private"),
+                     lambda x:x["rows"][0].update(fullName="pgextwin/build"),
+                     lambda x:x["archiveHandlingPolicy"].update(actualPrivateAuthorization=True)):
+            bad=ar.load();edit(bad)
+            with self.assertRaises(ValueError):ar.join_archive(bad,self.readiness,self.exact_targets,self.actual_plan)
+        bad_plan=copy.deepcopy(self.actual_plan)
+        bad_plan["steps"][0]["repository_id"]=self.actual_plan["archive_ids"][0]
+        with self.assertRaises(ValueError):ar.join_archive(ar.load(),self.readiness,self.exact_targets,bad_plan)
     def test_clean_specific_goals_from_existing_comparators(self):
         b={r["field"]:r for r in self.targets[1512723678]["goalComparisons"]}
         c={r["field"]:r for r in self.targets[1512723737]["goalComparisons"]}
