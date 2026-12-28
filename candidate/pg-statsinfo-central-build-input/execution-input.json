@@ -64,8 +64,8 @@
     "scope": "same-instance snapshot/list/Summary native test; not central Build adoption"
   },
   "localVerification": {
-    "patchSha256": "973978b85db8a8a0970cf7a45a02ff90d1818ae68b28a187d878c6f47cd9b851",
-    "patchBytes": 84280,
+    "patchSha256": "f5c889c290e5636103b729e300fcf30e18a33f9960c34e417b29b8f40f1bee7b",
+    "patchBytes": 86205,
     "files": [
       {
         "path": ".github/workflows/build-extension.yml",
@@ -118,26 +118,26 @@
       {
         "path": "extensions/pg_statsinfo/tests/smoke-test.ps1",
         "beforeSha256": null,
-        "afterSha256": "325ce09dafcb2ed303c11b361ce8d7fd5865d7aa49d99ecf53a59b87cb0c6893",
-        "afterBytes": 1377
+        "afterSha256": "767e0e0c6f78408893798f532987cbd6888bbd1b868140f8c8bd90ae8938b6ec",
+        "afterBytes": 2034
       },
       {
         "path": "extensions/pg_statsinfo/tests/summary_probe.py",
         "beforeSha256": null,
-        "afterSha256": "d0821149d185d323992184746477c7fc55e11c6be7e4c56c172d49737257e0e9",
-        "afterBytes": 14884
+        "afterSha256": "c3bcd237d77383604da1dfa0e3626d4f3de504cc4f1b1e59e2fb89966a66f449",
+        "afterBytes": 15478
       },
       {
         "path": "extensions/pg_statsinfo/tests/test-contract.json",
         "beforeSha256": null,
-        "afterSha256": "30526ceaf0b9ebee402796c8c1a19ff37ec38e86be39dc9309af6a83c031da52",
-        "afterBytes": 1727
+        "afterSha256": "ea7e79a73335c3cf761b0b66c6e6eabeb16d0a27e86dae03a6a753e5a9e15f65",
+        "afterBytes": 1980
       },
       {
         "path": "extensions/pg_statsinfo/tests/test_summary_probe.py",
         "beforeSha256": null,
-        "afterSha256": "cb565d3cfd3a72d9f57ba62a706db56790cf7fa362cf11bade45474d84e9ffa3",
-        "afterBytes": 6667
+        "afterSha256": "d6fc993c1e596550434c166d741ae87b8f1207d406c546edd4dcaf4092c89318",
+        "afterBytes": 7054
       },
       {
         "path": "scripts/fetch-pinned-supply.py",
@@ -166,7 +166,7 @@
     ],
     "patchChecks": "forward/check/apply byte-for-byte, reverse/check/apply byte-for-byte, forward again",
     "pinChecks": 3,
-    "summaryTests": 16,
+    "summaryTests": 17,
     "supplySelector": 25,
     "priorArchiveIdentities": 6,
     "portSourceCount": 41,
@@ -192,7 +192,8 @@
       "reporterListRowsMatched": 2,
       "summarySQLRows": 1,
       "summaryFieldsMatched": 10,
-      "reporterExit": 0
+      "reporterExit": 0,
+      "cleanup": true
     },
     "rawPackageUploaded": false
   },
@@ -208,8 +209,44 @@
     "dispatchNotAuthorizedReason": "contains existing attestation; do not dispatch while real signing prohibited"
   },
   "observedLimits": [
-    "PowerShell absent in local Linux; actual Windows resolver/PE test, central Choco SDK, archive extraction, native compile/smoke, unsigned finalizer unrun",
-    "No actual dispatch or Build source repo change",
+    "Prior Windows run placement18/18, compile/link success, native readiness failure as above. Revised fixture Windows path not yet measured.",
+    "No actual retry dispatch or Build source repo change",
     "Catalog candidate separate; no actual install/apply or formal admission"
-  ]
+  ],
+  "priorCentralAttempt": {
+    "head": "ad79ee1638d2b33eea060f508f982b37143213b0",
+    "run": 52389242829,
+    "job": 162049305950,
+    "artifactId": 18089427161,
+    "artifactDigest": "sha256:c9e149825630bcca42ca64704d6ef2ff4aa0e5cc118503ba2938886f49c0d052",
+    "artifactBytes": 562,
+    "conclusion": "failure",
+    "placementChecks": "18/18",
+    "compileFailures": 0,
+    "links": {
+      "dll": true,
+      "daemon": true,
+      "reporter": true
+    },
+    "nativeProbe": {
+      "initdbExit": 0,
+      "pgCtlStartExit": 0,
+      "pgCtlStopExit": 0,
+      "roleErrorSqlState": "28000",
+      "readinessTimeoutSeconds": 80,
+      "summaryCompleted": false
+    },
+    "observedBy": "run log and artifact metadata; artifact member not downloaded"
+  },
+  "retryScope": {
+    "reason": "Fixed upstream repository/target conninfo omissions defaulted daemon connection user to OS login; explicit existing local fixture role and loopback in both GUCs",
+    "upstreamEvidence": [
+      "agent/lib/libstatsinfo.c:1207-1210,1358-1367,1627-1636",
+      "agent/bin/writer.c:292-305",
+      "agent/bin/collector.c:509-515",
+      "agent/bin/collector_wait_sampling.c:157-163"
+    ],
+    "scope": "disposable PG18 Summary fixture only, no credentials, role creation, network policy, native source, DLL/EXE package map or approval changes",
+    "receipt": "retain only bounded native same-instance/snapshot/list/ten-field Summary/cleanup fields in receipt-only workflow; remove scratch result after reading"
+  }
 }

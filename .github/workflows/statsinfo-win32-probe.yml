@@ -26,7 +26,7 @@ jobs:
           if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/pg-statsinfo-central-build-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=18;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='93f49fe5102a19fe524049d520467feab73571eb';patchSha256='973978b85db8a8a0970cf7a45a02ff90d1818ae68b28a187d878c6f47cd9b851';scratchOverlay=$true;packageMemberCount=0;placementChecks=0;nativeSmokeCompleted=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=18;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='93f49fe5102a19fe524049d520467feab73571eb';patchSha256='f5c889c290e5636103b729e300fcf30e18a33f9960c34e417b29b8f40f1bee7b';scratchOverlay=$true;packageMemberCount=0;placementChecks=0;nativeSmokeCompleted=$false;nativeSummary=$null;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -43,7 +43,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $patch = (Resolve-Path -LiteralPath 'candidate/pg-statsinfo-central-build-input/candidate.patch').Path
-          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '973978b85db8a8a0970cf7a45a02ff90d1818ae68b28a187d878c6f47cd9b851') { throw 'candidate patch bytes differ' }
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'f5c889c290e5636103b729e300fcf30e18a33f9960c34e417b29b8f40f1bee7b') { throw 'candidate patch bytes differ' }
           if ((git -C build-overlay rev-parse HEAD).Trim() -cne '93f49fe5102a19fe524049d520467feab73571eb') { throw 'Build preimage differs' }
           git -C build-overlay apply --check $patch
           if ($LASTEXITCODE -ne 0) { throw 'Build patch preimage differs' }
@@ -122,7 +122,10 @@ jobs:
           $buildRoot = $PWD.Path
           # Only the existing normal package finalizer is invoked; no attestation/signing workflow or publication.
           & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir (Join-Path $buildRoot 'upstream') -ExtensionPath 'extensions/pg_statsinfo' -ExtensionConfigPath 'extensions/pg_statsinfo/extension.json' -ExtensionName pg_statsinfo -UpstreamRepository ossc-db/pg_statsinfo -MatrixJson $env:PG_STATSINFO_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:PG_STATSINFO_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/statsinfo-win32-probe.yml' -VerifyLicense $true -ValidateMetadata -PinnedPgCoreSourceArchivePath $env:PGEXTWIN_PINNED_SUPPLY_PATH
+          $nativeReceiptPath = Join-Path $buildRoot 'extensions/pg_statsinfo/build/statsinfo-summary-result.json'
+          $receipt.nativeSummary = Get-Content -LiteralPath $nativeReceiptPath -Raw | ConvertFrom-Json -AsHashtable
           $receipt.nativeSmokeCompleted = $true
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
           $zip = Join-Path $buildRoot 'dist/pg_statsinfo-18.0-pg18-windows-x64.zip'
           $item = Get-Item -LiteralPath $zip
           $archive = [IO.Compression.ZipFile]::OpenRead($item.FullName)
@@ -139,7 +142,7 @@ jobs:
           $receipt.phase = 'complete'
           $receipt.status = 'PASS'
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
-      - name: Remove exact scratch package and supplied source, preserve receipt only
+      - name: Remove exact scratch package, supplied source and native receipt, preserve bounded receipt only
         if: always()
         shell: pwsh
         run: |
@@ -149,10 +152,15 @@ jobs:
           $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
           $zip = Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/pg_statsinfo-18.0-pg18-windows-x64.zip'
           $source = Join-Path $env:RUNNER_TEMP 'pgextwin-pinned-supply/postgresql-18.7.tar.gz'
-          foreach ($path in @($zip,$source)) {
+          $nativeReceiptPath = Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_statsinfo/build/statsinfo-summary-result.json'
+          if (Test-Path -LiteralPath $nativeReceiptPath -PathType Leaf) {
+            $receipt.nativeSummary = Get-Content -LiteralPath $nativeReceiptPath -Raw | ConvertFrom-Json -AsHashtable
+            $receipt.nativeSmokeCompleted = $receipt.nativeSummary.status -ceq 'PASS' -and $receipt.nativeSummary.cleanup -eq $true
+          }
+          foreach ($path in @($zip,$source,$nativeReceiptPath)) {
             if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
           }
-          $receipt.cleanup = !(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $source)
+          $receipt.cleanup = !(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $source) -and !(Test-Path -LiteralPath $nativeReceiptPath)
           if (!$receipt.cleanup) { $receipt.status='HOLD' }
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
           if (!$receipt.cleanup) { throw 'exact scratch source/package cleanup incomplete' }

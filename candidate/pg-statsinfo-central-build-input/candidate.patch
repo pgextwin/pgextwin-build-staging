@@ -1312,7 +1312,7 @@ diff --git a/extensions/pg_statsinfo/tests/smoke-test.ps1 b/extensions/pg_statsi
 new file mode 100644
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/smoke-test.ps1
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,28 @@
 +[CmdletBinding()]
 +param(
 +    [Parameter(Mandatory = $true)][string]$PgRoot,
@@ -1321,13 +1321,23 @@ new file mode 100644
 +)
 +$ErrorActionPreference = 'Stop'
 +$receiptPath = Join-Path $env:TEMP ('statsinfo-central-summary-' + [Guid]::NewGuid().ToString('N') + '.json')
++$summaryPath = Join-Path $PSScriptRoot '../build/statsinfo-summary-result.json'
++if (Test-Path -LiteralPath $summaryPath) { throw 'Summary result path is not fresh.' }
 +try {
 +    & python -B (Join-Path $PSScriptRoot 'test_summary_probe.py')
 +    if ($LASTEXITCODE -ne 0) { throw 'Summary probe tests failed.' }
 +    & python -B (Join-Path $PSScriptRoot 'summary_probe.py') --pg-root $PgRoot --major $PostgreSqlMajor --port $PgPort --receipt $receiptPath --build-observation (Join-Path $PSScriptRoot '../build/statsinfo-build-observation.json')
-+    if ($LASTEXITCODE -ne 0) { throw 'pg_statsinfo native Summary probe failed.' }
-+    $result = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
-+    [ordered]@{status=$result.status;pgMajor=$result.pgMajor;snapshotIds=$result.snapshotIds;sameInstance=$result.sameInstance;summarySQLRows=$result.summarySQLRows;summaryFieldsMatched=$result.summaryFieldsMatched;reporterListRowsMatched=$result.reporterListRowsMatched;reporterExit=$result.reporterExit;cleanup=$result.cleanup} | ConvertTo-Json -Compress
++    $summaryExit = $LASTEXITCODE
++    # Keep the bounded native fields in the fresh Build workspace so the
++    # unsigned candidate receipt can distinguish placement from Summary.
++    if (Test-Path -LiteralPath $receiptPath -PathType Leaf) {
++        $result = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json
++        $bounded = [ordered]@{status=$result.status;phase=$result.phase;pgMajor=$result.pgMajor;snapshotIds=$result.snapshotIds;sameInstance=$result.sameInstance;summarySQLRows=$result.summarySQLRows;summaryFieldsMatched=$result.summaryFieldsMatched;reporterListRowsMatched=$result.reporterListRowsMatched;reporterExit=$result.reporterExit;cleanup=$result.cleanup}
++        $summaryJson = $bounded | ConvertTo-Json -Compress
++        [IO.File]::WriteAllText($summaryPath, $summaryJson, [Text.UTF8Encoding]::new($false))
++        $summaryJson
++    }
++    if ($summaryExit -ne 0 -or !(Test-Path -LiteralPath $summaryPath -PathType Leaf)) { throw 'pg_statsinfo native Summary probe failed.' }
 +} finally {
 +    if (Test-Path -LiteralPath $receiptPath -PathType Leaf) { Remove-Item -LiteralPath $receiptPath -Force }
 +}
@@ -1335,7 +1345,7 @@ diff --git a/extensions/pg_statsinfo/tests/summary_probe.py b/extensions/pg_stat
 new file mode 100644
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/summary_probe.py
-@@ -0,0 +1,259 @@
+@@ -0,0 +1,270 @@
 +#!/usr/bin/env python3
 +"""Run the existing candidate monitoring-set in a disposable Windows PG tree."""
 +import argparse
@@ -1382,6 +1392,16 @@ new file mode 100644
 +        if len(re.findall(r"(?m)^\s*"+str(snap)+r"\s+"+str(instid)+r"\s+\S",output))!=1:
 +            raise ValueError("reporter list missing unique requested snapshot ID")
 +    return len(ids)
++
++def fixture_connection_settings(port):
++    # The daemon's writer and collector use pg_statsinfo's conninfo GUCs.
++    # On the normal Build credential-free environment libpq otherwise defaults
++    # to the Windows runner's OS login, which is not the initdb role.
++    # Keep both daemon connections on this disposable loopback cluster.
++    return (
++        f"pg_statsinfo.repository_server = 'host=127.0.0.1 port={port} dbname=postgres user=postgres'\n"
++        "pg_statsinfo.target_server = 'host=127.0.0.1 user=postgres'\n"
++    )
 +
 +def digest(data):
 +    return hashlib.sha256(data).hexdigest()
@@ -1516,7 +1536,8 @@ new file mode 100644
 +                f.write(
 +                    f"\nport = {args.port}\nlisten_addresses = '127.0.0.1'\n"
 +                    "shared_preload_libraries = 'pg_statsinfo'\n"
-+                    "pg_statsinfo.snapshot_interval = 1min\n"
++                    + fixture_connection_settings(args.port)
++                    + "pg_statsinfo.snapshot_interval = 1min\n"
 +                    "pg_statsinfo.enable_maintenance = 'off'\n"
 +                    "pg_statsinfo.textlog_min_messages = log\n"
 +                    "pg_statsinfo.repolog_min_messages = log\n"
@@ -1599,7 +1620,7 @@ diff --git a/extensions/pg_statsinfo/tests/test-contract.json b/extensions/pg_st
 new file mode 100644
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/test-contract.json
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,86 @@
 +{
 +  "contractVersion": 2,
 +  "extension": "pg_statsinfo",
@@ -1633,6 +1654,14 @@ new file mode 100644
 +      {
 +        "name": "pg_statsinfo.enable_maintenance",
 +        "value": "off"
++      },
++      {
++        "name": "pg_statsinfo.repository_server",
++        "value": "host=127.0.0.1 port=15432 dbname=postgres user=postgres"
++      },
++      {
++        "name": "pg_statsinfo.target_server",
++        "value": "host=127.0.0.1 user=postgres"
 +      }
 +    ]
 +  },
@@ -1682,7 +1711,7 @@ diff --git a/extensions/pg_statsinfo/tests/test_summary_probe.py b/extensions/pg
 new file mode 100644
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/test_summary_probe.py
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,113 @@
 +import unittest
 +import io
 +from contextlib import redirect_stdout
@@ -1693,11 +1722,16 @@ new file mode 100644
 +import tempfile
 +from unittest.mock import patch
 +from pathlib import Path
-+from summary_probe import LABELS,verify_summary,verify_list,runner_scratch,file_capture,daemon_failure_logs
++from summary_probe import LABELS,verify_summary,verify_list,runner_scratch,file_capture,daemon_failure_logs,fixture_connection_settings
 +VALUES=["123456","fixture-host","55433","18.7","2026-12-28 00:00:00","2026-12-28 00:00:05","00:00:05","16 MiB","12","1"]
 +def report(values=VALUES):
 +    return "STATSINFO Report (host: fixture-host, port: 55433)\n/* Summary */\n"+"\n".join(f"{k:<22}: {v}" for k,v in zip(LABELS,values))+"\n"
 +class SummaryTests(unittest.TestCase):
++    def test_daemon_connections_use_owned_pg_role_and_port(self):
++        for port in (15432,55433):
++            self.assertEqual(fixture_connection_settings(port),
++                f"pg_statsinfo.repository_server = 'host=127.0.0.1 port={port} dbname=postgres user=postgres'\n"
++                "pg_statsinfo.target_server = 'host=127.0.0.1 user=postgres'\n")
 +    def test_summary_fields(self): self.assertEqual(verify_summary(report(),VALUES),10)
 +    def test_summary_crlf(self): self.assertEqual(verify_summary(report().replace("\n","\r\n"),VALUES),10)
 +    def test_blank(self):
