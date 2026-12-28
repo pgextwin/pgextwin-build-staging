@@ -145,18 +145,34 @@ jobs:
           "@ | Add-Content -LiteralPath "$data\postgresql.conf" -Encoding ascii
           & "$pg\bin\pg_ctl.exe" -D $data -l "$env:RUNNER_TEMP\pg.log" -w start | Out-Host
           if ($LASTEXITCODE -ne 0) { Get-Content "$env:RUNNER_TEMP\pg.log" -ErrorAction SilentlyContinue; throw 'pg_ctl start failed' }
+          function Run-Timed([string]$label, [string]$exe, [string[]]$argv, [int]$sec) {
+            $o = "$env:RUNNER_TEMP\$label.out"; $e = "$env:RUNNER_TEMP\$label.err"
+            $proc = Start-Process -FilePath $exe -ArgumentList $argv -PassThru -NoNewWindow -RedirectStandardOutput $o -RedirectStandardError $e
+            if (-not $proc.WaitForExit($sec * 1000)) {
+              Write-Host "$label TIMEOUT after ${sec}s"
+              try { $proc.Kill() } catch {}
+            } else {
+              Write-Host "$label EXIT $($proc.ExitCode)"
+            }
+            Get-Content $o -ErrorAction SilentlyContinue | Out-Host
+            Get-Content $e -ErrorAction SilentlyContinue | Out-Host
+          }
           try {
-            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55433 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$pg\share\contrib\pg_statsinfo.sql" | Out-Host
-            Write-Host "EXTENSION_SQL_EXIT $LASTEXITCODE"
-            Start-Sleep -Seconds 20
+            Start-Sleep -Seconds 5
             $daemon = Get-Process pg_statsinfod -ErrorAction SilentlyContinue
             if ($daemon) { Write-Host "DAEMON_SPAWN_OK pid=$($daemon.Id)" }
             else { Write-Host 'DAEMON_SPAWN_MISSING' }
-            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55433 -U postgres -d postgres -v ON_ERROR_STOP=0 -c "SELECT statsinfo.snapshot();" | Out-Host
+            Get-ChildItem "$data\log" -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 40 } | Out-Host
+            Run-Timed 'psql1' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','SELECT 1;') 30
+            Run-Timed 'extsql' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f',"$pg\share\contrib\pg_statsinfo.sql") 60
+            Start-Sleep -Seconds 15
+            $daemon = Get-Process pg_statsinfod -ErrorAction SilentlyContinue
+            if ($daemon) { Write-Host "DAEMON_SPAWN_OK pid=$($daemon.Id)" }
+            else { Write-Host 'DAEMON_SPAWN_MISSING' }
+            Run-Timed 'snap' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=0','-c','SELECT statsinfo.snapshot();') 60
             Start-Sleep -Seconds 10
-            & "$pg\bin\psql.exe" -h 127.0.0.1 -p 55433 -U postgres -d postgres -v ON_ERROR_STOP=0 -c "SELECT count(*) AS snapshots FROM statsrepo.snapshot;" | Out-Host
-            & "$pg\bin\pg_statsinfo.exe" --help | Select-Object -First 5 | Out-Host
-            Write-Host "REPORTER_EXIT $LASTEXITCODE"
+            Run-Timed 'count' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=0','-c','SELECT count(*) AS snapshots FROM statsrepo.snapshot;') 30
+            Run-Timed 'reporter' "$pg\bin\pg_statsinfo.exe" @('--help') 30
             if (-not $daemon) { throw 'pg_statsinfod daemon did not spawn' }
             Write-Host 'PROBE_OK'
           } finally {
