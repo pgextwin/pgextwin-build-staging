@@ -89,8 +89,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $sqliteDir 'sqlite3.c'))) { throw 's
 # PG18 candidate patch (patches/pg18-api.patch): PathKey.pk_strategy ->
 # pk_cmptype (CompareType) + get_opfamily_member_for_cmptype();
 # create_foreignscan/join/upper_path gained an int width argument,
-# cost_sort gained a parallel_workers argument, ExplainState.verbose
-# became flags & EXPLAIN_FLAG_VERBOSE;
+# cost_sort gained a parallel_workers argument, ExplainState definition
+# moved to commands/explain_state.h;
 # a #if inside list_make4() arguments (rejected by MSVC) is hoisted.
 # Applied to a copy; the pinned upstream checkout stays byte-exact.
 $srcCopy = Join-Path $work 'src'

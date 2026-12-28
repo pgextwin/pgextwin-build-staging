@@ -95,33 +95,6 @@
  									makeInteger(0),
  									retrieved_attrs,
  									makeInteger(plan->canSetTag));
-@@ -2544,7 +2549,7 @@
- 
- 	elog(DEBUG1, "sqlite_fdw : %s", __func__);
- 
--	if (es->verbose)
-+	if ((es->flags & EXPLAIN_FLAG_VERBOSE))
- 	{
- 		fdw_private = ((ForeignScan *) node->ss.ps.plan)->fdw_private;
- 		sql = strVal(list_nth(fdw_private, FdwDirectModifyPrivateUpdateSql));
-@@ -2799,7 +2804,7 @@
- 
- 	elog(DEBUG1, "sqlite_fdw : %s", __func__);
- 
--	if (es->verbose)
-+	if ((es->flags & EXPLAIN_FLAG_VERBOSE))
- 	{
- 		ExplainPropertyText("SQLite query", sql, es);
- 	}
-@@ -2815,7 +2820,7 @@
- 	elog(DEBUG1, "sqlite_fdw : %s", __func__);
- 
- #if PG_VERSION_NUM >= 140000
--	if (es->verbose)
-+	if ((es->flags & EXPLAIN_FLAG_VERBOSE))
- 	{
- 		/*
- 		 * For INSERT we should always have batch size >= 1, but UPDATE and
 @@ -3370,6 +3375,7 @@
  		cost_sort(&sort_path,
  				  root,
