@@ -1,9 +1,17 @@
 import json
+import hashlib
 import re
 import unittest
 from pathlib import Path
 
-def suite(pins_text, workflow, probe):
+def canonical_patch(patch_bytes):
+    normalized=patch_bytes.replace(b"\r\n",b"\n")
+    header=f"blob {len(normalized)}\0".encode("ascii")
+    if hashlib.sha1(header+normalized).hexdigest()!="e776510ab3f0d5857c4f4fae94dd3a936feb20b8":
+        raise ValueError("Original win32 patch blob mismatch")
+    return normalized
+
+def suite(pins_text, workflow, probe, patch_bytes):
     p = json.loads(pins_text)
     class Contract(unittest.TestCase):
         def test_bound_single_frame(self):
@@ -27,6 +35,18 @@ def suite(pins_text, workflow, probe):
             self.assertLess(probe.index("config core.eol lf"),probe.index("checkout --detach"))
             self.assertIn("candidate/mongo_fdw-win32",probe)
             self.assertIn("git -C $up apply --check",probe)
+        def test_windows_patch_checkout_eol(self):
+            canonical=canonical_patch(patch_bytes)
+            self.assertNotIn(b"\r\n",canonical)
+            self.assertEqual(canonical_patch(canonical.replace(b"\n",b"\r\n")),canonical)
+            with self.assertRaises(ValueError):
+                canonical_patch(canonical+b"mutation")
+            self.assertIn('.Replace("`r`n","`n")',probe)
+            self.assertIn("e776510ab3f0d5857c4f4fae94dd3a936feb20b8",probe)
+            self.assertIn("hash-object --no-filters $patchPath",probe)
+            self.assertIn("git -C $up apply --check $patchPath",probe)
+            self.assertNotIn("--ignore-whitespace",probe)
+            self.assertNotIn("--ignore-space-change",probe)
         def test_sdk(self):
             self.assertEqual(p["sdk"]["sha256"],"c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347")
             self.assertIn(p["sdk"]["file"],probe)
@@ -59,5 +79,6 @@ if __name__=="__main__":
     results=unittest.TextTestRunner(verbosity=2).run(suite(
         (folder/"pins.json").read_text(),
         (repo/".github/workflows/mongo_fdw-win32-probe.yml").read_text(),
-        (folder/"probe.ps1").read_text()))
+        (folder/"probe.ps1").read_text(),
+        (repo/"candidate/mongo_fdw-win32/win32-port.patch").read_bytes()))
     raise SystemExit(not results.wasSuccessful())
