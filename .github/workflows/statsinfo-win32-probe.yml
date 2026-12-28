@@ -149,11 +149,11 @@ jobs:
           $exports = $exports | Sort-Object -Unique
           @('LIBRARY pg_statsinfo','EXPORTS') + @($exports | ForEach-Object { "  $_" }) |
             Set-Content -LiteralPath "$out\pg_statsinfo.def" -Encoding ascii
-          # PG15/PG16 EDB postgres.lib does not resolve pg_comp_crc32c (Runs 52339777573/52342595049).
+          # PG15/PG16/PG17 EDB postgres.lib does not resolve pg_comp_crc32c (Runs 52339777573/52342595049/52344926674).
           # Link only the already compiled, fixed matching-major runtime CRC dispatcher
           # and its two implementations; no other frontend objects enter the DLL.
           $backendCrcObjs = @()
-          if ([int]$config.pgMajor -in @(15,16)) {
+          if ([int]$config.pgMajor -in @(15,16,17)) {
             foreach ($name in @('port_pg_crc32c_sse42_choose.obj','port_pg_crc32c_sse42.obj','port_pg_crc32c_sb8.obj')) {
               $foundCrc = @($portObjs | Where-Object { [IO.Path]::GetFileName($_) -ceq $name })
               if ($foundCrc.Count -ne 1 -or -not (Test-Path -LiteralPath $foundCrc[0] -PathType Leaf)) { throw "compiled PG$($config.pgMajor) CRC object missing: $name" }
