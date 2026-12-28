@@ -1,0 +1,87 @@
+{
+  "bundleId": "parquet-fdw-probe-dispatch-input-v1",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "probeDispatchDirectInputBefore": "0/2",
+    "probeDispatchDirectInputAfter": "2/2",
+    "formalInclusionCountUnchanged": 0
+  },
+  "sourceReferences": {
+    "b3UnconfirmedPr": { "number": 1861, "headSha": "80fb985652a861c4073dc9b4d3e46675110897c7" },
+    "decisionTablePr": { "number": 1866, "headSha": "e240040e97c991710b1c727b538eafd533c10b84" },
+    "functionalGuaranteePr": { "number": 1867, "headSha": "54b0b720dac1d2874f103438fac1906ee0bcda68" }
+  },
+  "excludedPriorities": ["group-a", "odbc_fdw"],
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "billed": false,
+    "publicSafeOnly": true
+  },
+  "commonDispatchContract": {
+    "runner": "windows-2022",
+    "permissions": { "contents": "read" },
+    "trigger": "workflow_dispatch_only",
+    "artifactPolicy": "receipt-json-only-no-binaries",
+    "pgExecutionOrder": [17, 18, 16, 15, 19],
+    "requiredInputs": ["pg_major", "expected_commit"]
+  },
+  "targets": [
+    {
+      "id": "parquet_fdw",
+      "officialUrl": "https://github.com/adjust/parquet_fdw",
+      "pinnedTag": "v0.2.1",
+      "pinnedCommit": "086e567bdb0f2ce33602e9d290172c93e5053988",
+      "license": "PostgreSQL License (LICENSE.md) + Arrow/Parquet THIRD-PARTY-NOTICES.md",
+      "workflowRegisteredOnMain": false,
+      "proposedWorkflowFile": ".github/workflows/parquet-fdw-win32-probe.yml",
+      "firstPgMajor": 17,
+      "followOnPgMajors": [18, 16, 15, 19],
+      "buildSpec": "MSVC x64 (C/C++11, .def/export) + vcpkg dynamic Apache Arrow/Parquet DLLs",
+      "expectedArtifacts": [
+        "receipt.json (extension, pg_major, upstream_commit, vcpkg_triplet, dll_imports_verified, create_extension_ok, local_parquet_read_ok, predicate_pushdown_ok, license_files_present, scratch_cleaned)"
+      ],
+      "passCriteria": [
+        "Exact pinned commit 086e567bdb0f2ce33602e9d290172c93e5053988 checked out and MSVC x64 build/link succeeds with 0 compile errors",
+        "CREATE EXTENSION parquet_fdw succeeds on isolated temporary PG cluster",
+        "Local Parquet FOREIGN TABLE SELECT with Windows drive-letter path, type conversion, and predicate pushdown succeeds",
+        "Dynamic Arrow/Parquet DLL resolution verified and scratch directory cleaned"
+      ],
+      "unconfirmedResolutionConditions": [
+        "Windows 候補ビルド・スモーク検証完了: 本 probe の PG 17 初回 PASS および後続 PG 枠 PASS で解消",
+        "採用版・hasPatches・packagingRevision・対応 PG 枠・Arrow/Parquet 通知・正式署名アセット: オーナー承認および正式ビルド完了で解消"
+      ]
+    },
+    {
+      "id": "parquet_s3_fdw",
+      "officialUrl": "https://github.com/pgspider/parquet_s3_fdw",
+      "pinnedTag": "v1.1.1",
+      "pinnedCommit": "73c5ae540910b1d85378aad4e7133d568648653c",
+      "license": "PostgreSQL-equivalent (Toshiba + adjust, LICENSE.md) + Arrow/Parquet/AWS SDK THIRD-PARTY-NOTICES.md",
+      "workflowRegisteredOnMain": false,
+      "proposedWorkflowFile": ".github/workflows/parquet-s3-fdw-win32-probe.yml",
+      "firstPgMajor": 17,
+      "followOnPgMajors": [18, 16, 15, 19],
+      "buildSpec": "MSVC x64 (C/C++17) + vcpkg dynamic Apache Arrow/Parquet + AWS SDK C++ (WinHTTP/Schannel TLS preferred)",
+      "expectedArtifacts": [
+        "receipt.json (extension, pg_major, upstream_commit, vcpkg_triplet, tls_backend, dll_imports_verified, create_extension_ok, local_parquet_read_write_ok, s3_route_status, license_files_present, scratch_cleaned)"
+      ],
+      "passCriteria": [
+        "Exact pinned commit 73c5ae540910b1d85378aad4e7133d568648653c checked out and MSVC x64 build/link succeeds with 0 compile errors",
+        "CREATE EXTENSION parquet_s3_fdw succeeds on isolated temporary PG cluster",
+        "Local Parquet read/write smoke matching expected/13.12/parquet_s3_fdw_local.out and import_local.out succeeds without external credentials",
+        "WinHTTP/Schannel TLS dependency resolution verified and scratch directory cleaned"
+      ],
+      "unconfirmedResolutionConditions": [
+        "Windows 候補ビルド・ローカルスモーク検証完了: 本 probe の PG 17 初回 PASS および後続 PG 枠 PASS で解消",
+        "S3 経路検証（parquet_s3_fdw_post_server.out 相当）または package-limitations.json 制限注記要否: オーナー判断および追加試験有無で解消",
+        "採用版・hasPatches・packagingRevision・対応 PG 枠・Arrow/Parquet/AWS SDK 通知・正式署名アセット: オーナー承認および正式ビルド完了で解消"
+      ]
+    }
+  ]
+}
