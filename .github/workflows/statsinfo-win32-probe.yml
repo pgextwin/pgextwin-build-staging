@@ -151,7 +151,7 @@ jobs:
           $LASTEXITCODE = $ctl.ExitCode
           Write-Host "PGCTL_START_EXIT $LASTEXITCODE"
           Get-Content "$env:RUNNER_TEMP\pg.log" -Tail 40 -ErrorAction SilentlyContinue | Out-Host
-          if ($LASTEXITCODE -ne 0) { throw 'pg_ctl start failed' }
+          if ($LASTEXITCODE -ne 0) { Get-ChildItem "$data\log\*" -Include *.log,*.csv -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 80 } | Out-Host; throw 'pg_ctl start failed' }
           function Run-Timed([string]$label, [string]$exe, [string[]]$argv, [int]$sec) {
             $o = "$env:RUNNER_TEMP\$label.out"; $e = "$env:RUNNER_TEMP\$label.err"
             $proc = Start-Process -FilePath $exe -ArgumentList $argv -PassThru -NoNewWindow -RedirectStandardOutput $o -RedirectStandardError $e
@@ -171,7 +171,6 @@ jobs:
             else { Write-Host 'DAEMON_SPAWN_MISSING' }
             Get-ChildItem "$data\log\*" -Include *.log,*.csv -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 40 } | Out-Host
             Run-Timed 'psql1' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-cSELECT(1)') 30
-            Run-Timed 'extsql' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-f',"$pg\share\contrib\pg_statsinfo.sql") 60
             Start-Sleep -Seconds 15
             $daemon = Get-Process pg_statsinfod -ErrorAction SilentlyContinue
             if ($daemon) { Write-Host "DAEMON_SPAWN_OK pid=$($daemon.Id)" }
@@ -183,7 +182,7 @@ jobs:
             Start-Sleep -Seconds 10
             'SELECT count(*) AS snapshots FROM statsrepo.snapshot;' | Set-Content "$env:RUNNER_TEMP\count.sql" -Encoding ascii
             Run-Timed 'count' "$pg\bin\psql.exe" @('-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=0','-f',"$env:RUNNER_TEMP\count.sql") 30
-            Run-Timed 'reporter' "$pg\bin\pg_statsinfo.exe" @('--help') 30
+            Run-Timed 'reporter' "$pg\bin\pg_statsinfo.exe" @('-l','-h','127.0.0.1','-p','55433','-U','postgres','-d','postgres') 30
             if (-not $daemon) { throw 'pg_statsinfod daemon did not spawn' }
             Write-Host 'PROBE_OK'
           } finally {
