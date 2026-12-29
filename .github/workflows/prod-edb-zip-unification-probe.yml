@@ -8,7 +8,7 @@ on:
         required: true
       pg_major:
         type: choice
-        options: ['18']
+        options: ['15', '16', '17', '18', '19']
         required: true
       expected_commit:
         type: string
@@ -28,10 +28,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/prod-build-pg-edb-zip-unification-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$' -or $env:PG_MAJOR -cne '18' -or $env:EXTENSION -cne 'hypopg') { throw 'candidate frame mismatch' }
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/prod-build-pg-edb-zip-unification-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$' -or $env:PG_MAJOR -cnotmatch '^(15|16|17|18|19)$' -or $env:EXTENSION -cne 'hypopg') { throw 'candidate frame mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{candidateOnly=$true;officialInclusion=$false;signature=$false;publication=$false;rawPackageUploaded=$false;status='HOLD';head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;pgMajor=18;extension='hypopg';buildBase='1c5c61060a755b3e8f806bb55984adcc54e691e1';patchSha256='accb8e75e233a61c93eace2f329a185edd3fceb1fc75cf220754fb74a29b185d';cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\prod-edb-candidate-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;signature=$false;publication=$false;rawPackageUploaded=$false;status='HOLD';head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;pgMajor=[int]$env:PG_MAJOR;extension='hypopg';buildBase='1c5c61060a755b3e8f806bb55984adcc54e691e1';patchSha256='accb8e75e233a61c93eace2f329a185edd3fceb1fc75cf220754fb74a29b185d';cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\prod-edb-candidate-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -92,12 +92,12 @@ jobs:
           $matrixPath = Join-Path $env:RUNNER_TEMP 'prod-edb-matrix.txt'
           try {
             $env:GITHUB_OUTPUT = $matrixPath
-            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/hypopg/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/hypopg/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
           } finally { $env:GITHUB_OUTPUT = $oldOutput }
           $line = @(Get-Content -LiteralPath $matrixPath | Where-Object { $_.StartsWith('matrix=') })
           if ($line.Count -ne 1) { throw 'matrix result differs' }
           $rows = @((ConvertFrom-Json $line[0].Substring(7)).include)
-          if ($rows.Count -ne 1 -or $rows[0].major -ne 18) { throw 'frame differs' }
+          if ($rows.Count -ne 1 -or $rows[0].major -ne [int]$env:PG_MAJOR) { throw 'frame differs' }
           $row = $rows[0]
           "CANDIDATE_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
           Remove-Item -LiteralPath $matrixPath -Force
@@ -131,7 +131,7 @@ jobs:
           if ($env:PGROOT) {
             $owned = Split-Path -Parent (Split-Path -Parent $env:PGROOT)
             $parent = Split-Path -Parent $owned
-            if ($parent -ceq $env:RUNNER_TEMP -and (Split-Path -Leaf $owned) -cmatch '^pg-auto-18-[0-9a-f]{32}$') {
+            if ($parent -ceq $env:RUNNER_TEMP -and (Split-Path -Leaf $owned) -cmatch ('^pg-auto-' + [regex]::Escape($env:PG_MAJOR) + '-[0-9a-f]{32}$')) {
               Remove-Item -LiteralPath $owned -Recurse -Force
               $sdkClean = !(Test-Path -LiteralPath $owned)
             }
