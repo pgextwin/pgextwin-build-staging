@@ -49,6 +49,9 @@ try {
  New-Item -ItemType Directory -Path $buildOutput | Out-Null
  $driver=Join-Path $central 'run_central_boundary_candidate.py'
  $rustupHome=if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+ # The existing central toolchain initialization installs Rust in the runner's
+ # installed Rustup context, before the adapter changes to an empty CARGO_HOME.
+ N rustup @('toolchain','install',$c.tools.rust,'--profile','minimal','--target',$c.target)
  $adapterJson=Join-Path $root 'central-adapter-result.json'
  N python.exe @('-X','utf8','-B',$driver,'--phase','adapter','--owned-root',$root,'--pg-root',$pgHome,'--upstream',$src,'--build-output',$buildOutput,'--rustup-home',$rustupHome,'--result-json',$adapterJson)
  $adapterResult=Get-Content -LiteralPath $adapterJson -Raw | ConvertFrom-Json -AsHashtable

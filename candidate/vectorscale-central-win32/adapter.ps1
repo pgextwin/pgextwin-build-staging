@@ -69,9 +69,11 @@ try {
  $env:CARGO_HOME=Join-Path $root 'cargo';$env:PGRX_HOME=Join-Path $root 'pgrx'
  New-Item -ItemType Directory -Path $env:CARGO_HOME,$env:PGRX_HOME | Out-Null
  $env:Path="$(Join-Path $env:CARGO_HOME 'bin');$env:Path"
- N rustup @('toolchain','install',$c.tools.rust,'--profile','minimal','--target',$c.target)
+ # The runner host provisions the pinned Rust toolchain before the isolated
+ # adapter sets its own CARGO_HOME; rustup self-update requires its installed home.
  $env:RUSTUP_TOOLCHAIN=$c.tools.rust
  $r.rust=(& rustc --version).Trim()
+ if ($LASTEXITCODE -ne 0 -or $r.rust -notmatch ('^rustc '+[regex]::Escape($c.tools.rust)+' \(')) { throw 'Pinned Rust toolchain unavailable inside isolated adapter' }
  N cargo @('install','--locked','cargo-pgrx','--version',$c.pgrxVersion)
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)

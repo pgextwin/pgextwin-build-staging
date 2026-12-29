@@ -40,6 +40,13 @@ class CentralInput(unittest.TestCase):
         self.assertEqual(CFG["pgrxVersion"], "0.16.1")
         self.assertEqual(CFG["tools"]["cargoAbout"], "0.9.3")
         self.assertEqual(CFG["tools"]["cargoDeny"], "0.22.3")
+        install="N rustup @('toolchain','install',$c.tools.rust,'--profile','minimal','--target',$c.target)"
+        self.assertEqual(PROBE.count(install),1)
+        self.assertLess(PROBE.index(install),PROBE.index("'--phase','adapter'"))
+        self.assertNotIn(install,ADAPTER)
+        self.assertIn("$env:CARGO_HOME=Join-Path $root 'cargo';$env:PGRX_HOME=Join-Path $root 'pgrx'",ADAPTER)
+        self.assertIn("$env:RUSTUP_TOOLCHAIN=$c.tools.rust",ADAPTER)
+        self.assertIn("Pinned Rust toolchain unavailable inside isolated adapter",ADAPTER)
         self.assertLess(ADAPTER.index("cargo @('generate-lockfile')"),
                         ADAPTER.index("$lock -cne $c.expectedGeneratedLockSha256"))
         self.assertLess(ADAPTER.index("$lock -cne $c.expectedGeneratedLockSha256"),
