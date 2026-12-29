@@ -48,15 +48,34 @@ def readback(data):
     need(sc["zombodbDeferralDecision"] == "0/1", "zombodb count drift")
     need(sc["formalInclusionDecision"] == "0/5", "formal decision count drift")
 
-    latest = data["latestDotB4Runs"]
-    need(latest["pg_jsonschema"]["runId"] == 52429655004, "pg_jsonschema run drift")
-    need(latest["pg_jsonschema"]["conclusion"] == "success" and latest["pg_jsonschema"]["countedAsSuccess"] is True, "pg_jsonschema status drift")
+    prior = data["priorObservedDotB4Runs"]
+    need(prior["pg_jsonschema"]["runId"] == 52429655004, "pg_jsonschema run drift")
+    need(prior["pg_jsonschema"]["conclusion"] == "success" and prior["pg_jsonschema"]["countedAsSuccess"] is True, "pg_jsonschema status drift")
     for fail_name, fail_run in (("wrappers", 52429660963), ("vectorscale", 52429666400)):
-        item = latest[fail_name]
+        item = prior[fail_name]
         need(item["runId"] == fail_run, f"{fail_name} run drift")
         need(item["conclusion"] == "failure", f"{fail_name} conclusion drift")
         need(item["failureCauseStatus"] == "unconfirmed", f"{fail_name} failure cause must be unconfirmed")
         need(item["countedAsSuccess"] is False, f"{fail_name} must not be counted as success")
+
+
+    latest = data["latestDotB4Runs"]
+    need(set(latest) == {"pg_jsonschema", "wrappers", "vectorscale", "pg_graphql"}, "current B4 run roster drift")
+    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 11:36 JST", "current run observation timestamp drift")
+    need(latest["pg_jsonschema"]["pr"] == 1896 and latest["pg_jsonschema"]["runId"] == 52429655004 and
+         latest["pg_jsonschema"]["status"] == "completed" and latest["pg_jsonschema"]["conclusion"] == "success" and
+         latest["pg_jsonschema"]["countedAsSuccess"] is True and latest["pg_jsonschema"]["formalPackageReady"] is False and
+         latest["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema current success scope drift")
+    for name, run_id, pr, head, status in (
+        ("wrappers", 52433925898, 1897, "ecb2cbb1cfd8cd161d39a1b7200d4829b9d3663c", "in_progress"),
+        ("vectorscale", 52433379047, 1898, "a8af302aef0c4e24c78f1a5112a0d0d2583b0311", "queued"),
+        ("pg_graphql", 52433621720, 1888, "2bd25b11ace5474b073f0934feb6a909ff9f4680", "in_progress"),
+    ):
+        item = latest[name]
+        need((item["runId"], item["pr"], item["head"], item["status"]) == (run_id, pr, head, status), f"{name} current run identity drift")
+        need(item["conclusion"] is None and item["receiptAccepted"] is False and item["countedAsSuccess"] is False,
+             f"{name} pending run cannot be accepted")
+    need(data["evidence"]["52429655004"]["pr"] == 1896, "pg_jsonschema evidence PR binding drift")
 
     rows = {row["id"]: row for row in data["targets"]}
     need(set(rows) == B4_NAMES and len(rows) == 5, "target set drift")
@@ -111,7 +130,7 @@ class TestB4DecisionEvidenceDelta(unittest.TestCase):
     def test_negative_mutations_rejected(self):
         mutations = [
             lambda a: a["latestDotB4Runs"]["wrappers"].update(countedAsSuccess=True),
-            lambda a: a["latestDotB4Runs"]["vectorscale"].update(failureCauseStatus="fixed"),
+            lambda a: a["priorObservedDotB4Runs"]["vectorscale"].update(failureCauseStatus="fixed"),
             lambda a: a["summaryCounts"].update(centralContractRuntimeMeasuredAccepted="4/4"),
             lambda a: a["limitations"].update(formalDecisionsMade=True),
             lambda a: a["existingFormalNumeratorsUnchanged"].update(groupB4="2/5"),
