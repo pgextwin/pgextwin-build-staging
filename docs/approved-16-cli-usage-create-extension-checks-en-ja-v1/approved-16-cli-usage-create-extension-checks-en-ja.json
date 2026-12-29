@@ -1,0 +1,370 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "approved-16-cli-usage-create-extension-checks-en-ja",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "guards": {
+    "formalInclusion": false,
+    "publicRelease": false,
+    "signing": false,
+    "merge": false,
+    "upstreamSubmission": false,
+    "publicPosting": false,
+    "workflowDispatch": false
+  },
+  "referencesNoDuplication": [
+    "#1935",
+    "#1937",
+    "#1938",
+    "#1942",
+    "#1943",
+    "#1944",
+    "#1946",
+    "#1947"
+  ],
+  "placeholders": [
+    "{{CLI_VERSION}}",
+    "{{PG_MAJOR}}",
+    "{{STAGING_DIR}}",
+    "{{CONFIRMED_PG_MAJORS}}",
+    "{{CONFIRMED_PACKAGE_VERSION}}",
+    "{{RELEASE_DATE_UTC}}",
+    "{{RELEASE_TAG_URL}}",
+    "{{ASSET_SHA256_TABLE}}",
+    "{{CLI_GUIDE_URL}}"
+  ],
+  "metadata": {
+    "cliVersion": "{{CLI_VERSION}}",
+    "releaseDateUtc": "{{RELEASE_DATE_UTC}}",
+    "releaseTagUrl": "{{RELEASE_TAG_URL}}",
+    "assetSha256Table": "{{ASSET_SHA256_TABLE}}",
+    "cliGuideUrl": "{{CLI_GUIDE_URL}}"
+  },
+  "sharedCliFlow": {
+    "en": {
+      "summary": "Standard Windows x64 CLI workflow for pgextwin {{CLI_VERSION}} (see {{CLI_GUIDE_URL}}). Always inspect dry-run output and stop the PostgreSQL Windows service before running --apply.",
+      "steps": [
+        "1. Discover available slots: pgextwin list --origin central --pg {{PG_MAJOR}} --arch x64",
+        "2. Download package to staging: pgextwin download <extension> --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+        "3. Verify integrity and proofs: pgextwin verify {{STAGING_DIR}} (pass --proof-dir for offline hosts; confirm digests against {{ASSET_SHA256_TABLE}})",
+        "4. Preview then apply: run pgextwin install (dry-run by default), stop the PostgreSQL service, then run pgextwin install --apply for journaled installation with OWNERS ledger and rollback support."
+      ]
+    },
+    "ja": {
+      "summary": "pgextwin {{CLI_VERSION}} の標準 Windows x64 CLI 手順（詳細は {{CLI_GUIDE_URL}}）。必ず dry-run の変更予定を確認し、PostgreSQL サービスを停止してから --apply を実行してください。",
+      "steps": [
+        "1. 対応スロット確認: pgextwin list --origin central --pg {{PG_MAJOR}} --arch x64",
+        "2. ステージングへ取得: pgextwin download <extension> --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+        "3. 署名・整合性検証: pgextwin verify {{STAGING_DIR}}（オフライン環境は --proof-dir を指定し、{{ASSET_SHA256_TABLE}} と照合）",
+        "4. 事前確認と適用: 既定の dry-run で pgextwin install を確認後、PostgreSQL サービスを停止して pgextwin install --apply を実行（ジャーナル・OWNERS 台帳・ロールバック対応）。"
+      ]
+    }
+  },
+  "extensions": {
+    "pg_stat_kcache": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": true,
+      "cliCommand": "pgextwin download pg_stat_kcache --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify pg_stat_kcache ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, review pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm pg_stat_statements is available, add both pg_stat_statements and pg_stat_kcache to shared_preload_libraries in postgresql.conf, restart PostgreSQL, and verify with SHOW shared_preload_libraries;.",
+        "enableStep": "CREATE EXTENSION IF NOT EXISTS pg_stat_statements; CREATE EXTENSION pg_stat_kcache;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_stat_kcache'; and SELECT count(*) FROM pg_stat_kcache(); to confirm kernel stats collection."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pg_stat_kcache（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、pgextwin install の dry-run を確認後、PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "pg_stat_statements が利用可能であることを確認し、postgresql.conf の shared_preload_libraries に pg_stat_statements と pg_stat_kcache を追加して再起動後、SHOW shared_preload_libraries; で反映を確認します。",
+        "enableStep": "CREATE EXTENSION IF NOT EXISTS pg_stat_statements; CREATE EXTENSION pg_stat_kcache;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_stat_kcache'; および SELECT count(*) FROM pg_stat_kcache(); で有効化と統計取得を確認します。"
+      }
+    },
+    "pg_uuidv7": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download pg_uuidv7 --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "After pgextwin download and pgextwin verify for {{CONFIRMED_PG_MAJORS}}, confirm the mandatory MPL-2.0 corresponding source archive (SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip) is present alongside release artifacts ({{RELEASE_TAG_URL}}) before applying.",
+        "preCreateCheck": "Verify target database superuser or extension-install privileges and confirm pg_uuidv7 appears in SELECT name, default_version FROM pg_available_extensions WHERE name = 'pg_uuidv7';.",
+        "enableStep": "CREATE EXTENSION pg_uuidv7;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_uuidv7'; and SELECT uuid_generate_v7(); to confirm time-ordered UUID v7 generation."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pgextwin download・verify 後、MPL-2.0 対応ソース ZIP（SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip）が必須同梱物として配置されていることを {{RELEASE_TAG_URL}} とあわせて確認してから適用します。",
+        "preCreateCheck": "対象データベースでの拡張作成権限を確認し、SELECT name, default_version FROM pg_available_extensions WHERE name = 'pg_uuidv7'; で認識されていることを確認します。",
+        "enableStep": "CREATE EXTENSION pg_uuidv7;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_uuidv7'; と SELECT uuid_generate_v7(); で UUID v7 生成を確認します。"
+      }
+    },
+    "pg_similarity": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download pg_similarity --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify pg_similarity ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, inspect pgextwin install dry-run output, stop PostgreSQL, and execute pgextwin install --apply.",
+        "preCreateCheck": "Confirm pg_similarity is listed in pg_available_extensions and verify the target schema search_path where similarity operators will be installed.",
+        "enableStep": "CREATE EXTENSION pg_similarity;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_similarity'; and SELECT jaro('postgres', 'postgresql'); to confirm function execution."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pg_similarity（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、dry-run 確認後に PostgreSQL を停止して pgextwin install --apply を実行します。",
+        "preCreateCheck": "pg_available_extensions に pg_similarity が表示されることと、演算子を配置する対象スキーマ・search_path を確認します。",
+        "enableStep": "CREATE EXTENSION pg_similarity;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_similarity'; と SELECT jaro('postgres', 'postgresql'); で関数動作を確認します。"
+      }
+    },
+    "pg_jieba": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download pg_jieba --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify pg_jieba ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, confirm dictionary files appear in pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Verify database encoding is UTF8 (SHOW server_encoding;) and confirm pg_jieba appears in pg_available_extensions before enabling.",
+        "enableStep": "CREATE EXTENSION pg_jieba;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_jieba'; and SELECT to_tsvector('jiebacfg', 'PostgreSQL拡張機能テスト'); to confirm segmentation."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pg_jieba（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、pgextwin install の dry-run で辞書ファイルの配置予定を確認後、PostgreSQL 停止のうえ --apply を実行します。",
+        "preCreateCheck": "SHOW server_encoding; でデータベース文字コードが UTF8 であることと、pg_available_extensions に pg_jieba が認識されていることを確認します。",
+        "enableStep": "CREATE EXTENSION pg_jieba;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_jieba'; と SELECT to_tsvector('jiebacfg', 'PostgreSQL拡張機能テスト'); で分かち書き動作を確認します。"
+      }
+    },
+    "zhparser": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download zhparser --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify zhparser ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, review dictionary/runtime files in pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm database encoding is UTF8 (SHOW server_encoding;) and verify zhparser is visible in pg_available_extensions.",
+        "enableStep": "CREATE EXTENSION zhparser;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'zhparser'; and verify a text search configuration referencing PARSER = zhparser parses sample text."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに zhparser（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、pgextwin install の dry-run で辞書・ランタイム配置を確認後、PostgreSQL 停止のうえ --apply を実行します。",
+        "preCreateCheck": "SHOW server_encoding; で UTF8 であることを確認し、pg_available_extensions に zhparser が表示されることを確認します。",
+        "enableStep": "CREATE EXTENSION zhparser;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'zhparser'; を確認し、PARSER = zhparser を指定したテキスト検索設定で分割動作を確認します。"
+      }
+    },
+    "vectorscale": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}} (PG15-18 only)",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download vectorscale --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Target PG15-18 slots only ({{CONFIRMED_PG_MAJORS}}). After pgextwin download and pgextwin verify, confirm the mandatory permanent aggregate NOTICE file (THIRD_PARTY_NOTICES.txt) is present in the verified package before running pgextwin install --apply.",
+        "preCreateCheck": "Ensure pgvector is already installed on the same PostgreSQL major version and verify both vector and vectorscale appear in pg_available_extensions.",
+        "enableStep": "CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION vectorscale CASCADE;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname IN ('vector', 'vectorscale'); and check SELECT amname FROM pg_am WHERE amname = 'diskann';."
+      },
+      "ja": {
+        "cliUsageNote": "対象は PG15–18 スロットのみ（{{CONFIRMED_PG_MAJORS}}）。pgextwin download・verify 後、恒久集約 NOTICE（THIRD_PARTY_NOTICES.txt）が検証済みパッケージに同梱されていることを確認して pgextwin install --apply を実行します。",
+        "preCreateCheck": "同一 PostgreSQL メジャーに pgvector が導入済みであることを確認し、pg_available_extensions に vector と vectorscale の双方が表示されることを確認します。",
+        "enableStep": "CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION vectorscale CASCADE;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname IN ('vector', 'vectorscale'); と SELECT amname FROM pg_am WHERE amname = 'diskann'; で有効化を確認します。"
+      }
+    },
+    "icu_ext": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download icu_ext --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify icu_ext ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, review pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Verify PostgreSQL was built with ICU support and confirm icu_ext appears in pg_available_extensions.",
+        "enableStep": "CREATE EXTENSION icu_ext;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'icu_ext'; and SELECT icu_version(); to confirm ICU runtime linkage."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに icu_ext（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、dry-run 確認後に PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "対象 PostgreSQL が ICU 有効ビルドであることと、pg_available_extensions に icu_ext が表示されることを確認します。",
+        "enableStep": "CREATE EXTENSION icu_ext;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'icu_ext'; と SELECT icu_version(); で ICU 連携を確認します。"
+      }
+    },
+    "hll": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download hll --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify hll ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, check pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm hll appears in pg_available_extensions and verify extension installation privileges on the target database.",
+        "enableStep": "CREATE EXTENSION hll;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'hll'; and SELECT hll_cardinality(hll_add(hll_empty(), hll_hash_text('sample')));."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに hll（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、dry-run 確認後に PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "pg_available_extensions に hll が表示されることと、対象データベースの拡張作成権限を確認します。",
+        "enableStep": "CREATE EXTENSION hll;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'hll'; と SELECT hll_cardinality(hll_add(hll_empty(), hll_hash_text('sample'))); で動作を確認します。"
+      }
+    },
+    "pg_hashids": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download pg_hashids --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify pg_hashids ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, inspect pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm pg_hashids appears in pg_available_extensions on the target database.",
+        "enableStep": "CREATE EXTENSION pg_hashids;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_hashids'; and SELECT id_encode(12345); to confirm encoding works."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pg_hashids（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、dry-run 確認後に PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "対象データベースの pg_available_extensions に pg_hashids が表示されることを確認します。",
+        "enableStep": "CREATE EXTENSION pg_hashids;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_hashids'; と SELECT id_encode(12345); でエンコード動作を確認します。"
+      }
+    },
+    "sqlite_fdw": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download sqlite_fdw --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify sqlite_fdw ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, verify dependent DLL placement in pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm sqlite_fdw is listed in pg_available_extensions and verify the PostgreSQL Windows service account has filesystem read/write access to target SQLite files.",
+        "enableStep": "CREATE EXTENSION sqlite_fdw;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'sqlite_fdw'; and SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'sqlite_fdw';."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに sqlite_fdw（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、pgextwin install の dry-run で依存 DLL 配置を確認後、PostgreSQL 停止のうえ --apply を実行します。",
+        "preCreateCheck": "pg_available_extensions に sqlite_fdw が表示されることと、PostgreSQL サービスアカウントから対象 SQLite ファイルへのアクセス権限を確認します。",
+        "enableStep": "CREATE EXTENSION sqlite_fdw;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'sqlite_fdw'; と SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'sqlite_fdw'; で登録を確認します。"
+      }
+    },
+    "pg_graphql": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download pg_graphql --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify pg_graphql ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, inspect pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm pg_graphql is listed in pg_available_extensions and check that no conflicting graphql schema exists in the target database.",
+        "enableStep": "CREATE EXTENSION pg_graphql;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_graphql'; and SELECT graphql.resolve('query { __typename }');."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pg_graphql（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、dry-run 確認後に PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "pg_available_extensions に pg_graphql が表示されることと、対象データベースに競合する graphql スキーマがないことを確認します。",
+        "enableStep": "CREATE EXTENSION pg_graphql;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_graphql'; と SELECT graphql.resolve('query { __typename }'); で動作を確認します。"
+      }
+    },
+    "pg_jsonschema": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download pg_jsonschema --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify pg_jsonschema ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, review pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm pg_jsonschema appears in pg_available_extensions on the target database.",
+        "enableStep": "CREATE EXTENSION pg_jsonschema;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_jsonschema'; and SELECT jsonb_matches_schema('{\"type\":\"object\"}'::json, '{}'::jsonb);."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pg_jsonschema（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、dry-run 確認後に PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "対象データベースの pg_available_extensions に pg_jsonschema が表示されることを確認します。",
+        "enableStep": "CREATE EXTENSION pg_jsonschema;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_jsonschema'; と SELECT jsonb_matches_schema('{\"type\":\"object\"}'::json, '{}'::jsonb); で検証動作を確認します。"
+      }
+    },
+    "pg_statsinfo": {
+      "supportedPgMajors": "PG18 single-slot lead ({{CONFIRMED_PG_MAJORS}}; PG19 excluded)",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": false,
+      "requiresSharedPreloadLibraries": true,
+      "cliCommand": "pgextwin download pg_statsinfo --origin central --pg 18 --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "PG18 single-slot lead only (PG19 excluded; {{CONFIRMED_PG_MAJORS}}). Download and verify the PG18 package, review pgextwin install dry-run output including share/contrib/ SQL scripts, stop PostgreSQL 18, and run pgextwin install --apply.",
+        "preCreateCheck": "Do NOT run CREATE EXTENSION. Add pg_statsinfo to shared_preload_libraries in postgresql.conf, review pg_statsinfo GUC settings and Windows-specific metric limits, and restart PostgreSQL 18.",
+        "enableStep": "No CREATE EXTENSION: load via shared_preload_libraries = 'pg_statsinfo' + PostgreSQL 18 restart, then execute the bundled share/contrib/ SQL installation scripts against the target/repository database.",
+        "postCreateCheck": "Verify SHOW shared_preload_libraries; includes pg_statsinfo, confirm the statsinfo schema and snapshot tables/functions exist, and check PostgreSQL logs for agent startup without errors."
+      },
+      "ja": {
+        "cliUsageNote": "PG18 単枠先行のみ（PG19 除外・{{CONFIRMED_PG_MAJORS}}）。PG18 向けパッケージを取得・verify し、pgextwin install の dry-run で share/contrib/ SQL スクリプト配置を確認後、PostgreSQL 18 を停止して --apply を実行します。",
+        "preCreateCheck": "CREATE EXTENSION は使用しません。postgresql.conf の shared_preload_libraries に pg_statsinfo を追加し、関連 GUC 設定と Windows 制約を確認したうえで PostgreSQL 18 を再起動します。",
+        "enableStep": "CREATE EXTENSION 非使用: shared_preload_libraries = 'pg_statsinfo' と PostgreSQL 18 再起動でロードし、同梱の share/contrib/ SQL スクリプトを対象・リポジトリ DB に適用します。",
+        "postCreateCheck": "SHOW shared_preload_libraries; に pg_statsinfo が含まれること、statsinfo スキーマおよびスナップショット関連オブジェクトが作成されていること、起動ログにエラーがないことを確認します。"
+      }
+    },
+    "pg_tokenizer": {
+      "supportedPgMajors": "PG15-18 only ({{CONFIRMED_PG_MAJORS}}; PG19 unsupported upstream)",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": true,
+      "cliCommand": "pgextwin download pg_tokenizer --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "PG15-18 only (PG19 unsupported upstream; {{CONFIRMED_PG_MAJORS}}). Download and verify the matching PG15-18 slot, review pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Add pg_tokenizer to shared_preload_libraries in postgresql.conf, restart PostgreSQL, confirm SHOW shared_preload_libraries; includes pg_tokenizer, and note that gemma2b/wiki_tocken and embedded lindera-* dictionaries are excluded (external Lindera paths supported).",
+        "enableStep": "CREATE EXTENSION pg_tokenizer;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_tokenizer'; and verify tokenizer_catalog schema objects are accessible."
+      },
+      "ja": {
+        "cliUsageNote": "PG15–18 限定（PG19 は上流未対応・{{CONFIRMED_PG_MAJORS}}）。対応する PG15–18 スロットを取得・verify し、dry-run 確認後に PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "postgresql.conf の shared_preload_libraries に pg_tokenizer を追加して再起動し、SHOW shared_preload_libraries; を確認します（gemma2b/wiki_tocken および内蔵 lindera-* 辞書は除外、外部 Lindera パスは利用可）。",
+        "enableStep": "CREATE EXTENSION pg_tokenizer;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_tokenizer'; と tokenizer_catalog スキーマのオブジェクト参照を確認します。"
+      }
+    },
+    "pg_parquet": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}} (PG18 verified; other majors pending)",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download pg_parquet --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify pg_parquet ({{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, confirm the mandatory redistribution NOTICE file (THIRD-PARTY-NOTICES.md) is present in the verified package before running pgextwin install --apply.",
+        "preCreateCheck": "Confirm pg_parquet appears in pg_available_extensions and verify filesystem/object-storage permissions for COPY ... WITH (format 'parquet') workflows.",
+        "enableStep": "CREATE EXTENSION pg_parquet;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_parquet'; and confirm parquet.schema / COPY parquet support is registered."
+      },
+      "ja": {
+        "cliUsageNote": "{{CONFIRMED_PG_MAJORS}} 向けに pg_parquet（{{CONFIRMED_PACKAGE_VERSION}}）を取得・verify し、再配布 NOTICE（THIRD-PARTY-NOTICES.md）が検証済みパッケージに同梱されていることを確認して pgextwin install --apply を実行します。",
+        "preCreateCheck": "pg_available_extensions に pg_parquet が表示されることと、COPY ... WITH (format 'parquet') で参照する出力先権限を確認します。",
+        "enableStep": "CREATE EXTENSION pg_parquet;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_parquet'; と parquet フォーマット関連関数の登録を確認します。"
+      }
+    },
+    "odbc_fdw": {
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "packageVersion": "{{CONFIRMED_PACKAGE_VERSION}}",
+      "usesCreateExtension": true,
+      "requiresSharedPreloadLibraries": false,
+      "cliCommand": "pgextwin download odbc_fdw --origin central --pg {{PG_MAJOR}} --arch x64 --output {{STAGING_DIR}}",
+      "en": {
+        "cliUsageNote": "Download and verify the maintained-fork odbc_fdw package (ShutenOishi/odbc_fdw, {{CONFIRMED_PACKAGE_VERSION}}) for {{CONFIRMED_PG_MAJORS}}, inspect pgextwin install dry-run output, stop PostgreSQL, and run pgextwin install --apply.",
+        "preCreateCheck": "Confirm a 64-bit Windows ODBC driver (matching x64 PostgreSQL) is installed in Windows ODBC Data Sources (64-bit) and odbc_fdw appears in pg_available_extensions.",
+        "enableStep": "CREATE EXTENSION odbc_fdw;",
+        "postCreateCheck": "Run SELECT extname, extversion FROM pg_extension WHERE extname = 'odbc_fdw'; and SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'odbc_fdw';."
+      },
+      "ja": {
+        "cliUsageNote": "自前フォーク切替版 odbc_fdw（ShutenOishi/odbc_fdw・{{CONFIRMED_PACKAGE_VERSION}}）を {{CONFIRMED_PG_MAJORS}} 向けに取得・verify し、dry-run 確認後に PostgreSQL 停止のうえ pgextwin install --apply を実行します。",
+        "preCreateCheck": "x64 PostgreSQL に一致する 64-bit Windows ODBC ドライバが導入済みであることと、pg_available_extensions に odbc_fdw が表示されることを確認します。",
+        "enableStep": "CREATE EXTENSION odbc_fdw;",
+        "postCreateCheck": "SELECT extname, extversion FROM pg_extension WHERE extname = 'odbc_fdw'; と SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'odbc_fdw'; で登録を確認します。"
+      }
+    }
+  }
+}
