@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "upstream-outreach-55-owner-decision-packet-v1",
+  "status": "OWNER_DECISION_PACKET_DRAFT",
+  "unpublished": true,
+  "sent": false,
+  "baselineCounts": {
+    "grandTotal": 79,
+    "approved": 24,
+    "sent": 24,
+    "remaining": 55,
+    "byBucket": {
+      "defer": 1,
+      "watch": 6,
+      "hold": 48
+    }
+  },
+  "guards": {
+    "upstreamSent": false,
+    "merged": false,
+    "signed": false,
+    "published": false,
+    "externalRegistered": false,
+    "formalInclusionApplied": false,
+    "existingPrEdited": false
+  },
+  "dedupCheck": {
+    "checkedPrs": [
+      "#1998",
+      "#2000"
+    ],
+    "overlapFound": false,
+    "distinctFrom": [
+      {
+        "pr": 1998,
+        "head": "bb380e7e3ce0bd12a0d97a92c91a722e6e1dda01",
+        "scope": "55-item final triage flags table"
+      },
+      {
+        "pr": 2000,
+        "head": "9ef9704c80a0a2a04d9123e8c232556bbcb04a75",
+        "scope": "mechanical 79-row catalog rejoin JSON/TSV"
+      }
+    ]
+  },
+  "disclosurePolicy": "STRICT_ANONYMIZATION_FOR_HOLD_48_AND_PRIVATE_WATCH_2",
+  "groupCount": 4,
+  "groupCounts": {
+    "G1": 1,
+    "G2": 4,
+    "G3": 2,
+    "G4": 48
+  },
+  "totalItemsCovered": 55,
+  "groups": [
+    {
+      "groupId": "G1",
+      "title": "アーカイブ済み旧上流の扱い（odbc_fdw）",
+      "bucket": "defer",
+      "count": 1,
+      "bucketBreakdown": {
+        "defer": 1,
+        "watch": 0,
+        "hold": 0
+      },
+      "rowIds": [
+        "CONTRIBUTION-04"
+      ],
+      "publicLabels": [
+        "odbc_fdw（旧参照元: CartoDB/odbc_fdw）"
+      ],
+      "whatToDecide": "旧参照元（アーカイブ済みで更新停止したリポジトリ）への連絡を「送信不要で終了」にするか、「別の後継宛先へ送る」かを決めてください。",
+      "whyNotSentAndValue": "取得元を自前フォーク（ShutenOishi/odbc_fdw）へ切り替え、pgextwin での公開も済んでいるため、旧 CartoDB/odbc_fdw はすでにアーカイブ（読み取り専用化）済みです。\nこのまま旧宛先へ送っても対応される見込みが低く、送る意味は薄い状態です。",
+      "options": [
+        {
+          "number": 1,
+          "label": "旧宛先への送信は「不要（終了）」として扱う（推奨）",
+          "recommended": true,
+          "counterImpact": "承認 24/79・実送信 24/79 の分子は増えません（この1件は「送信不要で完了」と整理）。"
+        },
+        {
+          "number": 2,
+          "label": "別の後継リポジトリや関係先が確認できたら、そこへ新規連絡を検討する",
+          "recommended": false,
+          "counterImpact": "判断時点では 24/79 のまま。宛先確定・承認・送信まで進めば最大 25/79 になります。"
+        },
+        {
+          "number": 3,
+          "label": "いったん判断を保留し、現状のまま defer（先送り）を維持する",
+          "recommended": false,
+          "counterImpact": "承認 24/79・実送信 24/79 のまま変化なし。"
+        }
+      ],
+      "risksAndNotes": "「defer（先送り）」は、前提が変わったため一時的に送信を止めている状態です。\n選択肢1で終了扱いにする場合も、自前フォーク側のライセンス・帰属表示（元プロジェクト名の明記）はそのまま残す必要があります。"
+    },
+    {
+      "groupId": "G2",
+      "title": "公開「対応予定」の既存スレッド監視（公開4件）",
+      "bucket": "watch",
+      "count": 4,
+      "bucketBreakdown": {
+        "defer": 0,
+        "watch": 4,
+        "hold": 0
+      },
+      "rowIds": [
+        "PERMISSION-01",
+        "PERMISSION-02",
+        "PERMISSION-03",
+        "PERMISSION-04"
+      ],
+      "publicLabels": [
+        "file_textarray_fdw",
+        "sslutils",
+        "pgroonga",
+        "semver"
+      ],
+      "whatToDecide": "公開済みの既存スレッド（GitHub Issue / PR）について、今は追加送信せず「応答待ちの監視を継続」してよいか確認してください。",
+      "whyNotSentAndValue": "4件ともカタログ上は「対応予定（planned）」のままで、pgextwin での正式収録には至っていません。\nすでに上流スレッドは存在しており、今こちらから重ねて送信する新しい材料がないため、受動的に様子を見る段階です。",
+      "options": [
+        {
+          "number": 1,
+          "label": "追加送信せず、既存スレッドの監視（watch）を継続する（推奨）",
+          "recommended": true,
+          "counterImpact": "承認 24/79・実送信 24/79 のまま変化なし。"
+        },
+        {
+          "number": 2,
+          "label": "公開カタログの最新件数や状況変化が出たタイミングで、短く追伸する方針へ切り替える",
+          "recommended": false,
+          "counterImpact": "追伸を承認・送信した件数分だけ、承認・実送信が増える可能性があります（最大 28/79）。"
+        }
+      ],
+      "risksAndNotes": "「watch（監視）」は、相手側の動き待ちで追加連絡を急がない状態です。\nもし将来、非収録件数やカタログURLを引用する追伸を送る場合は、公開済みの最新値（非収録23件など）へ差し替えてください。"
+    },
+    {
+      "groupId": "G3",
+      "title": "非公開の既存スレッド監視（非公開2件・匿名）",
+      "bucket": "watch",
+      "count": 2,
+      "bucketBreakdown": {
+        "defer": 0,
+        "watch": 2,
+        "hold": 0
+      },
+      "rowIds": [
+        "PERMISSION-20",
+        "PERMISSION-24"
+      ],
+      "publicLabels": [
+        "PRIVATE_WATCH_1（匿名）",
+        "PRIVATE_WATCH_2（匿名）"
+      ],
+      "whatToDecide": "非公開の既存監視スレッド2件について、このまま「追加送信せず監視継続」かつ「公開リポジトリへは出さない」方針を続けてよいか決めてください。",
+      "whyNotSentAndValue": "2件とも公開カタログの対象外にあり、今回の公開16件・非収録23件・対応中2件の更新による個別前提の変化はありません。\n現時点でこちらから新しく送る意味はなく、既存の静かな監視が適切です。",
+      "options": [
+        {
+          "number": 1,
+          "label": "匿名管理のまま、追加送信せず監視継続する（推奨）",
+          "recommended": true,
+          "counterImpact": "承認 24/79・実送信 24/79 のまま変化なし。"
+        },
+        {
+          "number": 2,
+          "label": "非公開マスター上で個別内容を再確認し、必要があれば1件ずつ追伸判断を行う",
+          "recommended": false,
+          "counterImpact": "再確認後に承認・送信した分だけ増加します（最大 26/79）。"
+        }
+      ],
+      "risksAndNotes": "staging は公開リポジトリのため、対象名・宛先URL・本文・連絡履歴はここには記載していません。\n判断時は必ず非公開の対応表（Muse 保管側）と組み合わせて確認してください。"
+    },
+    {
+      "groupId": "G4",
+      "title": "非公開の保留項目（hold 48件・匿名）",
+      "bucket": "hold",
+      "count": 48,
+      "bucketBreakdown": {
+        "defer": 0,
+        "watch": 0,
+        "hold": 48
+      },
+      "rowIds": [
+        "HOLD-01",
+        "HOLD-02",
+        "HOLD-03",
+        "HOLD-04",
+        "HOLD-05",
+        "HOLD-06",
+        "HOLD-07",
+        "HOLD-08",
+        "HOLD-09",
+        "HOLD-10",
+        "HOLD-11",
+        "HOLD-12",
+        "HOLD-13",
+        "HOLD-14",
+        "HOLD-15",
+        "HOLD-16",
+        "HOLD-17",
+        "HOLD-18",
+        "HOLD-19",
+        "HOLD-20",
+        "HOLD-21",
+        "HOLD-22",
+        "HOLD-23",
+        "HOLD-24",
+        "HOLD-25",
+        "HOLD-26",
+        "HOLD-27",
+        "HOLD-28",
+        "HOLD-29",
+        "HOLD-30",
+        "HOLD-31",
+        "HOLD-32",
+        "HOLD-33",
+        "HOLD-34",
+        "HOLD-35",
+        "HOLD-36",
+        "HOLD-37",
+        "HOLD-38",
+        "HOLD-39",
+        "HOLD-40",
+        "HOLD-41",
+        "HOLD-42",
+        "HOLD-43",
+        "HOLD-44",
+        "HOLD-45",
+        "HOLD-46",
+        "HOLD-47",
+        "HOLD-48"
+      ],
+      "publicLabels": [
+        "HOLD-01〜HOLD-48（件数・分類のみ、完全匿名）"
+      ],
+      "whatToDecide": "保留中（hold）の48件について、引き続き「全件保留を維持」するか、「非公開対応表を使って条件別に少しずつ解除審査へ進む」かを決めてください。",
+      "whyNotSentAndValue": "48件はいずれも公開16件・非収録23件・対応中2件と重複しておらず（0/48）、今回の公開作業によって個別の前提は変わっていません。\n保留を解除する条件がオーナー判断待ちのため、現時点では送る意味がある状態ではありません。",
+      "options": [
+        {
+          "number": 1,
+          "label": "全48件の保留（hold）をいったん維持する（推奨）",
+          "recommended": true,
+          "counterImpact": "承認 24/79・実送信 24/79 のまま変化なし。"
+        },
+        {
+          "number": 2,
+          "label": "非公開マスター側で優先度の高い小グループに分け、順次解除・承認判断を行う",
+          "recommended": false,
+          "counterImpact": "解除して承認・実送信が完了した件数分だけ、24/79 から段階的に増えます（最大 72/79）。"
+        },
+        {
+          "number": 3,
+          "label": "非公開マスター側で送信不要と判断できたものを整理・クローズする",
+          "recommended": false,
+          "counterImpact": "不要と判断した件は送信対象から外れます（承認・実送信の分子は増えません）。"
+        }
+      ],
+      "risksAndNotes": "「hold（保留）」は、オーナーの解除承認が出るまで連絡を止めている状態です。\n公開リポジトリでの個別名の記載や誤送信を防ぐため、このパケットでは件数と分類のみを扱っています。解除・送信前に必ず非公開対応表で1件ずつ確認してください。"
+    }
+  ]
+}
