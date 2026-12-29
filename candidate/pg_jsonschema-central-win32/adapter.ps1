@@ -28,9 +28,9 @@ foreach ($tool in $tools.Keys) {
  if ($LASTEXITCODE -ne 0 -or $v -notmatch ('\b'+[regex]::Escape($tools[$tool])+'\b')) { throw "wrong cargo tool: $tool" }
 }
 # Match the existing common pgrx isolated-adapter toolchain setup when the trusted host has not run VS priming.
-if (-not (Get-Command dumpbin -ErrorAction SilentlyContinue)) {
+if (-not $directProbeContext -or -not (Get-Command dumpbin -ErrorAction SilentlyContinue)) {
  . (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
- Initialize-MsvcEnvironment
+ [void](Initialize-MsvcEnvironment -RequiredTools @('dumpbin.exe'))
 }
 if (-not (Get-Command dumpbin -ErrorAction SilentlyContinue) -or -not $env:LIBCLANG_PATH -or
     -not (Test-Path -LiteralPath (Join-Path $env:LIBCLANG_PATH 'libclang.dll'))) { throw 'candidate compiler context not supplied' }
@@ -74,7 +74,10 @@ try {
   Copy-Item -LiteralPath $f.FullName -Destination $destination
   if ((Digest $destination) -cne (Digest $f.FullName)) { throw 'adapter output byte mismatch' }
  }
- return [ordered]@{lock=@{sha256=$lock;packages=$count;bytes=$c.lockBytes;mode='upstream-lock'};adapterOutputMembers=3;adapterOutputExact=3;adapterDllX64=$true}
+ $result=[ordered]@{lock=@{sha256=$lock;packages=$count;bytes=$c.lockBytes;mode='upstream-lock'};adapterOutputMembers=3;adapterOutputExact=3;adapterDllX64=$true}
+ if ($directProbeContext) { return $result }
+ # The isolated common host serializes the actual result, rather than PowerShell table formatting.
+ Write-Output ('PGEXTWIN_CENTRAL_RESULT='+($result | ConvertTo-Json -Depth 8 -Compress))
 } finally {
  Pop-Location
  $env:CARGO_NET_OFFLINE=$oldOffline
