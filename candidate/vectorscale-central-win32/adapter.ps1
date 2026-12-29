@@ -81,9 +81,23 @@ try {
  $r.stage='dependency-resolution'
  if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
+ $initialLockSha256=$lock
+ $historicalBitflagsRestored=$false
+ # Run52433379047 stopped here. The repeated #1859 regeneration with the
+ # fixed Rust1.96.0 and upstream produced 72935B/306, with bitflags 2.13.3
+ # instead of historical 2.13.2 (all other 305 identities/checksums equal).
+ # Only that independently reproduced entire lock may use this exact
+ # offline Cargo correction; the existing historical hash remains authority.
+ if ($lock -ceq '7ec185fb4bfcefa28b01c48c7b3f6b4960348c6b3e7ef7adaa1995667d70cc91' -and
+     $count -eq $c.expectedLockPackages -and (Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length -eq $c.expectedGeneratedLockBytes) {
+  N cargo @('update','--offline','-p','bitflags@2.13.3','--precise','2.13.2')
+  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock')
+  $count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
+  $historicalBitflagsRestored=$true
+ }
  if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
- if ($lock -cne $c.expectedGeneratedLockSha256 -or (Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length -ne $c.expectedGeneratedLockBytes) { throw 'generated lock differs from exact historical #1859 inventory' }
- $r.lock=@{sha256=$lock;packages=$count;bytes=(Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length;mode=$c.lockMode;inventoryPr=1859;historicalMatch=$true}
+ if ($lock -cne $c.expectedGeneratedLockSha256 -or (Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length -ne $c.expectedGeneratedLockBytes) { throw "generated lock differs from exact historical #1859 inventory: observed SHA256=$lock, packages=$count, bytes=$((Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length)" }
+ $r.lock=@{sha256=$lock;packages=$count;bytes=(Get-Item -LiteralPath (Join-Path $src 'Cargo.lock')).Length;mode=$c.lockMode;inventoryPr=1859;historicalMatch=$true;initialSha256=$initialLockSha256;historicalBitflagsRestored=$historicalBitflagsRestored}
  Remove-Item Env:CARGO_NET_OFFLINE -ErrorAction SilentlyContinue
  N cargo @('fetch','--locked')
  $env:CARGO_NET_OFFLINE='true'

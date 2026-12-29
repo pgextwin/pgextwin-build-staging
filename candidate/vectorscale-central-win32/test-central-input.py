@@ -44,6 +44,21 @@ class CentralInput(unittest.TestCase):
         self.assertIn("CARGO_NET_OFFLINE='true'", ADAPTER)
         self.assertIn("lock changed after license inspection", ADAPTER)
 
+    def test_narrow_historical_lock_recovery(self):
+        before="7ec185fb4bfcefa28b01c48c7b3f6b4960348c6b3e7ef7adaa1995667d70cc91"
+        after="d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e"
+        self.assertEqual(CFG["expectedGeneratedLockSha256"],after)
+        self.assertEqual(INPUT["lockSource"]["sha256"],after)
+        self.assertEqual(CFG["expectedGeneratedLockBytes"],72935)
+        self.assertEqual(CFG["expectedLockPackages"],306)
+        self.assertIn("$lock -ceq '"+before+"'",ADAPTER)
+        correction="cargo @('update','--offline','-p','bitflags@2.13.3','--precise','2.13.2')"
+        self.assertEqual(ADAPTER.count(correction),1)
+        self.assertLess(ADAPTER.index("$lock -ceq '"+before+"'"),ADAPTER.index(correction))
+        self.assertLess(ADAPTER.index(correction),ADAPTER.index("$lock -cne $c.expectedGeneratedLockSha256"))
+        self.assertLess(ADAPTER.index("$lock -cne $c.expectedGeneratedLockSha256"),ADAPTER.index("cargo @('fetch','--locked')"))
+        self.assertIn("initialSha256=$initialLockSha256;historicalBitflagsRestored=$historicalBitflagsRestored",ADAPTER)
+
     def test_exact_cast_and_local_license_operations(self):
         self.assertIn("9a23c392bb70b177393b80ef559aa3f12a154223", ADAPTER)
         self.assertIn("Count -ne 6", ADAPTER)
