@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "pre-release-pg-statsinfo-decision-evidence-delta",
   "candidateOnly": true,
-  "readbackJst": "2026-12-29 11:14 JST",
+  "readbackJst": "2026-12-29 12:32 JST",
   "baseDecisionInput": {
     "pr": 1889,
     "head": "1920fafeecad62723ef67717669f2dafab74b56e",
@@ -17,8 +17,9 @@
     "pgStatsinfoEvidenceDeltaBefore": "0/1",
     "pgStatsinfoEvidenceDeltaAfter": "1/1",
     "parentPortingNumeratorUnchanged": "0/1",
-    "catalogCliMeasuredUnchanged": "0/1",
-    "formalDecisionUnchanged": "0/1"
+    "formalDecisionUnchanged": "0/1",
+    "catalogCliMeasuredCurrent": "1/1",
+    "catalogCliMeasuredUnchangedHistorical": "0/1"
   },
   "existingFormalNumeratorsUnchanged": {
     "groupBCandidates": "14/26",
@@ -34,7 +35,10 @@
       "probeSuccess": {
         "status": "PASS",
         "measured": true,
-        "evidenceRuns": [52392486265, 52352963762],
+        "evidenceRuns": [
+          52392486265,
+          52352963762
+        ],
         "note": "PG18 中央監視セット（#1858 Run 52392486265）および PG19 実験枠（#1790 Run 52352963762）の双方が PASS。"
       },
       "functionalGuaranteeMeasured": {
@@ -42,20 +46,27 @@
         "measured": true,
         "summaryTwoSnapshotPassed": true,
         "redispatchRequired": false,
-        "evidenceRuns": [52392486265, 52352963762],
+        "evidenceRuns": [
+          52392486265,
+          52352963762
+        ],
         "note": "Run 52392486265（PG18）の nativeSummary（snapshotIds=[1,2], summaryFieldsMatched=10, reporterListRowsMatched=2, reporterExit=0）および Run 52352963762（PG19 実験枠）が既に PASS 済みのため、-r Summary の再 dispatch は不要。"
       },
       "centralContractReady": {
         "status": "READY_WITH_RUNTIME_BACKING",
         "ready": true,
         "runtimeBacked": true,
-        "prs": [1858, 1879, 1865],
+        "prs": [
+          1858,
+          1879,
+          1865
+        ],
         "note": "#1858（HEAD 5bdcb426ade9f920ac276d709fb6594115174be8, packageMemberCount=6, placementChecks=18, Run 52392486265 PASS）および #1879（HEAD db353003fd45e8a15b736cf6a04c9e7aa1cc768a, 静的テスト 4/4 PASS）で PG18 中央接続・Summary dispatch-ready 契約が整備済み。"
       },
       "catalogCliMeasured": {
-        "status": "IN_PROGRESS_NOT_MEASURED",
-        "measured": false,
-        "numerator": "0/1",
+        "status": "PASS_WINDOWS_NATIVE_CANDIDATE_FIXTURE",
+        "measured": true,
+        "numerator": "1/1",
         "ownerLane": "dot (#1857)",
         "pr": 1857,
         "head": "ad9393f7fca788703c1bf386ebfa32071e708ab9",
@@ -65,10 +76,36 @@
           "catalogValidate": "6/6 PASS",
           "sourcePins": "33/33 PASS",
           "workflowYaml": "PASS",
-          "dotnetCompile": "NOT_RUN",
-          "windowsNative": "NOT_RUN"
+          "dotnetCompile": "PASS",
+          "windowsNative": "PASS"
         },
-        "note": "#1857 でパッチ・ローカル静的検証までは完了しているが、dotnetCompile=NOT_RUN / windowsNative=NOT_RUN のため Windows ネイティブ Catalog/CLI 実測は未完了（0/1）。dot 担当領域につき重複作業は行わない。"
+        "note": null,
+        "appliedCandidateCommit": "fd7ad614101962b7665bb41591ca488b37c8daa5",
+        "evidenceRuns": [
+          52399060195
+        ],
+        "fixtureOnly": true,
+        "realPgApply": false,
+        "realSignature": false,
+        "formalBindingCount": 0,
+        "previousObservation": {
+          "status": "IN_PROGRESS_NOT_MEASURED",
+          "measured": false,
+          "numerator": "0/1",
+          "ownerLane": "dot (#1857)",
+          "pr": 1857,
+          "head": "ad9393f7fca788703c1bf386ebfa32071e708ab9",
+          "localStaticVerification": {
+            "applyCheck": true,
+            "grantUnitTests": "6/6 PASS",
+            "catalogValidate": "6/6 PASS",
+            "sourcePins": "33/33 PASS",
+            "workflowYaml": "PASS",
+            "dotnetCompile": "NOT_RUN",
+            "windowsNative": "NOT_RUN"
+          },
+          "note": "#1857 でパッチ・ローカル静的検証までは完了しているが、dotnetCompile=NOT_RUN / windowsNative=NOT_RUN のため Windows ネイティブ Catalog/CLI 実測は未完了（0/1）。dot 担当領域につき重複作業は行わない。"
+        }
       },
       "formalInclusionDecision": {
         "status": "AWAITING_OWNER_DECISION",
@@ -82,7 +119,8 @@
         "id": "pr1889_summary_two_snapshot_already_passed",
         "detail": "#1889 の旧 step5DecisionInputs では unconfirmedItems に '-r Summary 2スナップショット差分実測 PASS 確認' が残り、functionalGuaranteeMeasured も 'partial' 扱いだった。実 receipt 照合の結果、PG18（#1858 Run 52392486265, artifact 18090283787）で nativeSummary（snapshotIds=[1,2], summaryFieldsMatched=10, reporterListRowsMatched=2, reporterExit=0）が既に PASS しており、PG19 実験枠（#1790 Run 52352963762, artifact 18073578763）も PASS 済み。未完了として残っている技術実測は Catalog/CLI（#1857, windowsNative=NOT_RUN）のみであり、-r Summary の再 dispatch は不要。",
         "pr1889PriorState": "unconfirmedItems listed '-r Summary 2スナップショット差分実測 PASS 確認'",
-        "verifiedEvidenceState": "PG18 Run 52392486265 nativeSummary=PASS & PG19 Run 52352963762 PASS; only Catalog/CLI (#1857) remains 0/1"
+        "verifiedEvidenceState": "PG18 Run 52392486265 nativeSummary=PASS & PG19 Run 52352963762 PASS; only Catalog/CLI (#1857) remains 0/1",
+        "supersededCatalogCliObservationRun": 52399060195
       },
       {
         "id": "run52352963762_pg19_experimental_scope",
@@ -90,7 +128,40 @@
         "pg18PrimaryRunId": 52392486265,
         "pg19ExperimentalRunId": 52352963762
       }
-    ]
+    ],
+    "currentMainAndRedispatch": {
+      "catalogCandidatePr": 1857,
+      "catalogCandidateHead": "ad9393f7fca788703c1bf386ebfa32071e708ab9",
+      "catalogCandidateAppliedCommit": "fd7ad614101962b7665bb41591ca488b37c8daa5",
+      "catalogWorkflowId": 470337534,
+      "catalogRunId": 52399060195,
+      "catalogJobId": 162082565010,
+      "catalogArtifactId": 18092643053,
+      "buildPr": 1858,
+      "buildCandidateHead": "5bdcb426ade9f920ac276d709fb6594115174be8",
+      "buildRunId": 52392486265,
+      "buildMainHead": "0ebbc9fe457fad6b37597a4c4fe38538906c2db8",
+      "catalogMainHead": "fa893aa1814d6ca5f1d779fccaecd7abc76b4ace",
+      "buildCurrentMainPreimagesMatched": "16/16",
+      "catalogCurrentMainPreimagesMatched": "11/11",
+      "catalogCandidatePostimagesMatched": "11/11",
+      "catalogSourcePinsMatched": "33/33",
+      "catalogFixtureReferencesMatched": "18/18",
+      "catalogFeedRunnerMatched": "1/1",
+      "catalogApplyCheck": true,
+      "catalogReverseCheck": true,
+      "buildExistingUnitChecks": 17,
+      "buildExistingK4": "4/4",
+      "additionalImplementation": {
+        "build": 0,
+        "catalog": 0
+      },
+      "redispatchRequired": false,
+      "pg17CandidateImplemented": false,
+      "pg17ScopeDecisionPending": true,
+      "formalPortingDecisionUnchanged": "0/1",
+      "readbackSource": "Muse delegated existing main inspection plus catalog workflow receipt integrity readback"
+    }
   },
   "target": {
     "id": "pg_statsinfo",
@@ -129,7 +200,8 @@
     ],
     "runs": [
       52392486265,
-      52352963762
+      52352963762,
+      52399060195
     ],
     "technical": {
       "pg18MonitoringSetMeasured": true,
@@ -137,16 +209,15 @@
       "pg19ExperimentalSummaryPassed": true,
       "packageMemberCount": 6,
       "placementChecks": 18,
-      "catalogCliNativeMeasured": false,
-      "productionApplied": false
+      "catalogCliNativeMeasured": true,
+      "productionApplied": false,
+      "catalogCliFixtureOnly": true,
+      "catalogCliInstallChecks": 369,
+      "catalogCliAdditionalMonitoringChecks": 67,
+      "catalogCliRealPgApply": false
     },
-    "unprovided": [
-      {
-        "id": "catalog_cli_windows_native_measurement",
-        "source": "#1857 execution-input.json localVerification: dotnetCompile=NOT_RUN, windowsNative=NOT_RUN (dot lane in progress)"
-      }
-    ],
-    "disposition": "conditional-include-awaiting-catalog-cli-and-owner-decision",
+    "unprovided": [],
+    "disposition": "conditional-include-awaiting-owner-decision",
     "ownerDecision": [
       "formal_inclusion_pg18_single_frame_scope",
       "pg19_experimental_disposition",
@@ -185,7 +256,10 @@
         "placementChecks": 18,
         "nativeSmokeCompleted": true,
         "nativeSummary.status": "PASS",
-        "nativeSummary.snapshotIds": [1, 2],
+        "nativeSummary.snapshotIds": [
+          1,
+          2
+        ],
         "nativeSummary.sameInstance": true,
         "nativeSummary.summarySQLRows": 1,
         "nativeSummary.summaryFieldsMatched": 10,
@@ -223,7 +297,10 @@
         "pgMajor": 19,
         "commit": "e4e470183931ef6c45afc4e918e35e930112eff5",
         "daemonSpawn": true,
-        "snapshotIds": [1, 2],
+        "snapshotIds": [
+          1,
+          2
+        ],
         "sameInstance": true,
         "summarySQLRows": 1,
         "summaryFieldsMatched": 10,
@@ -232,6 +309,124 @@
         "buildObservation.upstreamDeclaredSupport": false,
         "cleanup": true
       }
+    },
+    "52399060195": {
+      "extension": "pg_statsinfo",
+      "scope": "catalog-cli-native-contract-fixture",
+      "pr": 1857,
+      "head": "fd7ad614101962b7665bb41591ca488b37c8daa5",
+      "stagingCandidateHead": "ad9393f7fca788703c1bf386ebfa32071e708ab9",
+      "conclusion": "success",
+      "artifactId": 18092643053,
+      "artifactName": "cli-contract-fixture-52399060195-a1",
+      "artifactBytes": 1497,
+      "artifactSha256": "2893882d6e10df824a84e27e027f8f65a6064812a0de3fa65fa6c50fc8a51cee",
+      "inner": {
+        "name": "pgextwin-cli-fixture-receipt.json",
+        "bytes": 4874,
+        "sha256": "a66ada5a105ffcc0ff98791360d9b9d9e5f5e4d05748284c8796745a72611312",
+        "crc32": "c0cbaca0"
+      },
+      "observed": {
+        "status": "pass",
+        "phase": "complete",
+        "fixtureOnly": true,
+        "commit": "fd7ad614101962b7665bb41591ca488b37c8daa5",
+        "runId": "52399060195",
+        "runner": "windows-2022",
+        "architecture": "X64",
+        "sourceCheck": {
+          "expected": 33,
+          "matched": 33,
+          "knownMissingOrDifferent": [],
+          "unexpectedCount": 0,
+          "variant": "reviewed integrated postimages plus two recorded clean preimages",
+          "passed": true
+        },
+        "modes": [
+          {
+            "installPlan": false,
+            "status": "pass",
+            "phase": "complete",
+            "restoreExitCode": 0,
+            "buildExitCode": 0,
+            "fixtureExitCode": 0,
+            "fixtureChecks": 1091,
+            "timedOut": false,
+            "dependencyGraph": [
+              {
+                "identity": "BouncyCastle.Cryptography/2.7.0",
+                "sha512": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
+              },
+              {
+                "identity": "Microsoft.NET.ILLink.Tasks/11.0.0",
+                "sha512": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
+              },
+              {
+                "identity": "Sigstore/1.1.1",
+                "sha512": "5zWICtd+qivzZDcMQW2sxus4sS/05A0Zp+JLZCBeZhc6q1KPVfukVqK+99RBe4KDVm52TxjVYazTDJ2oSAytAg=="
+              },
+              {
+                "identity": "Tuf/1.1.1",
+                "sha512": "r+suAWgnyJXiQs94MJFO/ID2kKcAHc/iqdHPrKDE7xoKuCBS6+2LG033FLTZSAxwzoGBeZM+lCBYkJYBe27IAw=="
+              }
+            ],
+            "diagnosticCodes": [],
+            "temporaryFirewallBlocked": true,
+            "temporaryFirewallCleanup": true,
+            "feedBoundedReadFixture": {
+              "status": "pass",
+              "exitCode": 0,
+              "timedOut": false,
+              "checks": 4
+            }
+          },
+          {
+            "installPlan": true,
+            "status": "pass",
+            "phase": "complete",
+            "restoreExitCode": 0,
+            "buildExitCode": 0,
+            "fixtureExitCode": 0,
+            "fixtureChecks": 369,
+            "timedOut": false,
+            "dependencyGraph": [
+              {
+                "identity": "BouncyCastle.Cryptography/2.7.0",
+                "sha512": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
+              },
+              {
+                "identity": "Microsoft.NET.ILLink.Tasks/11.0.0",
+                "sha512": "gK2aq4XvChj5kvozpPHrkfKkr7zc5Z4xoTrJb4GPZzDEPMlCk0TX632bwY3LsWcX2UVcVRQBBGzsBGC2lq6YhA=="
+              },
+              {
+                "identity": "Sigstore/1.1.1",
+                "sha512": "5zWICtd+qivzZDcMQW2sxus4sS/05A0Zp+JLZCBeZhc6q1KPVfukVqK+99RBe4KDVm52TxjVYazTDJ2oSAytAg=="
+              },
+              {
+                "identity": "Tuf/1.1.1",
+                "sha512": "r+suAWgnyJXiQs94MJFO/ID2kKcAHc/iqdHPrKDE7xoKuCBS6+2LG033FLTZSAxwzoGBeZM+lCBYkJYBe27IAw=="
+              }
+            ],
+            "diagnosticCodes": [],
+            "temporaryFirewallBlocked": true,
+            "temporaryFirewallCleanup": true,
+            "journalReadOnlyPreflight": {
+              "status": "pass",
+              "exitCode": 0,
+              "timedOut": false,
+              "checks": 3
+            }
+          }
+        ],
+        "scratchCleanup": true,
+        "realPgApply": false,
+        "realProductionFeedVerified": false,
+        "realProductionRegistryOrAssetFetched": false,
+        "realSignature": false,
+        "formalBindingCount": 0
+      },
+      "additionalMonitoringChecks": 67
     }
   },
   "limitations": {
