@@ -1,4 +1,4 @@
-# 公開直前一括判断 入力整理（第5手 1〜5 ＋ 据え置き 5件・最終整理版）
+# 公開直前一括判断 入力整理（第5手 1〜5 ＋ 据え置き 5件・`pg_parquet` receipt 検収反映版）
 
 - 更新日: `2026-12-29`
 - 目的: 正式収録・公開判断に必要な既存 PR / Run 実測・機能保証 receipt 検収・未確定事項・推奨区分を 1 パックへ集約（新規の分母・新規ゲート・未完了項目は追加しない）
@@ -6,20 +6,21 @@
   - `pg_statsinfo`（Catalog/CLI契約 `#1857`・PG18監視セット実測 `#1858` Run `52392486265` PASS・Summary dispatch-ready `#1879`・判断待ち）: **揃い**
   - `C1 3件`（機能保証 `3/3`・正式判断 `0/3`）: **揃い**
   - `B4対象4`（機能保証 `4/4`・判断待ち）: **揃い**
-  - `B3 pg_parquet`（中央接続 Run `52419530924` 実行中・完走待ち・receipt 未検収）: **揃い**
+  - `B3 pg_parquet`（中央接続 Run `52419530924` PASS・Artifact `18104311785` receipt 検収済・B3機能保証実測 `1/3→2/3`・中央接続ready `1/3→2/3`）: **揃い**
   - `据え置き5件`（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`）: **揃い**
   - `グループA 3件`（`pg_stat_kcache`・`pg_uuidv7`・`pg_similarity`、新規準備なし）: **揃い**
   - `odbc_fdw 1件`（`#1841` Run `52308418807` PASS・`#1824`・`#1751`、新規準備なし）: **揃い**
 - **正式収録判断タイミング（明記）**:
   - **正式収録判断は公開直前一括**で実施する（個別先行の正式収録・公開・署名・マージ・上流送信は行わない）。
 - **残る技術未完（明記）**:
-  - **残る技術未完は B3 `pg_parquet` 中央 Run `52419530924`（`#1886`、HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`）実行中（`in_progress`）のみ**（receipt検収は未実施）。
+  - **0 件（解消完了）** — B3 `pg_parquet` 中央 Run `52419530924`（`#1886`、HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`）が `completed/success`・receipt 検収 PASS となり、技術未完は解消しました。
 - **中央接続ready 確定値**:
   - **B4中央接続ready**: **`4/4` 完了**（`wrappers` `#1884`、`pg_jsonschema` `#1885`、`vectorscale` `#1887`、`pg_graphql` `#1872`＋`#1888`）
-  - **B3中央接続ready**: **`1/3`**（`pg_parquet` `#1886` HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`、静的テスト PASS・重複PRなし・中央 Run `52419530924` 実行中）
+  - **B3中央接続ready**: **`2/3`（`1/3→2/3`）**（`pg_parquet` `#1886` HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`、中央 Run `52419530924` PASS・Artifact `18104311785` receipt 検収済）
 - **機能保証実測 receipt 検収結果（Run 緑 ＋ receipt 検収）**:
   - **C1 機能保証**: **`3/3` 完了**（`pg_jieba` Run `52416175467` PASS、`pg_tokenizer` Run `52416187266` PASS、`zhparser` Run `52420854177` PASS）
   - **B4 対象 4 機能保証**: **`4/4` 完了**（`pg_jsonschema` Run `52409062714` PASS、`vectorscale` Run `52412324972` PASS、`pg_graphql` Run `52412980044` PASS、`wrappers` Run `52418443528` PASS）
+  - **B3 機能保証実測**: **`2/3`（`1/3→2/3`）**（`pg_parquet` Run `52419530924` PASS・Artifact `18104311785` 検収済）
 - **parquet系 probe 切り離し・据え置き退避（2026-12-29 09:23 JST 採用の agy 案基準・公開直前一括判断の内数）**:
   - `parquet_fdw`（Run `52408785312` failure / `#1869` Run `52412643080` failure）および `parquet_s3_fdw`（Run `52412060440` failure）は深追いせず今回公開バッチから外して据え置き退避
 - **正式分子（すべて不変）**:
@@ -27,7 +28,7 @@
 
 ---
 
-## 0. 機能保証実測 receipt 検収一覧（7件全件 PASS：C1 3/3 完了・B4 4/4 完了）
+## 0. 機能保証実測 receipt 検収一覧（8件全件 PASS：C1 3/3・B4 4/4・B3 `pg_parquet` 検収済）
 
 | 区分 | 対象 | 対象 PR | Run 番号 | HEAD（PR 一致） | Artifact ID（receipt のみ） | receipt 要旨 | 検収判定 |
 |---|---|---|---|---|---|---|---|
@@ -38,6 +39,7 @@
 | B4 | `vectorscale` | `#1874` | `52412324972` | `61434d066acbeab7c199f752b81fe90bb6925040` | `18100405552`（1500 B） | PG18.7、`stage: complete`、`success: true`、`lock: 306`（`historicalMatch: true`）、`functional: 19/19 passed`、`candidateOnly: true`、`zip.uploaded: false`、`txRolledBack: true` | **PASS（B4 2/4）** |
 | B4 | `pg_graphql` | `#1872` | `52412980044` | `00b6c5d257740bdcedadae74474edb1315127cbe` | `18100068492`（846 B） | PG18.7、`stage: complete`、`success: true`、`lock: 282`、`centralContract`: `smokePassed: true`・`functionalScenarios: 3`・`existingK4: true`・`exactZipPlacements: 17`、`candidateOnly: true`、`zip.uploaded: false` | **PASS（B4 3/4）** |
 | B4 | `wrappers` | `#1876` | `52418443528` | `8c9463fdeb5c6f165be70eb6365743c5d099ffe8` | `18101929663`（1770 B） | PG18.7、`stage: complete`、`success: true`、`features: [pg18, auth0_fdw]`、`formalFeatureScopeSelected: false`、`lock: 1010`、`notices.licenseTexts: 121`、`representativeSqlPassed: true`、`functional: 21/21 passed`、`loopbackOnly: true`、`liveService: false`、`tlsPositiveVerified: false`、`txRolledBack: true`、`serverStopped: true`、`fixtureStopped: true`、`candidateOnly: true`、`zip.uploaded: false` | **PASS（B4 4/4）** |
+| B3 | `pg_parquet` | `#1886` | `52419530924` | `a4f3872f4d6723936f8a16aadb85acd92b4b93f9` | `18104311785`（834 B） | PG18、`status: PASS`、`phase: complete`、`nativeSmoke.status: pass`、`createExtension: true`、`functionalAssertions: 10/10`、`httpLoopback`（`put:1, get:8, head:3, range:8, rejected:0, parquetMagic:true`）、`installMembers: 16`、`packageMembers: 21`、`k4License: true`、`lockUnchanged: true`、`rawPackageUploaded: false`、`signature: false`、`publication: false`、`cleanup: true`、`candidateOnly: true` | **PASS（B3 1/3→2/3）** |
 
 ---
 
@@ -55,7 +57,7 @@
 | `pg_tokenizer` | `#1781` / `#1860` / `#1864` / `#1878` / `#1882`（Run `52416187266` PASS・Artifact `18100058862` 検収済） | **receipt 検収 PASS**（PG15–18 全 4 枠 + PG18 中央契約 9 assertions / 3 scenarios PASS。PG19 は `pgrx =0.16.1` 非対応） | `gemma2b`/`wiki_tocken` 除外維持・実配布閉包 NOTICE・PG19 非対応注記の最終承認 | **正式収録対象（PG15–18・即時承認候補）** |
 | `zhparser` | `#1782` / `#1791` / `#1860` / `#1864` / `#1877` / `#1881`（Run `52420854177` PASS・Artifact `18103420013` 検収済） | **receipt 検収 PASS**（PG15–19 基本 PASS + PG18 中央機能契約 3 scenarios / `baselineSmokeChecks: 8` / `contractValidated: true` PASS） | SCWS 同梱 NOTICE 最終承認 | **正式収録対象（即時承認候補）** |
 
-## 3. 第5手-3: グループB候補（B4中央接続ready `4/4`・B4機能保証実測 `4/4` 完了・B3中央接続ready `1/3`）
+## 3. 第5手-3: グループB候補（B4中央接続ready `4/4`・B4機能保証実測 `4/4` 完了・B3中央接続ready `2/3`・B3機能保証実測 `2/3`）
 
 | 対象 | 根拠 PR / Run | 機能保証実測の有無 | 未確定事項 | 推奨 |
 |---|---|---|---|---|
@@ -64,7 +66,7 @@
 | `pg_jsonschema`（B4・中央ready `4/4`・機能保証検収済） | `#1776` / `#1801` / `#1806` / `#1810` / `#1862` / `#1871`（Run `52409062714` PASS・Artifact `18098257124` 検収済） / `#1885`（中央契約） | **receipt 検収 PASS**（PG15–18 + PG18 機能保証 30/30 ケース PASS） | 実配布閉包 NOTICE 承認、`site/data/not-included.json` 同時削除、PG19 非対応注記 | **正式収録対象（即時承認候補）** |
 | `vectorscale`（B4・中央ready `4/4`・機能保証検収済） | `#1777` / `#1804` / `#1809` / `#1816` / `#1859` / `#1862` / `#1874`（Run `52412324972` PASS・Artifact `18100405552` 検収済） / `#1887`（中央契約） | **receipt 検収 PASS**（PG15–18 + PG18 機能保証 19/19 ケース PASS・固定 lock 一致） | 実配布閉包 NOTICE・固定 `Cargo.lock`（306 crates）正式運用・`pgvector` 前提/PG19 非対応注記のオーナー承認 | **正式収録対象（即時承認候補）** |
 | `wrappers`（B4・中央ready `4/4`・機能保証検収済） | `#1836` / `#1847` / `#1851` / `#1852` / `#1854` / `#1862` / `#1876`（Run `52418443528` PASS・Artifact `18101929663` 検収済） / `#1884`（中央契約） | **receipt 検収 PASS**（PG17/18/19 基本 PASS、PG18 Auth0 機能保証 21/21 ケース PASS・`loopbackOnly: true`・`formalFeatureScopeSelected: false`） | 正式採用 FDW feature 範囲のオーナー決定（候補実測は `auth0_fdw` 単枠・`tlsPositiveVerified: false`）、PG15/16 再実行、採用 FDW 閉包 1010 クレート棚卸し | **条件付き正式収録**（FDW 範囲・PG15/16 扱いのオーナー決定後） |
-| `pg_parquet`（B3・中央ready `1/3`・**残る唯一の技術未完**） | `#1775` / `#1794` / `#1802` / `#1817` / `#1822` / `#1861` / `#1875`（Run `52412637599` PASS） / `#1886`（HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`・静的テスト PASS・**中央 Run `52419530924` `in_progress`**） | **中央 Run 実行中**（PG15–19 + PG18 機能保証 PASS、中央契約 `#1886` Test Contract v2 10 シナリオ・`test_http_fixture.py` 4/4 PASS、中央 Run `52419530924` 実行中・receipt未検収） | B3 `pg_parquet` 中央 Run `52419530924` 完走確認（残る唯一の技術未完）、実配布閉包 NOTICE・正式採用枠のオーナー承認 | **正式収録対象（Run `52419530924` 完走確認後・一括判断対象）** |
+| `pg_parquet`（B3・中央ready `2/3`・機能保証検収済） | `#1775` / `#1794` / `#1802` / `#1817` / `#1822` / `#1861` / `#1875`（Run `52412637599` PASS） / `#1886`（HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`・**中央 Run `52419530924` PASS・Artifact `18104311785` 検収済**） | **receipt 検収 PASS**（PG15–19 + PG18 機能保証 PASS + 中央契約 Run `52419530924` 10/10 functionalAssertions・`httpLoopback` `rejected: 0`・`k4License: true`・`cleanup: true` PASS） | 実配布閉包 NOTICE（`redistributionNoticeComplete: false`）・正式採用枠のオーナー承認 | **正式収録対象（即時承認候補）** |
 | `parquet_fdw`（B3・据え置き退避） | `#1861` / `#1868` / `#1869`（Run `52412643080` failure） / `#1870`（Run `52408785312` failure） / `#1883`（中央契約） | **未 PASS**（vcpkg Arrow C++20 `std::span` 要件で MSVC ビルド失敗） | 2026-12-29 09:23 JST 採用の agy 案基準により深追い中止（公開直前一括判断の内数として据え置き退避） | **今回公開バッチから除外・据え置き退避** |
 | `parquet_s3_fdw`（B3・据え置き退避） | `#1861` / `#1868` / `#1873`（Run `52412060440` failure） | **未 PASS**（PG17 probe failure） | 2026-12-29 09:23 JST 採用の agy 案基準により深追い中止（公開直前一括判断の内数として据え置き退避） | **今回公開バッチから除外・据え置き退避** |
 

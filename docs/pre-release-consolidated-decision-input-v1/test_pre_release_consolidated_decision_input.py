@@ -29,7 +29,7 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         audit = self.data["finalCompletenessAudit"]
         self.assertEqual(audit["status"], "complete-no-gaps")
         self.assertFalse(audit["newDenominatorsOrGatesAdded"])
-        self.assertTrue(audit["pgParquetReceiptNotInspectedYet"])
+        self.assertTrue(audit["pgParquetReceiptAccepted"])
         cats = audit["categories"]
         self.assertEqual(len(cats), 7)
         self.assertEqual(
@@ -49,29 +49,25 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         self.assertIn("全7区分漏れなし", self.md_text)
         self.assertIn("#1857", self.md_text)
 
-    def test_decision_timing_and_sole_remaining_technical_incomplete(self):
+    def test_decision_timing_and_zero_remaining_technical_incomplete(self):
         self.assertEqual(self.data["refreshStatus"], "1/1")
         dt = self.data["decisionTimingPolicy"]
         self.assertEqual(dt["formalInclusionDecisionMode"], "pre-release-consolidated-single-decision")
         self.assertIn("公開直前一括", dt["summary"])
-        rem = dt["remainingTechnicalIncomplete"]
-        self.assertEqual(len(rem), 1)
-        self.assertEqual(rem[0]["group"], "B3")
-        self.assertEqual(rem[0]["id"], "pg_parquet")
-        self.assertEqual(rem[0]["pr"], 1886)
-        self.assertEqual(rem[0]["runId"], 52419530924)
-        self.assertEqual(rem[0]["status"], "in_progress")
+        self.assertEqual(dt["remainingTechnicalIncomplete"], [])
         self.assertIn("正式収録判断は公開直前一括", self.md_text)
-        self.assertIn("52419530924", self.md_text)
+        self.assertIn("18104311785", self.md_text)
 
-    def test_functional_receipt_acceptance_c1_3of3_b4_4of4(self):
+    def test_functional_receipt_acceptance_c1_3of3_b4_4of4_b3_2of3(self):
         acc = self.data["functionalReceiptAcceptance"]
         self.assertEqual(acc["c1FunctionalGuarantee"], "3/3")
         self.assertEqual(acc["b4Target4FunctionalGuarantee"], "4/4")
+        self.assertEqual(acc["b3FunctionalGuarantee"], "2/3")
+        self.assertEqual(acc["b3FunctionalGuaranteeDelta"], "1/3->2/3")
         self.assertEqual(acc["excludedSeparateLanes"], [])
 
         accepted = acc["acceptedReceipts"]
-        self.assertEqual(len(accepted), 7)
+        self.assertEqual(len(accepted), 8)
         expected_runs = {
             "pg_jieba": (52416175467, "caf8c4fd74eab55f657698fd409f054481f4509e", 18099364830),
             "pg_tokenizer": (52416187266, "6ddcbc8da13beda8de0b9125cd1762f547f58a81", 18100058862),
@@ -80,6 +76,7 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
             "vectorscale": (52412324972, "61434d066acbeab7c199f752b81fe90bb6925040", 18100405552),
             "pg_graphql": (52412980044, "00b6c5d257740bdcedadae74474edb1315127cbe", 18100068492),
             "wrappers": (52418443528, "8c9463fdeb5c6f165be70eb6365743c5d099ffe8", 18101929663),
+            "pg_parquet": (52419530924, "a4f3872f4d6723936f8a16aadb85acd92b4b93f9", 18104311785),
         }
         for row in accepted:
             self.assertIn(row["id"], expected_runs)
@@ -105,11 +102,13 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         self.assertEqual(b4["items"]["pg_graphql"]["staticLicensePr"], 1888)
 
         b3 = self.data["b3CentralReadyConfirmed"]
-        self.assertEqual(b3["status"], "1/3")
+        self.assertEqual(b3["status"], "2/3")
+        self.assertEqual(b3["statusDelta"], "1/3->2/3")
         pg_parquet = b3["items"]["pg_parquet"]
         self.assertEqual(pg_parquet["centralPr"], 1886)
         self.assertEqual(pg_parquet["centralHead"], "a4f3872f4d6723936f8a16aadb85acd92b4b93f9")
-        self.assertEqual(pg_parquet["centralRunInProgress"], 52419530924)
+        self.assertEqual(pg_parquet["centralRunAccepted"], 52419530924)
+        self.assertEqual(pg_parquet["centralReceiptArtifactId"], 18104311785)
         self.assertTrue(pg_parquet["testContractSchemaValidated"])
         self.assertEqual(pg_parquet["testContractScenarios"], 10)
         self.assertEqual(pg_parquet["httpFixtureUnitTestsPassed"], "4/4")
