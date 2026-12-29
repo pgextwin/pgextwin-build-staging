@@ -1,0 +1,156 @@
+--- a/extensions/icu_ext/build-candidate.ps1
++++ b/extensions/icu_ext/build-candidate.ps1
+@@ -3,7 +3,8 @@
+     [Parameter(Mandatory = $true)][string]$PgRoot,
+     [Parameter(Mandatory = $true)][string]$UpstreamDir,
+     [Parameter(Mandatory = $true)][string]$DistDir,
+-    [int]$PgMajor = 18
++    [int]$PgMajor = 18,
++    [switch]$CentralBuildOnly
+ )
+ 
+ Set-StrictMode -Version Latest
+@@ -116,11 +117,12 @@
+ $IcuArchiveUrl = $IcuArchives[$IcuMajor].Url
+ $IcuArchiveSha256 = $IcuArchives[$IcuMajor].Sha256
+ 
+-$work = Join-Path $env:RUNNER_TEMP 'icu_ext-candidate-work'
+-if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
++$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('icu-ext-central-build-').FullName } else { Join-Path $env:RUNNER_TEMP 'icu_ext-candidate-work' }
++if (-not $CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
+ [void][IO.Directory]::CreateDirectory($work)
+ [void][IO.Directory]::CreateDirectory($DistDir)
+ 
++try {
+ # ---- ICU headers + import libraries (build time only) --------------------
+ $icuZip = Join-Path $work 'icu4c.zip'
+ Invoke-WebRequest -Uri $IcuArchiveUrl -OutFile $icuZip -UseBasicParsing
+@@ -236,6 +238,72 @@
+ $dllSize = (Get-Item -LiteralPath $dll).Length
+ Write-Host "DLL built: $dllSize bytes sha256=$dllHash; $($exports.Count) exports verified; depends on icuuc$IcuMajor.dll/icuin$IcuMajor.dll (PostgreSQL-bundled)"
+ 
++$notice = @"
++icu_ext $Version - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: dverite/icu_ext
++Upstream tag: v$Version
++Upstream commit: $ExpectedCommit
++Upstream tree: $ExpectedTree
++PostgreSQL: $pgVersion (major $PgMajor)
++Architecture: Windows x64
++License: PostgreSQL License; see LICENSE.md for the full text and the
++copyright notice (Daniel Verite), which must appear in all copies.
++
++Upstream source files are unmodified. The only build inputs added by
++pgextwin are this packaging and the ICU $IcuVersion headers/import
++libraries used at build time; see THIRD-PARTY-NOTICES.md.
++"@
++$thirdParty = @"
++Third-party notices for the icu_ext $Version Windows x64 candidate
++
++1. icu_ext (dverite/icu_ext v$Version, commit $ExpectedCommit)
++   Copyright (c) 2018-2025, Daniel Verite. PostgreSQL License; the
++   verbatim text is in LICENSE.md at the ZIP root and in
++   licenses/LICENSE.md in the staging repository.
++
++2. ICU (International Components for Unicode) $IcuVersion
++   NOT redistributed in this ZIP. icu_ext.dll links icuuc$IcuMajor.dll
++   and icuin$IcuMajor.dll by name and uses the copies bundled with the
++   PostgreSQL Windows installation (bin directory) at runtime, i.e.
++   the same ICU the PostgreSQL server itself uses. ICU $IcuVersion
++   headers and import libraries from the official ICU4C Win64 MSVC2022
++   release archive (unicode-org/icu) were used at build
++   time only.
++   Copyright and permission notice: Unicode License v3,
++   Copyright (c) 2016-2025 Unicode, Inc. The verbatim license text
++   from the ICU4C $IcuVersion archive is in licenses/ICU-LICENSE.txt
++   in the staging repository and is reproduced in the candidate ZIP
++   as ICU-LICENSE.txt, satisfying the condition that the copyright
++   and permission notice appear with copies or in associated
++   documentation.
++"@
++
++
++# In the central adapter mode the common Build owns install, independent smoke and packaging.
++if ($CentralBuildOnly) {
++    if ($PgMajor -ne 18 -or $IcuMajor -ne 77 -or $IcuVersion -cne '77.1') { throw 'Central PG18/ICU77.1 candidate only' }
++    $fixedLicense = Join-Path $icuDir 'LICENSE'
++    $repoLicense = Join-Path $PSScriptRoot 'licenses\ICU-LICENSE.txt'
++    $licenseSha = (Get-FileHash -LiteralPath $fixedLicense -Algorithm SHA256).Hash.ToLowerInvariant()
++    if ($licenseSha -cne (Get-FileHash -LiteralPath $repoLicense -Algorithm SHA256).Hash.ToLowerInvariant() -or $licenseSha -cne 'de8a5576714c2308536eb4f1cc7908acf189bc46095ebc6df134341a6ff21e24') {
++        throw 'Pinned ICU archive license differs from historical exact bytes'
++    }
++    Copy-Item -LiteralPath $dll -Destination (Join-Path $DistDir 'icu_ext.dll')
++    Copy-Item -LiteralPath (Join-Path $UpstreamDir 'icu_ext.control') -Destination $DistDir
++    foreach ($sql in $sqlFiles) { Copy-Item -LiteralPath $sql.FullName -Destination $DistDir }
++    [void][IO.Directory]::CreateDirectory((Join-Path $DistDir 'licenses'))
++    Copy-Item -LiteralPath $fixedLicense -Destination (Join-Path $DistDir 'licenses\ICU-LICENSE.txt')
++    # Preserve actual Windows PG18 prior notice bytes, independent of checkout EOL.
++    $crlf = [string][char]13 + [char]10
++    [IO.File]::WriteAllText((Join-Path $DistDir 'licenses\NOTICE.md'), ($notice -replace '\r?\n', $crlf), [Text.UTF8Encoding]::new($false))
++    [IO.File]::WriteAllText((Join-Path $DistDir 'licenses\THIRD-PARTY-NOTICES.md'), ($thirdParty -replace '\r?\n', $crlf), [Text.UTF8Encoding]::new($false))
++    [ordered]@{candidateOnly=$true;pgMajor=$PgMajor;upstreamCommit=$head;upstreamTree=$tree;dllSha256=$dllHash;dllBytes=$dllSize;exportsVerified=$exports.Count;extensionSqlCount=$sqlFiles.Count;icuMajor=$IcuMajor;icuBuildTimeVersion=$IcuVersion;icuArchiveSha256=$icuZipHash;icuArchiveBytes=(Get-Item -LiteralPath $icuZip).Length;icuLicenseSha256=$licenseSha;runtimeDlls=@($icuUc[0],$icuIn[0]);icuRedistributed=$false} |
++        ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $DistDir 'icu_ext-build.json') -Encoding utf8NoBOM
++    return
++}
++
+ # ---- smoke against a disposable cluster ----------------------------------
+ Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'icu_ext.dll') -Force
+ $extShare = Join-Path $sharedir 'extension'
+@@ -283,47 +351,6 @@
+ Write-Host "Smoke: all $($smokeChecks.Count) checks true; icu_version reports bundled ICU $IcuMajor"
+ 
+ # ---- candidate ZIP ---------------------------------------------------------
+-$notice = @"
+-icu_ext $Version - unofficial Windows x64 candidate build by pgextwin
+-(not an official upstream release; not yet a formal pgextwin inclusion)
+-
+-Upstream: dverite/icu_ext
+-Upstream tag: v$Version
+-Upstream commit: $ExpectedCommit
+-Upstream tree: $ExpectedTree
+-PostgreSQL: $pgVersion (major $PgMajor)
+-Architecture: Windows x64
+-License: PostgreSQL License; see LICENSE.md for the full text and the
+-copyright notice (Daniel Verite), which must appear in all copies.
+-
+-Upstream source files are unmodified. The only build inputs added by
+-pgextwin are this packaging and the ICU $IcuVersion headers/import
+-libraries used at build time; see THIRD-PARTY-NOTICES.md.
+-"@
+-$thirdParty = @"
+-Third-party notices for the icu_ext $Version Windows x64 candidate
+-
+-1. icu_ext (dverite/icu_ext v$Version, commit $ExpectedCommit)
+-   Copyright (c) 2018-2025, Daniel Verite. PostgreSQL License; the
+-   verbatim text is in LICENSE.md at the ZIP root and in
+-   licenses/LICENSE.md in the staging repository.
+-
+-2. ICU (International Components for Unicode) $IcuVersion
+-   NOT redistributed in this ZIP. icu_ext.dll links icuuc$IcuMajor.dll
+-   and icuin$IcuMajor.dll by name and uses the copies bundled with the
+-   PostgreSQL Windows installation (bin directory) at runtime, i.e.
+-   the same ICU the PostgreSQL server itself uses. ICU $IcuVersion
+-   headers and import libraries from the official ICU4C Win64 MSVC2022
+-   release archive (unicode-org/icu) were used at build
+-   time only.
+-   Copyright and permission notice: Unicode License v3,
+-   Copyright (c) 2016-2025 Unicode, Inc. The verbatim license text
+-   from the ICU4C $IcuVersion archive is in licenses/ICU-LICENSE.txt
+-   in the staging repository and is reproduced in the candidate ZIP
+-   as ICU-LICENSE.txt, satisfying the condition that the copyright
+-   and permission notice appear with copies or in associated
+-   documentation.
+-"@
+ 
+ $pkgStage = Join-Path $work 'pkg-stage'
+ foreach ($d in @('lib', 'share\extension')) {
+@@ -405,3 +432,7 @@
+ [IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'),
+     ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+ Write-Host 'Candidate build, smoke and packaging complete.'
++
++} finally {
++    if ($CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
++}
