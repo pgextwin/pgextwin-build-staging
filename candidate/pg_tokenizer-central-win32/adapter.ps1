@@ -61,3 +61,15 @@ foreach ($member in $members) {
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "ZIP member missing: $member" }
     Copy-Item -LiteralPath $source -Destination (Join-Path $releaseDir (Split-Path -Leaf $member)) -Force
 }
+
+# Supply the existing build-output notice location without changing the upstream notice.
+$licenseOut = Join-Path $BuildOutputDir 'licenses'
+New-Item -ItemType Directory -Path $licenseOut -Force | Out-Null
+foreach ($name in @('LICENSE','THIRD-PARTY-NOTICES.md')) {
+    $ref = Join-Path $PSScriptRoot "licenses/$name"
+    $packed = Join-Path $unpacked $name
+    if ((Get-FileHash -LiteralPath $ref).Hash -cne (Get-FileHash -LiteralPath $packed).Hash) {
+        throw "Static candidate license reference differs from ZIP: $name"
+    }
+    Copy-Item -LiteralPath $packed -Destination (Join-Path $licenseOut $name)
+}
