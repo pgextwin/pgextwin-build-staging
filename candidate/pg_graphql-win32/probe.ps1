@@ -106,6 +106,34 @@ try {
  if ($null -ne $c.vectorDependency) { throw 'pg_graphql central candidate has no vector prerequisite' }
  $mapped=& (Join-Path $central 'central-placement.ps1') -Payload $payload -UpstreamDir $src -PgRoot $pgHome -PgMajor 18 -OwnedRoot $root -AboutJson $aboutJson
  $r.centralContract=$mapped.observations
+ # Same-run supply only: use the just-generated, K4-verified original aggregate.
+ # No source text is exported; materialize and compare inside runner-owned scratch.
+ $r.stage='static-license-supply'
+ $staticRoot=Join-Path $root 'static-reference-supply'
+ try {
+  N python.exe @('-B',(Join-Path $central 'materialize_static_license_inputs.py'),'--upstream-dir',$src,'--output',$staticRoot,'--aggregate-file',$notice)
+  $staticStatus=Get-Content -LiteralPath (Join-Path $staticRoot 'static-input-status.json') -Raw | ConvertFrom-Json
+  if ($staticStatus.referenceBytesAvailable -ne 14 -or -not $staticStatus.completeStaticLicenseInputs -or
+      $staticStatus.formalPackageReady -or $staticStatus.formalLicenseSelection -or @($staticStatus.missing).Count -ne 0) {
+   throw 'Same-run candidate static reference materialization mismatch'
+  }
+  $staticFiles=@(Get-ChildItem -LiteralPath (Join-Path $staticRoot 'licenses') -File)
+  $payloadFiles=@(Get-ChildItem -LiteralPath (Join-Path $payload 'licenses') -File)
+  if ($staticFiles.Count -ne 14 -or $payloadFiles.Count -ne 14) { throw 'Candidate static reference roster mismatch' }
+  foreach ($file in $staticFiles) {
+   $original=Join-Path (Join-Path $payload 'licenses') $file.Name
+   if (-not (Test-Path -LiteralPath $original -PathType Leaf) -or (Get-ProbeSha256 $original) -cne (Get-ProbeSha256 $file.FullName)) {
+    throw "Same-run reference byte mismatch: $($file.Name)"
+   }
+  }
+  $r.staticLicenseSupply=[ordered]@{
+   sameRunnerReferences=14; exactPayloadReferences=14; aggregateSha256=(Get-ProbeSha256 $notice);
+   sourceTextExported=$false; persistentAggregateSupplied=$false; formalPackageReady=$false; scratchRemoved=$false
+  }
+ } finally {
+  if (Test-Path -LiteralPath $staticRoot) { Remove-Item -LiteralPath $staticRoot -Recurse -Force }
+  if ($r.Contains('staticLicenseSupply')) { $r.staticLicenseSupply.scratchRemoved=-not (Test-Path -LiteralPath $staticRoot) }
+ }
  $r.stage='central-smoke'
  & (Join-Path $central 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18
  $r.centralContract['functionalScenarios']=3
