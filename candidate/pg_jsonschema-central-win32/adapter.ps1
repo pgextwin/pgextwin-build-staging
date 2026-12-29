@@ -14,16 +14,34 @@ function Blob($p,$expected) { if ((git hash-object -- $p).Trim() -cne $expected 
 if ($PostgreSqlMajor -ne 18 -or -not $c.candidateOnly -or $c.formalPackageReady) { throw 'wrong fixed PG18 candidate scope' }
 $pgConfig=Join-Path $PgRoot 'bin/pg_config.exe'
 if ((& $pgConfig --version).Trim() -cne $c.pgVersion -or $LASTEXITCODE -ne 0) { throw 'wrong pinned PG18' }
+if (-not $env:CARGO_HOME) { throw 'candidate CARGO_HOME not supplied' }
+$cargoBin=Join-Path $env:CARGO_HOME 'bin'
+if ((Test-Path -LiteralPath $cargoBin) -and (($env:PATH -split ';') -notcontains $cargoBin)) { $env:PATH="$cargoBin;$env:PATH" }
 if ((& rustc --version | Out-String).Trim() -notmatch ('^rustc '+[regex]::Escape($c.rust)+'\b') -or $LASTEXITCODE -ne 0) { throw 'wrong Rust toolchain' }
-$tools=@{pgrx=$c.pgrx;about=$c.cargoAbout;deny=$c.cargoDeny}
+# The successful direct probe provisions both notice tools and PGRX_HOME.
+# The common driver provisions only the pgrx build toolchain; it does not generate notices here.
+$directProbeContext=-not [string]::IsNullOrWhiteSpace($env:PGRX_HOME)
+$tools=@{pgrx=$c.pgrx}
+if ($directProbeContext) { $tools['about']=$c.cargoAbout; $tools['deny']=$c.cargoDeny }
 foreach ($tool in $tools.Keys) {
  $v=(& cargo $tool --version | Out-String).Trim()
  if ($LASTEXITCODE -ne 0 -or $v -notmatch ('\b'+[regex]::Escape($tools[$tool])+'\b')) { throw "wrong cargo tool: $tool" }
 }
-if (-not $env:CARGO_HOME -or -not $env:PGRX_HOME -or -not (Get-Command dumpbin -ErrorAction SilentlyContinue)) { throw 'candidate tool context not supplied' }
+# Match the existing common pgrx isolated-adapter toolchain setup when the trusted host has not run VS priming.
+if (-not (Get-Command dumpbin -ErrorAction SilentlyContinue)) {
+ . (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
+ Initialize-MsvcEnvironment
+}
+if (-not (Get-Command dumpbin -ErrorAction SilentlyContinue) -or -not $env:LIBCLANG_PATH -or
+    -not (Test-Path -LiteralPath (Join-Path $env:LIBCLANG_PATH 'libclang.dll'))) { throw 'candidate compiler context not supplied' }
 if (Test-Path -LiteralPath (Join-Path $BuildOutputDir 'Release')) { throw 'candidate Release output must be new' }
 $work=[IO.Directory]::CreateTempSubdirectory('pgextwin-jsonschema-central-').FullName
 $oldOffline=$env:CARGO_NET_OFFLINE
+$oldPgrx=$env:PGRX_HOME
+if (-not $directProbeContext) {
+ $env:PGRX_HOME=Join-Path $work 'pgrx-home'
+ New-Item -ItemType Directory -Path $env:PGRX_HOME | Out-Null
+}
 Push-Location -LiteralPath $UpstreamDir
 try {
  if ((git rev-parse HEAD).Trim() -cne $c.sourceCommit -or $LASTEXITCODE -ne 0) { throw 'source commit mismatch' }
@@ -60,5 +78,6 @@ try {
 } finally {
  Pop-Location
  $env:CARGO_NET_OFFLINE=$oldOffline
+ $env:PGRX_HOME=$oldPgrx
  Remove-Item -LiteralPath $work -Recurse -Force
 }
