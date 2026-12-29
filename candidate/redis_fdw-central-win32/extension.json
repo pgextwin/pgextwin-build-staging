@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "name": "redis_fdw",
+  "upstream": {
+    "repository": "pg-redis-fdw/redis_fdw",
+    "ref": "v3.0.0",
+    "version": "3.0.0",
+    "commit": "44cb2f1491ca31ad7d331f15516fdde16f5dac04"
+  },
+  "postgresql": {
+    "majors": [
+      18
+    ]
+  },
+  "windows": {
+    "architecture": "x64"
+  },
+  "build": {
+    "distribution": "dll-sql"
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "packaging": {
+    "sqlVersion": "2.1",
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "redis_fdw.dll",
+        "destination": "lib/redis_fdw.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "redis_fdw.control",
+        "destination": "share/extension/redis_fdw.control",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "redis_fdw--1.0.sql",
+        "destination": "share/extension/redis_fdw--1.0.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "redis_fdw--2.0.sql",
+        "destination": "share/extension/redis_fdw--2.0.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "redis_fdw--2.1.sql",
+        "destination": "share/extension/redis_fdw--2.1.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "redis_fdw--1.0--2.0.sql",
+        "destination": "share/extension/redis_fdw--1.0--2.0.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "redis_fdw--2.0--2.1.sql",
+        "destination": "share/extension/redis_fdw--2.0--2.1.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/redis_fdw-License",
+        "destination": "licenses/redis_fdw-License",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/hiredis-COPYING",
+        "destination": "licenses/hiredis-COPYING",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.txt",
+        "destination": "THIRD-PARTY-NOTICES.txt",
+        "targets": [
+          "zip"
+        ]
+      }
+    ],
+    "packageInfo": [
+      "redis_fdw Windows x64 (candidate-only pgextwin package)",
+      "Upstream repository: {upstreamRepository}",
+      "Upstream ref: {upstreamRef}",
+      "Upstream commit: {upstreamCommit}",
+      "Version: {version}",
+      "PostgreSQL major: {pgMajor}",
+      "PostgreSQL tested: {pgTested}",
+      "Architecture: {architecture}",
+      "Compiler: MSVC x64",
+      "License: PostgreSQL License; static hiredis 1.5.1 BSD-3-Clause, non-TLS (see THIRD-PARTY-NOTICES.txt)",
+      "Candidate-only; no formal redistribution or adoption."
+    ]
+  },
+  "tests": {
+    "contract": "tests/test-contract.json",
+    "smokeTest": "tests/smoke-test.ps1"
+  },
+  "license": {
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/redis_fdw-License",
+        "upstreamPath": "License"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/hiredis-COPYING",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/hiredis-COPYING",
+        "sha256": "dca05ce8fc87a8261783b4aed0deef8becc9350b6aa770bc714d0c1833b896eb"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.txt",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/THIRD-PARTY-NOTICES.txt",
+        "sha256": "eff4f619c64cb34ca0c104040d1fe4fbc4cec5eca58e960776900d5f2c65f0ff"
+      }
+    ]
+  },
+  "watch": {
+    "strategy": "releases",
+    "prereleases": false,
+    "stableTagPattern": "^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
+  }
+}

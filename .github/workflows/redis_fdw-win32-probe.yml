@@ -1,0 +1,166 @@
+name: redis_fdw PG18 central functional candidate (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['18']
+      expected_commit:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Verify the exact single frame and initialize receipt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/redis-fdw-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') {throw 'Candidate identity mismatch'}
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;head=$env:GITHUB_SHA;pgMajor=18;buildBase='0ebbc9fe457fad6b37597a4c4fe38538906c2db8';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;k4LicenseCount=0;formalRedistribution=$false;historicalAggregateOriginalSupplied=$false;rawPackageUploaded=$false;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\redis-central-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Checkout exact existing Build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '0ebbc9fe457fad6b37597a4c4fe38538906c2db8'
+          path: build-overlay
+          persist-credentials: false
+      - name: Prepare only this extension in scratch Build checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '0ebbc9fe457fad6b37597a4c4fe38538906c2db8') {throw 'Build base mismatch'}
+          $src=(Resolve-Path -LiteralPath 'candidate/redis_fdw-central-win32').Path
+          $dst=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/redis_fdw'
+          if (Test-Path -LiteralPath $dst) {throw 'Unexpected existing extension'}
+          Copy-Item -LiteralPath $src -Destination $dst -Recurse
+          foreach ($member in @(Get-ChildItem -LiteralPath $src -Recurse -File -Force)) {
+            $path=Join-Path $dst ([IO.Path]::GetRelativePath($src,$member.FullName))
+            if ((Get-FileHash -LiteralPath $member.FullName).Hash -cne (Get-FileHash -LiteralPath $path).Hash) {throw 'Overlay byte mismatch'}
+          }
+          git -C build-overlay add -- extensions/redis_fdw
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch git add failed'}
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary PG18 redis_fdw fixture overlay'
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch Git commit failed'}
+          "REDIS_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+          python -B candidate/redis_fdw-central-win32/tests/test_resp_fixture.py
+          if ($LASTEXITCODE -ne 0) {throw 'Bounded RESP fixture tests failed'}
+      - name: Checkout exact upstream redis_fdw source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pg-redis-fdw/redis_fdw
+          ref: '44cb2f1491ca31ad7d331f15516fdde16f5dac04'
+          path: upstream-redis
+          persist-credentials: false
+      - name: Checkout only pinned static non-TLS hiredis source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: redis/hiredis
+          ref: '644e39907c7722a992a51e54f892f4d416a910bd'
+          path: build-overlay/extensions/redis_fdw/build/hiredis-source
+          persist-credentials: false
+      - name: Resolve existing central matrix and Test Contract v2
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) {throw 'Existing schema validator setup failed'}
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/redis_fdw/tests/test-contract.json --extension-config extensions/redis_fdw/extension.json --repository-root extensions/redis_fdw
+          if ($LASTEXITCODE -ne 0) {throw 'Test Contract v2 failed'}
+          $oldOutput=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'redis-central-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/redis_fdw/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+          } finally {$env:GITHUB_OUTPUT=$oldOutput}
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) {throw 'Matrix output differs'}
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 18 -or $rows[0].minor -cne '18.7' -or $rows[0].chocolateyVersion -cne '18.7.1' -or $rows[0].upstreamCommit -cne '44cb2f1491ca31ad7d331f15516fdde16f5dac04') {throw 'PG18 matrix differs'}
+          $row=$rows[0]
+          "REDIS_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing central build, K4, functional smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\redis-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-redis'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/redis_fdw' -ExtensionConfigPath 'extensions/redis_fdw/extension.json' -ExtensionName redis_fdw -UpstreamRepository pg-redis-fdw/redis_fdw -MatrixJson $env:REDIS_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:REDIS_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/redis_fdw-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit '44cb2f1491ca31ad7d331f15516fdde16f5dac04' -ValidateMetadata
+          $native=Join-Path $buildRoot 'extensions/redis_fdw/build/redis-functional.json'
+          $receipt.nativeSmoke=Get-Content -LiteralPath $native -Raw | ConvertFrom-Json -AsHashtable
+          if ($receipt.nativeSmoke.status -cne 'pass' -or $receipt.nativeSmoke.functionalAssertions.Count -ne 9 -or !$receipt.nativeSmoke.fixtureStopped -or !$receipt.nativeSmoke.pgScratchRemoved) {throw 'Native functional receipt differs'}
+          $manifest=Get-Content -LiteralPath 'extensions/redis_fdw/extension.json' -Raw | ConvertFrom-Json
+          $zip=Join-Path $buildRoot 'dist/redis_fdw-v3.0.0-pg18-windows-x64.zip'
+          $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
+          $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
+          $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $names=@($archive.Entries | Where-Object {!$_.FullName.EndsWith('/')} | ForEach-Object FullName)
+            if ($names.Count -ne 12 -or $expected.Count -ne 12 -or (Compare-Object $expected $names -CaseSensitive)) {throw 'ZIP roster differs'}
+            $install=@($names | Where-Object {$_ -match '^(?:lib/|share/extension/)'})
+            if ($install.Count -ne 7 -or (Compare-Object $expectedInstall $install -CaseSensitive)) {throw 'Install roster differs'}
+            $digests=@()
+            foreach ($item in @(
+              @{name='licenses/redis_fdw-License';sha='301132a40d47d01b726c82710adf2f1301edcdc6bae027d50363a36e2a3d461a'},
+              @{name='licenses/hiredis-COPYING';sha='dca05ce8fc87a8261783b4aed0deef8becc9350b6aa770bc714d0c1833b896eb'},
+              @{name='THIRD-PARTY-NOTICES.txt';sha='eff4f619c64cb34ca0c104040d1fe4fbc4cec5eca58e960776900d5f2c65f0ff'}
+            )) {
+              $stream=$archive.GetEntry($item.name).Open()
+              try {
+                $actual=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actual -cne $item.sha) {throw 'K4 member byte mismatch'}
+                $digests+=@{name=$item.name;sha256=$actual}
+              } finally {$stream.Dispose()}
+            }
+            $receipt.k4Licenses=$digests
+            $receipt.k4LicenseCount=$digests.Count
+            $receipt.installCount=$install.Count
+            $receipt.zipCount=$names.Count
+          } finally {$archive.Dispose()}
+          $receipt.zipBytes=(Get-Item -LiteralPath $zip).Length
+          $receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.status='PASS'
+          $receipt.phase='complete'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Remove exact candidate ZIP and inner native receipt
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\redis-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/redis_fdw-v3.0.0-pg18-windows-x64.zip'
+          $native=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/redis_fdw/build/redis-functional.json'
+          foreach ($path in @($zip,$native)) {if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}}
+          $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $native)
+          if (!$receipt.cleanup) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) {throw 'Scratch ZIP cleanup incomplete'}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: redis-fdw-pg18-central-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/redis-central-receipt.json
+          if-no-files-found: error
+          retention-days: 7
