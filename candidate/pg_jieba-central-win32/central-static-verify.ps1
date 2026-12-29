@@ -1,5 +1,6 @@
 [CmdletBinding()]
 param(
+ [Parameter(Mandatory=$true)][string]$PgRoot,
  [Parameter(Mandatory=$true)][string]$UpstreamDir,
  [Parameter(Mandatory=$true)][string]$BuildOutputDir,
  [Parameter(Mandatory=$true)][string]$PayloadZip,
@@ -10,6 +11,13 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $cfg=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'static-central-input.json') | ConvertFrom-Json
+# The central native path may only install into the extracted, disposable PG SDK.
+$expectedPg=Join-Path $OwnedRoot 'edb/pgsql'
+if ([IO.Path]::GetFullPath($PgRoot) -ine [IO.Path]::GetFullPath($expectedPg) -or
+    -not (Test-Path -LiteralPath $PgRoot -PathType Container) -or
+    (Test-Path -LiteralPath (Join-Path $OwnedRoot 'pg_jieba-candidate-work/data/postmaster.pid'))) {
+ throw 'Central installation must target the stopped owned candidate PG SDK'
+}
 $decl=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'extension.template.json') | ConvertFrom-Json -AsHashtable
 function N([string]$Exe,[string[]]$Argv) {
  & $Exe @Argv | Out-Host
@@ -112,9 +120,13 @@ $licenseList=Join-Path $OwnedRoot 'central-package-verified-list.json'
 $centralZip=Join-Path $OwnedRoot 'central-candidate.zip'
 New-Item -ItemType Directory -Path $installStage | Out-Null
 Copy-PackageFiles $plan $installStage install
+# Apply the same exact central plan to the disposable SDK consumed by the functional smoke.
+Copy-PackageFiles $plan $PgRoot install
 Write-WindowsPackageStage $plan $packageStage $licenseList
 foreach ($file in $installFiles) {
  if ((Get-FileHash -LiteralPath (Join-Path $installStage $file.destination) -Algorithm SHA256).Hash -cne
+     (Get-FileHash -LiteralPath $file.source -Algorithm SHA256).Hash -or
+     (Get-FileHash -LiteralPath (Join-Path $PgRoot $file.destination) -Algorithm SHA256).Hash -cne
      (Get-FileHash -LiteralPath $file.source -Algorithm SHA256).Hash) { throw "Central install bytes mismatch: $($file.destination)" }
 }
 foreach ($file in $zipFiles) {
@@ -151,7 +163,7 @@ return [ordered]@{
  staticLicenseReferences=5; exactZipLicenseBytes=5; originalCandidateInstallPositions=8;
  expectedCentralZipPayloadMembers=13; existingMapBlocked=$false;
  candidateExactPaths=$approved; approvedPairDefinitionCount=($approved.Count+$inactive.Count);
- rejectedOutOfScopePairs=$negativeCount; centralInstallPositions=$allInstalls.Count;
+ rejectedOutOfScopePairs=$negativeCount; centralInstallPositions=$allInstalls.Count; centralSdkInstallPositions=$installFiles.Count;
  centralZipMembers=$zipActual.Count; centralZipSha256=(Get-FileHash -LiteralPath $centralZip -Algorithm SHA256).Hash.ToLowerInvariant();
  centralZipBytes=(Get-Item -LiteralPath $centralZip).Length; centralZipCrcPassed=$true;
  centralPackageGenerated=$true; centralZipUploaded=$false;

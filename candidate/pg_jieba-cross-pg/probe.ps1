@@ -104,11 +104,10 @@ try {
     $receipt.phase = 'build-smoke-package'
     $centralOutput = Join-Path $root 'central-output'
     $dist = Join-Path $centralOutput 'candidate-dist'
-    $script = Join-Path $central 'adapter.ps1'
-    $env:RUNNER_TEMP = $root
-    try {
-        Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',$script,'-PgRoot',$pg,'-UpstreamDir',$src,'-BuildOutputDir',$centralOutput,'-PostgreSqlMajor',$PgMajor) 1500 'build-smoke-package'
-    } finally { $env:RUNNER_TEMP = $runnerTemp }
+    $driver = Join-Path $central 'run_central_boundary_candidate.py'
+    New-Item -ItemType Directory -Path $centralOutput | Out-Null
+    Run-Native 'python.exe' @('-X','utf8','-B',$driver,'--phase','adapter','--owned-root',$root,'--pg-root',$pg,'--upstream',$src,'--build-output',$centralOutput)
+    $receipt.isolatedCentralAdapter = $true
 
     $receipt.phase = 'verify-scratch-zip'
     $info = Get-Content -LiteralPath (Join-Path $dist 'build-info.json') -Raw | ConvertFrom-Json -AsHashtable
@@ -129,32 +128,19 @@ try {
     $receipt.exportsVerified = $info.exportsVerified
     $receipt.zipEntries = @($info.zipEntries).Count
     $receipt.phase = 'static-central-candidate'
-    $receipt.centralStatic = & (Join-Path $central 'central-static-verify.ps1') -UpstreamDir $src -BuildOutputDir $centralOutput -PayloadZip $zipPath -OwnedRoot $root -PgVersion $version
+    $receipt.centralStatic = & (Join-Path $central 'central-static-verify.ps1') -PgRoot $pg -UpstreamDir $src -BuildOutputDir $centralOutput -PayloadZip $zipPath -OwnedRoot $root -PgVersion $version
 
-    # Reuse #1877 functional contract in a second database on the already built, owned PG18 SDK.
-    # The original #1780 smoke ran and stopped its disposable server before this step.
+    # Run the unmodified #1877 assertion fixture in its fresh database, using
+    # the same owned, now centrally installed PG SDK through the common test host.
     $receipt.phase = 'functional-contract'
-    $contractRoot = Join-Path $repo 'candidate\pg_jieba-central-win32'
-    $data = Join-Path $root 'pg_jieba-candidate-work\data'
-    $port = 15540 + [int]$PgMajor
-    $log = Join-Path $root 'pg_jieba-functional-postgres.log'
-    $oldPgUser = $env:PGUSER
-    $oldEncoding = $env:PGCLIENTENCODING
-    $env:PGUSER = 'postgres'
-    $env:PGCLIENTENCODING = 'UTF8'
-    try {
-        Run-Bounded (Join-Path $pg 'bin\pg_ctl.exe') @('-D',$data,'-l',$log,'-o',"-p $port -c listen_addresses=127.0.0.1",'-w','-t','45','start') 65 'functional-start'
-        Run-Bounded (Join-Path $pg 'bin\psql.exe') @('-h','127.0.0.1','-p',([string]$port),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','CREATE DATABASE pg_jieba_contract') 45 'functional-db'
-        Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',(Join-Path $contractRoot 'tests\smoke-test.ps1'),'-PgRoot',$pg,'-Port',([string]$port),'-Database','pg_jieba_contract') 120 'functional-smoke'
-        $result = Get-Content -LiteralPath (Join-Path $root 'functional-smoke.stdout') -Raw
-        if ($result -notmatch '\[pg_jieba\] All 9 functional guarantee assertions passed\.') { throw 'Functional assertion result mismatch' }
-        $receipt.functionalChecksPassed = 9
-        $receipt.functionalScenarioCount = 3
-        Run-Bounded (Join-Path $pg 'bin\pg_ctl.exe') @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'functional-stop'
-    } finally {
-        $env:PGUSER = $oldPgUser
-        $env:PGCLIENTENCODING = $oldEncoding
-    }
+    $smokeJson=Join-Path $root 'central-smoke-result.json'
+    $port=15540 + [int]$PgMajor
+    Run-Native 'python.exe' @('-X','utf8','-B',$driver,'--phase','smoke','--owned-root',$root,'--pg-root',$pg,'--pg-port',([string]$port),'--result-json',$smokeJson)
+    $functional=Get-Content -LiteralPath $smokeJson -Raw | ConvertFrom-Json -AsHashtable
+    $receipt.functionalChecksPassed = $functional.checks
+    $receipt.functionalScenarioCount = $functional.scenarios
+    $receipt.functionalOwnedServerStopped = $functional.serverStopped
+    $receipt.isolatedCentralSmoke = $true
     $receipt.status = 'pass'
     $receipt.phase = 'complete'
 } catch {

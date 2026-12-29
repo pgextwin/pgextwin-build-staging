@@ -19,8 +19,26 @@ $release=Join-Path $BuildOutputDir 'Release'
 if (Test-Path -LiteralPath $dist) { throw 'Candidate output directory already exists' }
 if (Test-Path -LiteralPath $release) { throw 'Existing central output directory' }
 New-Item -ItemType Directory -Path $BuildOutputDir -Force | Out-Null
-# The established parent probe runs this whole adapter in a bounded, file-backed pwsh process.
-& $builder -PgRoot $PgRoot -UpstreamDir $UpstreamDir -DistDir $dist -PgMajor $PostgreSqlMajor
+# The common execution host captures its own stdout/stderr. Keep the unchanged
+# #1780 builder and its PG subprocesses in a bounded file-backed child.
+$builderArgs=@('-NoProfile','-NonInteractive','-File',$builder,'-PgRoot',$PgRoot,'-UpstreamDir',$UpstreamDir,'-DistDir',$dist,'-PgMajor',[string]$PostgreSqlMajor)
+if (@($builderArgs | Where-Object { $_.Contains('"') }).Count) { throw 'Unexpected quoted process argument' }
+$stdout=Join-Path $BuildOutputDir 'builder.stdout'
+$stderr=Join-Path $BuildOutputDir 'builder.stderr'
+$quoted=($builderArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '
+$child=Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+try {
+ if (-not $child.WaitForExit(1500*1000)) {
+  $child.Kill($true)
+  $null=$child.WaitForExit(30000)
+  throw 'Fixed candidate builder timed out'
+ }
+ if ($child.ExitCode -ne 0) {
+  Get-Content -LiteralPath $stdout -Tail 35 -ErrorAction SilentlyContinue | Out-Host
+  Get-Content -LiteralPath $stderr -Tail 35 -ErrorAction SilentlyContinue | Out-Host
+  throw "Fixed candidate builder failed ($($child.ExitCode))"
+ }
+} finally { $child.Dispose() }
 $info=Get-Content -LiteralPath (Join-Path $dist 'build-info.json') -Raw | ConvertFrom-Json
 if ($info.zip -cne ('pg_jieba-2.0.1-pg'+$PostgreSqlMajor+'-windows-x64-candidate.zip') -or
     $info.postgresqlMajor -ne $PostgreSqlMajor -or $info.upstreamCommit -cne $cfg.source.commit -or
