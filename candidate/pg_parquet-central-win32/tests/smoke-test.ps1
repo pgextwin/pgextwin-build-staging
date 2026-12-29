@@ -7,11 +7,11 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-if ($PostgreSqlMajor -ne 18) { throw 'PG18 central candidate only' }
+if ($PostgreSqlMajor -notin @(15,16,17,18,19)) { throw 'Unsupported PostgreSQL major' }
 $bin=Join-Path $PgRoot 'bin'
 $pgConfig=Join-Path $bin 'pg_config.exe'
 $version=(& $pgConfig --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $version -cne 'PostgreSQL 18.7') { throw 'Central smoke PG mismatch' }
+if ($LASTEXITCODE -ne 0 -or $version -cne ("PostgreSQL " + (@{15='15.20';16='16.16';17='17.12';18='18.7';19='19.0'}[[int]$PostgreSqlMajor]))) { throw 'Central smoke PG mismatch' }
 $root=[IO.Directory]::CreateTempSubdirectory('pg-parquet-central-smoke-').FullName
 $data=Join-Path $root 'data'
 $log=Join-Path $root 'server.log'
@@ -47,7 +47,7 @@ try {
     Invoke-Bounded $pgCtl @('-D',$data,'-l',$log,'-w','-t','30','start') 45 'pg-start'
     Invoke-Bounded (Join-Path $bin 'psql.exe') @('-X','-w','-h','127.0.0.1','-p',"$PgPort",'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c',"CREATE EXTENSION pg_parquet; DO 'BEGIN IF (SELECT extversion FROM pg_extension WHERE extname = ''pg_parquet'') IS DISTINCT FROM ''0.6.2'' THEN RAISE EXCEPTION ''wrong extension version''; END IF; END';") 60 'create-extension'
     # Reuse byte-identical #1875 SQL, HTTP server and bounded witness runner.
-    $facts=& (Join-Path $PSScriptRoot 'functional-smoke.ps1') -PgRoot $PgRoot -PgPort $PgPort -PostgreSqlMajor 18 -FixtureRoot $root
+    $facts=& (Join-Path $PSScriptRoot 'functional-smoke.ps1') -PgRoot $PgRoot -PgPort $PgPort -PostgreSqlMajor $PostgreSqlMajor -FixtureRoot $root
     if (!$facts.fixtureScratchRemoved -or !$facts.fixtureProcessStopped -or $facts.assertions.Count -ne 10) { throw 'Functional witness incomplete' }
     Invoke-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'pg-stop'
     $started=$false
@@ -63,5 +63,5 @@ try {
     # Owned fresh test cluster only, removed after the server stopped/never started.
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop
 }
-[ordered]@{status='pass';pgMajor=18;createExtension=$true;functionalAssertions=$facts.assertions;httpLoopback=$facts.http;functionalFixtureStopped=$facts.fixtureProcessStopped;functionalScratchRemoved=$facts.fixtureScratchRemoved;pgScratchRemoved=(!(Test-Path -LiteralPath $root))} |
+[ordered]@{status='pass';pgMajor=$PostgreSqlMajor;createExtension=$true;functionalAssertions=$facts.assertions;httpLoopback=$facts.http;functionalFixtureStopped=$facts.fixtureProcessStopped;functionalScratchRemoved=$facts.fixtureScratchRemoved;pgScratchRemoved=(!(Test-Path -LiteralPath $root))} |
     ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM

@@ -6,7 +6,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
-if ($PostgreSqlMajor -ne 18) { throw 'PG18 fixture only' }
+if ($PostgreSqlMajor -notin @(15,16,17,18,19)) { throw 'Unsupported fixture major' }
 $fixture=Join-Path $FixtureRoot 'functional'
 New-Item -ItemType Directory -Path $fixture | Out-Null
 $ready=Join-Path $fixture 'ready.json'

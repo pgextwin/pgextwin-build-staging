@@ -1,7 +1,11 @@
-name: pg_parquet PG18 unsigned central package ZIP evidence
+name: pg_parquet PG unsigned central package ZIP evidence
 on:
   workflow_dispatch:
     inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['15','16','17','18','19']
       expected_commit:
         description: Exact candidate branch HEAD
         type: string
@@ -13,16 +17,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     env:
+      PG_TARGET: ${{ inputs.pg_major }}
       EXPECTED_COMMIT: ${{ inputs.expected_commit }}
     steps:
       - name: Check candidate HEAD and initialize bounded receipt
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-parquet-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'Candidate HEAD mismatch' }
+          if ($env:PG_TARGET -cnotmatch '^1[5-9]$' -or $env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/parquet-five' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'Candidate HEAD mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;noticeCollection=$null;buildBase='e7cf132b0008f9600c5d6a1f697ae575f9acfb59';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;candidateZipArtifact=$null;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=[int]$env:PG_TARGET;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;noticeCollection=$null;buildBase='ad00eafc79bd78a97cea2d30d70c95ff9a207b22';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;candidateZipArtifact=$null;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -31,14 +36,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: pgextwin/build
-          ref: 'e7cf132b0008f9600c5d6a1f697ae575f9acfb59'
+          ref: 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22'
           path: build-overlay
           persist-credentials: false
       - name: Materialize exact extension in scratch Build checkout
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'e7cf132b0008f9600c5d6a1f697ae575f9acfb59') { throw 'Build preimage mismatch' }
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22') { throw 'Build preimage mismatch' }
           $source=(Resolve-Path -LiteralPath 'candidate/pg_parquet-central-win32').Path
           $dest=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_parquet'
           if (Test-Path -LiteralPath $dest) { throw 'Candidate destination already exists' }
@@ -49,7 +54,7 @@ jobs:
           }
           git -C build-overlay add -- extensions/pg_parquet
           if ($LASTEXITCODE -ne 0) { throw 'Scratch Git add failed' }
-          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary pg_parquet PG18 central fixture'
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary pg_parquet PG central fixture'
           if ($LASTEXITCODE -ne 0) { throw 'Scratch Git commit failed' }
           $overlay=(git -C build-overlay rev-parse HEAD).Trim()
           "PG_PARQUET_OVERLAY_COMMIT=$overlay" >> $env:GITHUB_ENV
@@ -79,12 +84,13 @@ jobs:
           $resolveFile=Join-Path $env:RUNNER_TEMP 'pg-parquet-central-matrix.txt'
           try {
             $env:GITHUB_OUTPUT=$resolveFile
-            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_parquet/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_parquet/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_TARGET
           } finally { $env:GITHUB_OUTPUT=$oldOutput }
           $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
           if ($line.Count -ne 1) { throw 'Matrix output differs' }
           $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
-          if ($rows.Count -ne 1 -or $rows[0].major -ne 18 -or $rows[0].minor -cne '18.7' -or $rows[0].chocolateyVersion -cne '18.7.1' -or $rows[0].upstreamCommit -cne '65c5cef62a63c67a0852352f6cf78a9837320ea3') { throw 'PG18 matrix differs' }
+          $pin=(Get-Content metadata/postgresql.json -Raw | ConvertFrom-Json).postgresql | Where-Object major -eq ([int]$env:PG_TARGET)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne [int]$env:PG_TARGET -or $rows[0].minor -cne $pin.minor -or $rows[0].chocolateyVersion -cne $pin.chocolateyVersion -or $rows[0].upstreamCommit -cne '65c5cef62a63c67a0852352f6cf78a9837320ea3') { throw 'PG matrix differs' }
           $row=$rows[0]
           "PG_PARQUET_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
           Remove-Item -LiteralPath $resolveFile -Force
@@ -105,7 +111,7 @@ jobs:
           $receipt.nativeSmoke=Get-Content -LiteralPath $native -Raw | ConvertFrom-Json -AsHashtable
           if ($receipt.nativeSmoke.status -cne 'pass' -or $receipt.nativeSmoke.functionalAssertions.Count -ne 10 -or !$receipt.nativeSmoke.pgScratchRemoved) { throw 'Native functional receipt mismatch' }
           $manifest=Get-Content -LiteralPath 'extensions/pg_parquet/extension.json' -Raw | ConvertFrom-Json
-          $zip=Join-Path $buildRoot 'dist/pg_parquet-v0.6.2-pg18-windows-x64.zip'
+          $zip=Join-Path $buildRoot "dist/pg_parquet-v0.6.2-pg${env:PG_TARGET}-windows-x64.zip"
           $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
           $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
           $archive=[IO.Compression.ZipFile]::OpenRead($zip)
@@ -159,13 +165,13 @@ jobs:
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
       # Explicit user-authorized candidate evidence only; the existing
       # normal driver and ZIP/NOTICE checks must have passed for this file.
-      - name: Upload only the validated unsigned PG18 candidate ZIP
+      - name: Upload only the validated unsigned PG candidate ZIP
         id: candidate_zip
         if: ${{ success() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pg-parquet-pg18-package-${{ github.run_id }}
-          path: ${{ github.workspace }}/build-overlay/dist/pg_parquet-v0.6.2-pg18-windows-x64.zip
+          name: pg-parquet-pg${{ inputs.pg_major }}-package-${{ github.run_id }}
+          path: ${{ github.workspace }}/build-overlay/dist/pg_parquet-v0.6.2-pg${{ inputs.pg_major }}-windows-x64.zip
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -180,7 +186,7 @@ jobs:
           $ErrorActionPreference='Stop'
           $rp="$env:RUNNER_TEMP\pg-parquet-central-receipt.json"
           $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
-          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/pg_parquet-v0.6.2-pg18-windows-x64.zip'
+          $zip=Join-Path $env:GITHUB_WORKSPACE "build-overlay/dist/pg_parquet-v0.6.2-pg${env:PG_TARGET}-windows-x64.zip"
           $native=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_parquet/build/pg-parquet-functional.json'
           foreach ($path in @($zip,$native)) {
             if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
@@ -193,7 +199,7 @@ jobs:
           if ($receipt.rawPackageUploaded) {
             $digest=$env:ZIP_ARTIFACT_DIGEST -replace '^sha256:', ''
             if ($env:ZIP_ARTIFACT_ID -cmatch '^[0-9]+$' -and $digest -cmatch '^[a-f0-9]{64}$') {
-              $receipt.candidateZipArtifact=@{name=('pg-parquet-pg18-package-'+$env:GITHUB_RUN_ID);artifactId=$env:ZIP_ARTIFACT_ID;outerSha256=$digest;innerName='pg_parquet-v0.6.2-pg18-windows-x64.zip';innerBytes=$receipt.zipBytes;innerSha256=$receipt.zipSha256}
+              $receipt.candidateZipArtifact=@{name=("pg-parquet-pg${env:PG_TARGET}-package-"+$env:GITHUB_RUN_ID);artifactId=$env:ZIP_ARTIFACT_ID;outerSha256=$digest;innerName="pg_parquet-v0.6.2-pg${env:PG_TARGET}-windows-x64.zip";innerBytes=$receipt.zipBytes;innerSha256=$receipt.zipSha256}
             } else {$receipt.status='HOLD';$receipt.phase='zip-artifact-identity'}
           } elseif ($receipt.status -ceq 'PASS') {$receipt.status='HOLD';$receipt.phase='zip-artifact-upload'}
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
@@ -202,7 +208,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: pg-parquet-pg18-central-receipt-${{ github.run_id }}
+          name: pg-parquet-pg${{ inputs.pg_major }}-central-receipt-${{ github.run_id }}
           path: ${{ runner.temp }}/pg-parquet-central-receipt.json
           if-no-files-found: error
           retention-days: 7

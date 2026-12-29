@@ -8,13 +8,13 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-if ($PostgreSqlMajor -ne 18) { throw 'PG18 central candidate only' }
+if ($PostgreSqlMajor -notin @(15,16,17,18,19)) { throw 'Unsupported PostgreSQL major' }
 $inputFact=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'input.json') -Raw | ConvertFrom-Json
 $pin='65c5cef62a63c67a0852352f6cf78a9837320ea3'
 $source=(Resolve-Path -LiteralPath $UpstreamDir).Path
 $pgConfig=Join-Path $PgRoot 'bin\pg_config.exe'
 $version=(& $pgConfig --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $version -cne 'PostgreSQL 18.7') { throw 'Central PG18.7 mismatch' }
+if ($LASTEXITCODE -ne 0 -or $version -cne ("PostgreSQL " + (@{15='15.20';16='16.16';17='17.12';18='18.7';19='19.0'}[[int]$PostgreSqlMajor]))) { throw 'Central version mismatch' }
 $actual=(& git -C $source rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $actual -cne $pin -or $inputFact.upstreamCommit -cne $pin) { throw 'Upstream pin mismatch' }
 $lock=Join-Path $source 'Cargo.lock'
@@ -47,11 +47,11 @@ try {
     New-Item -ItemType Directory -Path $env:PGRX_HOME | Out-Null
     Push-Location -LiteralPath $source
     try {
-        & $cargo pgrx init "--pg18=$pgConfig" | Out-Host
+        & $cargo pgrx init "--pg${PostgreSqlMajor}=$pgConfig" | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'pgrx init failed' }
         # pgrx 0.19.3 package.rs forwards repeatable --cargo flags to cargo
         # metadata and build; unlike install, package writes into scratch.
-        & $cargo pgrx package --pg-config $pgConfig --out-dir $pkg --features pg18 --no-default-features --cargo=--locked | Out-Host
+        & $cargo pgrx package --pg-config $pgConfig --out-dir $pkg --features "pg$PostgreSqlMajor" --no-default-features --cargo=--locked | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'Locked pgrx package failed' }
     } finally { Pop-Location }
     if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) { throw 'Cargo.lock changed' }
@@ -88,11 +88,11 @@ try {
         $tree=Join-Path $work 'notice-tree.txt'
         Push-Location -LiteralPath $source
         try {
-            & $cargo metadata --format-version 1 --locked --offline --filter-platform x86_64-pc-windows-msvc --no-default-features --features pg18 --color never |
+            & $cargo metadata --format-version 1 --locked --offline --filter-platform x86_64-pc-windows-msvc --no-default-features --features "pg$PostgreSqlMajor" --color never |
                 Set-Content -LiteralPath $metadata -Encoding utf8NoBOM
             if ($LASTEXITCODE -ne 0) {throw 'Locked target metadata failed'}
             $noticeReason='cargo-tree-not-observed'
-            & $cargo tree --locked --offline --target x86_64-pc-windows-msvc --no-default-features --features pg18 --edges normal,no-proc-macro --prefix none --format '{p}' --color never |
+            & $cargo tree --locked --offline --target x86_64-pc-windows-msvc --no-default-features --features "pg$PostgreSqlMajor" --edges normal,no-proc-macro --prefix none --format '{p}' --color never |
                 Set-Content -LiteralPath $tree -Encoding utf8NoBOM
             if ($LASTEXITCODE -ne 0) {throw 'Locked target normal tree failed'}
         } finally { Pop-Location }
@@ -109,7 +109,7 @@ try {
             $known=Join-Path $noticeDir $name
             if (Test-Path -LiteralPath $known -PathType Leaf) {Remove-Item -LiteralPath $known -Force}
         }
-        [ordered]@{schemaVersion=1;candidateOnly=$true;target='x86_64-pc-windows-msvc';feature='pg18';lockSha256=$expectedLock;status='HOLD';reason=$noticeReason;originalTextCollectionComplete=$false;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false;redistributionNoticeComplete=$false;rawSourceArchivesUploaded=$false;rawPackageUploaded=$false} |
+        [ordered]@{schemaVersion=1;candidateOnly=$true;target='x86_64-pc-windows-msvc';feature="pg$PostgreSqlMajor";lockSha256=$expectedLock;status='HOLD';reason=$noticeReason;originalTextCollectionComplete=$false;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false;redistributionNoticeComplete=$false;rawSourceArchivesUploaded=$false;rawPackageUploaded=$false} |
             ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $noticeDir 'notice-collection.json') -Encoding utf8NoBOM
         Write-Host "PG_PARQUET_NOTICE_COLLECTION_HOLD $noticeReason"
     }
