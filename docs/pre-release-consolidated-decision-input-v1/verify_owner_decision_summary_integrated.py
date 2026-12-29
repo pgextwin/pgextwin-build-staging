@@ -93,8 +93,10 @@ def readback(data, md_text):
     need(b4["latestDotB4RunsObservedAtJst"] == delta["latestDotB4RunsObservedAtJst"], "integrated current B4 timestamp drift")
     need(b4["status"] == "historical-central-runtime-2of4-current-runs-pending", "current B4 status drift")
     now = b4["latestDotB4Runs"]
-    for name in ("wrappers", "vectorscale", "pg_graphql"):
+    need(now["wrappers"]["status"] == "completed" and now["wrappers"]["conclusion"] == "failure" and now["wrappers"]["countedAsSuccess"] is False, "wrappers failed run overstated")
+    for name in ("vectorscale", "pg_graphql"):
         need(now[name]["conclusion"] is None and now[name]["countedAsSuccess"] is False, f"{name} pending run overstated")
+    need(now["pg_graphql"]["head"] == "ee4a424872d8625ebfd20a40782be5dc676cad16" and now["pg_graphql"]["priorFailedRunId"] == 52433621720, "pg_graphql latest HEAD/prior failure drift")
     need(now["pg_jsonschema"]["formalPackageReady"] is False and now["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema formal ready overstated")
 
     need(sec["deferredFive"]["newPrepAdded"] is False, "deferredFive prep added")

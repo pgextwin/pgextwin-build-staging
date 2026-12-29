@@ -1,8 +1,8 @@
 # グループ B4 中央実測未達成（`wrappers` / `vectorscale`）正式収録判断用 直接入力
 
-- **作成日**: `2026-12-29`
+- **作成・最終実測同期日**: `2026-12-29`（`11:53 JST` 実測同期済み）
 - **位置づけ**: 公開直前一括判断入力のうち、中央実測が未達成のまま残っている `wrappers`・`vectorscale`（2件）について、**未達成のまま正確に扱い、正式収録判断時にオーナーが選択・即適用できる直接入力**を整備したもの（未達成を正確に判断可能にした件数: **`2` 件**。**達成件数・成功件数には一切数えない**）。
-- **dot 担当作業との非重複**: dot 側で進行中の `wrappers`（PR `#1897`）・`vectorscale`（PR `#1898`）・`pg_graphql` 修正、`pg_statsinfo` `#1857` 緑化、C1 機能保証とは重複せず、コード修正・再実行（`workflow_dispatch`）は行わない。
+- **dot 担当作業との非重複**: dot 側で進行中の `wrappers`（PR `#1897`）・`vectorscale`（PR `#1898`）・`pg_graphql`（PR `#1888` HEAD `ee4a4248` 進行中、旧 Run `52433621720` `completed/failure`、履歴検収 Run `52422276696` は別管理）修正、`pg_statsinfo` `#1857` 緑化、C1 機能保証とは重複せず、コード修正・再実行（`workflow_dispatch`）は行わない。
 - **ステータス**: ドラフト（**未正式収録・未公開・未署名・未マージ・上流未送信・未 dispatch**）。親分子（グループB `14/26`・B4 `0/5`・B4 中央実測達成 `2/4`・`pg_statsinfo` `0/1`・C1 `0/3`・グループA `0/3`・`odbc_fdw` `0/1`・非収録ページ分類 `0/1`・対応中一覧 `0/1`）はいずれも不変。`pgagent` の `out-of-scope` 移行要否は正式収録確定後の一括反映時の確認事項のまま変更しない。
 
 ---
@@ -11,7 +11,7 @@
 
 ### (1) 何が未達成か
 - **PG18 中央アダプタ実測および完全中央パッケージ検証が未達成**（`adapterConnectionPassed=false`, `completeCentralPackageVerified=false`）。
-- 完了済み中央アダプタ Run 2件がいずれも `failure` であり、最新再実行 Run（dot 担当 PR `#1897`）は `in_progress` で結果未確定。
+- 完了済み中央アダプタ Run **3件すべてが `completed / failure` で確定**しており（PR `#1897` Run `52433925898` も `failure` 確定）、中央実測は未達成のまま。
 - あわせて、正式収録対象の feature スコープ選択（`formalFeatureScopeSelected=false`）および包括集約 NOTICE 原本の供給（`aggregateNoticeOriginalSupplied=false`）も未確定。
 
 ### (2) 失敗の実測根拠（確認済み範囲）
@@ -27,14 +27,17 @@
   - 失敗ステップ: Step 4 `Execute one PG18 Auth0 central adapter diagnostic`（`failure`）
   - Artifact: `18107048451`（`wrappers-pg18-central-receipt`, `631` B, sha256 `00680365bfc415c8c4ce2bb06f4cc3bf09dfa8e6bdfcbefab1609c9977459794`）→ `wrappers-central-receipt.json`（`792` B）
   - Receipt 実測値: `k4SourceLicenses=3` 通過後に `stage="central-adapter"`, `failure="python exit 1"`, `adapterConnectionPassed=false`, `completeCentralPackageVerified=false`, `aggregateNoticeOriginalSupplied=false`, `cleanup=true`
-- **進行中 Run（dot 担当・未確定）**: PR `#1897`、Run `52433925898`（HEAD `ecb2cbb1cfd8cd161d39a1b7200d4829b9d3663c`、`status="in_progress"`, `conclusion=null`、`2026-12-29T02:33:03Z` 更新）。結果未確定のため成功に数えない。
+- **失敗 Run #3（最新確定・PR `#1897`）**: Run `52433925898`（job `162200100602` `probe`、`status=completed` / `conclusion=failure`、`2026-12-29T02:49:08Z` 完了）
+  - Branch / HEAD: `candidate/wrappers-pg18-central-adapter-v1` / `ecb2cbb1cfd8cd161d39a1b7200d4829b9d3663c`
+  - 失敗ステップ: Step 4 `Execute one PG18 Auth0 central adapter diagnostic`（`failure`）
+  - Artifact: `18107399309`（`wrappers-pg18-central-receipt`, `632` B, sha256 `eb9c1939b6059c3d5b869e7fd05079496882ac9de33a94dfda3deefd31a778e3`）→ `wrappers-central-receipt.json`
+  - Receipt 実測値: `k4SourceLicenses=3` 通過後に `stage="central-adapter"`, `failure="python exit 1"`, `adapterConnectionPassed=false`, `completeCentralPackageVerified=false`, `aggregateNoticeOriginalSupplied=false`, `cleanup=true`。未達成のまま記録し、達成に数えない。
 - **未確認項目（推測で埋めない）**:
-  - Run `52429660963`・`52431690297` の `python exit 1` の詳細トレースバックおよび根本原因（dot 側修正担当領域のため未確認）。
-  - Run `52433925898` の最終成否および出力 receipt 内容（実行中のため未確認）。
+  - Run `52429660963`・`52431690297`・`52433925898` の `python exit 1` の詳細トレースバックおよび根本原因（dot 側修正担当領域のため未確認）。
 
 ### (3) 達成扱いにできない理由
 - 既存の緑 Run（`#1876` Run `52418443528` PG18 `auth0_fdw` 機能プローブ 21/21 PASS、`#1884` PG15 Run `52374616587`・PG16 Run `52374610474` 基本プローブ PASS および静的中央契約）は個別プローブ／静的契約であり、中央ビルド経路を通した PG18 中央アダプタ実測（`adapterConnectionPassed=true`）と完全パッケージ検証（`completeCentralPackageVerified=true`）の代替にはならない。
-- 完了済み中央アダプタ Run 2件がいずれも `failure`、最新 Run が `in_progress` であり、検収済み中央実測 receipt が存在しない。
+- 完了済み中央アダプタ Run 3件（`52429660963`・`52431690297`・`52433925898`）がいずれも `completed / failure` であり、検収済み中央実測 receipt が存在しない。
 - さらに、`formalFeatureScopeSelected=false`・`aggregateNoticeOriginalSupplied=false` が未解消である。
 
 ### (4) 正式収録判断時にオーナーが選べる選択肢と影響
@@ -50,7 +53,7 @@
   - 判断台帳: `pgextwin/pgextwin-build-staging#1889` 内 `docs/pre-release-consolidated-decision-input-v1/OWNER-DECISION-SUMMARY.md` および `owner-decision-summary-integrated.json` の `wrappers` 判断欄。
   - `pgextwin/catalog` 側: 選択肢 A/B/C いずれも未収録維持のため、`registry/current.json`・`site/data/not-included.json`・`site/data/in-progress-candidate.json` の変更不要（オーナーが明示的に非収録一覧への新規掲載を指示した場合のみ個別追加）。
 - **判断記録用文言案（選択に応じて1つを採用）**:
-  - 選択肢 A: `wrappers: 今回公開バッチは見送り（PG18 中央アダプタ実測未達成: Run 52429660963 / 52431690297 failure、Run 52433925898 結果未確定、feature スコープ・包括集約 NOTICE 未確定）。非収録30件外のまま維持。`
+  - 選択肢 A: `wrappers: 今回公開バッチは見送り（PG18 中央アダプタ実測未達成: Run 52429660963 / 52431690297 / 52433925898 いずれも completed/failure、feature スコープ・包括集約 NOTICE 未確定）。非収録30件外のまま維持。`
   - 選択肢 B: `wrappers: 再実測待ち（dot #1897 Run 52433925898 等の緑化・receipt 検収、および feature スコープ・NOTICE 原本確定後に再判断）。現時点は未達成・未収録。`
   - 選択肢 C: `wrappers: 条件付き保留（今回バッチは未収録で先行。中央アダプタ緑化 receipt 検収・feature スコープ確定・NOTICE 原本供給を次バッチ昇格条件として記録）。`
 - **適用後の確認手順**:
@@ -65,7 +68,7 @@
 
 ### (1) 何が未達成か
 - **PG18 中央ネイティブ実測（中央アダプタ経路での `success=true` かつ receipt 検収）が未達成**。
-- 完了済み中央ネイティブ Run `52429666400` が `failure` であり、最新再実行 Run（dot 担当 PR `#1898`）は `queued` で結果未確定。
+- 完了済み中央ネイティブ Run `52429666400` が `failure` であり、最新再実行 Run（dot 担当 PR `#1898` Run `52433379047`）は `queued`（`11:53 JST` 実測時点で `in_progress` 遷移済み）で結果未確定。
 
 ### (2) 失敗の実測根拠（確認済み範囲）
 - **失敗 Run**: Run `52429666400`（job `162194762093` `probe`、`status=completed` / `conclusion=failure`）
@@ -75,14 +78,14 @@
   - 失敗ステップ: Step 4 `Execute one PG18 x64 candidate frame`（`failure`）
   - Artifact: `18107223297`（`vectorscale-pg18-receipt`, `438` B, sha256 `4cab1cc7c91a543c17482187d7fc3bbaa18e940bfab9987549073bf6bcc31546`）→ `candidate-probe-receipt.json`（`437` B）
   - Receipt 実測値: `stage="central-adapter"`, `success=false`, `failure="python.exe exit 1"`, `formalInclusion=false`, `signature=false`, `zip=null`, `cleanup=true`, `pgVersion="PostgreSQL 18.7"`, `sourceCommit="9d9851ce9966f01cdbbdc80e510d4938e3cd26bf"`
-- **進行中 Run（dot 担当・未確定）**: PR `#1898`、Run `52433379047`（HEAD `a8af302aef0c4e24c78f1a5112a0d0d2583b0311`、`status="queued"`, `conclusion=null`、`2026-12-29T02:28:57Z` 更新）。結果未確定のため成功に数えない。
+- **進行中 Run（dot 担当・未確定）**: PR `#1898`、Run `52433379047`（job `162208713125`, HEAD `a8af302aef0c4e24c78f1a5112a0d0d2583b0311`、`queued` → `11:53 JST` 実測 `status="in_progress"`, `conclusion=null`、`2026-12-29T02:52:44Z` 更新）。結果未確定のため成功に数えない。
 - **未確認項目（推測で埋めない）**:
   - Run `52429666400` の `python.exe exit 1` の詳細トレースバックおよび根本原因（dot 側修正担当領域のため未確認）。
   - Run `52433379047` の最終成否および出力 receipt 内容（待機中のため未確認）。
 
 ### (3) 達成扱いにできない理由
 - 既存の緑 Run（`#1874` Run `52412324972` PG18 機能プローブ 19/19 PASS および `#1887` 静的中央契約）は個別機能プローブ／静的契約であり、中央アダプタ経路を通した PG18 ネイティブ実測（`stage="central-adapter"` 通過・`success=true`）の代替にはならない。
-- 完了済み中央実測 Run `52429666400` は `failure`（`success=false`, `zip=null`）、最新 Run `52433379047` は `queued` であり、検収済み中央実測 receipt が存在しない。
+- 完了済み中央実測 Run `52429666400` は `failure`（`success=false`, `zip=null`）、最新 Run `52433379047` は `queued`→`in_progress` で結果未確定であり、検収済み中央実測 receipt が存在しない。
 
 ### (4) 正式収録判断時にオーナーが選べる選択肢と影響
 
