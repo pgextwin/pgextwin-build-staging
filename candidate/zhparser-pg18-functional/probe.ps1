@@ -92,6 +92,9 @@ try {
     [IO.Compression.ZipFileExtensions]::ExtractToFile($member, (Join-Path $releaseDir 'zhparser.dll'), $true)
 } finally { $archive.Dispose() }
 '@
+    # The first checkout may use CRLF; the later fixed adapter checkout is byte-exact LF.
+    $oldAdapterOutput = $oldAdapterOutput.Replace("`r`n", "`n")
+    $newAdapterOutput = $newAdapterOutput.Replace("`r`n", "`n")
     $start = $adapterText.IndexOf($oldAdapterOutput, [StringComparison]::Ordinal)
     if ($start -lt 0 -or $start -ne $adapterText.LastIndexOf($oldAdapterOutput, [StringComparison]::Ordinal)) {
         throw 'Unexpected fixed adapter output preimage'
