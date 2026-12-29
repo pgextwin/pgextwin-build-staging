@@ -5,7 +5,7 @@
 - **既存79件正本の出典（staging内・読み取り参照のみ）**:
   - `staging#1092`（HEAD `277b1be364247637476dc243ad9f0679f4c21434`、`docs/upstream-outreach-79-unified-approval-pack-v1/upstream-outreach-79-approval-pack.jsonl`）: 79件正本行（`CONTRIBUTION_OR_REPORT` 25件＋`PERMISSION_REQUEST` 54件）。
   - `staging#1675`（HEAD `3d471b3dd1e4a16d04db7058232dd2de6c532a47`、`docs/upstream-79-owner-approval-plain-ja-summary-v1/upstream-79-owner-approval-plain-ja-summary.json`）: `ready 24`（既送信）・`defer 1`・`watch 6`・`hold 48` の排他分類および `hold48` 非開示方針（`COUNT_AND_CATEGORY_ONLY_NO_DESTINATIONS_OR_BODIES`）。
-  - 突合入力: `staging#1921`（HEAD `08bc8f8d0c5f2930665c331a377984cefa4958b3`、判断提示24件）・`staging#1922`（HEAD `95b2b4cff647757a2b93cf496a36fe37651ab048`、パターン1: 非収録 `31→24`・対応中 `10→3`）・先行ルール `staging#1915`（HEAD `6157bb2502e149ea38da845dd8615a1a969d764d`）。
+  - 突合入力: `staging#1921`（HEAD `74b23059fe0661e0874543285d813b5f8495c93a`、判断提示24件）・`staging#1922`（HEAD `a452293a4bbc4b9e6a6fe410cbd428aea2fdcf07`、パターン1: 非収録 `31→23`・対応中 `10→2`）・先行ルール `staging#1915`（HEAD `6157bb2502e149ea38da845dd8615a1a969d764d`）。
 
 ## 1. 残り55件の完全分割サマリー（パターン1採用／`pg_hashids`・`plv8` 除外）
 
@@ -16,7 +16,7 @@
 | **`hold`** | 48 | 0 | **48** | 同一（`#1092` 照合で `#1921` 24件・`catalog#33` 31件・`pg_hashids`/`plv8` との重複 **0/48**） |
 | **合計（残り未送信）** | **55** | **1** | **54** | 既送信 `ready 24` と合わせて **79/79 完全分割** |
 
-- **`pg_hashids`・`plv8` 除外の影響**: 両拡張とも残り55件の宛先リストに含まれないため、個別宛先・前提への影響は **0件**。公開ページ確定後に引用する全体件数スロット（パターン1: 非収録 `31→24`・対応中 `10→3`）のみに影響する。
+- **`pg_hashids` PASS反映・`plv8` 除外の影響**: 両拡張とも残り55件の宛先リストに含まれないため、個別宛先・前提への影響は **0件**（1件変更・54件不変のまま不変）。公開ページ確定後に引用する全体件数スロットのみパターン1最新値（非収録 `31→23`・対応中 `10→2`）へ整合。
 
 ## 2. 変わる件（1件：`defer 1/1`）と差し替え箇所の特定
 
@@ -32,7 +32,7 @@
 
 | Row ID | 公開区分 | 対象 | 既存宛先（`#1675` 基準） | 変わらない根拠 | 公開確定後の共通スロット確認 |
 | --- | --- | --- | --- | --- | --- |
-| `PERMISSION-02` | 公開 watch #1 | `sslutils` | `EnterpriseDB/sslutils#25` | `#1921` 24件外、`catalog#33` `planned`（7→7 不変）維持。 | 非収録ページURL・件数（`31→24`）引用時のみ突合 |
+| `PERMISSION-02` | 公開 watch #1 | `sslutils` | `EnterpriseDB/sslutils#25` | `#1921` 24件外、`catalog#33` `planned`（7→7 不変）維持。 | 非収録ページURL・件数（`31→23`）引用時のみ突合 |
 | `PERMISSION-01` | 公開 watch #2 | `file_textarray_fdw` | `adunstan/file_text_array_fdw#6` | `#1921` 24件外、`catalog#33` `planned`（7→7 不変）維持。 | 同上 |
 | `PERMISSION-03` | 公開 watch #3 | `pgroonga` | `pgroonga/pgroonga#1078` | `#1921` 24件外、`catalog#33` `planned`（7→7 不変）維持。 | 同上 |
 | `PERMISSION-04` | 公開 watch #4 | `semver` | `theory/pg-semver#82` | `#1921` 24件外、`catalog#33` `planned`（7→7 不変）維持。 | 同上 |
@@ -42,7 +42,7 @@
 ### 3.2 `hold`（48件：個別前提不変 48/48・件数と区分のみ記載）
 - **非開示方針遵守**: `#1675` の `COUNT_AND_CATEGORY_ONLY_NO_DESTINATIONS_OR_BODIES` に従い、宛先・本文・個別保留詳細は記載しない（正本参照先: `pgextwin/private-prep#1` および `#1092`）。
 - **変わらない根拠**: `#1092` 正本79行との突合により、`hold` 48件は `#1921` 24件・`catalog#33` 31件・`pg_hashids`・`plv8` のいずれとも **0/48 重複** であることを確認済み。個別宛先・前提は不変であり、保留継続の解除はオーナー承認にのみ依存する。
-- **公開確定後の共通差し替え確認スロット（本文に全体数値・URL引用がある場合のみ）**: 収録総数（63＋今回新規確定数）、非収録件数（パターン1: `31→24`・対応中 `10→3`）、公開カタログURL。
+- **公開確定後の共通差し替え確認スロット（本文に全体数値・URL引用がある場合のみ）**: 収録総数（63＋今回新規確定数）、非収録件数（パターン1: `31→23`・対応中 `10→2`）、公開カタログURL。
 
 ## 4. 非実施・制約確認
 - 英文の新規起草・清書、正式収録・公開・署名・マージ・上流送信・dispatch、`catalog`/`build` への書き込みはいずれも未実施。
