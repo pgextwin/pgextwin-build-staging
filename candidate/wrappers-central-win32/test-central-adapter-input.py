@@ -144,6 +144,30 @@ class Tests(unittest.TestCase):
         self.assertIn("if ($toolchainMaps.Count -ne 1)",D)
         self.assertIn("ConvertTo-Json -InputObject $extra -Depth 4",D)
 
+    def test_existing_boundary_utf8_diagnostic_pipe(self):
+        # The prior Windows native run produced stderr byte 0x81; cp1252
+        # rejects it. Exercise the actual fixed Build capture using its
+        # existing executable seam, not a mock adapter success.
+        raw=bytes.fromhex("e38182")
+        with self.assertRaises(UnicodeDecodeError):
+            raw.decode("cp1252")
+        code="""import importlib.util,pathlib,sys,tempfile
+build=pathlib.Path(sys.argv[1])
+spec=importlib.util.spec_from_file_location('fixed_build',build/'scripts/central-package.py')
+mod=importlib.util.module_from_spec(spec);sys.modules[spec.name]=mod;spec.loader.exec_module(mod)
+assert sys.flags.utf8_mode==1
+with tempfile.TemporaryDirectory() as folder:
+    root=pathlib.Path(folder)
+    script=root/'adapter.ps1'
+    script.write_text("import sys; sys.stdout.buffer.write(b'output'); sys.stderr.buffer.write(bytes.fromhex('e38182')); sys.exit(9)\\n",encoding='utf-8')
+    result=mod.run_adapter_script(script,extension_root=root,base_env={},executable=sys.executable,pg_major=18,timeout=10)
+    assert result.stdout=='output' and result.stderr==chr(0x3042)
+    assert result.returncode==9
+"""
+        subprocess.run([sys.executable,"-X","utf8","-B","-c",code,str(B)],check=True)
+        self.assertIn("N python @('-X','utf8',$runner,$infra,$extraPath",D)
+        self.assertIn("$smokeOut=@(& python -X utf8 $runner",D)
+
     def test_manual_receipt_only(self):
         w=(ROOT.parents[1]/".github/workflows/wrappers-win32-probe.yml").read_text()
         for v in ("workflow_dispatch:","expected_commit:","probe_feature:","persist-credentials: false","contents: read","/wrappers-central-receipt.json"):

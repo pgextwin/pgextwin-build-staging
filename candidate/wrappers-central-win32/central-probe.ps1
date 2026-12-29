@@ -127,7 +127,9 @@ try {
  $ownBuildOutput=$true
  $runner=Join-Path $ext 'invoke-boundary.py'
  $r.stage='central-adapter'
- N python @($runner,$infra,$extraPath,(Join-Path $ext 'adapter.ps1'),$ext,'-PgRoot',$pgHome,'-UpstreamDir',$upstream,'-BuildOutputDir',$buildOutput,'-PostgreSqlMajor','18')
+ # Both existing boundary calls must decode cargo/MSVC UTF-8 diagnostic pipes
+ # as UTF-8 instead of Windows cp1252 (Run52433925898 stderr byte 0x81).
+ N python @('-X','utf8',$runner,$infra,$extraPath,(Join-Path $ext 'adapter.ps1'),$ext,'-PgRoot',$pgHome,'-UpstreamDir',$upstream,'-BuildOutputDir',$buildOutput,'-PostgreSqlMajor','18')
  $obs=Get-Content -Raw -LiteralPath (Join-Path $buildOutput 'adapter-observation.json') | ConvertFrom-Json
  if (-not $obs.success -or $obs.aggregateNoticeOriginalSupplied -or $obs.centralRuntimeReady) { throw 'adapter scope observation differs' }
  $r.adapter=$obs
@@ -149,7 +151,7 @@ try {
  $r.stage='central-smoke'
  # Precisely the normal central three-argument signature and no extras.
  # The adapter materializes the pinned source under <extension>/build/fixture.
- $smokeOut=@(& python $runner $infra '-' (Join-Path $ext 'tests/smoke-test.ps1') $ext -PgRoot $pgHome -PgPort $row.testPort -PostgreSqlMajor 18)
+ $smokeOut=@(& python -X utf8 $runner $infra '-' (Join-Path $ext 'tests/smoke-test.ps1') $ext -PgRoot $pgHome -PgPort $row.testPort -PostgreSqlMajor 18)
  if ($LASTEXITCODE -ne 0) { throw 'central smoke script failed' }
  $markers=@($smokeOut | Where-Object { $_ -cmatch '^WRAPPERS_SMOKE_RECEIPT:' })
  if ($markers.Count -ne 1) { throw 'smoke receipt missing/ambiguous' }
