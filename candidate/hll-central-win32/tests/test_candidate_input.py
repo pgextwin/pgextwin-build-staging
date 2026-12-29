@@ -33,6 +33,24 @@ class InputTests(unittest.TestCase):
         self.assertEqual(len(rows)+2,P["expectedCentralZipMembers"])
         self.assertEqual(P["previous"]["zipMembers"]+1,P["expectedCentralZipMembers"])
         self.assertEqual(len(M["license"]["files"]),P["expectedLicenseReferences"])
+    def test_existing_postgresql_install_chain(self):
+        # Existing central windows-package.ps1 accepts the upstream base/update
+        # sequence through packaging.sqlInstallPath; hll has no 2.21.sql.
+        path=M["packaging"]["sqlInstallPath"]
+        self.assertEqual(path,[f"2.{v}" for v in range(10,22)])
+        self.assertEqual(path[-1],M["packaging"]["sqlVersion"])
+        self.assertEqual(len(path),len(set(path)))
+        prefix="share/extension/hll--"
+        scripts={prefix+path[0]+".sql"}
+        scripts.update(prefix+a+"--"+b+".sql" for a,b in zip(path,path[1:]))
+        self.assertEqual(len(scripts),12)
+        self.assertEqual(scripts,{x["name"] for x in P["priorTextMembers"] if x["name"].endswith(".sql")})
+        rows=M["packaging"]["files"]
+        for target in ("install","zip"):
+            selected={r["destination"] for r in rows if target in r["targets"]}
+            self.assertIn("share/extension/hll.control",selected)
+            self.assertEqual(scripts,{x for x in selected if x.endswith(".sql")})
+            self.assertNotIn(prefix+"2.21.sql",selected)
     def test_existing_functional_scope(self):
         sql=(ROOT/"extensions/hll/tests/smoke.sql").read_text()
         self.assertEqual([r["id"] for r in C["functionalScenarios"]],P["functionalAssertions"])
