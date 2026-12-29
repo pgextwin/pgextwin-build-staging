@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "staging-wf-pg-auto-resolution-dispatch-input-v1",
+  "generatedDate": "2026-12-29",
+  "draftOnly": true,
+  "formalProductionBuildTouched": false,
+  "pr1908Touched": false,
+  "published": false,
+  "signed": false,
+  "merged": false,
+  "upstreamSent": false,
+  "fabricatedShaValues": false,
+  "alignment": {
+    "pr1903DirectInputHead": "9f7c66dc862fc392ef2133709290308bb2c4f745",
+    "pr1905CiWarningHead": "01332c021f2d13310cda96aa32d45104995f415d",
+    "pr1905ProvenRuns": [
+      52449331119,
+      52449528991
+    ],
+    "autoResolutionProvenRun": 52443275559,
+    "ciWarningScript": "scripts/check_postgresql_update.py",
+    "ciWarningMetadata": "metadata/postgresql.json",
+    "duplicateScriptRemoved": "scripts/warn_postgresql_pin_diff.py"
+  },
+  "policyInvariants": {
+    "versionsJsonAndRssCrossCheck": true,
+    "mandatorySha256Verification": true,
+    "rejectSupportedFalseByDefault": true,
+    "logResolvedVersionAndSha": true,
+    "updateDetectionCiWarningOnly": true,
+    "autoPinUpdate": false,
+    "failBuildOnUpdateWarning": false
+  },
+  "progressTracking": {
+    "internalDirectInput": "1/1",
+    "parentPostgreSqlAcquisitionBeforeDispatch": "3/5",
+    "parentPostgreSqlAcquisitionAfterMuseDispatchPass": "4/5"
+  },
+  "singleWorkflowDispatchVerification": {
+    "recommendedPrimary": {
+      "workflowFile": ".github/workflows/pg_tokenizer-candidate.yml",
+      "workflowName": "pg_tokenizer PG18 central contract candidate",
+      "repository": "pgextwin/pgextwin-build-staging",
+      "ref": "candidate/staging-wf-pg-auto-resolution-switch-v1",
+      "inputs": {
+        "pg_major": "18",
+        "expected_commit": "<USE_CURRENT_HEAD_OF_PR_1906>"
+      },
+      "commandTemplate": "gh workflow run pg_tokenizer-candidate.yml --repo pgextwin/pgextwin-build-staging --ref candidate/staging-wf-pg-auto-resolution-switch-v1 -f pg_major=18 -f expected_commit=<HEAD_40_HEX>",
+      "expectedResults": [
+        "Step 'Warn if a newer PostgreSQL minor is available (warn-only)' runs scripts/check_postgresql_update.py --metadata metadata/postgresql.json and exits 0 (emits ::warning + GITHUB_STEP_SUMMARY only on minor diff; no auto-update, no build stop).",
+        "Step 'Prepare PostgreSQL 18 (versions.json + EDB ZIP auto-resolution)' runs scripts/resolve-postgresql.ps1 download --major 18 --dest-dir ... --receipt ... with zero Chocolatey calls.",
+        "Receipt JSON is printed to workflow logs showing resolved version, source URL, and verified SHA-256 (verified against .sha256 sidecar and downloaded ZIP; supported:false rejected by default).",
+        "Expanded EDB ZIP provides postgres.exe and pg_config.exe; 'postgres.exe -V' and 'pg_config.exe --version' both report PostgreSQL 18.x and workflow completes with conclusion=success."
+      ]
+    },
+    "secondaryOptional": {
+      "workflowFile": ".github/workflows/fleet-rehearsal.yml",
+      "workflowName": "Private Windows packaging rehearsal",
+      "repository": "pgextwin/pgextwin-build-staging",
+      "ref": "candidate/staging-wf-pg-auto-resolution-switch-v1",
+      "inputs": {
+        "extension": "vector",
+        "expected_commit": "<USE_CURRENT_HEAD_OF_PR_1906>"
+      },
+      "commandTemplate": "gh workflow run fleet-rehearsal.yml --repo pgextwin/pgextwin-build-staging --ref candidate/staging-wf-pg-auto-resolution-switch-v1 -f extension=vector -f expected_commit=<HEAD_40_HEX>",
+      "expectedResults": [
+        "Plan job runs scripts/check_postgresql_update.py --metadata metadata/postgresql.json (warn-only, exit 0).",
+        "Windows job invokes scripts/install-postgresql.ps1 using scripts/resolve-postgresql.ps1 download without Chocolatey or hardcoded fallback tables, logs receipt JSON with resolved version and verified SHA-256, and verifies postgres.exe / pg_config.exe."
+      ]
+    }
+  }
+}

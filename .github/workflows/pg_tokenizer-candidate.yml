@@ -40,6 +40,11 @@ jobs:
           PG_MAJOR: ${{ inputs.pg_major }}
         run: |
           if ($env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cne (git rev-parse HEAD).Trim()) { throw 'Unexpected slot or commit' }
+      - name: Warn if a newer PostgreSQL minor is available (warn-only)
+        shell: pwsh
+        run: |
+          python scripts/check_postgresql_update.py --metadata metadata/postgresql.json
+          exit 0
       - name: Disable CRLF conversion for byte-exact upstream source
         shell: pwsh
         run: git config --global core.autocrlf false
@@ -61,12 +66,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "PostgreSQL auto-resolution/download failed: $LASTEXITCODE" }
           Write-Host '=== PostgreSQL PG${{ matrix.pg }} resolution receipt ==='
           Get-Content -LiteralPath $receipt | ForEach-Object { Write-Host $_ }
-          try {
-            & python scripts/warn_postgresql_pin_diff.py --major ${{ matrix.pg }} --metadata metadata/postgresql.json --receipt $receipt
-            if ($LASTEXITCODE -ne 0) { Write-Host "::warning title=PostgreSQL pin check error (PG${{ matrix.pg }})::warn_postgresql_pin_diff.py exited $LASTEXITCODE; continuing build." }
-          } catch {
-            Write-Host "::warning title=PostgreSQL pin check error (PG${{ matrix.pg }})::$($_.Exception.Message); continuing build."
-          }
           $zips = @(Get-ChildItem -LiteralPath $dest -Filter '*.zip' -File)
           if ($zips.Count -ne 1) { throw "Expected exactly one verified EDB ZIP, found $($zips.Count)" }
           $sdkDir = Join-Path $dest 'sdk'

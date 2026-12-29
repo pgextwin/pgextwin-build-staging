@@ -42,6 +42,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Warn if a newer PostgreSQL minor is available (warn-only)
+        shell: bash
+        run: python3 scripts/check_postgresql_update.py --metadata metadata/postgresql.json
       - name: Resolve published major and commit pins from checked-out candidate
         id: plan
         shell: pwsh

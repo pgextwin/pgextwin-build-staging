@@ -44,11 +44,11 @@ if (-not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
 Write-Host "=== PostgreSQL PG$Major resolution receipt ==="
 Get-Content -LiteralPath $receiptPath | ForEach-Object { Write-Host $_ }
 
-# Non-blocking CI pin diff warning (owner decision 2026-12-29 13:30 JST).
-# Compares versions.json-resolved minor against metadata/postgresql.json;
+# Non-blocking CI update warning aligned with #1905 (scripts/check_postgresql_update.py).
+# Compares versions.json latest minor against metadata/postgresql.json pins;
 # emits ::warning + GITHUB_STEP_SUMMARY only, never auto-updates or fails the build.
 try {
-    $warnScript = Join-Path $PSScriptRoot 'warn_postgresql_pin_diff.py'
+    $warnScript = Join-Path $PSScriptRoot 'check_postgresql_update.py'
     $metadataFile = Join-Path $PSScriptRoot '..\metadata\postgresql.json'
     $pythonCmd = $null
     foreach ($cand in @('python', 'python3', 'py')) {
@@ -56,15 +56,15 @@ try {
         if ($found) { $pythonCmd = $found.Source; break }
     }
     if ($pythonCmd -and (Test-Path -LiteralPath $warnScript -PathType Leaf)) {
-        & $pythonCmd $warnScript --major $Major --metadata $metadataFile --receipt $receiptPath
+        & $pythonCmd $warnScript --metadata $metadataFile
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "::warning title=PostgreSQL pin check error (PG$Major)::warn_postgresql_pin_diff.py exited $LASTEXITCODE; continuing build."
+            Write-Host "::warning title=PostgreSQL update check error (PG$Major)::check_postgresql_update.py exited $LASTEXITCODE; continuing build."
         }
     } else {
-        Write-Host "::warning title=PostgreSQL pin check skipped (PG$Major)::Python or warn_postgresql_pin_diff.py unavailable; continuing build."
+        Write-Host "::warning title=PostgreSQL update check skipped (PG$Major)::Python or check_postgresql_update.py unavailable; continuing build."
     }
 } catch {
-    Write-Host "::warning title=PostgreSQL pin check error (PG$Major)::$($_.Exception.Message); continuing build."
+    Write-Host "::warning title=PostgreSQL update check error (PG$Major)::$($_.Exception.Message); continuing build."
 }
 
 $zips = @(Get-ChildItem -LiteralPath $dest -Filter '*.zip' -File)
