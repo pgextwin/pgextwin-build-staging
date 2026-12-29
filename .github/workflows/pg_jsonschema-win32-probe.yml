@@ -1,91 +1,162 @@
-name: pg_jsonschema PG18 exact NOTICE collection (unsigned candidate)
+name: pg_jsonschema production Build definition probe (unsigned)
 on:
   workflow_dispatch:
     inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['15','16','17','18']
       expected_commit:
-        description: Exact NOTICE candidate commit SHA
         required: true
         type: string
 permissions:
   contents: read
 jobs:
-  notice:
+  candidate:
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
+      PG_MAJOR: ${{ inputs.pg_major }}
       EXPECTED_COMMIT: ${{ inputs.expected_commit }}
     steps:
-      - name: Verify exact candidate HEAD
+      - name: Verify exact candidate identity and initialize receipt
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-jsonschema-central-pg18-win32-probe' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Wrong exact candidate HEAD'}
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-jsonschema-central-pg18-win32-probe' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('15','16','17','18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
           git config --global core.autocrlf false
           git config --global core.eol lf
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;productionBuildDefinition=$true;head=$env:GITHUB_SHA;pgMajor=[int]$env:PG_MAJOR;buildBase='1581dffce9b4bb4f26b610a7e667ef7d00e0e073';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;noticeCollection=$null;k4LicenseCount=0;rawPackageUploaded=$false;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-jsonschema-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check out exact upstream source
+      - name: Checkout exact existing Build infrastructure
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '1581dffce9b4bb4f26b610a7e667ef7d00e0e073'
+          path: build-overlay
+          persist-credentials: false
+      - name: Prepare only the verified production extension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '1581dffce9b4bb4f26b610a7e667ef7d00e0e073') {throw 'Build base differs'}
+          python -B candidate/pg_jsonschema-production-build-input-v1/test_production_input.py
+          if ($LASTEXITCODE -ne 0) {throw 'Production input tests failed'}
+          $source=(Resolve-Path -LiteralPath 'candidate/pg_jsonschema-production-build-input-v1/extension').Path
+          $dest=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_jsonschema'
+          if (Test-Path -LiteralPath $dest) {throw 'Unexpected existing extension'}
+          Copy-Item -LiteralPath $source -Destination $dest -Recurse
+          foreach ($f in @(Get-ChildItem -LiteralPath $source -Recurse -File -Force)) {
+            $target=Join-Path $dest ([IO.Path]::GetRelativePath($source,$f.FullName))
+            if ((Get-FileHash -LiteralPath $f.FullName).Hash -cne (Get-FileHash -LiteralPath $target).Hash) {throw 'Production overlay byte mismatch'}
+          }
+          git -C build-overlay add -- extensions/pg_jsonschema
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch git add failed'}
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary pg_jsonschema fixture overlay'
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch commit failed'}
+          "JSONSCHEMA_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+      - name: Checkout exact upstream source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: supabase/pg_jsonschema
           ref: 'cbe74b570d38aa0c4d42914e7a118bcb3adaee7a'
           path: upstream-jsonschema
           persist-credentials: false
-      - name: Check executable production preparation
+      - name: Resolve existing central matrix and Test Contract v2
         shell: pwsh
+        working-directory: build-overlay
         run: |
           $ErrorActionPreference='Stop'
-          python -B candidate/pg_jsonschema-production-build-input-v1/test_production_input.py
-          if ($LASTEXITCODE -ne 0) {throw 'Production input unit tests failed'}
-          foreach ($script in @('candidate/pg_jsonschema-production-build-input-v1/extension/adapter.ps1','candidate/pg_jsonschema-production-build-input-v1/extension/collect-notice.ps1')) {
-            $tokens=$null; $errors=$null
-            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $script).Path,[ref]$tokens,[ref]$errors)
-            if ($errors.Count) {throw 'Production candidate PowerShell syntax differs'}
-          }
-      - name: Reproduce only the previously matched PG18 NOTICE
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          rustup toolchain install 1.96.0 --profile minimal --target x86_64-pc-windows-msvc
-          if ($LASTEXITCODE -ne 0) {throw 'Fixed Rust setup failed'}
-          # cargo-about 0.9.3 JSON includes absolute cargo_metadata package
-          # paths and license source paths. Reuse the previously successful
-          # fixed runner-owned source/registry layout, not a random cargo root
-          # or the actions checkout path. No digest or license policy changes.
-          $scratch=Join-Path $env:RUNNER_TEMP 'bounded-probe-pg_jsonschema'
-          if (Test-Path -LiteralPath $scratch) {throw 'Historical NOTICE scratch must be new'}
-          $checkout=(Resolve-Path -LiteralPath 'upstream-jsonschema').Path
-          $src=Join-Path $scratch 'source'
-          $env:CARGO_HOME=Join-Path $scratch 'cargo'
-          New-Item -ItemType Directory -Path $scratch | Out-Null
-          $env:RUSTUP_TOOLCHAIN='1.96.0'
-          $env:PATH="$(Join-Path $env:CARGO_HOME 'bin');$env:PATH"
-          $out=Join-Path $env:RUNNER_TEMP 'pg-jsonschema-notice-collection'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) {throw 'Existing schema validator setup failed'}
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/pg_jsonschema/tests/test-contract.json --extension-config extensions/pg_jsonschema/extension.json --repository-root extensions/pg_jsonschema
+          if ($LASTEXITCODE -ne 0) {throw 'Test Contract v2 failed'}
+          $oldOutput=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'pg-jsonschema-central-matrix.txt'
           try {
-            New-Item -ItemType Directory -Path $src,$env:CARGO_HOME | Out-Null
-            git -C $src init
-            if ($LASTEXITCODE -ne 0) {throw 'Historical source init failed'}
-            git -C $src config core.autocrlf false
-            if ($LASTEXITCODE -ne 0) {throw 'Historical source config failed'}
-            # The exact upstream checkout is already available. Fetch its
-            # objects locally, then the collector checks commit and blob/SHA.
-            git -C $src fetch --depth 1 $checkout cbe74b570d38aa0c4d42914e7a118bcb3adaee7a
-            if ($LASTEXITCODE -ne 0) {throw 'Historical source fetch failed'}
-            git -C $src checkout --detach FETCH_HEAD
-            if ($LASTEXITCODE -ne 0) {throw 'Historical source checkout failed'}
-            & ./candidate/pg_jsonschema-production-build-input-v1/extension/collect-notice.ps1 -UpstreamDir $src -OutputDir $out -PostgreSqlMajor 18 -ProvisionTools
-            $facts=Get-Content -LiteralPath (Join-Path $out 'notice-evidence.json') -Raw | ConvertFrom-Json -AsHashtable
-            if ($facts.namedNoticeCount -ne 12 -or $facts.licenseTextCount -ne 97 -or $facts.aggregateSha256 -cne 'dcd07aefd22aed184ba83ba37a68a364da7fda65984c8de198c99a04deac9cb1') {throw 'Exact historical NOTICE evidence differs'}
-            $facts['candidateHead']=$env:GITHUB_SHA
-            $facts['runId']=$env:GITHUB_RUN_ID
-            $facts | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $out 'notice-evidence.json') -Encoding utf8NoBOM
-          } finally {Remove-Item -LiteralPath $scratch -Recurse -Force}
-      - name: Retain only verified redistribution notice texts and bounded evidence
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_jsonschema/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
+          } finally {$env:GITHUB_OUTPUT=$oldOutput}
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) {throw 'Matrix output differs'}
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          $minor=@{'15'='15.20';'16'='16.16';'17'='17.12';'18'='18.7'}
+          $choco=@{'15'='15.20.1';'16'='16.16.1';'17'='17.12.4';'18'='18.7.1'}
+          if ($rows.Count -ne 1 -or $rows[0].major -ne [int]$env:PG_MAJOR -or $rows[0].minor -cne $minor[$env:PG_MAJOR] -or $rows[0].chocolateyVersion -cne $choco[$env:PG_MAJOR] -or $rows[0].upstreamCommit -cne 'cbe74b570d38aa0c4d42914e7a118bcb3adaee7a') {throw 'Fixed PG matrix differs'}
+          $row=$rows[0]
+          "JSONSCHEMA_MATRIX=$($row | ConvertTo-Json -Depth 12 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing central build, K4, native smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\pg-jsonschema-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-jsonschema'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/pg_jsonschema' -ExtensionConfigPath 'extensions/pg_jsonschema/extension.json' -ExtensionName pg_jsonschema -UpstreamRepository supabase/pg_jsonschema -MatrixJson $env:JSONSCHEMA_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:JSONSCHEMA_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/pg_jsonschema-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit 'cbe74b570d38aa0c4d42914e7a118bcb3adaee7a' -ValidateMetadata
+          $cfg=Get-Content -LiteralPath 'extensions/pg_jsonschema/central-input.json' -Raw | ConvertFrom-Json
+          $receipt.nativeSmoke=Get-Content -LiteralPath 'extensions/pg_jsonschema/build/pg-jsonschema-functional.json' -Raw | ConvertFrom-Json -AsHashtable
+          $names=Get-Content -LiteralPath 'extensions/pg_jsonschema/tests/functional-cases.json' -Raw | ConvertFrom-Json
+          if ($receipt.nativeSmoke.count -ne 30 -or $receipt.nativeSmoke.passed -ne 30 -or (Compare-Object $names $receipt.nativeSmoke.caseIds -CaseSensitive) -or !$receipt.nativeSmoke.serverStopped -or !$receipt.nativeSmoke.txRolledBack -or !$receipt.nativeSmoke.loopbackOnly) {throw 'Native functional receipt differs'}
+          $notice=Get-Content -LiteralPath 'extensions/pg_jsonschema/build/licenses/notice-evidence.json' -Raw | ConvertFrom-Json -AsHashtable
+          if ($notice.pgMajor -ne [int]$env:PG_MAJOR -or $notice.feature -cne ('pg'+$env:PG_MAJOR) -or $notice.lockSha256 -cne $cfg.lockSha256 -or $notice.licenseTextCount -ne 97 -or $notice.namedNoticeCount -ne 12 -or !$notice.historicalPathReplay -or $notice.rawAboutJsonSha256 -cnotmatch '^[a-f0-9]{64}$' -or $notice.aboutJsonSha256 -cne $cfg.notice.aboutJsonSha256 -or $notice.aggregateSha256 -cne $cfg.notice.aggregateSha256) {throw 'Locked historical NOTICE result differs'}
+          $receipt.noticeCollection=@{licenseTextCount=$notice.licenseTextCount;namedNoticeCount=$notice.namedNoticeCount;rawAboutJsonSha256=$notice.rawAboutJsonSha256;historicalPathReplay=$notice.historicalPathReplay;aboutJsonSha256=$notice.aboutJsonSha256;aggregateSha256=$notice.aggregateSha256;aggregateBytes=$notice.aggregateBytes;lockSha256=$notice.lockSha256}
+          $manifest=Get-Content -LiteralPath 'extensions/pg_jsonschema/extension.json' -Raw | ConvertFrom-Json
+          $zip=Join-Path $buildRoot ('dist/pg_jsonschema-v0.3.4-pg'+$env:PG_MAJOR+'-windows-x64.zip')
+          $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
+          $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
+          $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $zipNames=@($archive.Entries | Where-Object {!$_.FullName.EndsWith('/')} | ForEach-Object FullName)
+            if ($zipNames.Count -ne 19 -or $expected.Count -ne 19 -or (Compare-Object $expected $zipNames -CaseSensitive)) {throw 'ZIP placement differs'}
+            $install=@($zipNames | Where-Object {$_ -match '^(?:lib/|share/extension/)'})
+            if ($install.Count -ne 3 -or (Compare-Object $expectedInstall $install -CaseSensitive)) {throw 'Install roster differs'}
+            $digests=@()
+            foreach ($item in $manifest.license.files) {
+                $rows=@($manifest.packaging.files | Where-Object {$_.source -ceq 'license' -and $_.path -ceq $item.repositoryPath})
+                if ($rows.Count -ne 1) {throw 'K4 ZIP destination not unique'}
+                $dest=$rows[0].destination
+                $expectedSha=(Get-FileHash -LiteralPath (Join-Path 'extensions/pg_jsonschema' $item.repositoryPath) -Algorithm SHA256).Hash.ToLowerInvariant()
+                $stream=$archive.GetEntry($dest).Open()
+                try {$actual=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()} finally {$stream.Dispose()}
+                if ($actual -cne $expectedSha) {throw "K4 ZIP member differs: $dest"}
+                $digests+=@{name=$dest;sha256=$actual}
+            }
+            if ($digests.Count -ne 14) {throw 'Existing K4 roster differs'}
+            $receipt.k4LicenseCount=$digests.Count;$receipt.k4Licenses=$digests;$receipt.installCount=$install.Count;$receipt.zipCount=$zipNames.Count
+          } finally {$archive.Dispose()}
+          python -B -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; z.close()' $zip
+          if ($LASTEXITCODE -ne 0) {throw 'Candidate ZIP CRC failed'}
+          $receipt.zipCrcPassed=$true;$receipt.zipBytes=(Get-Item -LiteralPath $zip).Length;$receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.status='PASS';$receipt.phase='complete'
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Remove exact candidate ZIP and scratch receipts
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\pg-jsonschema-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $zip=Join-Path $env:GITHUB_WORKSPACE ('build-overlay/dist/pg_jsonschema-v0.3.4-pg'+$env:PG_MAJOR+'-windows-x64.zip')
+          $smoke=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_jsonschema/build/pg-jsonschema-functional.json'
+          $notice=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_jsonschema/build/licenses/notice-evidence.json'
+          foreach ($path in @($zip,$smoke,$notice)) {if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}}
+          $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $smoke) -and !(Test-Path -LiteralPath $notice)
+          if (!$receipt.cleanup) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) {throw 'Scratch ZIP cleanup incomplete'}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
         with:
-          name: pg-jsonschema-pg18-notice-collection-${{ github.run_id }}
-          path: ${{ runner.temp }}/pg-jsonschema-notice-collection
+          name: pg-jsonschema-pg${{ inputs.pg_major }}-production-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/pg-jsonschema-central-receipt.json
           if-no-files-found: error
           retention-days: 7

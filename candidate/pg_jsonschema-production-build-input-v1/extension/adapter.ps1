@@ -72,7 +72,7 @@ try {
  }
  # Existing target-specific NOTICE generation uses the same locked source/cache.
  # Real generated texts must subsequently match the permanently supplied K4 references.
- & (Join-Path $PSScriptRoot 'collect-notice.ps1') -UpstreamDir $UpstreamDir -OutputDir (Join-Path $BuildOutputDir 'licenses') -PostgreSqlMajor $PostgreSqlMajor -ProvisionTools
+ & (Join-Path $PSScriptRoot 'collect-notice.ps1') -UpstreamDir $UpstreamDir -OutputDir (Join-Path $BuildOutputDir 'licenses') -PostgreSqlMajor $PostgreSqlMajor -ProvisionTools -ReplayHistoricalPaths
  $result=[ordered]@{lock=@{sha256=$lock;packages=$count;bytes=$c.lockBytes;mode='upstream-lock'};adapterOutputMembers=3;adapterOutputExact=3;adapterDllX64=$true}
  # The production adapter has only the existing common four-argument entry.
  # The isolated common host serializes the actual result, rather than PowerShell table formatting.

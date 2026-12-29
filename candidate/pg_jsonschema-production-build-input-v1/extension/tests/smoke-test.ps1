@@ -79,4 +79,10 @@ try {
         if ($null -ne $receipt) { $receipt.serverStopped = $true }
     }
 }
+if (-not $ExistingProbeServer) {
+    # Existing common adapter's extension-local build directory is scratch.
+    $receiptPath=Join-Path $PSScriptRoot '../build/pg-jsonschema-functional.json'
+    if (Test-Path -LiteralPath $receiptPath) {throw 'Functional receipt already exists'}
+    $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+}
 $receipt

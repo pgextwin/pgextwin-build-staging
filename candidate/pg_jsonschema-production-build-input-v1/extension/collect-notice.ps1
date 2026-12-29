@@ -4,7 +4,8 @@ param(
  [Parameter(Mandatory=$true)][string]$UpstreamDir,
  [Parameter(Mandatory=$true)][string]$OutputDir,
  [Parameter(Mandatory=$true)][int]$PostgreSqlMajor,
- [switch]$ProvisionTools
+ [switch]$ProvisionTools,
+ [switch]$ReplayHistoricalPaths
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -63,6 +64,14 @@ try {
  $target='x86_64-pc-windows-msvc'
  N cargo @('about','generate','--locked','--offline','--fail','--manifest-path','Cargo.toml','--config',$aboutCfg,'--target',$target,'--no-default-features','--features',$feature,'--format','json','--output-file',$aboutJson)
  N cargo @('deny','--manifest-path','Cargo.toml','--target',$target,'--no-default-features','--features',$feature,'--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
+ $rawAboutSha=Digest $aboutJson
+ if ($ReplayHistoricalPaths) {
+  # Retain the raw digest separately. Only cargo-about's known absolute
+  # path fields are replayed; the original complete JSON SHA remains required.
+  $replayedJson=Join-Path $work 'about-historical-paths.json'
+  N python @('-B',(Join-Path $PSScriptRoot 'replay_notice_paths.py'),'--raw',$aboutJson,'--output',$replayedJson,'--source-dir',(Resolve-Path -LiteralPath $UpstreamDir).Path,'--cargo-home',(Resolve-Path -LiteralPath $env:CARGO_HOME).Path)
+  $aboutJson=$replayedJson
+ }
  $about=Get-Content -LiteralPath $aboutJson -Raw | ConvertFrom-Json
  $actualAboutCount=@($about.licenses).Count
  $actualAboutSha=Digest $aboutJson
@@ -116,7 +125,7 @@ try {
  $facts=[ordered]@{
   schemaVersion=1;candidateOnly=$true;noticeOnlyOrAdapter=$true;pgMajor=$PostgreSqlMajor;target=$target;feature=$feature
   sourceCommit=$c.sourceCommit;lockSha256=$lock;lockPackages=$c.lockPackages;rust=$c.rust;about=$c.cargoAbout;deny=$c.cargoDeny
-  licenseTextCount=@($about.licenses).Count;aboutJsonSha256=(Digest $aboutJson);aggregateSha256=(Digest $notice)
+  licenseTextCount=@($about.licenses).Count;rawAboutJsonSha256=$rawAboutSha;historicalPathReplay=[bool]$ReplayHistoricalPaths;aboutJsonSha256=(Digest $aboutJson);aggregateSha256=(Digest $notice)
   aggregateBytes=(Get-Item -LiteralPath $notice).Length;rootLicenseSha256=$c.rootLicenseSha256;namedNoticeCount=$observed.Count
   namedNotices=@($observed.ToArray() | Sort-Object name);candidatePolicyOnly=$true;formalInclusion=$false;rawArchiveUploaded=$false;packageUploaded=$false
  }

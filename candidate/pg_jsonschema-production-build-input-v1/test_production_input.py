@@ -5,6 +5,9 @@ import pathlib
 import tempfile
 import unittest
 import materialize_production as materialize
+import sys
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent/'extension'))
+import replay_notice_paths
 
 HERE=pathlib.Path(__file__).resolve().parent
 SOURCE=HERE/"extension"
@@ -36,17 +39,59 @@ class Tests(unittest.TestCase):
     def test_historical_path_replay_without_digest_relaxation(self):
         w=(HERE.parents[1]/".github/workflows/pg_jsonschema-win32-probe.yml").read_text()
         n=(SOURCE/"collect-notice.ps1").read_text()
-        self.assertIn("Join-Path $env:RUNNER_TEMP 'bounded-probe-pg_jsonschema'",w)
-        self.assertIn("Join-Path $scratch 'source'",w)
-        self.assertIn("Join-Path $scratch 'cargo'",w)
-        self.assertIn("fetch --depth 1 $checkout "+CONFIG["sourceCommit"],w)
-        self.assertIn("-UpstreamDir $src",w)
-        self.assertIn("Historical NOTICE scratch must be new",w)
+        self.assertIn("options: ['15','16','17','18']",w)
+        self.assertIn("-ReplayHistoricalPaths",(SOURCE/"adapter.ps1").read_text())
         self.assertIn("$actualAboutCount -ne $c.notice.licenseTexts -or $actualAboutSha -cne $c.notice.aboutJsonSha256",n)
         self.assertIn("$actualAggregateSha -cne $c.notice.aggregateSha256",n)
+        self.assertIn("rawAboutJsonSha256=$rawAboutSha",n)
         self.assertEqual(CONFIG["notice"]["aboutJsonSha256"],"4e1e9aacaf7d75b6985157a9f922966cd094831bd322ef039db4193d351d0384")
         self.assertEqual(CONFIG["notice"]["aggregateSha256"],"dcd07aefd22aed184ba83ba37a68a364da7fda65984c8de198c99a04deac9cb1")
         self.assertEqual(CONFIG["notice"]["licenseTexts"],97)
+    def test_path_replay_only_known_fields_and_values(self):
+        old_src=r"D:\a\_temp\bounded-probe-pg_jsonschema\source"
+        old_cargo=r"D:\a\_temp\bounded-probe-pg_jsonschema\cargo"
+        actual_src=r"E:\runner\repo\upstream"
+        actual_cargo=r"C:\runner\owned-cargo"
+        raw={"licenses":[{"text":actual_src+" should never change",
+                          "source_path":actual_cargo+r"\registry\crate\LICENSE",
+                          "used_by":[{"crate":{"id":"path+file:///E:/runner/repo/upstream#pg_jsonschema@0.3.4",
+                           "manifest_path":actual_src+r"\Cargo.toml",
+                           "targets":[{"src_path":actual_src+r"\src\lib.rs"}],
+                           "metadata":{"other_path":actual_src+r"\unchanged"},
+                           "name":"pg_jsonschema","version":"0.3.4"}}]}]}
+        expected=copy.deepcopy(raw)
+        expected["licenses"][0]["source_path"]=old_cargo+r"\registry\crate\LICENSE"
+        target=expected["licenses"][0]["used_by"][0]["crate"]
+        target["id"]="path+file:///D:/a/_temp/bounded-probe-pg_jsonschema/source#pg_jsonschema@0.3.4"
+        target["manifest_path"]=old_src+r"\Cargo.toml"
+        target["targets"][0]["src_path"]=old_src+r"\src\lib.rs"
+        before=json.dumps(raw,ensure_ascii=False,indent=2).encode()
+        after,count=replay_notice_paths.replay(before,actual_src,actual_cargo)
+        self.assertEqual(count,4)
+        self.assertEqual(after,json.dumps(expected,ensure_ascii=False,indent=2).encode())
+        self.assertNotEqual(materialize.sha(before),materialize.sha(after))
+        after2,n=replay_notice_paths.replay(after,old_src,old_cargo)
+        self.assertEqual(after2,after)
+        self.assertEqual(n,0)
+    def test_actual_permanent_notice_and_k4(self):
+        self.assertTrue(CONFIG["productionTemplateReady"])
+        self.assertTrue(CONFIG["notice"]["persistentBodySupplied"])
+        proof=json.loads((SOURCE/"notice-evidence.json").read_bytes())
+        self.assertEqual(proof["candidateHead"],CONFIG["notice"]["verifiedProducer"]["head"])
+        self.assertEqual(int(proof["runId"]),CONFIG["notice"]["verifiedProducer"]["runId"])
+        self.assertEqual(proof["licenseTextCount"],97)
+        self.assertEqual(proof["namedNoticeCount"],12)
+        d=json.loads((SOURCE/"extension.json").read_bytes())
+        self.assertEqual(d["postgresql"]["majors"],[15,16,17,18])
+        self.assertEqual(len(d["license"]["files"]),14)
+        self.assertEqual(sum("install" in r["targets"] for r in d["packaging"]["files"]),3)
+        self.assertEqual(sum("zip" in r["targets"] for r in d["packaging"]["files"])+2,19)
+        for item in d["license"]["files"]:
+            body=(SOURCE/item["repositoryPath"]).read_bytes()
+            expected=item.get("sha256",CONFIG["rootLicenseSha256"])
+            self.assertEqual(materialize.sha(body),expected)
+        self.assertEqual((SOURCE/"licenses/THIRD_PARTY_NOTICES.txt").stat().st_size,1125850)
+        self.assertEqual(len([x for x in d["license"]["files"] if x.get("origin")=="build"]),13)
     def fixture(self,root):
         cfg=copy.deepcopy(CONFIG)
         aggregate=b"synthetic license text\n"
