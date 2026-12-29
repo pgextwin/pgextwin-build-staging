@@ -1,4 +1,4 @@
-name: pg_parquet PG18 central package candidate (unsigned)
+name: pg_parquet PG18 unsigned central package ZIP evidence
 on:
   workflow_dispatch:
     inputs:
@@ -22,7 +22,7 @@ jobs:
           if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-parquet-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'Candidate HEAD mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;noticeCollection=$null;buildBase='e7cf132b0008f9600c5d6a1f697ae575f9acfb59';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;noticeCollection=$null;buildBase='e7cf132b0008f9600c5d6a1f697ae575f9acfb59';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;candidateZipArtifact=$null;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -129,8 +129,8 @@ jobs:
             $receipt.k4License=$true
             $receipt.lockUnchanged=$true
           } finally { $archive.Dispose() }
-          # Carry only the derived public notices and sanitized index, not Cargo
-          # metadata paths, registry caches, source archives, or product ZIP.
+          # Keep the public derived NOTICE/index separate from the authorized
+          # single unsigned package ZIP handoff; no caches or source archives.
           $collection=Join-Path $buildRoot 'extensions/pg_parquet/build/notice-collection'
           $factsPath=Join-Path $collection 'notice-collection.json'
           if (Test-Path -LiteralPath $factsPath -PathType Leaf) {
@@ -157,9 +157,25 @@ jobs:
           $receipt.phase='complete'
           $receipt.status='PASS'
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
-      - name: Remove exact scratch ZIP and inner receipt, retain bounded outer receipt only
+      # Explicit user-authorized candidate evidence only; the existing
+      # normal driver and ZIP/NOTICE checks must have passed for this file.
+      - name: Upload only the validated unsigned PG18 candidate ZIP
+        id: candidate_zip
+        if: ${{ success() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pg-parquet-pg18-package-${{ github.run_id }}
+          path: ${{ github.workspace }}/build-overlay/dist/pg_parquet-v0.6.2-pg18-windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Record candidate ZIP artifact identity and remove exact scratch ZIP and inner receipt
         if: always()
         shell: pwsh
+        env:
+          ZIP_UPLOAD_OUTCOME: ${{ steps.candidate_zip.outcome }}
+          ZIP_ARTIFACT_ID: ${{ steps.candidate_zip.outputs.artifact-id }}
+          ZIP_ARTIFACT_DIGEST: ${{ steps.candidate_zip.outputs.artifact-digest }}
         run: |
           $ErrorActionPreference='Stop'
           $rp="$env:RUNNER_TEMP\pg-parquet-central-receipt.json"
@@ -171,8 +187,18 @@ jobs:
           }
           $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $native)
           if (!$receipt.cleanup) { $receipt.status='HOLD' }
+          # Record service-confirmed outer artifact identity separately from
+          # the SHA/bytes of the inner package already measured by the driver.
+          $receipt.rawPackageUploaded=$env:ZIP_UPLOAD_OUTCOME -ceq 'success'
+          if ($receipt.rawPackageUploaded) {
+            $digest=$env:ZIP_ARTIFACT_DIGEST -replace '^sha256:', ''
+            if ($env:ZIP_ARTIFACT_ID -cmatch '^[0-9]+$' -and $digest -cmatch '^[a-f0-9]{64}$') {
+              $receipt.candidateZipArtifact=@{name=('pg-parquet-pg18-package-'+$env:GITHUB_RUN_ID);artifactId=$env:ZIP_ARTIFACT_ID;outerSha256=$digest;innerName='pg_parquet-v0.6.2-pg18-windows-x64.zip';innerBytes=$receipt.zipBytes;innerSha256=$receipt.zipSha256}
+            } else {$receipt.status='HOLD';$receipt.phase='zip-artifact-identity'}
+          } elseif ($receipt.status -ceq 'PASS') {$receipt.status='HOLD';$receipt.phase='zip-artifact-upload'}
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
           if (!$receipt.cleanup) { throw 'Scratch ZIP cleanup incomplete' }
+          if ($receipt.phase -cin @('zip-artifact-identity','zip-artifact-upload')) {throw 'Candidate ZIP artifact not independently locatable'}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
