@@ -35,7 +35,7 @@ def readback(data):
     need(prog["pgStatsinfoEvidenceDeltaBefore"] == "0/1", "delta before drift")
     need(prog["pgStatsinfoEvidenceDeltaAfter"] == "1/1", "delta after drift")
     need(prog["parentPortingNumeratorUnchanged"] == "0/1", "parent numerator drift")
-    need(prog["catalogCliMeasuredUnchanged"] == "0/1", "catalog/cli numerator drift")
+    need(prog["catalogCliMeasuredUnchangedHistorical"] == "0/1" and prog["catalogCliMeasuredCurrent"] == "1/1", "catalog/cli fixture history/current drift")
     need(prog["formalDecisionUnchanged"] == "0/1", "formal decision numerator drift")
 
     dims = data["statusReconciliation"]["dimensions"]
@@ -45,20 +45,33 @@ def readback(data):
     need(dims["functionalGuaranteeMeasured"]["redispatchRequired"] is False, "redispatch drift")
     need(dims["centralContractReady"]["ready"] is True, "centralContractReady drift")
     need(dims["centralContractReady"]["runtimeBacked"] is True, "runtimeBacked drift")
-    need(dims["catalogCliMeasured"]["measured"] is False, "catalogCli overstated")
-    need(dims["catalogCliMeasured"]["numerator"] == "0/1", "catalogCli numerator drift")
+    cli = dims["catalogCliMeasured"]
+    need(cli["measured"] is True and cli["numerator"] == "1/1" and cli["fixtureOnly"] is True and
+         cli["realPgApply"] is False and cli["realSignature"] is False and cli["formalBindingCount"] == 0 and
+         cli["previousObservation"]["numerator"] == "0/1", "catalog CLI fixture/current versus formal drift")
+    current = data["statusReconciliation"]["currentMainAndRedispatch"]
+    need(current["buildPr"] == 1858 and current["catalogCandidatePr"] == 1857 and
+         current["buildRunId"] == 52392486265 and current["catalogRunId"] == 52399060195 and
+         current["additionalImplementation"] == {"build":0,"catalog":0} and current["redispatchRequired"] is False and
+         current["pg17CandidateImplemented"] is False and current["pg17ScopeDecisionPending"] is True and
+         current["formalPortingDecisionUnchanged"] == "0/1", "existing main/redispatch/scope drift")
+    need(current["buildCurrentMainPreimagesMatched"] == "16/16" and current["catalogCurrentMainPreimagesMatched"] ==
+         current["catalogCandidatePostimagesMatched"] == "11/11" and current["catalogSourcePinsMatched"] == "33/33" and
+         current["catalogFixtureReferencesMatched"] == "18/18" and current["catalogFeedRunnerMatched"] == "1/1" and
+         current["catalogApplyCheck"] and current["catalogReverseCheck"], "current fixed input readback drift")
     need(dims["formalInclusionDecision"]["decided"] is False, "formal decision invented")
     need(dims["formalInclusionDecision"]["numerator"] == "0/1", "formal decision numerator drift")
 
     target = data["target"]
     need(target["id"] == "pg_statsinfo", "target id drift")
-    need(target["runs"] == [52392486265, 52352963762], "target runs drift")
+    need(target["runs"] == [52392486265, 52352963762, 52399060195], "target runs drift")
     need(target["technical"]["pg18TwoSnapshotSummaryPassed"] is True, "pg18 summary drift")
-    need(target["technical"]["catalogCliNativeMeasured"] is False, "catalogCli native overstated")
+    need(target["technical"]["catalogCliNativeMeasured"] is True and target["technical"]["catalogCliFixtureOnly"] is True and
+         target["technical"]["catalogCliRealPgApply"] is False, "catalogCli native fixture scope drift")
     need(target["technical"]["productionApplied"] is False, "production applied")
 
     evidence = data["evidence"]
-    need(set(evidence) == {"52392486265", "52352963762"}, "evidence keys drift")
+    need(set(evidence) == {"52392486265", "52352963762", "52399060195"}, "evidence keys drift")
     for run_id, b in evidence.items():
         need(b["conclusion"] == "success", f"run {run_id} not success")
         need(re.fullmatch("[a-f0-9]{40}", b["head"]), f"run {run_id} head format")
@@ -67,7 +80,12 @@ def readback(data):
         need(re.fullmatch("[a-f0-9]{8}", b["inner"]["crc32"]), f"run {run_id} crc32 format")
         need(b["artifactBytes"] > 0 and b["inner"]["bytes"] > 0, f"run {run_id} byte count")
         obs = b["observed"]
-        need(obs["candidateOnly"] is True, f"run {run_id} noncandidate")
+        if run_id == "52399060195":
+            need(obs["fixtureOnly"] is True and obs["realPgApply"] is False and obs["realSignature"] is False and
+                 obs["realProductionFeedVerified"] is False and obs["realProductionRegistryOrAssetFetched"] is False and
+                 obs["formalBindingCount"] == 0, "catalog CLI fixture/formal scope drift")
+        else:
+            need(obs["candidateOnly"] is True, f"run {run_id} noncandidate")
         for false_key in ("officialInclusion", "publication", "signature", "rawPackageUploaded"):
             if false_key in obs:
                 need(obs[false_key] is False, f"run {run_id} {false_key} drift")
@@ -77,6 +95,17 @@ def readback(data):
     need(pg18["nativeSummary.snapshotIds"] == [1, 2], "pg18 snapshotIds drift")
     need(pg18["nativeSummary.summaryFieldsMatched"] == 10, "pg18 summaryFieldsMatched drift")
     need(pg18["nativeSummary.reporterExit"] == 0, "pg18 reporterExit drift")
+
+    cli_ev = evidence["52399060195"]
+    o = cli_ev["observed"]
+    need(cli_ev["head"] == current["catalogCandidateAppliedCommit"] == cli["appliedCandidateCommit"] == o["commit"] and
+         cli_ev["artifactId"] == current["catalogArtifactId"] and cli_ev["stagingCandidateHead"] == current["catalogCandidateHead"] and
+         o["status"] == "pass" and o["phase"] == "complete" and o["scratchCleanup"] and
+         o["sourceCheck"]["expected"] == o["sourceCheck"]["matched"] == 33 and o["sourceCheck"]["passed"] and
+         all(m["status"] == "pass" and m["buildExitCode"] == m["fixtureExitCode"] == 0 for m in o["modes"]) and
+         o["modes"][1]["installPlan"] is True and o["modes"][1]["fixtureChecks"] == target["technical"]["catalogCliInstallChecks"] == 369 and
+         cli_ev["additionalMonitoringChecks"] == target["technical"]["catalogCliAdditionalMonitoringChecks"] == 67 and
+         not any(x["id"] == "catalog_cli_windows_native_measurement" for x in target["unprovided"]), "catalog evidence projection drift")
 
     lim = data["limitations"]
     need(lim["formalDecisionsMade"] is False, "decision invented")
@@ -105,12 +134,14 @@ class TestPgStatsinfoDecisionEvidenceDelta(unittest.TestCase):
         cls.data = json.loads(cls.json_text)
 
     def test_readback_passes(self):
-        self.assertEqual(readback(self.data), 2)
+        self.assertEqual(readback(self.data), 3)
 
     def test_negative_mutations_rejected(self):
         mutations = [
-            lambda a: a["statusReconciliation"]["dimensions"]["catalogCliMeasured"].update(measured=True),
-            lambda a: a["target"]["technical"].update(catalogCliNativeMeasured=True),
+            lambda a: a["statusReconciliation"]["dimensions"]["catalogCliMeasured"].update(realPgApply=True),
+            lambda a: a["target"]["technical"].update(catalogCliNativeMeasured=False),
+            lambda a: a["statusReconciliation"]["currentMainAndRedispatch"].update(pg17CandidateImplemented=True),
+            lambda a: a["statusReconciliation"]["currentMainAndRedispatch"].update(redispatchRequired=True),
             lambda a: a["limitations"].update(formalDecisionsMade=True),
             lambda a: a["existingFormalNumeratorsUnchanged"].update(pgStatsinfo="1/1"),
         ]
