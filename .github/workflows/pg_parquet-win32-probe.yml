@@ -22,7 +22,7 @@ jobs:
           if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-parquet-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'Candidate HEAD mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;noticeCollection=$null;buildBase='93f49fe5102a19fe524049d520467feab73571eb';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;noticeCollection=$null;buildBase='e7cf132b0008f9600c5d6a1f697ae575f9acfb59';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -31,14 +31,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: pgextwin/build
-          ref: '93f49fe5102a19fe524049d520467feab73571eb'
+          ref: 'e7cf132b0008f9600c5d6a1f697ae575f9acfb59'
           path: build-overlay
           persist-credentials: false
       - name: Materialize exact extension in scratch Build checkout
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '93f49fe5102a19fe524049d520467feab73571eb') { throw 'Build preimage mismatch' }
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'e7cf132b0008f9600c5d6a1f697ae575f9acfb59') { throw 'Build preimage mismatch' }
           $source=(Resolve-Path -LiteralPath 'candidate/pg_parquet-central-win32').Path
           $dest=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_parquet'
           if (Test-Path -LiteralPath $dest) { throw 'Candidate destination already exists' }
@@ -111,12 +111,13 @@ jobs:
           $archive=[IO.Compression.ZipFile]::OpenRead($zip)
           try {
             $names=@($archive.Entries | Where-Object {!$_.FullName.EndsWith('/')} | ForEach-Object FullName)
-            if ($expected.Count -ne 21 -or $names.Count -ne 21 -or (Compare-Object $expected $names -CaseSensitive)) { throw 'Scratch central ZIP member roster differs' }
+            if ($expected.Count -ne 22 -or $names.Count -ne 22 -or (Compare-Object $expected $names -CaseSensitive)) { throw 'Scratch central ZIP member roster differs' }
             $install=@($names | Where-Object {$_ -match '^(?:lib/|share/extension/)'})
             if ($install.Count -ne 16 -or (Compare-Object $expectedInstall $install -CaseSensitive)) { throw 'Install member roster differs' }
             foreach ($member in @(
                 @{name='LICENSE';sha='5af2fa8f8bab50d2222a62543b450775187fc095dce36cb44f3a1af4663ab68e'},
-                @{name='Cargo.lock';sha='64b64f4662053def6b2187c873b91bb64e35530f8e47b8f85a5914b15d11f351'}
+                @{name='Cargo.lock';sha='64b64f4662053def6b2187c873b91bb64e35530f8e47b8f85a5914b15d11f351'},
+                @{name='THIRD-PARTY-NOTICES.md';sha='af75f36c85469b0f787d4088f9e93aaed8752d2e3a816723d0f7a907c3fffea0'}
             )) {
                 $stream=$archive.GetEntry($member.name).Open()
                 try {
@@ -143,11 +144,14 @@ jobs:
               $derived=Join-Path $collection $name
               if ((Get-Item -LiteralPath $derived).Length -ne $facts.notice.bytes -or (Get-FileHash -LiteralPath $derived -Algorithm SHA256).Hash.ToLowerInvariant() -cne $facts.notice.sha256) {throw 'Derived notice bytes differ'}
               Copy-Item -LiteralPath $derived -Destination $handoff
-              $receipt.noticeCollection=@{originalTextCollectionComplete=$facts.originalTextCollectionComplete;selectedPackages=$facts.selectedPackages;packagesWithOriginalTexts=$facts.packagesWithOriginalTexts;missingCount=$facts.missing.Count;distinctOriginalTexts=$facts.distinctOriginalTexts;notice=$facts.notice;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false}
+              if (!$facts.originalTextCollectionComplete -or $facts.selectedPackages -ne 279 -or $facts.packagesWithOriginalTexts -ne 279 -or $facts.missing.Count -ne 0 -or $facts.notice.sha256 -cne 'af75f36c85469b0f787d4088f9e93aaed8752d2e3a816723d0f7a907c3fffea0') { throw 'Permanent NOTICE source collection differs' }
+              $receipt.redistributionNoticeComplete=$true
+              $receipt.noticeCollection=@{originalTextCollectionComplete=$facts.originalTextCollectionComplete;selectedPackages=$facts.selectedPackages;packagesWithOriginalTexts=$facts.packagesWithOriginalTexts;missingCount=$facts.missing.Count;distinctOriginalTexts=$facts.distinctOriginalTexts;notice=$facts.notice;licenseAlternativesSelected=$false;permanentReferenceInstalled=$true}
             } else {
               $receipt.noticeCollection=@{originalTextCollectionComplete=$false;status='HOLD';reason=$facts.reason;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false}
             }
           }
+          if (!$receipt.redistributionNoticeComplete) {throw 'Permanent NOTICE receipt missing'}
           $receipt.zipBytes=(Get-Item -LiteralPath $zip).Length
           $receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           $receipt.phase='complete'

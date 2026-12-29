@@ -117,5 +117,39 @@ class NoticeTests(unittest.TestCase):
         self.assertNotIn("/fixture",json.dumps(rows+missing))
         self.assertIn(b"INCOMPLETE CANDIDATE",collector.render(rows,groups,True))
 
+    def make_fallback(self):
+        repo="https://example.invalid/runtime"
+        commit="a"*40
+        vcs=json.dumps({"git":{"sha1":commit},"path_in_vcs":"crate"}).encode()
+        manifest=b'[package]\nname="runtime"\nversion="1.0.0"\nlicense="MIT OR Apache-2.0"\nrepository="https://example.invalid/runtime"\n'
+        crate=self.make_archive({".cargo_vcs_info.json":vcs,"Cargo.toml":manifest,"src/lib.rs":b"fixture"})
+        body=b"original upstream license\n"
+        digest=collector.sha(body)
+        blob=hashlib.sha1(f"blob {len(body)}".encode()+b"\x00"+body).hexdigest()
+        return {"lockSha256":collector.LOCK_SHA,"texts":{digest:body.decode()},"packages":[
+            {"name":"runtime","version":"1.0.0","crateSha256":collector.file_sha(crate),
+             "licenseExpression":"MIT OR Apache-2.0","repository":repo,"sourceCommit":commit,
+             "pathInVcs":"crate","noticeCommit":commit,"relationship":"exact-crate-vcs-commit-ancestor-license",
+             "members":[{"path":"LICENSE","gitBlob":blob,"bytes":len(body),"sha256":digest,"url":repo+"/LICENSE"}]}]}
+    def test_verified_exact_upstream_fallback(self):
+        evidence=self.make_fallback()
+        rows,groups,missing=collector.collect(self.metadata,self.tree,self.lock,self.root/"cargo",evidence)
+        self.assertEqual(missing,[])
+        self.assertEqual(len(groups),1)
+        self.assertEqual(rows[0]["upstreamNoticeEvidence"]["sourceCommit"],"a"*40)
+        self.assertIn(b"original upstream license",collector.render(rows,groups,False))
+    def test_upstream_fallback_tampered_text_rejected(self):
+        evidence=self.make_fallback()
+        key=next(iter(evidence["texts"]));evidence["texts"][key]="tampered"
+        rows,groups,missing=collector.collect(self.metadata,self.tree,self.lock,self.root/"cargo",evidence)
+        self.assertEqual(len(missing),1)
+        self.assertFalse(groups)
+    def test_upstream_fallback_wrong_vcs_rejected(self):
+        evidence=self.make_fallback()
+        evidence["packages"][0]["sourceCommit"]="b"*40
+        rows,groups,missing=collector.collect(self.metadata,self.tree,self.lock,self.root/"cargo",evidence)
+        self.assertEqual(len(missing),1)
+        self.assertFalse(groups)
+
 if __name__=="__main__":
     unittest.main(verbosity=2)

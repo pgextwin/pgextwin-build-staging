@@ -133,7 +133,56 @@ def extract_texts(archive, key, declared):
         raise ValueError("license body not found; notice or attribution alone")
     return found
 
-def collect(metadata, tree, lock, cargo_home):
+
+def upstream_notices(archive, key, pkg, checksum, fallback):
+    """Use only fixed genuine originals absent from the locked crate."""
+    entries=[x for x in fallback["packages"] if (x["name"],x["version"])==key]
+    if len(entries)!=1 or fallback.get("lockSha256")!=LOCK_SHA:
+        raise ValueError("no exact upstream notice fallback")
+    entry=entries[0]
+    if entry["crateSha256"]!=checksum or entry["licenseExpression"]!=pkg.get("license"):
+        raise ValueError("upstream fallback identity differs")
+    prefix=f"{key[0]}-{key[1]}/"
+    with tarfile.open(archive,"r:gz") as t:
+        def exact(name):
+            item=t.getmember(prefix+name)
+            if not item.isfile() or item.size>MAX_TEXT:
+                raise ValueError("invalid crate source identity member")
+            return t.extractfile(item).read()
+        vcs=json.loads(exact(".cargo_vcs_info.json"))
+        manifest=tomllib.loads(exact("Cargo.toml").decode("utf-8"))["package"]
+    if (vcs["git"]["sha1"]!=entry["sourceCommit"] or vcs.get("path_in_vcs","")!=entry["pathInVcs"]
+        or manifest.get("repository","").rstrip("/")!=entry["repository"]
+        or manifest.get("license")!=entry["licenseExpression"]):
+        raise ValueError("fixed upstream fallback source identity differs")
+    if entry["relationship"]=="exact-crate-vcs-commit-ancestor-license":
+        if entry["noticeCommit"]!=entry["sourceCommit"]:
+            raise ValueError("upstream notice is not from exact crate commit")
+    elif entry["relationship"]=="direct-child-license-only-upstream-correction":
+        # The specific seahash 4.1.0 upstream direct child adds only LICENSE
+        # to clarify its already-declared MIT terms; do not invent copyright.
+        if (key!=("seahash","4.1.0") or entry["sourceCommit"]!="94b632aeac099031c373599313d5b5f0acbbaec0"
+            or entry["noticeCommit"]!="3088c5c912b70b586d27bf553fbe964e025a2c89"
+            or entry["directParent"]!=entry["sourceCommit"] or entry["changedPaths"]!=["LICENSE"]):
+            raise ValueError("unreviewed upstream license correction")
+    else:
+        raise ValueError("unknown upstream fallback origin")
+    texts={}
+    for member in entry["members"]:
+        body=fallback["texts"][member["sha256"]].encode("utf-8")
+        blob=hashlib.sha1(f"blob {len(body)}".encode()+b"\x00"+body).hexdigest()
+        if (not safe_relative(member["path"]) or len(body)!=member["bytes"]
+            or sha(body)!=member["sha256"] or blob!=member["gitBlob"]):
+            raise ValueError("upstream original notice bytes differ")
+        ref=f"{entry['repository']}@{entry['noticeCommit']}:{member['path']}"
+        if ref in texts:
+            raise ValueError("duplicate upstream notice path")
+        texts[ref]=body
+    if not texts:
+        raise ValueError("empty upstream license fallback")
+    return texts, {k:v for k,v in entry.items() if k not in ("name","version","crateSha256","licenseExpression")}
+
+def collect(metadata, tree, lock, cargo_home, fallback=None):
     lock_data=Path(lock).read_bytes()
     if sha(lock_data)!=LOCK_SHA:
         raise ValueError("fixed Cargo.lock mismatch")
@@ -162,7 +211,12 @@ def collect(metadata, tree, lock, cargo_home):
             if not item["licenseExpression"] and declared is None:
                 raise ValueError("license declaration missing")
             archive=original_archive(cargo_home,key,checksum)
-            texts=extract_texts(archive,key,declared)
+            try:
+                texts=extract_texts(archive,key,declared)
+            except ValueError as error:
+                if str(error)!="no original license/notice text found in crate" or declared is not None or fallback is None:
+                    raise
+                texts,item["upstreamNoticeEvidence"]=upstream_notices(archive,key,pkg,checksum,fallback)
             addition=sum(len(data) for data in texts.values())
             if total+addition>MAX_TOTAL:
                 raise ValueError("notice collection exceeds bounded text size")
@@ -185,7 +239,7 @@ def collect(metadata, tree, lock, cargo_home):
 
 def render(rows,groups,partial):
     # Preserve exact source bytes in fenced blocks, deduplicating only exact SHA.
-    lines=[b"# Third-party notices for pg_parquet 0.6.2 (Windows PG18 candidate)\n",
+    lines=[b"# Third-party notices for pg_parquet 0.6.2 (Windows PG18)\n",
            b"Scope: locked Cargo normal dependency tree for x86_64-pc-windows-msvc, pg18, no default features; proc-macro dependencies excluded. This is a source-notice collection, not proof of actual final linker inclusion per file. SPDX alternatives are preserved without a new selection.\n"]
     if partial:
         lines.append(b"INCOMPLETE CANDIDATE: missing original evidence; do not use as a completed redistribution notice.\n")
@@ -195,6 +249,9 @@ def render(rows,groups,partial):
             continue
         expr=row["licenseExpression"] or ("license-file: "+row["declaredLicenseFile"])
         lines.append(f"- {row['name']} {row['version']} — {expr}\n".encode())
+        if "upstreamNoticeEvidence" in row:
+            e=row["upstreamNoticeEvidence"]
+            lines.append(f"  - Source: {e['repository']}@{e['sourceCommit']}; notice: {e['noticeCommit']}; {e['relationship']}\n".encode())
     lines.append(b"\n## Original license and attribution texts\n")
     for digest,group in sorted(groups.items()):
         text=group["body"]
@@ -211,11 +268,13 @@ def main():
     p.add_argument("--lock",required=True)
     p.add_argument("--cargo-home",required=True)
     p.add_argument("--output",required=True)
+    p.add_argument("--fallback")
     args=p.parse_args()
     out=Path(args.output)
     out.mkdir(parents=True,exist_ok=False)
     rows,groups,missing=collect(json.loads(Path(args.metadata).read_text(encoding="utf-8-sig")),
-                               Path(args.tree).read_text(encoding="utf-8-sig"),args.lock,args.cargo_home)
+                               Path(args.tree).read_text(encoding="utf-8-sig"),args.lock,args.cargo_home,
+                               json.loads(Path(args.fallback).read_text(encoding="utf-8")) if args.fallback else None)
     body=render(rows,groups,bool(missing))
     filename="THIRD-PARTY-NOTICES.partial.md" if missing else "THIRD-PARTY-NOTICES.md"
     (out/filename).write_bytes(body)
