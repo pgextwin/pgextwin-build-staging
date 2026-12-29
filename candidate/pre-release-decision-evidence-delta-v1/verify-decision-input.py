@@ -57,6 +57,35 @@ def readback(data):
              all(x["unprovided"].values()),
              "supplementary B6 candidate/formal distinction drift")
         used.append(str(x["runId"]))
+    # Supplemental observation for an existing B2 target, separate from the
+    # original decision delta; not a formal coverage increase.
+    b2 = data.get("existingB2TechnicalObservations", [])
+    need(len(b2) <= 1 and all(x["id"] == "redis_fdw" and x["group"] == "B2" for x in b2),
+         "supplementary B2 observation scope drift")
+    for x in b2:
+        b = evidence[str(x["runId"])]
+        o, m = b["observed"], x["technical"]
+        need(x["head"] == b["head"] == o["head"] and x["pr"] == b["pr"] and
+             x["artifactId"] == b["artifactId"] and x["pgMajor"] == o["pgMajor"] == 18 and
+             str(x["runId"]) == o["runId"] and x["candidateOnly"] is True and
+             x["formalCounterChanged"] is False and x["existingTargetScopeChanged"] is False and
+             x["formalReady"] is False and o["phase"] == "complete",
+             "supplementary B2 receipt identity/scope drift")
+        need(all(o[k] == m[k] for k in ("buildBase", "installCount", "zipCount", "zipBytes", "zipSha256",
+                 "k4LicenseCount", "k4Licenses", "nativeSmoke", "historicalAggregateOriginalSupplied",
+                 "rawPackageUploaded", "formalRedistribution", "signature", "formalInclusion", "cleanup")),
+             "supplementary B2 receipt projection drift")
+        n = o["nativeSmoke"]
+        need(n["status"] == "pass" and n["pgMajor"] == o["pgMajor"] and
+             len(n["functionalAssertions"]) == len(set(n["functionalAssertions"])) and
+             n["fixtureStopped"] and n["pgScratchRemoved"] and not n["liveRedisServiceTested"] and
+             n["respLoopback"]["rejected"] == 0 and n["respLoopback"]["writePresent"] is False and
+             o["k4LicenseCount"] == len(o["k4Licenses"]) and o["cleanup"] and
+             o["historicalAggregateOriginalSupplied"] is False and o["rawPackageUploaded"] is False and
+             o["formalRedistribution"] is False and o["signature"] is False and o["formalInclusion"] is False and
+             all(x["unprovided"].values()),
+             "supplementary B2 candidate/functional/formal distinction drift")
+        used.append(str(x["runId"]))
     need(len(set(used)) == len(used) and set(used) == set(evidence), "receipt link drift")
     for run in used:
         b = evidence[run]
@@ -255,6 +284,13 @@ def self_test(data, raw=None):
             lambda a: a["existingB6TechnicalObservations"][0].update(formalCounterChanged=True),
             lambda a: a["evidence"][bk]["observed"].update(keyManagementTested=True),
             lambda a: a["existingB6TechnicalObservations"][0]["technical"].update(zipMembers=32),
+        ])
+    if data.get("existingB2TechnicalObservations"):
+        rk = str(data["existingB2TechnicalObservations"][0]["runId"])
+        mutation_cases.extend([
+            lambda a: a["existingB2TechnicalObservations"][0].update(formalCounterChanged=True),
+            lambda a: a["evidence"][rk]["observed"]["nativeSmoke"].update(liveRedisServiceTested=True),
+            lambda a: a["existingB2TechnicalObservations"][0]["technical"].update(zipCount=13),
         ])
     for mutation in mutation_cases:
         altered = copy.deepcopy(data)
