@@ -27,6 +27,7 @@ $receipt = [ordered]@{
     baseline='2c026c66df22a2687802425042375a70486238a9'; contractCommit=$fixedContract
     inputBlobsMatched=0; staticBlobsMatched=0; builderBlob=$fixedBuilderBlob; contractValidated=$false
     k4VerifiedLicenses=0; k4PackagedLicenses=0; k4Licenses=@()
+    centralResolverUsed=$false; centralRejectedCases=@(); centralPackage=$null; centralProductionApplied=$false
     scenarios=@(); baselineSmokeChecks=0; functionalSmokePassed=$false
     sdkSha256=$null; sdkBytes=$null; postgresql=$null
     upstreamCommit=$null; scwsCommit=$null; scwsLinkage=$null
@@ -68,7 +69,7 @@ try {
     # Static candidate is the successful adapter correction, not a runtime source rewrite.
     $staticPins = [ordered]@{
         'candidate/zhparser-central-win32/adapter.ps1'='2f763c1f99b202bb7b96f4578d09a965dca8b092'
-        'candidate/zhparser-central-win32/extension.template.json'='e864fc956560a3b9dadbdf92ecc3cb7d1a25e173'
+        'candidate/zhparser-central-win32/extension.template.json'='b6447ad36d5d12a410a523720c06d37d51417a72'
         'candidate/zhparser-central-win32/license-inputs.json'='645e306a6845f0778e54b2c24efd9d7165337c79'
         'candidate/zhparser-central-win32/tests/smoke-test.ps1'='c4e2239238346503e5c5850635a9f021749a90d0'
         'candidate/zhparser-central-win32/tests/smoke.sql'='797f9536a9918107b6b90e816f9ae90090d7f382'
@@ -190,48 +191,94 @@ try {
     $receipt.dllSha256 = $b.dllSha256
     $receipt.zipEntries = @($b.zipEntries).Count
 
-    $receipt.phase = 'placement'
+    $receipt.phase = 'central-resolver'
     $package = Join-Path $scratch 'package'
     Expand-Archive -LiteralPath $zip.FullName -DestinationPath $package
-    # Use the existing template destinations for both zip presence and installation.
-    foreach ($item in $template.packaging.files) {
-        $dest = $item.destination
-        if ($dest.Contains('{fileName}')) {
-            $filter = Split-Path -Leaf $item.path
-            $folder = Join-Path $package (Split-Path -Parent $dest)
-            $matches = @(Get-ChildItem -LiteralPath $folder -Filter $filter -File)
-        } else {
-            $matches = @(Get-Item -LiteralPath (Join-Path $package $dest))
-        }
-        if ($matches.Count -eq 0) { throw "Template destination missing: $dest" }
-        foreach ($member in $matches) {
-            $relative = $dest.Replace('{fileName}', $member.Name)
-            if ($relative -cnotin $b.zipEntries) { throw "Package readback missing: $relative" }
-            if ($item.source -ceq 'license') {
-                $verifiedPath = Join-Path $k4Stage ('candidate/zhparser-central-win32/' + $item.path)
-                if ((Sha $member.FullName) -cne (Sha $verifiedPath)) {
-                    throw "K4 packaged license mismatch: $relative"
-                }
-                $receipt.k4PackagedLicenses++
-            }
-            if ('install' -in $item.targets) {
-                if ($item.source -ceq 'buildOutput') {
-                    $origin = Join-Path $out $item.path
-                } elseif ($item.source -ceq 'upstream') {
-                    $upstreamPath = if ($item.path.Contains('*')) { $member.Name } else { $item.path }
-                    $origin = Join-Path (Join-Path $repo 'upstream') $upstreamPath
-                } else { throw "Unexpected install source: $($item.source)" }
-                $hash = Sha $origin
-                if ((Sha $member.FullName) -cne $hash) { throw "Package source mismatch: $relative" }
-                $target = Join-Path $pg $relative
-                New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
-                Copy-Item -LiteralPath $member.FullName -Destination $target -Force
-                if ((Sha $target) -cne $hash) { throw "Placement mismatch: $relative" }
-                $receipt.placedFiles++
-            }
+    . (Join-Path $repo 'scripts\windows-package.ps1')
+    $centralMap = (Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json -AsHashtable).packaging
+    $centralMap.schemaVersion = 1
+    $centralMap.distribution = $template.build.distribution
+    $mapPath = Join-Path $scratch 'package-map.json'
+    $centralMap | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $mapPath -Encoding utf8NoBOM
+    $prefix = 'candidate/zhparser-central-win32/'
+    $centralVerified = $k4 | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+    foreach ($verified in $centralVerified.licenses) {
+        if (!$verified.repositoryPath.StartsWith($prefix, [StringComparison]::Ordinal)) { throw 'K4 path prefix mismatch' }
+        $verified.repositoryPath = $verified.repositoryPath.Substring($prefix.Length)
+    }
+    $upstreamRoot = Join-Path $repo 'upstream'
+    $matrix = @{
+        upstreamCommit=$template.upstream.commit; upstreamRef=$template.upstream.ref
+        upstreamVersion=$template.upstream.version; major=$PgMajor; minor=$receipt.postgresql
+        chocolateyPackage=$null; chocolateyVersion=$null
+    }
+    $tokens = Get-PackageTokens $template.name $template.upstream.repository $matrix $upstreamRoot
+    $resolve = @{
+        MapPath=$mapPath; PackagingDir=$baseCandidate; UpstreamDir=$upstreamRoot
+        BuildOutputDir=$out; LicenseStage=(Join-Path $k4Stage $prefix)
+        VerifiedLicenses=$centralVerified; Tokens=$tokens; LicenseSourceStage=''
+    }
+
+    # Exercise the existing resolver's install rejection, not a second rule.
+    $negative = @(
+        @{name='unknown-path'; extension='zhparser'; destination='share/tsearch_data/unapproved.xdb'},
+        @{name='nested-path'; extension='zhparser'; destination='share/tsearch_data/sub/dict.utf8.xdb'},
+        @{name='case-variant'; extension='zhparser'; destination='share/tsearch_data/DICT.utf8.xdb'},
+        @{name='other-extension-path'; extension='zhparser'; destination='share/tsearch_data/jieba.dict.utf8'},
+        @{name='other-extension'; extension='pg_jieba'; destination='share/tsearch_data/dict.utf8.xdb'}
+    )
+    foreach ($case in $negative) {
+        $badMap = Get-Content -LiteralPath $mapPath -Raw | ConvertFrom-Json -AsHashtable
+        $dictRows = @($badMap.files | Where-Object { $_.destination -ceq 'share/tsearch_data/dict.utf8.xdb' })
+        if ($dictRows.Count -ne 1) { throw 'Expected existing dict map row' }
+        $dictRows[0].destination = $case.destination
+        $badPath = Join-Path $scratch ('reject-' + $case.name + '.json')
+        $badMap | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $badPath -Encoding utf8NoBOM
+        $badTokens = @{} + $tokens
+        $badTokens.extensionName = $case.extension
+        $badResolve = @{} + $resolve
+        $badResolve.MapPath = $badPath
+        $badResolve.Tokens = $badTokens
+        try {
+            $null = Resolve-WindowsPackage @badResolve
+            throw "Unexpected resolver acceptance: $($case.name)"
+        } catch {
+            if ($_.Exception.Message -cne "Invalid install destination '$($case.destination)'.") { throw }
+            $receipt.centralRejectedCases += $case.name
         }
     }
 
+    $plan = Resolve-WindowsPackage @resolve
+    $receipt.centralResolverUsed = $true
+    Copy-PackageFiles $plan $pg install
+    $stage = Join-Path $scratch 'central-stage'
+    $licenseList = Join-Path $scratch 'central-selected-licenses.json'
+    Write-WindowsPackageStage $plan $stage $licenseList
+    foreach ($member in $plan.files) {
+        $relative = $member.destination
+        # Byte compare the common resolver's source and placements to the existing
+        # candidate producer package that already passed its original smoke.
+        $hash = Sha $member.source
+        if ((Sha (Join-Path $package $relative)) -cne $hash) { throw "Candidate producer/member mismatch: $relative" }
+        if ('install' -in $member.targets) {
+            if ((Sha (Join-Path $pg $relative)) -cne $hash) { throw "Central install readback mismatch: $relative" }
+            $receipt.placedFiles++
+        }
+        if ('zip' -in $member.targets -and (Sha (Join-Path $stage $relative)) -cne $hash) {
+            throw "Central stage readback mismatch: $relative"
+        }
+    }
+
+    $receipt.phase = 'central-zip'
+    $centralZip = Join-Path $scratch 'zhparser-pg18-central-candidate.zip'
+    $centralResult = Join-Path $scratch 'central-zip-result.json'
+    & python -B (Join-Path $PSScriptRoot 'central-zip-check.py') (Join-Path $repo 'scripts') `
+        $stage $licenseList $centralZip $centralResult $template.upstream.commit $ExpectedCommit
+    Assert-Exit 'Existing central ZIP writer and K4 readback'
+    $receipt.centralPackage = Get-Content -LiteralPath $centralResult -Raw | ConvertFrom-Json
+    if ($receipt.centralPackage.sha256 -cne (Sha $centralZip) -or
+        $receipt.centralPackage.size -ne (Get-Item -LiteralPath $centralZip).Length) { throw 'Central ZIP identity mismatch' }
+    $receipt.k4PackagedLicenses = $receipt.centralPackage.k4PackagedLicenses
     if ($receipt.k4PackagedLicenses -ne $receipt.k4VerifiedLicenses) { throw 'K4 license placement incomplete' }
     $receipt.phase = 'functional-runtime'
     $data = Join-Path $scratch 'functional-data'

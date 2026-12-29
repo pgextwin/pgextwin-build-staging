@@ -364,8 +364,12 @@ function Resolve-WindowsPackage {
                 $matchedLicenses.Add($path, $licenseEntry)
             }
             foreach ($target in $row.targets) {
+                # Candidate-only: exact zhparser destinations approved for the staged central probe.
+                $candidateZhparserTextSearchData = ($Tokens.extensionName -ceq 'zhparser' -and
+                    $destination -cin @('share/tsearch_data/dict.utf8.xdb', 'share/tsearch_data/rules.utf8.ini'))
                 if ($target -eq 'install' -and $destination -notmatch '^(?:share/extension|lib|bin)/' -and
-                    !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$')) {
+                    !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$') -and
+                    !$candidateZhparserTextSearchData) {
                     throw "Invalid install destination '$destination'."
                 }
                 $selected = $destinations[$target]
