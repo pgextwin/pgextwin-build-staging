@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Candidate-only static source, adapter linkage and exact provided K4 reference tests."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import unittest
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+BASE = HERE.parent / "vectorscale-win32"
+INPUT = json.loads((HERE / "candidate-input.json").read_bytes())
+CFG = json.loads((BASE / "input.json").read_bytes())
+TEMPLATE = json.loads((HERE / "extension.template.json").read_bytes())
+ADAPTER = (HERE / "adapter.ps1").read_text(encoding="utf-8")
+PACKAGE = (HERE / "central-package.ps1").read_text(encoding="utf-8")
+PROBE = (BASE / "probe.ps1").read_text(encoding="utf-8")
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def blob(data):
+    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+
+
+class CentralInput(unittest.TestCase):
+    def test_fixed_lock_and_toolchain(self):
+        self.assertEqual(INPUT["lockSource"]["packages"], CFG["expectedLockPackages"])
+        self.assertEqual(INPUT["lockSource"]["bytes"], CFG["expectedGeneratedLockBytes"])
+        self.assertEqual(INPUT["lockSource"]["sha256"], CFG["expectedGeneratedLockSha256"])
+        self.assertEqual(CFG["tools"]["rust"], "1.96.0")
+        self.assertEqual(CFG["pgrxVersion"], "0.16.1")
+        self.assertEqual(CFG["tools"]["cargoAbout"], "0.9.3")
+        self.assertEqual(CFG["tools"]["cargoDeny"], "0.22.3")
+        self.assertLess(ADAPTER.index("cargo @('generate-lockfile')"),
+                        ADAPTER.index("$lock -cne $c.expectedGeneratedLockSha256"))
+        self.assertLess(ADAPTER.index("$lock -cne $c.expectedGeneratedLockSha256"),
+                        ADAPTER.index("cargo @('fetch','--locked')"))
+        self.assertIn("CARGO_NET_OFFLINE='true'", ADAPTER)
+        self.assertIn("lock changed after license inspection", ADAPTER)
+
+    def test_exact_cast_and_local_license_operations(self):
+        self.assertIn("9a23c392bb70b177393b80ef559aa3f12a154223", ADAPTER)
+        self.assertIn("Count -ne 6", ADAPTER)
+        self.assertIn("RELOPT_KIND_TSV as pg_sys::bits32", ADAPTER)
+        self.assertIn("reloption patch inverse mismatch", ADAPTER)
+        for name in ("pgvectorscale/LICENSE", "pgvectorscale/pgvectorscale_derive/LICENSE"):
+            self.assertIn(name, ADAPTER)
+        self.assertIn('license = "PostgreSQL"', ADAPTER)
+        self.assertIn("local license metadata changed the lock", ADAPTER)
+
+    def test_exact_public_reference_bytes(self):
+        refs = INPUT["persistentRefsSource"]["references"]
+        self.assertEqual([r["name"] for r in refs], ["LICENSE", "NOTICE"])
+        for r in refs:
+            data = (HERE / "licenses" / r["name"]).read_bytes()
+            self.assertEqual((sha(data), blob(data), len(data)), (r["sha256"], r["gitBlob"], r["bytes"]))
+        self.assertEqual(TEMPLATE["license"]["files"], [
+            {"repositoryPath": "licenses/LICENSE", "upstreamPath": "LICENSE"},
+            {"repositoryPath": "licenses/NOTICE", "upstreamPath": "NOTICE"},
+        ])
+        self.assertFalse(INPUT["persistentAggregateSupplied"])
+        self.assertFalse(TEMPLATE["license"]["persistentAggregateSupplied"])
+        self.assertFalse((HERE / "licenses/THIRD_PARTY_NOTICES.txt").exists())
+
+    def test_real_central_installs_and_versioned_dll(self):
+        rows = TEMPLATE["packaging"]["files"]
+        self.assertIn({"source": "buildOutput", "path": "Release/lib/vectorscale-0.9.1.dll",
+                       "destination": "lib/vectorscale-0.9.1.dll", "targets": ["install", "zip"]}, rows)
+        self.assertIn("Resolve-WindowsPackage $map", PACKAGE)
+        self.assertIn("Copy-PackageFiles $plan $PgRoot install", PACKAGE)
+        self.assertIn("Write-WindowsPackageStage $plan", PACKAGE)
+        self.assertIn("existingK4=$true", PACKAGE)
+        self.assertIn("verify-license-bytes.py", PACKAGE)
+        self.assertIn("generatedSource='buildOutput'", PACKAGE)
+        self.assertIn("persistentAggregateSupplied=$false", PACKAGE)
+        self.assertIn("sourceTextExported=$false", PACKAGE)
+        self.assertIn("zipCrcPassed=$true", PACKAGE)
+        self.assertIn("Packaged update SQL differs from upstream", ADAPTER)
+
+    def test_native_fixture_and_prerequisite_binding(self):
+        for name, expected in INPUT["fixture"]["files"].items():
+            self.assertEqual(blob((BASE/"tests"/name).read_bytes()), expected)
+        self.assertEqual(CFG["vectorDependency"]["scope"], "local smoke prerequisite only; not bundled")
+        self.assertEqual(CFG["vectorDependency"]["assetId"], 956109957)
+        self.assertIn("Download $c.vectorDependency.url $vZip $c.vectorDependency.sha256", PROBE)
+        self.assertIn("vector bytes mismatch", PROBE)
+        self.assertLess(PROBE.index("'adapter.ps1'"), PROBE.index("Download $c.vectorDependency.url"))
+        self.assertLess(PROBE.index("Download $c.vectorDependency.url"), PROBE.index("'central-package.ps1'"))
+        self.assertLess(PROBE.index("'central-package.ps1'"), PROBE.index("'functional-guarantee'"))
+        self.assertIn("prerequisiteBundled=$false", PACKAGE)
+        workflow=(REPO/".github/workflows/vectorscale-win32-probe.yml").read_text()
+        self.assertIn("expected_commit", workflow)
+        self.assertIn("path: ${{ runner.temp }}/candidate-probe-receipt.json", workflow)
+        self.assertNotIn("push:", workflow)
+        self.assertIn("zipUploaded=$false", PACKAGE)
+        self.assertFalse(INPUT["formalPackageReady"])
+
+def verify_fixed_upstream(source):
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(source), *args], text=True).strip()
+    if git("rev-parse", "HEAD") != CFG["commit"]:
+        raise ValueError("wrong upstream")
+    options=(source/"pgvectorscale/src/access_method/options.rs").read_bytes()
+    assert blob(options)=="9a23c392bb70b177393b80ef559aa3f12a154223"
+    pattern=rb"(pg_sys::add_(?:string|int|real)_reloption\(\r?\n[ \t]*)RELOPT_KIND_TSV,"
+    patched,n=re.subn(pattern,rb"\g<1>RELOPT_KIND_TSV as pg_sys::bits32,",options)
+    assert n==6 and patched.replace(b"RELOPT_KIND_TSV as pg_sys::bits32,",b"RELOPT_KIND_TSV,")==options
+    assert sha(patched)=="e04863b779eb1daaafdd122a192089777d16add705a3e97a64f861618471cbfa"
+    for name,expected in (("pgvectorscale/Cargo.toml",CFG["manifestGitBlob"]),
+                          ("pgvectorscale/pgvectorscale_derive/Cargo.toml","7887db3e7236e6626ae30863bec194aa8ba3d799")):
+        original=(source/name).read_bytes()
+        assert blob(original)==expected and not re.search(rb"(?m)^license\s*=",original)
+        meta,n=re.subn(rb"(?m)^\[package\](\r?\n)",rb'[package]\g<1>license = "PostgreSQL"\g<1>',original)
+        assert n==1 and re.sub(rb'(?m)^license = "PostgreSQL"\r?\n',b'',meta)==original
+    for r in INPUT["persistentRefsSource"]["references"]:
+        data=(source/r["name"]).read_bytes()
+        assert data==(HERE/"licenses"/r["name"]).read_bytes()
+        assert blob(data)==r["gitBlob"] and sha(data)==r["sha256"]
+    assert not (source/"Cargo.lock").exists()
+    print("Actual fixed upstream: 6 cast inverse/postSHA, 2 manifest inverse, 2 exact root license refs; no upstream lock")
+
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("--upstream",type=Path)
+    a=p.parse_args()
+    r=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(CentralInput))
+    if not r.wasSuccessful():
+        raise SystemExit(1)
+    if a.upstream:
+        verify_fixed_upstream(a.upstream)

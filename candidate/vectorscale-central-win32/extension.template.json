@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "name": "vectorscale",
+  "candidateOnly": true,
+  "upstream": {
+    "repository": "timescale/pgvectorscale",
+    "ref": "0.9.1",
+    "version": "0.9.1",
+    "controlVersion": "0.9.1",
+    "commit": "9d9851ce9966f01cdbbdc80e510d4938e3cd26bf",
+    "manifestPath": "pgvectorscale/Cargo.toml",
+    "manifestGitBlob": "214454530edf863a60a9d68734765895bd982799",
+    "rootManifestGitBlob": "c5ab9b6acd8b774c16ea37a8826b947e5bb4a659",
+    "controlPath": "pgvectorscale/vectorscale.control",
+    "controlGitBlob": "ad197c0c2c1b1b8dfc87035da1573ab955e18f4d",
+    "lockMode": "generate-and-freeze-in-run",
+    "expectedGeneratedLockSha256": "d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e",
+    "expectedGeneratedLockBytes": 72935,
+    "expectedLockPackages": 306
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18
+    ],
+    "unsupportedMajors": [
+      19
+    ],
+    "unsupportedReason": "Upstream pins pgrx =0.16.1 and defines no pg19 Cargo feature; PG 19 requires an upstream pgrx upgrade.",
+    "dispatchFirstMajor": 18,
+    "measuredProbeRuns": {
+      "pg15": {
+        "pr": 1816,
+        "head": "27532e46c9d6da9da61b3c9bc8ad9485d8be7ad0",
+        "runId": 52355376615,
+        "conclusion": "success"
+      },
+      "pg16": {
+        "pr": 1809,
+        "head": "d571948cbdf5b275c4bc4854f2e3d266dc6ac9be",
+        "runId": 52352033734,
+        "conclusion": "success"
+      },
+      "pg17": {
+        "pr": 1777,
+        "head": "c2b5d9b447b1d201d566bcfdccea341d05e745e1",
+        "runId": 52344440991,
+        "conclusion": "success"
+      },
+      "pg18": {
+        "pr": 1804,
+        "head": "69517823ead3e55751d02c9d0c00422b4fb39304",
+        "runId": 52348674193,
+        "conclusion": "success"
+      }
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "target": "x86_64-pc-windows-msvc",
+    "officialUpstreamDll": false,
+    "requiresSharedPreloadLibraries": false,
+    "runtimeDependencies": [
+      {
+        "extension": "vector",
+        "bundled": false,
+        "note": "Requires pgvector installed at runtime (CREATE EXTENSION vectorscale CASCADE;)."
+      }
+    ],
+    "simdNote": "256D L2 index path exercises x64 AVX2/FMA on supported runners; unsupported older CPUs are not claimed."
+  },
+  "build": {
+    "kind": "pgrx",
+    "pgrxVersion": "0.16.1",
+    "rustVersion": "1.96.0",
+    "distribution": "dll-sql",
+    "noDefaultFeatures": true,
+    "cargoFeatures": [
+      "pg15",
+      "pg16",
+      "pg17",
+      "pg18"
+    ],
+    "upstreamSourceModified": true,
+    "candidateMeasuredMajor": 18,
+    "candidateFormalReady": false
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "license": {
+    "spdx": "PostgreSQL",
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamPath": "LICENSE"
+      },
+      {
+        "repositoryPath": "licenses/NOTICE",
+        "upstreamPath": "NOTICE"
+      }
+    ],
+    "lockInventoryReference": {
+      "pr": 1859,
+      "head": "e0bed2e866a51560229e01d9149b02e7950dc4aa",
+      "lockPackagesMeasured": 306,
+      "distributedClosureVerified": false
+    },
+    "persistentAggregateSupplied": false,
+    "historicalAggregateSha256": "25755fd24b1004795636a884464f916b68d4e27e153c0743735efb19977ea6de",
+    "aggregateCandidateRuntimeOnly": true
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "Release/lib/vectorscale-0.9.1.dll",
+        "destination": "lib/vectorscale-0.9.1.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/share/extension/vectorscale.control",
+        "destination": "share/extension/vectorscale.control",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/share/extension/vectorscale--0.9.1.sql",
+        "destination": "share/extension/vectorscale--0.9.1.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/share/extension/vectorscale--0.9.0--0.9.1.sql",
+        "destination": "share/extension/vectorscale--0.9.0--0.9.1.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/NOTICE",
+        "destination": "NOTICE",
+        "targets": [
+          "zip"
+        ]
+      }
+    ],
+    "sqlExtensionName": "vectorscale",
+    "sqlVersion": "0.9.1",
+    "packageInfo": [
+      "vectorscale {version} Windows x64 candidate",
+      "Upstream: {upstreamRepository}",
+      "Upstream commit: {upstreamCommit}",
+      "PostgreSQL tested: {pgTested}",
+      "Architecture: x64"
+    ]
+  },
+  "candidateRuntimeMap": {
+    "appendActualPackagedUpdateSql": true,
+    "appendActualGeneratedLicenseRefs": true,
+    "usesExistingFunctionalContract": "../vectorscale-win32/tests/test-contract.json",
+    "formalManifestReady": false
+  }
+}

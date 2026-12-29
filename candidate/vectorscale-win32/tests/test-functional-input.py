@@ -15,6 +15,7 @@ TESTS = ROOT/"tests"
 SQL = (TESTS/"smoke.sql").read_text(encoding="utf-8")
 CONFIG = json.loads((ROOT/"input.json").read_text(encoding="utf-8"))
 PROBE = (ROOT/"probe.ps1").read_text(encoding="utf-8")
+ADAPTER = (ROOT.parent/"vectorscale-central-win32/adapter.ps1").read_text(encoding="utf-8")
 IDS = json.loads((TESTS/"functional-cases.json").read_text(encoding="utf-8"))
 CONTRACT = json.loads((TESTS/"test-contract.json").read_text(encoding="utf-8"))
 
@@ -37,9 +38,9 @@ class FunctionalInputTests(unittest.TestCase):
         self.assertEqual(CONFIG["expectedGeneratedLockSha256"], "d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e")
         self.assertEqual(CONFIG["vectorDependency"]["sha256"], "7feda4ccbc091ff7def9dbbd53f0e24ecc3c6d4165aac18d089ab5ba5ce9faac")
         self.assertEqual(CONFIG["vectorDependency"]["bytes"],123436)
-        self.assertLess(PROBE.index("if ($lock -cne $c.expectedGeneratedLockSha256"),
-                        PROBE.index("N cargo @('fetch','--locked')"))
-        self.assertIn("CARGO_NET_OFFLINE='true'", PROBE)
+        self.assertLess(ADAPTER.index("if ($lock -cne $c.expectedGeneratedLockSha256"),
+                        ADAPTER.index("N cargo @('fetch','--locked')"))
+        self.assertIn("CARGO_NET_OFFLINE='true'",ADAPTER)
         self.assertEqual(CONFIG["vectorDependency"]["scope"], "local smoke prerequisite only; not bundled")
 
     def test_marker_set_and_transaction(self):
@@ -98,11 +99,11 @@ class FunctionalInputTests(unittest.TestCase):
         self.assertIn("query-plan",json.dumps(CONTRACT))
 
     def test_simd_and_upgrade_distinction(self):
-        self.assertIn("[System.Runtime.Intrinsics.X86.Avx2]::IsSupported",PROBE)
-        self.assertIn("[System.Runtime.Intrinsics.X86.Fma]::IsSupported",PROBE)
-        self.assertIn("unsupportedHostExecuted=$false",PROBE)
-        self.assertIn("f6319685f750aa81d0b94a3c33d285054a11ff53340b8c71f11a8902ad719de5",PROBE)
-        self.assertIn("actualOldBinaryUpgrade=$false",PROBE)
+        self.assertIn("[System.Runtime.Intrinsics.X86.Avx2]::IsSupported",ADAPTER)
+        self.assertIn("[System.Runtime.Intrinsics.X86.Fma]::IsSupported",ADAPTER)
+        self.assertIn("unsupportedHostExecuted=$false",ADAPTER)
+        self.assertIn("f6319685f750aa81d0b94a3c33d285054a11ff53340b8c71f11a8902ad719de5",ADAPTER)
+        self.assertIn("actualOldBinaryUpgrade=$false",ADAPTER)
         self.assertIn("pg_extension_update_paths('vectorscale')",SQL)
         self.assertEqual(CONTRACT["coverage"]["upgrade"],"not-covered")
 
@@ -117,7 +118,7 @@ class FunctionalInputTests(unittest.TestCase):
         self.assertIn("-ExistingProbeServer -ExistingProbeDataDir $data",PROBE)
         self.assertIn("uploaded=$false",PROBE)
         self.assertIn("if ('lib/vector.dll' -in $entries)",PROBE)
-        self.assertIn("candidatePolicyOnly=$true",PROBE)
+        self.assertIn("candidatePolicyOnly=$true",ADAPTER)
         helper=(TESTS/"smoke-test.ps1").read_text(encoding="utf-8")
         self.assertIn("SHOW data_directory",helper)
         self.assertIn("bounded-probe-vectorscale/data",helper)
