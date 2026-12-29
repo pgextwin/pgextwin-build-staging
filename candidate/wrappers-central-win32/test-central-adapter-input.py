@@ -85,6 +85,41 @@ class Tests(unittest.TestCase):
         subprocess.run([sys.executable,str(B/"scripts/validate-test-contract.py"),"--schema",str(B/"schema/test-contract.schema.json"),"--contract",str(ROOT/"tests/test-contract.json"),"--extension-config",str(ROOT/"extension.template.json"),"--repository-root",str(ROOT)],check=True)
         self.assertIn("package.run_adapter_script",(ROOT/"invoke-boundary.py").read_text())
         self.assertIn("Invoke-PackageLicenseVerification",D)
+    def test_windows_autocrlf_exact_k4_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp); repo=tmp/"source"; repo.mkdir()
+            def run(root,*args):
+                return subprocess.run(["git","-C",str(root),*args],check=True,capture_output=True)
+            run(repo,"init","-q")
+            run(repo,"config","user.name","K4 fixture")
+            run(repo,"config","user.email","fixture@example.invalid")
+            run(repo,"config","core.autocrlf","false")
+            expected={}
+            for entry in K["sourceLicensePins"]:
+                rel=Path(entry["repositoryPath"])
+                raw=git(U,"show","HEAD:"+entry["upstreamPath"])
+                self.assertEqual(blob(raw),entry["gitBlob"])
+                self.assertEqual(sha(raw),entry["sha256"])
+                f=repo/rel; f.parent.mkdir(exist_ok=True,parents=True); f.write_bytes(raw)
+                expected[rel]=raw
+            run(repo,"add","."); run(repo,"commit","-qm","Exact prior source license blobs")
+            def windows_checkout(name):
+                dest=tmp/name
+                run(tmp,"clone","-q","--no-checkout",str(repo),str(dest))
+                run(dest,"config","core.autocrlf","true")
+                run(dest,"checkout","-q","--force","HEAD")
+                return dest
+            before=windows_checkout("before")
+            for rel,raw in expected.items():
+                self.assertNotEqual((before/rel).read_bytes(),raw)
+                self.assertEqual((before/rel).read_bytes(),raw.replace(b"\n",b"\r\n"))
+            (repo/".gitattributes").write_bytes((ROOT/".gitattributes").read_bytes())
+            run(repo,"add",".gitattributes"); run(repo,"commit","-qm","Keep exactly three K4 worktree files byte-exact")
+            after=windows_checkout("after")
+            for rel,raw in expected.items():
+                self.assertEqual((after/rel).read_bytes(),raw)
+                self.assertEqual(blob((after/rel).read_bytes()),blob(raw))
+                self.assertEqual(git(after,"show","HEAD:"+rel.as_posix()),raw)
     def test_manual_receipt_only(self):
         w=(ROOT.parents[1]/".github/workflows/wrappers-win32-probe.yml").read_text()
         for v in ("workflow_dispatch:","expected_commit:","probe_feature:","persist-credentials: false","contents: read","/wrappers-central-receipt.json"):
