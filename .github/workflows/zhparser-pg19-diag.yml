@@ -1,0 +1,44 @@
+name: zhparser PG19 hang diagnostic
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diag:
+    if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' }}
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Checkout build definition at zhparser windows.1 tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: zhparser/v2.3-windows.1
+          path: buildsrc
+          persist-credentials: false
+      - name: Checkout pinned upstream zhparser
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: amutu/zhparser
+          ref: dd292fd591edbcb7ebee79d3c3cdc969e9cddced
+          path: buildsrc/upstream
+          persist-credentials: false
+      - name: Checkout pinned SCWS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: hightman/scws
+          ref: a04ef5e655213eb6b07fb57761d0eac72c281ad4
+          path: buildsrc/upstream-scws
+          persist-credentials: false
+      - name: Install PostgreSQL 19
+        shell: pwsh
+        working-directory: buildsrc
+        run: |
+          & "./scripts/install-postgresql.ps1" -Major 19 -ChocolateyPackage "postgresql19" -ChocolateyVersion "19.0.1" -TestPort 15439
+      - name: Run timestamped probe
+        shell: pwsh
+        run: |
+          ./diag/zhparser-pg19/probe.ps1 -PgRoot $env:PGROOT
