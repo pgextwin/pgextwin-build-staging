@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "public-apply-6-7-rehearsal-direct-input-v1",
+  "generatedDate": "2026-12-29",
+  "draftOnly": true,
+  "catalogRepoModified": false,
+  "buildRepoModified": false,
+  "published": false,
+  "merged": false,
+  "formallyIncluded": false,
+  "signed": false,
+  "upstreamSent": false,
+  "newGatesOrDenominatorsAdded": false,
+  "copyPolicy": "reference-existing-approved-copy-only",
+  "verifiedSourceAnchors": {
+    "catalogPr32": {
+      "repo": "pgextwin/catalog",
+      "pr": 32,
+      "state": "MERGED",
+      "mergeCommit": "146be91bf9c7f8f3546b58daefffd40d85f5ee90",
+      "role": "Prerequisite catalog summaries and categories baseline (already merged)"
+    },
+    "catalogPr33": {
+      "repo": "pgextwin/catalog",
+      "pr": 33,
+      "state": "OPEN_DRAFT",
+      "branch": "feat/in-progress-list-page-candidate-v1",
+      "head": "030f20ae684f092b06c08577edd87559c50dc949",
+      "role": "Authoritative 31-item (10/7/5/9) non-included classification and in-progress candidate page"
+    },
+    "stagingPr1833": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "pr": 1833,
+      "state": "OPEN_DRAFT",
+      "branch": "rehearsal/not-included-4cat-30-direct-input-v1",
+      "head": "b6390fd38bc7aa199db23734332a9d73f8d4356c",
+      "role": "Track 6: 31-item 4-category public-apply direct input"
+    },
+    "stagingPr1834": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "pr": 1834,
+      "state": "OPEN_DRAFT",
+      "branch": "rehearsal/in-progress-10-website-copy-direct-input-v1",
+      "head": "8593ff916e49a54be60890ac801fd7d3d274c285",
+      "role": "Track 7: 10-item in-progress list Website publication direct input"
+    }
+  },
+  "progressTracking": {
+    "internalPublicApplyRehearsalDirectInput": "1/1",
+    "parentTrack6NotIncludedClassification": "0/1",
+    "parentTrack7InProgressWebsiteReflection": "0/1",
+    "parentChangeRule": "Parent tracks 6 and 7 remain 0/1 until post-approval public application is executed."
+  },
+  "countAlignment": {
+    "totalNonIncludedBaseline": 31,
+    "categories": {
+      "in-progress": {
+        "count": 10,
+        "ids": [
+          "pg_uuidv7",
+          "hll",
+          "pg_jsonschema",
+          "sqlite_fdw",
+          "icu_ext",
+          "pg_hashids",
+          "pg_statsinfo",
+          "pg_similarity",
+          "pgsodium",
+          "wrappers"
+        ]
+      },
+      "planned": {
+        "count": 7,
+        "ids": [
+          "pgroonga",
+          "pg_lockout",
+          "pg_prohibit_commands",
+          "semver",
+          "sslutils",
+          "file_textarray_fdw",
+          "pldotnet"
+        ]
+      },
+      "ineligible-by-terms": {
+        "count": 5,
+        "ids": [
+          "edb_language_pack",
+          "asp_bluefin",
+          "timescaledb_toolkit",
+          "plpgsql_sec",
+          "citus"
+        ]
+      },
+      "out-of-scope": {
+        "count": 9,
+        "ids": [
+          "postgresql_minor_updates",
+          "edb_commercial_tools",
+          "periods",
+          "documentdb",
+          "pg_mooncake",
+          "vectors",
+          "pg_net",
+          "zombodb",
+          "pgagent"
+        ]
+      }
+    },
+    "inProgressWebsiteCount": 10,
+    "inProgressIds": [
+      "pg_uuidv7",
+      "hll",
+      "pg_jsonschema",
+      "sqlite_fdw",
+      "icu_ext",
+      "pg_hashids",
+      "pg_statsinfo",
+      "pg_similarity",
+      "pgsodium",
+      "wrappers"
+    ],
+    "postApprovalDeductionFormula": {
+      "nonIncludedAfterApproval": "31 - k_formal_included",
+      "inProgressAfterApproval": "10 - k_formal_included_from_in_progress"
+    }
+  },
+  "targetFilesInCatalogRepo": [
+    {
+      "path": "site/data/not-included.json",
+      "track": "6 & 7",
+      "changeSummary": "Start from catalog#33 (030f20ae) 31-item baseline and deduct k formally included extensions simultaneously."
+    },
+    {
+      "path": "tools/site/build_site.py",
+      "track": "6",
+      "changeSummary": "Align non-included count assertion (L282) to 31 - k and replace hardcoded index.html '(30)' label (L319) with dynamic len(non)."
+    },
+    {
+      "path": "tools/site/render_in_progress_candidate.py",
+      "track": "7",
+      "changeSummary": "Render EN/JA in-progress list pages from synced in-progress subset (10 - k_in_progress) referencing existing #1834 copy."
+    },
+    {
+      "path": "site/en/not-included.html & site/ja/not-included.html",
+      "track": "6",
+      "changeSummary": "Regenerate 4-category grouped EN/JA pages via build_site.py (existing verified copy only)."
+    },
+    {
+      "path": "site/en/in-progress.html & site/ja/in-progress.html",
+      "track": "7",
+      "changeSummary": "Regenerate EN/JA in-progress list pages showing id, display name, status, and lastReviewedOn."
+    },
+    {
+      "path": "site/en/index.html & site/ja/index.html",
+      "track": "6 & 7",
+      "changeSummary": "Regenerate EN/JA landing pages so non-included count link reflects 31 - k and links cleanly to in-progress list."
+    },
+    {
+      "path": "tools/site/test_not_included_classification.py",
+      "track": "6 & 7",
+      "changeSummary": "Update expected count assertions to 31 - k and verify 4-category order, EN/JA parity, https:// URLs, and build_site --check."
+    }
+  ],
+  "applySequence": [
+    {
+      "step": 1,
+      "name": "Lock formal inclusion deduction set",
+      "action": "Confirm the final owner-approved formal inclusion list (k items, and k_in_progress subset) from the pre-release decision pack."
+    },
+    {
+      "step": 2,
+      "name": "Verify prerequisite baseline",
+      "action": "Confirm pgextwin/catalog#32 (merge 146be91bf9c7f8f3546b58daefffd40d85f5ee90) is on catalog main and catalog#33 (030f20ae684f092b06c08577edd87559c50dc949) rebases cleanly with zero conflicts."
+    },
+    {
+      "step": 3,
+      "name": "Apply Track 6 & Track 7 data and generator updates",
+      "action": "Deduct k formally included items from site/data/not-included.json, update tools/site/build_site.py assertions and dynamic index count, and sync #1834 in-progress list entries using existing verified EN/JA copy only."
+    },
+    {
+      "step": 4,
+      "name": "Regenerate static site outputs",
+      "action": "Run python3 tools/site/build_site.py and python3 tools/site/render_in_progress_candidate.py to regenerate EN/JA HTML pages."
+    },
+    {
+      "step": 5,
+      "name": "Run all pre-apply static checks",
+      "action": "Execute build_site.py --check, render_in_progress_candidate.py --check, unit tests, and public-safety grep (0 hits required)."
+    },
+    {
+      "step": 6,
+      "name": "Publish and verify anonymous EN/JA rendering",
+      "action": "Merge approved catalog PR and complete all post-apply anonymous browser checks for EN and JA pages."
+    }
+  ],
+  "preApplyChecks": [
+    {
+      "id": "check-build-site",
+      "command": "python3 tools/site/build_site.py --check",
+      "expected": "Exit 0; all generated site files match deterministically."
+    },
+    {
+      "id": "check-in-progress-render",
+      "command": "python3 tools/site/render_in_progress_candidate.py --check",
+      "expected": "Exit 0; EN and JA in-progress pages match deterministically."
+    },
+    {
+      "id": "check-unit-tests",
+      "command": "python3 -m unittest discover -s tools/site -p 'test_*.py' -v",
+      "expected": "All tests PASS (counts 31 - k, 4-category order, exact IDs, https:// URLs, YYYY-MM-DD dates)."
+    },
+    {
+      "id": "check-public-safety",
+      "command": "Run standard public-safety regex scan against site/ for internal identifiers, private notes, local paths, and placeholder markers.",
+      "expected": "0 hits; no private details, internal hold notes, or placeholder markers."
+    }
+  ],
+  "postApplyDisplayChecks": [
+    {
+      "id": "anon-http-200",
+      "scope": "EN & JA (anonymous/incognito)",
+      "check": "Verify /en/not-included.html, /ja/not-included.html, /en/in-progress.html, /ja/in-progress.html, /en/index.html, and /ja/index.html return HTTP 200 without authentication."
+    },
+    {
+      "id": "lang-separation",
+      "scope": "EN & JA",
+      "check": "Confirm EN pages contain zero Japanese characters and JA pages contain zero mojibake (U+FFFD) or untranslated placeholder text."
+    },
+    {
+      "id": "count-consistency",
+      "scope": "EN & JA",
+      "check": "Confirm index.html non-included count, sum of 4 category badges (31 - k), and in-progress page count (10 - k_in_progress) match identically."
+    },
+    {
+      "id": "copy-and-safety",
+      "scope": "EN & JA",
+      "check": "Confirm no internal hold details, owner-internal decision codes, or private notes appear on any public page."
+    },
+    {
+      "id": "links-integrity",
+      "scope": "EN & JA",
+      "check": "Confirm navigation links between index, not-included, and in-progress pages work and external official URLs use https://."
+    }
+  ],
+  "rollbackProcedure": [
+    "1. Identify the exact merge/apply commit SHA on pgextwin/catalog main.",
+    "2. Create a clean revert branch and run `git revert -m 1 <merge_commit_sha>` (or `git revert <commit_sha>` for single commit); never use force-push or history rewrite.",
+    "3. Run `python3 tools/site/build_site.py --check` and `python3 -m unittest discover -s tools/site -p 'test_*.py' -v` to confirm pre-apply state integrity.",
+    "4. Review and merge the revert PR, then re-verify /en/ and /ja/ pages in an anonymous/incognito browser.",
+    "5. Keep parent tracks 6 and 7 at 0/1 until the root cause is fixed and pre-apply checks pass cleanly."
+  ]
+}
