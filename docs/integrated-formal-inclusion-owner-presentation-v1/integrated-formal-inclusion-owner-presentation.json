@@ -31,7 +31,7 @@
     },
     {
       "pr": 1919,
-      "head": "37627d7792cd24240d5b57b966519d8268b05fa8",
+      "head": "9ac8ee744f88411a3c0291f657f71aae39f1fe11",
       "branch": "rehearsal/group-b-formal-inclusion-decision-input-v1",
       "scope": "Group B (B4 4 + icu_ext/hll/pg_hashids/sqlite_fdw 4 + B3 pg_parquet 1 + deferred 7)"
     },
@@ -224,14 +224,14 @@
       "track": "group_b_central_4",
       "sourceInputPr": 1919,
       "targetPgMajors": "PG15-19",
-      "recommendation": "defer_pending_fix",
-      "recommendationJa": "保留・修正後再検証待ち（Run 52454301327 failure のため現時点で収録不可）",
-      "evidence": "PR #1913 (f901bc39e1) Run 52454301327 completed/failure (Artifact 18119117578, 2026-12-29 14:56 JST 照合); #1829 公開文案あり",
-      "constraintsOrDeferralReason": "Run 52454301327 が failure で完了したため現時点で収録不可。原因修正・再検証 PASS 後に再判断（確定時は catalog#33 not-included.json 同時控除）。",
+      "recommendation": "include",
+      "recommendationJa": "収録（Run 52461206009 PASS・#1913 receipt検収済）",
+      "evidence": "PR #1913 (d7cbe98fa0) Run 52461206009 PASS (HEAD 2e4ccf6e90, Artifact 18120126981, 実receipt検収PASS・独立照合23/23; 旧Run 52454301327 failure を置換); #1919 (9ac8ee744f) 反映済; #1829 公開文案あり",
+      "constraintsOrDeferralReason": "正式ビルド・署名および catalog#33 not-included.json 同時控除のオーナー承認。",
       "notIncludedRemovalRequired": true,
       "postApprovalApplySteps": [
-        "Run 52454301327 (Artifact 18119117578) の失敗原因を修正し、再検証 PASS 確認後に収録可否を再判断",
-        "再判断で収録確定した場合のみ pgextwin/build 正式ビルド・署名および pgextwin/catalog 登録＋not-included.json 同時控除を実施"
+        "pgextwin/build 正式ビルド・署名確定",
+        "pgextwin/catalog レジストリ登録＋not-included.json 同時控除"
       ]
     },
     {
@@ -431,14 +431,14 @@
     "5. 上流連絡再統合（#1915 基準）: 確定した正式収録結果に基づき、残り宛先（defer 0/1・watch 0/6・hold 0/48）の送信可否・文面差し替え・保留継続を機械的に反映し、承認後にのみ実施する。"
   ],
   "freshnessVerification": {
-    "checkedAtJst": "2026-12-29 14:56 JST",
+    "checkedAtJst": "2026-12-29 15:14 JST",
     "internalFreshnessCheck": {
       "before": "0/1",
       "after": "1/1"
     },
     "sourcePrsMatched": {
       "1917": "3c470c3d29c5a1c9c00746694757c2f92d278f9b",
-      "1919": "37627d7792cd24240d5b57b966519d8268b05fa8",
+      "1919": "9ac8ee744f88411a3c0291f657f71aae39f1fe11",
       "1920": "feb9baf01f9949d337d56d21a205dca777604e35"
     },
     "upstreamDraftPrsMatched": {
@@ -450,13 +450,15 @@
       {
         "id": "pg_hashids",
         "pr": 1913,
-        "head": "f901bc39e1d1ae051817fa0ad76231d98291c35f",
-        "runId": 52454301327,
-        "previousStatus": "queued",
-        "verifiedStatus": "completed/failure",
-        "artifactId": 18119117578,
-        "updatedAtUtc": "2026-12-29T05:56:44Z",
-        "action": "Updated recommendation from conditional_include (queued) to defer_pending_fix (failure; not eligible for immediate inclusion)."
+        "head": "d7cbe98fa0565bf58e26f408c15398b8f6d0bb5a",
+        "runId": 52461206009,
+        "runHead": "2e4ccf6e90a9c5de7bfa213e802b4ac957081c85",
+        "supersededRunId": 52454301327,
+        "verifiedStatus": "completed/success",
+        "artifactId": 18120126981,
+        "independentVerification": "23/23",
+        "updatedAtUtc": "2026-12-29T06:06:51Z",
+        "action": "Updated recommendation to include based on #1913 d7cbe98fa0 and #1919 9ac8ee744f (success 8/8)."
       },
       {
         "id": "plv8",
@@ -466,7 +468,7 @@
         "verifiedStatus": "in_progress",
         "conclusion": null,
         "updatedAtUtc": "2026-12-29T04:52:33Z",
-        "action": "Added live in_progress note (not counted as PASS)."
+        "action": "Kept as in_progress (not counted as PASS; sole remaining pending run)."
       }
     ],
     "nonBlockingHeadNotes": {

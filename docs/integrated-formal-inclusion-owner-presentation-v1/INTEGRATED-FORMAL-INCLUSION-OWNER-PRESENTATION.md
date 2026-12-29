@@ -3,7 +3,7 @@
 - **目的**: 既存の個別判断入力3件（`staging#1917` `pg_statsinfo`＋C1、`staging#1919` グループB、`staging#1920` グループA＋`odbc_fdw`）を1件に統合し、オーナーが1回で全24項目（収録候補16件＋見送り1件＋据え置き7件）を一括判断できる提示入力を提供する。
 - **参照元の個別判断入力PR（既存証拠参照のみ・新規準備なし）**:
   - `staging#1917`（HEAD `3c470c3d29c5a1c9c00746694757c2f92d278f9b`）: `pg_statsinfo`（1）＋ グループC1（3）
-  - `staging#1919`（HEAD `37627d7792cd24240d5b57b966519d8268b05fa8`）: グループB（B4 4＋中央契約4＋B3 `pg_parquet` 1＋据え置き7）
+  - `staging#1919`（HEAD `9ac8ee744f88411a3c0291f657f71aae39f1fe11`）: グループB（B4 4＋中央契約4＋B3 `pg_parquet` 1＋据え置き7）
   - `staging#1920`（HEAD `feb9baf01f9949d337d56d21a205dca777604e35`）: グループA（3）＋ `odbc_fdw` 正式収録更新（1、`pgextwin/build#8`・`pgextwin/catalog#29` 参照）
 - **進捗**: 内部「正式収録一括判断 統合提示入力」 **`0/1 → 1/1`**。親分子（`pg_statsinfo` `0/1`・グループB候補 `14/26`・B4 `0/5`・グループC1 `0/3`・グループA `0/3`・`odbc_fdw` `0/1`・非収録分類 `0/1`・対応中一覧 `0/1`）はいずれも判断・適用前につき不変。
 
@@ -33,7 +33,7 @@
 | `wrappers` | B4 | **見送り**（オーナー決定2A） | `#1897` Run `52443758740` PASS (`18113132974`) / `#1904`・`catalog#33` | オーナー決定 2A 反映済み（対応中10件目維持）。 | 不要（維持） |
 | `icu_ext` | B 中央契約 | **収録** | `#1914` Run `52457307923` PASS (`18116634296`) / `#1829` | 同梱 ICU NOTICE 承認・非収録同時控除。 | 要 |
 | `hll` | B 中央契約 | **収録** | `#1911` Run `52456006250` PASS (`18116284127`) / `#1829` | 正式ビルド・署名・非収録同時控除。 | 要 |
-| `pg_hashids` | B 中央契約 | **保留・修正後再検証待ち**（現時点で収録不可） | `#1913` Run `52454301327` **`completed / failure`**（Artifact `18119117578`、14:56 JST 照合） / `#1829` | Run `52454301327` 失敗のため修正・再検証 PASS 後に再判断。 | 要（確定時） |
+| `pg_hashids` | B 中央契約 | **収録**（Run `52461206009` PASS・receipt検収済） | `#1913`（`d7cbe98fa0`）Run `52461206009` PASS（HEAD `2e4ccf6e90`, Artifact `18120126981`, 独立照合23/23；旧Run `52454301327` 置換） / `#1829` | 正式ビルド・署名・非収録同時控除。 | 要 |
 | `sqlite_fdw` | B 中央契約 | **収録** | `#1916` Run `52457303371` PASS (`18118840243`) / `#1829` | 静的 SQLite NOTICE 承認・非収録同時控除。 | 要 |
 | `pg_parquet` | B3 | **収録**（閉包NOTICE条件） | `#1886` Run `52419530924` PASS (`18104311785` 検収済・10/10) | 実配布閉包 NOTICE（`redistributionNoticeComplete=false`）最終承認。 | 不要 |
 
@@ -80,9 +80,9 @@
 - 既存証拠の参照・統合のみ（新規技術準備・再probe・`parquet` 深追い・`pg_statsinfo` Catalog/CLI 再確認は未実施）。
 - 正式収録・公開・署名・マージ・上流送信・workflow dispatch・`pgextwin/catalog`/`pgextwin/build` への変更はいずれも未実施。
 
-## 4. 鮮度照合結果（2026-12-29 14:56 JST 時点・read-only）
-- **出典PR・上流参照PR**: `#1917`（`3c470c3d29`）・`#1919`（`37627d7792`）・`#1920`（`feb9baf01f`）、および `pgextwin/build#8`（`aa66f61f31`）・`pgextwin/catalog#29`（`c6035a437f`）・`pgextwin/catalog#33`（`030f20ae68`）はいずれも OPEN / Draft で HEAD 一致。
-- **不一致・更新点（反映済み）**:
-  - `pg_hashids`（`#1913` `f901bc39e1`）: Run `52454301327` が `#1919` 記録時点の `queued` から **`completed / failure`**（Artifact `18119117578`、`2026-12-29T05:56:44Z`）へ変化していたため、推奨を「保留・修正後再検証待ち（現時点で収録不可）」へ更新。
-  - `plv8`（`#1910` `90fbc5a3ff`、グループB既完了14内数の中央接続候補）: Run `52452008897` は **`in_progress`**（`conclusion: null`、完了待ち・PASS扱いしない）として記録。
+## 4. 鮮度照合結果（2026-12-29 15:14 JST 時点・read-only）
+- **出典PR・上流参照PR**: `#1917`（`3c470c3d29`）・`#1919`（最新HEAD `9ac8ee744f`）・`#1920`（`feb9baf01f`）、および `pgextwin/build#8`（`aa66f61f31`）・`pgextwin/catalog#29`（`c6035a437f`）・`pgextwin/catalog#33`（`030f20ae68`）はいずれも OPEN / Draft で一致。
+- **最新実測の反映点**:
+  - `pg_hashids`（`#1913` HEAD `d7cbe98fa0565bf58e26f408c15398b8f6d0bb5a`）: 新 Run `52461206009`（HEAD `2e4ccf6e90a9c5de7bfa213e802b4ac957081c85`）が **`completed / success`**（Artifact `18120126981`、実receipt検収PASS・独立照合23/23、`#1919` HEAD `9ac8ee744f` へ成功8/8反映済み；旧Run `52454301327` failure を置換）となったため、推奨を **「収録」** へ更新。
+  - `plv8`（`#1910` `90fbc5a3ff`、グループB既完了14内数の中央接続候補）: Run `52452008897` は引き続き **`in_progress`**（`conclusion: null`、唯一の未完了Run・PASS計上しない）。
 - **補足（最新HEAD注記）**: `#1914`（`icu_ext`、最新HEAD `0e4971d1b3`）・`#1916`（`sqlite_fdw`、最新HEAD `9456db345c`）は既取得 PASS Run（`52457307923`・`52457303371`）を維持しつつ最新 HEAD を記録。

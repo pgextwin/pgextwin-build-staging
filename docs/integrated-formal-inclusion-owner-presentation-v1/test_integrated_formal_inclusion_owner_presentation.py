@@ -19,7 +19,7 @@ class TestIntegratedOwnerPresentation(unittest.TestCase):
         src_prs = {s["pr"]: s["head"] for s in self.data["sourceDecisionInputPrs"]}
         self.assertEqual(src_prs, {
             1917: "3c470c3d29c5a1c9c00746694757c2f92d278f9b",
-            1919: "37627d7792cd24240d5b57b966519d8268b05fa8",
+            1919: "9ac8ee744f88411a3c0291f657f71aae39f1fe11",
             1920: "feb9baf01f9949d337d56d21a205dca777604e35",
         })
 
@@ -45,7 +45,7 @@ class TestIntegratedOwnerPresentation(unittest.TestCase):
 
         required_tokens = [
             "staging#1917", "staging#1919", "staging#1920",
-            "52399060195", "52392486265", "52454301327", "failure", "18119117578", "52452008897", "in_progress",
+            "52399060195", "52392486265", "52461206009", "18120126981", "d7cbe98fa0", "52452008897", "in_progress",
             "52308418807", "pgextwin/build#8", "pgextwin/catalog#29",
             "MPL-2.0", "current-slsa", "オーナー決定 2A",
             "14/26", "0/5", "0/3", "0/1",
