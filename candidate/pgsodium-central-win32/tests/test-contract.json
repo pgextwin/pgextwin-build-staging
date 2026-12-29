@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "extension": "pgsodium",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "none",
+    "backgroundWorker": false,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "none",
+    "backgroundWorker": false,
+    "settings": []
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-applicable",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-applicable",
+    "upgrade": "not-covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "create-version",
+      "description": "CREATE EXTENSION and version 3.1.11",
+      "evidence": [
+        "sql-result"
+      ]
+    },
+    {
+      "id": "random-length",
+      "description": "32-byte random output length",
+      "evidence": [
+        "sql-result"
+      ]
+    },
+    {
+      "id": "blake2b-vector",
+      "description": "Fixed baseline BLAKE2b-256 vector",
+      "evidence": [
+        "sql-result"
+      ]
+    }
+  ]
+}
