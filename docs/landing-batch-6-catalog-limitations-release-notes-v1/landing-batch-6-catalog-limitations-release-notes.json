@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "batch": "landing-batch-6",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "draftBannerEn": "[DRAFT — Pre-Publication Direct Input] Not formally included or published.",
+  "draftBannerJa": "【ドラフト — 公開前直接入力】正式収録・正式公開は未実施です。",
+  "flags": {
+    "unpublished": true,
+    "formalInclusion": false,
+    "formalPublication": false,
+    "signed": false,
+    "mergeExecuted": false,
+    "dispatchExecuted": false,
+    "upstreamContactExecuted": false
+  },
+  "placeholders": [
+    "{{RELEASE_DATE_UTC}}",
+    "{{RELEASE_TAG_URL}}",
+    "{{CATALOG_PAGE_URL_EN}}",
+    "{{CATALOG_PAGE_URL_JA}}",
+    "{{CONFIRMED_PG_MAJORS}}",
+    "{{CONFIRMED_PACKAGE_VERSION}}",
+    "{{ASSET_SHA256_TABLE}}"
+  ],
+  "companionNoticePackageInfoPrs": {
+    "pg_similarity": "pgextwin/pgextwin-build-staging#1928",
+    "pg_stat_kcache": "pgextwin/pgextwin-build-staging#1931",
+    "pg_uuidv7": "pgextwin/pgextwin-build-staging#1931",
+    "vectorscale": "pgextwin/pgextwin-build-staging#1932",
+    "pg_jieba": "pgextwin/pgextwin-build-staging#1933",
+    "zhparser": "pgextwin/pgextwin-build-staging#1933"
+  },
+  "extensions": {
+    "pg_stat_kcache": {
+      "category": "monitoring",
+      "upstreamRef": "REL2_3_2",
+      "verifiedPgMajors": [15, 16, 17, 18, 19],
+      "prePublishConditionRequired": false,
+      "prePublishConditionMet": null,
+      "catalogIntro_en": "`pg_stat_kcache` extends `pg_stat_statements` query metrics with operating-system CPU and I/O counters for PostgreSQL on Windows x64, packaged by pgextwin as an unofficial build.",
+      "catalogIntro_ja": "`pg_stat_kcache` は、`pg_stat_statements` のクエリ統計へ OS レベルの CPU・I/O 統計を補完する PostgreSQL 拡張機能です（pgextwin による非公式 Windows x64 パッケージ）。",
+      "limitationNotes_en": "Requires `shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'` and a PostgreSQL restart before running `CREATE EXTENSION pg_stat_kcache CASCADE;`. On Windows, `reads`/`writes` reflect process I/O transfer bytes (including OS-cache reads) rather than Linux physical block I/O; with PostgreSQL 18+ default `io_method=worker`, heap reads by AIO workers are not attributed to the query backend (`exec_reads` may be 0; attributed under `io_method=sync`). The counters `minflts`, `majflts`, `nswaps`, `msgsnds`, `msgrcvs`, `nsignals`, `nvcsws`, and `nivcsws` are `NULL` on Windows.",
+      "limitationNotes_ja": "`CREATE EXTENSION pg_stat_kcache CASCADE;` の前に `shared_preload_libraries = 'pg_stat_statements,pg_stat_kcache'` の設定と PostgreSQL の再起動が必要です。Windows では `reads`/`writes` は OS キャッシュ読み込みを含むプロセス I/O 転送バイト数であり、Linux の物理ブロック I/O とは直接比較できません。また PostgreSQL 18 以降の既定 `io_method=worker` では AIO ワーカー実行のヒープ読み込みがクエリバックエンドに計上されません（`exec_reads` が 0 の場合あり。`io_method=sync` では計上）。`minflts`・`majflts`・`nswaps`・`msgsnds`・`msgrcvs`・`nsignals`・`nvcsws`・`nivcsws` は Windows では `NULL` です。",
+      "releaseNoteShort_en": "Draft release note (`{{RELEASE_DATE_UTC}}`): `pg_stat_kcache` (`{{CONFIRMED_PACKAGE_VERSION}}`, upstream `REL2_3_2`, PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64) is planned for inclusion with pgextwin's Windows I/O transfer-byte counter support and `pgsk_counters_hook` linkage fix. Checksums (`{{ASSET_SHA256_TABLE}}`) and full details will be posted at `{{CATALOG_PAGE_URL_EN}}` and `{{RELEASE_TAG_URL}}`.",
+      "releaseNoteShort_ja": "公開前リリースノート（`{{RELEASE_DATE_UTC}}`）: `pg_stat_kcache`（`{{CONFIRMED_PACKAGE_VERSION}}`、上流 `REL2_3_2`、PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64）を、Windows I/O 転送バイト数計測対応および `pgsk_counters_hook` リンケージ修正付きで収録予定です。チェックサム（`{{ASSET_SHA256_TABLE}}`）および詳細は `{{CATALOG_PAGE_URL_JA}}`・`{{RELEASE_TAG_URL}}` に掲載予定です。"
+    },
+    "pg_uuidv7": {
+      "category": "data-types",
+      "upstreamRef": "v1.8.0",
+      "verifiedPgMajors": [15, 16, 17, 18, 19],
+      "prePublishConditionRequired": true,
+      "prePublishConditionMet": false,
+      "prePublishCondition": "MPL-2.0 corresponding source ZIP (SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip) must be placed in and distributed with the release package before publication.",
+      "catalogIntro_en": "`pg_uuidv7` adds functions for generating time-ordered UUIDv7 values in PostgreSQL on Windows x64 under MPL-2.0, packaged by pgextwin as an unofficial build.",
+      "catalogIntro_ja": "`pg_uuidv7` は、PostgreSQL で時系列順の UUIDv7 値を生成する関数を提供する MPL-2.0 ライセンスの拡張機能です（pgextwin による非公式 Windows x64 パッケージ）。",
+      "limitationNotes_en": "No `shared_preload_libraries` entry is required; enable with `CREATE EXTENSION pg_uuidv7;`. Mandatory MPL-2.0 pre-publication condition: the corresponding source archive (`SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip`) must be placed in and distributed with the release package before public release. Uses a minimal Windows clock compatibility shim (`timespec_get`) without modifying upstream source files.",
+      "limitationNotes_ja": "`shared_preload_libraries` の設定は不要で、`CREATE EXTENSION pg_uuidv7;` で有効化できます。**MPL-2.0 必須条件**: 公開前に、対応ソース ZIP（`SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip`）のパッケージへの配置・同梱が必須です。上流ソース自体は未改変で、Windows 向け最小互換シム（`timespec_get`）のみを使用しています。",
+      "releaseNoteShort_en": "Draft release note (`{{RELEASE_DATE_UTC}}`, pending mandatory MPL-2.0 source archive placement): `pg_uuidv7` (`{{CONFIRMED_PACKAGE_VERSION}}`, upstream `v1.8.0`, PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64) is prepared for inclusion under MPL-2.0 with `SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip` required alongside the binary package. Checksums (`{{ASSET_SHA256_TABLE}}`) and release links will be finalized at `{{CATALOG_PAGE_URL_EN}}` and `{{RELEASE_TAG_URL}}`.",
+      "releaseNoteShort_ja": "公開前リリースノート（`{{RELEASE_DATE_UTC}}`、MPL-2.0 対応ソース ZIP 配置必須）: `pg_uuidv7`（`{{CONFIRMED_PACKAGE_VERSION}}`、上流 `v1.8.0`、PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64）を、MPL-2.0 要件の `SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip` 同梱を必須条件として収録準備しています。チェックサム（`{{ASSET_SHA256_TABLE}}`）および公開 URL は `{{CATALOG_PAGE_URL_JA}}`・`{{RELEASE_TAG_URL}}` で確定します。"
+    },
+    "pg_similarity": {
+      "category": "text-search",
+      "upstreamRef": "master",
+      "verifiedPgMajors": [15, 16, 17, 18, 19],
+      "prePublishConditionRequired": false,
+      "prePublishConditionMet": null,
+      "catalogIntro_en": "`pg_similarity` provides SQL functions and operators for computing string similarity metrics (including qgram, block, and GIN-indexed similarity search) on Windows x64, packaged by pgextwin as an unofficial build.",
+      "catalogIntro_ja": "`pg_similarity` は、qgram・block や GIN インデックス連携を含む各種文字列類似度関数・演算子を提供する PostgreSQL 拡張機能です（pgextwin による非公式 Windows x64 パッケージ）。",
+      "limitationNotes_en": "No `shared_preload_libraries` entry is required; enable with `CREATE EXTENSION pg_similarity;`. Built from pinned upstream `master` (not the older `pg_similarity_1_0` tag) with the qgram empty/one-character and GIN scan consistency fix; existing `gin_similarity_ops` indexes built without this patch must be `REINDEX`ed. Known limitations: tokenization is case-sensitive (`block('EULER', 'euler') = 0` because `PGS_IGNORE_CASE` does not reach `tokenizer.c`), and non-ASCII text is tokenized byte-by-byte in UTF-8 (identical strings score `1`, single differing Japanese characters score `0.4` under qgram).",
+      "limitationNotes_ja": "`shared_preload_libraries` は不要で、`CREATE EXTENSION pg_similarity;` で有効化できます。旧 `pg_similarity_1_0` タグではなく上流 `master` を基に、空文字・1文字入力時の qgram 処理および GIN スキャン結果一致パッチを適用しているため、未パッチ版で作成した既存の `gin_similarity_ops` インデックスは `REINDEX` が必要です。既知の制約として、トークン化は大文字・小文字を区別します（`PGS_IGNORE_CASE` が `tokenizer.c` に到達しないため `block('EULER', 'euler') = 0`）。また非 ASCII 文字列は UTF-8 バイト単位で処理されます（同一文字列は `1`、異なる日本語1文字同士の qgram は `0.4`）。",
+      "releaseNoteShort_en": "Draft release note (`{{RELEASE_DATE_UTC}}`): `pg_similarity` (`{{CONFIRMED_PACKAGE_VERSION}}`, upstream `master`, PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64) is planned for inclusion with the qgram/GIN consistency patch and documented case-sensitivity/UTF-8 limitations. Checksums (`{{ASSET_SHA256_TABLE}}`) and details will be posted at `{{CATALOG_PAGE_URL_EN}}` and `{{RELEASE_TAG_URL}}`.",
+      "releaseNoteShort_ja": "公開前リリースノート（`{{RELEASE_DATE_UTC}}`）: `pg_similarity`（`{{CONFIRMED_PACKAGE_VERSION}}`、上流 `master`、PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64）を、qgram/GIN 整合性修正パッチおよび大文字小文字区別・UTF-8 仕様の注記付きで収録予定です。チェックサム（`{{ASSET_SHA256_TABLE}}`）および詳細は `{{CATALOG_PAGE_URL_JA}}`・`{{RELEASE_TAG_URL}}` に掲載予定です。"
+    },
+    "pg_jieba": {
+      "category": "text-search",
+      "upstreamRef": "v2.0.1",
+      "verifiedPgMajors": [15, 16, 17, 18, 19],
+      "prePublishConditionRequired": false,
+      "prePublishConditionMet": null,
+      "catalogIntro_en": "`pg_jieba` brings Chinese full-text segmentation to PostgreSQL via `cppjieba`, bundling standard UTF-8 dictionary files under `share/tsearch_data/` for Windows x64 as an unofficial pgextwin build.",
+      "catalogIntro_ja": "`pg_jieba` は `cppjieba` をベースに中国語テキストの分かち書き・全文検索を提供する PostgreSQL 拡張機能です。標準の UTF-8 辞書ファイルを `share/tsearch_data/` へ同梱した pgextwin 非公式 Windows x64 パッケージです。",
+      "limitationNotes_en": "No `shared_preload_libraries` entry is required; copy `lib/`, `share/extension/`, and `share/tsearch_data/` files into the PostgreSQL installation before running `CREATE EXTENSION pg_jieba;`. Includes a Windows heap allocation fix in `jieba_lextype()` (`palloc(sizeof(LexDescr) * (size + 1))`) and bundles BSD-3-Clause (`pg_jieba`) plus MIT notices (`cppjieba`, `limonp`, and `jieba` dictionaries).",
+      "limitationNotes_ja": "`shared_preload_libraries` は不要ですが、`CREATE EXTENSION pg_jieba;` の前に `lib/`・`share/extension/`・`share/tsearch_data/` の各ファイルを PostgreSQL ディレクトリへ配置してください。Windows ヒープ破損を防ぐ `jieba_lextype()` 確保サイズ修正パッチを適用しており、BSD-3-Clause（`pg_jieba`）および MIT（`cppjieba`・`limonp`・`jieba` 辞書）の各ライセンス通知を同梱します。",
+      "releaseNoteShort_en": "Draft release note (`{{RELEASE_DATE_UTC}}`): `pg_jieba` (`{{CONFIRMED_PACKAGE_VERSION}}`, upstream `v2.0.1` / control `1.1.0`, PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64) is planned for inclusion with bundled UTF-8 dictionaries and the `jieba_lextype` Windows heap fix. Checksums (`{{ASSET_SHA256_TABLE}}`) and details will be posted at `{{CATALOG_PAGE_URL_EN}}` and `{{RELEASE_TAG_URL}}`.",
+      "releaseNoteShort_ja": "公開前リリースノート（`{{RELEASE_DATE_UTC}}`）: `pg_jieba`（`{{CONFIRMED_PACKAGE_VERSION}}`、上流 `v2.0.1` / control `1.1.0`、PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64）を、標準 UTF-8 辞書同梱および `jieba_lextype` ヒープ修正パッチ付きで収録予定です。チェックサム（`{{ASSET_SHA256_TABLE}}`）および詳細は `{{CATALOG_PAGE_URL_JA}}`・`{{RELEASE_TAG_URL}}` に掲載予定です。"
+    },
+    "zhparser": {
+      "category": "text-search",
+      "upstreamRef": "v2.3",
+      "verifiedPgMajors": [15, 16, 17, 18, 19],
+      "prePublishConditionRequired": false,
+      "prePublishConditionMet": null,
+      "catalogIntro_en": "`zhparser` provides a Chinese full-text search parser for PostgreSQL powered by statically linked SCWS 1.2.3, bundling `dict.utf8.xdb` and `rules.utf8.ini` under `share/tsearch_data/` for Windows x64 as an unofficial pgextwin build.",
+      "catalogIntro_ja": "`zhparser` は静的リンクされた SCWS 1.2.3 を用いて中国語テキストの全文検索パースを行う PostgreSQL 拡張機能です。`dict.utf8.xdb` および `rules.utf8.ini` を `share/tsearch_data/` へ同梱した pgextwin 非公式 Windows x64 パッケージです。",
+      "limitationNotes_en": "No `shared_preload_libraries` entry is required; copy `lib/zhparser.dll`, `share/extension/*`, and `share/tsearch_data/*` into the PostgreSQL installation before running `CREATE EXTENSION zhparser;`. Bundles notices for PostgreSQL License (`zhparser`), BSD-3-Clause (SCWS 1.2.3), and the PHP License v3.01 / University of Washington notices present in `libscws/lock.c`.",
+      "limitationNotes_ja": "`shared_preload_libraries` は不要ですが、`CREATE EXTENSION zhparser;` の前に `lib/zhparser.dll`・`share/extension/*`・`share/tsearch_data/*` を PostgreSQL ディレクトリへ配置してください。PostgreSQL License（`zhparser`）、BSD-3-Clause（SCWS 1.2.3）、および `libscws/lock.c` に含まれる PHP License v3.01 / University of Washington の各通知を同梱します。",
+      "releaseNoteShort_en": "Draft release note (`{{RELEASE_DATE_UTC}}`): `zhparser` (`{{CONFIRMED_PACKAGE_VERSION}}`, upstream `v2.3` with statically linked SCWS `1.2.3`, PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64) is planned for inclusion with bundled `dict.utf8.xdb` and `rules.utf8.ini`. Checksums (`{{ASSET_SHA256_TABLE}}`) and details will be posted at `{{CATALOG_PAGE_URL_EN}}` and `{{RELEASE_TAG_URL}}`.",
+      "releaseNoteShort_ja": "公開前リリースノート（`{{RELEASE_DATE_UTC}}`）: `zhparser`（`{{CONFIRMED_PACKAGE_VERSION}}`、上流 `v2.3`・SCWS `1.2.3` 静的リンク、PostgreSQL `{{CONFIRMED_PG_MAJORS}}` Windows x64）を、`dict.utf8.xdb`・`rules.utf8.ini` 同梱で収録予定です。チェックサム（`{{ASSET_SHA256_TABLE}}`）および詳細は `{{CATALOG_PAGE_URL_JA}}`・`{{RELEASE_TAG_URL}}` に掲載予定です。"
+    },
+    "vectorscale": {
+      "category": "vector",
+      "upstreamRef": "0.9.1",
+      "verifiedPgMajors": [15, 16, 17, 18],
+      "unsupportedPgMajors": [19],
+      "prePublishConditionRequired": true,
+      "prePublishConditionMet": false,
+      "prePublishCondition": "Completion of permanent aggregate third-party NOTICE (THIRD_PARTY_NOTICES.txt) is required before public release.",
+      "catalogIntro_en": "`vectorscale` complements `pgvector` with high-performance indexing and search designed for large-scale vector workloads on Windows x64, prepared by pgextwin as an unofficial build.",
+      "catalogIntro_ja": "`vectorscale` は `pgvector` と連携し、大規模ベクトルデータ向けのインデックスおよび検索機能を提供する PostgreSQL 拡張機能です（pgextwin による非公式 Windows x64 パッケージ）。",
+      "limitationNotes_en": "Requires `pgvector` (extension `vector`) installed on the target PostgreSQL instance; no `shared_preload_libraries` entry is required, and it is enabled with `CREATE EXTENSION vectorscale CASCADE;`. Supported on PostgreSQL 15–18 only (PostgreSQL 19 is unsupported upstream while `pgrx =0.16.1` is pinned). Mandatory pre-publication condition: completion of the permanent aggregate third-party NOTICE (`THIRD_PARTY_NOTICES.txt`) is required before public release; do not treat or announce this package as published until that NOTICE is complete.",
+      "limitationNotes_ja": "対象 PostgreSQL インスタンスへの `pgvector`（`vector` 拡張）の導入が必須です。`shared_preload_libraries` は不要で、`CREATE EXTENSION vectorscale CASCADE;` で有効化できます。対応範囲は PostgreSQL 15〜18 のみです（上流が `pgrx =0.16.1` 固定のため PostgreSQL 19 は非対応）。**公開前必須条件**: 恒久集約 NOTICE（`THIRD_PARTY_NOTICES.txt`）の完成が公開前に必須であり、未了の間は公開済みとして扱わないでください。",
+      "releaseNoteShort_en": "Draft release note (`{{RELEASE_DATE_UTC}}`, pending permanent aggregate NOTICE completion): `vectorscale` (`{{CONFIRMED_PACKAGE_VERSION}}`, upstream `0.9.1`, PostgreSQL `{{CONFIRMED_PG_MAJORS}}` within PG15–18 Windows x64) is prepared for inclusion subject to completing `THIRD_PARTY_NOTICES.txt` before public release. Checksums (`{{ASSET_SHA256_TABLE}}`) and release links will be finalized at `{{CATALOG_PAGE_URL_EN}}` and `{{RELEASE_TAG_URL}}`.",
+      "releaseNoteShort_ja": "公開前リリースノート（`{{RELEASE_DATE_UTC}}`、恒久集約 NOTICE 完成待ち）: `vectorscale`（`{{CONFIRMED_PACKAGE_VERSION}}`、上流 `0.9.1`、PostgreSQL `{{CONFIRMED_PG_MAJORS}}`［PG15–18 枠］Windows x64）を、公開前の `THIRD_PARTY_NOTICES.txt` 完成を条件として収録準備しています。チェックサム（`{{ASSET_SHA256_TABLE}}`）および公開 URL は `{{CATALOG_PAGE_URL_JA}}`・`{{RELEASE_TAG_URL}}` で確定します。"
+    }
+  }
+}
