@@ -114,6 +114,43 @@ def readback(data, md_text):
     need("Run 0 件" not in md_text, "stale pg_statsinfo Run 0 claim still in MD")
     need("52429666400` `queued" not in md_text, "stale vectorscale queued claim still in MD")
     need("一括判断入力整理 `0/1 → 1/1`" in md_text, "missing progress line in MD")
+    need("最終サマリー統合 `0/1 → 1/1`" in md_text, "missing final integration progress line in MD")
+
+    # Verify newly integrated Step 6, B4 unachieved, Step 5 outreach, and presentation order
+    need(data["progress"]["finalSummaryIntegrationBefore"] == "0/1" and data["progress"]["finalSummaryIntegrationAfter"] == "1/1", "final summary integration progress drift")
+    expected_order = [
+        "pg_statsinfo",
+        "group_c1",
+        "group_b",
+        "group_a",
+        "odbc_fdw",
+        "non_included_classification",
+        "in_progress_list",
+        "upstream_outreach_approval",
+        "upstream_outreach_send",
+    ]
+    need(data["presentationOrder"] == expected_order, "presentationOrder drift")
+
+    unach = b4["unachievedDecisionInput"]
+    need(unach["targets"] == ["wrappers", "vectorscale"] and unach["countedAsAchieved"] == 0, "B4 unachieved targets overstated")
+    in_flight = {r["extension"]: r for r in unach["dotInFlightReferenceOnly"]}
+    for ext, rid in (("pg_graphql", 52436396402), ("wrappers", 52436587459), ("vectorscale", 52433379047)):
+        need(in_flight[ext]["runId"] == rid and in_flight[ext]["status"] == "in_progress" and in_flight[ext]["countedAsSuccess"] is False, f"{ext} in-flight reference drift")
+
+    s6 = sec["step6ImmediateApply"]
+    need(s6["mergeConflicts"] == 0 and s6["applyOrder"] == ["#32", "#33"], "step6 merge order/conflict drift")
+    need(s6["nonIncludedClassificationNumerator"] == "0/1" and s6["inProgressListNumerator"] == "0/1", "step6 parent numerator drift")
+    need(s6["pgagentApplyTimeCheckRetained"] is True and s6["appliedAfterFormalDecision"] is True, "step6 pgagent/timing guard drift")
+
+    s5 = sec["step5UpstreamOutreachReintegration"]
+    s5_src = json.loads((HERE / "step5-upstream-outreach-reintegration-input.json").read_text(encoding="utf-8"))
+    need(s5["approvedNumerator"] == "24/79" and s5["sentNumerator"] == "24/79" and s5["noSendExecuted"] is True, "step5 parent numerator/send guard drift")
+    need(s5["remainingTotal"] == s5_src["counts"]["remainingTotal"] == 55, "step5 remaining total drift")
+    need(s5["remainingBreakdown"] == {"defer": "0/1", "watch": "0/6", "hold": "0/48"}, "step5 breakdown drift")
+    need(s5["ready24ExcludedFromResend"] is True and s5["upstreamReplySeparateChannel"] is True and s5["existingFinalDrafts79ReferenceOnly"] is True, "step5 boundary drift")
+
+    for tok in ("STEP6-IMMEDIATE-APPLY-FINAL-VERIFICATION.md", "B4-UNACHIEVED-CENTRAL-DECISION-INPUT.md", "STEP5-UPSTREAM-OUTREACH-REINTEGRATION-INPUT.md", "pgagent", "defer 0/1", "watch 0/6", "hold 0/48", "52436396402", "52436587459", "52433379047"):
+        need(tok in md_text, f"MD missing integrated token {tok}")
     return True
 
 
@@ -134,6 +171,9 @@ class TestOwnerDecisionSummaryIntegrated(unittest.TestCase):
             lambda a, m: (a["reconciledSections"]["pgStatsinfo"].update(catalogCliMeasured="1/1"), m),
             lambda a, m: (a["limitations"].update(formalDecisionsMade=True), m),
             lambda a, m: (a, m + "\n技術未完は 0 件"),
+            lambda a, m: (a["reconciledSections"]["b4"]["unachievedDecisionInput"].update(countedAsAchieved=1), m),
+            lambda a, m: (a["reconciledSections"]["step5UpstreamOutreachReintegration"].update(noSendExecuted=False), m),
+            lambda a, m: (a["reconciledSections"]["step6ImmediateApply"].update(nonIncludedClassificationNumerator="1/1"), m),
         ]
         for mutate in mutations:
             altered = copy.deepcopy(self.data)

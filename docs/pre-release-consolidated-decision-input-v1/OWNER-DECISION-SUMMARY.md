@@ -2,9 +2,9 @@
 
 - 作成・最終統合日: `2026-12-29`
 - 対象パック: `pre-release-consolidated-decision-input-v1`（staging ドラフトPR `#1889`）
-- 統合反映元: `pg_statsinfo` delta（`pg-statsinfo-decision-evidence-delta.json`）・C1 delta（`c1-decision-evidence-delta.json`）・B3 delta（`b3-decision-evidence-delta.json`）・B4 delta（`b4-decision-evidence-delta.json`）・`#1895`（HEAD `370d7986fbbdab83d2cf9e26deeda5edd76f0e99`）
-- 今回の進捗: **一括判断入力整理 `0/1 → 1/1`**（判断そのもの・正式収録・公開・署名・マージ・上流送信・`workflow_dispatch` は未実施）
-- 親分子・正式分子（すべて不変）: `pg_statsinfo` `0/1`・グループC1 `0/3`・グループB候補 `14/26`（B4 `0/5`）・グループA `0/3`・`odbc_fdw` `0/1`・上流承認 `24/79`／実送信 `24/79`（新規分母・新規ゲート・新規未完了項目の追加なし）
+- 統合反映元: `pg_statsinfo` delta・C1 delta・B3 delta・B4 delta・`#1895`（HEAD `370d7986fbbdab83d2cf9e26deeda5edd76f0e99`）・第6手即時適用最終照合（`STEP6-IMMEDIATE-APPLY-FINAL-VERIFICATION.md`）・B4未達直接入力（`B4-UNACHIEVED-CENTRAL-DECISION-INPUT.md`）・第5手上流連絡再統合入力（`STEP5-UPSTREAM-OUTREACH-REINTEGRATION-INPUT.md` / `step5-upstream-outreach-reintegration-input.json`）
+- 今回の進捗: **一括判断入力整理 `0/1 → 1/1`**／**最終サマリー統合 `0/1 → 1/1`**（判断そのもの・正式収録・公開・署名・マージ・上流送信・`workflow_dispatch` は未実施）
+- 親分子・正式分子（すべて不変）: `pg_statsinfo` `0/1`・グループC1 `0/3`・グループB候補 `14/26`（B4 `0/5`）・グループA `0/3`・`odbc_fdw` `0/1`・非収録ページ分類 `0/1`・対応中一覧 `0/1`・上流承認 `24/79`／実送信 `24/79`（新規分母・新規ゲート・新規未完了項目の追加なし）
 
 ## 全対象マトリクス（probe／機能保証実測／中央接続ready／判断の現在値）
 
@@ -31,6 +31,8 @@
 | **D5** | 据え置き 5件（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`） | **A: 5件すべて据え置き（`out-of-scope` 維持）確定** | 据え置き確認のみ |
 | **D6** | グループA 3件（`pg_stat_kcache`・`pg_uuidv7`・`pg_similarity`） | **A: 3件まとめて正式収録** | 新規準備なし・判断待ち（`0/3`） |
 | **D7** | `odbc_fdw` 1件（PG15–19 正式収録更新） | **A: 正式収録更新を承認** | 新規準備なし・判断待ち（`0/1`） |
+| **第6手** | 非収録ページ分類（`0/1`）→ 対応中一覧（`0/1`） | **正式収録確定後に `catalog` `#32`→`#33` 即適用**（`pgagent` 分類は適用時に最終確認） | 競合0・validate PASS 確認済み |
+| **第5手** | 上流連絡 承認（`24/79`）→ 実送信（`24/79`） | **残55件（`defer 0/1`・`watch 0/6`・`hold 0/48`）を判断3結果で再統合**（`ready 24/24` 再送除外・送信未実施） | 既存文面 `79/79` 参照のみ |
 
 ## D1. `pg_statsinfo`（PG18 監視セット単枠）
 
@@ -73,6 +75,9 @@
   - `wrappers`: 既存 `#1876` Run `52418443528` PASS（PG18 `auth0_fdw` 21/21、`formalFeatureScopeSelected: false`）＋ `#1884`（HEAD `7958e011`）＋ **dot 中央アダプタ PR `#1897` Run `52429660963`（Artifact `18107190603`）・`52431690297`（Artifact `18107048451`）・`52433925898`（HEAD `ecb2cbb1`, Artifact `18107399309`）いずれも `completed/failure` 確定（未達成・原因未確定・成功扱いしない）**
   - `vectorscale`: 既存 `#1874` Run `52412324972` PASS ＋ `#1887` ＋ **dot 中央ネイティブ PG18 probe Run `52429666400` `failure`（Artifact `18107223297`、原因未確定・成功扱いしない）＋ PR `#1898` Run `52433379047`（HEAD `a8af302a`、`queued`→`in_progress` 結果未確定・成功扱いしない）**
 - **推奨とその理由**: **選択肢 A または B（現時点は失敗 2 件の原因未確定・dot 実測待ち）**。`pg_graphql`・`pg_jsonschema` は中央実測まで検収済みである一方、`wrappers`（Run `52429660963`）と `vectorscale`（Run `52429666400`）は失敗・原因未確定のため成功扱いせず、分離判断または再確認待ちとするのが安全。
+- **B4 未達2件（`wrappers`・`vectorscale`）の直接判断入力・dot 進行中参照**:
+  - 未達成2件は成功に数えず（B4 中央実測 `2/4`・親分子グループB候補 `14/26`・B4 `0/5` 不変）、`B4-UNACHIEVED-CENTRAL-DECISION-INPUT.md` に **(A) 今回見送り / (B) 再実測待ち / (C) 条件付き保留（次バッチ送り）** の選択肢・影響・判断後即適用入力を整備済み。
+  - dot 実施中の `pg_graphql` Run `52436396402`・`wrappers` Run `52436587459`・`vectorscale` Run `52433379047` はいずれも `in_progress`（結果未確定）のため参照のみとし、達成計上・実装変更は行わない。
 - **判断を保留した場合の影響**: B4 正式 `0/5` の確定および `pg_jsonschema` の `not-included.json` 同時削除・非収録ページ件数確定（`#1850`）が後ろ倒しとなる。
 
 ## D4. グループB3（`pg_parquet`・`parquet_fdw`・`parquet_s3_fdw`＋B既完了14件）
@@ -125,6 +130,21 @@
   - `#1841`（Run `52308418807` PASS・5 パッケージ + 5 NOTICE ZIP 全量検証）、`#1824`、`#1751`。既存実測 PASS 済み・新規準備なし・判断待ち。
 - **推奨とその理由**: **選択肢 A**。PG15–19 全枠と NOTICE ZIP まで検証済みで、残る作業は正式署名とレジストリ更新適用のみ。
 - **判断を保留した場合の影響**: `odbc_fdw` の PG15–19 最新配布とレジストリ更新が今回バッチに反映されない。
+
+## 正式収録確定後の即適用・再統合ステップ（残工程順: 第6手 → 第5手）
+
+### 非収録ページ分類（`0/1`）→ 対応中一覧（`0/1`）［第6手即時適用最終再確認］
+
+- **適用入力・検証結果**: `STEP6-IMMEDIATE-APPLY-FINAL-VERIFICATION.md` にて `pgextwin/catalog` `#32`（HEAD `cbfd729d`）→ `#33`（HEAD `5343284d`）の順次統合が **競合 0 件・`validate` 相当および単体テスト全件 PASS**、非収録30件4分類（`10/7/5/8`）・対応中一覧10件と現在候補状況に矛盾 0 件であることを実測確認済み。
+- **正式収録判断後の適用**: 正式収録確定後（親分子 `0/1` はそれまで不変）に `#32` → `#33` の順で反映し、収録確定分 $k$ 件を非収録・対応中一覧から控除する。
+- **`pgagent` 分類の適用時確認事項**: `#33` の承認4分類ベースライン（`10/7/5/8`）と `2026-12-29 00:11 JST` 正式収録見送り確定（`out-of-scope` 移行要否、`#33 reviewNotes` および `#1850` 記録済み）を、正式収録確定後の一括反映時に最終確認して適用する。
+
+### 上流連絡の承認（`24/79`）→ 実送信（`24/79`）［第5手再統合直接入力］
+
+- **再統合入力**: `STEP5-UPSTREAM-OUTREACH-REINTEGRATION-INPUT.md` および機械照合用 JSON `step5-upstream-outreach-reintegration-input.json`（承認 `24/79`・実送信 `24/79` 不変、送信なし）。既存の送信前最終文面 `79/79` 件は参照のみとし、再作成・転記は行わない。
+- **残55件の内訳と正式収録判断3結果ごとの条件**:
+  - **`defer 0/1`・`watch 0/6`・`hold 0/48`** の各区分について、正式収録判断が **収録**（配布物・NOTICE・公開URLおよび保留解除要件の充足で承認提示へ進み、前提差分があれば文面差し替え）／**据え置き**（原則は保留維持、オーナー明示承認時のみ未配布前提文面へ差し替え）／**対象外**（送信対象外・差し替え不要）の3分岐で再統合する。
+- **境界ルール**: `ready 24/24` 実送信済みは完了として再送対象から除外し、`set_user` 等の上流返信対応は別チャネル管理（本入力の対象外）。個別の私的内容・許可待ち詳細は非記載。
 
 ## オーナー回答用 1 行テンプレート（コピー用）
 
