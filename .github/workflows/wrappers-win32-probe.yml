@@ -1,13 +1,13 @@
-name: wrappers Windows candidate probe (PG18 x64)
+name: wrappers central adapter candidate (PG18 x64)
 on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Exact PG18 candidate commit SHA
+        description: Exact candidate commit SHA
         required: true
         type: string
       probe_feature:
-        description: Explicit fixture feature selection (auth0_fdw; no distribution decision)
+        description: Explicit Auth0-only candidate fixture selection
         required: true
         type: string
 permissions:
@@ -27,16 +27,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Execute one PG18 x64 candidate frame
+      - name: Execute one PG18 Auth0 central adapter diagnostic
         shell: pwsh
         env:
           PROBE_FEATURE: ${{ inputs.probe_feature }}
-        run: ./candidate/wrappers-win32/probe.ps1 -ConfigPath ./candidate/wrappers-win32/input.json -ProbeFeature $env:PROBE_FEATURE
+        run: ./candidate/wrappers-central-win32/central-probe.ps1 -ProbeFeature $env:PROBE_FEATURE
       - name: Upload receipt only
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: wrappers-pg18-receipt
-          path: ${{ runner.temp }}/candidate-probe-receipt.json
+          name: wrappers-pg18-central-receipt
+          path: ${{ runner.temp }}/wrappers-central-receipt.json
           if-no-files-found: error
           retention-days: 7

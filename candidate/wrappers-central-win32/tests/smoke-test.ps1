@@ -1,137 +1,108 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$PgRoot,
-
-    [Parameter(Mandatory = $true)]
-    [int]$PgPort,
-
-    [Parameter(Mandatory = $true)]
-    [ValidateSet(15, 16, 17, 18)]
-    [int]$PostgreSqlMajor,
-
-    [string]$FixtureSourcePath = ""
+    [Parameter(Mandatory=$true)][string]$PgRoot,
+    [Parameter(Mandatory=$true)][int]$PgPort,
+    [Parameter(Mandatory=$true)][ValidateSet(15,16,17,18)][int]$PostgreSqlMajor,
+    [switch]$ExistingProbeServer,
+    [string]$ExistingProbeDataDir = '',
+    [string]$FixtureSourcePath = ''
 )
-
 Set-StrictMode -Version Latest
-$ErrorActionPreference = "Stop"
-
-$bin = Join-Path $PgRoot "bin"
-$version = (& (Join-Path $bin "pg_config.exe") --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $version -notmatch ("^PostgreSQL " + $PostgreSqlMajor + "\.")) {
+$ErrorActionPreference='Stop'
+$bin = Join-Path $PgRoot 'bin'
+$version = (& (Join-Path $bin 'pg_config.exe') --version).Trim()
+if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL ' + $PostgreSqlMajor + '\.')) {
     throw "Wrong PostgreSQL major: $version"
 }
-
-$expectedCases = @(
-    "auth0-handler-validator",
-    "bootstrap-columns",
-    "bootstrap-primary-key",
-    "bootstrap-types",
-    "extension-version",
-    "http-401-fdw-error",
-    "https-to-http-rejected",
-    "invalid-url-fdw-error",
-    "malformed-json-fdw-error",
-    "query-after-error",
-    "second-page-filter",
-    "stats-create-times",
-    "two-pages-51-rows",
-    "upstream-filter-none",
-    "upstream-filter-one",
-    "upstream-full-row-21-columns",
-    "upstream-projection",
-    "validator-both-key-options",
-    "validator-missing-object",
-    "validator-missing-url",
-    "validator-neither-key"
-)
-
-$sql = Join-Path $PSScriptRoot "smoke.sql"
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
-$fixtureLauncher = Join-Path $repoRoot "candidate\wrappers-win32\fixture_server.py"
-$expectedFixtureBlob = "3280ee672fa64bd2b9b76970b6a9bfda86ebd327"
-
-$tempRoot = [IO.Directory]::CreateTempSubdirectory("pgextwin-wrappers-central-").FullName
-$dataDir = Join-Path $tempRoot "data"
-$logFile = Join-Path $tempRoot "postgres.log"
+$names = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'functional-cases.json') -Raw | ConvertFrom-Json)
+if ($names.Count -lt 1 -or @($names | Sort-Object -Unique).Count -ne $names.Count) { throw 'Duplicate or empty expected functional case IDs' }
+$sql = Join-Path $PSScriptRoot 'smoke.sql'
+$root = $null
+$data = $null
+$ownedServerAttempted = $false
+$receipt = $null
 $fixtureProcess = $null
-$serverStarted = $false
-
 try {
-    if (-not $FixtureSourcePath -or -not (Test-Path -LiteralPath $FixtureSourcePath -PathType Leaf)) {
-        throw "Pinned upstream Auth0 fixture source (wrappers/dockerfiles/auth0/server.py) must be supplied via -FixtureSourcePath."
-    }
-    $actualBlob = (& git hash-object --no-filters -- $FixtureSourcePath).Trim()
-    if ($LASTEXITCODE -ne 0 -or $actualBlob -cne $expectedFixtureBlob) {
-        throw "Pinned Auth0 fixture blob mismatch: expected $expectedFixtureBlob, got $actualBlob"
-    }
-    if (-not (Test-Path -LiteralPath $fixtureLauncher -PathType Leaf)) {
-        throw "Auth0 loopback fixture launcher not found at $fixtureLauncher (stack #1876 before central execution)."
-    }
-
-    $python = (Get-Command python.exe -ErrorAction Stop).Source
-    $fixtureProcess = Start-Process -FilePath $python `
-        -ArgumentList @("-u", ('"' + $fixtureLauncher + '"'), ('"' + $FixtureSourcePath + '"')) `
-        -PassThru -NoNewWindow `
-        -RedirectStandardOutput (Join-Path $tempRoot "fixture.stdout") `
-        -RedirectStandardError (Join-Path $tempRoot "fixture.stderr")
-
-    $ready = $false
-    for ($i = 0; $i -lt 30; $i++) {
-        if ($fixtureProcess.HasExited) { throw "Local Auth0 fixture exited before ready." }
-        try {
-            $resp = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:3796/" -NoProxy -TimeoutSec 2
-            if ($resp.StatusCode -eq 200) { $ready = $true; break }
-        } catch {
-            Start-Sleep -Seconds 1
+    if ($ExistingProbeServer) {
+        # This mode is only for the owned runner fixture, never a local user DB.
+        $expected = Join-Path $env:RUNNER_TEMP 'bounded-probe-wrappers/data'
+        if (-not $ExistingProbeDataDir -or [IO.Path]::GetFullPath($ExistingProbeDataDir) -ine [IO.Path]::GetFullPath($expected) -or
+            -not (Test-Path -LiteralPath (Join-Path $ExistingProbeDataDir 'postmaster.pid'))) {
+            throw 'existing server is not the owned probe cluster'
         }
+        $actual = (& (Join-Path $bin 'psql.exe') -X -w -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p $PgPort -U postgres -d postgres -c 'SHOW data_directory').Trim()
+        if ($LASTEXITCODE -ne 0 -or [IO.Path]::GetFullPath($actual) -ine [IO.Path]::GetFullPath($expected)) { throw 'existing server data directory differs' }
+    } else {
+        # Standalone candidate path needs the same authorized, fixed upstream
+        # source. No live service, trust-store changes or source retrieval.
+        if (-not $FixtureSourcePath) { $FixtureSourcePath = Join-Path (Split-Path -Parent $PSScriptRoot) 'build/fixture/auth0-source.py' }
+        if (-not (Test-Path -LiteralPath $FixtureSourcePath -PathType Leaf)) { throw 'pinned Auth0 fixture source not supplied' }
+        $fixtureBlob = (& git hash-object --no-filters -- $FixtureSourcePath).Trim()
+        if ($LASTEXITCODE -ne 0 -or $fixtureBlob -cne '3280ee672fa64bd2b9b76970b6a9bfda86ebd327') { throw 'pinned Auth0 fixture bytes differ' }
+        $launcher = Join-Path (Split-Path -Parent $PSScriptRoot) 'fixture_server.py'
+        if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw 'Auth0 fixture launcher not supplied' }
+        $root = [IO.Directory]::CreateTempSubdirectory('pgextwin-wrappers-').FullName
+        $python=(Get-Command python.exe -ErrorAction Stop).Source
+        $fixtureProcess=Start-Process -FilePath $python -ArgumentList @('-u',('"'+$launcher+'"'),('"'+$FixtureSourcePath+'"')) -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $root 'fixture.stdout') -RedirectStandardError (Join-Path $root 'fixture.stderr')
+        $ready=$false
+        for ($i=0;$i -lt 30;$i++) {
+            if ($fixtureProcess.HasExited) { throw 'local Auth0 fixture exited before ready' }
+            try { $check=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:3796/' -NoProxy -TimeoutSec 2; if ($check.StatusCode -eq 200) { $ready=$true;break } } catch { Start-Sleep -Seconds 1 }
+        }
+        if (-not $ready) { throw 'Auth0 fixture not ready' }
+        $env:NO_PROXY='127.0.0.1,localhost'
+        $data = Join-Path $root 'data'
+        $log = Join-Path $root 'postgres.log'
+        & (Join-Path $bin 'initdb.exe') -D $data -U postgres -A trust --encoding=UTF8 --no-locale | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'initdb failed' }
+        # Same file-backed pg_ctl parent wait as successful #1801; no shared
+        # pipe inherited by the PostgreSQL worker.
+        $startOut = Join-Path $root 'pgctl-start.stdout'
+        $startErr = Join-Path $root 'pgctl-start.stderr'
+        $startArgs = @('-D',('"'+$data+'"'),'-l',('"'+$log+'"'),'-o',('"-h 127.0.0.1 -p '+$PgPort+'"'),'-t','60','-w','start')
+        $ownedServerAttempted = $true
+        $process = Start-Process -FilePath (Join-Path $bin 'pg_ctl.exe') -ArgumentList $startArgs -PassThru -NoNewWindow -RedirectStandardOutput $startOut -RedirectStandardError $startErr
+        try {
+            if (-not $process.WaitForExit(90000)) { throw 'pg_ctl parent did not exit after startup deadline' }
+            if (Test-Path -LiteralPath $startOut) { Get-Content -LiteralPath $startOut | Out-Host }
+            if (Test-Path -LiteralPath $startErr) { Get-Content -LiteralPath $startErr | Out-Host }
+            if ($process.ExitCode -ne 0) { throw "pg_ctl start exit $($process.ExitCode)" }
+        } finally { $process.Dispose() }
     }
-    if (-not $ready) { throw "Local Auth0 fixture did not become ready on 127.0.0.1:3796." }
 
-    $env:NO_PROXY = "127.0.0.1,localhost"
-    & (Join-Path $bin "initdb.exe") -D $dataDir -U postgres -A trust --encoding=UTF8 --no-locale | Out-Host
-    if ($LASTEXITCODE -ne 0) { throw "initdb failed." }
-
-    $startOut = Join-Path $tempRoot "pgctl-start.stdout"
-    $startErr = Join-Path $tempRoot "pgctl-start.stderr"
-    $startArgs = @("-D", ('"' + $dataDir + '"'), "-l", ('"' + $logFile + '"'), "-o", ('"-h 127.0.0.1 -p ' + $PgPort + '"'), "-t", "60", "-w", "start")
-    $serverStarted = $true
-    $proc = Start-Process -FilePath (Join-Path $bin "pg_ctl.exe") -ArgumentList $startArgs -PassThru -NoNewWindow -RedirectStandardOutput $startOut -RedirectStandardError $startErr
-    try {
-        if (-not $proc.WaitForExit(90000)) { throw "pg_ctl start timed out after 90s." }
-        if ($proc.ExitCode -ne 0) { throw "pg_ctl start failed with exit code $($proc.ExitCode)." }
-    } finally {
-        $proc.Dispose()
-    }
-
-    $rows = @(& (Join-Path $bin "psql.exe") -X -w -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p $PgPort -U postgres -d postgres -f $sql)
-    if ($LASTEXITCODE -ne 0) { throw "wrappers central smoke.sql failed." }
-
-    $matched = @($rows | Where-Object { $_ -cmatch "^FUNCTIONAL_OK:" })
-    if ($matched.Count -ne $expectedCases.Count) {
-        throw "Functional case count mismatch: $($matched.Count)/$($expectedCases.Count)"
-    }
-    foreach ($id in $expectedCases) {
-        if (@($matched | Where-Object { $_ -ceq ("FUNCTIONAL_OK:" + $id) }).Count -ne 1) {
-            throw "Missing or duplicate functional case marker: $id"
+    $rows = @(& (Join-Path $bin 'psql.exe') -X -w -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p $PgPort -U postgres -d postgres -f $sql)
+    if ($LASTEXITCODE -ne 0) { throw 'wrappers functional SQL failed' }
+    $matched = @($rows | Where-Object { $_ -cmatch '^FUNCTIONAL_OK:' })
+    if ($matched.Count -ne $names.Count) { throw "Functional case count differs: $($matched.Count)/$($names.Count)" }
+    foreach ($id in $names) {
+        if (@($matched | Where-Object { $_ -ceq ('FUNCTIONAL_OK:'+$id) }).Count -ne 1) {
+            throw "Missing or duplicate functional SQL result: $id"
         }
     }
     $rows | Where-Object { $_ } | Out-Host
+    $receipt = [ordered]@{
+        count=$names.Count; passed=$matched.Count; caseIds=@($names);
+        sqlSha256=(Get-FileHash -LiteralPath $sql -Algorithm SHA256).Hash.ToLowerInvariant();
+        loopbackOnly=$true; usedExistingProbeServer=[bool]$ExistingProbeServer;
+        serverStopped=$null; txRolledBack=$true; feature='auth0_fdw'; liveService=$false; tlsPositiveVerified=$false
+    }
 } finally {
-    if ($null -ne $fixtureProcess) {
-        try {
-            if (-not $fixtureProcess.HasExited) {
-                $fixtureProcess.Kill()
-                $fixtureProcess.WaitForExit(10000) | Out-Null
-            }
-        } finally {
-            $fixtureProcess.Dispose()
+    try {
+        if ($null -ne $fixtureProcess) {
+            try { if (-not $fixtureProcess.HasExited) { $fixtureProcess.Kill(); if (-not $fixtureProcess.WaitForExit(10000)) { throw 'Auth0 fixture did not exit' } } }
+            finally { $fixtureProcess.Dispose() }
         }
+    } finally {
+    if (-not $ExistingProbeServer -and $null -ne $root) {
+        if ($ownedServerAttempted -and (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid'))) {
+            & (Join-Path $bin 'pg_ctl.exe') -D $data -m fast -w stop | Out-Host
+            if ($LASTEXITCODE -ne 0 -or (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid'))) {
+                throw 'owned functional PostgreSQL server did not stop'
+            }
+        }
+        Remove-Item -LiteralPath $root -Recurse -Force
+        if ($null -ne $receipt) { $receipt.serverStopped = $true }
     }
-    if ($serverStarted -and (Test-Path -LiteralPath (Join-Path $dataDir "postmaster.pid"))) {
-        & (Join-Path $bin "pg_ctl.exe") -D $dataDir -m fast -w stop | Out-Host
-    }
-    if (Test-Path -LiteralPath $tempRoot) {
-        Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
+'WRAPPERS_SMOKE_RECEIPT:' + ($receipt | ConvertTo-Json -Depth 8 -Compress)

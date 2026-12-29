@@ -1,0 +1,80 @@
+{
+  "schema": "pgextwin.windows-candidate-probe/v1",
+  "candidateOnly": true,
+  "extension": "wrappers",
+  "upstreamRepo": "supabase/wrappers",
+  "tag": "v0.6.4",
+  "commit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
+  "license": "Apache-2.0",
+  "licensePath": "LICENSE",
+  "licenseGitBlob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+  "manifestPath": "wrappers/Cargo.toml",
+  "manifestGitBlob": "1416362ae7142ca22b4de586c96d2552f88c0e44",
+  "rootManifestGitBlob": "2d6eea2e36f6c678d7d3725c269c322a58588765",
+  "controlPath": "wrappers/wrappers.control",
+  "controlGitBlob": "c54c96b9fa9f43ea5598bd64f07255b564392f2a",
+  "pgrxVersion": "0.19.2",
+  "packageVersion": "0.6.4",
+  "pgMajor": 18,
+  "architecture": "x64",
+  "lockMode": "upstream-lock",
+  "lockGitBlob": "1f955750795758aa191e42d12e248fdb85c7ec24",
+  "expectedLockPackages": 1010,
+  "features": [
+    "pg18",
+    "auth0_fdw"
+  ],
+  "target": "x86_64-pc-windows-msvc",
+  "postgresql": {
+    "version": "18.7-4",
+    "file": "postgresql-18.7-4-windows-x64-binaries.zip",
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
+    "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+    "sourceStagingPr": 1785,
+    "sourceHead": "0a87bea6f3b6ca0215464a51d1a27dd81cb48e45",
+    "sourceRun": 52322250222
+  },
+  "tools": {
+    "rust": "1.97.1",
+    "rustSource": "https://github.com/rust-lang/rust/tree/1.97.1",
+    "cargoAbout": "0.9.3",
+    "cargoAboutSource": "https://github.com/EmbarkStudios/cargo-about/releases/tag/0.9.3",
+    "cargoDeny": "0.22.3",
+    "cargoDenySource": "https://github.com/EmbarkStudios/cargo-deny/releases/tag/0.22.3",
+    "candidateSelectionOnly": true,
+    "llvmAndMsvc": "runner toolchain measured, no independent version pin supplied",
+    "rustEvidence": "upstream workspace rust-version and test_wrappers.yml, fixed tag src/version"
+  },
+  "input": {
+    "pr": 1763,
+    "head": "fdd5352f9edaaddc08d513dc97f0811317daf48a"
+  },
+  "smokeSql": "CREATE EXTENSION wrappers;\nCREATE FOREIGN DATA WRAPPER auth0_wrapper HANDLER auth0_fdw_handler VALIDATOR auth0_fdw_validator;\nCREATE SERVER auth0_server FOREIGN DATA WRAPPER auth0_wrapper OPTIONS (url 'http://127.0.0.1:3796', api_key 'fixture-only');\nCREATE FOREIGN TABLE auth0_users (user_id text, logins_count integer, blocked boolean) SERVER auth0_server OPTIONS (object 'users');\nDO $$\nDECLARE n integer; logins integer; unblocked boolean;\nBEGIN\n SELECT count(*), min(logins_count), bool_and(NOT blocked) INTO n, logins, unblocked FROM auth0_users;\n IF n <> 1 OR logins IS DISTINCT FROM 1 OR unblocked IS DISTINCT FROM TRUE THEN\n  RAISE EXCEPTION 'Auth0 representative FDW fixture query mismatch';\n END IF;\nEND $$;\nSELECT 'PROBE_OK';",
+  "outputPolicy": {
+    "candidateZip": "runner scratch only",
+    "artifact": "receipt JSON only",
+    "officialInclusion": false,
+    "publication": false,
+    "signature": false
+  },
+  "probeFeature": "auth0_fdw",
+  "formalFeatureScopeSelected": false,
+  "localManifests": [
+    {
+      "path": "supabase-wrappers/Cargo.toml",
+      "gitBlob": "f12b11966a2561725b0f125aa964a0261199b310"
+    },
+    {
+      "path": "supabase-wrappers-macros/Cargo.toml",
+      "gitBlob": "69f6ee306cae37f1430833e8a47a5d06260fb8ae"
+    }
+  ],
+  "fixture": {
+    "sourcePath": "wrappers/dockerfiles/auth0/server.py",
+    "sourceGitBlob": "3280ee672fa64bd2b9b76970b6a9bfda86ebd327",
+    "upstreamTestPath": "wrappers/src/fdw/auth0_fdw/tests.rs",
+    "upstreamTestBlob": "6bdca70a427588baa182916c6a332fd7fc19f08f",
+    "loopbackOnly": true,
+    "realService": false
+  }
+}

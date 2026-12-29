@@ -33,13 +33,15 @@
         "pr": 1852,
         "head": "49531ea2365cede4da893238fb362ab92348d184",
         "runId": 52374616587,
-        "secondaryCancelledRunId": 52375209591
+        "secondaryCancelledRunId": 52375209591,
+        "conclusion": "success"
       },
       "pg16": {
         "pr": 1851,
         "head": "990f59aaaf3c372963e14fc5f0e449b4673090b6",
         "runId": 52374610474,
-        "secondaryCancelledRunId": 52375201983
+        "secondaryCancelledRunId": 52375201983,
+        "conclusion": "success"
       },
       "pg17": {
         "pr": 1847,
@@ -78,12 +80,29 @@
     "probeFeature": "auth0_fdw",
     "formalFeatureScopeSelected": false,
     "cargoFeaturesByMajor": {
-      "15": ["pg15", "auth0_fdw"],
-      "16": ["pg16", "auth0_fdw"],
-      "17": ["pg17", "auth0_fdw"],
-      "18": ["pg18", "auth0_fdw"]
+      "15": [
+        "pg15",
+        "auth0_fdw"
+      ],
+      "16": [
+        "pg16",
+        "auth0_fdw"
+      ],
+      "17": [
+        "pg17",
+        "auth0_fdw"
+      ],
+      "18": [
+        "pg18",
+        "auth0_fdw"
+      ]
     },
-    "upstreamSourceModified": false
+    "upstreamSourceModified": true,
+    "toolchain": {
+      "kind": "pgrx",
+      "pgrxVersion": "0.19.2",
+      "rustToolchain": "1.97.1"
+    }
   },
   "adapter": {
     "path": "adapter.ps1"
@@ -94,54 +113,86 @@
     "files": [
       {
         "repositoryPath": "licenses/LICENSE",
-        "upstreamPath": "LICENSE",
-        "upstreamBlob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
-        "k4Verification": "upstream-blob-exact"
+        "upstreamPath": "LICENSE"
       },
       {
-        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
-        "upstreamPath": null,
-        "upstreamBlob": null,
-        "k4Verification": "generated-selected-fdw-cargo-lock-closure-and-owner-approval-required"
+        "repositoryPath": "licenses/LICENSE-supabase-wrappers",
+        "upstreamPath": "supabase-wrappers/LICENSE"
+      },
+      {
+        "repositoryPath": "licenses/LICENSE-supabase-wrappers-macros",
+        "upstreamPath": "supabase-wrappers-macros/LICENSE"
       }
-    ],
-    "workspaceSubLicenses": [
-      "supabase-wrappers/LICENSE",
-      "supabase-wrappers-macros/LICENSE"
     ]
   },
   "packaging": {
     "files": [
       {
         "source": "buildOutput",
-        "path": "Release/wrappers.dll",
-        "destination": "lib/wrappers.dll",
-        "targets": ["install", "zip"]
+        "path": "Release/wrappers-0.6.4.dll",
+        "destination": "lib/wrappers-0.6.4.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
       },
       {
         "source": "buildOutput",
         "path": "Release/wrappers.control",
         "destination": "share/extension/wrappers.control",
-        "targets": ["install", "zip"]
+        "targets": [
+          "install",
+          "zip"
+        ]
       },
       {
         "source": "buildOutput",
         "path": "Release/wrappers--0.6.4.sql",
         "destination": "share/extension/wrappers--0.6.4.sql",
-        "targets": ["install", "zip"]
+        "targets": [
+          "install",
+          "zip"
+        ]
       },
       {
         "source": "license",
         "path": "licenses/LICENSE",
         "destination": "LICENSE",
-        "targets": ["zip"]
+        "targets": [
+          "zip"
+        ]
       },
       {
         "source": "license",
-        "path": "licenses/THIRD-PARTY-NOTICES.md",
-        "destination": "THIRD-PARTY-NOTICES.md",
-        "targets": ["zip"]
+        "path": "licenses/LICENSE-supabase-wrappers",
+        "destination": "LICENSES/supabase-wrappers/LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE-supabase-wrappers-macros",
+        "destination": "LICENSES/supabase-wrappers-macros/LICENSE",
+        "targets": [
+          "zip"
+        ]
       }
+    ],
+    "packageInfo": [
+      "candidateOnly=true",
+      "extension={extensionName}",
+      "version={version}",
+      "pgMajor={pgMajor}",
+      "upstreamCommit={upstreamCommit}",
+      "aggregateNoticeOriginalSupplied=false",
+      "centralRuntimeReady=false"
     ]
+  },
+  "centralRuntimeReady": false,
+  "aggregateNoticeOriginalSupplied": false,
+  "tests": {
+    "contract": "tests/test-contract.json",
+    "smokeTest": "tests/smoke-test.ps1"
   }
 }
