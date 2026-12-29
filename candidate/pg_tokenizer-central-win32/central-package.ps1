@@ -7,9 +7,47 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-foreach ($fixed in @(@{path='scripts/windows-package.ps1';blob='57f0b2a30e218a8c9f36986bb7a99455664497d8'},@{path='scripts/verify-license-bytes.py';blob='3673db972d2f7b3bac68846b700371e34de62303'})) {
- if ((& git -C $repo hash-object --path=$($fixed.path) -- (Join-Path $repo $fixed.path)).Trim() -cne $fixed.blob -or $LASTEXITCODE -ne 0) { throw 'Existing shared implementation differs' }
-}
+# Checkout may have converted tracked LF bytes to CRLF before autocrlf is disabled.
+# Check the immutable tree and allow only that exact checkout transformation.
+$verifyShared=@'
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+
+def check_worktree(expected, current):
+    if current == expected:
+        return False
+    if current.replace(b"\r\n", b"\n") == expected and b"\r\n" not in expected:
+        return True
+    raise ValueError("Shared implementation differs beyond checkout CRLF")
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args])
+
+def verify(repo, relative, pin):
+    tree = git(repo, "rev-parse", "HEAD:" + relative).decode().strip()
+    original = git(repo, "cat-file", "blob", "HEAD:" + relative)
+    blob = hashlib.sha1(b"blob " + str(len(original)).encode() + b"\0" + original).hexdigest()
+    if tree != pin or blob != pin:
+        raise ValueError("Tracked shared implementation differs: " + relative)
+    path = repo / relative
+    if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(repo):
+        raise ValueError("Shared worktree path differs: " + relative)
+    restored = check_worktree(original, path.read_bytes())
+    if restored:
+        path.write_bytes(original)
+    if path.read_bytes() != original:
+        raise ValueError("Shared worktree readback differs: " + relative)
+    print("Shared implementation verified:", relative, pin, "checkoutCRLFRestored=" + str(restored))
+
+if __name__ == "__main__":
+    repo = Path(sys.argv[1]).resolve(strict=True)
+    verify(repo, "scripts/windows-package.ps1", "57f0b2a30e218a8c9f36986bb7a99455664497d8")
+    verify(repo, "scripts/verify-license-bytes.py", "3673db972d2f7b3bac68846b700371e34de62303")
+'@
+& python -B -c $verifyShared $repo
+if ($LASTEXITCODE -ne 0) { throw 'Existing shared implementation differs' }
 $decl=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'extension.template.json') | ConvertFrom-Json -AsHashtable
 $pins=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'static-license-input.json') | ConvertFrom-Json
 if (-not $pins.candidateOnly -or $pins.formalPackageReady -or $pins.fullTransitiveNoticeClosure) { throw 'Candidate scope mismatch' }
