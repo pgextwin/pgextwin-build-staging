@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import unittest
 
 HERE = Path(__file__).resolve().parent
@@ -85,6 +86,14 @@ class CentralInput(unittest.TestCase):
     def test_native_fixture_and_prerequisite_binding(self):
         for name, expected in INPUT["fixture"]["files"].items():
             self.assertEqual(blob((BASE/"tests"/name).read_bytes()), expected)
+            self.assertEqual(blob((HERE/"tests"/name).read_bytes()), expected)
+        self.assertEqual((HERE/"adapter-input.json").read_bytes(), (BASE/"input.json").read_bytes())
+        self.assertEqual(TEMPLATE["tests"], {"contract":"tests/test-contract.json", "smokeTest":"tests/smoke-test.ps1"})
+        self.assertEqual(TEMPLATE["candidateRuntimeMap"]["usesExistingFunctionalContract"], "tests/test-contract.json")
+        self.assertIn("New-Item -ItemType Directory -Path $buildOutput", PROBE)
+        self.assertIn("Candidate build output must be an ordinary empty directory", ADAPTER)
+        self.assertIn("(Join-Path $central 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18", PROBE)
+        self.assertNotIn("-ExistingProbeServer -ExistingProbeDataDir $data", PROBE)
         self.assertEqual(CFG["vectorDependency"]["scope"], "local smoke prerequisite only; not bundled")
         self.assertEqual(CFG["vectorDependency"]["assetId"], 956109957)
         self.assertIn("Download $c.vectorDependency.url $vZip $c.vectorDependency.sha256", PROBE)
@@ -99,6 +108,48 @@ class CentralInput(unittest.TestCase):
         self.assertNotIn("push:", workflow)
         self.assertIn("zipUploaded=$false", PACKAGE)
         self.assertFalse(INPUT["formalPackageReady"])
+
+    def test_exact_fixtures_with_windows_autocrlf(self):
+        # Reproduce the failure from Run52429666400 using actual fixed fixture
+        # bytes and a local Git checkout; never normalize the asserted inputs.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp); repo=tmp/"source"; repo.mkdir()
+            def git(root,*args):
+                return subprocess.run(["git","-C",str(root),*args],check=True,capture_output=True)
+            git(repo,"init","-q"); git(repo,"config","user.name","fixture")
+            git(repo,"config","user.email","fixture@example.invalid")
+            git(repo,"config","core.autocrlf","false")
+            roots=[("vectorscale-win32",BASE),("vectorscale-central-win32",HERE)]
+            for folder,root in roots:
+                out=repo/folder/"tests"; out.mkdir(parents=True)
+                for name,expected in INPUT["fixture"]["files"].items():
+                    raw=(root/"tests"/name).read_bytes()
+                    self.assertEqual(blob(raw),expected)
+                    (out/name).write_bytes(raw)
+                input_name="input.json" if folder=="vectorscale-win32" else "adapter-input.json"
+                raw=(root/input_name).read_bytes()
+                self.assertEqual(blob(raw),"66fc50d51c405df5235490a482e31279fbdac710")
+                (out.parent/input_name).write_bytes(raw)
+            git(repo,"add","."); git(repo,"commit","-qm","Pinned fixture baseline")
+            def checkout(name):
+                dest=tmp/name
+                git(tmp,"clone","-q","--no-checkout",str(repo),str(dest))
+                git(dest,"config","core.autocrlf","true")
+                git(dest,"checkout","-q","--force","HEAD")
+                return dest
+            before=checkout("before")
+            self.assertEqual(blob((before/"vectorscale-win32/tests/smoke.sql").read_bytes()),"1e535eefaf9c9026a3da39f5bcb683fe5093b052")
+            for folder,root in roots:
+                (repo/folder/".gitattributes").write_bytes((root/".gitattributes").read_bytes())
+            git(repo,"add","."); git(repo,"commit","-qm","Keep pinned test files byte-exact")
+            after=checkout("after")
+            for folder,root in roots:
+                for name,expected in INPUT["fixture"]["files"].items():
+                    rel=folder+"/tests/"+name
+                    self.assertEqual(blob((after/rel).read_bytes()),expected)
+                    self.assertEqual((after/rel).read_bytes(),(root/"tests"/name).read_bytes())
+                input_name="input.json" if folder=="vectorscale-win32" else "adapter-input.json"
+                self.assertEqual(blob((after/folder/input_name).read_bytes()),"66fc50d51c405df5235490a482e31279fbdac710")
 
 def verify_fixed_upstream(source):
     def git(*args):

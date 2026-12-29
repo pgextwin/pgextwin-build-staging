@@ -46,6 +46,7 @@ try {
  $central=Join-Path $PSScriptRoot '../vectorscale-central-win32'
  N python.exe @('-B',(Join-Path $central 'test-central-input.py'),'--upstream',$src)
  $buildOutput=Join-Path $root 'central-build'
+ New-Item -ItemType Directory -Path $buildOutput | Out-Null
  $adapterResult=& (Join-Path $central 'adapter.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $buildOutput -PostgreSqlMajor 18
  foreach ($key in @('rust','lock','simdHost','windowsReloptionPatch','localCrateLicenseBinding','upgrade','upgradeAliases','notices','toolchain')) {
   $r[$key]=$adapterResult[$key]
@@ -70,6 +71,11 @@ try {
  # Actual central map/stage output is used to install into the owned PG SDK before the existing SQL.
  $r.stage='central-package'
  $r.centralContract=& (Join-Path $central 'central-package.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $buildOutput -OwnedRoot $root -PgVersion $r.pgVersion
+ # Exercise the normal central three-argument smoke signature from its own
+ # extension root, with the exact pgvector prerequisite already staged above.
+ $r.stage='functional-guarantee'
+ $r.functional = & (Join-Path $central 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18
+ if (-not $r.functional.serverStopped -or $r.functional.usedExistingProbeServer -or -not $r.functional.txRolledBack) { throw 'Standalone central smoke cleanup or fixture scope differs' }
  $r.stage='smoke';$data=Join-Path $root 'data';$pgLog=Join-Path $root 'pg.log'
  N (Join-Path $pgBin 'initdb.exe') @('-D',$data,'-U','postgres','-A','trust','--no-locale')
  # Run 52322637119 printed "server started" then the native PowerShell pipeline never returned.
@@ -86,18 +92,13 @@ try {
   if (Test-Path -LiteralPath $startErr) { Get-Content -LiteralPath $startErr | Out-Host }
   if ($startProcess.ExitCode -ne 0) { throw "pg_ctl start exit $($startProcess.ExitCode)" }
  } finally { $startProcess.Dispose() }
- # Fresh-cluster functional run rolls back its own schema/extensions before the
- # exact successful prior representative smoke SQL runs unchanged.
- $r.stage='functional-guarantee'
- $r.functional = & (Join-Path $PSScriptRoot 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18 -ExistingProbeServer -ExistingProbeDataDir $data
- $r.stage='smoke'
+ # Prior representative SQL runs unchanged in this second owned cluster.
  Write-Host 'pg_ctl parent exited; executing representative SQL'
  $smoke=Join-Path $root 'smoke.sql'
  $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
  N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
  N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
  if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) { throw 'probe server still running' }
- $r.functional.serverStopped=$true
  $running=$false;$r.stage='zip';$zip=Join-Path $root 'candidate.zip'
  Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)

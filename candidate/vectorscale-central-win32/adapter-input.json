@@ -1,0 +1,85 @@
+{
+  "schema": "pgextwin.windows-candidate-probe/v1",
+  "candidateOnly": true,
+  "extension": "vectorscale",
+  "upstreamRepo": "timescale/pgvectorscale",
+  "tag": "0.9.1",
+  "commit": "9d9851ce9966f01cdbbdc80e510d4938e3cd26bf",
+  "license": "PostgreSQL",
+  "licensePath": "LICENSE",
+  "licenseGitBlob": "96649f79774026ea468940e6957955db7ab97c82",
+  "manifestPath": "pgvectorscale/Cargo.toml",
+  "manifestGitBlob": "214454530edf863a60a9d68734765895bd982799",
+  "rootManifestGitBlob": "c5ab9b6acd8b774c16ea37a8826b947e5bb4a659",
+  "controlPath": "pgvectorscale/vectorscale.control",
+  "controlGitBlob": "ad197c0c2c1b1b8dfc87035da1573ab955e18f4d",
+  "pgrxVersion": "0.16.1",
+  "packageVersion": "0.9.1",
+  "pgMajor": 18,
+  "architecture": "x64",
+  "lockMode": "generate-and-freeze-in-run",
+  "lockGitBlob": null,
+  "expectedLockPackages": 306,
+  "features": [
+    "pg18"
+  ],
+  "target": "x86_64-pc-windows-msvc",
+  "postgresql": {
+    "version": "18.7-4",
+    "file": "postgresql-18.7-4-windows-x64-binaries.zip",
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
+    "sha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
+    "sourceStagingPr": 1785,
+    "sourceHead": "0a87bea6f3b6ca0215464a51d1a27dd81cb48e45",
+    "sourceRun": 52322250222
+  },
+  "tools": {
+    "rust": "1.96.0",
+    "rustSource": "https://github.com/rust-lang/rust/releases/tag/1.96.0",
+    "cargoAbout": "0.9.3",
+    "cargoAboutSource": "https://github.com/EmbarkStudios/cargo-about/releases/tag/0.9.3",
+    "cargoDeny": "0.22.3",
+    "cargoDenySource": "https://github.com/EmbarkStudios/cargo-deny/releases/tag/0.22.3",
+    "candidateSelectionOnly": true,
+    "llvmAndMsvc": "runner toolchain measured, no independent version pin supplied"
+  },
+  "vectorDependency": {
+    "scope": "local smoke prerequisite only; not bundled",
+    "fromRegistryHead": "9ad0fc8d79859230c453299e13bf2ffa638bf6cc",
+    "registryBlob": "c5d19826bb3a83ddd2dec0ccf422ff9284ace73e",
+    "version": "1.0.0",
+    "assetId": 956109957,
+    "repositoryId": 1512723678,
+    "bytes": 123436,
+    "url": "https://github.com/pgextwin/build/releases/download/vector/v1.0.0-windows.1/vector-v1.0.0-pg18-windows-x64.zip",
+    "sha256": "7feda4ccbc091ff7def9dbbd53f0e24ecc3c6d4165aac18d089ab5ba5ce9faac",
+    "releaseId": 500334530,
+    "pgMajor": 18
+  },
+  "input": {
+    "pr": 1763,
+    "head": "fdd5352f9edaaddc08d513dc97f0811317daf48a"
+  },
+  "smokeSql": "CREATE EXTENSION vector;\nCREATE EXTENSION vectorscale CASCADE;\nCREATE TABLE probe_vectors(id integer PRIMARY KEY, embedding vector(3));\nINSERT INTO probe_vectors VALUES (1,'[1,0,0]'),(2,'[0,1,0]'),(3,'[0,0,1]');\nCREATE INDEX probe_diskann ON probe_vectors USING diskann (embedding vector_cosine_ops);\nSET enable_seqscan = off;\nDO $$ DECLARE nearest integer;\nBEGIN\n SELECT id INTO nearest FROM probe_vectors ORDER BY embedding <=> '[1,0,0]'::vector LIMIT 1;\n IF nearest IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'diskann representative nearest row mismatch: %', nearest; END IF;\nEND $$;\nSELECT 'PROBE_OK';",
+  "outputPolicy": {
+    "candidateZip": "runner scratch only",
+    "artifact": "receipt JSON only",
+    "officialInclusion": false,
+    "publication": false,
+    "signature": false
+  },
+  "followOn": {
+    "successfulPg17Pr": 1777,
+    "head": "c2b5d9b447b1d201d566bcfdccea341d05e745e1",
+    "run": 52344440991,
+    "receiptArtifact": 18070648840,
+    "scope": "PG18 only; PG17 evidence unchanged; candidate only"
+  },
+  "expectedGeneratedLockSha256": "d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e",
+  "expectedGeneratedLockBytes": 72935,
+  "generatedLockEvidence": {
+    "pr": 1859,
+    "head": "e0bed2e866a51560229e01d9149b02e7950dc4aa",
+    "inventoryBlob": "f7975f6e9a70c32baac502809122a3575d77fe15"
+  }
+}

@@ -8,10 +8,16 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 # Candidate adapter extracted from the successful #1874 PG18 probe; existing source and pins remain exact.
-$c=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '../vectorscale-win32/input.json') | ConvertFrom-Json
+$c=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'adapter-input.json') | ConvertFrom-Json
 if ($PostgreSqlMajor -ne 18 -or $c.pgMajor -ne 18 -or $c.architecture -cne 'x64' -or -not $c.candidateOnly) { throw 'This measured adapter candidate is PG18 x64 only' }
-if (Test-Path -LiteralPath $BuildOutputDir) { throw 'Candidate build output must be new' }
-$root=(New-Item -ItemType Directory -Path $BuildOutputDir).FullName
+# Existing invoke-central-build.ps1 precreates its empty build directory.
+# Accept that exact contract, never reuse stale output or a reparse point.
+if (Test-Path -LiteralPath $BuildOutputDir) {
+ $dir=Get-Item -LiteralPath $BuildOutputDir -Force
+ if (-not $dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+     @(Get-ChildItem -LiteralPath $BuildOutputDir -Force).Count -ne 0) { throw 'Candidate build output must be an ordinary empty directory' }
+} else { $dir=New-Item -ItemType Directory -Path $BuildOutputDir }
+$root=$dir.FullName
 $src=(Resolve-Path -LiteralPath $UpstreamDir).Path
 $pgHome=(Resolve-Path -LiteralPath $PgRoot).Path
 $pgBin=Join-Path $pgHome 'bin'
