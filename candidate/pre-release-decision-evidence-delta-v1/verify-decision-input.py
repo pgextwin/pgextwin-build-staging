@@ -170,6 +170,7 @@ def validate_pending(data):
     section = data["pendingCentralAdapterRuns"]
     pending = section["entries"]
     followups = section.get("followupPendingEntries", [])
+    verified_followups = section.get("followupVerifiedEntries", [])
     verified = section.get("verifiedEntries", [])
     awaiting = section.get("awaitingDispatch", [])
     failed = section.get("failedRunHistory", [])
@@ -179,7 +180,7 @@ def validate_pending(data):
     need(len(active) == len(expected) and {p["id"] for p in active} == expected,
          "central candidate target scope changed")
     need(section["oldAcceptedEvidenceUnchanged"], "old accepted evidence changed")
-    known_run_ids = [p["runId"] for p in pending + followups + verified + failed]
+    known_run_ids = [p["runId"] for p in pending + followups + verified + verified_followups + failed]
     need(all(isinstance(i, int) for i in known_run_ids) and len(set(known_run_ids)) == len(known_run_ids),
          "central candidate run identity drift")
 
@@ -306,6 +307,50 @@ def validate_pending(data):
              t["technical"]["pendingFollowupNativeMeasured"] is None,
              "follow-up observation promoted")
         unverified_receipt(p)
+
+    # Later verified evidence is linked independently; the original accepted run remains unchanged.
+    for p in verified_followups:
+        t = identity(p)
+        need(any(x["id"] == p["id"] and x["runId"] == p["previousVerifiedRunId"] for x in verified),
+             "verified follow-up prior identity drift")
+        need(p["observedRun"]["status"] == "completed" and p["observedRun"]["conclusion"] == "success",
+             "verified follow-up Run state drift")
+        b = p["receipt"]
+        e = data["evidence"][str(p["runId"])]
+        need(b["receiptVerified"] and b["centralCandidateAccepted"] and
+             e["pr"] == p["pr"] and e["head"] == p["head"] and e["conclusion"] == "success" and
+             b["artifactId"] == e["artifactId"] and b["artifactBytes"] == e["artifactBytes"] and
+             b["artifactSha256"] == e["artifactSha256"], "accepted follow-up receipt binding drift")
+        need(p["verifiedReadback"]["inner"] == e["inner"] and
+             p["verifiedReadback"]["receiptOutcome"] is True and
+             p["verifiedReadback"]["receiptStage"] == "complete" and
+             p["verifiedReadback"]["receiptIdentityComplete"], "accepted follow-up readback drift")
+        need(p["runId"] in t["runs"] and t["technical"]["followupCentralReceiptRun"] == p["runId"] and
+             t["technical"]["followupNativeMeasured"] is True, "verified follow-up not linked to target")
+        if p["id"] == "pg_jsonschema":
+            o = e["observed"]
+            prior = data["evidence"][str(p["previousVerifiedRunId"])]["observed"]
+            need(o["isolatedCentralAdapter"] is True and o["isolatedCentralSmoke"] is True and
+                 o["functional.usedExistingProbeServer"] is False and o["functional.loopbackOnly"] is True and
+                 o["functional.serverStopped"] is True and o["functional.txRolledBack"] is True and
+                 t["technical"]["adapterAndSmokeBoundaryMeasured"] is True, "isolated native boundary observation drift")
+            need(o["functional.passed"] == o["functional.count"] == len(o["functional.caseIds"]) ==
+                 len(set(o["functional.caseIds"])) == prior["functional.passed"] == t["technical"]["functionalAssertionsPassed"] and
+                 o["centralContract.functionalAssertions"] == prior["centralContract.functionalAssertions"] and
+                 o["centralContract.functionalScenarios"] == prior["centralContract.functionalScenarios"],
+                 "isolated native functional projection drift")
+            for k in ("centralContract.exactInstallPlacements", "centralContract.exactZipPlacements",
+                      "centralContract.verifiedSameRunnerReferences", "centralContract.sameRunnerAggregateSha256",
+                      "notices.licenseTexts", "notices.noticeSha256"):
+                need(o[k] == prior[k], "prior native placement/notice drift: " + k)
+            need(o["centralContract.existingK4"] is True and o["centralContract.existingCentralMap"] is True and
+                 o["centralContract.persistentAggregateSupplied"] is False and
+                 o["centralContract.formalPackageReady"] is False and o["zip.uploaded"] is False and
+                 not t["technical"]["formalReady"], "isolated native candidate/formal distinction drift")
+            static = p["verifiedReadback"]["staticValidation"]
+            need(t["technical"]["followupStaticValidation"] == static and static["conclusion"] == "success" and
+                 static["caseIdsMatch"] is True and static["windowsSqlSha256"] == o["functional.sqlSha256"],
+                 "isolated native static observation drift")
 
     for p in failed:
         need(p["observedRun"]["status"] == "completed" and p["observedRun"]["conclusion"] == "failure",
@@ -465,6 +510,18 @@ def pending_self_test(data):
         mutations.append(lambda a: a["pendingCentralAdapterRuns"]["verifiedEntries"][0]["receipt"].update(artifactSha256="0"*64))
     if section.get("failedRunHistory"):
         mutations.append(lambda a: a["pendingCentralAdapterRuns"]["failedRunHistory"][0]["observedRun"].update(conclusion="success"))
+    verified_followups = section.get("followupVerifiedEntries", [])
+    if verified_followups:
+        first = verified_followups[0]
+        key = str(first["runId"])
+        mutations.extend([
+            lambda a: a["pendingCentralAdapterRuns"]["followupVerifiedEntries"][0]["receipt"].update(artifactSha256="0"*64),
+            lambda a: a["pendingCentralAdapterRuns"]["followupVerifiedEntries"][0].update(previousVerifiedRunId=-1),
+            lambda a: a["evidence"][key]["observed"].update(isolatedCentralAdapter=False),
+            lambda a: a["evidence"][key]["observed"].update(isolatedCentralSmoke=False),
+            lambda a: a["evidence"][key]["observed"].update({"functional.usedExistingProbeServer":True}),
+            lambda a: a["evidence"][key]["observed"].update({"centralContract.persistentAggregateSupplied":True}),
+        ])
     for f in mutations:
         altered = copy.deepcopy(data)
         f(altered)
@@ -473,7 +530,7 @@ def pending_self_test(data):
         except ValueError:
             continue
         raise AssertionError("central candidate state alteration accepted")
-    candidates = entries + followups + verified
+    candidates = entries + followups + verified + verified_followups
     if not candidates:
         return len(mutations)
     p = candidates[0]
@@ -517,7 +574,8 @@ def main():
     print(json.dumps({"linkedReceipts": linked, "actualZipReceiptsVerified": verified,
                       "negativeReadbackCases": negatives, "pendingIdentityNegativeCases": pending_negatives,
                       "pendingCandidateRunsLinked": len(pending), "pendingRunReadback": pending_readback,
-                      "verifiedCentralCandidateRuns": [r["runId"] for r in data["pendingCentralAdapterRuns"].get("verifiedEntries", [])],
+                      "verifiedCentralCandidateRuns": [r["runId"] for r in data["pendingCentralAdapterRuns"].get("verifiedEntries", []) +
+                                                           data["pendingCentralAdapterRuns"].get("followupVerifiedEntries", [])],
                       "awaitingRetryDispatch": [r["id"] for r in data["pendingCentralAdapterRuns"].get("awaitingDispatch", [])],
                       "formalDecision": False,
                       "productionApplied": False, "newGate": False}))
