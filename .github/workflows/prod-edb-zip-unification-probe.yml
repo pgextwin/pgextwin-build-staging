@@ -1,0 +1,149 @@
+name: Formal Build EDB ZIP acquisition candidate (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      extension:
+        type: choice
+        options: ['hypopg']
+        required: true
+      pg_major:
+        type: choice
+        options: ['18']
+        required: true
+      expected_commit:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXTENSION: ${{ inputs.extension }}
+    steps:
+      - name: Bind exact isolated candidate frame
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/prod-build-pg-edb-zip-unification-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$' -or $env:PG_MAJOR -cne '18' -or $env:EXTENSION -cne 'hypopg') { throw 'candidate frame mismatch' }
+          git config --global core.autocrlf false
+          git config --global core.symlinks false
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;signature=$false;publication=$false;rawPackageUploaded=$false;status='HOLD';head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;pgMajor=18;extension='hypopg';buildBase='1c5c61060a755b3e8f806bb55984adcc54e691e1';patchSha256='3f88071eeefbb5b0f1da5c682b376ce39ae3963c723c296bef940bdc389c4bcc';cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\prod-edb-candidate-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: 1c5c61060a755b3e8f806bb55984adcc54e691e1
+          path: build-overlay
+          persist-credentials: false
+      - name: Apply exact candidate to isolated Build tree
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $patch = (Resolve-Path -LiteralPath 'docs/prod-build-pg-edb-zip-unification-input-v1/candidate.patch').Path
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '3f88071eeefbb5b0f1da5c682b376ce39ae3963c723c296bef940bdc389c4bcc') { throw 'patch bytes differ' }
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '1c5c61060a755b3e8f806bb55984adcc54e691e1') { throw 'Build base differs' }
+          git -C build-overlay apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'patch preimage differs' }
+          git -C build-overlay apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'patch failed' }
+          git -C build-overlay apply --reverse --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'reverse check failed' }
+          git -C build-overlay add -A
+          if ($LASTEXITCODE -ne 0) { throw 'scratch add failed' }
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary EDB ZIP acquisition overlay'
+          if ($LASTEXITCODE -ne 0) { throw 'scratch commit failed' }
+          "CANDIDATE_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: HypoPG/hypopg
+          ref: 32e0f751ef2bda3fa94ad1385604bf50b968d6f0
+          path: build-overlay/upstream
+          persist-credentials: false
+      - name: Existing resolver mocked tests
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          python -B -m unittest discover -s tests -p test_resolve_postgresql.py
+          if ($LASTEXITCODE -ne 0) { throw 'resolver tests failed' }
+          python -B -m unittest discover -s tests -p test_check_postgresql_update.py
+          if ($LASTEXITCODE -ne 0) { throw 'warning tests failed' }
+      - name: Read-only update warning
+        continue-on-error: true
+        shell: pwsh
+        working-directory: build-overlay
+        run: python scripts/check_postgresql_update.py --metadata metadata/postgresql.json
+      - name: Resolve exact one frame and install reviewed ZIP
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) { throw 'schema setup failed' }
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/hypopg/tests/test-contract.json --extension-config extensions/hypopg/extension.json --repository-root extensions/hypopg
+          if ($LASTEXITCODE -ne 0) { throw 'test contract failed' }
+          $oldOutput = $env:GITHUB_OUTPUT
+          $matrixPath = Join-Path $env:RUNNER_TEMP 'prod-edb-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT = $matrixPath
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/hypopg/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+          } finally { $env:GITHUB_OUTPUT = $oldOutput }
+          $line = @(Get-Content -LiteralPath $matrixPath | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'matrix result differs' }
+          $rows = @((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 18) { throw 'frame differs' }
+          $row = $rows[0]
+          "CANDIDATE_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $matrixPath -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -EdbZipVersion $row.edbZipVersion -EdbZipUrl $row.edbZipUrl -EdbZipSha256 $row.edbZipSha256 -TestPort $row.testPort
+      - name: Existing adapter smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root=$PWD.Path
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $root -SourceDir $root -UpstreamDir (Join-Path $root 'upstream') -ExtensionPath 'extensions/hypopg' -ExtensionConfigPath 'extensions/hypopg/extension.json' -ExtensionName hypopg -UpstreamRepository HypoPG/hypopg -MatrixJson $env:CANDIDATE_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:CANDIDATE_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/prod-edb-zip-unification-probe.yml' -VerifyLicense $true -ValidateMetadata
+          if ($LASTEXITCODE -ne 0) { throw 'central build failed' }
+          $receiptPath = "$env:RUNNER_TEMP\prod-edb-candidate-receipt.json"
+          $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+          $zips = @(Get-ChildItem -LiteralPath 'dist' -Filter '*.zip' -File)
+          if ($zips.Count -ne 1) { throw 'candidate ZIP roster differs' }
+          $receipt.packageBytes = $zips[0].Length
+          $receipt.packageSha256 = (Get-FileHash -LiteralPath $zips[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.status = 'PASS'
+          $receipt | ConvertTo-Json | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+      - name: Clean owned candidate ZIP and portable SDK
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $receiptPath = "$env:RUNNER_TEMP\prod-edb-candidate-receipt.json"
+          $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+          $dist = Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist'
+          if (Test-Path -LiteralPath $dist) { Get-ChildItem -LiteralPath $dist -Filter '*.zip' -File | Remove-Item -Force }
+          $sdkClean = $false
+          if ($env:PGROOT) {
+            $owned = Split-Path -Parent (Split-Path -Parent $env:PGROOT)
+            $parent = Split-Path -Parent $owned
+            if ($parent -ceq $env:RUNNER_TEMP -and (Split-Path -Leaf $owned) -cmatch '^pg-auto-18-[0-9a-f]{32}$') {
+              Remove-Item -LiteralPath $owned -Recurse -Force
+              $sdkClean = !(Test-Path -LiteralPath $owned)
+            }
+          }
+          $receipt.cleanup = $sdkClean -and (!(Test-Path -LiteralPath $dist) -or @(Get-ChildItem -LiteralPath $dist -Filter '*.zip' -File).Count -eq 0)
+          if (!$receipt.cleanup) { $receipt.status = 'HOLD' }
+          $receipt | ConvertTo-Json | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+          if (!$receipt.cleanup) { throw 'owned candidate cleanup not established' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: prod-edb-candidate-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/prod-edb-candidate-receipt.json
+          if-no-files-found: error
+          retention-days: 7
