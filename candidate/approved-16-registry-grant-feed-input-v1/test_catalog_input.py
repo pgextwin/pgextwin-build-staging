@@ -54,12 +54,14 @@ class CandidateTable(unittest.TestCase):
                 self.assertIsNone(d);self.assertIsNone(r["licenseLabel"])
                 if ci is not None:
                     self.assertEqual(n,"zhparser")
-                    self.assertIn(r["pgMajor"],(15,18))
-                    expected_ci={15:(52473930419,18124847278),18:(52473022559,18124887238)}
+                    self.assertIn(r["pgMajor"],(15,16,18))
+                    expected_ci={15:(52473930419,18124847278),16:(52473930419,18123734106),18:(52473022559,18124887238)}
                     self.assertEqual((ci["runId"],ci["artifactId"]),expected_ci[r["pgMajor"]])
-                    if r["pgMajor"]==15:
-                        self.assertEqual((ci["artifactRunAttempt"],ci["artifactJobId"],ci["artifactJobConclusion"]),(1,162332146295,"success"))
-                        self.assertEqual((ci["latestRunAttempt"],ci["latestRunConclusion"],ci["latestPg15JobConclusion"]),(2,"cancelled","success"))
+                    if r["pgMajor"] in (15,16):
+                        major=r["pgMajor"]
+                        job={15:162332146295,16:162332146286}[major]
+                        self.assertEqual((ci["artifactRunAttempt"],ci["artifactJobId"],ci["artifactJobConclusion"]),(1,job,"success"))
+                        self.assertEqual((ci["latestRunAttempt"],ci["latestRunConclusion"],ci[f"latestPg{major}JobConclusion"]),(2,"cancelled","success"))
                     self.assertTrue(valid_blob(ci["buildHead"]) and valid_hash(ci["sha256"]) and ci["bytes"]>0)
                     self.assertTrue(ci["outerCrc"] and ci["innerCrc"] and ci["peX64"] and ci["checksumSidecarMatch"])
                     self.assertEqual((ci["zipMembers"],ci["installMembers"],ci["sourceMatches"],ci["licenseReferences"]),(18,13,12,3))
@@ -134,7 +136,7 @@ class CandidateTable(unittest.TestCase):
           "verifiedDraftZipBytesAndShaRows":sum(r["releaseAsset"] is not None for r in DATA["rows"]),
           "draftAssetNameDirectReadbacks":0,"verifiedStagingZipRows":sum(r["verifiedStagingZip"] is not None for r in DATA["rows"]),
           "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedCiZip"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
-        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],20)
+        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],19)
         by_key={(r["extension"],r["pgMajor"]):r for r in DATA["rows"]}
         for evidence in DATA["receiptOnlyNotPromoted"]:
             row=by_key[(evidence["extension"],evidence["pgMajor"])]
