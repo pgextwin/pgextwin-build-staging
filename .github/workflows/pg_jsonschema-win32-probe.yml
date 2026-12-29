@@ -1,50 +1,73 @@
-name: pg_jsonschema Windows candidate probe (PG18 x64)
+name: pg_jsonschema PG18 exact NOTICE collection (unsigned candidate)
 on:
   workflow_dispatch:
     inputs:
       expected_commit:
-        description: Exact PG18 candidate commit SHA
+        description: Exact NOTICE candidate commit SHA
         required: true
         type: string
 permissions:
   contents: read
 jobs:
-  probe:
+  notice:
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 90
+    env:
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
     steps:
-      - name: Verify selected candidate HEAD
+      - name: Verify exact candidate HEAD
         shell: pwsh
-        env:
-          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
-          ACTUAL_COMMIT: ${{ github.sha }}
         run: |
-          if ($env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_COMMIT -cne $env:ACTUAL_COMMIT) { throw 'candidate commit mismatch' }
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-jsonschema-central-pg18-win32-probe' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Wrong exact candidate HEAD'}
+          git config --global core.autocrlf false
+          git config --global core.eol lf
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Verify existing central Test Contract v2 and PowerShell syntax
+      - name: Check out exact upstream source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: supabase/pg_jsonschema
+          ref: 'cbe74b570d38aa0c4d42914e7a118bcb3adaee7a'
+          path: upstream-jsonschema
+          persist-credentials: false
+      - name: Check executable production preparation
         shell: pwsh
         run: |
-          python -m pip install --disable-pip-version-check "jsonschema>=4,<5"
-          if ($LASTEXITCODE -ne 0) { throw 'Test Contract dependency setup failed' }
-          python -B scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract candidate/pg_jsonschema-win32/tests/test-contract.json --extension-config candidate/pg_jsonschema-central-win32/extension.template.json --repository-root candidate/pg_jsonschema-win32
-          if ($LASTEXITCODE -ne 0) { throw 'Central Test Contract validation failed' }
-          python -B candidate/pg_jsonschema-central-win32/test_central_driver_candidate.py
-          if ($LASTEXITCODE -ne 0) { throw 'Isolated central driver static input checks failed' }
-          foreach ($script in @('candidate/pg_jsonschema-win32/probe.ps1','candidate/pg_jsonschema-central-win32/adapter.ps1','candidate/pg_jsonschema-central-win32/central-placement.ps1','candidate/pg_jsonschema-win32/tests/smoke-test.ps1','candidate/pg_jsonschema-central-win32/tests/smoke-test.ps1','candidate/pg_jsonschema-central-win32/tests/central-smoke-entry.ps1')) {
+          $ErrorActionPreference='Stop'
+          python -B candidate/pg_jsonschema-production-build-input-v1/test_production_input.py
+          if ($LASTEXITCODE -ne 0) {throw 'Production input unit tests failed'}
+          foreach ($script in @('candidate/pg_jsonschema-production-build-input-v1/extension/adapter.ps1','candidate/pg_jsonschema-production-build-input-v1/extension/collect-notice.ps1')) {
             $tokens=$null; $errors=$null
             [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $script).Path,[ref]$tokens,[ref]$errors)
-            if ($errors.Count) { throw ('Candidate script parse failed: '+$script) }
+            if ($errors.Count) {throw 'Production candidate PowerShell syntax differs'}
           }
-      - name: Execute one PG18 x64 isolated central candidate frame
+      - name: Reproduce only the previously matched PG18 NOTICE
         shell: pwsh
-        run: ./candidate/pg_jsonschema-win32/probe.ps1 -ConfigPath ./candidate/pg_jsonschema-win32/input.json -IsolatedCentralDriver
-      - name: Upload receipt only
-        if: ${{ always() }}
+        run: |
+          $ErrorActionPreference='Stop'
+          rustup toolchain install 1.96.0 --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) {throw 'Fixed Rust setup failed'}
+          $scratch=[IO.Directory]::CreateTempSubdirectory('pg-jsonschema-notice-cargo-').FullName
+          $env:CARGO_HOME=Join-Path $scratch 'cargo'
+          New-Item -ItemType Directory -Path $env:CARGO_HOME | Out-Null
+          $env:RUSTUP_TOOLCHAIN='1.96.0'
+          $env:PATH="$(Join-Path $env:CARGO_HOME 'bin');$env:PATH"
+          $out=Join-Path $env:RUNNER_TEMP 'pg-jsonschema-notice-collection'
+          try {
+            & ./candidate/pg_jsonschema-production-build-input-v1/extension/collect-notice.ps1 -UpstreamDir (Resolve-Path upstream-jsonschema).Path -OutputDir $out -PostgreSqlMajor 18 -ProvisionTools
+            $facts=Get-Content -LiteralPath (Join-Path $out 'notice-evidence.json') -Raw | ConvertFrom-Json -AsHashtable
+            if ($facts.namedNoticeCount -ne 12 -or $facts.licenseTextCount -ne 97 -or $facts.aggregateSha256 -cne 'dcd07aefd22aed184ba83ba37a68a364da7fda65984c8de198c99a04deac9cb1') {throw 'Exact historical NOTICE evidence differs'}
+            $facts['candidateHead']=$env:GITHUB_SHA
+            $facts['runId']=$env:GITHUB_RUN_ID
+            $facts | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $out 'notice-evidence.json') -Encoding utf8NoBOM
+          } finally {Remove-Item -LiteralPath $scratch -Recurse -Force}
+      - name: Retain only verified redistribution notice texts and bounded evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pg-jsonschema-pg18-receipt
-          path: ${{ runner.temp }}/candidate-probe-receipt.json
+          name: pg-jsonschema-pg18-notice-collection-${{ github.run_id }}
+          path: ${{ runner.temp }}/pg-jsonschema-notice-collection
           if-no-files-found: error
           retention-days: 7
