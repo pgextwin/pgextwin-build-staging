@@ -166,25 +166,27 @@ def self_test(data, raw=None):
 
 
 def validate_pending(data):
-    """Bind pending dispatch metadata separately from the 14 accepted receipt observations."""
+    """Keep accepted, failed-history, not-yet-dispatched and pending observations separate."""
     section = data["pendingCentralAdapterRuns"]
-    entries = section["entries"]
+    pending = section["entries"]
+    verified = section.get("verifiedEntries", [])
+    awaiting = section.get("awaitingDispatch", [])
+    failed = section.get("failedRunHistory", [])
     targets = {r["id"]: r for r in data["targets"]}
     expected = {"pg_jsonschema", "wrappers", "vectorscale"}
-    need(len(entries) == 3 and {p["id"] for p in entries} == expected,
-         "pending target scope changed")
-    need(section["oldAcceptedEvidenceUnchanged"] and section["resultsPendingIndependentReadback"],
-         "pending snapshot promoted")
-    need(len({p["runId"] for p in entries}) == 3, "duplicate pending run")
-    for p in entries:
+    active = pending + verified + awaiting
+    need(len(active) == 3 and {p["id"] for p in active} == expected,
+         "central candidate target scope changed")
+    need(section["oldAcceptedEvidenceUnchanged"], "old accepted evidence changed")
+    known_run_ids = [p["runId"] for p in pending + verified + failed]
+    need(all(isinstance(i, int) for i in known_run_ids) and len(set(known_run_ids)) == len(known_run_ids),
+         "central candidate run identity drift")
+
+    def identity(p):
         t = targets[p["id"]]
-        need(str(p["runId"]) not in data["evidence"] and p["runId"] not in t["runs"],
-             "pending run counted as accepted receipt")
         need({"pr": p["pr"], "head": p["head"]} in t["prs"], "candidate PR linkage drift")
-        need(t["technical"]["pendingCentralRunId"] == p["runId"], "pending target linkage drift")
-        need(t["technical"]["centralAdapterNativeMeasured"] is None, "unread native result promoted")
         need(p["inputs"]["expected_commit"] == p["head"] and re.fullmatch("[a-f0-9]{40}", p["head"]),
-             "pending head drift")
+             "candidate head drift")
         need(p["pgMajor"] == 18 and p["dispatchBy"] == "Muse", "dispatch scope drift")
         expected_inputs = {"expected_commit": p["head"]}
         if p["id"] == "wrappers":
@@ -192,14 +194,76 @@ def validate_pending(data):
             need(t["technical"]["fullCentralPackageInCandidateScope"] is False,
                  "Auth0 diagnostic promoted to full package")
         need(p["inputs"] == expected_inputs, "dispatch input drift")
+        need(not p["persistentAggregateSupplied"] and not p["formalPackageReady"],
+             "aggregate/formal state promoted")
+        return t
+
+    def unverified_receipt(p):
         b = p["receipt"]
         need(not b["receiptVerified"] and not b["centralCandidateAccepted"] and
              b["artifactId"] is None and b["artifactSha256"] is None and b["artifactBytes"] is None,
-             "pending receipt fabricated")
-        need(not p["persistentAggregateSupplied"] and not p["formalPackageReady"],
-             "aggregate/formal state promoted")
-    return entries
+             "unverified receipt fabricated")
 
+    for p in pending:
+        t = identity(p)
+        need(str(p["runId"]) not in data["evidence"] and p["runId"] not in t["runs"],
+             "pending run counted as accepted receipt")
+        need(t["technical"]["pendingCentralRunId"] == p["runId"], "pending target linkage drift")
+        need(t["technical"]["centralAdapterNativeMeasured"] is None, "unread native result promoted")
+        if "previousFailedRunId" in p:
+            need(any(x["runId"] == p["previousFailedRunId"] and x["id"] == p["id"] and
+                     x["retryHead"] == p["head"] for x in failed), "retry history not bound")
+        unverified_receipt(p)
+
+    for p in verified:
+        t = identity(p)
+        need(p["observedRun"]["status"] == "completed" and p["observedRun"]["conclusion"] == "success",
+             "verified candidate Run state drift")
+        b = p["receipt"]
+        e = data["evidence"][str(p["runId"])]
+        need(b["receiptVerified"] and b["centralCandidateAccepted"] and
+             e["pr"] == p["pr"] and e["head"] == p["head"] and e["conclusion"] == "success" and
+             b["artifactId"] == e["artifactId"] and b["artifactBytes"] == e["artifactBytes"] and
+             b["artifactSha256"] == e["artifactSha256"], "accepted receipt binding drift")
+        need(p["verifiedReadback"]["inner"] == e["inner"] and
+             p["verifiedReadback"]["receiptOutcome"] is True and
+             p["verifiedReadback"]["receiptStage"] == "complete" and
+             p["verifiedReadback"]["receiptIdentityComplete"], "accepted receipt evidence drift")
+        need(p["runId"] in t["runs"] and t["technical"]["centralAdapterNativeMeasured"] is True,
+             "accepted receipt not linked to target")
+        # Explicitly distinguish technical candidate success from formal supply/readiness.
+        if p["id"] == "pg_jsonschema":
+            o = e["observed"]
+            need(o["centralContract.persistentAggregateSupplied"] is False and
+                 o["centralContract.formalPackageReady"] is False and
+                 not t["technical"]["formalReady"], "pg_jsonschema formal supply overstated")
+            need(t["technical"]["centralInstall"] == o["centralContract.exactInstallPlacements"] and
+                 t["technical"]["centralZipMembers"] == o["centralContract.exactZipPlacements"] and
+                 t["technical"]["sameRunnerExactLicenseReferences"] == o["centralContract.verifiedSameRunnerReferences"],
+                 "pg_jsonschema verified placement projection drift")
+            need(t["technical"]["staticValidation"] == p["verifiedReadback"]["staticValidation"] and
+                 t["technical"]["staticValidation"]["conclusion"] == "success",
+                 "static validation observation drift")
+
+    for p in failed:
+        need(p["observedRun"]["status"] == "completed" and p["observedRun"]["conclusion"] == "failure",
+             "historical failed run status drift")
+        need(str(p["runId"]) not in data["evidence"] and p["runId"] not in targets[p["id"]]["runs"],
+             "failed run counted")
+        unverified_receipt(p)
+
+    for p in awaiting:
+        t = identity(p)
+        need(p["runId"] is None and p["observedRun"]["status"] == "dispatch_number_not_supplied",
+             "undispatched Run identity invented")
+        need(t["technical"]["pendingCentralRunId"] is None and t["technical"]["awaitingCentralRetryDispatch"],
+             "retry dispatch state drift")
+        need(t["technical"]["centralAdapterNativeMeasured"] is None, "retry result promoted")
+        if "previousFailedRunId" in p:
+            need(any(x["runId"] == p["previousFailedRunId"] and x["id"] == p["id"] and
+                     x["retryHead"] == p["head"] for x in failed), "retry history not bound")
+        unverified_receipt(p)
+    return pending
 
 def check_pending_run(p, run):
     """Validate the genuine run readback, never change the saved decision data."""
@@ -310,12 +374,26 @@ def verify_pending_dir(entries, folder):
 def pending_self_test(data):
     """Negative structure/identity tests only, no invented successful receipt."""
     entries = validate_pending(data)
-    mutations = [
-        lambda a: a["pendingCentralAdapterRuns"]["entries"][0]["receipt"].update(receiptVerified=True),
-        lambda a: a["pendingCentralAdapterRuns"]["entries"][1]["inputs"].update(probe_feature="all"),
-        lambda a: a["pendingCentralAdapterRuns"]["entries"][2].update(persistentAggregateSupplied=True),
-        lambda a: next(t for t in a["targets"] if t["id"] == "pg_jsonschema")["technical"].update(centralAdapterNativeMeasured=True),
-    ]
+    section = data["pendingCentralAdapterRuns"]
+    mutations = []
+    if entries:
+        ident = entries[0]["id"]
+        mutations.extend([
+            lambda a: a["pendingCentralAdapterRuns"]["entries"][0]["receipt"].update(receiptVerified=True),
+            lambda a: a["pendingCentralAdapterRuns"]["entries"][0].update(persistentAggregateSupplied=True),
+            lambda a: next(t for t in a["targets"] if t["id"] == ident)["technical"].update(centralAdapterNativeMeasured=True),
+        ])
+    wrappers_pending = next((r for r in entries if r["id"] == "wrappers"), None)
+    if wrappers_pending:
+        mutations.append(lambda a: next(r for r in a["pendingCentralAdapterRuns"]["entries"] if r["id"] == "wrappers")["inputs"].update(probe_feature="all"))
+    awaiting = section.get("awaitingDispatch", [])
+    if awaiting:
+        mutations.append(lambda a: a["pendingCentralAdapterRuns"]["awaitingDispatch"][0]["inputs"].update(expected_commit="0"*40))
+    verified = section.get("verifiedEntries", [])
+    if verified:
+        mutations.append(lambda a: a["pendingCentralAdapterRuns"]["verifiedEntries"][0]["receipt"].update(artifactSha256="0"*64))
+    if section.get("failedRunHistory"):
+        mutations.append(lambda a: a["pendingCentralAdapterRuns"]["failedRunHistory"][0]["observedRun"].update(conclusion="success"))
     for f in mutations:
         altered = copy.deepcopy(data)
         f(altered)
@@ -323,9 +401,11 @@ def pending_self_test(data):
             validate_pending(altered)
         except ValueError:
             continue
-        raise AssertionError("pending state alteration accepted")
-    p = entries[0]
-    # A metadata-only queued fixture exercises exact identity, not a successful result.
+        raise AssertionError("central candidate state alteration accepted")
+    candidates = entries + verified
+    if not candidates:
+        return len(mutations)
+    p = candidates[0]
     queued = {"id": p["runId"], "head_sha": p["head"], "head_branch": p["ref"],
               "workflow_id": p["workflowId"], "event": "workflow_dispatch",
               "repository": {"id": p["repositoryId"]}, "status": "queued", "conclusion": None,
@@ -366,6 +446,8 @@ def main():
     print(json.dumps({"linkedReceipts": linked, "actualZipReceiptsVerified": verified,
                       "negativeReadbackCases": negatives, "pendingIdentityNegativeCases": pending_negatives,
                       "pendingCandidateRunsLinked": len(pending), "pendingRunReadback": pending_readback,
+                      "verifiedCentralCandidateRuns": [r["runId"] for r in data["pendingCentralAdapterRuns"].get("verifiedEntries", [])],
+                      "awaitingRetryDispatch": [r["id"] for r in data["pendingCentralAdapterRuns"].get("awaitingDispatch", [])],
                       "formalDecision": False,
                       "productionApplied": False, "newGate": False}))
 
