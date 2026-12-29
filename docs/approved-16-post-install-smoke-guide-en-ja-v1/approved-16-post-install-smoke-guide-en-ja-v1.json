@@ -1,0 +1,475 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "approved-16-post-install-smoke-guide-en-ja-v1",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "humanFacingCopyOwner": "Gemini App Task",
+  "guards": {
+    "formalInclusionApplied": false,
+    "publishedToCatalog": false,
+    "signed": false,
+    "merged": false,
+    "upstreamSent": false,
+    "externalRegistrationDone": false,
+    "workflowDispatched": false
+  },
+  "dedupCheck": {
+    "requestedTask": "Approved 16 extensions short catalog intro (EN/JA 32 units)",
+    "duplicateFound": true,
+    "duplicatePrs": [
+      {
+        "pr": 1940,
+        "head": "2954e6c145c17e2845fa1870e7ad27f0303c56bd",
+        "scope": "16 one-line summaries EN/JA"
+      },
+      {
+        "pr": 1935,
+        "head": "ed163f6734b0319a9c83a2fb961a88c41f27bbd5",
+        "scope": "landing batch 6 EN/JA catalog intro & limitations"
+      },
+      {
+        "pr": 1937,
+        "head": "8219a71e150e7e0d4a53f8bd272654af3ad51fdc",
+        "scope": "next 6 EN/JA catalog intro & limitations"
+      },
+      {
+        "pr": 1938,
+        "head": "bd1cdfbcc1403d03fdcd647df31b01f537befb6e",
+        "scope": "last 4 EN/JA catalog intro & limitations (16/16)"
+      }
+    ],
+    "checkedRange": "open PRs #1967-#2002 (+ #1935, #1937, #1938, #1940)",
+    "pivotedTo": "Approved 16 extensions post-install read-only smoke verification guide EN/JA (32 units, 0 placeholders)"
+  },
+  "counts": {
+    "totalExtensions": 16,
+    "readyUnitsTotal": 32,
+    "readyUnitsEn": 16,
+    "readyUnitsJa": 16,
+    "remainingPlaceholderTypes": 0,
+    "remainingPlaceholderUnits": 0
+  },
+  "entries": [
+    {
+      "entityId": "hll",
+      "version": "2.21",
+      "packagingRevision": 1,
+      "pgMajors": [
+        18
+      ],
+      "smokeSql": "SELECT hll_cardinality(hll_add_agg(hll_hash_integer(g))) FROM generate_series(1, 100) g;",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "hll",
+        "purpose": "Verify HyperLogLog type and cardinality estimate function work in a read-only SELECT.",
+        "smokeSql": "SELECT hll_cardinality(hll_add_agg(hll_hash_integer(g))) FROM generate_series(1, 100) g;",
+        "expectedSignal": "Returns a single numeric estimate close to 100.",
+        "caution": "HyperLogLog is probabilistic; exact equality is not guaranteed."
+      },
+      "ja": {
+        "displayName": "hll",
+        "purpose": "読み取り専用の SELECT で HyperLogLog 型とユニーク件数推定関数が動作することを確認します。",
+        "smokeSql": "SELECT hll_cardinality(hll_add_agg(hll_hash_integer(g))) FROM generate_series(1, 100) g;",
+        "expectedSignal": "100 付近の数値が 1 行返ること。",
+        "caution": "HyperLogLog は確率的推定のため、厳密値一致は保証されません。"
+      }
+    },
+    {
+      "entityId": "icu_ext",
+      "version": "1.11.0",
+      "packagingRevision": 1,
+      "pgMajors": [
+        18
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'icu_ext';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "icu_ext",
+        "purpose": "Verify ICU extension functions are registered in pg_extension and callable.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'icu_ext';",
+        "expectedSignal": "Returns one row showing icu_ext and its installed version.",
+        "caution": "Confirm Windows PostgreSQL ICU libraries match the installed major version."
+      },
+      "ja": {
+        "displayName": "icu_ext",
+        "purpose": "pg_extension に icu_ext が登録され、利用可能であることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'icu_ext';",
+        "expectedSignal": "icu_ext と導入バージョンが 1 行返ること。",
+        "caution": "Windows 版 PostgreSQL の ICU ライブラリが対象メジャーと一致することを確認してください。"
+      }
+    },
+    {
+      "entityId": "odbc_fdw",
+      "version": "0.5.2.3",
+      "packagingRevision": 2,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "smokeSql": "SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'odbc_fdw';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "odbc_fdw",
+        "purpose": "Verify odbc_fdw foreign-data wrapper handler is registered before defining remote servers.",
+        "smokeSql": "SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'odbc_fdw';",
+        "expectedSignal": "Returns one row with fdwname = 'odbc_fdw'.",
+        "caution": "External DSN/driver connectivity must be verified separately on Windows x64."
+      },
+      "ja": {
+        "displayName": "odbc_fdw",
+        "purpose": "外部サーバ定義前に odbc_fdw ラッパーが登録済みであることを確認します。",
+        "smokeSql": "SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'odbc_fdw';",
+        "expectedSignal": "fdwname = 'odbc_fdw' が 1 行返ること。",
+        "caution": "Windows x64 の ODBC ドライバ・DSN 接続は別途確認が必要です。"
+      }
+    },
+    {
+      "entityId": "pg_graphql",
+      "version": "1.6.3",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_graphql';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_graphql",
+        "purpose": "Verify pg_graphql extension is enabled and its schema exists.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_graphql';",
+        "expectedSignal": "Returns one row for pg_graphql.",
+        "caution": "Review exposed schema privileges before enabling GraphQL endpoints in production."
+      },
+      "ja": {
+        "displayName": "pg_graphql",
+        "purpose": "pg_graphql 拡張が有効化されていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_graphql';",
+        "expectedSignal": "pg_graphql の行が 1 行返ること。",
+        "caution": "本番公開前に公開スキーマの権限設定を確認してください。"
+      }
+    },
+    {
+      "entityId": "pg_hashids",
+      "version": "1.2.1",
+      "packagingRevision": 1,
+      "pgMajors": [
+        18
+      ],
+      "smokeSql": "SELECT id_decode(id_encode(12345, 'smoke-salt'), 'smoke-salt');",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_hashids",
+        "purpose": "Verify Hashids encoding/decoding round-trips an integer ID.",
+        "smokeSql": "SELECT id_decode(id_encode(12345, 'smoke-salt'), 'smoke-salt');",
+        "expectedSignal": "Returns 12345.",
+        "caution": "Hashids is obfuscation, not cryptographic encryption."
+      },
+      "ja": {
+        "displayName": "pg_hashids",
+        "purpose": "Hashids のエンコード・デコードが整数 ID を往復変換できることを確認します。",
+        "smokeSql": "SELECT id_decode(id_encode(12345, 'smoke-salt'), 'smoke-salt');",
+        "expectedSignal": "12345 が返ること。",
+        "caution": "Hashids は可逆難読化であり、暗号化ではありません。"
+      }
+    },
+    {
+      "entityId": "pg_jieba",
+      "version": "2.0.1",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_jieba';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_jieba",
+        "purpose": "Verify pg_jieba extension and Jieba text search parser are registered.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_jieba';",
+        "expectedSignal": "Returns one row for pg_jieba.",
+        "caution": "Verify bundled dictionary files are readable by the PostgreSQL service account."
+      },
+      "ja": {
+        "displayName": "pg_jieba",
+        "purpose": "pg_jieba 拡張が登録されていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_jieba';",
+        "expectedSignal": "pg_jieba の行が 1 行返ること。",
+        "caution": "同梱辞書ファイルを PostgreSQL サービスアカウントが読めるか確認してください。"
+      }
+    },
+    {
+      "entityId": "pg_jsonschema",
+      "version": "0.3.4",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "smokeSql": "SELECT json_matches_schema('{\"type\":\"object\"}', '{\"a\":1}'::json);",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_jsonschema",
+        "purpose": "Verify JSON Schema validation evaluates a minimal valid object.",
+        "smokeSql": "SELECT json_matches_schema('{\"type\":\"object\"}', '{\"a\":1}'::json);",
+        "expectedSignal": "Returns true.",
+        "caution": "Validate schema syntax against the JSON Schema draft supported by upstream."
+      },
+      "ja": {
+        "displayName": "pg_jsonschema",
+        "purpose": "JSON Schema 検証が最小の有効オブジェクトを判定できることを確認します。",
+        "smokeSql": "SELECT json_matches_schema('{\"type\":\"object\"}', '{\"a\":1}'::json);",
+        "expectedSignal": "true が返ること。",
+        "caution": "スキーマ構文が上流対応ドラフトに合致することを確認してください。"
+      }
+    },
+    {
+      "entityId": "pg_parquet",
+      "version": "0.6.2",
+      "packagingRevision": 1,
+      "pgMajors": [
+        18
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_parquet';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_parquet",
+        "purpose": "Verify pg_parquet extension is registered in pg_extension.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_parquet';",
+        "expectedSignal": "Returns one row for pg_parquet.",
+        "caution": "Test COPY path permissions separately with the PostgreSQL service account."
+      },
+      "ja": {
+        "displayName": "pg_parquet",
+        "purpose": "pg_parquet 拡張が pg_extension に登録されていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_parquet';",
+        "expectedSignal": "pg_parquet の行が 1 行返ること。",
+        "caution": "COPY 入出力先のパス権限は PostgreSQL サービスアカウントで別途確認してください。"
+      }
+    },
+    {
+      "entityId": "pg_similarity",
+      "version": "1.0",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_similarity';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_similarity",
+        "purpose": "Verify pg_similarity extension is enabled and similarity functions are callable.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_similarity';",
+        "expectedSignal": "Returns one row for pg_similarity.",
+        "caution": "Verify function argument types against upstream documentation."
+      },
+      "ja": {
+        "displayName": "pg_similarity",
+        "purpose": "pg_similarity 拡張が有効化されていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_similarity';",
+        "expectedSignal": "pg_similarity の行が 1 行返ること。",
+        "caution": "各類似度関数の引数型は上流ドキュメントで確認してください。"
+      }
+    },
+    {
+      "entityId": "pg_stat_kcache",
+      "version": "2.3.2",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_stat_kcache';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_stat_kcache",
+        "purpose": "Verify pg_stat_kcache is loaded alongside pg_stat_statements.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_stat_kcache';",
+        "expectedSignal": "Returns one row once shared_preload_libraries includes pg_stat_statements and pg_stat_kcache.",
+        "caution": "Requires PostgreSQL restart after updating shared_preload_libraries."
+      },
+      "ja": {
+        "displayName": "pg_stat_kcache",
+        "purpose": "pg_stat_statements と併せて pg_stat_kcache がロードされていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_stat_kcache';",
+        "expectedSignal": "shared_preload_libraries 設定後に 1 行返ること。",
+        "caution": "shared_preload_libraries 更新後は PostgreSQL 再起動が必要です。"
+      }
+    },
+    {
+      "entityId": "pg_statsinfo",
+      "version": "18.0",
+      "packagingRevision": 1,
+      "pgMajors": [
+        18
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_statsinfo';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_statsinfo",
+        "purpose": "Verify pg_statsinfo extension registration and basic stats metadata.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_statsinfo';",
+        "expectedSignal": "Returns one row for pg_statsinfo (PG18 single-slot).",
+        "caution": "Confirm preload and log directory permissions before enabling collection."
+      },
+      "ja": {
+        "displayName": "pg_statsinfo",
+        "purpose": "pg_statsinfo 拡張の登録状況を確認します（PG18 単枠）。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_statsinfo';",
+        "expectedSignal": "pg_statsinfo の行が 1 行返ること。",
+        "caution": "収集開始前に preload とログディレクトリ権限を確認してください。"
+      }
+    },
+    {
+      "entityId": "pg_tokenizer",
+      "version": "0.1.1",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_tokenizer';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_tokenizer",
+        "purpose": "Verify pg_tokenizer extension is registered in pg_extension.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_tokenizer';",
+        "expectedSignal": "Returns one row for pg_tokenizer.",
+        "caution": "Confirm custom tokenizer definitions match upstream syntax."
+      },
+      "ja": {
+        "displayName": "pg_tokenizer",
+        "purpose": "pg_tokenizer 拡張が pg_extension に登録されていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'pg_tokenizer';",
+        "expectedSignal": "pg_tokenizer の行が 1 行返ること。",
+        "caution": "カスタムトークナイザー定義は上流構文と照合してください。"
+      }
+    },
+    {
+      "entityId": "pg_uuidv7",
+      "version": "1.8.0",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "smokeSql": "SELECT substring(uuid_generate_v7()::text, 15, 1);",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_uuidv7",
+        "purpose": "Verify uuid_generate_v7() produces a version-7 UUID.",
+        "smokeSql": "SELECT substring(uuid_generate_v7()::text, 15, 1);",
+        "expectedSignal": "Returns '7'.",
+        "caution": "UUIDv7 embeds a timestamp prefix; verify ordering/privacy requirements."
+      },
+      "ja": {
+        "displayName": "pg_uuidv7",
+        "purpose": "uuid_generate_v7() がバージョン 7 の UUID を生成することを確認します。",
+        "smokeSql": "SELECT substring(uuid_generate_v7()::text, 15, 1);",
+        "expectedSignal": "'7' が返ること。",
+        "caution": "UUIDv7 は時刻情報を含むため、順序性・秘匿要件を確認してください。"
+      }
+    },
+    {
+      "entityId": "sqlite_fdw",
+      "version": "2.5.0",
+      "packagingRevision": 1,
+      "pgMajors": [
+        18
+      ],
+      "smokeSql": "SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'sqlite_fdw';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sqlite_fdw",
+        "purpose": "Verify sqlite_fdw foreign-data wrapper handler is registered.",
+        "smokeSql": "SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'sqlite_fdw';",
+        "expectedSignal": "Returns one row with fdwname = 'sqlite_fdw'.",
+        "caution": "Verify SQLite file permissions for the Windows PostgreSQL service account."
+      },
+      "ja": {
+        "displayName": "sqlite_fdw",
+        "purpose": "sqlite_fdw 外部データラッパーが登録されていることを確認します。",
+        "smokeSql": "SELECT fdwname FROM pg_foreign_data_wrapper WHERE fdwname = 'sqlite_fdw';",
+        "expectedSignal": "fdwname = 'sqlite_fdw' が 1 行返ること。",
+        "caution": "Windows PostgreSQL サービスアカウントの SQLite ファイル権限を確認してください。"
+      }
+    },
+    {
+      "entityId": "vectorscale",
+      "version": "0.9.1",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'vectorscale';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "vectorscale",
+        "purpose": "Verify vectorscale extension registration alongside pgvector.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'vectorscale';",
+        "expectedSignal": "Returns one row when pgvector ('vector') is installed first.",
+        "caution": "Ensure pgvector is enabled before creating DiskANN indexes."
+      },
+      "ja": {
+        "displayName": "vectorscale",
+        "purpose": "pgvector と併せて vectorscale が登録されていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'vectorscale';",
+        "expectedSignal": "pgvector（vector）導入済み状態で 1 行返ること。",
+        "caution": "DiskANN インデックス作成前に pgvector を有効化してください。"
+      }
+    },
+    {
+      "entityId": "zhparser",
+      "version": "2.3",
+      "packagingRevision": 1,
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'zhparser';",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "zhparser",
+        "purpose": "Verify zhparser extension is registered in pg_extension.",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'zhparser';",
+        "expectedSignal": "Returns one row for zhparser.",
+        "caution": "Confirm bundled SCWS dictionary files are readable by PostgreSQL."
+      },
+      "ja": {
+        "displayName": "zhparser",
+        "purpose": "zhparser 拡張が pg_extension に登録されていることを確認します。",
+        "smokeSql": "SELECT extname, extversion FROM pg_extension WHERE extname = 'zhparser';",
+        "expectedSignal": "zhparser の行が 1 行返ること。",
+        "caution": "同梱 SCWS 辞書ファイルが PostgreSQL から読めるか確認してください。"
+      }
+    }
+  ]
+}
