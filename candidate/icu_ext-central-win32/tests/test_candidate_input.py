@@ -33,6 +33,19 @@ class InputTests(unittest.TestCase):
         self.assertEqual(len(rows)+2,P["expectedCentralZipMembers"])
         self.assertEqual(P["previous"]["zipMembers"]+1,P["expectedCentralZipMembers"])
         self.assertEqual(len(M["license"]["files"]),P["expectedLicenseReferences"])
+    def test_existing_finalizer_compatibility_fields(self):
+        # Existing fixed Build: finalize-package.ps1 lines 337-342,
+        # Get-PackageTokens/Get-PackageFinalizerInputs in windows-package.ps1.
+        tokens={"version":M["upstream"]["version"],"upstreamRepository":M["upstream"]["repository"],
+                "upstreamRef":P["upstreamRef"],"upstreamCommit":P["sourceCommit"],
+                "pgMajor":P["pgMajor"],"pgTested":P["postgresql"],"architecture":"Windows x64"}
+        text="\n".join(x.format_map(tokens) for x in M["packaging"]["packageInfo"])
+        fields={"Upstream repository":tokens["upstreamRepository"],"Upstream ref":tokens["upstreamRef"],
+                "Upstream commit":tokens["upstreamCommit"],"PostgreSQL major":str(tokens["pgMajor"]),
+                "PostgreSQL tested":tokens["pgTested"],"Architecture":tokens["architecture"]}
+        for label, expected in fields.items():
+            found=re.findall(r"(?m)^"+re.escape(label)+r":\s*(.+?)\s*$",text)
+            self.assertEqual(found,[expected],label)
     def test_existing_functional_scope(self):
         sql=(ROOT/"extensions/icu_ext/tests/smoke.sql").read_text()
         self.assertEqual([r["id"] for r in C["functionalScenarios"]],P["functionalAssertions"])
