@@ -61,3 +61,13 @@ python3 -m unittest tools/site/test_in_progress_candidate.py tools/site/test_not
 ## 4. 非実施・制約確認
 - `pgextwin/catalog`・`pgextwin/build` への書き込み、正式収録・公開・署名・マージ・上流送信・workflow dispatch は未実施。
 - 新規の分母・ゲート・未完了項目の追加、`pg_statsinfo` Catalog/CLI 再確認、`parquet` 系再probe、据え置き対象の新規準備は未実施。
+
+## 5. パターン1 即適用 EN/JA 表示文面の通読整合結果（2026-12-29 15:18 JST オーナー一括承認後）
+- **対象ファイル**: `docs/public-apply-not-included-count-reconciliation-v1/public-apply-en-ja-copy-pattern1.json`（`catalog#33` 適用直前にそのまま流し込める EN/JA 文面正本）。
+- **確認範囲**: 非収録ページ4分類の見出し・説明（EN/JA 4組）、対応中一覧の見出し・導入文・UIラベル（EN/JA 1式）、残留23件（`in-progress 2`・`planned 7`・`ineligible-by-terms 5`・`out-of-scope 9`）すべての `displayName`・`reason`・`officialUrl`。
+- **検出した不整合・最小修正（反映済み）**:
+  1. `site/data/in-progress-candidate.json`: `expectedCount`/`actualCount` を `10 → 2`、`inProgressIds` を `["pgsodium", "wrappers"]` へ整合し、導入文（EN/JA）へ件数（`2 items` / `2件`）を反映。
+  2. `site/data/in-progress-candidate.json` の旧フォールバック文言（`missingSource`・`missingHeading`・`missingHowToApply`）に「非収録30件・対応中10件・対象外8件」の旧件数が残存しているため、公開適用時の削除/置換対象として明示。
+  3. `site/data/not-included.json` の `pgsodium`（EN/JA 理由文）について、旧日付（`2026-12-21`）・旧「未確認」表現を、内部保留詳細や staging 番号を出さない公開安全な表現（「標準 Windows 向けのパッケージ化および収録確認を進めています」等、`lastReviewedOn: 2026-12-29`）へ最小修正。
+- **`planned`（7件）・`ineligible-by-terms`（5件）・`out-of-scope`（9件）および `wrappers`**: EN/JA 対訳・意味・事実の整合を確認済み（追加修正なし）。
+- **`plv8` 扱い**: Run `52452008897`（`in_progress`）は引き続き成功計上せず、`catalog#33` 外のため件数影響 `0`。

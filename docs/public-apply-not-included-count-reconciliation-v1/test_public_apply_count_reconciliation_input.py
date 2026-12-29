@@ -95,5 +95,38 @@ class TestPublicApplyCountReconciliation(unittest.TestCase):
             self.assertIsNone(forbidden.search(p.read_text(encoding="utf-8")), f"Safety hit in {p.name}")
 
 
+    def test_pattern1_en_ja_copy_pack_alignment(self):
+        cp_path = BASE / "public-apply-en-ja-copy-pattern1.json"
+        cp = json.loads(cp_path.read_text(encoding="utf-8"))
+        self.assertEqual(cp["pattern1Counts"], {
+            "in-progress": 2, "planned": 7, "ineligible-by-terms": 5, "out-of-scope": 9, "total": 23
+        })
+        ipc = cp["inProgressCandidatePatch"]
+        self.assertEqual(ipc["expectedCount"], 2)
+        self.assertEqual(ipc["actualCount"], 2)
+        self.assertEqual(ipc["inProgressIds"], ["pgsodium", "wrappers"])
+        self.assertEqual(ipc["sourceStatus"], "verified")
+        for lang in ("en", "ja"):
+            self.assertIn("2", ipc["pageCopy"][lang]["intro"])
+
+        ni = cp["notIncludedPatch"]
+        self.assertEqual(len(ni["categories"]), 4)
+        self.assertEqual(len(ni["items"]), 23)
+        by_cat = {}
+        for it in ni["items"]:
+            by_cat[it["category"]] = by_cat.get(it["category"], 0) + 1
+            for lang in ("en", "ja"):
+                self.assertTrue(it["displayName"][lang].strip(), f"Empty displayName {it['id']} {lang}")
+                self.assertTrue(it["reason"][lang].strip(), f"Empty reason {it['id']} {lang}")
+            self.assertTrue(it["officialUrl"].startswith("https://"))
+        self.assertEqual(by_cat, {"in-progress": 2, "planned": 7, "ineligible-by-terms": 5, "out-of-scope": 9})
+
+        forbidden = re.compile(
+            r"(ghp_|github_pat_|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|/working_dir/|HOLD-LIVE|TBD|FIXME|\[Insert)",
+            re.IGNORECASE,
+        )
+        self.assertIsNone(forbidden.search(cp_path.read_text(encoding="utf-8")))
+
+
 if __name__ == "__main__":
     unittest.main()
