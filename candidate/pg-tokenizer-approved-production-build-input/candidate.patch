@@ -1,7 +1,8 @@
 diff --git a/THIRD-PARTY-NOTICES.md b/THIRD-PARTY-NOTICES.md
+index 23fc72a..ebd1d7c 100644
 --- a/THIRD-PARTY-NOTICES.md
 +++ b/THIRD-PARTY-NOTICES.md
-@@ -37,6 +37,7 @@
+@@ -37,6 +37,7 @@ The files below carry the applicable texts, copyright holders and disclaimers. F
  | pg_store_plans | [LICENSE](extensions/pg_store_plans/licenses/LICENSE) |
  | pg_textsearch | [LICENSE](extensions/pg_textsearch/licenses/LICENSE), [NOTICE](extensions/pg_textsearch/licenses/NOTICE) |
  | pg_tle | [LICENSE](extensions/pg_tle/licenses/LICENSE), [NOTICE](extensions/pg_tle/licenses/NOTICE) |
@@ -9,8 +10,43 @@ diff --git a/THIRD-PARTY-NOTICES.md b/THIRD-PARTY-NOTICES.md
  | pg_track_settings | [LICENSE](extensions/pg_track_settings/licenses/LICENSE) |
  | pg_uuidv7 | [LICENSE](extensions/pg_uuidv7/licenses/LICENSE), [NOTICE](extensions/pg_uuidv7/licenses/NOTICE), [MODIFICATIONS](extensions/pg_uuidv7/licenses/MODIFICATIONS.md) |
  | pg_variables | [LICENSE](extensions/pg_variables/licenses/LICENSE) |
+diff --git a/extensions/pg_tokenizer/.gitattributes b/extensions/pg_tokenizer/.gitattributes
+new file mode 100644
+index 0000000..c1b42f3
+--- /dev/null
++++ b/extensions/pg_tokenizer/.gitattributes
+@@ -0,0 +1,3 @@
++Cargo.lock -text
++licenses/* -text
++licenses/THIRD_PARTY_RUST_NOTICES.txt -diff
+diff --git a/extensions/pg_tokenizer/LIMITATIONS.md b/extensions/pg_tokenizer/LIMITATIONS.md
+new file mode 100644
+index 0000000..07987af
+--- /dev/null
++++ b/extensions/pg_tokenizer/LIMITATIONS.md
+@@ -0,0 +1,19 @@
++# pg_tokenizer 0.1.1 Build Limitations / ビルドの制限事項
++
++## Limitations (English)
++
++- **PostgreSQL versions:** This Windows x64 build of `pg_tokenizer` 0.1.1 supports PostgreSQL 15–18. PostgreSQL 19 is not supported because upstream pins `pgrx =0.16.1` and defines no `pg19` Cargo feature.
++- **Removed built-in models (`gemma2b`, `wiki_tocken`):** Upstream embeds four built-in models, but this build removes `gemma2b` (from `google/gemma-2b`, under the Gemma Terms of Use requiring downstream flow-down) and `wiki_tocken` (trained on WikiText-103, with unconfirmed provenance and license). These names are no longer reserved built-in names: you may register your own models under them, and referencing `model = "gemma2b"` or `model = "wiki_tocken"` fails with `"Model not found"` unless you do so.
++- **Remaining built-in models and features:** `bert_base_uncased` (Apache-2.0) and `llmlingua2` (MIT, preloaded by default) remain built in. The English text analyzer, Jieba Chinese segmentation, ngram filter, custom stopwords/synonyms, and custom corpus models remain available.
++- **Custom Hugging Face models:** `tokenizer_catalog.create_huggingface_model(name, config)` accepts the contents of `tokenizer.json` as text in `config` and performs no network downloads. You must obtain the file yourself and comply with its license and terms (for example, the Gemma Terms of Use apply to you directly if you obtain a Gemma tokenizer).
++- **Lindera dictionaries:** Built-in Lindera dictionaries (e.g., `ipadic`) are not embedded; external Lindera dictionary paths remain supported.
++- **Preloading and Windows behavior:** `shared_preload_libraries = 'pg_tokenizer'` is required. On Windows, preloaded models and Jieba load per backend process.
++
++## 制限事項（日本語）
++
++- **対応 PostgreSQL バージョン:** 本 `pg_tokenizer` 0.1.1 の Windows x64 向けビルドは PostgreSQL 15〜18 に対応します。上流が `pgrx =0.16.1` に固定しており `pg19` Cargo feature を定義していないため、PostgreSQL 19 は非対応です。
++- **除外された組み込みモデル（`gemma2b`・`wiki_tocken`）:** 上流は 4 つの組み込みモデルを内蔵していますが、本ビルドでは `gemma2b`（`google/gemma-2b` 由来。下流への条件引き継ぎを求める Gemma Terms of Use の対象）および `wiki_tocken`（WikiText-103 で学習。来歴・ライセンス未確認）を除外しています。これらの名前は組み込み予約名ではなくなっているため、同じ名前で独自モデルを登録できます。独自にモデルを登録しない限り、`model = "gemma2b"` または `model = "wiki_tocken"` の参照は `"Model not found"` で失敗します。
++- **引き続き利用可能な組み込みモデルと機能:** 組み込みモデルとして `bert_base_uncased`（Apache-2.0）および `llmlingua2`（MIT、既定でプリロード）が残ります。英語テキストアナライザー、Jieba 中国語分かち書き、ngram フィルター、カスタムストップワード／同義語、カスタムコーパスモデルも引き続き利用できます。
++- **独自 Hugging Face モデル:** `tokenizer_catalog.create_huggingface_model(name, config)` は、`config` に `tokenizer.json` の内容をテキストとして受け取り、ネットワークからのダウンロードは行いません。ファイルは利用者自身で入手し、そのライセンスおよび利用規約を遵守する必要があります（例: Gemma トークナイザーを自身で入手した場合、Gemma Terms of Use が直接適用されます）。
++- **Lindera 辞書:** Lindera の組み込み辞書（`ipadic` など）は内蔵していません。外部の Lindera 辞書パスの指定は引き続きサポートされます。
++- **プリロードと Windows での動作:** `shared_preload_libraries = 'pg_tokenizer'` が必須です。Windows では、プリロードされたモデルと Jieba はバックエンドプロセスごとに読み込まれます。
 diff --git a/extensions/pg_tokenizer/adapter.ps1 b/extensions/pg_tokenizer/adapter.ps1
 new file mode 100644
+index 0000000..2921c18
 --- /dev/null
 +++ b/extensions/pg_tokenizer/adapter.ps1
 @@ -0,0 +1,285 @@
@@ -299,93 +335,161 @@ new file mode 100644
 +    $env:PGRX_BUILD_FLAGS = $priorBuildFlags
 +    if (Test-Path -LiteralPath $work) {Remove-Item -LiteralPath $work -Recurse -Force}
 +}
-diff --git a/extensions/pg_tokenizer/tests/smoke-test.ps1 b/extensions/pg_tokenizer/tests/smoke-test.ps1
+diff --git a/extensions/pg_tokenizer/extension.json b/extensions/pg_tokenizer/extension.json
 new file mode 100644
+index 0000000..8d6596f
 --- /dev/null
-+++ b/extensions/pg_tokenizer/tests/smoke-test.ps1
-@@ -0,0 +1,80 @@
-+[CmdletBinding()]
-+param(
-+    [Parameter(Mandatory=$true)][string]$PgRoot,
-+    [Parameter(Mandatory=$true)][int]$PgPort,
-+    [Parameter(Mandatory=$true)][ValidateSet(15,16,17,18)][int]$PostgreSqlMajor
-+)
-+Set-StrictMode -Version Latest
-+$ErrorActionPreference='Stop'
-+$root=[IO.Directory]::CreateTempSubdirectory('pgextwin-pg_tokenizer-').FullName
-+$data=Join-Path $root 'data'
-+$log=Join-Path $root 'postgres.log'
-+$bin=Join-Path $PgRoot 'bin'
-+$pgCtl=Join-Path $bin 'pg_ctl.exe'
-+$psql=Join-Path $bin 'psql.exe'
-+$env:PGUSER='postgres'
-+$env:PGCLIENTENCODING='UTF8'
-+function Run-Bounded([string]$Exe,[string[]]$ArgsList,[int]$Seconds,[string]$Label) {
-+ if (@($ArgsList | Where-Object { $_.Contains('"') }).Count) { throw 'Unexpected quoted process argument' }
-+ $quoted=($ArgsList | ForEach-Object { '"' + $_ + '"' }) -join ' '
-+ $stdout=Join-Path $root "$Label.stdout"
-+ $stderr=Join-Path $root "$Label.stderr"
-+ $proc=Start-Process -FilePath $Exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-+ try {
-+  if (-not $proc.WaitForExit($Seconds*1000)) {
-+   $proc.Kill($true)
-+   $null=$proc.WaitForExit(30000)
-+   throw "$Label timed out"
-+  }
-+  if ($proc.ExitCode -ne 0) {
-+   Get-Content -LiteralPath $stdout -Tail 35 -ErrorAction SilentlyContinue | Out-Host
-+   Get-Content -LiteralPath $stderr -Tail 35 -ErrorAction SilentlyContinue | Out-Host
-+   throw "$Label failed ($($proc.ExitCode))"
-+  }
-+ } finally { $proc.Dispose() }
-+}
-+
-+try {
-+    $version=(& (Join-Path $bin 'pg_config.exe') --version).Trim()
-+    if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL '+$PostgreSqlMajor+'\.')) {throw 'Unexpected PostgreSQL distribution'}
-+    Run-Bounded (Join-Path $bin 'initdb.exe') @('-D',$data,'-U','postgres','--auth=trust','-E','UTF8','--locale=C','--no-instructions') 120 'initdb'
-+    Run-Bounded $pgCtl @('-D',$data,'-l',$log,'-o',"-p $PgPort -c listen_addresses=127.0.0.1 -c shared_preload_libraries=pg_tokenizer",'-w','-t','45','start') 65 'baseline-start'
-+    $baseline=Join-Path $root 'baseline-raw.txt'
-+    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-f',(Join-Path $PSScriptRoot 'baseline-smoke.sql'),'-o',$baseline) 120 'baseline-smoke'
-+    $smokeText=([IO.File]::ReadAllText($baseline,[Text.UTF8Encoding]::new($false)) -replace "`r`n","`n").TrimEnd("`n")
-+$smokeChecks = @(
-+    'extversion=0.1.1',
-+    'analyzer_en={postgresql,power,open,sourc,object,relat,databas,system,15,year,activ,develop}',
-+    'bert_tokens={2695,17603,2015,4160,2140,2003,1037,3928,1010,2330,1011,3120,4874,1011,28771,7809,2291,1012,2009,2038,2058,2321,2086,1997,3161,2458,1012}',
-+    'llmlingua2_tokens={2795,7134,158897,83,10,113138,4,9803,9,60427,36746,9,25653,43315,63399,5426,5,1650,1556,645,423,5369,111,36457,34754,5}',
-+    'jieba_full={我们,中,出,了,一个,叛徒}',
-+    'ngram_tokens={Qu,Qui,ui,uic,ic,ick,ck,Quick,fo,fox,ox}',
-+    'custom_stopwords={apple}',
-+    'custom_synonym={pgsql,index}',
-+    'custom_model_roundtrip=true',
-+    'removed_gemma2b=true',
-+    'removed_wiki_tocken=true',
-+    'hf_model_tokens={0,1,2}'
-+)
-+foreach ($check in $smokeChecks) {
-+    if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
-+}
-+Write-Host "Smoke: all $($smokeChecks.Count) checks passed"
-+
-+    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','CREATE DATABASE pg_tokenizer_contract') 45 'functional-db'
-+    Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'functional-smoke.ps1'),'-PgRoot',$PgRoot,'-Port',([string]$PgPort),'-Database','pg_tokenizer_contract') 120 'functional-smoke'
-+    $result=Get-Content -LiteralPath (Join-Path $root 'functional-smoke.stdout') -Raw
-+    if ($result -notmatch [regex]::Escape('[pg_tokenizer] All 9 functional guarantee assertions passed.')) {throw 'Existing functional result differs'}
-+    Write-Host $result
-+} finally {
-+    try {
-+        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {
-+            Run-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'stop'
-+        }
-+        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {throw 'Owned smoke PostgreSQL server did not stop'}
-+    } finally {
-+        if (!(Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) -and (Test-Path -LiteralPath $root)) {
-+            Remove-Item -LiteralPath $root -Recurse -Force
-+        }
++++ b/extensions/pg_tokenizer/extension.json
+@@ -0,0 +1,146 @@
++{
++  "schemaVersion": 1,
++  "name": "pg_tokenizer",
++  "upstream": {
++    "repository": "supervc-stack/pg_tokenizer.rs",
++    "ref": "0.1.1",
++    "version": "0.1.1",
++    "commit": "2a3afc523353eff623b56aa8f911637476eabaf9"
++  },
++  "postgresql": {
++    "majors": [
++      15,
++      16,
++      17,
++      18
++    ]
++  },
++  "windows": {
++    "architecture": "x64"
++  },
++  "build": {
++    "distribution": "dll-sql",
++    "toolchain": {
++      "kind": "pgrx",
++      "pgrxVersion": "0.16.1",
++      "rustToolchain": "1.100.1"
 +    }
++  },
++  "adapter": {
++    "path": "adapter.ps1"
++  },
++  "packaging": {
++    "files": [
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer.dll",
++        "destination": "lib/pg_tokenizer.dll",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer.control",
++        "destination": "share/extension/pg_tokenizer.control",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer--0.1.1.sql",
++        "destination": "share/extension/pg_tokenizer--0.1.1.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/LICENSE",
++        "destination": "LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/THIRD-PARTY-NOTICES.md",
++        "destination": "THIRD-PARTY-NOTICES.md",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer--0.1.0--0.1.1.sql",
++        "destination": "share/extension/pg_tokenizer--0.1.0--0.1.1.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "packaging",
++        "path": "LIMITATIONS.md",
++        "destination": "LIMITATIONS.md",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/THIRD_PARTY_RUST_NOTICES.txt",
++        "destination": "THIRD_PARTY_RUST_NOTICES.txt",
++        "targets": [
++          "zip"
++        ]
++      }
++    ],
++    "sqlExtensionName": "pg_tokenizer",
++    "sqlVersion": "0.1.1",
++    "packageInfo": [
++      "pg_tokenizer {version} Windows x64 (unofficial pgextwin build)",
++      "Upstream repository: {upstreamRepository}",
++      "Upstream ref: {upstreamRef}",
++      "Upstream commit: {upstreamCommit}",
++      "PostgreSQL major: {pgMajor}",
++      "PostgreSQL tested: {pgTested}",
++      "Architecture: {architecture}",
++      "Rust: 1.100.1; cargo-pgrx: 0.16.1",
++      "Cargo.lock SHA-256: 24357ee0ba37ebbc6161f159dc21bebec31237c081a0352cdba23cf6f1ac116a",
++      "Runtime: shared_preload_libraries = 'pg_tokenizer'"
++    ]
++  },
++  "tests": {
++    "contract": "tests/test-contract.json",
++    "smokeTest": "tests/smoke-test.ps1"
++  },
++  "license": {
++    "verifyAgainstUpstream": true,
++    "files": [
++      {
++        "repositoryPath": "licenses/LICENSE",
++        "upstreamPath": "LICENSE"
++      },
++      {
++        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
++        "origin": "packaging",
++        "sha256": "cdbfff507ee83eccabe1f0be6c2740f6508a1c86175fd19bcddff186e8187ea5"
++      },
++      {
++        "repositoryPath": "licenses/THIRD_PARTY_RUST_NOTICES.txt",
++        "origin": "packaging",
++        "sha256": "9096705b9a4a0549d5032567417b60c086947bf5f383893614d0b35af655172e"
++      }
++    ]
++  },
++  "watch": {
++    "strategy": "releases",
++    "prereleases": false,
++    "stableTagPattern": "^(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
++  }
 +}
 diff --git a/extensions/pg_tokenizer/licenses/LICENSE b/extensions/pg_tokenizer/licenses/LICENSE
 new file mode 100644
+index 0000000..f49a4e1
 --- /dev/null
 +++ b/extensions/pg_tokenizer/licenses/LICENSE
 @@ -0,0 +1,201 @@
@@ -593,16 +697,13 @@ new file mode 100644
 \ No newline at end of file
 diff --git a/extensions/pg_tokenizer/licenses/THIRD-PARTY-NOTICES.md b/extensions/pg_tokenizer/licenses/THIRD-PARTY-NOTICES.md
 new file mode 100644
+index 0000000..166fd36
 --- /dev/null
 +++ b/extensions/pg_tokenizer/licenses/THIRD-PARTY-NOTICES.md
-@@ -0,0 +1,154 @@
-+# Third-party notices: pg_tokenizer candidate
+@@ -0,0 +1,505 @@
++# Third-party notices: pg_tokenizer
 +
-+This candidate ZIP is an unofficial pgextwin Windows x64 staging build. It is
-+not an official upstream release, and not a formal pgextwin inclusion. The
-+`gemma2b` and `wiki_tocken` builtin models are removed from this build
-+(Section 3.1); remaining redistribution work is the transitive Rust crate
-+notice pack (Section 4 note).
++Windows x64 / pg_tokenizer 0.1.1 / PostgreSQL 15–18
 +
 +---
 +
@@ -614,7 +715,7 @@ new file mode 100644
 +  `239a33dba4b77d432d29a61d8c8ad6dc78989fb4`.
 +- **License**: Apache License, Version 2.0 (`Apache-2.0`). The full license text
 +  is reproduced byte-identically in `LICENSE` at the root of this ZIP and in
-+  `extensions/pg_tokenizer/licenses/LICENSE` in the staging repository (upstream
++  `extensions/pg_tokenizer/licenses/LICENSE` in the packaging repository (upstream
 +  blob `f49a4e16e68b128803cc2dcea614603632b04eac`).
 +- **Source modifications**: The pinned upstream checkout is kept unmodified;
 +  two patches are applied in CI to the temporary build copy: a minimal
@@ -635,7 +736,7 @@ new file mode 100644
 +### Lindera (`lindera` 0.42.4, Cargo.toml `0.42.2`) — Built WITHOUT embedded dictionaries
 +- **Crate**: `lindera` 0.42.4 / `lindera-dictionary` 0.42.4 (`https://github.com/lindera/lindera`), License:
 +  MIT (`Copyright (c) 2019 by the project authors`).
-+- **Decision**: This candidate is built with `--no-default-features --features pg<major>` (15-18),
++- **Decision**: This build is built with `--no-default-features --features pg15|pg16|pg17|pg18` (15-18),
 +  **excluding** `lindera-ipadic`, `lindera-ipadic-neologd`, `lindera-unidic`,
 +  `lindera-ko-dic`, and `lindera-cc-cedict` (matching upstream `tools/package.sh`
 +  and `release.yml`).
@@ -668,7 +769,7 @@ new file mode 100644
 +
 +Upstream `src/model/builtin.rs` and `src/token_filter/stopwords.rs` embed
 +files from `assets/` into `pg_tokenizer.dll` via `include_bytes!` /
-+`include_str!`. In this candidate build the `gemma2b` and `wiki_tocken`
++`include_str!`. In this build the `gemma2b` and `wiki_tocken`
 +models are removed by patch (items 3-4 below are **not** in the DLL):
 +
 +### 3.1 Pretrained models (`assets/model/`)
@@ -747,48 +848,367 @@ new file mode 100644
 +- **`anyhow` 1.0.x**, **`serde` 1.0.x**, **`serde_json` 1.0.x**, **`toml` 0.8.x**
 +  — License: `MIT OR Apache-2.0`.
 +
-+> **Note**: Because upstream does not commit `Cargo.lock`, a full transitive
-+> crate license/notice inventory (plus lockfile pinning) must be completed prior
-+> to any public redistribution or formal pgextwin inclusion.
-diff --git a/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch b/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch
-new file mode 100644
---- /dev/null
-+++ b/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch
-@@ -0,0 +1,32 @@
-+From: pgextwin candidate build (Windows EXEC_BACKEND compatibility)
-+Subject: [PATCH] Use process_shared_preload_libraries_in_progress in _PG_init
++THIRD_PARTY_RUST_NOTICES.txt / Cargo.lock SHA256 24357ee0ba37ebbc6161f159dc21bebec31237c081a0352cdba23cf6f1ac116a
 +
-+On Windows (EXEC_BACKEND), PostgreSQL spawns each child backend/auxiliary
-+process via SubPostmasterMain() rather than Unix fork(), setting
-+IsUnderPostmaster = true before calling process_shared_preload_libraries().
-+Checking IsUnderPostmaster in _PG_init() therefore causes every child
-+process (starting with the startup process) to fail with:
-+  FATAL: pg_tokenizer must be loaded via shared_preload_libraries.
-+
-+Checking !process_shared_preload_libraries_in_progress is the standard
-+PostgreSQL guard that works identically on both Unix and Windows
-+EXEC_BACKEND builds while still rejecting dynamic loads outside
-+shared_preload_libraries.
-+
-+---
-+ src/lib.rs | 2 +-
-+ 1 file changed, 1 insertion(+), 1 deletion(-)
-+
-+diff --git a/src/lib.rs b/src/lib.rs
-+index d8a7ed3..88e25b3 100644
-+--- a/src/lib.rs
-++++ b/src/lib.rs
-+@@ -23,7 +23,7 @@ compile_error!("PostgreSQL version must be selected.");
-+ 
-+ #[pgrx::pg_guard]
-+ extern "C-unwind" fn _PG_init() {
-+-    if unsafe { pgrx::pg_sys::IsUnderPostmaster } {
-++    if unsafe { !pgrx::pg_sys::process_shared_preload_libraries_in_progress } {
-+         pgrx::error!("pg_tokenizer must be loaded via shared_preload_libraries.");
-+     }
-+ 
++```json
++[
++  {
++    "crate": "encoding-index-japanese",
++    "version": "1.20141219.5",
++    "archiveSha256": "04e8b2ff42e9a05335dbf8b5c6f7567e5591d0d916ccef4e0b1710d32a0d0c91",
++    "scope": "normal",
++    "declared": "CC0-1.0",
++    "selected": "CC0-1.0",
++    "textSha256": [
++      "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
++    ],
++    "sourceHeaders": [
++      "b996c79cc93693349b3b716f03ccfa7c5cff7d7e146a2df595c80511472dc4f4",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba"
++    ]
++  },
++  {
++    "crate": "encoding-index-korean",
++    "version": "1.20141219.5",
++    "archiveSha256": "4dc33fb8e6bcba213fe2f14275f0963fd16f0a02c878e3095ecfdf5bee529d81",
++    "scope": "normal",
++    "declared": "CC0-1.0",
++    "selected": "CC0-1.0",
++    "textSha256": [
++      "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
++    ],
++    "sourceHeaders": [
++      "b996c79cc93693349b3b716f03ccfa7c5cff7d7e146a2df595c80511472dc4f4",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba"
++    ]
++  },
++  {
++    "crate": "encoding-index-simpchinese",
++    "version": "1.20141219.5",
++    "archiveSha256": "d87a7194909b9118fc707194baa434a4e3b0fb6a5a757c73c3adb07aa25031f7",
++    "scope": "normal",
++    "declared": "CC0-1.0",
++    "selected": "CC0-1.0",
++    "textSha256": [
++      "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
++    ],
++    "sourceHeaders": [
++      "b996c79cc93693349b3b716f03ccfa7c5cff7d7e146a2df595c80511472dc4f4",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba"
++    ]
++  },
++  {
++    "crate": "encoding-index-singlebyte",
++    "version": "1.20141219.5",
++    "archiveSha256": "3351d5acffb224af9ca265f435b859c7c01537c0849754d3db3fdf2bfe2ae84a",
++    "scope": "normal",
++    "declared": "CC0-1.0",
++    "selected": "CC0-1.0",
++    "textSha256": [
++      "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
++    ],
++    "sourceHeaders": [
++      "b996c79cc93693349b3b716f03ccfa7c5cff7d7e146a2df595c80511472dc4f4",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba"
++    ]
++  },
++  {
++    "crate": "encoding-index-tradchinese",
++    "version": "1.20141219.5",
++    "archiveSha256": "fd0e20d5688ce3cab59eb3ef3a2083a5c77bf496cb798dc6fcdb75f323890c18",
++    "scope": "normal",
++    "declared": "CC0-1.0",
++    "selected": "CC0-1.0",
++    "textSha256": [
++      "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
++    ],
++    "sourceHeaders": [
++      "b996c79cc93693349b3b716f03ccfa7c5cff7d7e146a2df595c80511472dc4f4",
++      "c5861a918077e74bb930c9606b988b204c9f3e4be5f01511464e235d2f6bbf88",
++      "9656f68b6ed0f09635b9dc731a135177944c63cb23cb731cb25afdbe914d4cba"
++    ]
++  },
++  {
++    "crate": "encoding_index_tests",
++    "version": "0.1.4",
++    "archiveSha256": "a246d82be1c9d791c5dfde9a2bd045fc3cbba3fa2b11ad558f27d01712f00569",
++    "scope": "normal",
++    "declared": "CC0-1.0",
++    "selected": "CC0-1.0",
++    "textSha256": [
++      "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
++    ],
++    "sourceHeaders": [
++      "b996c79cc93693349b3b716f03ccfa7c5cff7d7e146a2df595c80511472dc4f4",
++      "b41977f94932af9462b8a25a55f7a68e4740a1e0c2e6e70f1c4846c025422cb7"
++    ]
++  },
++  {
++    "crate": "enum-map-derive",
++    "version": "0.17.0",
++    "archiveSha256": "f282cfdfe92516eb26c2af8589c274c7c17681f5ecc03c18255fe741c6aa64eb",
++    "scope": "normal",
++    "declared": "MIT OR Apache-2.0",
++    "selected": "Apache-2.0",
++    "textSha256": [
++      "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
++    ],
++    "sourceHeaders": [
++      "fb98ff86c3d7348f1098d012a3fa569cbb1cd53dbdc16c72fc953dd7db6c4d66",
++      "13f0dbd61a211989a7255a62fcf3fcb851dffb19c96c38114a9ab319ccf6e9ab",
++      "d1e3cea43ce9eb43ee6523b349434b193451c75da2ea0f4f79490a478be3bfe7",
++      "d5a1a3698384392a876ae6c83a6b98e56d6d278aafbd5ce380626708871d4aa8",
++      "fb98ff86c3d7348f1098d012a3fa569cbb1cd53dbdc16c72fc953dd7db6c4d66",
++      "f145202afd7863fac384d74ccbfe2cbbcf65eb785d64e21b40bf92e0de59a8cd",
++      "e1011a8d249fe5463b86287ce92f141abc29f64b20e5fd9ca16e158385eb669e",
++      "02e96b2b2b7b17704ee6fc52afcf3887a0064756dd005bdd14f245cb02865cc8",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "d4026d35ea1341b59073958f85723606fbf6e44f91bba21f6bc20ee55b217008",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "8b67442971d267b177da8f61f514ca1f207ab1d0767e9e12ec7d1cad56ea215a",
++      "8ad37493e4a7ef008e56ea5e5c24888d7a23b469dfa281fd5857637f6c4e68a8",
++      "c9d0b25a9180a273db7aeaa604d704206ecd7c69e9fd0cf1def4c63895a4f346",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "ba592d39f44c8a42f8de54ad195e541aebfc586f747f63c4b83f3593e8dc3c55",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162"
++    ]
++  },
++  {
++    "crate": "enum-map",
++    "version": "2.7.3",
++    "archiveSha256": "6866f3bfdf8207509a033af1a75a7b08abda06bbaaeae6669323fd5a097df2e9",
++    "scope": "normal",
++    "declared": "MIT OR Apache-2.0",
++    "selected": "Apache-2.0",
++    "textSha256": [
++      "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
++    ],
++    "sourceHeaders": [
++      "fb98ff86c3d7348f1098d012a3fa569cbb1cd53dbdc16c72fc953dd7db6c4d66",
++      "13f0dbd61a211989a7255a62fcf3fcb851dffb19c96c38114a9ab319ccf6e9ab",
++      "f4d62d1ee97f75f8de3cdad459c3695674d76cf50b84b94b214210e3989ec463",
++      "d5a1a3698384392a876ae6c83a6b98e56d6d278aafbd5ce380626708871d4aa8",
++      "fb98ff86c3d7348f1098d012a3fa569cbb1cd53dbdc16c72fc953dd7db6c4d66",
++      "1971963753de4aee6fb9045640a2e4ac4da29db3c6688da733886ef63f18e34c",
++      "e1011a8d249fe5463b86287ce92f141abc29f64b20e5fd9ca16e158385eb669e",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "9d60aee000783f2d3c2408de8363e7a6e0863dffcf9f88ea7a9658f99f36917f",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "28e05783b736a17f8408095f7538c9b3ebac7b3f1b65323c7079873406cbccbf",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "407210a2b6ec41cd01cc7d80f25c135e6d46a75a5634fb3fefe72aad2f0f73dc",
++      "064f6945b1e8f0d6e2c11fcffe1c2a553810620dfc0cc00814d2050a427e72fb",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "cbff2eed96851feb099defb46359f49fcef47a42b2f274f57fdba05d087867cc",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "84a699b24de896c3053a88e941eab3b6da015924512d6386c12df4d82f9d3dda",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "8b67442971d267b177da8f61f514ca1f207ab1d0767e9e12ec7d1cad56ea215a",
++      "061ddf18a314f1c1d17d01759d910a6e16c079bf69f1638c2fb9292e8672d91c",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "cbff2eed96851feb099defb46359f49fcef47a42b2f274f57fdba05d087867cc",
++      "4237a3cc600c31c511b6149707b6369500dbe6aa85e792be0d801d9b32c477d6",
++      "7898b752664f617dec923ec901d50348b7be2d5abd97e88d70bbc03e2b5727a3",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "4ce1c9a253175685cb56ba4f5d8a5616441b2596895c346369c64d64239c79d3",
++      "0213fcab7cbc74add7ca2b27ccdeb3dd80b768e39a95b66772855b4db63c7678",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "cbff2eed96851feb099defb46359f49fcef47a42b2f274f57fdba05d087867cc",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "8b67442971d267b177da8f61f514ca1f207ab1d0767e9e12ec7d1cad56ea215a",
++      "4ce1c9a253175685cb56ba4f5d8a5616441b2596895c346369c64d64239c79d3",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162",
++      "5ff6953efcb012e0d79d939ff8aa69d8ba5018ab6f128a148ddbbf46c2629f73",
++      "4237a3cc600c31c511b6149707b6369500dbe6aa85e792be0d801d9b32c477d6",
++      "061ddf18a314f1c1d17d01759d910a6e16c079bf69f1638c2fb9292e8672d91c",
++      "5e3119890006901c4133fa40225f85529f9dfc8bba664291caee0b99af0011f7",
++      "407210a2b6ec41cd01cc7d80f25c135e6d46a75a5634fb3fefe72aad2f0f73dc",
++      "4ce1c9a253175685cb56ba4f5d8a5616441b2596895c346369c64d64239c79d3",
++      "039bca050160e3114162ece74406acd7a33fd8b6ee8afe1a6e1c1f41d4e29162"
++    ]
++  },
++  {
++    "crate": "fxhash",
++    "version": "0.2.1",
++    "archiveSha256": "c31b6d751ae2c7f11320402d34e41349dd1016f8d5d45e48c4312bc8625af50c",
++    "scope": "normal",
++    "declared": "Apache-2.0/MIT",
++    "selected": "Apache-2.0",
++    "textSha256": [
++      "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
++    ],
++    "sourceHeaders": [
++      "21b848896ce8e6edddf31d9c360b8ad0321c619c2355fc11fcdeb6cc0ab9cb86",
++      "21b848896ce8e6edddf31d9c360b8ad0321c619c2355fc11fcdeb6cc0ab9cb86",
++      "0f3ad54ff98d0022e35245d4218d04ada502d0587cfcdc4226b6442b048bbe55",
++      "5abe19b9345610158f7464283b0a37e7d6b4f5287acb7f97805dc44799b481a5",
++      "272d5550afe42daba65b4e5970c49519b2967a249fdbce91802e4821c4a83e23",
++      "9cf5966d62662cd050feb4e2ab24924cccc3227b7a4d18c19df211f69252ae55"
++    ]
++  },
++  {
++    "crate": "jieba-macros",
++    "version": "0.7.1",
++    "archiveSha256": "7c676b32a471d3cfae8dac2ad2f8334cd52e53377733cca8c1fb0a5062fec192",
++    "scope": "normal",
++    "declared": "MIT",
++    "selected": "MIT",
++    "textSha256": [
++      "92257c8d1c7a059fa02720b34fce017574a990bed14cee8f565597f4fbfb1f13"
++    ],
++    "sourceHeaders": [
++      "07105b1bf0e058cc197f753adb6994ffe7eda7545d569559de731c5683334724",
++      "07105b1bf0e058cc197f753adb6994ffe7eda7545d569559de731c5683334724"
++    ],
++    "manifest": "jieba-macros/Cargo.toml.orig:7",
++    "repository": "messense/jieba-rs",
++    "commit": "b33feb2e0e037761de41e0fbd22f05fcacf0fb18",
++    "matchingRootLicense": [
++      "jieba-rs@0.7.1",
++      "jieba-rs@0.7.4"
++    ]
++  },
++  {
++    "crate": "precis-core",
++    "version": "0.1.11",
++    "archiveSha256": "9c2e7b31f132e0c6f8682cfb7bf4a5340dbe925b7986618d0826a56dfe0c8e56",
++    "scope": "normal",
++    "declared": "MIT/Apache-2.0",
++    "selected": "Apache-2.0",
++    "textSha256": [
++      "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
++    ],
++    "sourceHeaders": [
++      "15a1250eb8857240a80037aa4478b2969fd7dca398278cb1606ff35f58baa605",
++      "15a1250eb8857240a80037aa4478b2969fd7dca398278cb1606ff35f58baa605",
++      "11d192927f5296e87870076ccde80ef4554da00eb2967a375f9b6e9d2b12cc77",
++      "45febf594df9a2974d96d6df736ba6a6d9a51b08927639216b5e328478a34936"
++    ]
++  },
++  {
++    "crate": "precis-profiles",
++    "version": "0.1.13",
++    "archiveSha256": "31e2768890a47af73a032af9f0cedbddce3c9d06cf8de201d5b8f2436ded7674",
++    "scope": "normal",
++    "declared": "MIT/Apache-2.0",
++    "selected": "Apache-2.0",
++    "textSha256": [
++      "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
++    ],
++    "sourceHeaders": [
++      "15a1250eb8857240a80037aa4478b2969fd7dca398278cb1606ff35f58baa605",
++      "15a1250eb8857240a80037aa4478b2969fd7dca398278cb1606ff35f58baa605",
++      "11d192927f5296e87870076ccde80ef4554da00eb2967a375f9b6e9d2b12cc77",
++      "45febf594df9a2974d96d6df736ba6a6d9a51b08927639216b5e328478a34936"
++    ]
++  },
++  {
++    "crate": "seahash",
++    "version": "4.1.0",
++    "archiveSha256": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
++    "scope": "normal",
++    "declared": "MIT",
++    "selected": "MIT",
++    "textSha256": [
++      "268296361f3ec03e3dfb8a893c35318226119c818f5e8b7866d209e24beda60f",
++      "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
++    ],
++    "sourceHeaders": [
++      "07105b1bf0e058cc197f753adb6994ffe7eda7545d569559de731c5683334724",
++      "07105b1bf0e058cc197f753adb6994ffe7eda7545d569559de731c5683334724"
++    ],
++    "manifest": "Cargo.toml.orig:8",
++    "evidence": [
++      {
++        "path": "debian/copyright",
++        "url": "https://sources.debian.org/data/main/r/rust-seahash/4.1.0-1/debian/copyright",
++        "bytes": 1587,
++        "sha256": "268296361f3ec03e3dfb8a893c35318226119c818f5e8b7866d209e24beda60f",
++        "sourceType": "downstreamRedistributionNotice"
++      },
++      {
++        "path": "LICENSE",
++        "url": "https://raw.githubusercontent.com/redox-unofficial-mirrors/seahash/3088c5c912b70b586d27bf553fbe964e025a2c89/LICENSE",
++        "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
++        "bytes": 1023,
++        "gitBlob": "31aa79387f27e730e33d871925e152e35e428031",
++        "sourceType": "sameVcsDirectChildLicenseOnly",
++        "sourceParent": "94b632aeac099031c373599313d5b5f0acbbaec0",
++        "changedFiles": [
++          "LICENSE"
++        ]
++      }
++    ]
++  }
++]
++```
 diff --git a/extensions/pg_tokenizer/patches/drop-gemma2b-wiki-tocken-models.patch b/extensions/pg_tokenizer/patches/drop-gemma2b-wiki-tocken-models.patch
 new file mode 100644
+index 0000000..22fe662
 --- /dev/null
 +++ b/extensions/pg_tokenizer/patches/drop-gemma2b-wiki-tocken-models.patch
 @@ -0,0 +1,57 @@
@@ -849,8 +1269,47 @@ new file mode 100644
 +         "llmlingua2" => Some(LLMLINGUA2.clone()),
 +         _ => None,
 +     }
+diff --git a/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch b/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch
+new file mode 100644
+index 0000000..81a8ba1
+--- /dev/null
++++ b/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch
+@@ -0,0 +1,32 @@
++From: pgextwin candidate build (Windows EXEC_BACKEND compatibility)
++Subject: [PATCH] Use process_shared_preload_libraries_in_progress in _PG_init
++
++On Windows (EXEC_BACKEND), PostgreSQL spawns each child backend/auxiliary
++process via SubPostmasterMain() rather than Unix fork(), setting
++IsUnderPostmaster = true before calling process_shared_preload_libraries().
++Checking IsUnderPostmaster in _PG_init() therefore causes every child
++process (starting with the startup process) to fail with:
++  FATAL: pg_tokenizer must be loaded via shared_preload_libraries.
++
++Checking !process_shared_preload_libraries_in_progress is the standard
++PostgreSQL guard that works identically on both Unix and Windows
++EXEC_BACKEND builds while still rejecting dynamic loads outside
++shared_preload_libraries.
++
++---
++ src/lib.rs | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/src/lib.rs b/src/lib.rs
++index d8a7ed3..88e25b3 100644
++--- a/src/lib.rs
+++++ b/src/lib.rs
++@@ -23,7 +23,7 @@ compile_error!("PostgreSQL version must be selected.");
++ 
++ #[pgrx::pg_guard]
++ extern "C-unwind" fn _PG_init() {
++-    if unsafe { pgrx::pg_sys::IsUnderPostmaster } {
+++    if unsafe { !pgrx::pg_sys::process_shared_preload_libraries_in_progress } {
++         pgrx::error!("pg_tokenizer must be loaded via shared_preload_libraries.");
++     }
++ 
 diff --git a/extensions/pg_tokenizer/tests/baseline-smoke.sql b/extensions/pg_tokenizer/tests/baseline-smoke.sql
 new file mode 100644
+index 0000000..104cba0
 --- /dev/null
 +++ b/extensions/pg_tokenizer/tests/baseline-smoke.sql
 @@ -0,0 +1,154 @@
@@ -1010,6 +1469,7 @@ new file mode 100644
 +SELECT 'hf_model_tokens=' || tokenizer_catalog.tokenize('hello world unknownword', 'smoke_hf_tok')::text;
 diff --git a/extensions/pg_tokenizer/tests/functional-smoke.ps1 b/extensions/pg_tokenizer/tests/functional-smoke.ps1
 new file mode 100644
+index 0000000..1bfa015
 --- /dev/null
 +++ b/extensions/pg_tokenizer/tests/functional-smoke.ps1
 @@ -0,0 +1,46 @@
@@ -1059,8 +1519,95 @@ new file mode 100644
 +}
 +
 +Write-Host "[pg_tokenizer] All $($requiredTokens.Count) functional guarantee assertions passed."
+diff --git a/extensions/pg_tokenizer/tests/smoke-test.ps1 b/extensions/pg_tokenizer/tests/smoke-test.ps1
+new file mode 100644
+index 0000000..d5a471c
+--- /dev/null
++++ b/extensions/pg_tokenizer/tests/smoke-test.ps1
+@@ -0,0 +1,80 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory=$true)][string]$PgRoot,
++    [Parameter(Mandatory=$true)][int]$PgPort,
++    [Parameter(Mandatory=$true)][ValidateSet(15,16,17,18)][int]$PostgreSqlMajor
++)
++Set-StrictMode -Version Latest
++$ErrorActionPreference='Stop'
++$root=[IO.Directory]::CreateTempSubdirectory('pgextwin-pg_tokenizer-').FullName
++$data=Join-Path $root 'data'
++$log=Join-Path $root 'postgres.log'
++$bin=Join-Path $PgRoot 'bin'
++$pgCtl=Join-Path $bin 'pg_ctl.exe'
++$psql=Join-Path $bin 'psql.exe'
++$env:PGUSER='postgres'
++$env:PGCLIENTENCODING='UTF8'
++function Run-Bounded([string]$Exe,[string[]]$ArgsList,[int]$Seconds,[string]$Label) {
++ if (@($ArgsList | Where-Object { $_.Contains('"') }).Count) { throw 'Unexpected quoted process argument' }
++ $quoted=($ArgsList | ForEach-Object { '"' + $_ + '"' }) -join ' '
++ $stdout=Join-Path $root "$Label.stdout"
++ $stderr=Join-Path $root "$Label.stderr"
++ $proc=Start-Process -FilePath $Exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
++ try {
++  if (-not $proc.WaitForExit($Seconds*1000)) {
++   $proc.Kill($true)
++   $null=$proc.WaitForExit(30000)
++   throw "$Label timed out"
++  }
++  if ($proc.ExitCode -ne 0) {
++   Get-Content -LiteralPath $stdout -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   Get-Content -LiteralPath $stderr -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   throw "$Label failed ($($proc.ExitCode))"
++  }
++ } finally { $proc.Dispose() }
++}
++
++try {
++    $version=(& (Join-Path $bin 'pg_config.exe') --version).Trim()
++    if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL '+$PostgreSqlMajor+'\.')) {throw 'Unexpected PostgreSQL distribution'}
++    Run-Bounded (Join-Path $bin 'initdb.exe') @('-D',$data,'-U','postgres','--auth=trust','-E','UTF8','--locale=C','--no-instructions') 120 'initdb'
++    Run-Bounded $pgCtl @('-D',$data,'-l',$log,'-o',"-p $PgPort -c listen_addresses=127.0.0.1 -c shared_preload_libraries=pg_tokenizer",'-w','-t','45','start') 65 'baseline-start'
++    $baseline=Join-Path $root 'baseline-raw.txt'
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-f',(Join-Path $PSScriptRoot 'baseline-smoke.sql'),'-o',$baseline) 120 'baseline-smoke'
++    $smokeText=([IO.File]::ReadAllText($baseline,[Text.UTF8Encoding]::new($false)) -replace "`r`n","`n").TrimEnd("`n")
++$smokeChecks = @(
++    'extversion=0.1.1',
++    'analyzer_en={postgresql,power,open,sourc,object,relat,databas,system,15,year,activ,develop}',
++    'bert_tokens={2695,17603,2015,4160,2140,2003,1037,3928,1010,2330,1011,3120,4874,1011,28771,7809,2291,1012,2009,2038,2058,2321,2086,1997,3161,2458,1012}',
++    'llmlingua2_tokens={2795,7134,158897,83,10,113138,4,9803,9,60427,36746,9,25653,43315,63399,5426,5,1650,1556,645,423,5369,111,36457,34754,5}',
++    'jieba_full={我们,中,出,了,一个,叛徒}',
++    'ngram_tokens={Qu,Qui,ui,uic,ic,ick,ck,Quick,fo,fox,ox}',
++    'custom_stopwords={apple}',
++    'custom_synonym={pgsql,index}',
++    'custom_model_roundtrip=true',
++    'removed_gemma2b=true',
++    'removed_wiki_tocken=true',
++    'hf_model_tokens={0,1,2}'
++)
++foreach ($check in $smokeChecks) {
++    if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
++}
++Write-Host "Smoke: all $($smokeChecks.Count) checks passed"
++
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','CREATE DATABASE pg_tokenizer_contract') 45 'functional-db'
++    Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'functional-smoke.ps1'),'-PgRoot',$PgRoot,'-Port',([string]$PgPort),'-Database','pg_tokenizer_contract') 120 'functional-smoke'
++    $result=Get-Content -LiteralPath (Join-Path $root 'functional-smoke.stdout') -Raw
++    if ($result -notmatch [regex]::Escape('[pg_tokenizer] All 9 functional guarantee assertions passed.')) {throw 'Existing functional result differs'}
++    Write-Host $result
++} finally {
++    try {
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {
++            Run-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'stop'
++        }
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {throw 'Owned smoke PostgreSQL server did not stop'}
++    } finally {
++        if (!(Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) -and (Test-Path -LiteralPath $root)) {
++            Remove-Item -LiteralPath $root -Recurse -Force
++        }
++    }
++}
 diff --git a/extensions/pg_tokenizer/tests/smoke.sql b/extensions/pg_tokenizer/tests/smoke.sql
 new file mode 100644
+index 0000000..0a6e4d0
 --- /dev/null
 +++ b/extensions/pg_tokenizer/tests/smoke.sql
 @@ -0,0 +1,157 @@
@@ -1223,6 +1770,7 @@ new file mode 100644
 +SELECT 'dropped_clean=' || (NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_tokenizer'))::text;
 diff --git a/extensions/pg_tokenizer/tests/test-contract.json b/extensions/pg_tokenizer/tests/test-contract.json
 new file mode 100644
+index 0000000..df15dae
 --- /dev/null
 +++ b/extensions/pg_tokenizer/tests/test-contract.json
 @@ -0,0 +1,51 @@
@@ -1277,186 +1825,3 @@ new file mode 100644
 +    }
 +  ]
 +}
-diff --git a/extensions/pg_tokenizer/LIMITATIONS.md b/extensions/pg_tokenizer/LIMITATIONS.md
-new file mode 100644
---- /dev/null
-+++ b/extensions/pg_tokenizer/LIMITATIONS.md
-@@ -0,0 +1,19 @@
-+# pg_tokenizer 0.1.1 Candidate Build Limitations / 候補ビルドの制限事項
-+
-+## Limitations (English)
-+
-+- **PostgreSQL versions:** This candidate-only Windows x64 build of `pg_tokenizer` 0.1.1 supports PostgreSQL 15–18. PostgreSQL 19 is not supported because upstream pins `pgrx =0.16.1` and defines no `pg19` Cargo feature.
-+- **Removed built-in models (`gemma2b`, `wiki_tocken`):** Upstream embeds four built-in models, but this build removes `gemma2b` (from `google/gemma-2b`, under the Gemma Terms of Use requiring downstream flow-down) and `wiki_tocken` (trained on WikiText-103, with unconfirmed provenance and license). These names are no longer reserved built-in names: you may register your own models under them, and referencing `model = "gemma2b"` or `model = "wiki_tocken"` fails with `"Model not found"` unless you do so.
-+- **Remaining built-in models and features:** `bert_base_uncased` (Apache-2.0) and `llmlingua2` (MIT, preloaded by default) remain built in. The English text analyzer, Jieba Chinese segmentation, ngram filter, custom stopwords/synonyms, and custom corpus models remain available.
-+- **Custom Hugging Face models:** `tokenizer_catalog.create_huggingface_model(name, config)` accepts the contents of `tokenizer.json` as text in `config` and performs no network downloads. You must obtain the file yourself and comply with its license and terms (for example, the Gemma Terms of Use apply to you directly if you obtain a Gemma tokenizer).
-+- **Lindera dictionaries:** Built-in Lindera dictionaries (e.g., `ipadic`) are not embedded; external Lindera dictionary paths remain supported.
-+- **Preloading and Windows behavior:** `shared_preload_libraries = 'pg_tokenizer'` is required. On Windows, preloaded models and Jieba load per backend process.
-+
-+## 制限事項（日本語）
-+
-+- **対応 PostgreSQL バージョン:** 本 `pg_tokenizer` 0.1.1 の Windows x64 向け候補ビルドは PostgreSQL 15〜18 に対応します。上流が `pgrx =0.16.1` に固定しており `pg19` Cargo feature を定義していないため、PostgreSQL 19 は非対応です。
-+- **除外された組み込みモデル（`gemma2b`・`wiki_tocken`）:** 上流は 4 つの組み込みモデルを内蔵していますが、本ビルドでは `gemma2b`（`google/gemma-2b` 由来。下流への条件引き継ぎを求める Gemma Terms of Use の対象）および `wiki_tocken`（WikiText-103 で学習。来歴・ライセンス未確認）を除外しています。これらの名前は組み込み予約名ではなくなっているため、同じ名前で独自モデルを登録できます。独自にモデルを登録しない限り、`model = "gemma2b"` または `model = "wiki_tocken"` の参照は `"Model not found"` で失敗します。
-+- **引き続き利用可能な組み込みモデルと機能:** 組み込みモデルとして `bert_base_uncased`（Apache-2.0）および `llmlingua2`（MIT、既定でプリロード）が残ります。英語テキストアナライザー、Jieba 中国語分かち書き、ngram フィルター、カスタムストップワード／同義語、カスタムコーパスモデルも引き続き利用できます。
-+- **独自 Hugging Face モデル:** `tokenizer_catalog.create_huggingface_model(name, config)` は、`config` に `tokenizer.json` の内容をテキストとして受け取り、ネットワークからのダウンロードは行いません。ファイルは利用者自身で入手し、そのライセンスおよび利用規約を遵守する必要があります（例: Gemma トークナイザーを自身で入手した場合、Gemma Terms of Use が直接適用されます）。
-+- **Lindera 辞書:** Lindera の組み込み辞書（`ipadic` など）は内蔵していません。外部の Lindera 辞書パスの指定は引き続きサポートされます。
-+- **プリロードと Windows での動作:** `shared_preload_libraries = 'pg_tokenizer'` が必須です。Windows では、プリロードされたモデルと Jieba はバックエンドプロセスごとに読み込まれます。
-diff --git a/extensions/pg_tokenizer/extension.json b/extensions/pg_tokenizer/extension.json
-new file mode 100644
---- /dev/null
-+++ b/extensions/pg_tokenizer/extension.json
-@@ -0,0 +1,146 @@
-+{
-+  "schemaVersion": 1,
-+  "name": "pg_tokenizer",
-+  "upstream": {
-+    "repository": "supervc-stack/pg_tokenizer.rs",
-+    "ref": "0.1.1",
-+    "version": "0.1.1",
-+    "commit": "2a3afc523353eff623b56aa8f911637476eabaf9"
-+  },
-+  "postgresql": {
-+    "majors": [
-+      15,
-+      16,
-+      17,
-+      18
-+    ]
-+  },
-+  "windows": {
-+    "architecture": "x64"
-+  },
-+  "build": {
-+    "distribution": "dll-sql",
-+    "toolchain": {
-+      "kind": "pgrx",
-+      "pgrxVersion": "0.16.1",
-+      "rustToolchain": "1.100.1"
-+    }
-+  },
-+  "adapter": {
-+    "path": "adapter.ps1"
-+  },
-+  "packaging": {
-+    "files": [
-+      {
-+        "source": "buildOutput",
-+        "path": "Release/pg_tokenizer.dll",
-+        "destination": "lib/pg_tokenizer.dll",
-+        "targets": [
-+          "install",
-+          "zip"
-+        ]
-+      },
-+      {
-+        "source": "buildOutput",
-+        "path": "Release/pg_tokenizer.control",
-+        "destination": "share/extension/pg_tokenizer.control",
-+        "targets": [
-+          "install",
-+          "zip"
-+        ]
-+      },
-+      {
-+        "source": "buildOutput",
-+        "path": "Release/pg_tokenizer--0.1.1.sql",
-+        "destination": "share/extension/pg_tokenizer--0.1.1.sql",
-+        "targets": [
-+          "install",
-+          "zip"
-+        ]
-+      },
-+      {
-+        "source": "license",
-+        "path": "licenses/LICENSE",
-+        "destination": "LICENSE",
-+        "targets": [
-+          "zip"
-+        ]
-+      },
-+      {
-+        "source": "license",
-+        "path": "licenses/THIRD-PARTY-NOTICES.md",
-+        "destination": "THIRD-PARTY-NOTICES.md",
-+        "targets": [
-+          "zip"
-+        ]
-+      },
-+      {
-+        "source": "buildOutput",
-+        "path": "Release/pg_tokenizer--0.1.0--0.1.1.sql",
-+        "destination": "share/extension/pg_tokenizer--0.1.0--0.1.1.sql",
-+        "targets": [
-+          "install",
-+          "zip"
-+        ]
-+      },
-+      {
-+        "source": "packaging",
-+        "path": "LIMITATIONS.md",
-+        "destination": "LIMITATIONS.md",
-+        "targets": [
-+          "zip"
-+        ]
-+      },
-+      {
-+        "source": "license",
-+        "path": "licenses/THIRD_PARTY_RUST_NOTICES.txt",
-+        "destination": "THIRD_PARTY_RUST_NOTICES.txt",
-+        "targets": [
-+          "zip"
-+        ]
-+      }
-+    ],
-+    "sqlExtensionName": "pg_tokenizer",
-+    "sqlVersion": "0.1.1",
-+    "packageInfo": [
-+      "pg_tokenizer {version} Windows x64 (unofficial pgextwin build)",
-+      "Upstream repository: {upstreamRepository}",
-+      "Upstream ref: {upstreamRef}",
-+      "Upstream commit: {upstreamCommit}",
-+      "PostgreSQL major: {pgMajor}",
-+      "PostgreSQL tested: {pgTested}",
-+      "Architecture: {architecture}",
-+      "Rust: 1.100.1; cargo-pgrx: 0.16.1",
-+      "Cargo.lock SHA-256: 24357ee0ba37ebbc6161f159dc21bebec31237c081a0352cdba23cf6f1ac116a",
-+      "Runtime: shared_preload_libraries = 'pg_tokenizer'"
-+    ]
-+  },
-+  "tests": {
-+    "contract": "tests/test-contract.json",
-+    "smokeTest": "tests/smoke-test.ps1"
-+  },
-+  "license": {
-+    "verifyAgainstUpstream": true,
-+    "files": [
-+      {
-+        "repositoryPath": "licenses/LICENSE",
-+        "upstreamPath": "LICENSE"
-+      },
-+      {
-+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
-+        "origin": "packaging",
-+        "sha256": "ae7cddd8c1e438b1a5a314a2eabb2e3f5c818465f67bb24156ae28ed4647e182"
-+      },
-+      {
-+        "repositoryPath": "licenses/THIRD_PARTY_RUST_NOTICES.txt",
-+        "origin": "packaging",
-+        "sha256": "9096705b9a4a0549d5032567417b60c086947bf5f383893614d0b35af655172e"
-+      }
-+    ]
-+  },
-+  "watch": {
-+    "strategy": "releases",
-+    "prereleases": false,
-+    "stableTagPattern": "^(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
-+  }
-+}
-diff --git a/extensions/pg_tokenizer/.gitattributes b/extensions/pg_tokenizer/.gitattributes
-new file mode 100644
---- /dev/null
-+++ b/extensions/pg_tokenizer/.gitattributes
-@@ -0,0 +1,3 @@
-+Cargo.lock -text
-+licenses/* -text
-+licenses/THIRD_PARTY_RUST_NOTICES.txt -diff

@@ -21,13 +21,13 @@ jobs:
     env:
       PG_MAJOR: ${{ inputs.pg_major }}
       EXPECTED_COMMIT: ${{ inputs.expected_commit }}
-      BUILD_BASE: '1581dffce9b4bb4f26b610a7e667ef7d00e0e073'
+      BUILD_BASE: 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22'
     steps:
       - name: Bind exact single-slot staging dispatch
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg_tokenizer-zip' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('15','16','17','18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/tokenizer-four' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('15','16','17','18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
           git config --global core.autocrlf false
           git config --global core.eol lf
           [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;productionBuildDefinition=$true;head=$env:GITHUB_SHA;pgMajor=[int]$env:PG_MAJOR;buildBase=$env:BUILD_BASE;runId=$env:GITHUB_RUN_ID;formalLicenseClosure=$false;formalRedistribution=$false;formalInclusion=$false;rawPackageUploaded=$false;signature=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP/pg-tokenizer-production-receipt.json" -Encoding utf8NoBOM
@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: pgextwin/build
-          ref: '1581dffce9b4bb4f26b610a7e667ef7d00e0e073'
+          ref: 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22'
           path: build-overlay
           persist-credentials: false
       - name: Prepare byte-exact candidate patch and fixed NOTICE/lock inputs
