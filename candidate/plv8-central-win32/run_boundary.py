@@ -1,0 +1,31 @@
+import importlib
+import os
+from pathlib import Path
+import sys
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[1]
+sys.path.insert(0,str(ROOT/"scripts"))
+boundary=importlib.import_module("central-package")
+phase, pg, upstream, build=sys.argv[1:]
+owned=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
+def path(x):
+    p=Path(x).resolve(strict=True)
+    if p==owned or not p.is_relative_to(owned):
+        raise ValueError("Candidate path escaped runner scratch")
+    return str(p)
+pg,upstream,build=map(path,(pg,upstream,build))
+if phase=="adapter":
+    entry=HERE/"adapter.ps1"
+    args=["-PgRoot",pg,"-UpstreamDir",upstream,"-BuildOutputDir",build,"-PostgreSqlMajor","18"]
+    marker="PLV8_CENTRAL_ADAPTER_PASS"
+elif phase=="smoke":
+    entry=HERE/"tests/smoke-test.ps1"
+    args=["-PgRoot",pg,"-PgPort","55435","-PostgreSqlMajor","18"]
+    marker="PLV8_CENTRAL_SMOKE_PASS"
+else:
+    raise ValueError("Unknown phase")
+result=boundary.run_adapter_script(entry,args,extension_root=HERE,timeout=1800)
+sys.stdout.write(result.stdout)
+sys.stderr.write(result.stderr)
+if result.returncode or marker not in result.stdout.splitlines():
+    raise SystemExit(result.returncode or 1)
