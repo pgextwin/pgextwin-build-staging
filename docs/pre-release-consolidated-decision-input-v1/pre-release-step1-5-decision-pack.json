@@ -1,0 +1,380 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "pre-release-step1-5-decision-pack-v1",
+  "generatedDate": "2026-12-29",
+  "draftOnly": true,
+  "formallyIncluded": false,
+  "published": false,
+  "signed": false,
+  "merged": false,
+  "upstreamSent": false,
+  "workflowDispatched": false,
+  "newDenominatorsOrGatesAdded": false,
+  "sourceAnchors": {
+    "stagingDecisionPr": 1889,
+    "evidenceDeltaPr": 1895,
+    "evidenceDeltaHead": "fd4c50a23f9b1007af47c321b5b58412fc1ee00a",
+    "catalogPr32MergeCommit": "146be91bf9c7f8f3546b58daefffd40d85f5ee90",
+    "catalogPr33Head": "030f20ae684f092b06c08577edd87559c50dc949",
+    "notIncludedPublicApplyPr": 1833,
+    "notIncludedPublicApplyHead": "b6390fd38bc7aa199db23734332a9d73f8d4356c",
+    "inProgressWebsitePr": 1834,
+    "inProgressWebsiteHead": "8593ff916e49a54be60890ac801fd7d3d274c285",
+    "wrappersHoldRegistrationPr": 1904,
+    "wrappersHoldRegistrationHead": "e25c8bca3910bdb5562b589853348bf31801e494"
+  },
+  "progressTracking": {
+    "internalConsolidatedDecisionInput": "1/1",
+    "parentNumeratorsUnchanged": {
+      "step1_pg_statsinfo": "0/1",
+      "step2_group_b_candidates": "14/26",
+      "step2_group_b4": "0/5",
+      "step3_group_c1": "0/3",
+      "step4_group_a": "0/3",
+      "step5_odbc_fdw": "0/1",
+      "not_included_classification": "0/1",
+      "in_progress_list": "0/1"
+    }
+  },
+  "ownerFacingNotice": {
+    "ja": "収録準備1〜5（pg_statsinfo移植・グループB候補・グループC1候補・グループA正式収録・odbc_fdw正式収録更新）について、既存の実測結果・PR根拠・判断選択肢（収録／据え置き／見送り）と収録確定後の適用手順を1件に整理しました。本資料は判断入力専用であり、正式収録・公開・署名・マージ・上流送信は未実施です。",
+    "en": "This single decision pack consolidates existing staging evidence, PR and workflow run references, decision options (include / defer / skip), recommendations, and post-approval apply steps for Release Preparation tracks 1 to 5 (pg_statsinfo, Group B, Group C1, Group A, and odbc_fdw). It is a draft decision input only; no formal inclusion, publication, signing, merge, or upstream outreach has been performed."
+  },
+  "tracks": [
+    {
+      "trackNumber": 1,
+      "id": "step1-pg-statsinfo",
+      "title": "pg_statsinfo 移植",
+      "parentNumerator": "0/1",
+      "newPrepPerformed": false,
+      "targetExtensions": [
+        "pg_statsinfo"
+      ],
+      "scopeNote": "PG18 監視セット単枠先行。PG19 実験枠（#1790 Run 52352963762）は対象外分離。",
+      "evidence": [
+        {
+          "pr": 1858,
+          "head": "5bdcb426ade9f920ac276d709fb6594115174be8",
+          "runId": 52392486265,
+          "status": "PASS",
+          "summary": "PG18 監視セット本体・-r Summary 2スナップショット差分実測 PASS（Artifact 18090283787）"
+        },
+        {
+          "pr": 1879,
+          "head": "db353003fd45e8a15b736cf6a04c9e7aa1cc768a",
+          "runId": null,
+          "status": "READY",
+          "summary": "-r Summary dispatch-ready 契約整備済み"
+        },
+        {
+          "pr": 1865,
+          "head": "2927b7aa9d45c3e30835b4ea13d8134335a69e9e",
+          "runId": null,
+          "status": "READY",
+          "summary": "正式収録 dispatch 入力整理済み"
+        },
+        {
+          "pr": 1857,
+          "head": "ad9393f7fca788703c1bf386ebfa32071e708ab9",
+          "runId": null,
+          "status": "PENDING_WINDOWS_NATIVE",
+          "summary": "Catalog/CLI 監視セット導入契約（静的検証済み、Windows ネイティブ実測 0/1 待ち）"
+        }
+      ],
+      "decisionOptions": {
+        "include": "条件付き収録（#1857 Catalog/CLI Windows ネイティブ実測 PASS とライセンス/NOTICE・公開アセット承認を条件に PG18 単枠先行）",
+        "defer": "据え置き（非収録「対応中」維持のまま次バッチへ繰越）",
+        "skip": "見送り（今回公開バッチから除外）"
+      },
+      "recommendation": "収録（条件付き・PG18 単枠先行）",
+      "postApprovalApplySteps": [
+        "#1857 Catalog/CLI Windows ネイティブ実測 PASS を確認する。",
+        "本番 build（pgextwin/build）で PG18 監視セットの正式ビルド・署名・NOTICE を確定する。",
+        "pgextwin/catalog へレジストリ登録し、site/data/not-included.json から pg_statsinfo を控除する。",
+        "build_site.py --check で生成差分を検証し公開反映する。"
+      ]
+    },
+    {
+      "trackNumber": 2,
+      "id": "step2-group-b",
+      "title": "グループB候補",
+      "parentNumerator": "14/26",
+      "newPrepPerformed": false,
+      "targetExtensions": [
+        "hll",
+        "pg_hashids",
+        "icu_ext",
+        "pgauditlogtofile",
+        "pgextwlist",
+        "sqlite_fdw",
+        "mongo_fdw",
+        "mysql_fdw",
+        "redis_fdw",
+        "tds_fdw",
+        "pg_clickhouse",
+        "pljava",
+        "plv8",
+        "pgsodium",
+        "pg_parquet",
+        "parquet_fdw",
+        "parquet_s3_fdw",
+        "pg_graphql",
+        "pg_jsonschema",
+        "vectorscale",
+        "wrappers",
+        "zombodb",
+        "pg_mooncake",
+        "citus",
+        "documentdb",
+        "pg_net"
+      ],
+      "scopeNote": "既完了14件 + B3 3件（pg_parquet PASS / parquet_fdw・parquet_s3_fdw 深追いせず据え置き）+ B4 4件（wrappers はオーナー決定2Aで見送り・対応中維持確定済み）+ 据え置き5件（新規準備なし・判断待ち整理のみ）。",
+      "evidence": [
+        {
+          "pr": 1829,
+          "head": "154a735dba",
+          "runId": null,
+          "status": "READY",
+          "summary": "既完了14件の公開文案直接入力（hll/pg_hashids/icu_ext/pgauditlogtofile/pgextwlist/sqlite_fdw/mongo_fdw/mysql_fdw/redis_fdw/tds_fdw/pg_clickhouse/pljava/plv8/pgsodium）"
+        },
+        {
+          "pr": 1901,
+          "head": "14b2b1c0e0",
+          "runId": 52448239649,
+          "status": "PASS",
+          "summary": "pgsodium PG17 中央アダプタ・共有パッケージ実測 PASS"
+        },
+        {
+          "pr": 1902,
+          "head": "4268b1e6f0",
+          "runId": 52448499217,
+          "status": "PASS",
+          "summary": "redis_fdw PG18 中央契約実測 PASS"
+        },
+        {
+          "pr": 1907,
+          "head": "6dbb2122bf",
+          "runId": 52451015028,
+          "status": "PASS",
+          "summary": "mysql_fdw PG18 中央契約実測 PASS"
+        },
+        {
+          "pr": 1909,
+          "head": "50a1db33df",
+          "runId": 52451179571,
+          "status": "PASS",
+          "summary": "pg_clickhouse PG18 中央契約実測 PASS"
+        },
+        {
+          "pr": 1910,
+          "head": "90fbc5a3ff",
+          "runId": null,
+          "status": "READY",
+          "summary": "plv8 PG18 中央アダプタ・共有パッケージ候補"
+        },
+        {
+          "pr": 1886,
+          "head": "a4f3872f4d",
+          "runId": 52419530924,
+          "status": "PASS",
+          "summary": "B3 pg_parquet PG18 中央契約・機能保証 10/10 PASS（Artifact 18104311785）"
+        },
+        {
+          "pr": 1883,
+          "head": "9f6fda2c3a",
+          "runId": 52412643080,
+          "status": "DEFERRED_FAILURE",
+          "summary": "B3 parquet_fdw probe failure（Run 52408785312 / 52412643080）。深追い再probeせず据え置き退避"
+        },
+        {
+          "pr": 1873,
+          "head": "09d5539e",
+          "runId": 52412060440,
+          "status": "DEFERRED_FAILURE",
+          "summary": "B3 parquet_s3_fdw probe failure。深追い再probeせず据え置き退避"
+        },
+        {
+          "pr": 1888,
+          "head": "ee4a424872",
+          "runId": 52436396402,
+          "status": "PASS",
+          "summary": "B4 pg_graphql PG18 中央契約実測 PASS（Artifact 18110121322）"
+        },
+        {
+          "pr": 1896,
+          "head": "3b0c7b3e58",
+          "runId": 52438320423,
+          "status": "PASS",
+          "summary": "B4 pg_jsonschema PG18 中央契約・30/30 PASS（Artifact 18111151832）"
+        },
+        {
+          "pr": 1898,
+          "head": "a5f9ea95a3",
+          "runId": 52445004534,
+          "status": "PASS",
+          "summary": "B4 vectorscale PG18 中央候補実測 PASS（前 Run 52439587391 PASS・#1895 fd4c50a23f 参照、恒久集約 NOTICE 未供給）"
+        },
+        {
+          "pr": 1897,
+          "head": "277054c391",
+          "runId": 52443758740,
+          "status": "SKIPPED_BY_OWNER_2A",
+          "summary": "B4 wrappers（#1904 e25c8bca39・catalog#33 030f20ae68 にて今回見送り・対応中維持へ反映済み）"
+        },
+        {
+          "pr": 1866,
+          "head": "e240040e97",
+          "runId": null,
+          "status": "DEFERRED_OUT_OF_SCOPE",
+          "summary": "据え置き5件（zombodb #1862・pg_mooncake #1861・citus/documentdb/pg_net #1863、新規準備なし・判断待ち）"
+        }
+      ],
+      "decisionOptions": {
+        "include": "既完了14件 + pg_parquet + pg_graphql + pg_jsonschema + vectorscale を正式収録（閉包 NOTICE・PG19 非対応注記承認条件；vectorscale は恒久集約 NOTICE 条件付き分離も可）",
+        "defer": "parquet_fdw・parquet_s3_fdw（深追いなし）および据え置き5件（zombodb/pg_mooncake/citus/documentdb/pg_net）は据え置き／対象外維持で確定",
+        "skip": "wrappers はオーナー決定に従い今回見送り・対応中維持（#1904 / catalog#33 整合済み）"
+      },
+      "recommendation": "収録（既完了14件+pg_parquet+pg_graphql+pg_jsonschema+vectorscale）＋据え置き（parquet系2件＋据え置き5件）＋見送り（wrappers）",
+      "postApprovalApplySteps": [
+        "承認確定リストの対応 PG 枠・実配布閉包 NOTICE（pg_parquet / pg_graphql / pg_jsonschema / vectorscale）を確定する。",
+        "本番 build（pgextwin/build）で正式ビルド・署名・配布 ZIP を生成する。",
+        "pgextwin/catalog へレジストリ追加・#1829 公開文案反映を行い、収録確定分を site/data/not-included.json から同時控除する（#1833 / #1834 基準）。",
+        "build_site.py --check と非収録分類テスト全件 PASS を確認し公開反映する。"
+      ]
+    },
+    {
+      "trackNumber": 3,
+      "id": "step3-group-c1",
+      "title": "グループC1候補",
+      "parentNumerator": "0/3",
+      "newPrepPerformed": false,
+      "targetExtensions": [
+        "pg_jieba",
+        "pg_tokenizer",
+        "zhparser"
+      ],
+      "scopeNote": "全文検索系3件。pg_jieba・zhparser は PG15–19、pg_tokenizer は PG15–18（PG19 は上流 pgrx =0.16.1 固定のため非対応）。",
+      "evidence": [
+        {
+          "pr": 1892,
+          "head": "d7a9d0e67c",
+          "runId": 52446142742,
+          "status": "PASS",
+          "summary": "pg_jieba（2.0.1, PG15–19）中央静的 K4・機能保証 PASS（#1880 Run 52416175467 / #1892 Run 52427035054 PASS 含む）"
+        },
+        {
+          "pr": 1890,
+          "head": "50fbc88adc",
+          "runId": 52424611795,
+          "status": "PASS",
+          "summary": "pg_tokenizer（0.1.1, PG15–18）静的ライセンス参照 PASS（#1882 Run 52416187266 PASS；#1900 b5a6666820 Run 52444782600 実行中、gemma2b/wiki_tocken 除外維持）"
+        },
+        {
+          "pr": 1891,
+          "head": "8a775a0347",
+          "runId": 52446900576,
+          "status": "PASS",
+          "summary": "zhparser（2.3, PG15–19）中央静的 SCWS・機能保証 PASS（#1881 Run 52420854177 / #1891 Run 52427030368 PASS 含む）"
+        }
+      ],
+      "decisionOptions": {
+        "include": "3件まとめて正式収録（pg_jieba PG15–19、zhparser PG15–19、pg_tokenizer PG15–18・PG19 非対応注記付き）",
+        "defer": "pg_jieba・zhparser のみ先行収録し、pg_tokenizer は #1900 完了・閉包 NOTICE 最終確認後へ据え置き",
+        "skip": "3件とも今回バッチは見送り"
+      },
+      "recommendation": "収録（3件まとめて；pg_tokenizer 閉包 NOTICE を厳格条件とする場合は pg_jieba・zhparser 先行）",
+      "postApprovalApplySteps": [
+        "同梱辞書（pg_jieba）・SCWS 静的リンク（zhparser）・pg_tokenizer 閉包 NOTICE（gemma2b/wiki_tocken 除外維持）を承認する。",
+        "本番 build（pgextwin/build）で正式ビルド・署名を実施する。",
+        "pgextwin/catalog へレジストリ追加（pg_tokenizer の PG19 非対応注記含む）を行う。",
+        "build_site.py --check で生成差分を検証し公開反映する。"
+      ]
+    },
+    {
+      "trackNumber": 4,
+      "id": "step4-group-a",
+      "title": "グループA正式収録",
+      "parentNumerator": "0/3",
+      "newPrepPerformed": false,
+      "targetExtensions": [
+        "pg_stat_kcache",
+        "pg_uuidv7",
+        "pg_similarity"
+      ],
+      "scopeNote": "新規準備なし・既存実測根拠の整理と判断待ちのみ。",
+      "evidence": [
+        {
+          "pr": 1848,
+          "head": "1ce2eae75b",
+          "runId": null,
+          "status": "READY",
+          "summary": "pg_stat_kcache Windows I/O 中央ビルド接続入力（#1824 4d16a5dcc3 公開文案あり）"
+        },
+        {
+          "pr": 1843,
+          "head": "0eebac24dd",
+          "runId": null,
+          "status": "READY",
+          "summary": "pg_uuidv7 中央ビルド接続・MPL-2.0 対応ソース入力（#1824 4d16a5dcc3 公開文案あり）"
+        },
+        {
+          "pr": 1845,
+          "head": "c624e387da",
+          "runId": null,
+          "status": "READY",
+          "summary": "pg_similarity 中央アダプタ・Test Contract 直接入力（#1824 4d16a5dcc3 公開文案あり）"
+        }
+      ],
+      "decisionOptions": {
+        "include": "3件まとめて正式収録（pg_uuidv7 の MPL-2.0 対応ソース配置確認を含む）",
+        "defer": "次バッチへ据え置き",
+        "skip": "今回公開バッチから見送り"
+      },
+      "recommendation": "収録（3件まとめて・新規準備なし）",
+      "postApprovalApplySteps": [
+        "本番 build（pgextwin/build）で3件の正式ビルド・署名および pg_uuidv7 MPL-2.0 対応ソース配置を確認する。",
+        "#1824 の EN/JA 公開文案と pgextwin/catalog レジストリへ反映する。",
+        "site/data/not-included.json から pg_uuidv7・pg_similarity を同時控除する（#1833 / #1834 基準）。",
+        "build_site.py --check で検証し公開反映する。"
+      ]
+    },
+    {
+      "trackNumber": 5,
+      "id": "step5-odbc-fdw",
+      "title": "odbc_fdw 正式収録更新",
+      "parentNumerator": "0/1",
+      "newPrepPerformed": false,
+      "targetExtensions": [
+        "odbc_fdw"
+      ],
+      "scopeNote": "ShutenOishi/odbc_fdw（626e73e9fa01b502ab18effa345309e89fd1217f、PG15–19）。新規準備なし・判断待ち整理のみ。",
+      "evidence": [
+        {
+          "pr": 1841,
+          "head": "a29e0e10ec",
+          "runId": 52308418807,
+          "status": "PASS",
+          "summary": "PG15–19 5パッケージ + 5 NOTICE ZIP 全量検証 PASS"
+        },
+        {
+          "pr": 1824,
+          "head": "4d16a5dcc3",
+          "runId": null,
+          "status": "READY",
+          "summary": "EN/JA 公開文案直接入力済み（既存根拠 #1751）"
+        }
+      ],
+      "decisionOptions": {
+        "include": "正式収録更新を承認（PG15–19 署名・レジストリ更新適用）",
+        "defer": "現行版維持のまま次バッチへ据え置き",
+        "skip": "今回更新を見送り"
+      },
+      "recommendation": "収録（正式収録更新を承認・新規準備なし）",
+      "postApprovalApplySteps": [
+        "PG15–19 の 5 パッケージおよび 5 NOTICE ZIP を正式署名し SHA-256 を確定する。",
+        "pgextwin/catalog レジストリを更新し、#1824 の EN/JA 更新案内を反映する。",
+        "build_site.py --check で生成差分を検証し公開反映する。"
+      ]
+    }
+  ]
+}
