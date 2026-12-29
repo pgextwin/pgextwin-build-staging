@@ -57,6 +57,44 @@ def suite(source, build):
                 with self.assertRaises(FileExistsError):
                     prep.prepare(source, out)
 
+        def test_boundary_utf8_diagnostics_and_exit_status(self):
+            # The Windows failure was in the parent text decoder, after the
+            # actual adapter had emitted a diagnostic containing byte 0x81.
+            check = r"""
+import importlib
+from pathlib import Path
+import sys
+import tempfile
+
+sys.path.insert(0, sys.argv[1])
+package = importlib.import_module("central-package")
+expected = "Rust diagnostic " + chr(0x2041) + "\n"
+encoded = expected.encode("utf-8")
+assert b"\x81" in encoded
+try:
+    encoded.decode("cp1252")
+except UnicodeDecodeError:
+    pass
+else:
+    raise AssertionError("fixture did not reproduce Windows locale decode failure")
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    script = root / "adapter.ps1"
+    script.write_text(
+        "import os, sys\n"
+        "os.write(1, b'LICENSES_OK\\n')\n"
+        "os.write(2, " + repr(encoded) + ")\n"
+        "sys.exit(23)\n", encoding="utf-8")
+    result = package.run_adapter_script(script, extension_root=root,
+                                        executable=sys.executable, timeout=30)
+    assert result.stdout == "LICENSES_OK\n", repr(result.stdout)
+    assert result.stderr == expected, repr(result.stderr)
+    assert result.returncode == 23, result.returncode
+"""
+            subprocess.run([sys.executable, "-X", "utf8", "-B", "-c", check,
+                            str(build / "scripts")], check=True,
+                           capture_output=True, encoding="utf-8")
+
         def test_adapter_and_smoke_actual_boundary_wiring(self):
             probe = (HERE.parent/"pg_graphql-win32/probe.ps1").read_text()
             adapter = (HERE/"adapter.ps1").read_text()
@@ -64,6 +102,9 @@ def suite(source, build):
             placement = (HERE/"central-placement.ps1").read_text()
             runner = (HERE/"invoke-boundary.py").read_text()
             self.assertIn("package.run_adapter_script(", runner)
+            self.assertIn("if not sys.flags.utf8_mode:", runner)
+            self.assertIn("if result.stdout is None or result.stderr is None:", runner)
+            self.assertEqual(probe.count("N python.exe @('-X','utf8','-B',$runner,"), 2)
             self.assertIn("Initialize-MsvcEnvironment", adapter)
             self.assertIn("cargo @('about','generate','--locked','--offline'", adapter)
             self.assertIn("cargo @('deny'", adapter)

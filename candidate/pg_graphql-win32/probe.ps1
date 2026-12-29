@@ -90,7 +90,7 @@ try {
  if (Test-Path -LiteralPath $payload) { throw 'Owned candidate build output already exists' }
  New-Item -ItemType Directory -Path $payload | Out-Null
  $ownedBuild=$true
- N python.exe @('-B',$runner,$entry.infraScripts,$extraPath,(Join-Path $central 'adapter.ps1'),$central,
+ N python.exe @('-X','utf8','-B',$runner,$entry.infraScripts,$extraPath,(Join-Path $central 'adapter.ps1'),$central,
     '-PgRoot',$pgHome,'-UpstreamDir',$src,'-BuildOutputDir',$payload,'-PostgreSqlMajor','18')
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock')
  $count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
@@ -137,7 +137,7 @@ try {
   if ($r.Contains('staticLicenseSupply')) { $r.staticLicenseSupply.scratchRemoved=-not (Test-Path -LiteralPath $staticRoot) }
  }
  $r.stage='central-smoke'
- N python.exe @('-B',$runner,$entry.infraScripts,'-',(Join-Path $central 'tests/smoke-test.ps1'),$central,'-PgRoot',$pgHome,'-PgPort',[string]$entry.testPort,'-PostgreSqlMajor','18')
+ N python.exe @('-X','utf8','-B',$runner,$entry.infraScripts,'-',(Join-Path $central 'tests/smoke-test.ps1'),$central,'-PgRoot',$pgHome,'-PgPort',[string]$entry.testPort,'-PostgreSqlMajor','18')
  $r.centralEntry['smokeBoundaryUsed']=$true
  $r.centralContract['functionalScenarios']=3
  $r.centralContract['smokePassed']=$true
