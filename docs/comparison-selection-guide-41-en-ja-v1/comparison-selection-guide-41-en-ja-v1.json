@@ -1,0 +1,1814 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "comparison-selection-guide-41-en-ja-v1",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "humanFacingCopyOwner": "Gemini App Task",
+  "guards": {
+    "formalInclusionApplied": false,
+    "publishedToCatalog": false,
+    "signed": false,
+    "merged": false,
+    "upstreamSent": false,
+    "externalRegistrationDone": false,
+    "workflowDispatched": false
+  },
+  "dedupCheck": {
+    "checkedOpenPrsCount": 100,
+    "relatedButDistinctPrs": [
+      {
+        "pr": 1949,
+        "head": "fe669dd93678",
+        "scope": "approved 16 extensions version notation & migration guide only (not 41-entity comparison/selection guide)"
+      },
+      {
+        "pr": 1946,
+        "head": "5013ae6b3c3e",
+        "scope": "approved 16 search taxonomy"
+      },
+      {
+        "pr": 1947,
+        "head": "5cf69a549a2b",
+        "scope": "approved 16 FAQ & troubleshooting"
+      },
+      {
+        "pr": 1952,
+        "head": "1e8aed0727fd",
+        "scope": "non-included 23 + in-progress 2 display copy"
+      },
+      {
+        "pr": 1967,
+        "head": "00bf61b1dfa50e658b06003b061342a955f38801",
+        "scope": "41-entity SEO/OGP meta copy"
+      },
+      {
+        "pr": 1971,
+        "head": "d48d4960f4b7e3ebfef123bb7ca981c33fede70f",
+        "scope": "non-included 25 search taxonomy"
+      },
+      {
+        "pr": 1976,
+        "head": "5774bd23a275ca1d31e30dca0bcc249b22cf461f",
+        "scope": "41-entity glossary & terminology consistency"
+      }
+    ],
+    "overlapFound": false
+  },
+  "counts": {
+    "totalEntities": 41,
+    "byGroupEntities": {
+      "approved_16": 16,
+      "not_included_23": 23,
+      "in_progress_2": 2
+    },
+    "byGroupUnits": {
+      "approved_16": 32,
+      "not_included_23": 46,
+      "in_progress_2": 4
+    },
+    "readyUnitsTotal": 82,
+    "readyUnitsEn": 41,
+    "readyUnitsJa": 41,
+    "remainingPlaceholderTypes": 1,
+    "remainingPlaceholderUnits": 18,
+    "remainingPlaceholderBreakdown": {
+      "{{CONFIRMED_PG_MAJORS}}": 18
+    }
+  },
+  "entries": [
+    {
+      "unitId": "approved_16:pg_stat_kcache",
+      "group": "approved_16",
+      "entityId": "pg_stat_kcache",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "monitoring",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_stat_kcache",
+        "goodFor": [
+          "Measuring OS-level CPU time and physical I/O per SQL query alongside pg_stat_statements",
+          "Diagnosing CPU-bound versus I/O-bound query bottlenecks on Windows PostgreSQL"
+        ],
+        "notGoodFor": [
+          "Replacing full host monitoring or historical log collection suites",
+          "Environments where shared_preload_libraries cannot be modified"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_statsinfo",
+            "reason": "complementary PostgreSQL statistics and log monitoring"
+          }
+        ],
+        "selectionNotes": "Requires shared_preload_libraries and pg_stat_statements. Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "pg_stat_kcache",
+        "goodFor": [
+          "pg_stat_statements と併用し SQL クエリ単位の OS レベル CPU 時間・物理 I/O を計測する用途",
+          "Windows PostgreSQL 上で CPU バウンド／I/O バウンドのクエリボトルネックを切り分ける用途"
+        ],
+        "notGoodFor": [
+          "ホスト全体の監視や長期ログ収集ツールそのものの代替",
+          "shared_preload_libraries を変更できない運用環境"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_statsinfo",
+            "reason": "PostgreSQL 統計・ログ監視の補完候補"
+          }
+        ],
+        "selectionNotes": "shared_preload_libraries と pg_stat_statements が必要です。本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_uuidv7",
+      "group": "approved_16",
+      "entityId": "pg_uuidv7",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "data-types",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_uuidv7",
+        "goodFor": [
+          "Generating time-ordered RFC 9562 UUIDv7 primary keys inside PostgreSQL",
+          "Reducing B-tree index fragmentation compared with random UUIDv4 inserts"
+        ],
+        "notGoodFor": [
+          "Use cases requiring non-chronological opaque identifiers that hide creation-time ordering",
+          "Replacing application-side ID encoding when short URL-safe strings are required"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_hashids",
+            "reason": "encodes integer IDs into short opaque strings"
+          }
+        ],
+        "selectionNotes": "Pre-publication approved package. Check the published catalog entry for confirmed PostgreSQL majors and upstream license terms before production rollout."
+      },
+      "ja": {
+        "displayName": "pg_uuidv7",
+        "goodFor": [
+          "PostgreSQL 内で時系列順の RFC 9562 UUIDv7 主キーを生成する用途",
+          "ランダムな UUIDv4 挿入と比べて B-tree インデックス断片化を抑えたい用途"
+        ],
+        "notGoodFor": [
+          "作成時刻の順序を推測させない非時系列 ID が必要な用途",
+          "URL セーフな短縮文字列 ID を生成したい用途"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_hashids",
+            "reason": "整数 ID を短縮した非連続文字列へ変換したい場合の候補"
+          }
+        ],
+        "selectionNotes": "公開前承認済みパッケージです。本番導入前に公開カタログの確定対応 PostgreSQL メジャーおよび上流ライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_similarity",
+      "group": "approved_16",
+      "entityId": "pg_similarity",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "text-search",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_similarity",
+        "goodFor": [
+          "Computing string similarity scores directly in SQL for fuzzy matching or deduplication",
+          "Evaluating multiple similarity algorithms within PostgreSQL queries"
+        ],
+        "notGoodFor": [
+          "High-dimensional vector embedding search (use vector indexing instead)",
+          "Full-text morphological segmentation for Chinese text"
+        ],
+        "alternatives": [
+          {
+            "entityId": "vectorscale",
+            "reason": "vector similarity indexing for pgvector workloads"
+          }
+        ],
+        "selectionNotes": "Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "pg_similarity",
+        "goodFor": [
+          "あいまい一致や重複排除のために SQL 内で文字列類似度スコアを計算する用途",
+          "PostgreSQL クエリ内で複数の類似度アルゴリズムを比較・利用する用途"
+        ],
+        "notGoodFor": [
+          "高次元ベクトル埋め込み検索（ベクトルインデックスを利用）",
+          "中国語の形態素解析を伴う全文検索"
+        ],
+        "alternatives": [
+          {
+            "entityId": "vectorscale",
+            "reason": "pgvector ベースのベクトル類似検索向け候補"
+          }
+        ],
+        "selectionNotes": "本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jieba",
+      "group": "approved_16",
+      "entityId": "pg_jieba",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "text-search",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_jieba",
+        "goodFor": [
+          "Chinese full-text search tokenization using Jieba inside PostgreSQL text search configurations",
+          "Workloads needing segmented Chinese keywords within native PostgreSQL tsvector/tsquery"
+        ],
+        "notGoodFor": [
+          "Non-Chinese search workloads better served by built-in PostgreSQL dictionaries",
+          "Custom rule-based tokenizer pipelines outside Jieba dictionaries"
+        ],
+        "alternatives": [
+          {
+            "entityId": "zhparser",
+            "reason": "alternative SCWS-based Chinese text search parser"
+          },
+          {
+            "entityId": "pg_tokenizer",
+            "reason": "configurable text tokenizer alternative"
+          }
+        ],
+        "selectionNotes": "Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "pg_jieba",
+        "goodFor": [
+          "PostgreSQL 標準全文検索構成内で Jieba による中国語トークン分割を行う用途",
+          "tsvector / tsquery ベースで中国語キーワード検索を構築する用途"
+        ],
+        "notGoodFor": [
+          "組み込み辞書で足りる中国語以外の全文検索用途",
+          "Jieba 辞書以外のカスタムトークナイザ構成が必要な用途"
+        ],
+        "alternatives": [
+          {
+            "entityId": "zhparser",
+            "reason": "SCWS ベースの中国語全文検索パーサー候補"
+          },
+          {
+            "entityId": "pg_tokenizer",
+            "reason": "カスタム構成可能なテキストトークナイザー候補"
+          }
+        ],
+        "selectionNotes": "本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:zhparser",
+      "group": "approved_16",
+      "entityId": "zhparser",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "text-search",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "zhparser",
+        "goodFor": [
+          "SCWS-based Chinese full-text search parsing integrated with PostgreSQL text search",
+          "Search configurations requiring Chinese word segmentation inside PostgreSQL"
+        ],
+        "notGoodFor": [
+          "General vector similarity search or non-CJK stemming",
+          "Environments where an alternative Jieba-based dictionary is mandated"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_jieba",
+            "reason": "alternative Jieba-based Chinese full-text tokenizer"
+          },
+          {
+            "entityId": "pg_tokenizer",
+            "reason": "configurable text tokenizer alternative"
+          }
+        ],
+        "selectionNotes": "Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "zhparser",
+        "goodFor": [
+          "SCWS ベースの中国語全文検索パーサーを PostgreSQL 全文検索と連携する用途",
+          "PostgreSQL 内で中国語分かち書き検索を構成する用途"
+        ],
+        "notGoodFor": [
+          "一般的なベクトル類似検索や非 CJK 言語のステミング用途",
+          "Jieba 系辞書の利用が必須要件となっている環境"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_jieba",
+            "reason": "Jieba ベースの中国語全文検索トークナイザー候補"
+          },
+          {
+            "entityId": "pg_tokenizer",
+            "reason": "カスタム構成可能なテキストトークナイザー候補"
+          }
+        ],
+        "selectionNotes": "本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:vectorscale",
+      "group": "approved_16",
+      "entityId": "vectorscale",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "vector",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "vectorscale",
+        "goodFor": [
+          "Scaling pgvector similarity search with DiskANN vector indexing in PostgreSQL",
+          "High-throughput approximate nearest-neighbor workloads built on pgvector"
+        ],
+        "notGoodFor": [
+          "Pure string fuzzy matching without vector embeddings",
+          "Deployments seeking the excluded `vectors` (pgvecto.rs) extension without migration planning"
+        ],
+        "alternatives": [
+          {
+            "entityId": "vectors",
+            "reason": "listed as Not Included / Out of Scope in this catalog"
+          },
+          {
+            "entityId": "pg_similarity",
+            "reason": "string similarity alternative for non-vector text matching"
+          }
+        ],
+        "selectionNotes": "Depends on pgvector workloads. Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "vectorscale",
+        "goodFor": [
+          "PostgreSQL 上で DiskANN ベクトルインデックスにより pgvector 類似検索を拡張する用途",
+          "pgvector を基盤とした高スループットな近似近傍探索ワークロード"
+        ],
+        "notGoodFor": [
+          "ベクトル埋め込みを使わない単純な文字列あいまい一致",
+          "移行計画なしで対象外の `vectors`（pgvecto.rs）を前提とする構成"
+        ],
+        "alternatives": [
+          {
+            "entityId": "vectors",
+            "reason": "当カタログでは非収録・対象外として案内"
+          },
+          {
+            "entityId": "pg_similarity",
+            "reason": "非ベクトル文字列の類似検索候補"
+          }
+        ],
+        "selectionNotes": "pgvector ワークロード前提です。本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:icu_ext",
+      "group": "approved_16",
+      "entityId": "icu_ext",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "text-search",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "icu_ext",
+        "goodFor": [
+          "Extended ICU collation and Unicode utility functions in PostgreSQL",
+          "Internationalized sorting, casing, and normalization tasks beyond defaults"
+        ],
+        "notGoodFor": [
+          "Full-text word segmentation for Chinese (use a dedicated tokenizer/parser)",
+          "Replacing database-wide encoding design or migration checks"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Pre-publication approved package. Check the published catalog entry for confirmed PostgreSQL majors and upstream license terms before production rollout."
+      },
+      "ja": {
+        "displayName": "icu_ext",
+        "goodFor": [
+          "PostgreSQL での拡張 ICU 照合順序・Unicode ユーティリティ関数利用",
+          "標準機能を超える多言語ソート・大文字小文字変換・正規化処理"
+        ],
+        "notGoodFor": [
+          "中国語全文検索の単語分割（専用トークナイザー／パーサーを利用）",
+          "データベース全体の文字コード設計や移行検証の代替"
+        ],
+        "alternatives": [],
+        "selectionNotes": "公開前承認済みパッケージです。本番導入前に公開カタログの確定対応 PostgreSQL メジャーおよび上流ライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:hll",
+      "group": "approved_16",
+      "entityId": "hll",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "analytics",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "hll",
+        "goodFor": [
+          "Memory-efficient approximate distinct-count (cardinality) estimation with HyperLogLog",
+          "Rollup analytics tables where exact COUNT(DISTINCT) is too expensive"
+        ],
+        "notGoodFor": [
+          "Billing, auditing, or legal counts that require exact distinct totals",
+          "Transactional primary-key or short-ID generation"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Probabilistic estimator by design; validate acceptable error bounds before adoption. Check confirmed PostgreSQL majors and upstream license terms in the published catalog."
+      },
+      "ja": {
+        "displayName": "hll",
+        "goodFor": [
+          "HyperLogLog を用いた省メモリな近似ユニーク件数（カーディナリティ）推定",
+          "正確な COUNT(DISTINCT) の負荷が高い集計・ロールアップテーブル"
+        ],
+        "notGoodFor": [
+          "課金・監査・法務など正確な件数が必須の集計用途",
+          "トランザクション主キーや短縮 ID の生成"
+        ],
+        "alternatives": [],
+        "selectionNotes": "確率的推定アルゴリズムのため許容誤差を事前確認してください。確定対応 PostgreSQL メジャーおよび上流ライセンス条件は公開カタログで確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_hashids",
+      "group": "approved_16",
+      "entityId": "pg_hashids",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "utilities",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_hashids",
+        "goodFor": [
+          "Converting integer IDs into short Hashids strings for user-facing URLs or codes",
+          "Decoupling sequential display tokens from raw integer database keys"
+        ],
+        "notGoodFor": [
+          "Cryptographic security or secret encryption (Hashids is obfuscation, not encryption)",
+          "Time-ordered globally unique primary keys"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_uuidv7",
+            "reason": "time-ordered RFC 9562 UUIDv7 primary key generator"
+          }
+        ],
+        "selectionNotes": "Do not treat Hashids output as cryptographic protection. Check confirmed PostgreSQL majors and upstream license terms in the published catalog."
+      },
+      "ja": {
+        "displayName": "pg_hashids",
+        "goodFor": [
+          "整数 ID をユーザー向け URL・コード用の短い Hashids 文字列に変換する用途",
+          "DB の連番キーをそのまま露出せず表示用トークンへ変換する用途"
+        ],
+        "notGoodFor": [
+          "暗号学的な秘匿やセキュリティ用途（Hashids は難読化であり暗号化ではない）",
+          "時系列順のグローバル一意主キー生成"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_uuidv7",
+            "reason": "時系列順 RFC 9562 UUIDv7 主キー生成の候補"
+          }
+        ],
+        "selectionNotes": "Hashids の出力は暗号学的保護として扱わないでください。確定対応 PostgreSQL メジャーおよび上流ライセンス条件は公開カタログで確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:sqlite_fdw",
+      "group": "approved_16",
+      "entityId": "sqlite_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "fdw",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sqlite_fdw",
+        "goodFor": [
+          "Querying external SQLite database files from PostgreSQL via Foreign Data Wrapper",
+          "Lightweight integration or migration reads from local SQLite datasets"
+        ],
+        "notGoodFor": [
+          "Connecting to arbitrary ODBC-only database engines",
+          "High-concurrency shared transactional storage replacing PostgreSQL native tables"
+        ],
+        "alternatives": [
+          {
+            "entityId": "odbc_fdw",
+            "reason": "FDW option for ODBC-accessible external databases"
+          }
+        ],
+        "selectionNotes": "Pre-publication approved package. Check confirmed PostgreSQL majors, file-permission boundaries, and upstream license terms before production use."
+      },
+      "ja": {
+        "displayName": "sqlite_fdw",
+        "goodFor": [
+          "外部データラッパー（FDW）経由で PostgreSQL から SQLite ファイルを参照する用途",
+          "ローカル SQLite データセットからの軽量連携・移行読み取り"
+        ],
+        "notGoodFor": [
+          "任意の ODBC 専用データベースエンジンへの接続",
+          "PostgreSQL ネイティブテーブルを置き換える高並行トランザクション保存先"
+        ],
+        "alternatives": [
+          {
+            "entityId": "odbc_fdw",
+            "reason": "ODBC 経由で外部 DB へ接続する FDW 候補"
+          }
+        ],
+        "selectionNotes": "公開前承認済みパッケージです。本番利用前に確定対応 PostgreSQL メジャー、ファイル権限設計、上流ライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_graphql",
+      "group": "approved_16",
+      "entityId": "pg_graphql",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "networking",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_graphql",
+        "goodFor": [
+          "Exposing a GraphQL API surface directly inside PostgreSQL schemas",
+          "Teams building GraphQL queries close to relational schema definitions"
+        ],
+        "notGoodFor": [
+          "Validating arbitrary JSON payloads against JSON Schema (use pg_jsonschema)",
+          "Applications requiring custom multi-service API gateway logic inside DB"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_jsonschema",
+            "reason": "JSON Schema validation inside PostgreSQL for json/jsonb"
+          }
+        ],
+        "selectionNotes": "Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "pg_graphql",
+        "goodFor": [
+          "PostgreSQL スキーマ内で直接 GraphQL API 層を提供する用途",
+          "リレーショナルスキーマに密着した GraphQL クエリ構成を採るチーム"
+        ],
+        "notGoodFor": [
+          "任意 JSON ペイロードの JSON Schema 検証（pg_jsonschema を利用）",
+          "複数サービス横断の複雑な API ゲートウェイ処理を DB 内に寄せる構成"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_jsonschema",
+            "reason": "json / jsonb 向け JSON Schema 検証の候補"
+          }
+        ],
+        "selectionNotes": "本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jsonschema",
+      "group": "approved_16",
+      "entityId": "pg_jsonschema",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "data-types",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_jsonschema",
+        "goodFor": [
+          "Validating json and jsonb columns against JSON Schema rules inside PostgreSQL",
+          "Enforcing document payload contracts via CHECK constraints or SQL functions"
+        ],
+        "notGoodFor": [
+          "Generating GraphQL query endpoints from relational tables",
+          "Full schema-less document database replacement"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_graphql",
+            "reason": "GraphQL API layer inside PostgreSQL"
+          }
+        ],
+        "selectionNotes": "Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "pg_jsonschema",
+        "goodFor": [
+          "PostgreSQL 内で json / jsonb 列を JSON Schema ルールに対して検証する用途",
+          "CHECK 制約や SQL 関数でドキュメント構造の契約を強制する用途"
+        ],
+        "notGoodFor": [
+          "リレーショナルテーブルから GraphQL エンドポイントを生成する用途",
+          "スキーマレスなドキュメント DB 全体の置き換え"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_graphql",
+            "reason": "PostgreSQL 内蔵 GraphQL API 層の候補"
+          }
+        ],
+        "selectionNotes": "本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_statsinfo",
+      "group": "approved_16",
+      "entityId": "pg_statsinfo",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "monitoring",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_statsinfo",
+        "goodFor": [
+          "Collecting PostgreSQL operational statistics and server logs with pg_statsinfo",
+          "Teams standardizing PostgreSQL instance monitoring on Windows"
+        ],
+        "notGoodFor": [
+          "Per-query OS CPU/I/O profiling without pg_stat_statements / pg_stat_kcache",
+          "External SaaS APM replacement across non-PostgreSQL services"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_stat_kcache",
+            "reason": "complementary OS-level per-query CPU/IO statistics"
+          }
+        ],
+        "selectionNotes": "Pre-publication approved package. Review required configuration, confirmed PostgreSQL majors, and upstream license terms before production rollout."
+      },
+      "ja": {
+        "displayName": "pg_statsinfo",
+        "goodFor": [
+          "pg_statsinfo を用いた PostgreSQL 稼働統計・サーバログの収集監視",
+          "Windows 上の PostgreSQL インスタンス監視を標準化する用途"
+        ],
+        "notGoodFor": [
+          "pg_stat_statements / pg_stat_kcache なしでのクエリ単位 OS CPU・I/O 解析",
+          "非 PostgreSQL サービス横断の外部 APM 代替"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_stat_kcache",
+            "reason": "クエリ単位 OS CPU/I/O 統計の補完候補"
+          }
+        ],
+        "selectionNotes": "公開前承認済みパッケージです。本番導入前に必要設定、確定対応 PostgreSQL メジャー、上流ライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_tokenizer",
+      "group": "approved_16",
+      "entityId": "pg_tokenizer",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "text-search",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_tokenizer",
+        "goodFor": [
+          "Configurable text tokenization pipelines inside PostgreSQL",
+          "Search workloads requiring customizable token processing rules"
+        ],
+        "notGoodFor": [
+          "Simple exact-match filtering where standard SQL indexes suffice",
+          "Turnkey Chinese dictionary setups if pg_jieba or zhparser already fits"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_jieba",
+            "reason": "Chinese full-text tokenization with Jieba"
+          },
+          {
+            "entityId": "zhparser",
+            "reason": "SCWS-based Chinese text search parser"
+          }
+        ],
+        "selectionNotes": "Pre-publication approved package. Check confirmed PostgreSQL majors and upstream license terms in the published catalog before production use."
+      },
+      "ja": {
+        "displayName": "pg_tokenizer",
+        "goodFor": [
+          "PostgreSQL 内でのカスタマイズ可能なテキストトークン化パイプライン",
+          "独自のトークン処理ルールが必要な検索ワークロード"
+        ],
+        "notGoodFor": [
+          "標準 SQL インデックスで足りる単純一致検索",
+          "pg_jieba または zhparser でそのまま要件を満たす中国語検索構成"
+        ],
+        "alternatives": [
+          {
+            "entityId": "pg_jieba",
+            "reason": "Jieba による中国語全文検索トークナイザー候補"
+          },
+          {
+            "entityId": "zhparser",
+            "reason": "SCWS ベースの中国語全文検索パーサー候補"
+          }
+        ],
+        "selectionNotes": "公開前承認済みパッケージです。本番利用前に公開カタログで確定対応 PostgreSQL メジャーと上流ライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_parquet",
+      "group": "approved_16",
+      "entityId": "pg_parquet",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "data-loading",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_parquet",
+        "goodFor": [
+          "Integrating Apache Parquet files with PostgreSQL COPY workflows",
+          "Analytical data exchange between PostgreSQL and columnar Parquet pipelines"
+        ],
+        "notGoodFor": [
+          "Real-time OLTP updates directly inside external Parquet files",
+          "Connecting to arbitrary relational databases via ODBC or SQLite"
+        ],
+        "alternatives": [
+          {
+            "entityId": "sqlite_fdw",
+            "reason": "FDW for querying SQLite database files"
+          },
+          {
+            "entityId": "odbc_fdw",
+            "reason": "FDW for ODBC-accessible external databases"
+          }
+        ],
+        "selectionNotes": "Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms in the official package before production use."
+      },
+      "ja": {
+        "displayName": "pg_parquet",
+        "goodFor": [
+          "PostgreSQL の COPY ワークフローで Apache Parquet ファイルを連携する用途",
+          "PostgreSQL と列指向 Parquet パイプライン間の分析データ受け渡し"
+        ],
+        "notGoodFor": [
+          "外部 Parquet ファイルに対するリアルタイム OLTP 更新",
+          "ODBC や SQLite などの外部リレーショナル DB への直接接続"
+        ],
+        "alternatives": [
+          {
+            "entityId": "sqlite_fdw",
+            "reason": "SQLite ファイルを直接参照する FDW 候補"
+          },
+          {
+            "entityId": "odbc_fdw",
+            "reason": "ODBC 経由で外部 DB を参照する FDW 候補"
+          }
+        ],
+        "selectionNotes": "本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）と公式パッケージのライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:odbc_fdw",
+      "group": "approved_16",
+      "entityId": "odbc_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "domainCategoryId": "fdw",
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "odbc_fdw",
+        "goodFor": [
+          "Connecting PostgreSQL to ODBC-accessible external databases via FDW",
+          "Bridging legacy or heterogeneous Windows ODBC data sources into SQL queries"
+        ],
+        "notGoodFor": [
+          "Reading local SQLite files when lightweight sqlite_fdw suffices",
+          "High-volume analytical file import/export better suited to Parquet COPY"
+        ],
+        "alternatives": [
+          {
+            "entityId": "sqlite_fdw",
+            "reason": "lighter FDW option specifically for SQLite files"
+          },
+          {
+            "entityId": "pg_parquet",
+            "reason": "Apache Parquet COPY integration for analytical files"
+          }
+        ],
+        "selectionNotes": "Requires properly configured Windows ODBC drivers. Verify supported PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) and license terms before production use."
+      },
+      "ja": {
+        "displayName": "odbc_fdw",
+        "goodFor": [
+          "FDW 経由で PostgreSQL から ODBC 対応の外部データベースへ接続する用途",
+          "Windows のレガシー・異種 ODBC データソースを SQL クエリで連携する用途"
+        ],
+        "notGoodFor": [
+          "軽量な sqlite_fdw で足りるローカル SQLite ファイル参照",
+          "Parquet COPY に適した大容量分析ファイルの入出力"
+        ],
+        "alternatives": [
+          {
+            "entityId": "sqlite_fdw",
+            "reason": "SQLite ファイル専用の軽量 FDW 候補"
+          },
+          {
+            "entityId": "pg_parquet",
+            "reason": "分析ファイル連携向けの Apache Parquet COPY 候補"
+          }
+        ],
+        "selectionNotes": "適切な Windows ODBC ドライバ設定が必要です。本番利用前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgsodium",
+      "group": "not_included_23",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "domainCategoryId": "security",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "goodFor": [
+          "Tracking inclusion progress for pgsodium while planning future Windows PostgreSQL adoption",
+          "Monitoring catalog status updates before committing production dependencies"
+        ],
+        "notGoodFor": [
+          "Production deployments requiring an already-included pgextwin package today",
+          "Assuming availability date or supported PostgreSQL majors before formal inclusion"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: In Progress (not yet included in pgextwin). Refer to the official repository for upstream details and license terms; do not assume publication timing."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "goodFor": [
+          "将来の Windows PostgreSQL 採用に向けた pgsodium の収録進捗確認",
+          "本番依存を確定する前のカタログ公開状況モニタリング"
+        ],
+        "notGoodFor": [
+          "現時点で収録済みの pgextwin パッケージが必須な本番導入",
+          "正式収録前に提供日や対応 PostgreSQL メジャーを確定前提とする計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応中（pgextwin 未収録）。上流の詳細・ライセンス条件は公式リポジトリで確認し、公開時期を前提にしないでください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:wrappers",
+      "group": "not_included_23",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "domainCategoryId": "fdw",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "goodFor": [
+          "Tracking inclusion progress for Supabase Wrappers (wrappers) while planning future Windows PostgreSQL adoption",
+          "Monitoring catalog status updates before committing production dependencies"
+        ],
+        "notGoodFor": [
+          "Production deployments requiring an already-included pgextwin package today",
+          "Assuming availability date or supported PostgreSQL majors before formal inclusion"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: In Progress (not yet included in pgextwin). Refer to the official repository for upstream details and license terms; do not assume publication timing."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "goodFor": [
+          "将来の Windows PostgreSQL 採用に向けた Supabase Wrappers（wrappers） の収録進捗確認",
+          "本番依存を確定する前のカタログ公開状況モニタリング"
+        ],
+        "notGoodFor": [
+          "現時点で収録済みの pgextwin パッケージが必須な本番導入",
+          "正式収録前に提供日や対応 PostgreSQL メジャーを確定前提とする計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応中（pgextwin 未収録）。上流の詳細・ライセンス条件は公式リポジトリで確認し、公開時期を前提にしないでください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:file_textarray_fdw",
+      "group": "not_included_23",
+      "entityId": "file_textarray_fdw",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "domainCategoryId": "fdw",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "file_textarray_fdw",
+        "goodFor": [
+          "Evaluating future availability of file_textarray_fdw in the pgextwin roadmap",
+          "Preparing requirement checks against upstream capabilities prior to Windows packaging"
+        ],
+        "notGoodFor": [
+          "Immediate production rollout relying on pgextwin binaries today",
+          "Scheduling fixed release milestones before packaging enters active release"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Planned (not included yet). Review the official upstream repository and license terms before planning deployment."
+      },
+      "ja": {
+        "displayName": "file_textarray_fdw",
+        "goodFor": [
+          "pgextwin ロードマップ上の file_textarray_fdw の将来対応検討",
+          "Windows パッケージ化前の機能要件・適合性の事前確認"
+        ],
+        "notGoodFor": [
+          "現時点で pgextwin バイナリを前提とした即時本番導入",
+          "パッケージ化完了前に確定リリース日程を組む計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応予定（現時点では非収録）。導入検討時は公式上流リポジトリおよびライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_lockout",
+      "group": "not_included_23",
+      "entityId": "pg_lockout",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "domainCategoryId": "security",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_lockout",
+        "goodFor": [
+          "Evaluating future availability of pg_lockout in the pgextwin roadmap",
+          "Preparing requirement checks against upstream capabilities prior to Windows packaging"
+        ],
+        "notGoodFor": [
+          "Immediate production rollout relying on pgextwin binaries today",
+          "Scheduling fixed release milestones before packaging enters active release"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Planned (not included yet). Review the official upstream repository and license terms before planning deployment."
+      },
+      "ja": {
+        "displayName": "pg_lockout",
+        "goodFor": [
+          "pgextwin ロードマップ上の pg_lockout の将来対応検討",
+          "Windows パッケージ化前の機能要件・適合性の事前確認"
+        ],
+        "notGoodFor": [
+          "現時点で pgextwin バイナリを前提とした即時本番導入",
+          "パッケージ化完了前に確定リリース日程を組む計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応予定（現時点では非収録）。導入検討時は公式上流リポジトリおよびライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_prohibit_commands",
+      "group": "not_included_23",
+      "entityId": "pg_prohibit_commands",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "domainCategoryId": "security",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_prohibit_commands",
+        "goodFor": [
+          "Evaluating future availability of pg_prohibit_commands in the pgextwin roadmap",
+          "Preparing requirement checks against upstream capabilities prior to Windows packaging"
+        ],
+        "notGoodFor": [
+          "Immediate production rollout relying on pgextwin binaries today",
+          "Scheduling fixed release milestones before packaging enters active release"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Planned (not included yet). Review the official upstream repository and license terms before planning deployment."
+      },
+      "ja": {
+        "displayName": "pg_prohibit_commands",
+        "goodFor": [
+          "pgextwin ロードマップ上の pg_prohibit_commands の将来対応検討",
+          "Windows パッケージ化前の機能要件・適合性の事前確認"
+        ],
+        "notGoodFor": [
+          "現時点で pgextwin バイナリを前提とした即時本番導入",
+          "パッケージ化完了前に確定リリース日程を組む計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応予定（現時点では非収録）。導入検討時は公式上流リポジトリおよびライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgroonga",
+      "group": "not_included_23",
+      "entityId": "pgroonga",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "domainCategoryId": "text-search",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PGroonga",
+        "goodFor": [
+          "Evaluating future availability of PGroonga in the pgextwin roadmap",
+          "Preparing requirement checks against upstream capabilities prior to Windows packaging"
+        ],
+        "notGoodFor": [
+          "Immediate production rollout relying on pgextwin binaries today",
+          "Scheduling fixed release milestones before packaging enters active release"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Planned (not included yet). Review the official upstream repository and license terms before planning deployment."
+      },
+      "ja": {
+        "displayName": "PGroonga",
+        "goodFor": [
+          "pgextwin ロードマップ上の PGroonga の将来対応検討",
+          "Windows パッケージ化前の機能要件・適合性の事前確認"
+        ],
+        "notGoodFor": [
+          "現時点で pgextwin バイナリを前提とした即時本番導入",
+          "パッケージ化完了前に確定リリース日程を組む計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応予定（現時点では非収録）。導入検討時は公式上流リポジトリおよびライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pldotnet",
+      "group": "not_included_23",
+      "entityId": "pldotnet",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "domainCategoryId": "procedural-languages",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PL/.NET",
+        "goodFor": [
+          "Evaluating future availability of PL/.NET in the pgextwin roadmap",
+          "Preparing requirement checks against upstream capabilities prior to Windows packaging"
+        ],
+        "notGoodFor": [
+          "Immediate production rollout relying on pgextwin binaries today",
+          "Scheduling fixed release milestones before packaging enters active release"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Planned (not included yet). Review the official upstream repository and license terms before planning deployment."
+      },
+      "ja": {
+        "displayName": "PL/.NET",
+        "goodFor": [
+          "pgextwin ロードマップ上の PL/.NET の将来対応検討",
+          "Windows パッケージ化前の機能要件・適合性の事前確認"
+        ],
+        "notGoodFor": [
+          "現時点で pgextwin バイナリを前提とした即時本番導入",
+          "パッケージ化完了前に確定リリース日程を組む計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応予定（現時点では非収録）。導入検討時は公式上流リポジトリおよびライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:semver",
+      "group": "not_included_23",
+      "entityId": "semver",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "domainCategoryId": "data-types",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "semver",
+        "goodFor": [
+          "Evaluating future availability of semver in the pgextwin roadmap",
+          "Preparing requirement checks against upstream capabilities prior to Windows packaging"
+        ],
+        "notGoodFor": [
+          "Immediate production rollout relying on pgextwin binaries today",
+          "Scheduling fixed release milestones before packaging enters active release"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Planned (not included yet). Review the official upstream repository and license terms before planning deployment."
+      },
+      "ja": {
+        "displayName": "semver",
+        "goodFor": [
+          "pgextwin ロードマップ上の semver の将来対応検討",
+          "Windows パッケージ化前の機能要件・適合性の事前確認"
+        ],
+        "notGoodFor": [
+          "現時点で pgextwin バイナリを前提とした即時本番導入",
+          "パッケージ化完了前に確定リリース日程を組む計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応予定（現時点では非収録）。導入検討時は公式上流リポジトリおよびライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:sslutils",
+      "group": "not_included_23",
+      "entityId": "sslutils",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "domainCategoryId": "security",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sslutils",
+        "goodFor": [
+          "Evaluating future availability of sslutils in the pgextwin roadmap",
+          "Preparing requirement checks against upstream capabilities prior to Windows packaging"
+        ],
+        "notGoodFor": [
+          "Immediate production rollout relying on pgextwin binaries today",
+          "Scheduling fixed release milestones before packaging enters active release"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Planned (not included yet). Review the official upstream repository and license terms before planning deployment."
+      },
+      "ja": {
+        "displayName": "sslutils",
+        "goodFor": [
+          "pgextwin ロードマップ上の sslutils の将来対応検討",
+          "Windows パッケージ化前の機能要件・適合性の事前確認"
+        ],
+        "notGoodFor": [
+          "現時点で pgextwin バイナリを前提とした即時本番導入",
+          "パッケージ化完了前に確定リリース日程を組む計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応予定（現時点では非収録）。導入検討時は公式上流リポジトリおよびライセンス条件を確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:asp_bluefin",
+      "group": "not_included_23",
+      "entityId": "asp_bluefin",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "domainCategoryId": "operations",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ASP Bluefin",
+        "goodFor": [
+          "Confirming why ASP Bluefin is excluded from pgextwin redistribution under current terms",
+          "Evaluating alternative open-source options or obtaining directly from the upstream vendor"
+        ],
+        "notGoodFor": [
+          "Expecting ASP Bluefin to be distributed through pgextwin under current redistribution terms",
+          "Skipping independent license and legal review for direct upstream use"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Ineligible by Terms. Excluded by redistribution/licensing conditions; verify terms directly with the official upstream source."
+      },
+      "ja": {
+        "displayName": "ASP Bluefin",
+        "goodFor": [
+          "ASP Bluefin が現行条件により pgextwin 再配布対象外である理由の確認",
+          "代替オープンソース構成の検討、または上流提供元からの直接入手判断"
+        ],
+        "notGoodFor": [
+          "現行の再配布条件のもとで ASP Bluefin が pgextwin から提供されると期待する計画",
+          "上流直接利用時に独自のライセンス・法務確認を省略すること"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 条件により収録不可。再配布・ライセンス条件により非収録です。利用条件は公式上流ソースで直接確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:citus",
+      "group": "not_included_23",
+      "entityId": "citus",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "domainCategoryId": "distributed",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Citus",
+        "goodFor": [
+          "Confirming why Citus is excluded from pgextwin redistribution under current terms",
+          "Evaluating alternative open-source options or obtaining directly from the upstream vendor"
+        ],
+        "notGoodFor": [
+          "Expecting Citus to be distributed through pgextwin under current redistribution terms",
+          "Skipping independent license and legal review for direct upstream use"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Ineligible by Terms. Excluded by redistribution/licensing conditions; verify terms directly with the official upstream source."
+      },
+      "ja": {
+        "displayName": "Citus（Microsoft）",
+        "goodFor": [
+          "Citus（Microsoft） が現行条件により pgextwin 再配布対象外である理由の確認",
+          "代替オープンソース構成の検討、または上流提供元からの直接入手判断"
+        ],
+        "notGoodFor": [
+          "現行の再配布条件のもとで Citus（Microsoft） が pgextwin から提供されると期待する計画",
+          "上流直接利用時に独自のライセンス・法務確認を省略すること"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 条件により収録不可。再配布・ライセンス条件により非収録です。利用条件は公式上流ソースで直接確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_language_pack",
+      "group": "not_included_23",
+      "entityId": "edb_language_pack",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "domainCategoryId": "procedural-languages",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB Language Pack",
+        "goodFor": [
+          "Confirming why EDB Language Pack is excluded from pgextwin redistribution under current terms",
+          "Evaluating alternative open-source options or obtaining directly from the upstream vendor"
+        ],
+        "notGoodFor": [
+          "Expecting EDB Language Pack to be distributed through pgextwin under current redistribution terms",
+          "Skipping independent license and legal review for direct upstream use"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Ineligible by Terms. Excluded by redistribution/licensing conditions; verify terms directly with the official upstream source."
+      },
+      "ja": {
+        "displayName": "EDB Language Pack",
+        "goodFor": [
+          "EDB Language Pack が現行条件により pgextwin 再配布対象外である理由の確認",
+          "代替オープンソース構成の検討、または上流提供元からの直接入手判断"
+        ],
+        "notGoodFor": [
+          "現行の再配布条件のもとで EDB Language Pack が pgextwin から提供されると期待する計画",
+          "上流直接利用時に独自のライセンス・法務確認を省略すること"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 条件により収録不可。再配布・ライセンス条件により非収録です。利用条件は公式上流ソースで直接確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:plpgsql_sec",
+      "group": "not_included_23",
+      "entityId": "plpgsql_sec",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "domainCategoryId": "security",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "plpgsql_sec",
+        "goodFor": [
+          "Confirming why plpgsql_sec is excluded from pgextwin redistribution under current terms",
+          "Evaluating alternative open-source options or obtaining directly from the upstream vendor"
+        ],
+        "notGoodFor": [
+          "Expecting plpgsql_sec to be distributed through pgextwin under current redistribution terms",
+          "Skipping independent license and legal review for direct upstream use"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Ineligible by Terms. Excluded by redistribution/licensing conditions; verify terms directly with the official upstream source."
+      },
+      "ja": {
+        "displayName": "plpgsql_sec",
+        "goodFor": [
+          "plpgsql_sec が現行条件により pgextwin 再配布対象外である理由の確認",
+          "代替オープンソース構成の検討、または上流提供元からの直接入手判断"
+        ],
+        "notGoodFor": [
+          "現行の再配布条件のもとで plpgsql_sec が pgextwin から提供されると期待する計画",
+          "上流直接利用時に独自のライセンス・法務確認を省略すること"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 条件により収録不可。再配布・ライセンス条件により非収録です。利用条件は公式上流ソースで直接確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:timescaledb_toolkit",
+      "group": "not_included_23",
+      "entityId": "timescaledb_toolkit",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "domainCategoryId": "analytics",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "TimescaleDB Toolkit",
+        "goodFor": [
+          "Confirming why TimescaleDB Toolkit is excluded from pgextwin redistribution under current terms",
+          "Evaluating alternative open-source options or obtaining directly from the upstream vendor"
+        ],
+        "notGoodFor": [
+          "Expecting TimescaleDB Toolkit to be distributed through pgextwin under current redistribution terms",
+          "Skipping independent license and legal review for direct upstream use"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Ineligible by Terms. Excluded by redistribution/licensing conditions; verify terms directly with the official upstream source."
+      },
+      "ja": {
+        "displayName": "TimescaleDB Toolkit",
+        "goodFor": [
+          "TimescaleDB Toolkit が現行条件により pgextwin 再配布対象外である理由の確認",
+          "代替オープンソース構成の検討、または上流提供元からの直接入手判断"
+        ],
+        "notGoodFor": [
+          "現行の再配布条件のもとで TimescaleDB Toolkit が pgextwin から提供されると期待する計画",
+          "上流直接利用時に独自のライセンス・法務確認を省略すること"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 条件により収録不可。再配布・ライセンス条件により非収録です。利用条件は公式上流ソースで直接確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:documentdb",
+      "group": "not_included_23",
+      "entityId": "documentdb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "distributed",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "DocumentDB",
+        "goodFor": [
+          "Confirming catalog scope boundaries for DocumentDB (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update DocumentDB",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "DocumentDB",
+        "goodFor": [
+          "DocumentDB が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "DocumentDB のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_commercial_tools",
+      "group": "not_included_23",
+      "entityId": "edb_commercial_tools",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "operations",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB commercial tools",
+        "goodFor": [
+          "Confirming catalog scope boundaries for EDB commercial tools (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update EDB commercial tools",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "EDB 商用ツール",
+        "goodFor": [
+          "EDB 商用ツール が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "EDB 商用ツール のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:periods",
+      "group": "not_included_23",
+      "entityId": "periods",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "data-types",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "periods",
+        "goodFor": [
+          "Confirming catalog scope boundaries for periods (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update periods",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "periods",
+        "goodFor": [
+          "periods が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "periods のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_mooncake",
+      "group": "not_included_23",
+      "entityId": "pg_mooncake",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "analytics",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_mooncake",
+        "goodFor": [
+          "Confirming catalog scope boundaries for pg_mooncake (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update pg_mooncake",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "pg_mooncake",
+        "goodFor": [
+          "pg_mooncake が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "pg_mooncake のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_net",
+      "group": "not_included_23",
+      "entityId": "pg_net",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "networking",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_net",
+        "goodFor": [
+          "Confirming catalog scope boundaries for pg_net (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update pg_net",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "pg_net",
+        "goodFor": [
+          "pg_net が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "pg_net のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgagent",
+      "group": "not_included_23",
+      "entityId": "pgagent",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "operations",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgAgent",
+        "goodFor": [
+          "Confirming catalog scope boundaries for pgAgent (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update pgAgent",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "pgAgent",
+        "goodFor": [
+          "pgAgent が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "pgAgent のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:postgresql_minor_updates",
+      "group": "not_included_23",
+      "entityId": "postgresql_minor_updates",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "server-installer",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PostgreSQL server installers and minor updates",
+        "goodFor": [
+          "Confirming catalog scope boundaries for PostgreSQL server installers and minor updates (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update PostgreSQL server installers and minor updates",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "PostgreSQL 本体・マイナー更新用インストーラー",
+        "goodFor": [
+          "PostgreSQL 本体・マイナー更新用インストーラー が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "PostgreSQL 本体・マイナー更新用インストーラー のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:vectors",
+      "group": "not_included_23",
+      "entityId": "vectors",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "vector",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgvecto.rs (vectors)",
+        "goodFor": [
+          "Confirming catalog scope boundaries for pgvecto.rs (vectors) (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update pgvecto.rs (vectors)",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [
+          {
+            "entityId": "vectorscale",
+            "reason": "approved pre-publication DiskANN vector indexing extension for pgvector"
+          }
+        ],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "pgvecto.rs（vectors）",
+        "goodFor": [
+          "pgvecto.rs（vectors） が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "pgvecto.rs（vectors） のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [
+          {
+            "entityId": "vectorscale",
+            "reason": "pgvector 向け DiskANN ベクトル検索（公開前承認済み）"
+          }
+        ],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:zombodb",
+      "group": "not_included_23",
+      "entityId": "zombodb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "domainCategoryId": "text-search",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ZomboDB",
+        "goodFor": [
+          "Confirming catalog scope boundaries for ZomboDB (currently Out of Scope)",
+          "Routing teams to upstream documentation or in-scope PostgreSQL extensions where applicable"
+        ],
+        "notGoodFor": [
+          "Relying on pgextwin to package or update ZomboDB",
+          "Treating Out of Scope entries as temporarily delayed approved packages"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: Out of Scope. Not distributed by pgextwin; verify availability and license terms directly via the official upstream source."
+      },
+      "ja": {
+        "displayName": "ZomboDB",
+        "goodFor": [
+          "ZomboDB が現行カタログ対象外であることの境界確認",
+          "必要に応じて上流ドキュメントや対象範囲内の PostgreSQL 拡張へ誘導する用途"
+        ],
+        "notGoodFor": [
+          "ZomboDB のパッケージ化・更新を pgextwin に依存する計画",
+          "対象外項目を一時的に遅延している承認済み拡張として扱うこと"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対象外。pgextwin では配布していません。提供状況・ライセンス条件は公式上流ソースで確認してください。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:wrappers",
+      "group": "in_progress_2",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "domainCategoryId": "fdw",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "goodFor": [
+          "Tracking inclusion progress for Supabase Wrappers (wrappers) while planning future Windows PostgreSQL adoption",
+          "Monitoring catalog status updates before committing production dependencies"
+        ],
+        "notGoodFor": [
+          "Production deployments requiring an already-included pgextwin package today",
+          "Assuming availability date or supported PostgreSQL majors before formal inclusion"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: In Progress (not yet included in pgextwin). Refer to the official repository for upstream details and license terms; do not assume publication timing."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "goodFor": [
+          "将来の Windows PostgreSQL 採用に向けた Supabase Wrappers（wrappers） の収録進捗確認",
+          "本番依存を確定する前のカタログ公開状況モニタリング"
+        ],
+        "notGoodFor": [
+          "現時点で収録済みの pgextwin パッケージが必須な本番導入",
+          "正式収録前に提供日や対応 PostgreSQL メジャーを確定前提とする計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応中（pgextwin 未収録）。上流の詳細・ライセンス条件は公式リポジトリで確認し、公開時期を前提にしないでください。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:pgsodium",
+      "group": "in_progress_2",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "domainCategoryId": "security",
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "goodFor": [
+          "Tracking inclusion progress for pgsodium while planning future Windows PostgreSQL adoption",
+          "Monitoring catalog status updates before committing production dependencies"
+        ],
+        "notGoodFor": [
+          "Production deployments requiring an already-included pgextwin package today",
+          "Assuming availability date or supported PostgreSQL majors before formal inclusion"
+        ],
+        "alternatives": [],
+        "selectionNotes": "Status: In Progress (not yet included in pgextwin). Refer to the official repository for upstream details and license terms; do not assume publication timing."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "goodFor": [
+          "将来の Windows PostgreSQL 採用に向けた pgsodium の収録進捗確認",
+          "本番依存を確定する前のカタログ公開状況モニタリング"
+        ],
+        "notGoodFor": [
+          "現時点で収録済みの pgextwin パッケージが必須な本番導入",
+          "正式収録前に提供日や対応 PostgreSQL メジャーを確定前提とする計画"
+        ],
+        "alternatives": [],
+        "selectionNotes": "状態: 対応中（pgextwin 未収録）。上流の詳細・ライセンス条件は公式リポジトリで確認し、公開時期を前提にしないでください。"
+      }
+    }
+  ]
+}
