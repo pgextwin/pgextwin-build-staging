@@ -87,6 +87,16 @@ def readback(data, md_text):
         need(obs[fail_name]["failureCauseStatus"] == "unconfirmed", f"{fail_name} failure cause drift")
         need(obs[fail_name]["countedAsSuccess"] is False, f"{fail_name} must not be counted as success")
 
+    # Historical accepted evidence remains valid; the current run pointers supersede its status.
+    delta = json.loads((HERE / "b4-decision-evidence-delta.json").read_text(encoding="utf-8"))
+    need(b4["latestDotB4Runs"] == delta["latestDotB4Runs"], "integrated current B4 readback drift")
+    need(b4["latestDotB4RunsObservedAtJst"] == delta["latestDotB4RunsObservedAtJst"], "integrated current B4 timestamp drift")
+    need(b4["status"] == "historical-central-runtime-2of4-current-runs-pending", "current B4 status drift")
+    now = b4["latestDotB4Runs"]
+    for name in ("wrappers", "vectorscale", "pg_graphql"):
+        need(now[name]["conclusion"] is None and now[name]["countedAsSuccess"] is False, f"{name} pending run overstated")
+    need(now["pg_jsonschema"]["formalPackageReady"] is False and now["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema formal ready overstated")
+
     need(sec["deferredFive"]["newPrepAdded"] is False, "deferredFive prep added")
     need(sec["groupA"]["newPrepAdded"] is False and sec["groupA"]["numerator"] == "0/3", "groupA drift")
     need(sec["odbcFdw"]["newPrepAdded"] is False and sec["odbcFdw"]["numerator"] == "0/1", "odbcFdw drift")
