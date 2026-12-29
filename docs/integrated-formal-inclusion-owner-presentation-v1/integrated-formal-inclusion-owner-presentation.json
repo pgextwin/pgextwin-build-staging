@@ -1,0 +1,433 @@
+{
+  "schemaVersion": "1.0",
+  "bundleId": "integrated-formal-inclusion-owner-presentation-v1",
+  "generatedDateJst": "2026-12-29",
+  "status": "draft-owner-presentation-only",
+  "progress": {
+    "internalIntegratedOwnerPresentation": {
+      "before": "0/1",
+      "after": "1/1",
+      "delta": "+1"
+    },
+    "parentNumeratorsUnchanged": {
+      "pg_statsinfo": "0/1",
+      "group_b_candidates": "14/26",
+      "group_b4": "0/5",
+      "group_c1": "0/3",
+      "group_a": "0/3",
+      "odbc_fdw_update": "0/1",
+      "not_included_classification": "0/1",
+      "in_progress_list": "0/1"
+    },
+    "newTechnicalPrepPerformed": false,
+    "newDenominatorsOrGatesAdded": false
+  },
+  "sourceDecisionInputPrs": [
+    {
+      "pr": 1917,
+      "head": "3c470c3d29c5a1c9c00746694757c2f92d278f9b",
+      "branch": "rehearsal/pg-statsinfo-and-c1-formal-decision-input-v1",
+      "scope": "pg_statsinfo (1) + Group C1 (3)"
+    },
+    {
+      "pr": 1919,
+      "head": "37627d7792cd24240d5b57b966519d8268b05fa8",
+      "branch": "rehearsal/group-b-formal-inclusion-decision-input-v1",
+      "scope": "Group B (B4 4 + icu_ext/hll/pg_hashids/sqlite_fdw 4 + B3 pg_parquet 1 + deferred 7)"
+    },
+    {
+      "pr": 1920,
+      "head": "feb9baf01f9949d337d56d21a205dca777604e35",
+      "branch": "rehearsal/group-a-odbc-fdw-formal-inclusion-decision-input-v1",
+      "scope": "Group A (3) + odbc_fdw formal inclusion update (1)"
+    }
+  ],
+  "relatedReferencePrs": {
+    "buildPr8": {
+      "repo": "pgextwin/build",
+      "pr": 8,
+      "head": "aa66f61f317ef48188881d60a72516d572be0f1d"
+    },
+    "catalogPr29": {
+      "repo": "pgextwin/catalog",
+      "pr": 29,
+      "head": "c6035a437fe7316b12c7d37e86566eb76a8513f1"
+    },
+    "catalogPr33": {
+      "repo": "pgextwin/catalog",
+      "pr": 33,
+      "head": "030f20ae684f092b06c08577edd87559c50dc949"
+    },
+    "stagingPublicApplyRehearsalPr1912": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "pr": 1912,
+      "head": "1d4ae9f2061084283afc37a82fa10319b1d7138f"
+    },
+    "stagingUpstreamReintegrationPr1915": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "pr": 1915,
+      "head": "6157bb2502e149ea38da845dd8615a1a969d764d"
+    }
+  },
+  "items": [
+    {
+      "id": "pg_statsinfo",
+      "track": "pg_statsinfo",
+      "sourceInputPr": 1917,
+      "targetPgMajors": "PG18 (単枠先行)",
+      "recommendation": "include",
+      "recommendationJa": "収録（PG18 監視セット単枠先行）",
+      "evidence": "PR #1858 Run 52392486265 PASS (Artifact 18090283787); Catalog/CLI PR #1857 Run 52399060195 PASS (Artifact 18092643053); #1879/#1865 ready",
+      "constraintsOrDeferralReason": "PG18 6-file monitoring set only; PG19 experimental (#1790 Run 52352963762) separated; NOTICE final approval required.",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "pgextwin/build で PG18 監視セット6メンバーを正式ビルド・署名・NOTICE確定",
+        "pgextwin/catalog へ #1857 install契約・レジストリ反映＋not-included.json 控除"
+      ]
+    },
+    {
+      "id": "pg_jieba",
+      "track": "group_c1",
+      "sourceInputPr": 1917,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録（PG15–19）",
+      "evidence": "PR #1892 Run 52446142742 PASS (Artifact 18113062396); PR #1880 Run 52416175467 PASS (Artifact 18099364830)",
+      "constraintsOrDeferralReason": "BSD-3-Clause + 同梱辞書 NOTICE の最終承認が必要。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1892 契約を移植し PG15-19 正式ビルド・署名・辞書NOTICE確定",
+        "pgextwin/catalog レジストリ登録・build_site.py --check 通過後公開"
+      ]
+    },
+    {
+      "id": "pg_tokenizer",
+      "track": "group_c1",
+      "sourceInputPr": 1917,
+      "targetPgMajors": "PG15-18",
+      "recommendation": "include",
+      "recommendationJa": "収録（PG15–18・PG19 非対応注記付き）",
+      "evidence": "PR #1900 Run 52452660026 PASS (Artifact 18117770748); PR #1890 Run 52424611795 PASS (Artifact 18105216490); PR #1882 Run 52416187266 PASS",
+      "constraintsOrDeferralReason": "PG19 非対応（pgrx =0.16.1）、gemma2b/wiki_tocken 除外維持、実配布閉包 NOTICE 最終承認が必要。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1900/#1890 契約を移植し PG15-18 正式ビルド・署名・閉包NOTICE確定",
+        "pgextwin/catalog レジストリ登録（PG19 非対応注記付き）・build_site.py --check 後公開"
+      ]
+    },
+    {
+      "id": "zhparser",
+      "track": "group_c1",
+      "sourceInputPr": 1917,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録（PG15–19）",
+      "evidence": "PR #1891 Run 52446900576 PASS (Artifact 18113877085); PR #1881 Run 52420854177 PASS (Artifact 18103420013)",
+      "constraintsOrDeferralReason": "SCWS 1.2.3 静的リンク同梱 NOTICE の最終承認が必要。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1891 契約を移植し PG15-19 正式ビルド・署名・SCWS NOTICE確定",
+        "pgextwin/catalog レジストリ登録・build_site.py --check 通過後公開"
+      ]
+    },
+    {
+      "id": "pg_graphql",
+      "track": "group_b_b4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG15-18",
+      "recommendation": "include",
+      "recommendationJa": "収録（PG15–18・NOTICE 承認条件）",
+      "evidence": "PR #1888 Run 52436396402 PASS (Artifact 18110121322); PR #1872 Run 52412980044 PASS",
+      "constraintsOrDeferralReason": "実配布閉包 NOTICE 最終承認・PG19 非対応注記の要否確認。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1888 契約を反映し正式ビルド・署名・閉包NOTICE確定",
+        "pgextwin/catalog レジストリ登録（PG19 非対応注記確認）"
+      ]
+    },
+    {
+      "id": "pg_jsonschema",
+      "track": "group_b_b4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG15-18",
+      "recommendation": "include",
+      "recommendationJa": "収録（PG15–18・NOTICE 承認＋非収録同時控除条件）",
+      "evidence": "PR #1896 Run 52438320423 PASS (Artifact 18111151832); PR #1871 Run 52409062714 PASS (30/30)",
+      "constraintsOrDeferralReason": "実配布閉包 NOTICE 最終承認・PG19 非対応注記・catalog#33 not-included.json 同時控除。",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1896 契約を反映し正式ビルド・署名・閉包NOTICE確定",
+        "pgextwin/catalog レジストリ登録と同時に not-included.json / in-progress-candidate.json から控除"
+      ]
+    },
+    {
+      "id": "vectorscale",
+      "track": "group_b_b4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG15-18",
+      "recommendation": "conditional_include",
+      "recommendationJa": "条件付き収録（恒久集約 NOTICE 承認条件；厳格条件時は次バッチ分離可）",
+      "evidence": "PR #1898 Run 52445004534 PASS (Artifact 18112603604); Run 52439587391 PASS; PR #1874 Run 52412324972 PASS (19/19)",
+      "constraintsOrDeferralReason": "恒久集約 NOTICE 未供給（formalPackageReady=false）、固定 Cargo.lock 運用・pgvector 前提・PG19 非対応注記の承認が必要。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "恒久集約 NOTICE と固定 Cargo.lock 運用の承認後に pgextwin/build で正式ビルド・署名",
+        "pgextwin/catalog レジストリ登録（pgvector 前提・PG19 非対応注記付き）"
+      ]
+    },
+    {
+      "id": "wrappers",
+      "track": "group_b_b4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A (今回見送り)",
+      "recommendation": "skip",
+      "recommendationJa": "見送り（オーナー決定 2A 反映済み・対応中維持）",
+      "evidence": "PR #1897 Run 52443758740 PASS (Artifact 18113132974); オーナー決定 2A 反映済み (#1904 e25c8bca39 / catalog#33 030f20ae68)",
+      "constraintsOrDeferralReason": "オーナー決定 2A により今回バッチ見送り・非収録 in-progress 10件目維持として確定済み。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "今回バッチでの build/catalog 登録は行わず、catalog#33 の対応中10件目維持をそのまま適用"
+      ]
+    },
+    {
+      "id": "icu_ext",
+      "track": "group_b_central_4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録",
+      "evidence": "PR #1914 Run 52457307923 PASS (Artifact 18116634296); #1829 公開文案あり",
+      "constraintsOrDeferralReason": "同梱 ICU NOTICE 承認・catalog#33 not-included.json 同時控除。",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "pgextwin/build 正式ビルド・署名・ICU NOTICE 確定",
+        "pgextwin/catalog レジストリ登録＋not-included.json 同時控除"
+      ]
+    },
+    {
+      "id": "hll",
+      "track": "group_b_central_4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録",
+      "evidence": "PR #1911 Run 52456006250 PASS (Artifact 18116284127); #1829 公開文案あり",
+      "constraintsOrDeferralReason": "正式ビルド・署名・catalog#33 not-included.json 同時控除。",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "pgextwin/build 正式ビルド・署名確定",
+        "pgextwin/catalog レジストリ登録＋not-included.json 同時控除"
+      ]
+    },
+    {
+      "id": "pg_hashids",
+      "track": "group_b_central_4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "conditional_include",
+      "recommendationJa": "条件付き収録（Run 52454301327 PASS 確認後）",
+      "evidence": "PR #1913 Run 52454301327 queued（#1919 記録時点・PASS扱いしない）; #1829 公開文案あり",
+      "constraintsOrDeferralReason": "Run 52454301327 完了・PASS 確認が前提。確定時は catalog#33 not-included.json 同時控除。",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "Run 52454301327 の PASS 完了を確認後、pgextwin/build で正式ビルド・署名",
+        "pgextwin/catalog レジストリ登録＋not-included.json 同時控除"
+      ]
+    },
+    {
+      "id": "sqlite_fdw",
+      "track": "group_b_central_4",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録",
+      "evidence": "PR #1916 Run 52457303371 PASS (Artifact 18118840243); #1829 公開文案あり",
+      "constraintsOrDeferralReason": "静的 SQLite 同梱 NOTICE 承認・catalog#33 not-included.json 同時控除。",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "pgextwin/build 正式ビルド・署名・静的 SQLite NOTICE 確定",
+        "pgextwin/catalog レジストリ登録＋not-included.json 同時控除"
+      ]
+    },
+    {
+      "id": "pg_parquet",
+      "track": "group_b_b3",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "PG18 (中央契約実測済)",
+      "recommendation": "include",
+      "recommendationJa": "収録（閉包 NOTICE 承認条件）",
+      "evidence": "PR #1886 Run 52419530924 PASS (Artifact 18104311785 検収済み・10/10 + HTTP loopback)",
+      "constraintsOrDeferralReason": "実配布閉包 NOTICE（redistributionNoticeComplete=false）の最終承認が必要。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "閉包 NOTICE 承認後、pgextwin/build で正式ビルド・署名確定",
+        "pgextwin/catalog レジストリ登録・build_site.py --check 通過後公開"
+      ]
+    },
+    {
+      "id": "zombodb",
+      "track": "deferred_7",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A",
+      "recommendation": "defer",
+      "recommendationJa": "据え置き（対象外維持）",
+      "evidence": "PR #1862 / #1866",
+      "constraintsOrDeferralReason": "上流アーカイブ済み・PG 13–15 のみ対応（out-of-scope 維持）。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "catalog#33 の out-of-scope 分類をそのまま維持"
+      ]
+    },
+    {
+      "id": "parquet_fdw",
+      "track": "deferred_7",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A",
+      "recommendation": "defer",
+      "recommendationJa": "据え置き（今回バッチ除外・深追いなし）",
+      "evidence": "PR #1883 / #1868 (Run 52408785312 / 52412643080 failure)",
+      "constraintsOrDeferralReason": "vcpkg Arrow C++20 std::span 要件で MSVC ビルド失敗。既定方針により深追い再probeせず退避。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "今回バッチ除外を維持（再probeなし）"
+      ]
+    },
+    {
+      "id": "parquet_s3_fdw",
+      "track": "deferred_7",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A",
+      "recommendation": "defer",
+      "recommendationJa": "据え置き（今回バッチ除外・深追いなし）",
+      "evidence": "PR #1873 / #1868 (Run 52412060440 failure)",
+      "constraintsOrDeferralReason": "PG17 probe failure。既定方針により深追い再probeせず退避。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "今回バッチ除外を維持（再probeなし）"
+      ]
+    },
+    {
+      "id": "pg_mooncake",
+      "track": "deferred_7",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A",
+      "recommendation": "defer",
+      "recommendationJa": "据え置き（対象外維持）",
+      "evidence": "PR #1861 / #1866",
+      "constraintsOrDeferralReason": "Windows ビルド基盤未成立（out-of-scope 維持）。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "catalog#33 の out-of-scope 分類をそのまま維持"
+      ]
+    },
+    {
+      "id": "citus",
+      "track": "deferred_7",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A",
+      "recommendation": "defer",
+      "recommendationJa": "据え置き（対象外維持）",
+      "evidence": "PR #1863 / #1866",
+      "constraintsOrDeferralReason": "Windows MSVC 移植非対象（out-of-scope 維持）。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "catalog#33 の out-of-scope 分類をそのまま維持"
+      ]
+    },
+    {
+      "id": "documentdb",
+      "track": "deferred_7",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A",
+      "recommendation": "defer",
+      "recommendationJa": "据え置き（対象外維持）",
+      "evidence": "PR #1863 / #1866",
+      "constraintsOrDeferralReason": "Linux 専用依存群のため Windows 非対象（out-of-scope 維持）。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "catalog#33 の out-of-scope 分類をそのまま維持"
+      ]
+    },
+    {
+      "id": "pg_net",
+      "track": "deferred_7",
+      "sourceInputPr": 1919,
+      "targetPgMajors": "N/A",
+      "recommendation": "defer",
+      "recommendationJa": "据え置き（対象外維持）",
+      "evidence": "PR #1863 / #1866",
+      "constraintsOrDeferralReason": "POSIX/libcurl 非同期ワーカー依存のため Windows 非対象（out-of-scope 維持）。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "catalog#33 の out-of-scope 分類をそのまま維持"
+      ]
+    },
+    {
+      "id": "pg_stat_kcache",
+      "track": "group_a",
+      "sourceInputPr": 1920,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録（本番 build 正式実行・署名後適用）",
+      "evidence": "PR #1746 Run 52308630295 PASS (5/5); PR #1848 (1ce2eae75b); PR #1824 (4d16a5dcc3)",
+      "constraintsOrDeferralReason": "本番 pgextwin/build Windows 実行未dispatch。not-included.json 外。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1843 -> #1848 -> #1845 順でパッチ適用し PG15-19 正式ビルド・署名",
+        "pgextwin/catalog 登録・#1824 EN/JA 文案反映・build_site.py --check 後公開"
+      ]
+    },
+    {
+      "id": "pg_uuidv7",
+      "track": "group_a",
+      "sourceInputPr": 1920,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録（MPL-2.0 対応ソース配置確認・本番 build 後適用）",
+      "evidence": "PR #1747 Run 52316684777 PASS (5/5); PR #1843 (0eebac24dd); PR #1824 (4d16a5dcc3)",
+      "constraintsOrDeferralReason": "MPL-2.0 対応ソース ZIP 配置確認必須。本番 build 未dispatch。catalog#33 同時控除対象。",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1843 -> #1848 -> #1845 順でパッチ適用し PG15-19 正式ビルド・署名・MPL-2.0 ソースZIP配置確定",
+        "pgextwin/catalog 登録・#1824 反映と同時に not-included.json / in-progress-candidate.json から控除"
+      ]
+    },
+    {
+      "id": "pg_similarity",
+      "track": "group_a",
+      "sourceInputPr": 1920,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録（本番 build 正式実行・署名後適用）",
+      "evidence": "PR #1749 Run 52312086517 PASS (5/5); PR #1845 (c624e387da); PR #1824 (4d16a5dcc3)",
+      "constraintsOrDeferralReason": "本番 build 未dispatch。PG19 C11 条件維持。catalog#33 同時控除対象。",
+      "notIncludedRemovalRequired": true,
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1843 -> #1848 -> #1845 順でパッチ適用し PG15-19 正式ビルド・署名",
+        "pgextwin/catalog 登録・#1824 反映と同時に not-included.json / in-progress-candidate.json から控除"
+      ]
+    },
+    {
+      "id": "odbc_fdw",
+      "track": "odbc_fdw_update",
+      "sourceInputPr": 1920,
+      "targetPgMajors": "PG15-19",
+      "recommendation": "include",
+      "recommendationJa": "収録（正式収録更新を承認、build#8・catalog#29 連携適用）",
+      "evidence": "pgextwin/build#8 (aa66f61f31) Run 52308418807 PASS (5pkg+5NOTICE); PR #1841 (a29e0e10ec) 11/11 PASS; pgextwin/catalog#29 (c6035a437f); PR #1824",
+      "constraintsOrDeferralReason": "Run 52308418807 の SLSA は候補ブランチ確認。正式更新適用には pgextwin/catalog#29（current-slsa 分類）が前提。",
+      "notIncludedRemovalRequired": false,
+      "postApprovalApplySteps": [
+        "pgextwin/build#8 マージ → リリースタグから PG15-19 5pkg+5NOTICE を正式ビルド・署名・current-slsa provenance 確定",
+        "pgextwin/catalog#29 先行/同時マージ → レジストリ・install grant・signed feed の odbc_fdw 5スロット更新＋#1824 文案反映"
+      ]
+    }
+  ],
+  "postDecisionMasterApplySequence": [
+    "1. オーナーが本統合シート（D1〜D6 全24項目）の収録／条件付き収録／見送り／据え置きを一括確定する。",
+    "2. Build 側（pgextwin/build）: 承認済み新規拡張（pg_statsinfo・C1 3件・Group B 承認枠・Group A 3件 [#1843->#1848->#1845]）および odbc_fdw（build#8 マージ）を正式ビルド・署名・NOTICE/MPL-2.0 ソース配置まで確定する。",
+    "3. Catalog 側（pgextwin/catalog）: catalog#29（current-slsa 分類）を適用し、承認済み拡張のレジストリ・install grant・signed feed と #1824/#1829 の EN/JA 文案を反映する。",
+    "4. 非収録・対応中一覧反映（#1912 リハーサル手順・catalog#33 基準）: 正式収録が確定した項目（pg_statsinfo / pg_jsonschema / icu_ext / hll / pg_hashids / sqlite_fdw / pg_uuidv7 / pg_similarity のうち確定分）を site/data/not-included.json と site/data/in-progress-candidate.json から同時控除し、wrappers（決定2A）および据え置き7件を維持して build_site.py --check を全件通過後に公開する。",
+    "5. 上流連絡再統合（#1915 基準）: 確定した正式収録結果に基づき、残り宛先（defer 0/1・watch 0/6・hold 0/48）の送信可否・文面差し替え・保留継続を機械的に反映し、承認後にのみ実施する。"
+  ]
+}
