@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$ConfigPath)
+param([Parameter(Mandatory=$true)][string]$ConfigPath,[switch]$SupplyNotice)
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
 $central=(Resolve-Path (Join-Path $PSScriptRoot '../pg_graphql-central-win32')).Path
@@ -109,7 +109,8 @@ try {
  $mapped=& (Join-Path $central 'central-placement.ps1') -Payload $payload -UpstreamDir $src -PgRoot $pgHome -PgMajor 18 -OwnedRoot $root -AboutJson $aboutJson
  $r.centralContract=$mapped.observations
  # Same-run supply only: use the just-generated, K4-verified original aggregate.
- # No source text is exported; materialize and compare inside runner-owned scratch.
+ # Materialize and compare inside runner-owned scratch. The opt-in
+ # license-only export runs only after the existing smoke and ZIP checks.
  $r.stage='static-license-supply'
  $staticRoot=Join-Path $root 'static-reference-supply'
  try {
@@ -153,7 +154,14 @@ try {
  if ($entries.Count -ne $centralCfg.priorCandidateZipMembers) { throw 'Historical candidate ZIP member count differs' }
  $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
  $r.stage='complete';$r.success=$true
-} catch { $r.failure=$_.Exception.Message;throw }
+ if ($SupplyNotice) {
+  $supply=Join-Path $env:RUNNER_TEMP 'pg-graphql-notice-supply'
+  $exportInput=Join-Path $root 'notice-export-input.json'
+  $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $exportInput -Encoding utf8NoBOM
+  N python.exe @('-B',(Join-Path $central 'notice-supply.py'),'export','--owned-root',$root,'--payload',$payload,'--export-dir',$supply,'--result-json',$exportInput,'--head',$env:GITHUB_SHA,'--run-id',$env:GITHUB_RUN_ID)
+  $r.noticeSupply=[ordered]@{generatedBodyExported=$true;binding=(Get-Content -LiteralPath (Join-Path $supply 'notice-binding.json') -Raw | ConvertFrom-Json);persistentAggregateSupplied=$false}
+ }
+} catch { $r.success=$false; $r.failure=$_.Exception.Message;throw }
 finally {
  if ($src -and (Get-Location).Path -eq $src) { Pop-Location }
  $r.cleanup=$false

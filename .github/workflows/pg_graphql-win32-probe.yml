@@ -6,6 +6,11 @@ on:
         description: Exact PG18 candidate commit SHA
         required: true
         type: string
+      supply_notice:
+        description: Export the exact verified aggregate NOTICE only
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 jobs:
@@ -37,7 +42,19 @@ jobs:
           }
       - name: Execute one PG18 x64 candidate frame
         shell: pwsh
-        run: ./candidate/pg_graphql-win32/probe.ps1 -ConfigPath ./candidate/pg_graphql-win32/input.json
+        env:
+          SUPPLY_NOTICE: ${{ inputs.supply_notice }}
+        run: ./candidate/pg_graphql-win32/probe.ps1 -ConfigPath ./candidate/pg_graphql-win32/input.json -SupplyNotice:($env:SUPPLY_NOTICE -ceq 'true')
+      - name: Upload verified license text only
+        if: ${{ success() && inputs.supply_notice }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pg-graphql-pg18-notice-supply
+          path: |
+            ${{ runner.temp }}/pg-graphql-notice-supply/THIRD_PARTY_NOTICES.txt
+            ${{ runner.temp }}/pg-graphql-notice-supply/notice-binding.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload receipt only
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
