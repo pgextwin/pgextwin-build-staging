@@ -61,11 +61,17 @@ def readback(data):
 
     latest = data["latestDotB4Runs"]
     need(set(latest) == {"pg_jsonschema", "wrappers", "vectorscale", "pg_graphql"}, "current B4 run roster drift")
-    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 12:08 JST", "current run observation timestamp drift")
-    need(latest["pg_jsonschema"]["pr"] == 1896 and latest["pg_jsonschema"]["runId"] == 52429655004 and
-         latest["pg_jsonschema"]["status"] == "completed" and latest["pg_jsonschema"]["conclusion"] == "success" and
-         latest["pg_jsonschema"]["countedAsSuccess"] is True and latest["pg_jsonschema"]["formalPackageReady"] is False and
-         latest["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema current success scope drift")
+    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 12:25 JST", "current run observation timestamp drift")
+    chk = data["latestEvidenceConsistencyCheck"]
+    need(chk["internalProgress"] == {"before": "0/1", "after": "1/1"} and
+         chk["companionPr1895Head"] == "5ade9ebfb5754eaeeebfd5557773909cfd443b8a" and
+         chk["companionPr1895PgJsonschema52438320423Accepted"] is False, "latest evidence consistency check drift")
+    js = latest["pg_jsonschema"]
+    need(js["pr"] == 1896 and js["runId"] == 52438320423 and js["head"] == "3b0c7b3e585f637abfc561b9437bac19aa2fce50" and
+         js["artifactId"] == 18111151832 and js["status"] == "completed" and js["conclusion"] == "success" and
+         js["countedAsSuccess"] is True and js["formalPackageReady"] is False and
+         js["persistentAggregateNoticeSupplied"] is False and js["counted_in_parent_numerator"] is False,
+         "pg_jsonschema current success scope drift")
     g = latest["pg_graphql"]
     need((g["runId"], g["pr"], g["head"], g["status"], g["conclusion"], g["artifactId"]) ==
          (52436396402, 1888, "ee4a424872d8625ebfd20a40782be5dc676cad16", "completed", "success", 18110121322),
@@ -95,8 +101,15 @@ def readback(data):
          (52436587459, 1897, "0b2930e007e4d82bd720716aad4f597cdbcde524", 18110825533),
          "wrappers latest run identity drift")
     need(w["completeCentralPackageVerified"] is False and w["centralRuntimeReady"] is False and
-         w["aggregateNoticeOriginalSupplied"] is False and w["receiptAccepted"] is False and w["countedAsSuccess"] is False,
+         w["aggregateNoticeOriginalSupplied"] is False and w["receiptAccepted"] is False and
+         w["countedAsSuccess"] is False and w["counted_in_parent_numerator"] is False,
          "wrappers incomplete central package cannot be counted as achieved")
+    v_inf = v["latestInFlightRun"]
+    need(v["latestPr1898Head"] == "4c9ec1ecc00baa52e461fb0871833e390fe07158" and
+         v_inf["runId"] == 52439587391 and v_inf["status"] == "in_progress" and
+         v_inf["conclusion"] is None and v_inf["countedAsSuccess"] is False and
+         v_inf["counted_in_parent_numerator"] is False,
+         "vectorscale latest in-flight run drift")
     need(data["evidence"]["52429655004"]["pr"] == 1896, "pg_jsonschema evidence PR binding drift")
 
     rows = {row["id"]: row for row in data["targets"]}

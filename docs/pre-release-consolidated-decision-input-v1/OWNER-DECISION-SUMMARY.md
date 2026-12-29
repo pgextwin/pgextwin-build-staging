@@ -2,7 +2,7 @@
 
 - 作成・最終統合日: `2026-12-29`
 - 対象パック: `pre-release-consolidated-decision-input-v1`（staging ドラフトPR `#1889`）
-- 統合反映元: `pg_statsinfo` delta・C1 delta・B3 delta・B4 delta・`#1895`（HEAD `370d7986fbbdab83d2cf9e26deeda5edd76f0e99`）・第6手即時適用最終照合（`STEP6-IMMEDIATE-APPLY-FINAL-VERIFICATION.md`）・B4未達直接入力（`B4-UNACHIEVED-CENTRAL-DECISION-INPUT.md`）・第5手上流連絡再統合入力（`STEP5-UPSTREAM-OUTREACH-REINTEGRATION-INPUT.md` / `step5-upstream-outreach-reintegration-input.json`）
+- 統合反映元: `pg_statsinfo` delta・C1 delta・B3 delta・B4 delta・`#1895`（最新観測 HEAD `5ade9ebfb5754eaeeebfd5557773909cfd443b8a`：`pg_jsonschema` Run `52438320423` receipt 検収は未反映、`pendingFollowupRunId` 参照段階）・第6手即時適用最終照合（`STEP6-IMMEDIATE-APPLY-FINAL-VERIFICATION.md`）・B4未達直接入力（`B4-UNACHIEVED-CENTRAL-DECISION-INPUT.md`）・第5手上流連絡再統合入力（`STEP5-UPSTREAM-OUTREACH-REINTEGRATION-INPUT.md` / `step5-upstream-outreach-reintegration-input.json`）
 - 今回の進捗: **一括判断入力整理 `0/1 → 1/1`**／**最終サマリー統合 `0/1 → 1/1`**（判断そのもの・正式収録・公開・署名・マージ・上流送信・`workflow_dispatch` は未実施）
 - 親分子・正式分子（すべて不変）: `pg_statsinfo` `0/1`・グループC1 `0/3`・グループB候補 `14/26`（B4 `0/5`）・グループA `0/3`・`odbc_fdw` `0/1`・非収録ページ分類 `0/1`・対応中一覧 `0/1`・上流承認 `24/79`／実送信 `24/79`（新規分母・新規ゲート・新規未完了項目の追加なし）
 
@@ -71,9 +71,9 @@
 - **根拠となる実測・証跡**:
   - **B4 確定集計**: 既存機能保証プローブ `4/4`・中央接続 ready（静的ドラフトPR＋静的テストPASS）`4/4`・**最新 dot 中央接続実測 `2/4`**（`pg_graphql`・`pg_jsonschema` のみ PASS；失敗 2 件は成功に数えない）
   - `pg_graphql`（B4 所属）: `#1888` HEAD `ee4a4248` **Run `52436396402` `completed/success`**（Artifact `18110121322`, `stage=complete`, `functionalScenarios=3`, `smokePassed=true`, `exactZipPlacements=17`, `adapterBoundaryUsed=true`）。**根拠付き計上判定**: probe成功・機能保証（候補PG18範囲）・中央接続ready（候補アダプタ境界まで）は計上可、**正式パッケージ ready / 恒久集約 NOTICE / 本番SDK / 正式収録は未充足（`formalPackageReady=false`, `persistentAggregateSupplied=false`, `actualFinalizerExecuted=false`）のため計上不可・親分子 B `14/26` 不変**（オーナー正式収録判断時の更新提案対象として明記）
-  - `pg_jsonschema`: 既存 `#1871` Run `52409062714` PASS ＋ **dot 最新中央 PG18 probe Run `52429655004` `success`（Artifact `18106247960` 検収済み、`30/30 passed`, `adapterOutputExact=3`, `exactZipPlacements=17`）**
+  - `pg_jsonschema`: 既存 `#1871` Run `52409062714`・`#1896` Run `52429655004` PASS に加え、**`#1896` 最新 HEAD `3b0c7b3e` Run `52438320423` `completed/success`（Artifact `18111151832`, `30/30 passed`, `functionalScenarios=5`, `isolatedCentralAdapter=true`, `adapterOutputExact=3`, `exactZipPlacements=17`）**。probe・機能保証（候補PG18）・中央接続ready（隔離アダプタ境界まで）は計上可、**`formalPackageReady=false`・`persistentAggregateSupplied=false`・`formalInclusion=false` のため正式パッケージ／親分子には計上不可**（`#1895` HEAD `5ade9ebf` への検収反映は未反映）
   - `wrappers`: 既存 `#1876` Run `52418443528` PASS（PG18 `auth0_fdw` 21/21、`formalFeatureScopeSelected: false`）＋ `#1884`（HEAD `7958e011`）＋ dot PR `#1897` 過去3 Run（`52429660963`/`52431690297`/`52433925898`）`failure`、最新 Run **`52436587459`**（HEAD `0b2930e0`, Artifact `18110825533`）は指示時 `in_progress` → `12:07:29 JST` `completed/success`（`adapterConnectionPassed=true`, `21/21`）も **`completeCentralPackageVerified=false`・`centralRuntimeReady=false`・`aggregateNoticeOriginalSupplied=false` のため未達成（達成件数に計上しない）**
-  - `vectorscale`: 既存 `#1874` Run `52412324972` PASS ＋ `#1887` ＋ **dot 中央ネイティブ PG18 probe Run `52429666400`（Artifact `18107223297`）・PR `#1898` Run `52433379047`（HEAD `a8af302a`, Artifact `18110595492`, `failure="generated lock differs from exact historical #1859 inventory"`）いずれも `completed/failure` 確定（未達成・成功扱いしない）**
+  - `vectorscale`: 既存 `#1874` Run `52412324972` PASS ＋ `#1887` ＋ **dot 中央ネイティブ PG18 probe Run `52429666400`・PR `#1898` 旧 Run `52433379047`（HEAD `a8af302a`, Artifact `18110595492`, 動的生成 `Cargo.lock` の SHA/バイト長不一致切り分け保持）いずれも `completed/failure`、最新 HEAD `4c9ec1ec` 新 Run `52439587391` は `in_progress` 結果待ち（未達維持・成功扱いしない）**
 - **推奨とその理由**: **選択肢 A または B（現時点は失敗 2 件の原因未確定・dot 実測待ち）**。`pg_graphql`・`pg_jsonschema` は中央実測まで検収済みである一方、`wrappers`（Run `52429660963`）と `vectorscale`（Run `52429666400`）は失敗・原因未確定のため成功扱いせず、分離判断または再確認待ちとするのが安全。
 - **B4 未達2件（`wrappers`・`vectorscale`）の直接判断入力・dot 進行中参照**:
   - 未達成2件は成功に数えず（B4 中央実測 `2/4`・親分子グループB候補 `14/26`・B4 `0/5` 不変）、`B4-UNACHIEVED-CENTRAL-DECISION-INPUT.md` に **(A) 今回見送り / (B) 再実測待ち / (C) 条件付き保留（次バッチ送り）** の選択肢・影響・判断後即適用入力を整備済み。
