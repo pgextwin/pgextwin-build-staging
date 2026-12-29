@@ -1,0 +1,515 @@
+{
+  "meta": {
+    "documentId": "approved-16-prepared-plan-cache-cards-en-ja-v1",
+    "titleEn": "Approved 16 Prepared Statement & Plan Cache Check Cards (EN/JA, 32 Units)",
+    "titleJa": "正式収録16拡張 プリペアードステートメント・実行計画キャッシュ確認カード（EN/JA 32単位）",
+    "status": "PRE_PUBLICATION_DRAFT",
+    "authorRole": "Gemini App Task",
+    "authorNotationJa": "GeminiアプリTask担当",
+    "branch": "rehearsal/approved-16-prepared-plan-cache-cards-en-ja-v1",
+    "overlapCheckRange": "#1945-#2058",
+    "overlapFound": false,
+    "pivotedFrom": {
+      "requestedTheme": "Index Maintenance & REINDEX Check Cards",
+      "overlappingPrs": [
+        {
+          "number": 2020,
+          "headSha": "19bf67861b97f6ecb2382ce7418483fc00bd27d0",
+          "branch": "rehearsal/approved-16-perf-index-design-cards-en-ja-v1"
+        },
+        {
+          "number": 2050,
+          "headSha": "e88e04c461729d813adb13dc3e865e2f753a8d94",
+          "branch": "rehearsal/approved-16-vacuum-bloat-cards-en-ja-v1"
+        }
+      ]
+    },
+    "readyEn": 16,
+    "readyJa": 16,
+    "totalUnits": 32,
+    "placeholderCount": 0,
+    "notes": "Operational check cards covering custom vs. generic plan behavior (`plan_cache_mode`), parameter skew, cached plan invalidation after DDL/extension updates, transaction-pooling interactions, troubleshooting, and verification items. No unverified versions, dates, URLs, contacts, or fixed numeric thresholds are included."
+  },
+  "units": [
+    {
+      "id": "hll-en",
+      "extension": "hll",
+      "version": "2.21",
+      "supportedPg": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "role": "Probabilistic cardinality estimator combining HLL sketches across buckets.",
+      "planChecks": [
+        "Custom vs. generic plans: verifying skewed bucket keys do not degrade HLL rollup queries when PostgreSQL switches to a generic plan after repeated executions.",
+        "Invalidation & pooling: checking cached plan invalidation after `ALTER EXTENSION hll` or schema changes, and avoiding unnamed/colliding prepared statement names under transaction pooling.",
+        "Troubleshooting & stability: comparing `EXPLAIN` plans under `force_custom_plan` vs. `force_generic_plan` when rollup latency shifts unexpectedly."
+      ],
+      "verification": "Execute repeated parameterized HLL rollup queries in staging across skewed and uniform bucket filters; confirm plan choice and consistent approximate counts."
+    },
+    {
+      "id": "hll-ja",
+      "extension": "hll",
+      "version": "2.21",
+      "supportedPg": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "バケット間でHLLスケッチを統合する確率的カーディナリティ推定拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 反復実行後に汎用計画へ切り替わった際、偏りのあるバケットキーでHLL集計が劣化しないか確認すること。",
+        "計画無効化とプーリング: `ALTER EXTENSION hll` やスキーマ変更後の計画無効化を確認し、トランザクションプーリング環境での名前衝突を避けること。",
+        "切り分けと安定性: 集計応答が変化した際は `force_custom_plan` と `force_generic_plan` の `EXPLAIN` を比較すること。"
+      ],
+      "verification": "検証環境で偏りあり/均一バケットのパラメータ化HLL集計を反復実行し、実行計画選択と近似値の一貫性を確認します。"
+    },
+    {
+      "id": "icu_ext-en",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "supportedPg": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "role": "ICU-based internationalization and collation/formatting helper extension.",
+      "planChecks": [
+        "Custom vs. generic plans: checking range/prefix queries over localized text where generic plans lose index-friendly selectivity compared with custom plans.",
+        "Invalidation & pooling: confirming prepared statements are re-planned or isolated when session locale/collation settings change across pooled connections.",
+        "Troubleshooting & stability: checking `plan_cache_mode` and active collation settings when parameterized text searches suddenly switch to sequential scans."
+      ],
+      "verification": "Run repeated parameterized multilingual searches under different selectivity distributions in staging; inspect custom vs. generic plan choices."
+    },
+    {
+      "id": "icu_ext-ja",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "supportedPg": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "ICUベースの国際化・照合順序・書式整形補助拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 多言語文字列の範囲・前方一致検索で、汎用計画がカスタム計画に比べ索引選択性を失わないか確認すること。",
+        "計画無効化とプーリング: プール接続でセッションロケール/照合順序が変わる際に、プリペアド文が再計画または分離されること。",
+        "切り分けと安定性: パラメータ化文字列検索が急に全表走査へ切り替わった際は `plan_cache_mode` と照合順序設定を切り分けること。"
+      ],
+      "verification": "検証環境で選択率の異なる多言語検索を反復実行し、カスタム/汎用計画の選択挙動を確認します。"
+    },
+    {
+      "id": "odbc_fdw-en",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "supportedPg": "PG15-19",
+      "lang": "en",
+      "status": "ready",
+      "role": "Foreign data wrapper for querying external ODBC data sources.",
+      "planChecks": [
+        "Custom vs. generic plans: verifying that switching to a generic plan does not suppress remote ODBC predicate pushdown (e.g., parameterizing expressions the remote driver only pushes down as constants).",
+        "Invalidation & pooling: deallocating/re-preparing statements after foreign-table option changes or extension updates, and checking pooled session reuse.",
+        "Troubleshooting & stability: comparing `EXPLAIN` output under `force_custom_plan` vs. `force_generic_plan` when remote ODBC fetches grow unexpectedly."
+      ],
+      "verification": "Execute repeated parameterized foreign-table queries in staging and verify pushdown predicates remain intact after generic-plan transition."
+    },
+    {
+      "id": "odbc_fdw-ja",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "supportedPg": "PG15-19",
+      "lang": "ja",
+      "status": "ready",
+      "role": "外部ODBCデータソースを照会するための外部データラッパー拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 汎用計画への切替時にリモートODBC側への条件プッシュダウンが失われないか確認すること。",
+        "計画無効化とプーリング: 外部テーブルオプション変更や拡張更新後の計画再作成と、プール接続の再利用影響を確認すること。",
+        "切り分けと安定性: リモート取得量が増えた場合は `force_custom_plan` と `force_generic_plan` の `EXPLAIN` を比較すること。"
+      ],
+      "verification": "検証環境でパラメータ化外部テーブル照会を反復実行し、汎用計画移行後もプッシュダウンが維持されることを確認します。"
+    },
+    {
+      "id": "pg_graphql-en",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "supportedPg": "PG15-18",
+      "lang": "en",
+      "status": "ready",
+      "role": "GraphQL API layer exposing PostgreSQL tables, functions, and filters.",
+      "planChecks": [
+        "Custom vs. generic plans: ensuring parameterized SQL generated by GraphQL resolvers handles skewed tenant/status arguments safely without generic-plan regressions.",
+        "Invalidation & pooling: validating prepared statement lifecycles under transaction pooling and verifying schema refreshes do not leave stale cached plans.",
+        "Troubleshooting & stability: isolating sudden API latency jumps by comparing custom vs. generic plans on the generated SQL."
+      ],
+      "verification": "Replay repeated parameterized GraphQL queries with skewed filter values in staging; inspect plan stability and latency."
+    },
+    {
+      "id": "pg_graphql-ja",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "supportedPg": "PG15-18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "PostgreSQLテーブル・関数・フィルタを公開するGraphQL APIレイヤー拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: GraphQLリゾルバ生成SQLで偏りのあるテナント/ステータス引数に対し汎用計画劣化が起きないこと。",
+        "計画無効化とプーリング: トランザクションプーリング下のプリペアド文管理と、スキーマ更新後に古いキャッシュ計画が残らないこと。",
+        "切り分けと安定性: API応答が急に悪化した際は、生成SQLのカスタム/汎用計画を比較して切り分けること。"
+      ],
+      "verification": "検証環境で偏り値を含むパラメータ化GraphQL照会を反復実行し、計画安定性と応答時間を観測します。"
+    },
+    {
+      "id": "pg_hashids-en",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "supportedPg": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "role": "Reversible short-ID encoding extension for integer identifiers.",
+      "planChecks": [
+        "Custom vs. generic plans: confirming parameterized lookups by decoded integer ID keep using primary-key index plans across custom and generic modes.",
+        "Invalidation & pooling: ensuring prepared statements re-plan properly after updating hashid parameters or dependent views/functions.",
+        "Troubleshooting & stability: checking for missing type casts or mismatched statement names if pooled clients hit cached-plan errors."
+      ],
+      "verification": "Run repeated parameterized decode-and-lookup queries in staging; verify index scan stability and consistent results."
+    },
+    {
+      "id": "pg_hashids-ja",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "supportedPg": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "整数識別子を可逆的な短縮IDへ符号化する拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 復号済み整数IDのパラメータ化検索がカスタム/汎用両モードで主キー索引計画を維持すること。",
+        "計画無効化とプーリング: hashid設定や依存ビュー/関数変更後にプリペアド文が適切に再計画されること。",
+        "切り分けと安定性: プール接続でキャッシュ計画エラーが出た場合は型キャスト不一致や文名衝突を切り分けること。"
+      ],
+      "verification": "検証環境で復号＋検索のパラメータ化クエリを反復実行し、索引走査の安定性と結果一致を確認します。"
+    },
+    {
+      "id": "pg_jieba-en",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "supportedPg": "PG15-19",
+      "lang": "en",
+      "status": "ready",
+      "role": "Chinese full-text segmentation extension for PostgreSQL.",
+      "planChecks": [
+        "Custom vs. generic plans: verifying parameterized Chinese full-text queries do not lose GIN-index selectivity when switching to generic plans (since term rarity varies widely).",
+        "Invalidation & pooling: refreshing or discarding cached plans after jieba dictionary updates where text-search selectivity shifts.",
+        "Troubleshooting & stability: comparing custom vs. generic `EXPLAIN` plans if frequent Chinese terms suddenly slow down searches."
+      ],
+      "verification": "Execute repeated parameterized queries mixing rare and frequent Chinese keywords in staging; inspect GIN index plan selection."
+    },
+    {
+      "id": "pg_jieba-ja",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "supportedPg": "PG15-19",
+      "lang": "ja",
+      "status": "ready",
+      "role": "PostgreSQL向け中国語全文形態素解析拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 出現頻度が大きく異なる中国語語のパラメータ化検索で、汎用計画移行時にGIN索引選択性が落ちないこと。",
+        "計画無効化とプーリング: 選択率が変化するjieba辞書更新後はキャッシュ計画の再作成/破棄を確認すること。",
+        "切り分けと安定性: 高頻度語検索が急に遅くなった際はカスタム/汎用 `EXPLAIN` を比較して切り分けること。"
+      ],
+      "verification": "検証環境で希少語・頻出語を混ぜたパラメータ化中国語検索を反復実行し、GIN索引計画の選択を確認します。"
+    },
+    {
+      "id": "pg_jsonschema-en",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "supportedPg": "PG15-18",
+      "lang": "en",
+      "status": "ready",
+      "role": "JSON Schema validation extension for JSON and JSONB payloads.",
+      "planChecks": [
+        "Custom vs. generic plans: checking prepared validation inserts/queries handle varying payload sizes and JSON filter keys without unexpected generic-plan overhead.",
+        "Invalidation & pooling: ensuring cached plans invalidate cleanly after updating CHECK constraints or schema-validation definitions.",
+        "Troubleshooting & stability: inspecting `plan_cache_mode` and constraint definitions when parameterized JSON queries return cached-plan-must-not-change errors."
+      ],
+      "verification": "Run repeated parameterized JSON validation inserts/queries in staging before and after a constraint update; verify clean re-planning."
+    },
+    {
+      "id": "pg_jsonschema-ja",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "supportedPg": "PG15-18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "JSON / JSONBデータに対するJSON Schema検証拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: ペイロード長や検索キーが異なるパラメータ化JSON処理で想定外の汎用計画劣化が起きないこと。",
+        "計画無効化とプーリング: CHECK制約やスキーマ検証定義の変更後にキャッシュ計画が正常に無効化・再作成されること。",
+        "切り分けと安定性: 計画変更エラーや遅延が出た際は `plan_cache_mode` と制約定義を切り分けること。"
+      ],
+      "verification": "検証環境で制約更新前後にパラメータ化JSON検証挿入/検索を反復実行し、正常再計画を確認します。"
+    },
+    {
+      "id": "pg_parquet-en",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "supportedPg": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "role": "Parquet file import/export extension using Apache Arrow/Parquet I/O.",
+      "planChecks": [
+        "Custom vs. generic plans: verifying parameterized queries feeding Parquet exports maintain efficient plans across small vs. wide date ranges.",
+        "Invalidation & pooling: noting that dynamic file-path `COPY` statements generally cannot share static generic plans across varying targets; keep export statements isolated from pooled app statements.",
+        "Troubleshooting & stability: comparing custom vs. generic plans when batch export source queries unexpectedly switch to slower join orders."
+      ],
+      "verification": "Test repeated parameterized export-source queries across narrow and broad filters in staging; verify stable scan plans."
+    },
+    {
+      "id": "pg_parquet-ja",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "supportedPg": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "Apache Arrow/Parquet I/Oを用いてParquetファイルを入出力する拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: Parquet出力元クエリの狭い期間/広い期間の双方で効率的な実行計画が維持されること。",
+        "計画無効化とプーリング: 動的ファイルパスを伴う `COPY` 等は汎用計画共有に不向きなため、プール接続のアプリ文と分離すること。",
+        "切り分けと安定性: バッチ出力元クエリの結合順が悪化した場合はカスタム/汎用計画を比較すること。"
+      ],
+      "verification": "検証環境で狭範囲・広範囲条件の出力元パラメータ化クエリを反復実行し、走査計画の安定性を確認します。"
+    },
+    {
+      "id": "pg_similarity-en",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "supportedPg": "PG15-19",
+      "lang": "en",
+      "status": "ready",
+      "role": "String and token similarity scoring extension supporting multiple algorithms.",
+      "planChecks": [
+        "Custom vs. generic plans: checking whether parameterized similarity thresholds degrade plan choice after switching to generic plans.",
+        "Invalidation & pooling: noting algorithm/threshold GUC changes across pooled connections may alter scoring behavior even when reusing a prepared statement.",
+        "Troubleshooting & stability: testing `force_custom_plan` when parameterized similarity queries exhibit erratic latency or candidate counts."
+      ],
+      "verification": "Run repeated parameterized similarity queries across tight and loose thresholds in staging while verifying consistent GUC isolation."
+    },
+    {
+      "id": "pg_similarity-ja",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "supportedPg": "PG15-19",
+      "lang": "ja",
+      "status": "ready",
+      "role": "複数アルゴリズムに対応する文字列・トークン類似度スコア拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: パラメータ化した類似度しきい値が汎用計画移行後に実行計画を悪化させないこと。",
+        "計画無効化とプーリング: プール接続間でアルゴリズム/しきい値GUC設定が変わると同一プリペアド文でもスコアが変動し得る点に注意すること。",
+        "切り分けと安定性: 応答や候補数が不安定な場合は `force_custom_plan` とGUC伝播を切り分けること。"
+      ],
+      "verification": "検証環境で厳しめ/緩めしきい値のパラメータ化類似度クエリを反復実行し、GUC分離と計画安定性を確認します。"
+    },
+    {
+      "id": "pg_stat_kcache-en",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "supportedPg": "PG15-19",
+      "lang": "en",
+      "status": "ready",
+      "role": "OS-level CPU and I/O resource statistics extension paired with query tracking.",
+      "planChecks": [
+        "Custom vs. generic plans: using kcache OS CPU/I/O deltas alongside `pg_stat_statements` to spot sudden regressions triggered when a query switches from custom to generic plans.",
+        "Invalidation & pooling: remembering query-ID aggregation groups repeated executions together, so plan flips appear as rising average I/O/CPU.",
+        "Troubleshooting & stability: correlating kcache spikes with `plan_cache_mode` experiments in staging before rolling out changes."
+      ],
+      "verification": "Capture kcache CPU/I/O deltas during a controlled custom-to-generic plan transition in staging to verify observability."
+    },
+    {
+      "id": "pg_stat_kcache-ja",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "supportedPg": "PG15-19",
+      "lang": "ja",
+      "status": "ready",
+      "role": "クエリ追跡と組み合わせてOSレベルのCPU・I/O統計を取得する拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: カスタムから汎用計画への切替に伴う急な性能劣化を、`pg_stat_statements` とkcache CPU/I/O差分で検知すること。",
+        "計画無効化とプーリング: 同一クエリIDで反復実行が合算されるため、計画反転は平均I/O/CPU上昇として現れる点を把握すること。",
+        "切り分けと安定性: 変更展開前に検証環境で `plan_cache_mode` 変更とkcache差分の相関を確認すること。"
+      ],
+      "verification": "検証環境でカスタム→汎用計画遷移を再現し、kcache CPU/I/O差分で観測できることを確認します。"
+    },
+    {
+      "id": "pg_statsinfo-en",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "supportedPg": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "role": "PostgreSQL instance monitoring, snapshot, and activity reporting extension.",
+      "planChecks": [
+        "Custom vs. generic plans: tracking recurring parameterized query latency shifts in pg_statsinfo snapshots to catch generic-plan regressions early.",
+        "Invalidation & pooling: ensuring collector connections do not pollute application prepared-statement caches under pooling.",
+        "Troubleshooting & stability: reviewing snapshot history around schema/extension updates to confirm re-planning stabilized latency."
+      ],
+      "verification": "Confirm pg_statsinfo captures latency changes from a staged generic-plan test cleanly."
+    },
+    {
+      "id": "pg_statsinfo-ja",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "supportedPg": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "PostgreSQLインスタンスの監視・スナップショット・稼働レポート拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: pg_statsinfoスナップショット上でパラメータ化クエリの応答悪化を追跡し、汎用計画劣化を早期検知すること。",
+        "計画無効化とプーリング: コレクタ接続がアプリ側のプリペアド文キャッシュへ影響しないこと。",
+        "切り分けと安定性: スキーマ/拡張更新前後のスナップショット履歴を確認し、再計画後の安定化を検証すること。"
+      ],
+      "verification": "検証環境で汎用計画テストに伴う応答変化がpg_statsinfoに記録されることを確認します。"
+    },
+    {
+      "id": "pg_tokenizer-en",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "supportedPg": "PG15-18",
+      "lang": "en",
+      "status": "ready",
+      "role": "Text tokenization extension preparing document tokens for search pipelines.",
+      "planChecks": [
+        "Custom vs. generic plans: checking parameterized token-lookup queries across skewed term frequencies so generic plans do not pick suboptimal scans.",
+        "Invalidation & pooling: refreshing prepared statements after tokenizer config/dictionary updates and keeping statement names unique under pooling.",
+        "Troubleshooting & stability: comparing custom vs. generic `EXPLAIN` plans when common-term searches suddenly spike in cost."
+      ],
+      "verification": "Execute repeated parameterized searches covering rare and frequent tokens in staging; confirm stable plan selection."
+    },
+    {
+      "id": "pg_tokenizer-ja",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "supportedPg": "PG15-18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "検索パイプライン向けに文書をトークン化するテキスト拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 出現頻度に偏りがあるトークンのパラメータ化検索で、汎用計画が非効率走査を選ばないこと。",
+        "計画無効化とプーリング: トークナイザ設定/辞書更新後のプリペアド文再計画と、プーリング時の文名一意性を確認すること。",
+        "切り分けと安定性: 高頻度語検索が急に重くなった際はカスタム/汎用 `EXPLAIN` を比較すること。"
+      ],
+      "verification": "検証環境で希少語・頻出語のパラメータ化検索を反復実行し、実行計画の安定性を確認します。"
+    },
+    {
+      "id": "pg_uuidv7-en",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "supportedPg": "PG15-19",
+      "lang": "en",
+      "status": "ready",
+      "role": "Time-ordered UUIDv7 generator extension for distributed primary keys.",
+      "planChecks": [
+        "Custom vs. generic plans: confirming parameterized UUIDv7 point lookups and narrow time-slice ranges keep efficient B-tree index plans across generic transitions.",
+        "Invalidation & pooling: avoiding statement-name collisions under transaction pooling and verifying clean re-planning after index/constraint updates.",
+        "Troubleshooting & stability: checking `force_custom_plan` if broad vs. narrow UUIDv7 range parameters cause poor generic estimates."
+      ],
+      "verification": "Run repeated parameterized UUIDv7 point and range queries in staging across narrow and wide bounds; inspect `EXPLAIN` plan stability."
+    },
+    {
+      "id": "pg_uuidv7-ja",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "supportedPg": "PG15-19",
+      "lang": "ja",
+      "status": "ready",
+      "role": "分散主キー向けの時系列順序付きUUIDv7生成拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: UUIDv7の点検索および狭い時間範囲検索が汎用計画切替後も効率的なB-tree索引計画を維持すること。",
+        "計画無効化とプーリング: トランザクションプーリングでの文名衝突を避け、索引/制約更新後の再計画を確認すること。",
+        "切り分けと安定性: 広狭混在のUUIDv7範囲引数で汎用見積りが悪化した場合は `force_custom_plan` を検証すること。"
+      ],
+      "verification": "検証環境で狭範囲・広範囲のパラメータ化UUIDv7点/範囲検索を反復実行し、`EXPLAIN` 計画安定性を確認します。"
+    },
+    {
+      "id": "sqlite_fdw-en",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "supportedPg": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "role": "Foreign data wrapper for accessing external SQLite databases.",
+      "planChecks": [
+        "Custom vs. generic plans: verifying that generic-plan transitions do not inhibit predicate pushdown to SQLite foreign tables.",
+        "Invalidation & pooling: re-preparing statements after SQLite schema/file updates or foreign-table option changes.",
+        "Troubleshooting & stability: comparing custom vs. generic `EXPLAIN` plans if SQLite read volume jumps on parameterized queries."
+      ],
+      "verification": "Execute repeated parameterized `sqlite_fdw` queries in staging and confirm filter pushdown persists in generic plans."
+    },
+    {
+      "id": "sqlite_fdw-ja",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "supportedPg": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "外部SQLiteデータベースへアクセスする外部データラッパー拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 汎用計画への移行がSQLite外部表への条件プッシュダウンを阻害しないこと。",
+        "計画無効化とプーリング: SQLiteスキーマ/ファイル更新や外部表オプション変更後にプリペアド文を再準備すること。",
+        "切り分けと安定性: パラメータ化照会でSQLite読込量が増えた際はカスタム/汎用 `EXPLAIN` を比較すること。"
+      ],
+      "verification": "検証環境でパラメータ化 `sqlite_fdw` 照会を反復実行し、汎用計画後もフィルタプッシュダウンが効くことを確認します。"
+    },
+    {
+      "id": "vectorscale-en",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "supportedPg": "PG15-18",
+      "lang": "en",
+      "status": "ready",
+      "role": "High-performance vector similarity indexing and search extension.",
+      "planChecks": [
+        "Custom vs. generic plans: testing parameterized ANN queries (`LIMIT`, tenant filters, distance thresholds) to confirm generic plans keep using the vector index rather than falling back to sequential scans.",
+        "Invalidation & pooling: verifying cached plans refresh cleanly after vector-index builds or extension updates, and checking pooled session state.",
+        "Troubleshooting & stability: comparing `force_custom_plan` vs. `force_generic_plan` when filtered ANN queries suddenly degrade in latency."
+      ],
+      "verification": "Run repeated parameterized ANN searches across skewed tenant filters in staging; verify vector-index usage in `EXPLAIN`."
+    },
+    {
+      "id": "vectorscale-ja",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "supportedPg": "PG15-18",
+      "lang": "ja",
+      "status": "ready",
+      "role": "高性能ベクトル類似度インデックス・検索拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: `LIMIT`・テナント条件・距離しきい値をパラメータ化したANN検索が、汎用計画移行後もベクトル索引を利用し全表走査へ落ちないこと。",
+        "計画無効化とプーリング: ベクトル索引構築や拡張更新後のキャッシュ計画更新とプール接続状態を確認すること。",
+        "切り分けと安定性: フィルタ付きANN検索が急に遅くなった際は `force_custom_plan` と `force_generic_plan` を比較すること。"
+      ],
+      "verification": "検証環境で偏りテナント条件のパラメータ化ANN検索を反復実行し、`EXPLAIN` でベクトル索引利用を確認します。"
+    },
+    {
+      "id": "zhparser-en",
+      "extension": "zhparser",
+      "version": "2.3",
+      "supportedPg": "PG15-19",
+      "lang": "en",
+      "status": "ready",
+      "role": "Chinese full-text parser extension built on SCWS segmentation.",
+      "planChecks": [
+        "Custom vs. generic plans: ensuring parameterized Chinese keyword searches preserve GIN-index efficiency across rare vs. common terms when switching to generic plans.",
+        "Invalidation & pooling: discarding/re-preparing statements after SCWS dictionary updates that shift selectivity.",
+        "Troubleshooting & stability: comparing custom vs. generic `EXPLAIN` plans if frequent-term searches suddenly spike in latency."
+      ],
+      "verification": "Run repeated parameterized Chinese full-text queries with varied term rarity in staging; confirm stable GIN-index plans."
+    },
+    {
+      "id": "zhparser-ja",
+      "extension": "zhparser",
+      "version": "2.3",
+      "supportedPg": "PG15-19",
+      "lang": "ja",
+      "status": "ready",
+      "role": "SCWS形態素解析に基づく中国語全文検索パーサー拡張。",
+      "planChecks": [
+        "カスタム対汎用計画: 希少語・頻出語が混在するパラメータ化中国語検索で、汎用計画移行時もGIN索引効率が維持されること。",
+        "計画無効化とプーリング: 選択率が変わるSCWS辞書更新後にプリペアド文を破棄・再準備すること。",
+        "切り分けと安定性: 頻出語検索の応答が急増した際はカスタム/汎用 `EXPLAIN` を比較すること。"
+      ],
+      "verification": "検証環境で出現頻度の異なる中国語パラメータ化全文検索を反復実行し、GIN索引計画の安定性を確認します。"
+    }
+  ]
+}
