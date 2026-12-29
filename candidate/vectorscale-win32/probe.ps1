@@ -47,7 +47,12 @@ try {
  N python.exe @('-B',(Join-Path $central 'test-central-input.py'),'--upstream',$src)
  $buildOutput=Join-Path $root 'central-build'
  New-Item -ItemType Directory -Path $buildOutput | Out-Null
- $adapterResult=& (Join-Path $central 'adapter.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $buildOutput -PostgreSqlMajor 18
+ $driver=Join-Path $central 'run_central_boundary_candidate.py'
+ $rustupHome=if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+ $adapterJson=Join-Path $root 'central-adapter-result.json'
+ N python.exe @('-X','utf8','-B',$driver,'--phase','adapter','--owned-root',$root,'--pg-root',$pgHome,'--upstream',$src,'--build-output',$buildOutput,'--rustup-home',$rustupHome,'--result-json',$adapterJson)
+ $adapterResult=Get-Content -LiteralPath $adapterJson -Raw | ConvertFrom-Json -AsHashtable
+ $r.isolatedCentralAdapter=$true
  foreach ($key in @('rust','lock','simdHost','windowsReloptionPatch','localCrateLicenseBinding','upgrade','upgradeAliases','notices','toolchain')) {
   $r[$key]=$adapterResult[$key]
  }
@@ -74,7 +79,10 @@ try {
  # Exercise the normal central three-argument smoke signature from its own
  # extension root, with the exact pgvector prerequisite already staged above.
  $r.stage='functional-guarantee'
- $r.functional = & (Join-Path $central 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18
+ $smokeJson=Join-Path $root 'central-smoke-result.json'
+ N python.exe @('-X','utf8','-B',$driver,'--phase','smoke','--owned-root',$root,'--pg-root',$pgHome,'--pg-port','55439','--result-json',$smokeJson)
+ $r.functional=Get-Content -LiteralPath $smokeJson -Raw | ConvertFrom-Json -AsHashtable
+ $r.isolatedCentralSmoke=$true
  if (-not $r.functional.serverStopped -or $r.functional.usedExistingProbeServer -or -not $r.functional.txRolledBack) { throw 'Standalone central smoke cleanup or fixture scope differs' }
  $r.stage='smoke';$data=Join-Path $root 'data';$pgLog=Join-Path $root 'pg.log'
  N (Join-Path $pgBin 'initdb.exe') @('-D',$data,'-U','postgres','-A','trust','--no-locale')

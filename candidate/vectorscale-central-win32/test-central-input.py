@@ -6,8 +6,11 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
+
+import run_central_boundary_candidate as driver
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -107,13 +110,16 @@ class CentralInput(unittest.TestCase):
         self.assertEqual(TEMPLATE["candidateRuntimeMap"]["usesExistingFunctionalContract"], "tests/test-contract.json")
         self.assertIn("New-Item -ItemType Directory -Path $buildOutput", PROBE)
         self.assertIn("Candidate build output must be an ordinary empty directory", ADAPTER)
-        self.assertIn("(Join-Path $central 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18", PROBE)
+        wrapper=(HERE/"tests/central-smoke-entry.ps1").read_text(encoding="utf-8")
+        self.assertIn("(Join-Path $PSScriptRoot 'smoke-test.ps1') -PgRoot $PgRoot -PgPort $PgPort -PostgreSqlMajor $PostgreSqlMajor", wrapper)
+        self.assertIn("'--phase','smoke','--owned-root'", PROBE)
+        self.assertEqual(PROBE.count("N python.exe @('-X','utf8','-B',$driver,"),2)
         self.assertNotIn("-ExistingProbeServer -ExistingProbeDataDir $data", PROBE)
         self.assertEqual(CFG["vectorDependency"]["scope"], "local smoke prerequisite only; not bundled")
         self.assertEqual(CFG["vectorDependency"]["assetId"], 956109957)
         self.assertIn("Download $c.vectorDependency.url $vZip $c.vectorDependency.sha256", PROBE)
         self.assertIn("vector bytes mismatch", PROBE)
-        self.assertLess(PROBE.index("'adapter.ps1'"), PROBE.index("Download $c.vectorDependency.url"))
+        self.assertLess(PROBE.index("'--phase','adapter'"), PROBE.index("Download $c.vectorDependency.url"))
         self.assertLess(PROBE.index("Download $c.vectorDependency.url"), PROBE.index("'central-package.ps1'"))
         self.assertLess(PROBE.index("'central-package.ps1'"), PROBE.index("'functional-guarantee'"))
         self.assertIn("prerequisiteBundled=$false", PACKAGE)
@@ -123,6 +129,69 @@ class CentralInput(unittest.TestCase):
         self.assertNotIn("push:", workflow)
         self.assertIn("zipUploaded=$false", PACKAGE)
         self.assertFalse(INPUT["formalPackageReady"])
+
+
+    def test_actual_common_boundary_and_owned_arguments(self):
+        boundary, adapter, smoke = driver.validate_layout()
+        self.assertEqual(boundary.adapter_script_kind(adapter,HERE)[0],"adapter")
+        self.assertEqual(boundary.adapter_script_kind(smoke,HERE)[0],"test")
+        self.assertIn("Initialize-MsvcEnvironment", ADAPTER)
+        self.assertIn("PGEXTWIN_VECTORSCALE_RESULT_PROTOCOL", ADAPTER)
+        self.assertNotIn("$adapterResult=& (Join-Path $central 'adapter.ps1')", PROBE)
+        self.assertNotIn("$r.functional = & (Join-Path $central 'tests/smoke-test.ps1')", PROBE)
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            pg=root/"pg";src=root/"source";build=root/"build";rustup=root/"rustup"
+            for path in (pg,src,build,rustup):path.mkdir()
+            args=driver.adapter_args(pg,src,build,root)
+            self.assertEqual(args,["-PgRoot",str(pg),"-UpstreamDir",str(src),"-BuildOutputDir",str(build),"-PostgreSqlMajor","18"])
+            self.assertEqual(driver.smoke_args(pg,55439,root),["-PgRoot",str(pg),"-PgPort","55439","-PostgreSqlMajor","18"])
+            self.assertEqual(set(driver.toolchain_extras(rustup)),{"RUSTUP_HOME","PGEXTWIN_VECTORSCALE_RESULT_PROTOCOL"})
+            (build/"stale").write_text("fixture")
+            with self.assertRaises(ValueError):driver.adapter_args(pg,src,build,root)
+            with self.assertRaises(ValueError):driver.smoke_args(pg,55440,root)
+            with self.assertRaises(ValueError):driver.owned_path(root.parent,root)
+
+    def test_common_host_strips_credentials_and_preserves_utf8_exit(self):
+        # The actual helper is exercised on a small non-native child solely
+        # for the execution-boundary behavior, not as a vectorscale result.
+        script = r"""
+import importlib, json, os, sys, tempfile
+from pathlib import Path
+sys.path.insert(0,sys.argv[1])
+boundary=importlib.import_module("central-package")
+base={k:v for k,v in os.environ.items() if k.upper() in boundary.ADAPTER_ENV_ALLOWLIST}
+base.update(GITHUB_TOKEN="fixture",PUBLISHER_TOKEN="fixture",HOME="fixture-home")
+with tempfile.TemporaryDirectory() as tmp:
+    root=Path(tmp); entry=root/"adapter.ps1"
+    entry.write_text(
+        "import os,sys,json\n"
+        "assert 'GITHUB_TOKEN' not in os.environ and 'PUBLISHER_TOKEN' not in os.environ\n"
+        "assert os.environ['HOME'] != 'fixture-home'\n"
+        "assert os.environ['PGEXTWIN_VECTORSCALE_RESULT_PROTOCOL']=='json-v1'\n"
+        "os.write(1,b'BOUNDARY_OK\\n')\n"
+        "os.write(2,('UTF8 '+chr(0x2041)+'\\n').encode('utf-8'))\n"
+        "sys.exit(23)\n",encoding="utf-8")
+    r=boundary.run_adapter_script(entry,extension_root=root,base_env=base,
+        extra_values={"PGEXTWIN_VECTORSCALE_RESULT_PROTOCOL":"json-v1"},
+        executable=sys.executable,timeout=30)
+    assert r.stdout=="BOUNDARY_OK\n" and r.stderr=="UTF8 "+chr(0x2041)+"\n" and r.returncode==23,r
+"""
+        subprocess.run([sys.executable,"-X","utf8","-B","-c",script,str(REPO/"scripts")],
+                       check=True,capture_output=True,encoding="utf-8")
+
+    def test_isolated_result_handoff_has_single_exact_case_roster(self):
+        names=json.loads((HERE/"tests/functional-cases.json").read_bytes())
+        value={"count":len(names),"passed":len(names),"caseIds":names,
+               "sqlSha256":sha((HERE/"tests/smoke.sql").read_bytes()),"loopbackOnly":True,
+               "usedExistingProbeServer":False,"serverStopped":True,"txRolledBack":True,
+               "supportedHost":{"processArchitecture":"X64","avx2":True,"fma":True}}
+        line=driver.PREFIX+json.dumps(value)
+        self.assertEqual(driver.observed_result("diagnostic\n"+line+"\n","smoke"),value)
+        for invalid in ("missing",line+"\n"+line,
+                        driver.PREFIX+json.dumps(dict(value,passed=0)),
+                        driver.PREFIX+json.dumps(dict(value,usedExistingProbeServer=True))):
+            with self.assertRaises(ValueError):driver.observed_result(invalid,"smoke")
 
     def test_exact_fixtures_with_windows_autocrlf(self):
         # Reproduce the failure from Run52429666400 using actual fixed fixture

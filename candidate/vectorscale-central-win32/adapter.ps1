@@ -38,11 +38,9 @@ try {
  # Upstream distance/mod.rs and distance_x86.rs explicitly require AVX2 and FMA.
  $r.simdHost=@{processArchitecture=[System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString();avx2=[System.Runtime.Intrinsics.X86.Avx2]::IsSupported;fma=[System.Runtime.Intrinsics.X86.Fma]::IsSupported;unsupportedHostExecuted=$false}
  if ($r.simdHost.processArchitecture -cne 'X64' -or -not $r.simdHost.avx2 -or -not $r.simdHost.fma) { throw 'upstream-required x64 AVX2/FMA unavailable in candidate runner' }
- $vswhere=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
- $vs=(& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
- if (-not $vs) { throw 'MSVC unavailable' }
- Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
- Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64' | Out-Host
+ # The common host intentionally does not inherit the parent's VS dev environment.
+ . (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
+ [void](Initialize-MsvcEnvironment -RequiredTools @('dumpbin.exe'))
  $env:LIBCLANG_PATH=Join-Path $env:ProgramFiles 'LLVM\bin'
  if (-not (Test-Path (Join-Path $env:LIBCLANG_PATH 'libclang.dll'))) { throw 'libclang missing' }
  $env:Path="$pgBin;$env:Path"
@@ -201,5 +199,8 @@ try {
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
  $r.dllName=$dllName
  $r.toolchain=@{rust=$c.tools.rust;pgrx=$c.pgrxVersion;cargoAbout=$c.tools.cargoAbout;cargoDeny=$c.tools.cargoDeny;target=$c.target}
- return $r
+ # Only the candidate boundary requests a machine result; ordinary direct callers retain the object.
+ if ($env:PGEXTWIN_VECTORSCALE_RESULT_PROTOCOL -ceq 'json-v1') {
+  Write-Output ('PGEXTWIN_CENTRAL_RESULT='+($r | ConvertTo-Json -Depth 20 -Compress))
+ } else { return $r }
 } finally { Pop-Location }
