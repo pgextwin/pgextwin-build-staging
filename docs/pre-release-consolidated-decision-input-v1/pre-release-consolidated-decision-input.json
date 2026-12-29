@@ -48,7 +48,38 @@
   "decisionTimingPolicy": {
     "formalInclusionDecisionMode": "pre-release-consolidated-single-decision",
     "summary": "正式収録判断は公開直前一括で実施する（新規分母・新規ゲート追加なし）",
-    "remainingTechnicalIncomplete": []
+    "remainingTechnicalIncomplete": [],
+    "remainingTechnicalIncompleteBreakdown": {
+      "inFlightOrPendingReceiptRuns": [],
+      "isDeferralDecisionOnly": false,
+      "verdictSummary": "中央接続・機能保証の実行中/未検収Runは0件。B3残り2件(parquet_fdw/parquet_s3_fdw)と据え置き5件は据え置き判断のみだが、条件付き正式収録の前提として pg_statsinfo #1879 (-r Summary Run 0件未実行) と wrappers #1876 (正式FDW範囲決定後のPG15/16再実行要否) の2件が実在するため、厳密には据え置き判断のみではない（新規分母・新規ゲートなし）。",
+      "deferralDecisionOnlyItems": {
+        "b3ParquetDeferred": [
+          { "id": "parquet_fdw", "failedRuns": [52408785312, 52412643080], "disposition": "defer-from-release-batch" },
+          { "id": "parquet_s3_fdw", "failedRuns": [52412060440], "disposition": "defer-from-release-batch" }
+        ],
+        "deferredFive": ["zombodb", "pg_mooncake", "citus", "documentdb", "pg_net"]
+      },
+      "conditionalPreDecisionTechnicalItems": [
+        {
+          "id": "pg_statsinfo",
+          "pr": 1879,
+          "head": "7d592bdbb0c44a96b8d8c19f7fc7add241ae567c",
+          "runsFound": 0,
+          "status": "dispatch-ready-unexecuted",
+          "detail": "-r Summary 2スナップショット差分実測は dispatch-ready・Run 0件未実行（PG18監視セット基本ビルド/スモーク #1858 Run 52392486265 は PASS 済）"
+        },
+        {
+          "id": "wrappers",
+          "pr": 1876,
+          "runId": 52418443528,
+          "artifactId": 18101929663,
+          "status": "owner-scope-dependent",
+          "detail": "PG18 auth0_fdw 機能保証 21/21 PASS 検収済だが formalFeatureScopeSelected=false のため正式採用FDW範囲決定後の PG15/16 再実行・閉包棚卸し要否が条件付きで残存"
+        }
+      ],
+      "newDenominatorsOrGatesAdded": false
+    }
   },
   "functionalReceiptAcceptance": {
     "c1FunctionalGuarantee": "3/3",

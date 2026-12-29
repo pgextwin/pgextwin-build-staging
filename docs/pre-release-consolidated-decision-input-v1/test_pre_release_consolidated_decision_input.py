@@ -58,6 +58,27 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         self.assertIn("正式収録判断は公開直前一括", self.md_text)
         self.assertIn("18104311785", self.md_text)
 
+        bd = dt["remainingTechnicalIncompleteBreakdown"]
+        self.assertEqual(bd["inFlightOrPendingReceiptRuns"], [])
+        self.assertFalse(bd["isDeferralDecisionOnly"])
+        self.assertFalse(bd["newDenominatorsOrGatesAdded"])
+        self.assertEqual(
+            {item["id"] for item in bd["deferralDecisionOnlyItems"]["b3ParquetDeferred"]},
+            {"parquet_fdw", "parquet_s3_fdw"},
+        )
+        self.assertEqual(
+            set(bd["deferralDecisionOnlyItems"]["deferredFive"]),
+            {"zombodb", "pg_mooncake", "citus", "documentdb", "pg_net"},
+        )
+        cond = {item["id"]: item for item in bd["conditionalPreDecisionTechnicalItems"]}
+        self.assertEqual(set(cond.keys()), {"pg_statsinfo", "wrappers"})
+        self.assertEqual(cond["pg_statsinfo"]["pr"], 1879)
+        self.assertEqual(cond["pg_statsinfo"]["runsFound"], 0)
+        self.assertEqual(cond["wrappers"]["pr"], 1876)
+        self.assertEqual(cond["wrappers"]["runId"], 52418443528)
+        self.assertIn("据え置き判断のみではない", self.md_text)
+        self.assertIn("7d592bdbb0c44a96b8d8c19f7fc7add241ae567c", self.md_text)
+
     def test_functional_receipt_acceptance_c1_3of3_b4_4of4_b3_2of3(self):
         acc = self.data["functionalReceiptAcceptance"]
         self.assertEqual(acc["c1FunctionalGuarantee"], "3/3")

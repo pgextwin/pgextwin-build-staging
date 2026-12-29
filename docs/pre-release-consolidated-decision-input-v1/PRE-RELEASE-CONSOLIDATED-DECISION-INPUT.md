@@ -12,8 +12,12 @@
   - `odbc_fdw 1件`（`#1841` Run `52308418807` PASS・`#1824`・`#1751`、新規準備なし）: **揃い**
 - **正式収録判断タイミング（明記）**:
   - **正式収録判断は公開直前一括**で実施する（個別先行の正式収録・公開・署名・マージ・上流送信は行わない）。
-- **残る技術未完（明記）**:
-  - **0 件（解消完了）** — B3 `pg_parquet` 中央 Run `52419530924`（`#1886`、HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`）が `completed/success`・receipt 検収 PASS となり、技術未完は解消しました。
+- **残る技術未完の内訳（実測証跡ベース・据え置き判断のみかの明記）**:
+  - **実行中・未検収の中央接続 / 機能保証 receipt Run**: **0 件**（C1 `3/3`・B4対象4 `4/4`・B3 `pg_parquet` 中央 Run `52419530924` `#1886` HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9` Artifact `18104311785` がすべて PASS・検収済み）
+  - **据え置き判断のみの対象（深追いせず今回公開バッチから除外）**: B3 残り 2 件（`parquet_fdw` Run `52408785312` / `52412643080` failure、`parquet_s3_fdw` Run `52412060440` failure — 2026-12-29 09:23 JST 採用の agy 案基準）および据え置き 5 件（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`）
+  - **据え置き判断以外に残る条件付き技術確認項目（2 件・新規分母/新規ゲートなし、公開直前一括判断の内数）**: 厳密には**据え置き判断のみではない**。
+    - `pg_statsinfo`（`#1879`、HEAD `7d592bdbb0c44a96b8d8c19f7fc7add241ae567c`）: PG18 監視セット基本ビルド/スモーク（`#1858` Run `52392486265` PASS）は完了済みだが、`-r Summary` 2 スナップショット差分実測は `dispatch-ready`・**Run 0 件（未実行）**
+    - `wrappers`（`#1876`、Run `52418443528` PASS・Artifact `18101929663` 検収済）: PG18 `auth0_fdw` 機能保証 21/21 PASS 済みだが、`formalFeatureScopeSelected: false` のため正式採用 FDW 範囲のオーナー決定後の PG15/16 再実行・閉包棚卸し要否が条件付きで残存
 - **中央接続ready 確定値**:
   - **B4中央接続ready**: **`4/4` 完了**（`wrappers` `#1884`、`pg_jsonschema` `#1885`、`vectorscale` `#1887`、`pg_graphql` `#1872`＋`#1888`）
   - **B3中央接続ready**: **`2/3`（`1/3→2/3`）**（`pg_parquet` `#1886` HEAD `a4f3872f4d6723936f8a16aadb85acd92b4b93f9`、中央 Run `52419530924` PASS・Artifact `18104311785` receipt 検収済）
