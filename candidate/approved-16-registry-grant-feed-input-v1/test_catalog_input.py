@@ -126,11 +126,16 @@ class CandidateTable(unittest.TestCase):
         for evidence in DATA["receiptOnlyNotPromoted"]:
             row=by_key[(evidence["extension"],evidence["pgMajor"])]
             self.assertIsNone(row["releaseAsset"]);self.assertIsNone(row["verifiedCiZip"]);self.assertIsNone(row["verifiedStagingZip"])
-        pg15=next(x for x in DATA["receiptOnlyNotPromoted"] if x["extension"]=="pg_tokenizer" and x["pgMajor"]==15)
-        self.assertTrue(pg15["receiptVerified"] and pg15["reportedMemberNamesMatchManifest"])
-        self.assertFalse(pg15["rawZipUploaded"] or pg15["independentZipInspection"] or pg15["packageInfoMemberHashesReported"])
-        self.assertEqual(pg15["pinnedPayloadTextsMatched"],4)
-        self.assertTrue(valid_hash(pg15["receiptInnerSha256"]))
+        for major in (15,16):
+            receipt=next(x for x in DATA["receiptOnlyNotPromoted"] if x["extension"]=="pg_tokenizer" and x["pgMajor"]==major)
+            self.assertTrue(receipt["receiptVerified"] and receipt["reportedMemberNamesMatchManifest"])
+            self.assertFalse(receipt["rawZipUploaded"] or receipt["independentZipInspection"] or receipt["packageInfoMemberHashesReported"])
+            self.assertEqual(receipt["pinnedPayloadTextsMatched"],4)
+            self.assertTrue(valid_hash(receipt["receiptInnerSha256"]))
+        gql15=next(x for x in DATA["receiptOnlyNotPromoted"] if x["extension"]=="pg_graphql" and x["pgMajor"]==15)
+        self.assertEqual(gql15["conclusionObserved"],"success")
+        self.assertFalse(gql15["zipIndependentlyInspected"])
+        self.assertTrue(valid_blob(gql15["head"]))
         for pending in DATA["pendingRunBindings"]:
             self.assertTrue(valid_blob(pending["head"]))
             self.assertFalse(pending["zipVerificationPromoted"])
