@@ -74,5 +74,34 @@ class TestUpstreamOutreach55Reintegration(unittest.TestCase):
             self.assertIsNone(forbidden.search(p.read_text(encoding="utf-8")), f"Safety hit in {p.name}")
 
 
+    def test_approved_16_final_en_ja_copy_pack(self):
+        cp_path = BASE / "upstream-outreach-approved-16-final-en-ja-copy.json"
+        cp = json.loads(cp_path.read_text(encoding="utf-8"))
+        self.assertTrue(cp["draftOnly"])
+        self.assertFalse(cp["actualUpstreamSendPerformed"])
+        self.assertEqual(cp["counts"]["totalApprovedTemplates"], 16)
+        self.assertEqual(cp["counts"]["standardAfterPublish"], 13)
+        self.assertEqual(cp["counts"]["conditionalAfterPrerequisite"], 3)
+        self.assertEqual(cp["counts"]["noNewCopyCreated"], 8)
+
+        templates = cp["templates"]
+        self.assertEqual(len(templates), 16)
+        ids = {x["id"] for x in templates}
+        excluded = set(cp["noNewCopyCreatedIds"])
+        self.assertTrue(ids.isdisjoint(excluded))
+
+        cond_ids = [x["id"] for x in templates if x["sendCondition"].startswith("conditional_")]
+        self.assertEqual(set(cond_ids), {"vectorscale", "pg_parquet", "pg_uuidv7"})
+
+        no_staging_leak = re.compile(r"(staging|#19\d\d|#18\d\d|#17\d\d|HOLD-LIVE|/working_dir/|TBD|FIXME)", re.IGNORECASE)
+        for item in templates:
+            for fld in ("destination", "subjectEn", "bodyEn", "translationJa"):
+                self.assertTrue(item[fld].strip(), f"Empty {fld} for {item['id']}")
+            self.assertIsNone(no_staging_leak.search(item["subjectEn"]), f"Leak in subjectEn {item['id']}")
+            self.assertIsNone(no_staging_leak.search(item["bodyEn"]), f"Leak in bodyEn {item['id']}")
+            if item["sendCondition"].startswith("conditional_"):
+                self.assertTrue(item.get("conditionNoteJa", "").strip())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -48,3 +48,9 @@
 - 英文の新規起草・清書、正式収録・公開・署名・マージ・上流送信・dispatch、`catalog`/`build` への書き込みはいずれも未実施。
 - 新規分母・ゲート・未完了項目の追加、据え置き新規準備、`parquet` 深追い、`pg_statsinfo` Catalog/CLI 再確認はいずれも未実施。
 - `hold` 48件の個別詳細は公開側へ出力していない（staging 内・件数と区分のみ）。
+
+## 5. 正式収録承認16件の上流向け最終英文・日本語訳（実送信なし）
+- **収録ファイル**: `docs/upstream-outreach-55-reintegration-direct-input-v1/upstream-outreach-approved-16-final-en-ja-copy.json`
+- **対象件数内訳**: 承認16件（通常公開後送信 **13件**＋条件完了後のみ送信 **3件**: `vectorscale`［恒久集約NOTICE公開前完成］・`pg_parquet`［再配布NOTICE公開前完成］・`pg_uuidv7`［MPL-2.0対応ソースZIP配置完了］）。
+- **新規文面を作成しない対象（8件）**: `wrappers`（対応中維持・見送り）および据え置き7件（`zombodb`, `parquet_fdw`, `parquet_s3_fdw`, `pg_mooncake`, `citus`, `documentdb`, `pg_net`）。
+- **公開安全性**: 上流向け本文（`bodyEn`）・件名（`subjectEn`）には、内部保留詳細・staging PR番号・未公開の内部事情を含めていない。
