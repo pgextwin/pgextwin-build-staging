@@ -274,7 +274,7 @@ index c08899aa7f58a752ebd697f050130d7a87ea7768..1361ea9f288a97a02b1e922874a6fdcb
      }
      toolchain = [ordered]@{
 diff --git a/scripts/install-postgresql.ps1 b/scripts/install-postgresql.ps1
-index 24cb5d9ce58f733d8cc79879cc8c86debe140653..7d2c99c64b3d99557d85a41af781648b184c0308 100644
+index 24cb5d9ce58f733d8cc79879cc8c86debe140653..5c7d7002d3506938b590262e26342a3aff0920c6 100644
 --- a/scripts/install-postgresql.ps1
 +++ b/scripts/install-postgresql.ps1
 @@ -3,11 +3,9 @@ param(
@@ -493,7 +493,7 @@ index 24cb5d9ce58f733d8cc79879cc8c86debe140653..7d2c99c64b3d99557d85a41af781648b
 +
 +$postgresVer = (& (Join-Path $pgRoot 'bin\postgres.exe') -V).Trim()
 +if ($LASTEXITCODE -ne 0 -or $postgresVer -notmatch ('^postgres \(PostgreSQL\)\s+' + [regex]::Escape($minor) + '(?:\s|$)')) {
-+    throw "Unexpected postgres.exe -V output for PG$Major: $postgresVer"
++    throw "Unexpected postgres.exe -V output for PG${Major}: $postgresVer"
  }
 +Write-Host "Verified binary: $postgresVer"
  
@@ -501,7 +501,7 @@ index 24cb5d9ce58f733d8cc79879cc8c86debe140653..7d2c99c64b3d99557d85a41af781648b
 -    throw "Wrong runtime version for audited PG17.12-4 installer: $version"
 +$version = (& (Join-Path $pgRoot 'bin\pg_config.exe') --version).Trim()
 +if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL\s+' + [regex]::Escape($minor) + '(?:\s|$)')) {
-+    throw "Unexpected pg_config.exe --version output for PG$Major: $version"
++    throw "Unexpected pg_config.exe --version output for PG${Major}: $version"
  }
 +Write-Host "Verified pg_config: $version"
  
