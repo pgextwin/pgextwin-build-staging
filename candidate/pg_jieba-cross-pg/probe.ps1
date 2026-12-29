@@ -99,12 +99,15 @@ try {
     if ($LASTEXITCODE -ne 0 -or $sourceHead -cne $pins.upstream.commit) { throw 'Source checkout mismatch' }
     $receipt.sourceCommit = $sourceHead
 
+    $central = Join-Path $repo 'candidate\pg_jieba-central-win32'
+    Run-Native 'python.exe' @('-B',(Join-Path $central 'test_static_central_input.py'),'--source',$src)
     $receipt.phase = 'build-smoke-package'
-    $dist = Join-Path $root 'dist'
-    $script = Join-Path $repo 'extensions\pg_jieba\build-candidate.ps1'
+    $centralOutput = Join-Path $root 'central-output'
+    $dist = Join-Path $centralOutput 'candidate-dist'
+    $script = Join-Path $central 'adapter.ps1'
     $env:RUNNER_TEMP = $root
     try {
-        Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',$script,'-PgRoot',$pg,'-UpstreamDir',$src,'-DistDir',$dist,'-PgMajor',$PgMajor) 1500 'build-smoke-package'
+        Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',$script,'-PgRoot',$pg,'-UpstreamDir',$src,'-BuildOutputDir',$centralOutput,'-PostgreSqlMajor',$PgMajor) 1500 'build-smoke-package'
     } finally { $env:RUNNER_TEMP = $runnerTemp }
 
     $receipt.phase = 'verify-scratch-zip'
@@ -125,6 +128,8 @@ try {
     $receipt.smokeChecksPassed = $info.smokeChecksPassed
     $receipt.exportsVerified = $info.exportsVerified
     $receipt.zipEntries = @($info.zipEntries).Count
+    $receipt.phase = 'static-central-candidate'
+    $receipt.centralStatic = & (Join-Path $central 'central-static-verify.ps1') -UpstreamDir $src -BuildOutputDir $centralOutput -PayloadZip $zipPath -OwnedRoot $root -PgVersion $version
 
     # Reuse #1877 functional contract in a second database on the already built, owned PG18 SDK.
     # The original #1780 smoke ran and stopped its disposable server before this step.
@@ -173,7 +178,7 @@ try {
         if (-not $problem) { $problem = $_ }
     }
     if (-not $receipt.cleanup) { $receipt.status = 'fail'; if(-not $problem){ $problem = 'Scratch cleanup not confirmed' } }
-    $receipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+    $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
 }
 if ($problem) { throw $problem }
 Write-Host "PG$PgMajor scratch probe PASS; result receipt only"
