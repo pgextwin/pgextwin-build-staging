@@ -1,0 +1,95 @@
+{
+  "contractVersion": 2,
+  "extension": "pg_jsonschema",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "none",
+    "backgroundWorker": false,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "none",
+    "backgroundWorker": false,
+    "settings": []
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-applicable",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-applicable",
+    "upgrade": "not-covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "json-and-jsonb-schema-matches",
+      "description": "Pinned upstream positive/negative JSON and JSONB checks with arbitrary-precision numeric validation and strict NULL handling.",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "schema-validation-and-errors",
+      "description": "Pinned upstream valid/invalid/unknown-schema checks and zero, single, multiple, and invalid-schema validation errors.",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "explicit-schema-drafts",
+      "description": "JSON Schema Draft 04, Draft 07, and Draft 2020-12 positive and negative cases without external references.",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "check-constraint-integration",
+      "description": "Valid JSON and JSONB row insertion and exact check_violation rejection via CHECK constraints.",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "large-jsonb-validation",
+      "description": "4096-row synthetic JSONB document above 128 KiB with valid and invalid nested value checks.",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    }
+  ]
+}

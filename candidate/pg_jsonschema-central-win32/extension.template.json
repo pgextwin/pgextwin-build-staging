@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "name": "pg_jsonschema",
+  "candidateOnly": true,
+  "upstream": {
+    "repository": "supabase/pg_jsonschema",
+    "ref": "v0.3.4",
+    "version": "0.3.4",
+    "controlVersion": "0.3.4",
+    "commit": "cbe74b570d38aa0c4d42914e7a118bcb3adaee7a",
+    "manifestPath": "Cargo.toml",
+    "manifestGitBlob": "3e65ac537336a3708565aab6ff041ebaa7b43e79",
+    "controlPath": "pg_jsonschema.control",
+    "controlGitBlob": "780599069e173e0e98ff71532fb6c69de42a5da4",
+    "lockGitBlob": "713e77fd7f91ab83c6ec6eaf88d3bdd95c4c6fee",
+    "expectedLockPackages": 269
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18
+    ],
+    "unsupportedMajors": [
+      19
+    ],
+    "unsupportedReason": "Upstream pins pgrx =0.16.1 and defines no pg19 Cargo feature; PG 19 support requires an upstream pgrx upgrade.",
+    "dispatchFirstMajor": 18,
+    "measuredProbeRuns": {
+      "pg15": {
+        "pr": 1810,
+        "head": "69abe96398a844ec3127a458dc60833381451f95",
+        "runId": 52352562033,
+        "conclusion": "success"
+      },
+      "pg16": {
+        "pr": 1806,
+        "head": "4cd05d4038e48949ed4c9570e2fbdad9254a5987",
+        "runId": 52349242685,
+        "conclusion": "success"
+      },
+      "pg17": {
+        "pr": 1776,
+        "head": "0a590c2cd8a69756608b2b651ee1e578debd5b09",
+        "runId": 52342502024,
+        "conclusion": "success"
+      },
+      "pg18": {
+        "pr": 1801,
+        "head": "4c0fa9731c00fe33dd25a6539e736153288ef3fa",
+        "runId": 52345836529,
+        "conclusion": "success"
+      }
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "target": "x86_64-pc-windows-msvc",
+    "officialUpstreamDll": false,
+    "requiresSharedPreloadLibraries": false,
+    "catalogSyncNote": "Currently listed in site/data/not-included.json (in-progress); must be removed atomically when formally added to registry/current.json."
+  },
+  "build": {
+    "kind": "pgrx",
+    "pgrxVersion": "0.16.1",
+    "rustVersion": "1.96.0",
+    "distribution": "dll-sql",
+    "noDefaultFeatures": true,
+    "cargoFeatures": [
+      "pg15",
+      "pg16",
+      "pg17",
+      "pg18"
+    ],
+    "upstreamSourceModified": false
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "license": {
+    "spdx": "Apache-2.0",
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamPath": "LICENSE",
+        "upstreamBlob": "79a3213f44e8da136230ab6b003b9f207b951e35",
+        "k4Verification": "upstream-blob-exact"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "generated-distributed-dll-closure-and-owner-approval-required"
+      }
+    ],
+    "lockInventoryReference": {
+      "pr": 1784,
+      "lockPackagesMeasured": 269,
+      "distributedClosureVerified": false
+    }
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "Release/pg_jsonschema.dll",
+        "destination": "lib/pg_jsonschema.dll",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/pg_jsonschema.control",
+        "destination": "share/extension/pg_jsonschema.control",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/pg_jsonschema--0.3.4.sql",
+        "destination": "share/extension/pg_jsonschema--0.3.4.sql",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "targets": ["zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.md",
+        "destination": "THIRD-PARTY-NOTICES.md",
+        "targets": ["zip"]
+      }
+    ]
+  }
+}
