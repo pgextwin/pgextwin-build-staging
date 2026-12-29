@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "approved-16-catalog-faq-troubleshooting-en-ja-v1",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "draftBannerEn": "[DRAFT — Pre-Publication Direct Input] Catalog FAQ & troubleshooting copy for 16 approved extensions. Not published.",
+  "draftBannerJa": "【ドラフト — 公開前直接入力】承認済み16拡張のカタログ FAQ・トラブルシューティング文面です。未公開ドラフトです。",
+  "flags": {
+    "unpublished": true,
+    "published": false,
+    "formalInclusion": false,
+    "formalPublication": false,
+    "signed": false,
+    "mergeExecuted": false,
+    "dispatchExecuted": false,
+    "upstreamContactExecuted": false
+  },
+  "companionInputPrs": {
+    "catalogIntrosAndReleaseNotes": [
+      "pgextwin/pgextwin-build-staging#1935",
+      "pgextwin/pgextwin-build-staging#1937",
+      "pgextwin/pgextwin-build-staging#1938"
+    ],
+    "catalogDetailPages": [
+      "pgextwin/pgextwin-build-staging#1942",
+      "pgextwin/pgextwin-build-staging#1943",
+      "pgextwin/pgextwin-build-staging#1944"
+    ],
+    "searchTaxonomy": "pgextwin/pgextwin-build-staging#1946"
+  },
+  "placeholders": [
+    "{{CONFIRMED_PG_MAJORS}}",
+    "{{CONFIRMED_PACKAGE_VERSION}}",
+    "{{RELEASE_DATE_UTC}}",
+    "{{RELEASE_TAG_URL}}",
+    "{{ASSET_SHA256_TABLE}}",
+    "{{CATALOG_DETAIL_URL_EN}}",
+    "{{CATALOG_DETAIL_URL_JA}}",
+    "{{SUPPORT_DISCUSSIONS_URL}}"
+  ],
+  "sharedPreInstallBaseline": {
+    "en": "Confirm Windows x64 PostgreSQL major matches {{CONFIRMED_PG_MAJORS}}, verify archive checksum against {{ASSET_SHA256_TABLE}} (package {{CONFIRMED_PACKAGE_VERSION}}, release {{RELEASE_DATE_UTC}} at {{RELEASE_TAG_URL}}), and report unresolved issues at {{SUPPORT_DISCUSSIONS_URL}}.",
+    "ja": "Windows x64 版 PostgreSQL メジャーが {{CONFIRMED_PG_MAJORS}} と一致することを確認し、{{ASSET_SHA256_TABLE}}（パッケージ {{CONFIRMED_PACKAGE_VERSION}}・公開日 {{RELEASE_DATE_UTC}}・{{RELEASE_TAG_URL}}）でチェックサムを検証してください。未解決の問題は {{SUPPORT_DISCUSSIONS_URL}} へ報告してください。"
+  },
+  "extensions": {
+    "pg_stat_kcache": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Verify `pg_stat_statements` is available and plan a PostgreSQL service restart to update `shared_preload_libraries` for PostgreSQL `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`).",
+      "preInstallChecks_ja": "`pg_stat_statements` が利用可能であること、および PostgreSQL `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）向けに `shared_preload_libraries` 更新とサービス再起動の計画があることを確認してください。",
+      "createExtensionChecks_en": "Before `CREATE EXTENSION pg_stat_kcache CASCADE;`, confirm `SHOW shared_preload_libraries;` lists both `pg_stat_statements` and `pg_stat_kcache` after restart. After creation, run `SELECT * FROM pg_stat_kcache() LIMIT 1;`.",
+      "createExtensionChecks_ja": "`CREATE EXTENSION pg_stat_kcache CASCADE;` 実行前に、再起動後の `SHOW shared_preload_libraries;` に `pg_stat_statements` と `pg_stat_kcache` が含まれることを確認し、作成後は `SELECT * FROM pg_stat_kcache() LIMIT 1;` で動作を確認してください。",
+      "dependenciesAndConstraints_en": "Requires `pg_stat_statements` and `shared_preload_libraries`. On Windows, `reads`/`writes` reflect process transfer bytes, PG18+ `io_method=worker` omits AIO worker heap reads (`io_method=sync` attributes them), and OS counters such as `minflts`/`majflts`/`nswaps` are `NULL`.",
+      "dependenciesAndConstraints_ja": "`pg_stat_statements` と `shared_preload_libraries` が必須です。Windows では `reads`/`writes` がプロセス転送バイト数基準となり、PG18 以降の既定 `io_method=worker` では AIO ワーカー読み込みが計上されず（`io_method=sync` で計上）、`minflts`/`majflts`/`nswaps` 等は `NULL` になります。",
+      "troubleshootingAndRollback_en": "If startup fails or `pg_stat_kcache` errors about preload, inspect `postgresql.conf` order (`pg_stat_statements,pg_stat_kcache`) and Windows Event Log / PostgreSQL log for major-version DLL mismatch. To roll back: run `DROP EXTENSION IF EXISTS pg_stat_kcache;`, remove `pg_stat_kcache` from `shared_preload_libraries`, restart PostgreSQL, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "起動失敗やプリロードエラー時は、`postgresql.conf` の記載順（`pg_stat_statements,pg_stat_kcache`）と PostgreSQL ログの DLL メジャー不一致を確認してください。切り戻しは `DROP EXTENSION IF EXISTS pg_stat_kcache;` 実行後、`shared_preload_libraries` から削除して再起動し、配置ファイルを撤去します。"
+    },
+    "pg_uuidv7": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Verify PostgreSQL major matches `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`) and confirm the mandatory MPL-2.0 corresponding source ZIP (`SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip`) is present with the package.",
+      "preInstallChecks_ja": "PostgreSQL メジャーが `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）に一致すること、および MPL-2.0 必須の対応ソース ZIP（`SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip`）がパッケージに同梱されていることを確認してください。",
+      "createExtensionChecks_en": "No `shared_preload_libraries` change is needed. Run `CREATE EXTENSION pg_uuidv7;` and verify with `SELECT uuid_generate_v7();`.",
+      "createExtensionChecks_ja": "`shared_preload_libraries` の変更は不要です。`CREATE EXTENSION pg_uuidv7;` を実行し、`SELECT uuid_generate_v7();` で生成を確認してください。",
+      "dependenciesAndConstraints_en": "No external runtime DLL dependencies. Mandatory MPL-2.0 condition: `SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip` must accompany binary redistribution.",
+      "dependenciesAndConstraints_ja": "外部ランタイム DLL 依存はありません。MPL-2.0 必須条件として、バイナリ再配布時には `SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip` の配置・同梱が必要です。",
+      "troubleshootingAndRollback_en": "If `CREATE EXTENSION` cannot find the control file or DLL, verify `share/extension/pg_uuidv7.control` and `lib/pg_uuidv7.dll` match the active PostgreSQL major installation path. To roll back: run `DROP EXTENSION IF EXISTS pg_uuidv7;` (after removing dependent defaults/functions) and remove the deployed files.",
+      "troubleshootingAndRollback_ja": "制御ファイルや DLL が見つからない場合は、`share/extension/pg_uuidv7.control` と `lib/pg_uuidv7.dll` が稼働中の PostgreSQL メジャー配下にあるか確認してください。切り戻しは依存する DEFAULT 句等を外したうえで `DROP EXTENSION IF EXISTS pg_uuidv7;` を実行し、配置ファイルを削除します。"
+    },
+    "pg_similarity": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Check whether any existing `gin_similarity_ops` indexes were created with an unpatched build and confirm PostgreSQL `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`).",
+      "preInstallChecks_ja": "未パッチ版で作成した既存の `gin_similarity_ops` インデックスの有無を確認し、PostgreSQL `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）への適合を確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION pg_similarity;`, verify with `SELECT qgram('postgres', 'postgres');`, and `REINDEX` any pre-existing `gin_similarity_ops` indexes.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION pg_similarity;` 実行後、`SELECT qgram('postgres', 'postgres');` で確認し、既存の `gin_similarity_ops` 索引がある場合は `REINDEX` を実施してください。",
+      "dependenciesAndConstraints_en": "Tokenization is case-sensitive and non-ASCII strings are split by UTF-8 bytes; pre-patch `gin_similarity_ops` indexes require `REINDEX`.",
+      "dependenciesAndConstraints_ja": "トークン化は大文字小文字を区別し、非 ASCII 文字列は UTF-8 バイト単位で処理されます。未パッチ版の `gin_similarity_ops` 索引は `REINDEX` が必要です。",
+      "troubleshootingAndRollback_en": "If GIN scan results diverge from sequential scans or scores look unexpected on mixed-case/non-ASCII input, run `REINDEX` on affected indexes and normalize case explicitly in queries. To roll back: drop dependent indexes/operators, run `DROP EXTENSION IF EXISTS pg_similarity;`, and remove the deployed files.",
+      "troubleshootingAndRollback_ja": "GIN 検索結果とシーケンシャルスキャン結果が一致しない場合や大文字小文字・日本語でのスコア差が気になる場合は、対象索引の `REINDEX` およびクエリ側での正規化を確認してください。切り戻しは依存索引を削除後に `DROP EXTENSION IF EXISTS pg_similarity;` を実行し、配置ファイルを撤去します。"
+    },
+    "pg_jieba": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm the target database uses UTF-8 encoding and verify `lib/`, `share/extension/`, and `share/tsearch_data/` files are ready for PostgreSQL `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`).",
+      "preInstallChecks_ja": "対象データベースが UTF-8 であること、および PostgreSQL `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）向けに `lib/`・`share/extension/`・`share/tsearch_data/` の全ファイルが揃っていることを確認してください。",
+      "createExtensionChecks_en": "Deploy all bundled dictionary files under `share/tsearch_data/` before running `CREATE EXTENSION pg_jieba;`. Verify with `SELECT to_tsvector('jiebacfg', 'PostgreSQL データベース');`.",
+      "createExtensionChecks_ja": "`CREATE EXTENSION pg_jieba;` の前に同梱辞書を `share/tsearch_data/` へ配置し、作成後は `SELECT to_tsvector('jiebacfg', 'PostgreSQL データベース');` 等で分かち書きを確認してください。",
+      "dependenciesAndConstraints_en": "Depends on bundled UTF-8 `jieba` dictionaries in `share/tsearch_data/`; no `shared_preload_libraries` required.",
+      "dependenciesAndConstraints_ja": "`share/tsearch_data/` 配下の同梱 UTF-8 辞書に依存します（`shared_preload_libraries` 不要）。",
+      "troubleshootingAndRollback_en": "If segmentation fails or errors on missing dictionary files, verify every file in `share/tsearch_data/` is readable by the PostgreSQL service account. To roll back: drop text search configurations/indexes referencing `pg_jieba`, run `DROP EXTENSION IF EXISTS pg_jieba;`, and remove deployed DLL and dictionary files.",
+      "troubleshootingAndRollback_ja": "辞書読み込みエラーや分かち書き失敗時は、`share/tsearch_data/` 配下の全ファイルが PostgreSQL サービスアカウントから読み取り可能か確認してください。切り戻しは参照する全文検索設定・索引を削除後に `DROP EXTENSION IF EXISTS pg_jieba;` を実行し、配置ファイルと辞書を撤去します。"
+    },
+    "zhparser": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm UTF-8 database encoding and verify `lib/zhparser.dll`, `share/extension/*`, and `share/tsearch_data/` (`dict.utf8.xdb`, `rules.utf8.ini`) for PostgreSQL `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`).",
+      "preInstallChecks_ja": "UTF-8 データベースであること、および PostgreSQL `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）向けに `lib/zhparser.dll`・`share/extension/*`・`share/tsearch_data/`（`dict.utf8.xdb`・`rules.utf8.ini`）が揃っていることを確認してください。",
+      "createExtensionChecks_en": "Deploy `dict.utf8.xdb` and `rules.utf8.ini` before running `CREATE EXTENSION zhparser;`. After creation, define a `TEXT SEARCH CONFIGURATION` with `PARSER = zhparser` and test `ts_debug`.",
+      "createExtensionChecks_ja": "`dict.utf8.xdb`・`rules.utf8.ini` 配置後に `CREATE EXTENSION zhparser;` を実行し、`PARSER = zhparser` の全文検索設定を作成して `ts_debug` で動作確認してください。",
+      "dependenciesAndConstraints_en": "SCWS 1.2.3 is statically linked (no external SCWS DLL needed); relies on UTF-8 `dict.utf8.xdb` and `rules.utf8.ini` in `share/tsearch_data/`.",
+      "dependenciesAndConstraints_ja": "SCWS 1.2.3 は静的リンク済み（外部 SCWS DLL 不要）で、`share/tsearch_data/` 配下の UTF-8 辞書・ルールファイルに依存します。",
+      "troubleshootingAndRollback_en": "If parser initialization fails, check `dict.utf8.xdb` / `rules.utf8.ini` paths and permissions under `share/tsearch_data/`. To roll back: drop custom text search configurations using `zhparser`, run `DROP EXTENSION IF EXISTS zhparser;`, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "パーサ初期化失敗時は、`share/tsearch_data/` 配下の `dict.utf8.xdb`・`rules.utf8.ini` の配置と読み取り権限を確認してください。切り戻しは `zhparser` を使う全文検索設定を削除後に `DROP EXTENSION IF EXISTS zhparser;` を実行し、配置ファイルを撤去します。"
+    },
+    "vectorscale": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm PostgreSQL major is within PG15–18 (`{{CONFIRMED_PG_MAJORS}}`, `{{CONFIRMED_PACKAGE_VERSION}}`), `pgvector` is already installed, and the mandatory permanent aggregate NOTICE (`THIRD_PARTY_NOTICES.txt`) gate has been satisfied.",
+      "preInstallChecks_ja": "PostgreSQL メジャーが PG15–18 枠（`{{CONFIRMED_PG_MAJORS}}`・`{{CONFIRMED_PACKAGE_VERSION}}`）であること、`pgvector` 導入済みであること、および公開前必須の恒久集約 NOTICE（`THIRD_PARTY_NOTICES.txt`）条件が完了していることを確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION vectorscale CASCADE;` and confirm both `vector` and `vectorscale` appear in `\\dx`.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION vectorscale CASCADE;` を実行し、`\\dx` で `vector` と `vectorscale` の双方が有効であることを確認してください。",
+      "dependenciesAndConstraints_en": "Requires `pgvector`; PG15–18 only (PG19 unsupported upstream under pinned `pgrx =0.16.1`); pre-publication permanent aggregate NOTICE (`THIRD_PARTY_NOTICES.txt`) is mandatory.",
+      "dependenciesAndConstraints_ja": "`pgvector` 必須、PG15–18 限定（上流 `pgrx =0.16.1` 固定のため PG19 非対応）、公開前の恒久集約 NOTICE（`THIRD_PARTY_NOTICES.txt`）完成が必須条件です。",
+      "troubleshootingAndRollback_en": "If `CREATE EXTENSION` reports missing `vector`, install `pgvector` for the same PostgreSQL major first; on PG19, note PG19 is unsupported. To roll back: drop `diskann` indexes, run `DROP EXTENSION IF EXISTS vectorscale;`, and remove deployed files (keeping `pgvector` intact if still used).",
+      "troubleshootingAndRollback_ja": "`vector` 不足エラー時は同一 PostgreSQL メジャー向け `pgvector` を先に導入してください（PG19 は非対応）。切り戻しは `diskann` 索引を削除後に `DROP EXTENSION IF EXISTS vectorscale;` を実行し、配置ファイルを撤去します（`pgvector` 利用中なら残します）。"
+    },
+    "icu_ext": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm your Windows PostgreSQL `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`) installation includes the bundled ICU 77.1 runtime DLLs (`icuuc77.dll`, `icuin77.dll`).",
+      "preInstallChecks_ja": "お使いの Windows 版 PostgreSQL `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）に同梱 ICU 77.1 ランタイム（`icuuc77.dll`・`icuin77.dll`）が含まれていることを確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION icu_ext;` and verify with `SELECT icu_version();`.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION icu_ext;` 実行後、`SELECT icu_version();` で動作を確認してください。",
+      "dependenciesAndConstraints_en": "Dynamically links PostgreSQL-bundled ICU 77.1 DLLs; pgextwin does not redistribute ICU DLLs.",
+      "dependenciesAndConstraints_ja": "PostgreSQL 同梱の ICU 77.1 DLL へ動的リンクします（pgextwin から ICU DLL 本体は再配布しません）。",
+      "troubleshootingAndRollback_en": "If DLL loading fails with missing module errors, verify `icuuc77.dll` and `icuin77.dll` exist in PostgreSQL's `bin/` directory and match the installed PostgreSQL build. To roll back: run `DROP EXTENSION IF EXISTS icu_ext;` and remove the deployed extension files.",
+      "troubleshootingAndRollback_ja": "モジュール不足で DLL 読み込みに失敗する場合は、PostgreSQL の `bin/` に `icuuc77.dll`・`icuin77.dll` が存在しビルド整合しているか確認してください。切り戻しは `DROP EXTENSION IF EXISTS icu_ext;` 実行後に配置ファイルを撤去します。"
+    },
+    "hll": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm PostgreSQL major matches `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`) and review target `log2m`/`regwidth` precision settings if migrating existing sketches.",
+      "preInstallChecks_ja": "PostgreSQL メジャーが `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）と一致すること、既存スケッチ移行時は `log2m`/`regwidth` 設定を確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION hll;` and verify with `SELECT hll_cardinality(hll_add(hll_empty(), hll_hash_text('a')));`.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION hll;` 実行後、`SELECT hll_cardinality(hll_add(hll_empty(), hll_hash_text('a')));` で動作を確認してください。",
+      "dependenciesAndConstraints_en": "No external runtime DLL dependencies; results are probabilistic approximations rather than exact distinct counts.",
+      "dependenciesAndConstraints_ja": "外部ランタイム DLL 依存はありません。返却値は厳密件数ではなく確率的近似値です。",
+      "troubleshootingAndRollback_en": "If union operations fail with parameter mismatch errors, verify both `hll` values use compatible `log2m`/`regwidth` parameters. To roll back: remove or export `hll`-typed columns, run `DROP EXTENSION IF EXISTS hll;`, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "合算時にパラメータ不一致エラーが出る場合は、対象 `hll` 値同士の `log2m`/`regwidth` 整合を確認してください。切り戻しは `hll` 型カラムを退避・削除後に `DROP EXTENSION IF EXISTS hll;` を実行し、配置ファイルを撤去します。"
+    },
+    "pg_hashids": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm PostgreSQL major matches `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`) and verify Hashids is used for non-cryptographic ID obfuscation only.",
+      "preInstallChecks_ja": "PostgreSQL メジャーが `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）に一致すること、および暗号用途ではなく可逆 ID 難読化用途であることを確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION pg_hashids;` and verify round-trip encoding with `SELECT id_decode(id_encode(12345));`.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION pg_hashids;` 実行後、`SELECT id_decode(id_encode(12345));` で往復変換を確認してください。",
+      "dependenciesAndConstraints_en": "No external runtime DLL dependencies; includes pgextwin's Windows `VARHDRSZ` allocation fix; not cryptographically secure.",
+      "dependenciesAndConstraints_ja": "外部ランタイム DLL 依存はありません。Windows `VARHDRSZ` 確保修正を含み、暗号学的強度はありません。",
+      "troubleshootingAndRollback_en": "If decode returns empty results across services, verify identical salt, minimum length, and alphabet arguments. To roll back: drop views/triggers calling `id_encode`/`id_decode`, run `DROP EXTENSION IF EXISTS pg_hashids;`, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "別サービスとデコード結果が一致しない場合は、ソルト・最小長・アルファベット引数が完全一致しているか確認してください。切り戻しは依存ビュー／トリガー削除後に `DROP EXTENSION IF EXISTS pg_hashids;` を実行し、配置ファイルを撤去します。"
+    },
+    "sqlite_fdw": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm PostgreSQL major matches `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`) and grant the PostgreSQL Windows service account read/write permissions on target SQLite file paths.",
+      "preInstallChecks_ja": "PostgreSQL メジャーが `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`）に一致すること、および対象 SQLite ファイルパスへ PostgreSQL サービスアカウントのアクセス権限があることを確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION sqlite_fdw;`, create a foreign server pointing to a test SQLite file, and verify with a `SELECT` query.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION sqlite_fdw;` 実行後、テスト用 SQLite ファイルを指す外部サーバを作成し `SELECT` で疎通を確認してください。",
+      "dependenciesAndConstraints_en": "SQLite 3.46.0 is statically linked (no external `sqlite3.dll` needed); applies `patches/pg18-api.patch` for PG18 compatibility.",
+      "dependenciesAndConstraints_ja": "SQLite 3.46.0 を静的リンク済み（外部 `sqlite3.dll` 不要）で、PG18 互換のため `patches/pg18-api.patch` を適用しています。",
+      "troubleshootingAndRollback_en": "If opening a SQLite file fails, check absolute Windows path syntax, NTFS permissions for the PostgreSQL service account, and file locking by other processes. To roll back: drop foreign tables and `CREATE SERVER` objects, run `DROP EXTENSION IF EXISTS sqlite_fdw;`, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "SQLite ファイルを開けない場合は、Windows 絶対パス表記・PostgreSQL サービスアカウントの NTFS 権限・他プロセスによるロックを確認してください。切り戻しは外部テーブルと外部サーバ削除後に `DROP EXTENSION IF EXISTS sqlite_fdw;` を実行し、配置ファイルを撤去します。"
+    },
+    "pg_graphql": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm PostgreSQL major is within the supported PG15–18 scope (`{{CONFIRMED_PG_MAJORS}}`, `{{CONFIRMED_PACKAGE_VERSION}}`; PG19 pending confirmation).",
+      "preInstallChecks_ja": "PostgreSQL メジャーが対象枠 PG15–18（`{{CONFIRMED_PG_MAJORS}}`・`{{CONFIRMED_PACKAGE_VERSION}}`、PG19 は確定待ち）に収まることを確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION pg_graphql;` and verify with `SELECT graphql.resolve('{ __typename }');`.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION pg_graphql;` 実行後、`SELECT graphql.resolve('{ __typename }');` で応答を確認してください。",
+      "dependenciesAndConstraints_en": "Built with `pgrx 0.19.2` / Rust `1.96.0` under Apache-2.0 (`THIRD_PARTY_NOTICES.txt` bundled); currently scoped to PG15–18.",
+      "dependenciesAndConstraints_ja": "Apache-2.0 の下 `pgrx 0.19.2` / Rust `1.96.0` でビルド（`THIRD_PARTY_NOTICES.txt` 同梱）。現時点の対象は PG15–18 です。",
+      "troubleshootingAndRollback_en": "If expected tables are missing from the GraphQL schema, check schema search permissions, primary keys, and `graphql` comment directives. To roll back: remove dependent grants/views on schema `graphql`, run `DROP EXTENSION IF EXISTS pg_graphql;`, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "期待したテーブルが GraphQL スキーマに現れない場合は、スキーマ権限・主キーの有無・コメントディレクティブを確認してください。切り戻しは `graphql` スキーマ依存オブジェクト削除後に `DROP EXTENSION IF EXISTS pg_graphql;` を実行し、配置ファイルを撤去します。"
+    },
+    "pg_jsonschema": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm PostgreSQL major is within **PG15–18** (`{{CONFIRMED_PG_MAJORS}}`, `{{CONFIRMED_PACKAGE_VERSION}}`; PG19 is unsupported upstream).",
+      "preInstallChecks_ja": "PostgreSQL メジャーが **PG15–18**（`{{CONFIRMED_PG_MAJORS}}`・`{{CONFIRMED_PACKAGE_VERSION}}`、PG19 は上流非対応）であることを確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION pg_jsonschema;` and verify with `SELECT jsonb_matches_schema('{\"type\":\"object\"}', '{}'::jsonb);`.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION pg_jsonschema;` 実行後、`SELECT jsonb_matches_schema('{\"type\":\"object\"}', '{}'::jsonb);` で検証動作を確認してください。",
+      "dependenciesAndConstraints_en": "PG15–18 only (PG19 unsupported upstream while `pgrx =0.16.1` is pinned); no external runtime DLL dependencies.",
+      "dependenciesAndConstraints_ja": "PG15–18 限定（上流 `pgrx =0.16.1` 固定のため PG19 非対応）。外部ランタイム DLL 依存はありません。",
+      "troubleshootingAndRollback_en": "If `CHECK` constraints reject valid-looking documents, validate the schema itself with `jsonschema_is_valid(...)` first; do not deploy onto PG19. To roll back: drop `CHECK` constraints referencing `json*_matches_schema`, run `DROP EXTENSION IF EXISTS pg_jsonschema;`, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "`CHECK` 制約で想定外に拒否される場合は、まず `jsonschema_is_valid(...)` でスキーマ自体の妥当性を確認してください（PG19 には導入不可）。切り戻しは関連 `CHECK` 制約を削除後に `DROP EXTENSION IF EXISTS pg_jsonschema;` を実行し、配置ファイルを撤去します。"
+    },
+    "pg_statsinfo": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm target instance is **PostgreSQL 18** (`{{CONFIRMED_PG_MAJORS}}` — PG18 single-slot lead; PG19 excluded, `{{CONFIRMED_PACKAGE_VERSION}}`) and plan a PostgreSQL restart for `shared_preload_libraries`.",
+      "preInstallChecks_ja": "対象が **PostgreSQL 18**（`{{CONFIRMED_PG_MAJORS}}` — PG18 単枠先行・PG19 対象外、`{{CONFIRMED_PACKAGE_VERSION}}`）であること、および `shared_preload_libraries` 反映用の再起動計画を確認してください。",
+      "createExtensionChecks_en": "`CREATE EXTENSION` is **not** used. Set `shared_preload_libraries = 'pg_statsinfo'`, restart PostgreSQL, apply `share/contrib/pg_statsinfo.sql` (and repository/alert SQL scripts), and verify `pg_statsinfod.exe` / repository snapshots.",
+      "createExtensionChecks_ja": "`CREATE EXTENSION` は使用しません。`shared_preload_libraries = 'pg_statsinfo'` 設定と再起動の後、`share/contrib/pg_statsinfo.sql`（およびリポジトリ／アラート SQL）を適用し、`pg_statsinfod.exe` とスナップショット取得を確認してください。",
+      "dependenciesAndConstraints_en": "PG18 single-slot lead only (PG19 excluded); requires `shared_preload_libraries = 'pg_statsinfo'`; Windows limits include `loadavg` NULL, `diskstats` unsupported, `buffers`/`cached`/`dirty` 0, partial `cpuinfo`, lock/PID in `PGDATA`, and `cmd.exe` maintenance execution.",
+      "dependenciesAndConstraints_ja": "PG18 単枠先行（PG19 対象外）、`shared_preload_libraries = 'pg_statsinfo'` 必須。Windows 制約として `loadavg` NULL・`diskstats` 非対応・`buffers`/`cached`/`dirty` 0・`cpuinfo` 一部未取得・`PGDATA` 配置・`cmd.exe` 経由実行があります。",
+      "troubleshootingAndRollback_en": "If snapshots are not collected, check `postgresql.conf` preload entry, `pg_statsinfod.exe` logs, and `PGDATA` permissions. To roll back: stop snapshot collection, remove `pg_statsinfo` from `shared_preload_libraries`, restart PostgreSQL, drop the `statsinfo`/`statsrepo` schemas if no longer needed, and remove deployed binaries/SQL files.",
+      "troubleshootingAndRollback_ja": "スナップショットが取得されない場合は、プリロード設定・`pg_statsinfod.exe` ログ・`PGDATA` 権限を確認してください。切り戻しは `shared_preload_libraries` から `pg_statsinfo` を外して再起動し、不要であれば `statsinfo`/`statsrepo` スキーマと配置ファイルを撤去します。"
+    },
+    "pg_tokenizer": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm target PostgreSQL is within **PG15–18** (`{{CONFIRMED_PG_MAJORS}}`, `{{CONFIRMED_PACKAGE_VERSION}}`; PG19 unsupported) and plan a service restart for `shared_preload_libraries = 'pg_tokenizer'`.",
+      "preInstallChecks_ja": "対象が **PG15–18**（`{{CONFIRMED_PG_MAJORS}}`・`{{CONFIRMED_PACKAGE_VERSION}}`、PG19 非対応）であること、および `shared_preload_libraries = 'pg_tokenizer'` 反映用の再起動計画を確認してください。",
+      "createExtensionChecks_en": "After restarting with `shared_preload_libraries = 'pg_tokenizer'`, run `CREATE EXTENSION pg_tokenizer;` and verify with a built-in tokenizer (`bert_base_uncased` or `llmlingua2`) or an external Lindera dictionary path.",
+      "createExtensionChecks_ja": "`shared_preload_libraries = 'pg_tokenizer'` を反映して再起動後、`CREATE EXTENSION pg_tokenizer;` を実行し、`bert_base_uncased`/`llmlingua2` または外部 Lindera 辞書で動作を確認してください。",
+      "dependenciesAndConstraints_en": "PG15–18 only; requires `shared_preload_libraries = 'pg_tokenizer'`; excludes `gemma2b` and `wiki_tocken` built-in models and embedded `lindera-*` dictionaries (external Lindera paths supported).",
+      "dependenciesAndConstraints_ja": "PG15–18 限定、`shared_preload_libraries = 'pg_tokenizer'` 必須。内蔵モデル `gemma2b`/`wiki_tocken` および内蔵 `lindera-*` 辞書は除外しています（外部 Lindera パス指定に対応）。",
+      "troubleshootingAndRollback_en": "If model or dictionary lookup fails, confirm you are not referencing excluded `gemma2b`/`wiki_tocken` or embedded `lindera-*` names and verify external dictionary file permissions. To roll back: drop dependent tokenizers, run `DROP EXTENSION IF EXISTS pg_tokenizer;`, remove `pg_tokenizer` from `shared_preload_libraries`, restart PostgreSQL, and remove deployed files.",
+      "troubleshootingAndRollback_ja": "モデルや辞書の参照エラー時は、除外対象の `gemma2b`/`wiki_tocken` や内蔵 `lindera-*` を指定していないか、外部辞書の権限を確認してください。切り戻しは依存設定削除後に `DROP EXTENSION IF EXISTS pg_tokenizer;` を実行し、`shared_preload_libraries` から外して再起動・ファイル撤去します。"
+    },
+    "pg_parquet": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm PostgreSQL major matches confirmed availability (`{{CONFIRMED_PG_MAJORS}}`, PG18 verified; `{{CONFIRMED_PACKAGE_VERSION}}`) and verify the mandatory redistribution NOTICE (`THIRD-PARTY-NOTICES.md`) gate is completed prior to public distribution.",
+      "preInstallChecks_ja": "対象 PostgreSQL メジャーが確定対応枠（`{{CONFIRMED_PG_MAJORS}}`・PG18 検証済み、`{{CONFIRMED_PACKAGE_VERSION}}`）に一致すること、および公開前必須の再配布 NOTICE（`THIRD-PARTY-NOTICES.md`）条件が完了していることを確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION pg_parquet;` and test a round-trip `COPY ... TO/FROM` with `format 'parquet'` on a writable path.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION pg_parquet;` 実行後、書き込み可能なパスで `format 'parquet'` の `COPY TO/FROM` 往復を確認してください。",
+      "dependenciesAndConstraints_en": "PG18 verified (other majors pending formal verification); mandatory pre-publication redistribution NOTICE (`THIRD-PARTY-NOTICES.md`) condition applies.",
+      "dependenciesAndConstraints_ja": "PG18 検証済み（他メジャーは正式検証待ち）。公開前の再配布 NOTICE（`THIRD-PARTY-NOTICES.md`）完成が必須条件です。",
+      "troubleshootingAndRollback_en": "If `COPY` fails on file access, check PostgreSQL service account permissions and Parquet schema/type compatibility. To roll back: run `DROP EXTENSION IF EXISTS pg_parquet;` and remove the deployed extension files.",
+      "troubleshootingAndRollback_ja": "`COPY` 時のファイルアクセス失敗時は、PostgreSQL サービスアカウントの権限および Parquet スキーマ型互換を確認してください。切り戻しは `DROP EXTENSION IF EXISTS pg_parquet;` 実行後に配置ファイルを撤去します。"
+    },
+    "odbc_fdw": {
+      "detailUrlPlaceholder_en": "{{CATALOG_DETAIL_URL_EN}}",
+      "detailUrlPlaceholder_ja": "{{CATALOG_DETAIL_URL_JA}}",
+      "preInstallChecks_en": "Confirm a 64-bit Windows ODBC driver for the target database is installed in Windows ODBC Driver Manager and verify PostgreSQL `{{CONFIRMED_PG_MAJORS}}` (`{{CONFIRMED_PACKAGE_VERSION}}`, `v0.5.2.3-windows.2`).",
+      "preInstallChecks_ja": "接続先 DB に対応する 64-bit 版 Windows ODBC ドライバーが Windows ODBC Driver Manager に構成済みであること、および PostgreSQL `{{CONFIRMED_PG_MAJORS}}`（`{{CONFIRMED_PACKAGE_VERSION}}`・`v0.5.2.3-windows.2`）への適合を確認してください。",
+      "createExtensionChecks_en": "No preload setting is needed. Run `CREATE EXTENSION odbc_fdw;` (or replace the binary when upgrading from `v0.5.2.3-windows.1`) and test a foreign table `SELECT` against a configured DSN.",
+      "createExtensionChecks_ja": "事前ロードは不要です。`CREATE EXTENSION odbc_fdw;`（`v0.5.2.3-windows.1` からの更新時はバイナリ差し替え）後、設定済み DSN に対する外部テーブル `SELECT` で疎通を確認してください。",
+      "dependenciesAndConstraints_en": "Requires 64-bit Windows ODBC driver; switches build source to maintained fork `ShutenOishi/odbc_fdw` (`v0.5.2.3-windows.2`), removing `pg18-compat.patch` with `LICENSE` unchanged.",
+      "dependenciesAndConstraints_ja": "64-bit Windows ODBC ドライバー必須。取得元を保守フォーク `ShutenOishi/odbc_fdw`（`v0.5.2.3-windows.2`）へ切替え、`pg18-compat.patch` 削除・`LICENSE` 不変です。",
+      "troubleshootingAndRollback_en": "If ODBC connection fails, verify 64-bit vs 32-bit DSN bitness, driver name spelling, and credentials in `CREATE USER MAPPING`. To roll back an update: stop PostgreSQL, restore the previous `v0.5.2.3-windows.1` binary (or run `DROP EXTENSION IF EXISTS odbc_fdw;` after dropping foreign servers/tables), and restart PostgreSQL.",
+      "troubleshootingAndRollback_ja": "ODBC 接続失敗時は 64-bit／32-bit DSN の不一致・ドライバー名・`CREATE USER MAPPING` の認証情報を確認してください。更新切り戻しは PostgreSQL 停止後に旧 `v0.5.2.3-windows.1` バイナリへ戻す（または外部サーバ／テーブル削除後に `DROP EXTENSION IF EXISTS odbc_fdw;`）手順で行います。"
+    }
+  }
+}
