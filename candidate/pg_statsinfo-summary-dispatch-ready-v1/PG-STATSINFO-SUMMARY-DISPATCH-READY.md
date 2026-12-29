@@ -1,6 +1,7 @@
 # `pg_statsinfo` PG18 単枠 Summary (`-r Summary`) 検証 Dispatch-Ready 直接入力
 
-- **分子の増分**: `pg_statsinfo Summary検証dispatch-ready` **`0/1 → 1/1`**
+- **分子の増分**: `pg_statsinfo Catalog/CLI実測の dispatch-ready確認` **`0/1 → 1/1`**（既存 `Summary検証dispatch-ready` 契約へ 2 スナップショット取得条件・比較手順・期待差分 10 項目・フェーズ別失敗切り分け・`#1889` 整合を補完）
+- **最新一括判断入力との整合**: `#1889`（HEAD `8f8ded772ae8f0aaf30c29e12b25c02afbedde15`）の条件付き技術確認項目（`pg_statsinfo` PG18 監視セット単枠、`#1858` Run `52392486265` PASS・`#1857` Catalog/CLI 6 メンバー契約・`#1879` dispatch-ready）と一致。新規分母・新規ゲート・新規未完了項目の追加なし。
 - **正式な移植分子**: **`0/1`（不変）** — Muse による単一枠 dispatch 検証とオーナー承認完了まで動かさない
 - **照合済み既存 staging ドラフト PR（重複作成なし）**:
   - `#1790` (`candidate/pg-statsinfo-summary-cross-pg-v1`, HEAD `e4e470183931ef6c45afc4e918e35e930112eff5`): PG15–19 単枠ネイティブ Summary (`-r Summary`) 2 スナップショット候補・非 PIPE 待機修正済み（PG18 Run `52339153832` PASS、PG15 `52342041477` / PG16 `52343605329` / PG17 `52347724611` PASS）
@@ -43,6 +44,46 @@
    - ジョブ全体タイムアウト: `#1790` `25m` / `#1858` `60m`
 3. **ロール解決固定（`SQLSTATE 28000` 回避）**: テストフィクスチャの `repository_server` / `target_server` を `initdb` 既存 `postgres` ロール＋loopback `PGPORT` へ明示固定する。
 4. **失敗時有界診断・確実な清掃**: `daemon` フェーズ失敗時は最大 3 ログファイル各末尾 `4096 B` のみ出力し、`finally` でスクラッチ・ZIP・ソースを確実に削除した上で receipt JSON のみ `if: always()` でアップロードする。
+
+---
+
+## 2.5. `-r Summary` 2 スナップショット差分検証の詳細仕様（取得条件・比較手順・期待 10 項目・判定基準・失敗切り分け）
+
+### 対象バージョン・前提
+- **主対象（単一枠）**: PostgreSQL **`18`（`18.7` / Windows x64）**、`ossc-db/pg_statsinfo` tag **`18.0`**（commit `add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7`）、`#1858` 中央 Build 契約（`candidate.patch` SHA-256 `f5c889c290e5636103b729e300fcf30e18a33f9960c34e417b29b8f40f1bee7b`、6 メンバー配置＝`#1857` Catalog/CLI 契約と整合）。
+- **参考（単体 probe 既 PASS 枠）**: `#1790` で PG `15`（Run `52342041477`）・PG `16`（Run `52343605329`）・PG `17`（Run `52347724611`）・PG `18`（Run `52339153832`）が PASS 済み。PG `19` は上流未宣言のため今回対象外。
+
+### スナップショット取得条件（使い捨て loopback クラスタ）
+1. `initdb.exe -D <data> -U postgres --auth=trust -E UTF8` で使い捨てクラスタを作成し、`postgresql.conf` に `listen_addresses = '127.0.0.1'`、`shared_preload_libraries = 'pg_statsinfo'`、`pg_statsinfo.repository_server = 'host=127.0.0.1 port=<port> dbname=postgres user=postgres'`、`pg_statsinfo.target_server = 'host=127.0.0.1 user=postgres'`、`pg_statsinfo.snapshot_interval = 1min`、`pg_statsinfo.enable_maintenance = 'off'` を設定する。
+2. `pg_ctl start` 後、`pg_statsinfod.exe` の実パス一致プロセス起動（上限 `30s`）とリポジトリ関数・テーブル準備（`statsinfo.snapshot(text)`・`statsrepo.snapshot`・`statsrepo.get_summary(bigint,bigint)`、上限 `80s`）を確認する。
+3. 開始スナップショット取得: `SELECT statsinfo.snapshot('pgextwin-summary-begin');` を実行し、`statsrepo.snapshot` から `(snapid=b, instid=i)` の 1 行出現を待機する。
+4. 差分生成ワークロード実行: 実トランザクション（`BEGIN; CREATE TEMP TABLE statsinfo_summary_probe(x integer); INSERT INTO statsinfo_summary_probe VALUES (1),(2); COMMIT;` および `BEGIN; INSERT INTO statsinfo_summary_probe VALUES (3); ROLLBACK;`）＋ `SELECT pg_stat_force_next_flush();` を実行し、`2s` 待機する。
+5. 終了スナップショット取得: `SELECT statsinfo.snapshot('pgextwin-summary-end');` を実行し、`statsrepo.snapshot` から `(snapid=e, instid=j)` を取得する。`e > b`・`i == j`（同一インスタンス）・`extract(epoch FROM (e.time - b.time)) > 0` を必須条件とする。
+
+### 比較手順と期待される差分項目（10 項目）
+1. **スナップショット一覧照合（`reporter-list`）**: `pg_statsinfo.exe -l -i <i> -h 127.0.0.1 -p <port> -U postgres -d postgres` を実行し、`Snapshot List` 見出し配下に `b`・`e` の 2 行が同一 `instid` で各 1 回ずつ出現することを確認する（`reporterListRowsMatched == 2`）。
+2. **Summary 出力 vs SQL 正本照合（`reporter-summary`）**: `statsrepo.get_summary(b, e)` の 10 列テキスト結果と、`pg_statsinfo.exe -r Summary -i <i> -b <b> -e <e> -h 127.0.0.1 -p <port> -U postgres -d postgres` の出力を突き合わせる。
+3. **期待される差分項目（全 10 項目完全一致）**:
+   - `Database System ID` / `Host` / `Port` / `PostgreSQL Version`
+   - `Snapshot Begin` / `Snapshot End` / `Snapshot Duration`（正の経過時間）
+   - `Total Database Size` / `Total Commits`（`>= 0`） / `Total Rollbacks`（`>= 0`）
+
+### 判定基準（PASS 条件）
+- `status == "PASS"`、`phase == "complete"`、`sameInstance == true`、`len(snapshotIds) == 2`（`snapshotIds[1] > snapshotIds[0]`）
+- `reporterListRowsMatched == 2`、`summarySQLRows == 1`、`summaryFieldsMatched == 10`、`reporterExit == 0`
+- 出力レポートに `STATSINFO Report (host: ...)` と単一の `/* Summary */` セクションが存在すること
+- 第 1 推奨ルート（`#1858`）では併せて `packageMemberCount == 6`・`nativeSmokeCompleted == true`・`cleanup == true`・`rawPackageUploaded == false`・`signature == false`・`publication == false` を満たすこと
+
+### 失敗時の切り分け（`receipt.phase` 基準）
+
+| `receipt.phase` | 主な失敗原因 | 確認ポイント・対処方針 |
+|---|---|---|
+| `prepare` / `build` | single-frame 識別子不一致（`expected_commit` / `pg_major`）、EDB ZIP SHA-256 不一致、`candidate.patch` 適用・MSVC コンパイル失敗 | `ref` と `expected_commit` の一致、EDB ZIP ハッシュ、コンパイルログ `COMPILE_FAIL` / `FAILED_COUNT` を確認 |
+| `initialize` / `initdb` | 既存 `pg_statsinfod.exe` の残存または `RUNNER_TEMP` ACL 制約による `initdb` 失敗 | 既存プロセス競合と `runner_scratch` 権限継承を確認 |
+| `daemon` | `pg_ctl start` タイムアウト、`pg_statsinfod.exe` 未起動、`SQLSTATE 28000` ロール解決失敗 | コンソール出力の `DAEMON_DIAGNOSTIC`（最大 3 ログ各末尾 `4096 B`）で `pg.log` / `csvlog` と `repository_server` / `target_server` の `user=postgres` 固定を確認 |
+| `snapshot-begin` / `snapshot-end` | リポジトリ準備待機（`80s`）タイムアウト、同一インスタンス条件違反（`i != j` / `e <= b` / `elapsed <= 0`） | `statsinfo.snapshot(text)`・`statsrepo.snapshot` の作成状態と `pg_statsinfod` 稼働有無を確認 |
+| `reporter-list` / `reporter-summary` | `-l` の 2 行不一致、`-r Summary` の 10 項目欠落・重複・`statsrepo.get_summary` 値不一致、負のトランザクション件数 | `PGOPTIONS`（`DateStyle=ISO,YMD`・`IntervalStyle=postgres`）・`PGTZ=UTC` と `verify_summary` の例外メッセージを確認 |
+| `cleanup` | 停止後 `pg_statsinfod.exe` 残存またはスクラッチ削除失敗 | `pg_ctl -m immediate -t 30 -w stop` と `Stop-Process -Force` 実行ログを確認 |
 
 ---
 

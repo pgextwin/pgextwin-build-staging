@@ -73,6 +73,17 @@ class TestPgStatsinfoSummaryDispatchReady(unittest.TestCase):
         self.assertEqual(summary["expectedListRowsMatched"], 2)
         self.assertTrue(summary["cleanupRequired"])
         self.assertGreaterEqual(len(self.data["unverifiedItems"]), 4)
+        self.assertEqual(self.data["progress"]["catalogCliDispatchReadyCheckBefore"], "0/1")
+        self.assertEqual(self.data["progress"]["catalogCliDispatchReadyCheckAfter"], "1/1")
+        self.assertEqual(self.data["reconciledPrs"]["consolidatedDecisionInput"]["number"], 1889)
+        self.assertEqual(summary["snapshotLabels"], ["pgextwin-summary-begin", "pgextwin-summary-end"])
+        self.assertEqual(len(summary["expectedSummaryFieldLabels"]), 10)
+        self.assertEqual(summary["packageMemberCountExpected"], 6)
+        self.assertEqual(len(summary["failureTriagePhases"]), 10)
+        for label in summary["expectedSummaryFieldLabels"]:
+            self.assertIn(label, self.md_text, f"Missing Summary field label in MD: {label}")
+        for token in ("pgextwin-summary-begin", "pgextwin-summary-end", "statsrepo.get_summary", "DAEMON_DIAGNOSTIC", "8f8ded772ae8f0aaf30c29e12b25c02afbedde15"):
+            self.assertIn(token, self.md_text, f"Missing required detail in MD: {token}")
 
     def test_non_pipe_scratch_capture_does_not_block_on_detached_child(self):
         # Behavioral regression test for Run 52333575145 startup-wait hang:

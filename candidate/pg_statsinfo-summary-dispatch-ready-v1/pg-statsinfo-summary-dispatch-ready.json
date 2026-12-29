@@ -6,7 +6,9 @@
   "progress": {
     "summaryDispatchReadyBefore": "0/1",
     "summaryDispatchReadyAfter": "1/1",
-    "formalPortingNumeratorUnchanged": "0/1"
+    "formalPortingNumeratorUnchanged": "0/1",
+    "catalogCliDispatchReadyCheckBefore": "0/1",
+    "catalogCliDispatchReadyCheckAfter": "1/1"
   },
   "reconciledPrs": {
     "standaloneSummaryProbe": {
@@ -38,6 +40,11 @@
       "number": 1865,
       "branch": "rehearsal/pg-statsinfo-formal-inclusion-dispatch-input-v1",
       "headSha": "bebe0870e2d5fa115e6f1e7b3fe27e2a174ced8d"
+    },
+    "consolidatedDecisionInput": {
+      "number": 1889,
+      "branch": "rehearsal/pre-release-consolidated-decision-input-v1",
+      "headSha": "8f8ded772ae8f0aaf30c29e12b25c02afbedde15"
     }
   },
   "upstreamPinPg18": {
@@ -94,7 +101,44 @@
     "expectedListRowsMatched": 2,
     "expectedSummaryFieldsMatched": 10,
     "expectedReporterExit": 0,
-    "cleanupRequired": true
+    "cleanupRequired": true,
+    "snapshotLabels": [
+      "pgextwin-summary-begin",
+      "pgextwin-summary-end"
+    ],
+    "readinessPollTimeoutSec": 80,
+    "workloadBetweenSnapshots": [
+      "BEGIN; CREATE TEMP TABLE statsinfo_summary_probe(x integer); INSERT INTO statsinfo_summary_probe VALUES (1),(2); COMMIT;",
+      "BEGIN; INSERT INTO statsinfo_summary_probe VALUES (3); ROLLBACK;",
+      "SELECT pg_stat_force_next_flush();"
+    ],
+    "postWorkloadSleepSec": 2,
+    "expectedSummaryFieldLabels": [
+      "Database System ID",
+      "Host",
+      "Port",
+      "PostgreSQL Version",
+      "Snapshot Begin",
+      "Snapshot End",
+      "Snapshot Duration",
+      "Total Database Size",
+      "Total Commits",
+      "Total Rollbacks"
+    ],
+    "comparisonBasis": "statsrepo.get_summary(begin, end) 10 text columns vs pg_statsinfo.exe -r Summary -i <instid> -b <begin> -e <end>",
+    "failureTriagePhases": [
+      "prepare",
+      "build",
+      "initialize",
+      "initdb",
+      "daemon",
+      "snapshot-begin",
+      "snapshot-end",
+      "reporter-list",
+      "reporter-summary",
+      "cleanup"
+    ],
+    "packageMemberCountExpected": 6
   },
   "safetyGuards": {
     "draftOnly": true,
@@ -105,7 +149,10 @@
     "signed": false,
     "upstreamSent": false,
     "publicSafeOnly": true,
-    "excludedLegacyGroups": ["group_a", "odbc_fdw"],
+    "excludedLegacyGroups": [
+      "group_a",
+      "odbc_fdw"
+    ],
     "sharedScriptsModified": false,
     "formalExtensionsDirModified": false
   },
