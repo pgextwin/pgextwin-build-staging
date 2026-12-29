@@ -1,4 +1,4 @@
-/* pgextwin Windows candidate compatibility header, force-included ahead of
+/* pgextwin Windows compatibility header, force-included ahead of
  * the unmodified upstream pg_hashids.c when compiling with MSVC.
  * Upstream forward-declares the four entry points without PGDLLEXPORT,
  * while PG_FUNCTION_INFO_V1 defines them with __declspec(dllexport);

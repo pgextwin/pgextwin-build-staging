@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
     [Parameter(Mandatory = $true)][string]$DistDir,
     [int]$PgMajor = 18,
-    [switch]$CentralBuildOnly
+    [Parameter(Mandatory = $true)][switch]$CentralBuildOnly
 )
 
 Set-StrictMode -Version Latest
@@ -18,7 +18,7 @@ $ControlVersion = '1.11'
 # ICU build-time archives pinned per ICU major. The EDB PostgreSQL
 # Windows install bundles ICU DLLs in its bin directory (PG18: 77.1);
 # the script detects that major and downloads the matching ICU4C
-# archive for headers + import libraries only. The candidate DLL
+# archive for headers + import libraries only. The DLL
 # links icuuc<major>.dll / icuin<major>.dll by name and resolves at
 # runtime to the PostgreSQL-bundled copies. ICU binaries are not
 # redistributed.
@@ -110,14 +110,14 @@ if ($bundledIcuMajor -ne $bundledIcuInMajor) {
     throw "PostgreSQL-bundled ICU majors differ: icuuc $bundledIcuMajor vs icuin $bundledIcuInMajor"
 }
 if (-not $IcuArchives.ContainsKey($bundledIcuMajor)) {
-    throw "No pinned ICU4C build-time archive for PostgreSQL-bundled ICU major $bundledIcuMajor; pin it in build-candidate.ps1 first"
+    throw "No pinned ICU4C build-time archive for PostgreSQL-bundled ICU major $bundledIcuMajor; pin it in build.ps1 first"
 }
 $IcuMajor = $bundledIcuMajor
 $IcuVersion = $IcuArchives[$IcuMajor].Version
 $IcuArchiveUrl = $IcuArchives[$IcuMajor].Url
 $IcuArchiveSha256 = $IcuArchives[$IcuMajor].Sha256
 
-$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('icu-ext-central-build-').FullName } else { Join-Path $env:RUNNER_TEMP 'icu_ext-candidate-work' }
+$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('icu-ext-central-build-').FullName } else { Join-Path $env:RUNNER_TEMP 'icu_ext-work' }
 if (-not $CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
 [void][IO.Directory]::CreateDirectory($work)
 [void][IO.Directory]::CreateDirectory($DistDir)
@@ -244,7 +244,7 @@ $thirdParty = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'licenses\THIRD-PA
 
 # In the central adapter mode the common Build owns install, independent smoke and packaging.
 if ($CentralBuildOnly) {
-    if ($PgMajor -ne 18 -or $IcuMajor -ne 77 -or $IcuVersion -cne '77.1') { throw 'Central PG18/ICU77.1 candidate only' }
+    if ($PgMajor -ne 18 -or $IcuMajor -ne 77 -or $IcuVersion -cne '77.1') { throw 'Central PG18/ICU77.1 only' }
     $fixedLicense = Join-Path $icuDir 'LICENSE'
     $repoLicense = Join-Path $PSScriptRoot 'licenses\ICU-LICENSE.txt'
     $licenseSha = (Get-FileHash -LiteralPath $fixedLicense -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -264,136 +264,6 @@ if ($CentralBuildOnly) {
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $DistDir 'icu_ext-build.json') -Encoding utf8NoBOM
     return
 }
-
-# ---- smoke against a disposable cluster ----------------------------------
-Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'icu_ext.dll') -Force
-$extShare = Join-Path $sharedir 'extension'
-Copy-Item -LiteralPath (Join-Path $UpstreamDir 'icu_ext.control') -Destination $extShare -Force
-foreach ($sql in $sqlFiles) {
-    Copy-Item -LiteralPath $sql.FullName -Destination $extShare -Force
-}
-
-$dataDir = Join-Path $work 'data'
-$logFile = Join-Path $work 'postgres.log'
-$port = 55434
-& (Join-Path $bindir 'initdb.exe') -D $dataDir -U postgres --auth=trust -E UTF8 --no-instructions
-Assert-LastExit 'initdb'
-$smokeOutput = @()
-try {
-    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -l $logFile -o "-p $port -c listen_addresses=127.0.0.1" -w start
-    Assert-LastExit 'pg_ctl start'
-    $smokeSql = Join-Path $PSScriptRoot 'tests\smoke.sql'
-    $smokeOutput = @(& (Join-Path $bindir 'psql.exe') -h 127.0.0.1 -p $port -U postgres -d postgres `
-        -v ON_ERROR_STOP=1 -At -f $smokeSql 2>&1)
-    $psqlExit = $LASTEXITCODE
-    $smokeOutput | ForEach-Object { Write-Host $_ }
-    if ($psqlExit -ne 0) { throw "psql smoke failed with exit code $psqlExit" }
-} finally {
-    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -m fast -w stop
-    if (Test-Path -LiteralPath $logFile) {
-        Write-Host '--- postgres.log (tail) ---'
-        Get-Content -LiteralPath $logFile -Tail 20 | ForEach-Object { Write-Host $_ }
-    }
-}
-$smokeText = $smokeOutput -join "`n"
-$smokeChecks = @('extversion=1.11', 'icu_version_nonempty=true',
-                 'icu_unicode_version_nonempty=true', 'compare_lt=true',
-                 'compare_eq_primary=true', 'sort_key_order=true',
-                 'char_name_a=true', 'normalize_nfc=true',
-                 'is_normalized_nfc=true', 'spellout_en=true',
-                 'transform_upper=true', 'locales_nonempty=true',
-                 'word_boundaries_nonempty=true')
-foreach ($check in $smokeChecks) {
-    if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
-}
-if ($smokeText -notmatch "(?m)^icu_version=$IcuMajor(\.|$)") {
-    throw "Smoke icu_version does not report the PostgreSQL-bundled ICU $IcuMajor"
-}
-Write-Host "Smoke: all $($smokeChecks.Count) checks true; icu_version reports bundled ICU $IcuMajor"
-
-# ---- candidate ZIP ---------------------------------------------------------
-
-$pkgStage = Join-Path $work 'pkg-stage'
-foreach ($d in @('lib', 'share\extension')) {
-    [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d))
-}
-Copy-Item -LiteralPath $dll -Destination (Join-Path $pkgStage 'lib\icu_ext.dll') -Force
-Copy-Item -LiteralPath (Join-Path $UpstreamDir 'icu_ext.control') `
-    -Destination (Join-Path $pkgStage 'share\extension\icu_ext.control') -Force
-foreach ($sql in $sqlFiles) {
-    Copy-Item -LiteralPath $sql.FullName `
-        -Destination (Join-Path $pkgStage "share\extension\$($sql.Name)") -Force
-}
-Copy-Item -LiteralPath (Join-Path $UpstreamDir 'LICENSE.md') `
-    -Destination (Join-Path $pkgStage 'LICENSE.md') -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses\ICU-LICENSE.txt') `
-    -Destination (Join-Path $pkgStage 'ICU-LICENSE.txt') -Force
-[IO.File]::WriteAllText((Join-Path $pkgStage 'NOTICE.md'), $notice, [Text.UTF8Encoding]::new($false))
-[IO.File]::WriteAllText((Join-Path $pkgStage 'THIRD-PARTY-NOTICES.md'), $thirdParty, [Text.UTF8Encoding]::new($false))
-$packageInfo = @"
-icu_ext $Version Windows x64 candidate (unofficial pgextwin build)
-Upstream repository: dverite/icu_ext
-Upstream tag: v$Version
-Upstream commit: $ExpectedCommit
-Upstream tree: $ExpectedTree
-PostgreSQL tested: $pgVersion
-Architecture: x64
-License: PostgreSQL License; see LICENSE.md, NOTICE.md, THIRD-PARTY-NOTICES.md
-Runtime dependency: PostgreSQL-bundled ICU $IcuMajor DLLs (icuuc$IcuMajor.dll,
-icuin$IcuMajor.dll in the PostgreSQL bin directory); ICU is not bundled here.
-icu_ext.dll sha256: $dllHash
-Install by copying lib/icu_ext.dll to the PostgreSQL lib directory and
-share/extension files to the PostgreSQL share/extension directory, then
-run CREATE EXTENSION icu_ext.
-"@
-[IO.File]::WriteAllText((Join-Path $pkgStage 'package-info.txt'), $packageInfo, [Text.UTF8Encoding]::new($false))
-
-$zipName = "icu_ext-$Version-pg$PgMajor-windows-x64-candidate.zip"
-$zipPath = Join-Path $DistDir $zipName
-if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
-Compress-Archive -Path (Join-Path $pkgStage '*') -DestinationPath $zipPath -Force
-
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-function Get-ZipEntries([string]$Path) {
-    $archive = [IO.Compression.ZipFile]::OpenRead($Path)
-    try { return @($archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' }) }
-    finally { $archive.Dispose() }
-}
-$entries = Get-ZipEntries $zipPath
-$entries | ForEach-Object { Write-Host "zip: $_" }
-$requiredEntries = @('lib/icu_ext.dll', 'share/extension/icu_ext.control',
-                     'LICENSE.md', 'ICU-LICENSE.txt', 'NOTICE.md',
-                     'THIRD-PARTY-NOTICES.md', 'package-info.txt') +
-    @($sqlFiles | ForEach-Object { "share/extension/$($_.Name)" })
-foreach ($required in $requiredEntries) {
-    if ($entries -notcontains $required) { throw "Candidate ZIP missing entry: $required" }
-}
-if (@($entries | Where-Object { $_ -match 'icu(uc|in|dt|io|tu)\d+\.dll$' }).Count -ne 0) {
-    throw 'Candidate ZIP must not bundle ICU DLLs'
-}
-$zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
-Write-Host "Candidate ZIP: $zipName sha256=$zipHash"
-
-[IO.File]::WriteAllText((Join-Path $DistDir 'smoke-output.txt'),
-    ($smokeText + "`n"), [Text.UTF8Encoding]::new($false))
-[IO.File]::WriteAllText((Join-Path $DistDir 'SHA256SUMS.txt'),
-    "$zipHash  $zipName`n", [Text.Encoding]::ASCII)
-$info = [ordered]@{
-    extension = 'icu_ext'; version = $Version; candidateOnly = $true
-    upstreamRepository = 'dverite/icu_ext'; upstreamTag = "v$Version"
-    upstreamCommit = $ExpectedCommit; upstreamTree = $ExpectedTree
-    postgresql = $pgVersion; postgresqlMajor = $PgMajor; architecture = 'x64'
-    license = 'PostgreSQL'
-    bundledIcuDlls = @($icuUc[0], $icuIn[0]); icuBuildTimeVersion = $IcuVersion
-    icuRedistributed = $false
-    dllBytes = $dllSize; dllSha256 = $dllHash; exportsVerified = $exports.Count
-    smokeChecksTrue = $smokeChecks.Count; zip = $zipName; zipSha256 = $zipHash
-    zipEntries = $entries
-}
-[IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'),
-    ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
-Write-Host 'Candidate build, smoke and packaging complete.'
-
 } finally {
     if ($CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
 }

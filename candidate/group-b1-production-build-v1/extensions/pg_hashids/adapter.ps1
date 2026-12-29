@@ -12,7 +12,7 @@ $c=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'input.json') -Raw | Conver
 if ($PostgreSqlMajor -notin @($c.pgMajors)) {throw 'Unsupported PostgreSQL major'}
 $v=(& (Join-Path $PgRoot 'bin/pg_config.exe') --version).Trim()
 if ($LASTEXITCODE -ne 0 -or $v -cne $c.pgVersions.PSObject.Properties[[string]$PostgreSqlMajor].Value) {throw 'Wrong pinned PostgreSQL host'}
-& (Join-Path $PSScriptRoot 'build-candidate.ps1') -PgRoot $PgRoot -UpstreamDir $UpstreamDir -DistDir $BuildOutputDir -PgMajor $PostgreSqlMajor -CentralBuildOnly
+& (Join-Path $PSScriptRoot 'build.ps1') -PgRoot $PgRoot -UpstreamDir $UpstreamDir -DistDir $BuildOutputDir -PgMajor $PostgreSqlMajor -CentralBuildOnly
 $build=Get-Content -LiteralPath (Join-Path $BuildOutputDir 'pg_hashids-build.json') -Raw | ConvertFrom-Json
 if ($build.upstreamCommit -cne $c.sourceCommit -or $build.upstreamTree -cne $c.sourceTree -or $build.exportsVerified -ne $c.previous.exportsVerified -or $build.extensionSqlCount -ne 4) {throw 'Existing pinned build differs'}
 foreach ($entry in $c.productionTextMembers) {

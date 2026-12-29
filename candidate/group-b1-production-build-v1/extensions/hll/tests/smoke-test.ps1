@@ -7,10 +7,10 @@ param(
 )
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
-if ($PostgreSqlMajor -notin @(15,16,17,18,19)) {throw 'Unsupported PostgreSQL major'}
+if ($PostgreSqlMajor -notin @(18)) {throw 'Unsupported PostgreSQL major'}
 $bin=Join-Path $PgRoot 'bin'
 $v=(& (Join-Path $bin 'pg_config.exe') --version).Trim()
-if ($LASTEXITCODE -ne 0 -or $v -cne (@{15='PostgreSQL 15.20';16='PostgreSQL 16.16';17='PostgreSQL 17.12';18='PostgreSQL 18.7';19='PostgreSQL 19.0'}[$PostgreSqlMajor])) {throw 'Wrong pinned PostgreSQL host'}
+if ($LASTEXITCODE -ne 0 -or $v -cne (@{18='PostgreSQL 18.7'}[$PostgreSqlMajor])) {throw 'Wrong pinned PostgreSQL host'}
 $c=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../input.json') -Raw | ConvertFrom-Json
 $root=[IO.Directory]::CreateTempSubdirectory('hll-central-smoke-').FullName
 $data=Join-Path $root 'data'; $log=Join-Path $root 'pg.log'; $pgCtl=Join-Path $bin 'pg_ctl.exe'

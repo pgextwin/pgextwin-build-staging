@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$PgRoot,
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
     [Parameter(Mandatory = $true)][string]$DistDir,
-    [switch]$CentralBuildOnly
+    [Parameter(Mandatory = $true)][switch]$CentralBuildOnly
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -73,7 +73,7 @@ Assert-Pinned $ExpectedCommit $ExpectedTree @{
 }
 $control = Get-Content -LiteralPath (Join-Path $UpstreamDir 'sqlite_fdw.control') -Raw
 if ($control -cnotmatch "(?m)^default_version\s*=\s*'$ControlVersion'") { throw 'control default_version is not 1.1' }
-$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('sqlite-fdw-central-build-').FullName } else { Join-Path $env:RUNNER_TEMP 'sqlite_fdw-candidate-work' }
+$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('sqlite-fdw-central-build-').FullName } else { Join-Path $env:RUNNER_TEMP 'sqlite_fdw-work' }
 if (-not $CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
 [void][IO.Directory]::CreateDirectory($work); [void][IO.Directory]::CreateDirectory($DistDir)
 
@@ -88,7 +88,7 @@ Expand-Archive -LiteralPath $sqliteZip -DestinationPath $work -Force
 $sqliteDir = Join-Path $work 'sqlite-amalgamation-3460000'
 if (-not (Test-Path -LiteralPath (Join-Path $sqliteDir 'sqlite3.c'))) { throw 'sqlite3.c not found after expand' }
 
-# PG18 candidate patch (patches/pg18-api.patch): PathKey.pk_strategy ->
+# PG18 patch (patches/pg18-api.patch): PathKey.pk_strategy ->
 # pk_cmptype (CompareType) + get_opfamily_member_for_cmptype();
 # create_foreignscan/join/upper_path gained an int width argument,
 # cost_sort gained a parallel_workers argument, ExplainState definition
@@ -151,14 +151,14 @@ $srcStage = Join-Path $work 'source-stage'; $srcRoot = Join-Path $srcStage "sqli
 Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.git' } |
     ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $srcRoot -Recurse -Force }
 $addDir = Join-Path $srcRoot 'pgextwin'; [void][IO.Directory]::CreateDirectory($addDir)
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-candidate.ps1') -Destination $addDir -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build.ps1') -Destination $addDir -Force
 [void][IO.Directory]::CreateDirectory((Join-Path $addDir 'patches'))
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\pg18-api.patch') -Destination (Join-Path $addDir 'patches') -Force
 [IO.File]::WriteAllText((Join-Path $addDir 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
 
 # In the central adapter mode the common Build owns install, independent smoke and packaging.
 if ($CentralBuildOnly) {
-    if ($pgVersion -cne 'PostgreSQL 18.7') {throw 'PG18.7 candidate only'}
+    if ($pgVersion -cne 'PostgreSQL 18.7') {throw 'PG18.7 only'}
     Copy-Item -LiteralPath $dll -Destination (Join-Path $DistDir 'sqlite_fdw.dll')
     foreach ($f in @('sqlite_fdw.control','sqlite_fdw--1.0.sql','sqlite_fdw--1.0--1.1.sql')) {
         Copy-Item -LiteralPath (Join-Path $UpstreamDir $f) -Destination $DistDir
@@ -167,7 +167,7 @@ if ($CentralBuildOnly) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses\SQLite-PUBLIC-DOMAIN.txt') -Destination (Join-Path $DistDir 'licenses\SQLite-PUBLIC-DOMAIN.txt')
     [IO.File]::WriteAllText((Join-Path $DistDir 'licenses\THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
     # Corresponding source is regenerated from the same fixed upstream and the
-    # real candidate build script/patch. Never report an old archive digest for it.
+    # real build script/patch. Never report an old archive digest for it.
     Compress-Archive -Path $srcRoot -DestinationPath (Join-Path $DistDir "source\sqlite_fdw-$Version-source.zip") -Force
     Copy-Item -LiteralPath $sqliteZip -Destination (Join-Path $DistDir "source\$SqliteZipName")
     Copy-Item -LiteralPath (Join-Path $work 'sqlite3.exe') -Destination (Join-Path $DistDir 'probe\sqlite3.exe')
@@ -175,86 +175,6 @@ if ($CentralBuildOnly) {
         ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $DistDir 'sqlite_fdw-build.json') -Encoding utf8NoBOM
     return
 }
-
-# seed a real SQLite database file for the smoke
-$dbPath = Join-Path $work 'smoke.db'
-& (Join-Path $work 'sqlite3.exe') $dbPath "CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT, val REAL); INSERT INTO items VALUES(1,'alpha',1.5),(2,'beta',2.5);"
-Assert-LastExit 'sqlite3 seed'
-# SQLite needs write access to the DB file and its directory (journal);
-# make both explicitly writable for the backend process.
-& icacls.exe $work /grant 'Everyone:(OI)(CI)F' | Out-Null
-& icacls.exe $dbPath /grant 'Everyone:F' | Out-Null
-Get-Item -LiteralPath $dbPath | ForEach-Object { Write-Host "smoke db: $($_.FullName) $($_.Length) bytes readonly=$($_.IsReadOnly)" }
-
-Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'sqlite_fdw.dll') -Force
-$extShare = Join-Path $sharedir 'extension'
-foreach ($f in @('sqlite_fdw.control', 'sqlite_fdw--1.0.sql', 'sqlite_fdw--1.0--1.1.sql')) {
-    Copy-Item -LiteralPath (Join-Path $UpstreamDir $f) -Destination $extShare -Force
-}
-$dataDir = Join-Path $work 'data'; $logFile = Join-Path $work 'postgres.log'; $port = 55435
-& (Join-Path $bindir 'initdb.exe') -D $dataDir -U postgres --auth=trust -E UTF8 --no-instructions
-Assert-LastExit 'initdb'
-$smokeOutput = @()
-try {
-    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -l $logFile -o "-p $port -c listen_addresses=127.0.0.1" -w start
-    Assert-LastExit 'pg_ctl start'
-    $smokeOutput = @(& (Join-Path $bindir 'psql.exe') -h 127.0.0.1 -p $port -U postgres -d postgres -v ON_ERROR_STOP=1 -v "dbpath=$($dbPath -replace '\\','/')" -At -f (Join-Path $PSScriptRoot 'tests\smoke.sql') 2>&1)
-    $psqlExit = $LASTEXITCODE
-    $smokeOutput | ForEach-Object { Write-Host $_ }
-    if ($psqlExit -ne 0) { throw "psql smoke failed with exit code $psqlExit" }
-} finally {
-    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -m fast -w stop
-    if (Test-Path -LiteralPath $logFile) { Get-Content -LiteralPath $logFile -Tail 20 | ForEach-Object { Write-Host $_ } }
-}
-$smokeText = $smokeOutput -join "`n"
-foreach ($check in @('extversion=1.1', 'sqlite_fdw_version=20500', 'seed_rows=2', 'seed_lookup=beta',
-                     'after_insert=3', 'after_update=9.25', 'after_delete=2', 'aggregate_sum=4')) {
-    if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
-}
-Write-Host 'Smoke: all 8 checks true'
-
-
-$pkgStage = Join-Path $work 'pkg-stage'
-foreach ($d in @('lib', 'share\extension', 'source', 'licenses')) { [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d)) }
-$sourceZipInPkg = Join-Path $pkgStage "source\sqlite_fdw-$Version-source.zip"
-Compress-Archive -Path $srcRoot -DestinationPath $sourceZipInPkg -Force
-Copy-Item -LiteralPath $sqliteZip -Destination (Join-Path $pkgStage "source\$SqliteZipName") -Force
-Copy-Item -LiteralPath $dll -Destination (Join-Path $pkgStage 'lib\sqlite_fdw.dll') -Force
-foreach ($f in @('sqlite_fdw.control', 'sqlite_fdw--1.0.sql', 'sqlite_fdw--1.0--1.1.sql')) {
-    Copy-Item -LiteralPath (Join-Path $UpstreamDir $f) -Destination (Join-Path $pkgStage "share\extension\$f") -Force
-}
-Copy-Item -LiteralPath (Join-Path $UpstreamDir 'License') -Destination (Join-Path $pkgStage 'License') -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses\SQLite-PUBLIC-DOMAIN.txt') -Destination (Join-Path $pkgStage 'licenses\SQLite-PUBLIC-DOMAIN.txt') -Force
-[IO.File]::WriteAllText((Join-Path $pkgStage 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
-[IO.File]::WriteAllText((Join-Path $pkgStage 'package-info.txt'), $notice + "`nsqlite_fdw.dll sha256: $dllHash`n", [Text.UTF8Encoding]::new($false))
-$zipName = "sqlite_fdw-$Version-pg18-windows-x64-candidate.zip"
-$zipPath = Join-Path $DistDir $zipName
-if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
-Compress-Archive -Path (Join-Path $pkgStage '*') -DestinationPath $zipPath -Force
-$entries = Get-ZipEntries $zipPath; $entries | ForEach-Object { Write-Host "zip: $_" }
-foreach ($required in @('lib/sqlite_fdw.dll', 'share/extension/sqlite_fdw.control',
-                        'share/extension/sqlite_fdw--1.0.sql', 'share/extension/sqlite_fdw--1.0--1.1.sql',
-                        'License', 'licenses/SQLite-PUBLIC-DOMAIN.txt', 'THIRD-PARTY-NOTICES.md', 'package-info.txt',
-                        "source/sqlite_fdw-$Version-source.zip", "source/$SqliteZipName")) {
-    if ($entries -notcontains $required) { throw "Candidate ZIP missing entry: $required" }
-}
-$sourceEntries = Get-ZipEntries $sourceZipInPkg
-foreach ($required in @("sqlite_fdw-$Version/License", "sqlite_fdw-$Version/sqlite_fdw.c",
-                        "sqlite_fdw-$Version/sqlite_fdw.control", "sqlite_fdw-$Version/pgextwin/build-candidate.ps1", "sqlite_fdw-$Version/pgextwin/patches/pg18-api.patch")) {
-    if ($sourceEntries -notcontains $required) { throw "Source ZIP missing entry: $required" }
-}
-$zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
-[IO.File]::WriteAllText((Join-Path $DistDir 'smoke-output.txt'), ($smokeText + "`n"), [Text.UTF8Encoding]::new($false))
-[IO.File]::WriteAllText((Join-Path $DistDir 'SHA256SUMS.txt'), "$zipHash  $zipName`n", [Text.Encoding]::ASCII)
-$info = [ordered]@{ extension='sqlite_fdw'; version=$Version; candidateOnly=$true
-    upstreamRepository='pgspider/sqlite_fdw'; upstreamTag="v$Version"; upstreamCommit=$ExpectedCommit; upstreamTree=$ExpectedTree
-    postgresql=$pgVersion; architecture='x64'; license='PostgreSQL'
-    bundledSqlite=$SqliteVersion; sqliteAmalgamationSha256=$SqliteZipSha256
-    dllBytes=$dllSize; dllSha256=$dllHash; exportsVerified=$exports.Count; smokeChecksTrue=8
-    zip=$zipName; zipSha256=$zipHash; zipEntries=$entries; sourceZipEntries=$sourceEntries }
-[IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'), ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
-Write-Host 'Candidate build, smoke and packaging complete.'
-
 } finally {
     if ($CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
 }

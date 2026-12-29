@@ -23,7 +23,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/b1-pg18-zip' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/b1-clean-pg18' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
           git config --global core.autocrlf false
           git config --global core.eol lf
           [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;productionBuildDefinition=$true;head=$env:GITHUB_SHA;pgMajor=[int]$env:PG_MAJOR;buildBase='7a9667a71560ed7c41de09a036cdccb300f55d38';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;nativeBuild=$null;k4LicenseCount=0;formalRedistribution=$false;rawPackageUploaded=$false;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\sqlite_fdw-central-receipt.json" -Encoding utf8NoBOM

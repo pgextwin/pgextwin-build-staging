@@ -1,4 +1,4 @@
-"""Read back both source archives from the new unsigned candidate ZIP."""
+"""Read back both source archives from the new unsigned ZIP."""
 import hashlib
 import io
 import json
@@ -35,7 +35,7 @@ def verify_sources(package, extension_root, expected):
         source=files(z)
     if len(source)!=p["sourceZipFileCount"]: raise ValueError("Corresponding source roster differs")
     root="sqlite_fdw-2.5.0/"
-    current={root+"pgextwin/build-candidate.ps1":extension_root/"build-candidate.ps1",
+    current={root+"pgextwin/build.ps1":extension_root/"build.ps1",
              root+"pgextwin/patches/pg18-api.patch":extension_root/"patches/pg18-api.patch",
              root+"pgextwin/THIRD-PARTY-NOTICES.md":extension_root/"licenses/THIRD-PARTY-NOTICES.md"}
     for n,path in current.items():
@@ -43,7 +43,7 @@ def verify_sources(package, extension_root, expected):
     verified=0
     for row in p["sourceZipObservedMembers"]:
         n=row["name"]
-        if n in current: continue  # current candidate script / exact fixed patch, not historical CRLF
+        if n in current: continue  # current script / exact fixed patch, not historical CRLF
         if len(source[n])!=row["bytes"] or digest(source[n])!=row["sha256"]:
             raise ValueError(f"Prior pinned source bytes differ: {n}")
         verified+=1

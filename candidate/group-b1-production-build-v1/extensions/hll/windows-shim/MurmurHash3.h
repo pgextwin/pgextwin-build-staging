@@ -1,4 +1,4 @@
-/* pgextwin Windows candidate shim header.
+/* pgextwin Windows shim header.
  * The upstream include/MurmurHash3.h, under _MSC_VER, typedefs uint32_t as
  * unsigned long and uint64_t as unsigned __int64, which conflicts with the
  * <stdint.h> typedefs already included via postgres.h when compiling hll.c.

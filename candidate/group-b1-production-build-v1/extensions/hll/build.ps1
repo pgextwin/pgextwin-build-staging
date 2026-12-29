@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$UpstreamDir,
     [Parameter(Mandatory = $true)][string]$DistDir,
     [int]$PgMajor = 18,
-    [switch]$CentralBuildOnly
+    [Parameter(Mandatory = $true)][switch]$CentralBuildOnly
 )
 
 Set-StrictMode -Version Latest
@@ -92,7 +92,7 @@ Write-Host "pkglibdir=$pkglibdir sharedir=$sharedir libdir=$libdir"
 # ---- MSVC build of the unmodified upstream source -------------------------
 $tempRoot = $env:RUNNER_TEMP
 if (-not $tempRoot) { $tempRoot = $env:TEMP }
-$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('hll-central-build-').FullName } else { Join-Path $tempRoot 'hll-candidate-work' }
+$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('hll-central-build-').FullName } else { Join-Path $tempRoot 'hll-work' }
 if (-not $CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
 [void][IO.Directory]::CreateDirectory($work)
 [void][IO.Directory]::CreateDirectory($DistDir)
@@ -212,7 +212,7 @@ foreach ($sqlName in $sqlNames) {
 # In the central adapter mode the common Build owns install, independent smoke and packaging.
 if ($CentralBuildOnly) {
     try {
-        if ($PgMajor -notin @(15,16,17,18,19)) { throw 'Unsupported PostgreSQL major' }
+        if ($PgMajor -notin @(18)) { throw 'Unsupported PostgreSQL major' }
         Copy-Item -LiteralPath $dll -Destination (Join-Path $DistDir 'hll.dll')
         Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
             Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $DistDir $_.Name)
@@ -224,104 +224,3 @@ if ($CentralBuildOnly) {
     } finally { Remove-Item -LiteralPath $work -Recurse -Force }
     return
 }
-
-# ---- smoke against a disposable cluster -------------------------------------
-Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'hll.dll') -Force
-$extShare = Join-Path $sharedir 'extension'
-Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination $extShare -Force
-}
-
-$dataDir = Join-Path $work 'data'
-$logFile = Join-Path $work 'postgres.log'
-$port = 15440 + $PgMajor
-& (Join-Path $bindir 'initdb.exe') -D $dataDir -U postgres --auth=trust -E UTF8 --no-instructions
-Assert-LastExit 'initdb'
-$smokeOutput = @()
-try {
-    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -l $logFile -o "-p $port -c listen_addresses=127.0.0.1" -w start
-    Assert-LastExit 'pg_ctl start'
-    $smokeSql = Join-Path $PSScriptRoot 'tests\smoke.sql'
-    $smokeOutput = @(& (Join-Path $bindir 'psql.exe') -h 127.0.0.1 -p $port -U postgres -d postgres -v ON_ERROR_STOP=1 -At -f $smokeSql 2>&1)
-    $psqlExit = $LASTEXITCODE
-    $smokeOutput | ForEach-Object { Write-Host $_ }
-    if ($psqlExit -ne 0) { throw "psql smoke failed with exit code $psqlExit" }
-} finally {
-    & (Join-Path $bindir 'pg_ctl.exe') -D $dataDir -m fast -w stop
-    if (Test-Path -LiteralPath $logFile) {
-        Write-Host '--- postgres.log (tail) ---'
-        Get-Content -LiteralPath $logFile -Tail 20 | ForEach-Object { Write-Host $_ }
-    }
-}
-$smokeText = $smokeOutput -join "`n"
-$smokeChecks = @('extversion=2.21', 'empty_cardinality=0', 'single_cardinality_near_1=true',
-                 'agg_1000_in_range=true', 'union_cardinality_near_2=true',
-                 'hash_deterministic=true', 'text_hash_cardinality_near_1=true')
-foreach ($check in $smokeChecks) {
-    if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
-}
-Write-Host "Smoke: all $($smokeChecks.Count) checks true"
-
-# ---- candidate ZIP ------------------------------------------------------------
-$pkgStage = Join-Path $work 'pkg-stage'
-foreach ($d in @('lib', 'share\extension')) {
-    [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d))
-}
-Copy-Item -LiteralPath $dll -Destination (Join-Path $pkgStage 'lib\hll.dll') -Force
-Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
-    Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pkgStage 'share\extension') -Force
-}
-Copy-Item -LiteralPath (Join-Path $UpstreamDir 'LICENSE') -Destination (Join-Path $pkgStage 'LICENSE') -Force
-Copy-NormalizedText (Join-Path $PSScriptRoot 'licenses\THIRD-PARTY-NOTICES.md') (Join-Path $pkgStage 'THIRD-PARTY-NOTICES.md')
-$packageInfo = @"
-hll $Version Windows x64 candidate (unofficial pgextwin build)
-Upstream repository: $UpstreamRepo
-Upstream tag: v$Version
-Upstream commit: $ExpectedCommit
-Upstream tree: $ExpectedTree
-PostgreSQL tested: $pgVersion
-Architecture: x64
-License: $LicenseSpdx; see LICENSE and THIRD-PARTY-NOTICES.md
-hll.dll sha256: $dllHash
-Install by copying lib/hll.dll to the PostgreSQL lib directory and
-share/extension files to the PostgreSQL share/extension directory, then
-run CREATE EXTENSION hll.
-"@
-[IO.File]::WriteAllText((Join-Path $pkgStage 'package-info.txt'), $packageInfo, [Text.UTF8Encoding]::new($false))
-
-$zipName = "$Name-$Version-pg$PgMajor-windows-x64-candidate.zip"
-$zipPath = Join-Path $DistDir $zipName
-if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
-Compress-Archive -Path (Join-Path $pkgStage '*') -DestinationPath $zipPath -Force
-
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
-try { $entries = @($archive.Entries | ForEach-Object { $_.FullName -replace '\\', '/' }) }
-finally { $archive.Dispose() }
-$entries | ForEach-Object { Write-Host "zip: $_" }
-$requiredEntries = @('lib/hll.dll', 'share/extension/hll.control', 'LICENSE',
-                     'THIRD-PARTY-NOTICES.md', 'package-info.txt') +
-                   @($sqlNames | ForEach-Object { "share/extension/$_" })
-foreach ($required in $requiredEntries) {
-    if ($entries -notcontains $required) { throw "Candidate ZIP missing entry: $required" }
-}
-$zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLowerInvariant()
-Write-Host "Candidate ZIP: $zipName sha256=$zipHash"
-
-[IO.File]::WriteAllText((Join-Path $DistDir 'smoke-output.txt'),
-    ($smokeText + "`n"), [Text.UTF8Encoding]::new($false))
-[IO.File]::WriteAllText((Join-Path $DistDir 'SHA256SUMS.txt'),
-    "$zipHash  $zipName`n", [Text.Encoding]::ASCII)
-$info = [ordered]@{
-    extension = $Name; version = $Version; candidateOnly = $true
-    upstreamRepository = $UpstreamRepo; upstreamTag = "v$Version"
-    upstreamCommit = $ExpectedCommit; upstreamTree = $ExpectedTree
-    postgresql = $pgVersion; postgresqlMajor = $PgMajor; architecture = 'x64'
-    license = $LicenseSpdx
-    dllBytes = $dllSize; dllSha256 = $dllHash; exportsVerified = $exports.Count
-    smokeChecksTrue = $smokeChecks.Count; zip = $zipName; zipSha256 = $zipHash
-    zipEntries = $entries
-}
-[IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'),
-    ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
-Write-Host 'Candidate build, smoke and packaging complete.'

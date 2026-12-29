@@ -1,4 +1,4 @@
-/* pgextwin Windows candidate compatibility header, force-included ahead of
+/* pgextwin Windows compatibility header, force-included ahead of
  * the unmodified upstream src/hll.c when compiling with MSVC.
  * hll.c uses __builtin_ctzll (only on a non-zero argument) and
  * __builtin_offsetof; MSVC provides neither spelling. Map both onto MSVC

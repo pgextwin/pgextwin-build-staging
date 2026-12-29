@@ -1,6 +1,6 @@
 /*
  * windows-compat.h - force-included MSVC compatibility shim for the
- * icu_ext candidate. pgextwin addition; no upstream source file is
+ * icu_ext . pgextwin addition; no upstream source file is
  * modified.
  *
  * PostgreSQL 18's fmgrprotos.h declares icu_unicode_version()
