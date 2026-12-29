@@ -1,0 +1,85 @@
+#Requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$PgRoot,
+    [Parameter(Mandatory)][string]$UpstreamDir,
+    [Parameter(Mandatory)][string]$BuildOutputDir,
+    [Parameter(Mandatory)][int]$PostgreSqlMajor
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+if ($PostgreSqlMajor -ne 18) { throw 'PG18 central candidate only' }
+$inputFact=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'input.json') -Raw | ConvertFrom-Json
+$pin='65c5cef62a63c67a0852352f6cf78a9837320ea3'
+$source=(Resolve-Path -LiteralPath $UpstreamDir).Path
+$pgConfig=Join-Path $PgRoot 'bin\pg_config.exe'
+$version=(& $pgConfig --version).Trim()
+if ($LASTEXITCODE -ne 0 -or $version -cne 'PostgreSQL 18.7') { throw 'Central PG18.7 mismatch' }
+$actual=(& git -C $source rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $actual -cne $pin -or $inputFact.upstreamCommit -cne $pin) { throw 'Upstream pin mismatch' }
+$lock=Join-Path $source 'Cargo.lock'
+$expectedLock='64b64f4662053def6b2187c873b91bb64e35530f8e47b8f85a5914b15d11f351'
+if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) { throw 'Pinned upstream Cargo.lock mismatch' }
+$patch=Join-Path $PSScriptRoot 'windows-port.patch'
+if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '363c8dbbb3dcf049eb31a95425c417e81003495e6efe351069ca2da3a00755bd') { throw 'Reviewed Windows port patch mismatch' }
+& git -C $source apply --check --whitespace=error-all $patch
+if ($LASTEXITCODE -ne 0) { throw 'Windows port patch preimage differs' }
+& git -C $source apply --whitespace=error-all $patch
+if ($LASTEXITCODE -ne 0) { throw 'Windows port patch apply failed' }
+
+# The central trusted host supplies the declared pgrx toolchain through its
+# existing credential-free adapter environment. No download or installer here.
+. (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
+Initialize-MsvcEnvironment
+$cargoBin=Join-Path $env:CARGO_HOME 'bin'
+if (($env:PATH -split ';') -notcontains $cargoBin) { $env:PATH="$cargoBin;$env:PATH" }
+$cargo=Join-Path $cargoBin 'cargo.exe'
+if (!(Test-Path -LiteralPath $cargo -PathType Leaf) -or
+    !(Test-Path -LiteralPath (Join-Path $env:LIBCLANG_PATH 'libclang.dll') -PathType Leaf)) { throw 'Declared pgrx toolchain missing' }
+$pgrxVersion=(& $cargo pgrx --version 2>&1 | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $pgrxVersion -cnotmatch '\bcargo-pgrx\s+0\.19\.3\b') { throw 'Declared cargo-pgrx version mismatch' }
+
+$work=[IO.Directory]::CreateTempSubdirectory('pg-parquet-central-build-').FullName
+$pkg=Join-Path $work 'package'
+$env:PGRX_HOME=Join-Path $work 'pgrx-home'
+$env:CARGO_TARGET_DIR=Join-Path $work 'target'
+try {
+    New-Item -ItemType Directory -Path $env:PGRX_HOME | Out-Null
+    Push-Location -LiteralPath $source
+    try {
+        & $cargo pgrx init "--pg18=$pgConfig" | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'pgrx init failed' }
+        # pgrx 0.19.3 package.rs forwards repeatable --cargo flags to cargo
+        # metadata and build; unlike install, package writes into scratch.
+        & $cargo pgrx package --pg-config $pgConfig --out-dir $pkg --features pg18 --no-default-features --cargo=--locked | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw 'Locked pgrx package failed' }
+    } finally { Pop-Location }
+    if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) { throw 'Cargo.lock changed' }
+    $lib=Join-Path $pkg 'lib'
+    $ext=Join-Path $pkg 'share\extension'
+    $sqlNames=@(Get-ChildItem -LiteralPath $ext -File -Filter 'pg_parquet--*.sql' | ForEach-Object Name)
+    $expectedSqlNames=@('pg_parquet--0.6.2.sql')+@($inputFact.upgrades | ForEach-Object name)
+    if ($expectedSqlNames.Count -ne 14 -or $sqlNames.Count -ne 14 -or (Compare-Object $expectedSqlNames $sqlNames -CaseSensitive)) { throw 'Actual SQL member roster differs' }
+    foreach ($entry in $inputFact.upgrades) {
+        $member=Join-Path $ext $entry.name
+        $actualBlob=(& git hash-object --no-filters -- $member).Trim()
+        if ($LASTEXITCODE -ne 0 -or $actualBlob -cne $entry.blob) { throw 'Upstream upgrade SQL byte mismatch' }
+    }
+    $control=Get-Content -LiteralPath (Join-Path $ext 'pg_parquet.control') -Raw
+    if ($control -match '@CARGO_VERSION@' -or $control -notmatch "(?m)^\s*default_version\s*=\s*'0\.6\.2'\s*$") { throw 'Generated control version mismatch' }
+    $dll=Join-Path $lib 'pg_parquet.dll'
+    $exports=(& (Get-Command dumpbin.exe -ErrorAction Stop).Source /exports $dll | Out-String)
+    if ($LASTEXITCODE -ne 0 -or $exports -notmatch '\bPg_magic_func\b' -or $exports -notmatch '\b_PG_init\b') { throw 'Required native exports missing' }
+    $members=@('pg_parquet.dll','pg_parquet.control')+$expectedSqlNames
+    if ($members.Count -ne 16 -or (Compare-Object $members @($inputFact.buildOutputNames) -CaseSensitive)) { throw 'Package manifest member roster differs' }
+    New-Item -ItemType Directory -Force -Path $BuildOutputDir | Out-Null
+    foreach ($name in $members) {
+        $member=Join-Path $(if ($name -ceq 'pg_parquet.dll') {$lib} else {$ext}) $name
+        if (!(Test-Path -LiteralPath $member -PathType Leaf) -or (Get-Item -LiteralPath $member).Length -eq 0) { throw 'Generated package member missing or empty' }
+        Copy-Item -LiteralPath $member -Destination (Join-Path $BuildOutputDir $name)
+    }
+    Write-Host 'PG_PARQUET_CENTRAL_BUILD_PASS:16;UPGRADE_BLOBS:13;LOCK:UNCHANGED'
+} finally {
+    # This directory was created by this invocation and owns only its package/target/home.
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop
+}

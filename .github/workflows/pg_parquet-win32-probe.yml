@@ -1,38 +1,156 @@
-name: pg_parquet Windows functional candidate probe (PG18)
+name: pg_parquet PG18 central package candidate (unsigned)
 on:
   workflow_dispatch:
     inputs:
       expected_commit:
         description: Exact candidate branch HEAD
-        required: true
         type: string
+        required: true
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: windows-latest
     timeout-minutes: 120
+    env:
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
     steps:
-      - name: Check candidate HEAD
+      - name: Check candidate HEAD and initialize bounded receipt
         shell: pwsh
-        env:
-          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
         run: |
-          if ($env:EXPECTED_COMMIT -cne $env:GITHUB_SHA) { throw 'Candidate HEAD mismatch' }
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-parquet-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'Candidate HEAD mismatch' }
+          git config --global core.autocrlf false
+          git config --global core.symlinks false
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;buildBase='93f49fe5102a19fe524049d520467feab73571eb';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Exercise bounded loopback fixture protocol
-        shell: pwsh
-        run: python -B ./candidate/pg_parquet-pg18-win32/tests/test_http_fixture.py
-      - name: Build and probe pinned pg_parquet using isolated PostgreSQL 18
-        shell: pwsh
-        run: ./candidate/pg_parquet-pg18-win32/probe.ps1
-      - name: Upload result receipt only
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Check out exact public Build infrastructure
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          name: pg-parquet-pg18-probe-receipt
-          path: ${{ runner.temp }}/pg-parquet-pg18-receipt.json
+          repository: pgextwin/build
+          ref: '93f49fe5102a19fe524049d520467feab73571eb'
+          path: build-overlay
+          persist-credentials: false
+      - name: Materialize exact extension in scratch Build checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '93f49fe5102a19fe524049d520467feab73571eb') { throw 'Build preimage mismatch' }
+          $source=(Resolve-Path -LiteralPath 'candidate/pg_parquet-central-win32').Path
+          $dest=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_parquet'
+          if (Test-Path -LiteralPath $dest) { throw 'Candidate destination already exists' }
+          Copy-Item -LiteralPath $source -Destination $dest -Recurse
+          foreach ($member in @(Get-ChildItem -LiteralPath $source -Recurse -File)) {
+            $relative=[IO.Path]::GetRelativePath($source,$member.FullName)
+            if ((Get-FileHash -LiteralPath $member.FullName).Hash -cne (Get-FileHash -LiteralPath (Join-Path $dest $relative)).Hash) { throw 'Overlay bytes differ' }
+          }
+          git -C build-overlay add -- extensions/pg_parquet
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch Git add failed' }
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary pg_parquet PG18 central fixture'
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch Git commit failed' }
+          $overlay=(git -C build-overlay rev-parse HEAD).Trim()
+          "PG_PARQUET_OVERLAY_COMMIT=$overlay" >> $env:GITHUB_ENV
+          python -B candidate/pg_parquet-central-win32/tests/test_http_fixture.py
+          if ($LASTEXITCODE -ne 0) { throw 'Bounded HTTP fixture tests failed' }
+      - name: Check out exact upstream source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: CrunchyData/pg_parquet
+          ref: '65c5cef62a63c67a0852352f6cf78a9837320ea3'
+          path: upstream-parquet
+          persist-credentials: false
+      - name: Resolve existing central matrix and Test Contract v2
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-parquet'
+          if ((git -C $upstream rev-parse HEAD).Trim() -cne '65c5cef62a63c67a0852352f6cf78a9837320ea3') { throw 'Upstream SHA mismatch' }
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) { throw 'Existing schema validator setup failed' }
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/pg_parquet/tests/test-contract.json --extension-config extensions/pg_parquet/extension.json --repository-root extensions/pg_parquet
+          if ($LASTEXITCODE -ne 0) { throw 'Test Contract v2 failed' }
+          $oldOutput=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'pg-parquet-central-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_parquet/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+          } finally { $env:GITHUB_OUTPUT=$oldOutput }
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) { throw 'Matrix output differs' }
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 18 -or $rows[0].minor -cne '18.7' -or $rows[0].chocolateyVersion -cne '18.7.1' -or $rows[0].upstreamCommit -cne '65c5cef62a63c67a0852352f6cf78a9837320ea3') { throw 'PG18 matrix differs' }
+          $row=$rows[0]
+          "PG_PARQUET_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing central adapter, K4, smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\pg-parquet-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-parquet'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/pg_parquet' -ExtensionConfigPath 'extensions/pg_parquet/extension.json' -ExtensionName pg_parquet -UpstreamRepository CrunchyData/pg_parquet -MatrixJson $env:PG_PARQUET_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:PG_PARQUET_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/pg_parquet-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit '65c5cef62a63c67a0852352f6cf78a9837320ea3' -ValidateMetadata
+          $native=Join-Path $buildRoot 'extensions/pg_parquet/build/pg-parquet-functional.json'
+          $receipt.nativeSmoke=Get-Content -LiteralPath $native -Raw | ConvertFrom-Json -AsHashtable
+          if ($receipt.nativeSmoke.status -cne 'pass' -or $receipt.nativeSmoke.functionalAssertions.Count -ne 10 -or !$receipt.nativeSmoke.pgScratchRemoved) { throw 'Native functional receipt mismatch' }
+          $manifest=Get-Content -LiteralPath 'extensions/pg_parquet/extension.json' -Raw | ConvertFrom-Json
+          $zip=Join-Path $buildRoot 'dist/pg_parquet-v0.6.2-pg18-windows-x64.zip'
+          $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
+          $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
+          $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $names=@($archive.Entries | Where-Object {!$_.FullName.EndsWith('/')} | ForEach-Object FullName)
+            if ($expected.Count -ne 21 -or $names.Count -ne 21 -or (Compare-Object $expected $names -CaseSensitive)) { throw 'Scratch central ZIP member roster differs' }
+            $install=@($names | Where-Object {$_ -match '^(?:lib/|share/extension/)'})
+            if ($install.Count -ne 16 -or (Compare-Object $expectedInstall $install -CaseSensitive)) { throw 'Install member roster differs' }
+            foreach ($member in @(
+                @{name='LICENSE';sha='5af2fa8f8bab50d2222a62543b450775187fc095dce36cb44f3a1af4663ab68e'},
+                @{name='Cargo.lock';sha='64b64f4662053def6b2187c873b91bb64e35530f8e47b8f85a5914b15d11f351'}
+            )) {
+                $stream=$archive.GetEntry($member.name).Open()
+                try {
+                    if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() -cne $member.sha) { throw 'Scratch package license/lock bytes differ' }
+                } finally { $stream.Dispose() }
+            }
+            $receipt.installMembers=$install.Count
+            $receipt.packageMembers=$names.Count
+            $receipt.k4License=$true
+            $receipt.lockUnchanged=$true
+          } finally { $archive.Dispose() }
+          $receipt.zipBytes=(Get-Item -LiteralPath $zip).Length
+          $receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.phase='complete'
+          $receipt.status='PASS'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Remove exact scratch ZIP and inner receipt, retain bounded outer receipt only
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\pg-parquet-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/pg_parquet-v0.6.2-pg18-windows-x64.zip'
+          $native=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_parquet/build/pg-parquet-functional.json'
+          foreach ($path in @($zip,$native)) {
+            if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
+          }
+          $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $native)
+          if (!$receipt.cleanup) { $receipt.status='HOLD' }
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) { throw 'Scratch ZIP cleanup incomplete' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg-parquet-pg18-central-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/pg-parquet-central-receipt.json
           if-no-files-found: error
           retention-days: 7
