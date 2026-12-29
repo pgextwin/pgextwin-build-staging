@@ -30,8 +30,8 @@ class TestPublicApplyCountReconciliation(unittest.TestCase):
         self.assertEqual(len(set(all_24)), 24)
 
         # Verify exact membership in catalog#33 categories
-        self.assertTrue(set(xref["in_progress_recommended_include_7"]).issubset(set(base["in-progress"])))
-        self.assertTrue(set(xref["in_progress_hold_failure_1"]).issubset(set(base["in-progress"])))
+        self.assertTrue(set(xref["in_progress_recommended_include_8"]).issubset(set(base["in-progress"])))
+        self.assertTrue(set(xref["in_progress_hold_failure_0"]).issubset(set(base["in-progress"])))
         self.assertTrue(set(xref["in_progress_skip_owner_2a_1"]).issubset(set(base["in-progress"])))
         self.assertTrue(set(xref["ineligible_by_terms_deferred_1"]).issubset(set(base["ineligible-by-terms"])))
         self.assertTrue(set(xref["out_of_scope_deferred_4"]).issubset(set(base["out-of-scope"])))

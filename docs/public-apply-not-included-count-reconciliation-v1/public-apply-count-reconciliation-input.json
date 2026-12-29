@@ -24,9 +24,9 @@
     "stagingPr1921": {
       "repo": "pgextwin/pgextwin-build-staging",
       "pr": 1921,
-      "head": "08bc8f8d0c5f2930665c331a377984cefa4958b3",
+      "head": "74b23059fe0661e0874543285d813b5f8495c93a",
       "itemCount": 24,
-      "notes": "pg_hashids Run 52454301327 completed/failure (Artifact 18119117578); wrappers Owner 2A skip/in-progress maintained; plv8 Run 52452008897 in_progress (not counted as PASS)."
+      "notes": "pg_hashids Run 52461206009 completed/success (Artifact 18120126981, #1913 d7cbe98fa0, #1919 9ac8ee744f); wrappers Owner 2A skip/in-progress maintained; plv8 Run 52452008897 in_progress (not counted as PASS)."
     },
     "catalogPr33": {
       "repo": "pgextwin/catalog",
@@ -105,18 +105,17 @@
     ]
   },
   "pr1921CrossReference": {
-    "in_progress_recommended_include_7": [
+    "in_progress_recommended_include_8": [
       "pg_statsinfo",
       "pg_jsonschema",
       "icu_ext",
       "hll",
+      "pg_hashids",
       "sqlite_fdw",
       "pg_uuidv7",
       "pg_similarity"
     ],
-    "in_progress_hold_failure_1": [
-      "pg_hashids"
-    ],
+    "in_progress_hold_failure_0": [],
     "in_progress_skip_owner_2a_1": [
       "wrappers"
     ],
@@ -148,75 +147,21 @@
   },
   "transitionPatterns": [
     {
-      "patternId": "P1_recommended_pr1921_excluding_pg_hashids_and_plv8",
-      "labelJa": "パターン1: #1921推奨どおり採用（pg_hashids・plv8除外、wrappers維持、据え置き7件現状維持、pgsodium別枠残留）",
+      "patternId": "P1_recommended_pr1921_including_pg_hashids_excluding_plv8",
+      "labelJa": "パターン1: #1921推奨どおり採用（pg_hashids PASS含む・plv8除外、wrappers維持、据え置き7件現状維持、pgsodium別枠残留）",
       "removedFromInProgress": [
         "pg_statsinfo",
         "pg_jsonschema",
         "icu_ext",
         "hll",
+        "pg_hashids",
         "sqlite_fdw",
         "pg_uuidv7",
         "pg_similarity"
       ],
       "remainingInProgress": [
-        "pg_hashids",
         "wrappers",
         "pgsodium"
-      ],
-      "categoryMoves": [],
-      "beforeCounts": {
-        "in-progress": 10,
-        "planned": 7,
-        "ineligible-by-terms": 5,
-        "out-of-scope": 9,
-        "total": 31
-      },
-      "afterCounts": {
-        "in-progress": 3,
-        "planned": 7,
-        "ineligible-by-terms": 5,
-        "out-of-scope": 9,
-        "total": 24
-      },
-      "delta": {
-        "in-progress": -7,
-        "planned": 0,
-        "ineligible-by-terms": 0,
-        "out-of-scope": 0,
-        "total": -7
-      },
-      "outsideCatalog33IncludedOrUpdated": [
-        "pg_jieba",
-        "pg_tokenizer",
-        "zhparser",
-        "pg_graphql",
-        "vectorscale",
-        "pg_parquet",
-        "pg_stat_kcache",
-        "odbc_fdw"
-      ],
-      "excludedNotIncludedImpact": {
-        "pg_hashids": "stays in in-progress (Run 52454301327 failure)",
-        "plv8": "outside catalog#33 31 items (Run 52452008897 in_progress; 0 impact on not-included.json)"
-      }
-    },
-    {
-      "patternId": "P2_recommended_plus_pgsodium_excluding_pg_hashids_and_plv8",
-      "labelJa": "パターン2: #1921推奨どおり＋Group B既完了枠 pgsodium も同時採用（pg_hashids・plv8除外、wrappers維持、据え置き7件現状維持）",
-      "removedFromInProgress": [
-        "pg_statsinfo",
-        "pg_jsonschema",
-        "icu_ext",
-        "hll",
-        "sqlite_fdw",
-        "pg_uuidv7",
-        "pg_similarity",
-        "pgsodium"
-      ],
-      "remainingInProgress": [
-        "pg_hashids",
-        "wrappers"
       ],
       "categoryMoves": [],
       "beforeCounts": {
@@ -251,7 +196,61 @@
         "odbc_fdw"
       ],
       "excludedNotIncludedImpact": {
-        "pg_hashids": "stays in in-progress (Run 52454301327 failure)",
+        "pg_hashids": "included in Pattern 1 (-1 from in-progress; Run 52461206009 PASS, #1913/#1919)",
+        "plv8": "outside catalog#33 31 items (Run 52452008897 in_progress; 0 impact on not-included.json)"
+      }
+    },
+    {
+      "patternId": "P2_recommended_plus_pgsodium_including_pg_hashids_excluding_plv8",
+      "labelJa": "パターン2: #1921推奨どおり＋Group B既完了枠 pgsodium も同時採用（pg_hashids PASS含む・plv8除外、wrappers維持、据え置き7件現状維持）",
+      "removedFromInProgress": [
+        "pg_statsinfo",
+        "pg_jsonschema",
+        "icu_ext",
+        "hll",
+        "pg_hashids",
+        "sqlite_fdw",
+        "pg_uuidv7",
+        "pg_similarity",
+        "pgsodium"
+      ],
+      "remainingInProgress": [
+        "wrappers"
+      ],
+      "categoryMoves": [],
+      "beforeCounts": {
+        "in-progress": 10,
+        "planned": 7,
+        "ineligible-by-terms": 5,
+        "out-of-scope": 9,
+        "total": 31
+      },
+      "afterCounts": {
+        "in-progress": 1,
+        "planned": 7,
+        "ineligible-by-terms": 5,
+        "out-of-scope": 9,
+        "total": 22
+      },
+      "delta": {
+        "in-progress": -9,
+        "planned": 0,
+        "ineligible-by-terms": 0,
+        "out-of-scope": 0,
+        "total": -9
+      },
+      "outsideCatalog33IncludedOrUpdated": [
+        "pg_jieba",
+        "pg_tokenizer",
+        "zhparser",
+        "pg_graphql",
+        "vectorscale",
+        "pg_parquet",
+        "pg_stat_kcache",
+        "odbc_fdw"
+      ],
+      "excludedNotIncludedImpact": {
+        "pg_hashids": "included in Pattern 2 (-1 from in-progress; Run 52461206009 PASS, #1913/#1919)",
         "plv8": "outside catalog#33 31 items (Run 52452008897 in_progress; 0 impact on not-included.json)"
       }
     },
@@ -317,42 +316,42 @@
       {
         "path": "site/data/not-included.json",
         "scope": "data (EN/JA source)",
-        "change": "正式収録が確定した in-progress 項目（パターン1は7件、パターン2は8件）を削除。planned(7)・ineligible-by-terms(5)・out-of-scope(9) は不変。"
+        "change": "正式収録が確定した in-progress 項目（パターン1は8件、パターン2は9件）を削除。planned(7)・ineligible-by-terms(5)・out-of-scope(9) は不変。"
       },
       {
         "path": "site/data/in-progress-candidate.json",
         "scope": "data (EN/JA source)",
-        "change": "inProgressIds を残存 in-progress 集合（パターン1: 3件 / パターン2: 2件）へ更新し、expectedCount・actualCount を一致させる（sourceStatus='verified' 維持）。"
+        "change": "inProgressIds を残存 in-progress 集合（パターン1: 2件 / パターン2: 1件）へ更新し、expectedCount・actualCount を一致させる（sourceStatus='verified' 維持）。"
       },
       {
         "path": "docs/website/in-progress-candidate/en/in-progress.html",
         "scope": "generated EN HTML",
-        "change": "python3 tools/site/render_in_progress_candidate.py により EN 対応中一覧を再生成（残存3件または2件、missingSource 文言0件）。"
+        "change": "python3 tools/site/render_in_progress_candidate.py により EN 対応中一覧を再生成（残存2件または1件、missingSource 文言0件）。"
       },
       {
         "path": "docs/website/in-progress-candidate/ja/in-progress.html",
         "scope": "generated JA HTML",
-        "change": "python3 tools/site/render_in_progress_candidate.py により JA 対応中一覧を再生成（残存3件または2件、missingSource 文言0件）。"
+        "change": "python3 tools/site/render_in_progress_candidate.py により JA 対応中一覧を再生成（残存2件または1件、missingSource 文言0件）。"
       },
       {
         "path": "site/en/not-included.html",
         "scope": "generated EN HTML",
-        "change": "python3 tools/site/build_site.py により EN 非収録4分類ページを再生成（3/7/5/9=24 または 2/7/5/9=23）。"
+        "change": "python3 tools/site/build_site.py により EN 非収録4分類ページを再生成（2/7/5/9=23 または 1/7/5/9=22）。"
       },
       {
         "path": "site/ja/not-included.html",
         "scope": "generated JA HTML",
-        "change": "python3 tools/site/build_site.py により JA 非収録4分類ページを再生成（3/7/5/9=24 または 2/7/5/9=23）。"
+        "change": "python3 tools/site/build_site.py により JA 非収録4分類ページを再生成（2/7/5/9=23 または 1/7/5/9=22）。"
       },
       {
         "path": "tools/site/test_in_progress_candidate.py",
         "scope": "static test",
-        "change": "期待する対応中件数（10 -> 3 または 2）および ID 集合を確定パターンへ整合。"
+        "change": "期待する対応中件数（10 -> 2 または 1）および ID 集合を確定パターンへ整合。"
       },
       {
         "path": "tools/site/test_not_included_classification.py",
         "scope": "static test",
-        "change": "期待する4分類件数（10/7/5/9=31 -> 3/7/5/9=24 または 2/7/5/9=23）を確定パターンへ整合。"
+        "change": "期待する4分類件数（10/7/5/9=31 -> 2/7/5/9=23 または 1/7/5/9=22）を確定パターンへ整合。"
       }
     ],
     "verificationCommandsAfterApply": [
