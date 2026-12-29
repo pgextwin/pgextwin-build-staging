@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline consistency/readback and unittest suite for integrated OWNER-DECISION-SUMMARY."""
+"""Offline consistency/readback and unittest suite for final integrated OWNER-DECISION-SUMMARY."""
 import copy
 import json
 import pathlib
@@ -29,6 +29,11 @@ def readback(data, md_text):
     need(data["candidateOnly"] is True, "must be candidateOnly")
     need(data["progress"]["integratedSummaryUpdateBefore"] == "0/1", "before drift")
     need(data["progress"]["integratedSummaryUpdateAfter"] == "1/1", "after drift")
+    need(data["progress"]["consolidatedDecisionInputReadyBefore"] == "0/1", "ready before drift")
+    need(data["progress"]["consolidatedDecisionInputReadyAfter"] == "1/1", "ready after drift")
+
+    for key in ("pgStatsinfo", "c1", "b3", "b4"):
+        need(key in data["sourceDeltas"], f"missing sourceDelta {key}")
 
     parent = data["parentNumeratorsUnchanged"]
     expected_parent = {
@@ -72,13 +77,19 @@ def readback(data, md_text):
     need(c1["zeroTechnicalIncompleteClaimRemoved"] is True, "zero technical incomplete not removed")
 
     b4 = sec["b4"]
-    need(b4["status"] == "awaiting-dot-probes", "B4 status drift")
-    need(b4["finalized"] is False, "B4 must not be finalized while dot probes run")
-    need(b4["duplicateWorkAvoided"] is True, "B4 duplicate work violation")
+    need(b4["finalized"] is False, "B4 must not be finalized")
+    need(b4["centralContractRuntimeMeasuredAccepted"] == "2/4", "B4 central runtime count drift")
     obs = b4["observedSnapshotOnly"]
-    need(obs["pg_jsonschema"]["runId"] == 52429655004, "pg_jsonschema run drift")
-    need(obs["wrappers"]["runId"] == 52429660963, "wrappers run drift")
-    need(obs["vectorscale"]["runId"] == 52429666400, "vectorscale run drift")
+    need(obs["pg_jsonschema"]["runId"] == 52429655004 and obs["pg_jsonschema"]["countedAsSuccess"] is True, "pg_jsonschema drift")
+    for fail_name, fail_run in (("wrappers", 52429660963), ("vectorscale", 52429666400)):
+        need(obs[fail_name]["runId"] == fail_run, f"{fail_name} run drift")
+        need(obs[fail_name]["status"] == "failure", f"{fail_name} status drift")
+        need(obs[fail_name]["failureCauseStatus"] == "unconfirmed", f"{fail_name} failure cause drift")
+        need(obs[fail_name]["countedAsSuccess"] is False, f"{fail_name} must not be counted as success")
+
+    need(sec["deferredFive"]["newPrepAdded"] is False, "deferredFive prep added")
+    need(sec["groupA"]["newPrepAdded"] is False and sec["groupA"]["numerator"] == "0/3", "groupA drift")
+    need(sec["odbcFdw"]["newPrepAdded"] is False and sec["odbcFdw"]["numerator"] == "0/1", "odbcFdw drift")
 
     lim = data["limitations"]
     need(lim["formalDecisionsMade"] is False, "decision invented")
@@ -89,6 +100,8 @@ def readback(data, md_text):
     # Markdown guardrails
     need("技術未完は 0 件" not in md_text and "技術未完 0 件" not in md_text, "forbidden C1 overstatement in MD")
     need("Run 0 件" not in md_text, "stale pg_statsinfo Run 0 claim still in MD")
+    need("52429666400` `queued" not in md_text, "stale vectorscale queued claim still in MD")
+    need("一括判断入力整理 `0/1 → 1/1`" in md_text, "missing progress line in MD")
     return True
 
 
@@ -104,7 +117,8 @@ class TestOwnerDecisionSummaryIntegrated(unittest.TestCase):
     def test_negative_mutations_rejected(self):
         mutations = [
             lambda a, m: (a["reconciledSections"]["b3"].update(functionalGuaranteeMeasured="2/3"), m),
-            lambda a, m: (a["reconciledSections"]["b4"].update(finalized=True), m),
+            lambda a, m: (a["reconciledSections"]["b4"]["observedSnapshotOnly"]["wrappers"].update(countedAsSuccess=True), m),
+            lambda a, m: (a["reconciledSections"]["b4"]["observedSnapshotOnly"]["vectorscale"].update(countedAsSuccess=True), m),
             lambda a, m: (a["reconciledSections"]["pgStatsinfo"].update(catalogCliMeasured="1/1"), m),
             lambda a, m: (a["limitations"].update(formalDecisionsMade=True), m),
             lambda a, m: (a, m + "\n技術未完は 0 件"),

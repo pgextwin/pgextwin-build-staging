@@ -1,32 +1,24 @@
-# 公開直前一括判断 オーナー提示用サマリー（統合更新版・1回判断用）
+# 公開直前一括判断 オーナー提示用サマリー（最終統合版・1回判断用）
 
-- 作成・統合更新日: `2026-12-29`
+- 作成・最終統合日: `2026-12-29`
 - 対象パック: `pre-release-consolidated-decision-input-v1`（staging ドラフトPR `#1889`）
-- 統合反映元: B3 delta（`b3-decision-evidence-delta.json`）・`pg_statsinfo` delta（`pg-statsinfo-decision-evidence-delta.json`）・C1 delta（`c1-decision-evidence-delta.json`）・`#1895`（HEAD `370d7986fbbdab83d2cf9e26deeda5edd76f0e99`）
-- 今回の進捗: **統合サマリー更新 `0/1 → 1/1`**（判断そのもの・正式収録・公開・署名・マージ・上流送信・`workflow_dispatch` は未実施）
-- 親分子・正式分子（すべて不変）: `pg_statsinfo` 移植 `0/1`・グループC1 `0/3`・グループB候補 `14/26`（B4 正式 `0/5`）・グループA `0/3`・`odbc_fdw` `0/1`・上流承認 `24/79`／実送信 `24/79`（新規分母・新規ゲート・新規未完了項目の追加なし）
+- 統合反映元: `pg_statsinfo` delta（`pg-statsinfo-decision-evidence-delta.json`）・C1 delta（`c1-decision-evidence-delta.json`）・B3 delta（`b3-decision-evidence-delta.json`）・B4 delta（`b4-decision-evidence-delta.json`）・`#1895`（HEAD `370d7986fbbdab83d2cf9e26deeda5edd76f0e99`）
+- 今回の進捗: **一括判断入力整理 `0/1 → 1/1`**（判断そのもの・正式収録・公開・署名・マージ・上流送信・`workflow_dispatch` は未実施）
+- 親分子・正式分子（すべて不変）: `pg_statsinfo` `0/1`・グループC1 `0/3`・グループB候補 `14/26`（B4 `0/5`）・グループA `0/3`・`odbc_fdw` `0/1`・上流承認 `24/79`／実送信 `24/79`（新規分母・新規ゲート・新規未完了項目の追加なし）
 
-## 全体の到達状況と残る確認事項（実測証跡ベース）
+## 全対象マトリクス（probe／機能保証実測／中央接続ready／判断の現在値）
 
-- **B3（対象3: `pg_parquet`・`parquet_fdw`・`parquet_s3_fdw` ＋ 据え置き `pg_mooncake`）**:
-  - 実証拠確定値: **probe 成功 `1/3`**・**機能保証実測 `1/3`**（`pg_parquet` Run `52419530924` / Artifact `18104311785` のみ PASS）・**中央接続 ready `2/3`**（`pg_parquet` `#1886`＋`parquet_fdw` `#1883`、うち実測裏付けありは `pg_parquet` の `1/3`）・**`pg_mooncake` 据え置き判断 `0/1`**。
-  - `pg_graphql` は **グループ B4 所属**であり、B3 には含めません（旧 `#1889` 先頭 JSON の `b3FunctionalGuarantee: "2/3"` は実証拠どおり `1/3` へ訂正済み）。
-- **`pg_statsinfo`**:
-  - `-r Summary` 2 スナップショット差分は **PG18 で既に PASS 済み**（`#1858` Run `52392486265` / Artifact `18090283787`, `nativeSummary.status=PASS`, `snapshotIds=[1,2]`, `summaryFieldsMatched=10`, `reporterListRowsMatched=2`, `reporterExit=0`）。`#1879`（HEAD `db353003fd45e8a15b736cf6a04c9e7aa1cc768a`）完了済み・再 dispatch 不要。
-  - **PG19 Run `52352963762`（`#1790` / Artifact `18073578763`, `upstreamDeclaredSupport=false`）は実験枠として分離**。
-  - 残る技術実測は **dot 担当 `#1857` の Catalog/CLI Windows ネイティブ実測 `0/1` のみ**（`dotnetCompile=NOT_RUN`, `windowsNative=NOT_RUN`）。
-- **C1（`pg_jieba`・`pg_tokenizer`・`zhparser`）**:
-  - 実証拠確定値: **probe 成功 `3/3`**・**機能保証実測 `3/3`**・**中央接続 ready `3/3`**（完了済み非表示・証拠記録のみ）・**正式収録判断 `0/3`**。
-  - ただし `pg_tokenizer` は **`centralCandidatePackageMeasured=null`**・**`fullTransitiveNoticeClosure=false`**・**PG19 現状不可（上流 `pgrx =0.16.1` 固定）** を明示しており、C1 全体を一律に未完ゼロと総括しません。
-- **B4（`pg_graphql`・`pg_jsonschema`・`vectorscale`・`wrappers`）— dot 実測待ち（現状値のみ・未確定）**:
-  - dot が最新 probe を実行中のため、B4 の数値は確定扱いせず現状値のみ記載します（重複作業なし）:
-    - `pg_jsonschema`: Run `52429655004` `success`
-    - `wrappers`: Run `52429660963` `failure`（既存 PG18 `auth0_fdw` 21/21 Run `52418443528`・PG15/16 基本プローブ PASS `#1884` HEAD `7958e011` あり、`formalFeatureScopeSelected: false`）
-    - `vectorscale`: Run `52429666400` `queued`
-    - `pg_graphql`: `#1872` Run `52412980044`・`#1888` Run `52422276696` `success`（`#1895` 収録済み）
-- **据え置き判断のみの対象（深追いせず今回公開バッチから除外）**:
-  - B3 `parquet` 系 2 件（`parquet_fdw`・`parquet_s3_fdw`、2026-12-29 09:23 JST 採用の agy 案基準）＋据え置き 5 件（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`）。
-  - 厳密には **据え置き判断のみではない**（`pg_statsinfo` の `#1857` Catalog/CLI Windows ネイティブ実測 `0/1`、および B4 の dot 実測待ち・`wrappers` `formalFeatureScopeSelected: false` が残存）。
+| 区分・対象 | probe 成功 | 機能保証実測（Run緑＋receipt検収） | 中央接続 ready（stagingドラフトPR＋静的テストPASS） | 最新中央実測・残確認事項 | 正式収録判断 |
+|---|---|---|---|---|---|
+| **`pg_statsinfo`** | **PASS**（PG18 `52392486265`／PG19実験 `52352963762`） | **PASS**（PG18 `-r Summary` 2スナップショット差分 PASS・再dispatch不要、`#1879` 完了） | **READY（実測裏付けあり）**（`#1858`・`#1879`） | **残る技術実測**: dot 担当 `#1857` Catalog/CLI Windows ネイティブ実測 **`0/1`** のみ（PG19 Run `52352963762` は実験枠分離） | **判断待ち `0/1`** |
+| **C1 3件**（`pg_jieba`・`pg_tokenizer`・`zhparser`） | **`3/3`**（`pg_jieba`/`zhparser` PG15–19、`pg_tokenizer` PG15–18） | **`3/3`**（`#1880`/`#1892`, `#1882`/`#1890`, `#1881`/`#1891`） | **`3/3`**（完了済み非表示・証拠記録のみ） | `pg_tokenizer`: `centralCandidatePackageMeasured=null`, `fullTransitiveNoticeClosure=false`, **PG19 現状不可（`pgrx =0.16.1` 固定）** | **判断待ち `0/3`** |
+| **B3 対象3件**（`pg_parquet`・`parquet_fdw`・`parquet_s3_fdw`） | **`1/3`**（`pg_parquet` のみ） | **`1/3`**（`pg_parquet` Run `52419530924` / Artifact `18104311785` のみ） | **`2/3`**（`#1886`＋`#1883`、実測裏付けあり `1/3`） | `parquet_fdw`（`52408785312`/`52412643080` fail）・`parquet_s3_fdw`（`52412060440` fail）は深追いせず据え置き退避（`pg_graphql` は B4） | **判断待ち**（B 親 `14/26` 不変） |
+| **B4 対象4件**（`pg_graphql`・`pg_jsonschema`・`vectorscale`・`wrappers`） | **`4/4`**（既存プローブ） | **既存プローブ `4/4`**／**最新 dot 中央実測 `2/4`** | **`4/4`**（`#1872`/`#1888`, `#1885`, `#1887`, `#1884`） | PASS: `pg_graphql`・`pg_jsonschema`（Run `52429655004` / Artifact `18106247960`）。**失敗 2 件（成功に数えない・原因未確定）**: `wrappers` Run **`52429660963` failure**・`vectorscale` Run **`52429666400` failure** | **判断待ち `0/5`**（`zombodb` 含む） |
+| **据え置き 5件**（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`） | 対象外 | 対象外 | 対象外 | 新規準備なし（`pg_mooncake` `0/1`・`zombodb` `0/1` 含む `out-of-scope` 維持確認） | **判断待ち** |
+| **グループA 3件**（`pg_stat_kcache`・`pg_uuidv7`・`pg_similarity`） | 既存実測済み | 既存実測済み | 既存準備済み（新規準備なし） | 追加準備なし（`pg_uuidv7` MPL-2.0 ソース確認含む） | **判断待ち `0/3`** |
+| **`odbc_fdw` 1件** | 既存実測済み（PG15–19） | 既存実測済み（Run `52308418807`） | 既存準備済み（新規準備なし） | 追加準備なし（5 パッケージ＋5 NOTICE ZIP 検証済み） | **判断待ち `0/1`** |
+
+- 厳密には **据え置き判断のみではない**（`pg_statsinfo` の dot `#1857` Catalog/CLI Windows ネイティブ実測 `0/1`、B4 の失敗 2 件［`wrappers` Run `52429660963`・`vectorscale` Run `52429666400`、原因未確定］、および `wrappers` の `formalFeatureScopeSelected: false` が未確定のまま残存）。
 
 ## クイック判断一覧（D1〜D7）
 
@@ -34,11 +26,11 @@
 |---|---|---|---|
 | **D1** | `pg_statsinfo`（PG18 監視セット単枠） | **A: 条件付き正式収録**（dot `#1857` Catalog/CLI 実測 PASS + 承認後） | Catalog/CLI 実測 `0/1` 待ち |
 | **D2** | グループC1 3件（`pg_jieba`・`pg_tokenizer`・`zhparser`） | **A: 3件まとめて正式収録**（`pg_tokenizer` は PG15–18・PG19 非対応注記付き） | 判断待ち（`0/3`） |
-| **D3** | グループB4対象4件（`pg_graphql`・`pg_jsonschema`・`vectorscale`・`wrappers`） | **dot 実測待ち**（完了後に `pg_graphql`/`pg_jsonschema`/`vectorscale`＋`wrappers` 範囲を判断） | dot 実測待ち（未確定） |
+| **D3** | グループB4対象4件（`pg_graphql`・`pg_jsonschema`・`vectorscale`・`wrappers`） | **dot 実測待ち**（中央実測 `2/4` PASS・失敗 2 件原因未確定） | 中央実測 `2/4`・失敗 2 件未確定 |
 | **D4** | グループB3（`pg_parquet`・B既完了14件・`parquet_fdw`/`parquet_s3_fdw`） | **A: `pg_parquet`＋既完了14件を正式収録** ＋ **C: parquet系2件は据え置き退避確定** | B3 機能保証 `1/3`・据え置き確定 |
-| **D5** | 据え置き 5件（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`） | **A: 5件すべて据え置き（`out-of-scope` 維持）確定** | 据え置き確認のみ（`pg_mooncake` `0/1`） |
-| **D6** | グループA 3件（`pg_stat_kcache`・`pg_uuidv7`・`pg_similarity`） | **A: 3件まとめて正式収録** | 即時承認候補（`0/3`） |
-| **D7** | `odbc_fdw` 1件（PG15–19 正式収録更新） | **A: 正式収録更新を承認** | 即時承認候補（`0/1`） |
+| **D5** | 据え置き 5件（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`） | **A: 5件すべて据え置き（`out-of-scope` 維持）確定** | 据え置き確認のみ |
+| **D6** | グループA 3件（`pg_stat_kcache`・`pg_uuidv7`・`pg_similarity`） | **A: 3件まとめて正式収録** | 新規準備なし・判断待ち（`0/3`） |
+| **D7** | `odbc_fdw` 1件（PG15–19 正式収録更新） | **A: 正式収録更新を承認** | 新規準備なし・判断待ち（`0/1`） |
 
 ## D1. `pg_statsinfo`（PG18 監視セット単枠）
 
@@ -68,20 +60,20 @@
 - **推奨とその理由**: **選択肢 A**（`pg_tokenizer` の閉包 NOTICE を厳格条件にする場合は選択肢 B）。3 件とも機能保証実測と中央契約まで揃っており、`pg_jieba`・`zhparser` は中央 ZIP メンバー実測まで完了済み。`pg_tokenizer` は PG19 非対応（`pgrx =0.16.1` 固定）・`centralCandidatePackageMeasured=null`・`fullTransitiveNoticeClosure=false` の制約を明示した上で判断できる。
 - **判断を保留した場合の影響**: 全文検索系 3 件（C1 正式 `0/3`）が今回公開に含まれず、非収録ページ「対応中」に滞留したままとなる。
 
-## D3. グループB4対象4件（`pg_graphql`・`pg_jsonschema`・`vectorscale`・`wrappers`）— dot 実測待ち
+## D3. グループB4対象4件（`pg_graphql`・`pg_jsonschema`・`vectorscale`・`wrappers`）— 中央実測 `2/4`・失敗 2 件未確定
 
-- **何を決めるのか**: dot による最新 probe 実測完了後に、B4 対象 4 件（`pg_graphql` は B4 所属であり B3 ではない）の正式収録可否、`pg_jsonschema` の `site/data/not-included.json` 同時削除、および `wrappers` の正式採用 FDW feature 範囲（`formalFeatureScopeSelected: false`）と対応 PG 範囲を決める。
+- **何を決めるのか**: 中央実測 PASS 済みの 2 件（`pg_graphql`・`pg_jsonschema`）と、最新 dot 中央 Run が失敗した 2 件（`wrappers` Run `52429660963`・`vectorscale` Run `52429666400`、いずれも原因未確定・成功扱いしない）の正式収録可否・順序、`pg_jsonschema` の `site/data/not-included.json` 同時削除、`wrappers` の採用 FDW feature 範囲（`formalFeatureScopeSelected: false`）を決める。
 - **選択肢**:
-  - **dot 実測完了後に確定**:
-    - `pg_graphql`・`pg_jsonschema`・`vectorscale`: **A1**: 正式収録（PG15–18） ／ **A2**: 個別選別・見送り
-    - `wrappers`: **B1**: 採用 FDW 範囲確定後に条件付き正式収録 ／ **B2**: 今回は見送り（次バッチへ繰越）
-- **根拠となる実測・証跡**（現状値のみ・確定扱いしない）:
+  - **A**: 中央実測 PASS 済み 2 件（`pg_graphql`・`pg_jsonschema`）を先行収録判断し、失敗 2 件（`wrappers`・`vectorscale`）は原因確認・再実測後または次バッチへ分離
+  - **B**: B4 対象 4 件すべてを dot 実測待ちのまま保留し、失敗 2 件の原因確定後にまとめて判断
+- **根拠となる実測・証跡**:
+  - **B4 確定集計**: 既存機能保証プローブ `4/4`・中央接続 ready（静的ドラフトPR＋静的テストPASS）`4/4`・**最新 dot 中央接続実測 `2/4`**（`pg_graphql`・`pg_jsonschema` のみ PASS；失敗 2 件は成功に数えない）
   - `pg_graphql`（B4 所属）: `#1872` Run `52412980044` PASS（Artifact `18100068492`）＋`#1888` Run `52422276696` PASS（Artifact `18104131476`、`#1895` 収録済み）
-  - `pg_jsonschema`: 既存 `#1871` Run `52409062714` PASS ＋ **dot 最新 probe Run `52429655004` `success`**（検収待ち）
-  - `wrappers`: 既存 `#1876` Run `52418443528` PASS（PG18 `auth0_fdw` 21/21、`formalFeatureScopeSelected: false`）＋ `#1884`（HEAD `7958e011`、PG15/16 基本プローブ PASS 照合済み）＋ **dot 最新 probe Run `52429660963` `failure`**（dot 実測待ち）
-  - `vectorscale`: 既存 `#1874` Run `52412324972` PASS ＋ **dot 最新 probe Run `52429666400` `queued`**（dot 実測待ち）
-- **推奨とその理由**: **現時点は dot 実測待ち（B4 数値は確定扱いしない）**。dot が `pg_jsonschema` / `wrappers` / `vectorscale` の最新 probe を進行中のため、結果出揃い・検収後に最終判定するのが安全。
-- **判断を保留した場合の影響**: B4 正式 `0/5` の確定および `pg_jsonschema` の `not-included.json` 同時削除・非収録ページ件数確定（`#1850`）は dot 実測完了後となる。
+  - `pg_jsonschema`: 既存 `#1871` Run `52409062714` PASS ＋ **dot 最新中央 PG18 probe Run `52429655004` `success`（Artifact `18106247960` 検収済み、`30/30 passed`, `adapterOutputExact=3`, `exactZipPlacements=17`）**
+  - `wrappers`: 既存 `#1876` Run `52418443528` PASS（PG18 `auth0_fdw` 21/21、`formalFeatureScopeSelected: false`）＋ `#1884`（HEAD `7958e011`）＋ **dot 最新中央アダプタ Run `52429660963` `failure`（Artifact `18107190603`、原因未確定・成功扱いしない）**
+  - `vectorscale`: 既存 `#1874` Run `52412324972` PASS ＋ `#1887` ＋ **dot 最新中央ネイティブ PG18 probe Run `52429666400` `failure`（Artifact `18107223297`、原因未確定・成功扱いしない）**
+- **推奨とその理由**: **選択肢 A または B（現時点は失敗 2 件の原因未確定・dot 実測待ち）**。`pg_graphql`・`pg_jsonschema` は中央実測まで検収済みである一方、`wrappers`（Run `52429660963`）と `vectorscale`（Run `52429666400`）は失敗・原因未確定のため成功扱いせず、分離判断または再確認待ちとするのが安全。
+- **判断を保留した場合の影響**: B4 正式 `0/5` の確定および `pg_jsonschema` の `not-included.json` 同時削除・非収録ページ件数確定（`#1850`）が後ろ倒しとなる。
 
 ## D4. グループB3（`pg_parquet`・`parquet_fdw`・`parquet_s3_fdw`＋B既完了14件）
 
@@ -103,12 +95,12 @@
 
 ## D5. 据え置き 5 件（`zombodb`・`pg_mooncake`・`citus`・`documentdb`・`pg_net`）
 
-- **何を決めるのか**: 5 件すべてを今回公開バッチ対象外とし、非収録ページの `out-of-scope`（対象外）維持を確定するか（B3 枠の `pg_mooncake` 据え置き判断 `0/1` を含む）。
+- **何を決めるのか**: 5 件すべてを今回公開バッチ対象外とし、非収録ページの `out-of-scope`（対象外）維持を確定するか（B3 枠の `pg_mooncake` 据え置き判断 `0/1`、B4 枠の `zombodb` 据え置き判断 `0/1` を含む）。
 - **選択肢**:
   - **A（推奨）**: 5 件すべて据え置き・`out-of-scope` 維持で確定
   - **B**: 一部を別区分へ再分類（今回公開バッチでの新規実装は行わない）
 - **根拠となる実測・証跡**:
-  - `#1866` および各調査 PR: `zombodb`（`#1862`、上流アーカイブ済・PG 13–15 のみ）、`pg_mooncake`（`#1861`、Windows ビルド基盤未成立・`catalog#33` 整合、据え置き判断 `0/1`）、`citus` / `documentdb` / `pg_net`（`#1863`、MSVC 非対象または Linux/POSIX 専用依存）。新規準備なし。
+  - `#1866` および各調査 PR: `zombodb`（`#1862`、上流アーカイブ済・PG 13–15 のみ）、`pg_mooncake`（`#1861`、Windows ビルド基盤未成立・`catalog#33` 整合）、`citus` / `documentdb` / `pg_net`（`#1863`、MSVC 非対象または Linux/POSIX 専用依存）。新規準備なし・判断待ち。
 - **推奨とその理由**: **選択肢 A**。いずれも Windows 版としての成立条件を欠いており、`out-of-scope` 維持で公開範囲を明確にできる。
 - **判断を保留した場合の影響**: 非収録 4 分類（`#1850`）の `out-of-scope` 件数および公開説明文言が確定しない。
 
@@ -119,7 +111,7 @@
   - **A（推奨）**: 3 件まとめて正式収録承認
   - **B**: 個別選別・見送り
 - **根拠となる実測・証跡**:
-  - `pg_stat_kcache`（`#1848` / `#1824`）、`pg_uuidv7`（`#1843` / `#1824`、MPL 対応ソース入力あり）、`pg_similarity`（`#1845` / `#1824`、Test Contract 直接入力あり）。既存実測済み・新規準備なし。
+  - `pg_stat_kcache`（`#1848` / `#1824`）、`pg_uuidv7`（`#1843` / `#1824`、MPL 対応ソース入力あり）、`pg_similarity`（`#1845` / `#1824`、Test Contract 直接入力あり）。既存実測済み・新規準備なし・判断待ち。
 - **推奨とその理由**: **選択肢 A**。追加の技術検証が不要であり、正式ビルド・署名承認のみで公開へ進める。
 - **判断を保留した場合の影響**: 検証完了済みの 3 件が今回公開バッチに乗らず、リリース反映が次回へ持ち越される。
 
@@ -130,11 +122,11 @@
   - **A（推奨）**: 正式収録更新を承認
   - **B**: 今回は更新を見送り
 - **根拠となる実測・証跡**:
-  - `#1841`（Run `52308418807` PASS・5 パッケージ + 5 NOTICE ZIP 全量検証）、`#1824`、`#1751`。既存実測 PASS 済み・新規準備なし。
+  - `#1841`（Run `52308418807` PASS・5 パッケージ + 5 NOTICE ZIP 全量検証）、`#1824`、`#1751`。既存実測 PASS 済み・新規準備なし・判断待ち。
 - **推奨とその理由**: **選択肢 A**。PG15–19 全枠と NOTICE ZIP まで検証済みで、残る作業は正式署名とレジストリ更新適用のみ。
 - **判断を保留した場合の影響**: `odbc_fdw` の PG15–19 最新配布とレジストリ更新が今回バッチに反映されない。
 
 ## オーナー回答用 1 行テンプレート（コピー用）
 
-- 推奨ベース（D3 は dot 実測完了後に確定）:
-  `D1: A（#1857実測PASS後） / D2: A（pg_tokenizer PG15-18） / D3: dot実測待ち / D4: A + C / D5: A / D6: A / D7: A`
+- 推奨ベース（D3 は中央実測 2/4 先行または失敗 2 件原因確認後に判断）:
+  `D1: A（#1857実測PASS後） / D2: A（pg_tokenizer PG15-18） / D3: A（pg_graphql・pg_jsonschema先行）または B（dot実測待ち） / D4: A + C / D5: A / D6: A / D7: A`
