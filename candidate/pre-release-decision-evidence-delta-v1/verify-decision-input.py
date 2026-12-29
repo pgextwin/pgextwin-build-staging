@@ -33,6 +33,30 @@ def readback(data):
     need(set(data["baseDecisionInput"]["appliesOnlyTo"]) == NAMES, "scope drift")
     evidence = data["evidence"]
     used = [str(run) for row in rows.values() for run in row["runs"]]
+    # Extra observed evidence for the already-existing B6 candidate is not
+    # part of the original eight-target decision delta or any formal numerator.
+    extra = data.get("existingB6TechnicalObservations", [])
+    need(len(extra) <= 1 and all(x["id"] == "pgsodium" and x["group"] == "B6" for x in extra),
+         "supplementary B6 observation scope drift")
+    for x in extra:
+        b = evidence[str(x["runId"])]
+        o = b["observed"]
+        m = x["technical"]
+        need(x["head"] == b["head"] == o["head"] and x["pr"] == b["pr"] and
+             x["artifactId"] == b["artifactId"] and x["pgMajor"] == o["pgMajor"] == 17 and
+             x["candidateOnly"] is True and x["formalCounterChanged"] is False and
+             x["existingTargetScopeChanged"] is False and x["formalReady"] is False,
+             "supplementary B6 candidate identity/scope drift")
+        need(all(o[k] == m[k] for k in ("centralAdapterBoundary", "centralSmokeBoundary",
+                 "existingK4", "centralResolverUsed", "licenseReferences", "installMembers",
+                 "zipMembers", "zipSha256", "keyManagementTested", "originalUpload", "formalRedistribution")),
+             "supplementary B6 receipt projection drift")
+        need(o["centralAdapterBoundary"] and o["centralSmokeBoundary"] and o["existingK4"] and
+             o["centralResolverUsed"] and o["keyManagementTested"] is False and
+             o["originalUpload"] is False and o["formalRedistribution"] is False and
+             all(x["unprovided"].values()),
+             "supplementary B6 candidate/formal distinction drift")
+        used.append(str(x["runId"]))
     need(len(set(used)) == len(used) and set(used) == set(evidence), "receipt link drift")
     for run in used:
         b = evidence[run]
@@ -224,6 +248,13 @@ def self_test(data, raw=None):
             lambda a: next(t for t in a["targets"] if t["id"] == "zhparser")["technical"].update(followupCentralInstall=14),
             lambda a: a["evidence"][zk]["observed"].update(commonSmokeExecuted=False),
             lambda a: a["evidence"][zk]["observed"].update(centralProductionApplied=True),
+        ])
+    if data.get("existingB6TechnicalObservations"):
+        bk = str(data["existingB6TechnicalObservations"][0]["runId"])
+        mutation_cases.extend([
+            lambda a: a["existingB6TechnicalObservations"][0].update(formalCounterChanged=True),
+            lambda a: a["evidence"][bk]["observed"].update(keyManagementTested=True),
+            lambda a: a["existingB6TechnicalObservations"][0]["technical"].update(zipMembers=32),
         ])
     for mutation in mutation_cases:
         altered = copy.deepcopy(data)
