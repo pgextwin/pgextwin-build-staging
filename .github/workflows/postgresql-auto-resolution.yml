@@ -20,6 +20,8 @@ on:
       - scripts/resolve_postgresql.py
       - scripts/resolve-postgresql.ps1
       - tests/test_resolve_postgresql.py
+      - scripts/check_postgresql_update.py
+      - tests/test_check_postgresql_update.py
       - .github/workflows/postgresql-auto-resolution.yml
 
 permissions:
@@ -35,6 +37,8 @@ jobs:
           persist-credentials: false
       - name: Unit tests (network mocked)
         run: python3 -m unittest discover -s tests -v
+      - name: Warn if a newer PostgreSQL minor is available (warn-only)
+        run: python3 scripts/check_postgresql_update.py --metadata metadata/postgresql.json
 
   resolve-windows:
     runs-on: windows-2022
