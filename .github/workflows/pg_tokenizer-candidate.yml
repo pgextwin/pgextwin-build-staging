@@ -80,8 +80,68 @@ jobs:
           & $pgConfig --version
           if ($LASTEXITCODE -ne 0) { throw "pg_config.exe --version failed: $LASTEXITCODE" }
           "PG_ROOT=$pgRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PG_RECEIPT_PATH=$receipt" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           (Join-Path $pgRoot 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Check whether pg_tokenizer candidate adapter is present on this branch
+        id: adapter_check
+        shell: pwsh
+        run: |
+          $present = Test-Path -LiteralPath './candidate/pg_tokenizer-central-win32/adapter.ps1' -PathType Leaf
+          $val = if ($present) { 'true' } else { 'false' }
+          "present=$val" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "pg_tokenizer candidate adapter present: $val"
+      - name: Verify auto-resolved PostgreSQL ${{ matrix.pg }} EDB ZIP cluster (adapter-absent guard)
+        if: steps.adapter_check.outputs.present != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pg = $env:PG_ROOT
+          $receiptJson = Get-Content -LiteralPath $env:PG_RECEIPT_PATH -Raw | ConvertFrom-Json
+          $resolvedEntry = if ($receiptJson.resolved) { $receiptJson.resolved[0] } else { $receiptJson }
+          $data = Join-Path $env:RUNNER_TEMP 'pg-auto-smoke-data'
+          $log = Join-Path $env:RUNNER_TEMP 'pg-auto-smoke.log'
+          & "$pg/bin/initdb.exe" -D $data -U postgres --auth=trust -E UTF8 --no-instructions
+          if ($LASTEXITCODE -ne 0) { throw "initdb.exe failed: $LASTEXITCODE" }
+          @("port = 15579", "listen_addresses = '127.0.0.1'") | Add-Content (Join-Path $data 'postgresql.conf') -Encoding ascii
+          $started = $false
+          $sqlVersion = ''
+          try {
+            & "$pg/bin/pg_ctl.exe" -D $data -l $log -w -t 60 start
+            if ($LASTEXITCODE -ne 0) { throw "pg_ctl.exe start failed: $LASTEXITCODE" }
+            $started = $true
+            $sqlVersion = (& "$pg/bin/psql.exe" -h 127.0.0.1 -p 15579 -U postgres -d postgres -tAc "SELECT version();").Trim()
+            if ($LASTEXITCODE -ne 0 -or $sqlVersion -notmatch 'PostgreSQL 18') { throw "Unexpected SELECT version() output: $sqlVersion" }
+            Write-Host "Cluster smoke SELECT version(): $sqlVersion"
+          } finally {
+            if ($started) {
+              & "$pg/bin/pg_ctl.exe" -D $data -m fast -w -t 60 stop
+              if ($LASTEXITCODE -ne 0) { throw "pg_ctl.exe stop failed: $LASTEXITCODE" }
+            }
+          }
+          $outReceipt = @{
+            status = 'pass'
+            mode = 'adapter-absent-pg-auto-resolution-smoke'
+            adapterPresent = $false
+            pgMajor = 18
+            resolvedVersion = $resolvedEntry.version
+            resolvedSha256 = $resolvedEntry.sha256
+            resolvedSource = $resolvedEntry.source
+            sqlVersion = $sqlVersion
+            clusterSmokePassed = $true
+            head = (git rev-parse HEAD).Trim()
+            candidateOnly = $true
+            formalRedistribution = $false
+          }
+          $outReceipt | ConvertTo-Json | Set-Content (Join-Path $env:RUNNER_TEMP 'pg-auto-resolution-wf-switch-receipt.json') -Encoding utf8NoBOM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.adapter_check.outputs.present != 'true'
+        with:
+          name: pg-auto-resolution-wf-switch-receipt
+          path: ${{ runner.temp }}/pg-auto-resolution-wf-switch-receipt.json
+          retention-days: 7
+          if-no-files-found: error
       - name: Prepare Rust, libclang and cargo-pgrx 0.16.1
+        if: steps.adapter_check.outputs.present == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -95,6 +155,7 @@ jobs:
           $cargoBin = Join-Path $extra['CARGO_HOME'] 'bin'
           $cargoBin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       - name: Execute central adapter and existing baseline
+        if: steps.adapter_check.outputs.present == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -108,6 +169,7 @@ jobs:
             if ((Get-FileHash $src).Hash -cne (Get-FileHash $dst).Hash) { throw "Adapter/install mismatch: $($entry.path)" }
           }
       - name: Execute existing Test Contract v2 against fresh PG18 cluster
+        if: steps.adapter_check.outputs.present == 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -136,6 +198,7 @@ jobs:
           if ($info.smokeChecksPassed -ne 12) { throw 'Baseline checks incomplete' }
           @{status='pass';pgMajor=18;candidateOnly=$true;head=(git rev-parse HEAD).Trim();baselineChecks=$info.smokeChecksPassed;contractAssertions=9;scenarios=$contract.functionalScenarios.Count;zipSha256=$info.zipSha256;dllSha256=$info.dllSha256;originalUpload=$false;formalRedistribution=$false} | ConvertTo-Json | Set-Content (Join-Path $env:RUNNER_TEMP 'pg_tokenizer-pg18-contract-receipt.json') -Encoding utf8NoBOM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.adapter_check.outputs.present == 'true'
         with:
           name: pg_tokenizer-pg18-contract-receipt
           path: ${{ runner.temp }}/pg_tokenizer-pg18-contract-receipt.json

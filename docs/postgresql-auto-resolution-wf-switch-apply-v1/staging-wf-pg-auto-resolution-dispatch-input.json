@@ -51,7 +51,8 @@
         "Step 'Warn if a newer PostgreSQL minor is available (warn-only)' runs scripts/check_postgresql_update.py --metadata metadata/postgresql.json and exits 0 (emits ::warning + GITHUB_STEP_SUMMARY only on minor diff; no auto-update, no build stop).",
         "Step 'Prepare PostgreSQL 18 (versions.json + EDB ZIP auto-resolution)' runs scripts/resolve-postgresql.ps1 download --major 18 --dest-dir ... --receipt ... with zero Chocolatey calls.",
         "Receipt JSON is printed to workflow logs showing resolved version, source URL, and verified SHA-256 (verified against .sha256 sidecar and downloaded ZIP; supported:false rejected by default).",
-        "Expanded EDB ZIP provides postgres.exe and pg_config.exe; 'postgres.exe -V' and 'pg_config.exe --version' both report PostgreSQL 18.x and workflow completes with conclusion=success."
+        "Expanded EDB ZIP provides postgres.exe and pg_config.exe; 'postgres.exe -V' and 'pg_config.exe --version' both report PostgreSQL 18.x and workflow completes with conclusion=success.",
+        "On #1906 (adapter absent), adapter_check sets present=false, runs self-contained initdb/pg_ctl/psql SELECT version() cluster smoke against PG_ROOT, uploads pg-auto-resolution-wf-switch-receipt, and completes with conclusion=success."
       ]
     },
     "secondaryOptional": {
@@ -69,5 +70,13 @@
         "Windows job invokes scripts/install-postgresql.ps1 using scripts/resolve-postgresql.ps1 download without Chocolatey or hardcoded fallback tables, logs receipt JSON with resolved version and verified SHA-256, and verifies postgres.exe / pg_config.exe."
       ]
     }
+  },
+  "priorDispatchObservation": {
+    "runId": 52453045404,
+    "head": "767725a6c72b3573c488b8b91b4c0fad66abda3a",
+    "step4WarnOnlyUpdateCheck": "PASS (pins up to date, EDB revision info only)",
+    "step7AutoResolutionEdbZip": "PASS (versions.json + EDB ZIP auto-resolution)",
+    "step9FailureCause": "Unrelated to PG auto-resolution: ./candidate/pg_tokenizer-central-win32/adapter.ps1 does not exist on main or #1906 branch",
+    "resolution": "Added presence guard (adapter_check) in pg_tokenizer-candidate.yml so adapter-absent branches run self-contained initdb/pg_ctl/psql cluster smoke + receipt upload without touching dot's pg_tokenizer candidate branch"
   }
 }

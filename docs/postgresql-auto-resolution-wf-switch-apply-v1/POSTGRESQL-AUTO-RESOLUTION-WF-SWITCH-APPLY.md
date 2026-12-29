@@ -48,3 +48,7 @@
 - **対象ワークフロー**: `.github/workflows/fleet-rehearsal.yml`（`Private Windows packaging rehearsal`）
 - **入力**: `extension`: `vector`、`expected_commit`: 本 PR の最新 HEAD（40桁 SHA）
 - **期待結果**: `plan` ジョブで `check_postgresql_update.py` が warn-only 実行され、Windows ジョブの `install-postgresql.ps1` が EDB ZIP 自動解決＋receipt ログ出力＋バイナリ検証を通過。
+
+## 検証経路修正（Run `52453045404` 反映・存在ガード）
+- Run `52453045404`（HEAD `767725a6c72b3573c488b8b91b4c0fad66abda3a`）では Step 4（`check_postgresql_update.py` warn-only）および Step 7（`versions.json`＋EDB ZIP 自動解決）はいずれも PASS し、Step 9 のみ `./candidate/pg_tokenizer-central-win32/adapter.ps1` 不在（dot 候補ブランチ専用ファイル）で失敗。
+- 対策として `.github/workflows/pg_tokenizer-candidate.yml` に存在ガード（`adapter_check`）を追加。`adapter.ps1` が存在する候補ブランチでは従来の Rust/pgrx＋adapter 経路を無変更のまま実行し、存在しない `#1906` / `main` では自動解決済み `$env:PG_ROOT` に対して自己完結の `initdb.exe` → `pg_ctl.exe start` → `psql.exe -c "SELECT version();"` → `pg_ctl.exe stop` スモークと receipt アップロード（`pg-auto-resolution-wf-switch-receipt`）を実行して完結する。

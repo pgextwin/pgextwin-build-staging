@@ -81,5 +81,15 @@ class TestStagingWfPgAutoResolutionSwitch(unittest.TestCase):
                 self.assertNotIn(bad.lower(), lowered, f"{label} contains forbidden token {bad}")
 
 
+
+    def test_pg_tokenizer_adapter_presence_guard_and_self_contained_smoke(self) -> None:
+        wf = TOKENIZER_WF.read_text(encoding="utf-8")
+        self.assertIn("id: adapter_check", wf)
+        self.assertIn("steps.adapter_check.outputs.present != 'true'", wf)
+        self.assertIn("steps.adapter_check.outputs.present == 'true'", wf)
+        self.assertIn("SELECT version();", wf)
+        self.assertIn("pg-auto-resolution-wf-switch-receipt", wf)
+
+
 if __name__ == "__main__":
     unittest.main()
