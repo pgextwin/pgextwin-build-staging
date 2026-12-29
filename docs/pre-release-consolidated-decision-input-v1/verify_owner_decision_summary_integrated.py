@@ -63,7 +63,14 @@ def readback(data, md_text):
     need(st["pg18PrimaryRunId"] == 52392486265, "pg18 primary run drift")
     need(st["pg19ExperimentalRunId"] == 52352963762, "pg19 exp run drift")
     need(st["pg19ExperimentalSeparated"] is True, "pg19 not separated")
-    need(st["catalogCliMeasured"] == "0/1", "catalog/cli overstated")
+    stats_delta = json.loads((HERE / "pg-statsinfo-decision-evidence-delta.json").read_text(encoding="utf-8"))
+    need(st["catalogCliMeasured"] == stats_delta["statusReconciliation"]["dimensions"]["catalogCliMeasured"]["numerator"] == "1/1" and
+         st["catalogCliFixtureOnly"] is True and st["catalogCliRunId"] == 52399060195 and st["catalogCliInstallChecks"] == 369 and
+         st["catalogCliAdditionalMonitoringChecks"] == 67 and st["remainingTechnicalMeasurementOnly"] is None and
+         st["currentMainAndRedispatch"] == stats_delta["statusReconciliation"]["currentMainAndRedispatch"] and
+         st["currentMainAndRedispatch"]["additionalImplementation"] == {"build":0,"catalog":0} and
+         st["currentMainAndRedispatch"]["redispatchRequired"] is False and
+         st["currentMainAndRedispatch"]["pg17CandidateImplemented"] is False, "catalog/cli native fixture/current main drift")
 
     c1 = sec["c1"]
     need(c1["probeSuccess"] == "3/3", "C1 probe drift")
@@ -91,16 +98,36 @@ def readback(data, md_text):
     delta = json.loads((HERE / "b4-decision-evidence-delta.json").read_text(encoding="utf-8"))
     need(b4["latestDotB4Runs"] == delta["latestDotB4Runs"], "integrated current B4 readback drift")
     need(b4["latestDotB4RunsObservedAtJst"] == delta["latestDotB4RunsObservedAtJst"], "integrated current B4 timestamp drift")
-    need(b4["status"] == "historical-central-runtime-2of4-current-runs-pending", "current B4 status drift")
+    need(b4["status"] == "central-candidate-connections-prepared-4of4-runtime-package-3of4-wrappers-diagnostic-only" and
+         b4["currentCandidateScope"] == delta["latestEvidenceConsistencyCheck"]["currentCandidateScope"] and
+         b4["currentCandidateScope"]["candidateConnectionsPrepared"] == "4/4" and
+         b4["currentCandidateScope"]["persistentAggregateNoticeInputsMissing"] == 4 and
+         b4["currentCandidateScope"]["formalPackageReady"] is False, "current B4 candidate/formal distinction drift")
     now = b4["latestDotB4Runs"]
     need(now["pg_graphql"]["runId"] == 52436396402 and now["pg_graphql"]["conclusion"] == "success" and now["pg_graphql"]["creditAssessment"]["formalPackageReady"] is False, "pg_graphql latest success/scope drift")
-    need(now["vectorscale"]["runId"] == 52439587391 and now["vectorscale"]["head"] == "4c9ec1ecc00baa52e461fb0871833e390fe07158" and now["vectorscale"]["status"] == "completed" and now["vectorscale"]["conclusion"] == "success" and now["vectorscale"]["artifactId"] == 18109704988 and now["vectorscale"]["counted_in_parent_numerator"] is False and now["vectorscale"]["creditAssessment"]["formalPackageReady"] is False, "vectorscale 52439587391 run/parent-numerator drift")
+    nv = now["vectorscale"]
+    need(nv["runId"] == 52439587391 and nv["status"] == "completed" and nv["conclusion"] == "success" and
+         nv["receiptAccepted"] is True and nv["countedAsSuccess"] is True and nv["counted_in_parent_numerator"] is False and
+         nv["priorFailedCentralRun"]["runId"] == 52433379047 and nv["priorFailedCentralRun"]["countedAsSuccess"] is False and
+         nv["formalPackageReady"] is False and nv["persistentAggregateNoticeSupplied"] is False and
+         nv["candidateNative"]["historicalAggregateNoticeMatch"] is False, "vectorscale current/prior receipt distinction drift")
     need(data["progress"]["vectorscaleFailureTriageInputBefore"] == "0/1" and data["progress"]["vectorscaleFailureTriageInputAfter"] == "1/1", "vectorscale triage progress drift")
     need(data["progress"]["latestEvidenceConsistencyCheckBefore"] == "0/1" and data["progress"]["latestEvidenceConsistencyCheckAfter"] == "1/1", "latest evidence consistency check progress drift")
     need(data["progress"]["finalEvidenceAlignmentBefore"] == "0/1" and data["progress"]["finalEvidenceAlignmentAfter"] == "1/1", "final evidence alignment progress drift")
-    need(data["sourceDeltas"]["companionPr1895LatestObservedHead"] == "0dac7ad302b380c0708f50b5a9fbec351980c79c" and data["sourceDeltas"]["companionPr1895PgJsonschema52438320423Reflected"] is True and data["sourceDeltas"]["companionPr1895Vectorscale52439587391Reflected"] is False, "PR #1895 latest HEAD/reflected drift")
-    need(now["pg_jsonschema"]["runId"] == 52438320423 and now["pg_jsonschema"]["counted_in_parent_numerator"] is False, "pg_jsonschema 52438320423 drift")
+    companion = delta["latestEvidenceConsistencyCheck"]
+    need(data["sourceDeltas"]["companionPr1895LatestObservedHead"] == companion["companionPr1895Head"] == "21ae4e0576073b174900e5a8982be7d93603e0de" and
+         data["sourceDeltas"]["companionPr1895LatestObservedBlob"] == companion["companionPr1895InputBlob"] and
+         data["sourceDeltas"]["companionPr1895PgJsonschema52438320423Reflected"] is True and
+         companion["companionPr1895PgJsonschema52438320423Accepted"] is True and
+         data["sourceDeltas"]["companionPr1895AcceptedEvidenceCount"] == companion["companionPr1895AcceptedEvidenceCount"] == 19 and
+         data["sourceDeltas"]["companionPr1895Vectorscale52439587391Reflected"] is True and
+         companion["companionPr1895Vectorscale52439587391Accepted"] is True,
+         "PR #1895 accepted current evidence drift")
+    need(now["pg_jsonschema"]["runId"] == 52438320423 and now["pg_jsonschema"]["counted_in_parent_numerator"] is False and
+         now["pg_jsonschema"]["creditAssessment"]["isolatedCentralEntryMeasured"] == "2/2" and
+         now["pg_jsonschema"]["creditAssessment"]["functionalPassed"] == "30/30", "pg_jsonschema 52438320423 drift")
     need(now["wrappers"]["counted_in_parent_numerator"] is False, "wrappers counted_in_parent_numerator drift")
+    need(nv["priorFailedCentralRun"]["latestInFlightRun"]["runId"] == 52439587391 and nv["priorFailedCentralRun"]["latestInFlightRun"]["countedAsSuccess"] is False, "vectorscale historical in-flight drift")
     need(now["wrappers"]["runId"] == 52436587459 and now["wrappers"]["completeCentralPackageVerified"] is False and now["wrappers"]["centralRuntimeReady"] is False and now["wrappers"]["countedAsSuccess"] is False, "wrappers unachieved run overstated")
     need(now["pg_jsonschema"]["formalPackageReady"] is False and now["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema formal ready overstated")
 
@@ -137,7 +164,8 @@ def readback(data, md_text):
     need(data["presentationOrder"] == expected_order, "presentationOrder drift")
 
     unach = b4["unachievedDecisionInput"]
-    need(unach["targets"] == ["wrappers", "vectorscale"] and unach["countedAsAchieved"] == 0, "B4 unachieved targets overstated")
+    need(unach["targets"] == ["wrappers", "vectorscale"] and unach["countedAsAchieved"] == 0 and
+         unach["currentUnachievedFullCentralCandidateTargets"] == ["wrappers"], "B4 historical/current unachieved targets overstated")
     in_flight = {r["extension"]: r for r in unach["dotInFlightReferenceOnly"]}
     for ext, rid in (("pg_graphql", 52436396402), ("wrappers", 52436587459), ("vectorscale", 52433379047)):
         need(in_flight[ext]["runId"] == rid and in_flight[ext]["status"] == "in_progress" and in_flight[ext]["countedAsSuccess"] is False, f"{ext} in-flight reference drift")
@@ -173,7 +201,9 @@ class TestOwnerDecisionSummaryIntegrated(unittest.TestCase):
             lambda a, m: (a["reconciledSections"]["b3"].update(functionalGuaranteeMeasured="2/3"), m),
             lambda a, m: (a["reconciledSections"]["b4"]["observedSnapshotOnly"]["wrappers"].update(countedAsSuccess=True), m),
             lambda a, m: (a["reconciledSections"]["b4"]["observedSnapshotOnly"]["vectorscale"].update(countedAsSuccess=True), m),
-            lambda a, m: (a["reconciledSections"]["pgStatsinfo"].update(catalogCliMeasured="1/1"), m),
+            lambda a, m: (a["reconciledSections"]["pgStatsinfo"].update(catalogCliFixtureOnly=False), m),
+            lambda a, m: (a["sourceDeltas"].update(companionPr1895AcceptedEvidenceCount=18), m),
+            lambda a, m: (a["reconciledSections"]["b4"]["currentCandidateScope"].update(formalPackageReady=True), m),
             lambda a, m: (a["limitations"].update(formalDecisionsMade=True), m),
             lambda a, m: (a, m + "\n技術未完は 0 件"),
             lambda a, m: (a["reconciledSections"]["b4"]["unachievedDecisionInput"].update(countedAsAchieved=1), m),
