@@ -17,16 +17,19 @@ def report(rows):
 
 
 class WarningLinesTest(unittest.TestCase):
-    def test_new_minor_and_revision_warn(self):
-        lines = check.warning_lines(report([
+    def test_new_minor_warns_revision_only_does_not(self):
+        rows = report([
             {"major": "15", "pinned": "15.20.1", "latest": "15.21-1",
              "status": "new-minor-available"},
             {"major": "18", "pinned": "18.7.1", "latest": "18.7-4",
              "status": "new-edb-revision-available"},
-        ]))
-        self.assertEqual(len(lines), 2)
+        ])
+        lines = check.warning_lines(rows)
+        self.assertEqual(len(lines), 1)
         self.assertIn("pinned 15.20.1 -> latest 15.21-1", lines[0])
-        self.assertIn("pinned 18.7.1 -> latest 18.7-4", lines[1])
+        infos = check.info_lines(rows)
+        self.assertEqual(len(infos), 1)
+        self.assertIn("pinned 18.7.1 -> latest 18.7-4", infos[0])
 
     def test_up_to_date_and_out_of_scope_do_not_warn(self):
         lines = check.warning_lines(report([
@@ -57,6 +60,16 @@ class MainTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("::warning title=PostgreSQL update available::", out)
         self.assertIn("pinned 19.0.1 -> latest 19.1-1", summary)
+
+    def test_revision_only_no_warning_summary_info_exits_zero(self):
+        code, out, summary = self.run_main(lambda: report([
+            {"major": "18", "pinned": "18.7.1", "latest": "18.7-4",
+             "status": "new-edb-revision-available"},
+        ]))
+        self.assertEqual(code, 0)
+        self.assertNotIn("::warning", out)
+        self.assertIn("pinned 18.7.1 -> latest 18.7-4", summary)
+        self.assertIn("information only", summary)
 
     def test_check_failure_warns_and_exits_zero(self):
         def boom():

@@ -6,8 +6,11 @@ in CI as a warning instead of a manual check. This reuses the existing
 read-only diff (scripts/resolve_postgresql.py, versions.json +
 versions.rss cross-check) against metadata/postgresql.json pins for
 PG15-19. It never updates pins and never fails the build: differences
-are emitted as GitHub Actions warnings plus a step-summary section,
-and any check failure is also only a warning (exit 0).
+minor-version differences are emitted as GitHub Actions warnings plus a
+step-summary section; EDB revision-only differences (same minor, e.g.
+pinned 18.7.1 vs latest 18.7-4) are step-summary information only, with
+no warning, so they do not become constant noise. Any check failure is
+also only a warning (exit 0).
 """
 
 from __future__ import annotations
@@ -25,24 +28,34 @@ except Exception:  # pragma: no cover - import failure must not fail CI
     resolve_postgresql = None
 
 MAJORS = {15, 16, 17, 18, 19}
-ACTIONABLE = {"new-minor-available", "new-edb-revision-available"}
+WARNING_STATUSES = {"new-minor-available"}
+INFO_STATUSES = {"new-edb-revision-available"}
 
 
-def warning_lines(report: dict) -> list[str]:
-    """Return 'pinned -> latest' lines for PG15-19 rows with updates."""
+def _lines(report: dict, statuses: set[str]) -> list[str]:
     lines = []
     for row in report.get("rows", []):
         try:
             major = int(row.get("major"))
         except (TypeError, ValueError):
             continue
-        if major not in MAJORS or row.get("status") not in ACTIONABLE:
+        if major not in MAJORS or row.get("status") not in statuses:
             continue
         lines.append(
             f"PostgreSQL {major}: pinned {row.get('pinned')} -> "
             f"latest {row.get('latest')} ({row['status']})"
         )
     return lines
+
+
+def warning_lines(report: dict) -> list[str]:
+    """'pinned -> latest' lines only when the minor version differs."""
+    return _lines(report, WARNING_STATUSES)
+
+
+def info_lines(report: dict) -> list[str]:
+    """EDB revision-only differences: summary information, no warning."""
+    return _lines(report, INFO_STATUSES)
 
 
 def _write_summary(summary_path: str | None, heading: str, lines: list[str]) -> None:
@@ -72,6 +85,7 @@ def main(argv=None, diff_fn=None) -> int:
                 resolve_postgresql.UrllibFetcher(), metadata
             )
         lines = warning_lines(report)
+        infos = info_lines(report)
     except Exception as exc:  # warn-only: never fail the build
         message = f"PostgreSQL update check could not complete: {exc}"
         print(f"::warning title=PostgreSQL update check failed::{message}")
@@ -91,6 +105,14 @@ def main(argv=None, diff_fn=None) -> int:
             args.summary,
             "PostgreSQL update check",
             ["PG15-19 pins are up to date with the latest minors."],
+        )
+    if infos:
+        for line in infos:
+            print(f"PostgreSQL EDB revision differs (information only): {line}")
+        _write_summary(
+            args.summary,
+            "PostgreSQL EDB revision differs (information only)",
+            infos,
         )
     return 0
 
