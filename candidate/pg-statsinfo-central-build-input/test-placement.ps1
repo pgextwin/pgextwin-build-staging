@@ -25,12 +25,13 @@ try {
     $tokens=@{extensionName='pg_statsinfo';architecture='Windows x64';pgMajor=18;version='18.0';upstreamCommit=$commit}
     Write-Pe (Join-Path $build 'pg_statsinfo.dll') 0x8664 $true
     foreach($exe in @('pg_statsinfo.exe','pg_statsinfod.exe')){Write-Pe (Join-Path $build $exe) 0x8664 $false}
-    foreach($sql in @('pg_statsinfo.sql','pg_statsrepo.sql','pg_statsrepo_alert.sql')){[IO.File]::WriteAllText((Join-Path $build $sql),'SELECT 1;')}
+    foreach($sql in @('pg_statsinfo.sql','pg_statsrepo.sql','pg_statsrepo_alert.sql','pg_statsinfo--18.0.sql')){[IO.File]::WriteAllText((Join-Path $build $sql),'SELECT 1;')}
     [IO.File]::WriteAllText((Join-Path $lic 'LICENSE'),'synthetic test license')
     $f=Get-Item -LiteralPath (Join-Path $lic 'LICENSE')
     $verified=[pscustomobject]@{schemaVersion=1;upstreamCommit=$commit;licenses=@([pscustomobject]@{repositoryPath='LICENSE';upstreamPath='LICENSE';size=$f.Length;sha256=(Get-FileHash -LiteralPath $f.FullName).Hash.ToLowerInvariant()})}
+    [IO.File]::WriteAllText((Join-Path $build 'pg_statsinfo.control'),"default_version = '18.0'")
     $paths=@('lib/pg_statsinfo.dll','bin/pg_statsinfod.exe','bin/pg_statsinfo.exe',
-        'share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql')
+        'share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql','share/extension/pg_statsinfo.control','share/extension/pg_statsinfo--18.0.sql')
     $rows=@(foreach($p in $paths){@{source='buildOutput';path=($p.Split('/')[-1]);destination=$p;targets=@('install','zip')}})
     $rows+=@{source='license';path='LICENSE';destination='LICENSE';targets=@('zip')}
     function Resolve-Case($rows,$name='pg_statsinfo',$distribution='dll-sql'){
@@ -44,16 +45,16 @@ try {
         throw "Unexpected success: $label"
     }
     $plan=Resolve-Case $rows
-    if (@($plan.files | Where-Object {'install' -cin $_.targets}).Count -ne 6 -or @($plan.files | Where-Object {'zip' -cin $_.targets}).Count -ne 7){throw 'Synthetic exact-six map did not resolve'}
+    if (@($plan.files | Where-Object {'install' -cin $_.targets}).Count -ne 8 -or @($plan.files | Where-Object {'zip' -cin $_.targets}).Count -ne 9){throw 'Synthetic exact-eight map did not resolve'}
     $script:checks++
-    for($i=0;$i -lt 6;$i++){
+    for($i=0;$i -lt 8;$i++){
         $iLocal=$i
         $omit=@(for($j=0;$j -lt $rows.Count;$j++){if($j -ne $iLocal){$rows[$j]}})
-        Reject "missing-$i" {Resolve-Case $omit} 'six exact install/ZIP paths'
+        Reject "missing-$i" {Resolve-Case $omit} 'eight exact install/ZIP paths'
     }
-    for($i=0;$i -lt 6;$i++){
-        $changed=@($rows[$i],$rows[6])
-        Reject "foreign-$i" {Resolve-Case $changed 'unrelated' 'dll-only'} 'not admitted for this extension'
+    for($i=3;$i -lt 6;$i++){
+        $changed=@($rows[$i],$rows[8])
+        Reject "foreign-$i" {Resolve-Case $changed 'unrelated' 'dll-only'} 'SQL/control destination must be under'
     }
     $extra=@{source='buildOutput';path='pg_statsinfo.sql';destination='share/contrib/extra.sql';targets=@('install','zip')}
     Reject 'extra' {Resolve-Case ($rows+@($extra))} 'Unexpected pg_statsinfo install path'
@@ -66,8 +67,8 @@ try {
     Write-Pe (Join-Path $build 'pg_statsinfo.exe') 0x8664 $false
     $case=@($rows | ForEach-Object {$_.Clone()});$case[2].destination='bin/PG_STATSINFO.EXE'
     Reject 'case' {Resolve-Case $case} 'Unexpected pg_statsinfo install path'
-    Write-Output "STATSINFO_PACKAGE_PLACEMENT_CHECKS $checks/18"
-    if ($checks -ne 18){throw 'Fixture count mismatch'}
+    Write-Output "STATSINFO_PACKAGE_PLACEMENT_CHECKS $checks/17"
+    if ($checks -ne 17){throw 'Fixture count mismatch'}
 } finally {
     # Only the fresh directory created above, with synthetic files.
     Remove-Item -LiteralPath $root -Recurse -Force

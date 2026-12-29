@@ -23,10 +23,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/statsinfo-hold' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/statsinfo-ext18' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=18;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='ad00eafc79bd78a97cea2d30d70c95ff9a207b22';patchSha256='b7f9c953fb8b1fe27e7269579c456903f27ab7a17ca6374da565c307455a8294';scratchOverlay=$true;packageMemberCount=0;placementChecks=0;nativeSmokeCompleted=$false;nativeSummary=$null;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=18;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='d1e3e7495b6c768897bef144401a55108a74bcd8';patchSha256='d32fe7ded2638f818ae05666f7d1c5172c115c43b60d12f848857780d2e27598';scratchOverlay=$true;packageMemberCount=0;placementChecks=0;nativeSmokeCompleted=$false;nativeSummary=$null;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: pgextwin/build
-          ref: 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22'
+          ref: 'd1e3e7495b6c768897bef144401a55108a74bcd8'
           path: build-overlay
           persist-credentials: false
       - name: Apply and test temporary Build overlay
@@ -43,8 +43,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $patch = (Resolve-Path -LiteralPath 'candidate/pg-statsinfo-central-build-input/candidate.patch').Path
-          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b7f9c953fb8b1fe27e7269579c456903f27ab7a17ca6374da565c307455a8294') { throw 'candidate patch bytes differ' }
-          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22') { throw 'Build preimage differs' }
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd32fe7ded2638f818ae05666f7d1c5172c115c43b60d12f848857780d2e27598') { throw 'candidate patch bytes differ' }
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'd1e3e7495b6c768897bef144401a55108a74bcd8') { throw 'Build preimage differs' }
           git -C build-overlay apply --check $patch
           if ($LASTEXITCODE -ne 0) { throw 'Build patch preimage differs' }
           git -C build-overlay apply $patch
@@ -67,7 +67,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows package placement fixture failed' }
           $receiptPath = "$env:RUNNER_TEMP\statsinfo-central-receipt.json"
           $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
-          $receipt.placementChecks = 18
+          $receipt.placementChecks = 17
           $receipt.localOverlayCommit = $overlay
           $receipt.phase = 'resolve-matrix'
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
@@ -134,7 +134,7 @@ jobs:
             $manifest = Get-Content -LiteralPath 'extensions/pg_statsinfo/extension.json' -Raw | ConvertFrom-Json
             $expected = @($manifest.packaging.files | Where-Object { 'install' -cin $_.targets } | ForEach-Object destination)
             $payload = @($names | Where-Object { $_ -match '^(?:lib|bin|share/(?:contrib|extension))/' })
-            if ("NOTICE.txt" -cnotin $names -or $expected.Count -ne 6 -or $payload.Count -ne 6 -or @($expected | Where-Object { $_ -cnotin $payload }).Count) { throw 'candidate exact-six package differs' }
+            if ("NOTICE.txt" -cnotin $names -or $expected.Count -ne 8 -or $payload.Count -ne 8 -or @($expected | Where-Object { $_ -cnotin $payload }).Count) { throw 'candidate exact-eight package differs' }
             $receipt.packageMemberCount = $payload.Count
           } finally { $archive.Dispose() }
           $receipt.packageBytes = $item.Length

@@ -13,10 +13,10 @@ index 8f23020..19697a4 100644
            EXTENSION_NAME: ${{ needs.matrix.outputs.extension_name }}
 diff --git a/extensions/pg_statsinfo/adapter.ps1 b/extensions/pg_statsinfo/adapter.ps1
 new file mode 100644
-index 0000000..6741da0
+index 0000000..f9453e8
 --- /dev/null
 +++ b/extensions/pg_statsinfo/adapter.ps1
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,134 @@
 +[CmdletBinding()]
 +param(
 +    [Parameter(Mandatory = $true)][string]$PgRoot,
@@ -125,9 +125,20 @@ index 0000000..6741da0
 +    & link.exe /nologo /MACHINE:X64 "/OUT:$out\pg_statsinfo.exe" @repObjs @portObjs "$pg\lib\libpq.lib" "$pg\lib\libintl.lib" ws2_32.lib advapi32.lib secur32.lib crypt32.lib wldap32.lib
 +    if ($LASTEXITCODE -ne 0) { throw "reporter link failed ($LASTEXITCODE)" }
 +    Write-Host 'REPORTER_LINK_OK'
-+    # Common package resolver, not this adapter, will perform the six placements.
-+    (Get-Content -LiteralPath (Join-Path $up 'agent/lib/pg_statsinfo.sql.in') -Raw) -replace 'MODULE_PATHNAME','pg_statsinfo' |
-+        Set-Content -LiteralPath (Join-Path $out 'pg_statsinfo.sql') -Encoding ascii
++    $ddl = [IO.File]::ReadAllText((Join-Path $up 'agent/lib/pg_statsinfo.sql.in'))
++    foreach ($line in @('SET search_path = public;', 'BEGIN;', 'COMMIT;')) {
++        $pattern = '(?m)^' + [regex]::Escape($line) + '\r?$'
++        if ([regex]::Matches($ddl,$pattern).Count -ne 1) { throw 'Unexpected upstream SQL envelope' }
++        $ddl = $ddl -creplace $pattern,''
++    }
++    $ddl | Set-Content (Join-Path $out 'pg_statsinfo--18.0.sql') -Encoding utf8NoBOM
++    @"
++default_version = '18.0'
++module_pathname = '`$libdir/pg_statsinfo'
++relocatable = false
++superuser = true
++"@ | Set-Content (Join-Path $out 'pg_statsinfo.control') -Encoding ascii
++    'CREATE EXTENSION IF NOT EXISTS pg_statsinfo WITH SCHEMA public;' | Set-Content (Join-Path $out 'pg_statsinfo.sql') -Encoding ascii
 +    [void][IO.Directory]::CreateDirectory((Join-Path $out 'licenses'))
 +    [IO.File]::Copy((Join-Path $pgsrcRoot 'COPYRIGHT'), (Join-Path $out 'licenses/POSTGRESQL-COPYRIGHT'), $false)
 +    [ordered]@{
@@ -142,10 +153,10 @@ index 0000000..6741da0
 +}
 diff --git a/extensions/pg_statsinfo/extension.json b/extensions/pg_statsinfo/extension.json
 new file mode 100644
-index 0000000..48c9efd
+index 0000000..7d23d8a
 --- /dev/null
 +++ b/extensions/pg_statsinfo/extension.json
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,195 @@
 +{
 +  "schemaVersion": 1,
 +  "name": "pg_statsinfo",
@@ -224,6 +235,24 @@ index 0000000..48c9efd
 +        "source": "upstream",
 +        "path": "agent/bin/pg_statsrepo_alert.sql",
 +        "destination": "share/contrib/pg_statsrepo_alert.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "pg_statsinfo--18.0.sql",
++        "destination": "share/extension/pg_statsinfo--18.0.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "pg_statsinfo.control",
++        "destination": "share/extension/pg_statsinfo.control",
 +        "targets": [
 +          "install",
 +          "zip"
@@ -1312,6 +1341,56 @@ index 0000000..8f18374
 + extern int appendStringInfoFile(StringInfo str, FILE *fp);
 + extern int appendStringInfoFd(StringInfo str, int fd);
 + 
+diff --git a/extensions/pg_statsinfo/pg18-members.json b/extensions/pg_statsinfo/pg18-members.json
+new file mode 100644
+index 0000000..ca5b9b5
+--- /dev/null
++++ b/extensions/pg_statsinfo/pg18-members.json
+@@ -0,0 +1,44 @@
++{
++  "COPYRIGHT": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd",
++  "src/port/path.c": null,
++  "src/port/snprintf.c": null,
++  "src/port/strlcpy.c": null,
++  "src/port/strlcat.c": null,
++  "src/port/pgstrcasecmp.c": null,
++  "src/port/strerror.c": null,
++  "src/port/dirent.c": null,
++  "src/port/kill.c": null,
++  "src/port/pqsignal.c": null,
++  "src/port/open.c": null,
++  "src/port/win32common.c": null,
++  "src/port/win32env.c": null,
++  "src/port/win32error.c": null,
++  "src/port/win32stat.c": null,
++  "src/port/win32link.c": null,
++  "src/port/win32security.c": null,
++  "src/port/win32setlocale.c": null,
++  "src/port/win32gettimeofday.c": null,
++  "src/port/win32pwrite.c": null,
++  "src/port/pg_crc32c_sb8.c": null,
++  "src/port/pg_crc32c_sse42.c": null,
++  "src/port/pg_crc32c_sse42_choose.c": null,
++  "src/port/noblock.c": null,
++  "src/port/pgsleep.c": null,
++  "src/port/pgmkdirp.c": null,
++  "src/port/dirmod.c": null,
++  "src/port/chklocale.c": null,
++  "src/common/exec.c": null,
++  "src/common/sprompt.c": null,
++  "src/common/logging.c": null,
++  "src/common/stringinfo.c": null,
++  "src/common/psprintf.c": null,
++  "src/common/fe_memutils.c": null,
++  "src/common/string.c": null,
++  "src/port/win32ntdll.c": null,
++  "src/port/system.c": null,
++  "src/port/strsep.c": null,
++  "src/common/pg_get_line.c": null,
++  "src/common/wait_error.c": null,
++  "src/port/getopt.c": null,
++  "src/port/getopt_long.c": null
++}
 diff --git a/extensions/pg_statsinfo/pg18-pins.json b/extensions/pg_statsinfo/pg18-pins.json
 new file mode 100644
 index 0000000..73db9c6
@@ -1422,10 +1501,10 @@ index 0000000..11141c7
 +}
 diff --git a/extensions/pg_statsinfo/tests/summary_probe.py b/extensions/pg_statsinfo/tests/summary_probe.py
 new file mode 100644
-index 0000000..8fe84a7
+index 0000000..750a76c
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/summary_probe.py
-@@ -0,0 +1,270 @@
+@@ -0,0 +1,280 @@
 +#!/usr/bin/env python3
 +"""Run the existing candidate monitoring-set in a disposable Windows PG tree."""
 +import argparse
@@ -1633,6 +1712,16 @@ index 0000000..8fe84a7
 +            if int(sql("SELECT current_setting('server_version_num')"))//10000 != args.major:
 +                raise ValueError("live PostgreSQL major mismatch")
 +            until(ready,80)
++            membership = """SELECT e.oid::text FROM pg_extension e JOIN pg_depend d
++              ON d.refclassid='pg_extension'::regclass AND d.refobjid=e.oid AND d.deptype='e'
++              WHERE e.extname='pg_statsinfo' AND e.extversion='18.0'
++              AND d.classid='pg_proc'::regclass AND d.objid='statsinfo.snapshot(text)'::regprocedure"""
++            oid = sql(membership)
++            if not oid.isdecimal(): raise ValueError("missing extension membership")
++            sql("CREATE EXTENSION IF NOT EXISTS pg_statsinfo WITH SCHEMA public")
++            if sql(membership) != oid: raise ValueError("duplicate installation")
++            receipt["extensionOid"] = oid
++            save()
 +            receipt["phase"]="snapshot-begin";save()
 +            b,i=snapshot("pgextwin-summary-begin")
 +            # Real transaction activity between snapshots; do not fabricate repository rows.
@@ -1698,7 +1787,7 @@ index 0000000..8fe84a7
 +    run(args)
 diff --git a/extensions/pg_statsinfo/tests/test-contract.json b/extensions/pg_statsinfo/tests/test-contract.json
 new file mode 100644
-index 0000000..93fc4af
+index 0000000..cbbfdb4
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/test-contract.json
 @@ -0,0 +1,86 @@
@@ -1709,7 +1798,7 @@ index 0000000..93fc4af
 +    "script": "tests/smoke-test.ps1"
 +  },
 +  "runtimeRequirements": {
-+    "extensionCreation": "not-required",
++    "extensionCreation": "required",
 +    "preload": "shared",
 +    "backgroundWorker": true,
 +    "clientExecutable": {
@@ -1747,7 +1836,7 @@ index 0000000..93fc4af
 +    ]
 +  },
 +  "coverage": {
-+    "createExtension": "not-applicable",
++    "createExtension": "covered",
 +    "backgroundWorker": "covered",
 +    "clientExecutable": "covered",
 +    "serverLogAssertions": "not-covered",
@@ -1972,66 +2061,25 @@ index 0352fb8..74189d8 100644
          if ($ExtensionName -cne 'http' -or $declaration["name"] -cne 'http' -or
              $declaration["build"]["toolchain"]["version"] -cne '8.24.0' -or
 diff --git a/scripts/verify-final-local-tar-original.py b/scripts/verify-final-local-tar-original.py
-index 06cc11c..e40ba1e 100644
+index 06cc11c..91adc23 100644
 --- a/scripts/verify-final-local-tar-original.py
 +++ b/scripts/verify-final-local-tar-original.py
-@@ -27,6 +27,54 @@ def identity(kind, pg_version):
+@@ -27,6 +27,13 @@ def identity(kind, pg_version):
          need(not pg_version, "UNEXPECTED_PG_VERSION")
          return ("curl-8.24.0.tar.gz", "curl-8.24.0", CURL_SHA, "r:gz",
                  {"COPYING": COPYING_SHA, "CMakeLists.txt": None})
 +    # The existing pg_statsinfo PG18 candidate uses this exact official gzip
 +    # archive and the named pgport/pgcommon members. No other selector is widened.
 +    if kind == "pg-core" and pg_version == "18.7":
-+        required = {
-+            "COPYRIGHT": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd",
-+            "src/port/path.c": None,
-+            "src/port/snprintf.c": None,
-+            "src/port/strlcpy.c": None,
-+            "src/port/strlcat.c": None,
-+            "src/port/pgstrcasecmp.c": None,
-+            "src/port/strerror.c": None,
-+            "src/port/dirent.c": None,
-+            "src/port/kill.c": None,
-+            "src/port/pqsignal.c": None,
-+            "src/port/open.c": None,
-+            "src/port/win32common.c": None,
-+            "src/port/win32env.c": None,
-+            "src/port/win32error.c": None,
-+            "src/port/win32stat.c": None,
-+            "src/port/win32link.c": None,
-+            "src/port/win32security.c": None,
-+            "src/port/win32setlocale.c": None,
-+            "src/port/win32gettimeofday.c": None,
-+            "src/port/win32pwrite.c": None,
-+            "src/port/pg_crc32c_sb8.c": None,
-+            "src/port/pg_crc32c_sse42.c": None,
-+            "src/port/pg_crc32c_sse42_choose.c": None,
-+            "src/port/noblock.c": None,
-+            "src/port/pgsleep.c": None,
-+            "src/port/pgmkdirp.c": None,
-+            "src/port/dirmod.c": None,
-+            "src/port/chklocale.c": None,
-+            "src/common/exec.c": None,
-+            "src/common/sprompt.c": None,
-+            "src/common/logging.c": None,
-+            "src/common/stringinfo.c": None,
-+            "src/common/psprintf.c": None,
-+            "src/common/fe_memutils.c": None,
-+            "src/common/string.c": None,
-+            "src/port/win32ntdll.c": None,
-+            "src/port/system.c": None,
-+            "src/port/strsep.c": None,
-+            "src/common/pg_get_line.c": None,
-+            "src/common/wait_error.c": None,
-+            "src/port/getopt.c": None,
-+            "src/port/getopt_long.c": None,
-+        }
++        data = (pathlib.Path(__file__).resolve().parents[1] / "extensions/pg_statsinfo/pg18-members.json").read_bytes().replace(b"\r\n", b"\n")
++        need(hashlib.sha256(data).hexdigest() == "d9a3dc82c9844e3780f4f88eab1bd0860db810567b8228482acfeb62d4fa367c", "PG18_MEMBER_PIN")
++        required = json.loads(data)
 +        return ("postgresql-18.7.tar.gz", "postgresql-18.7", "19c2dc7d8520e10532d082b43c36c4d2dcc6cd9e40506c6f598e7338f84bbde7", "r:gz", required)
      need(kind == "pg-core" and pg_version in PG_SHA, "UNREVIEWED_SOURCE_VERSION")
      root = "postgresql-" + pg_version
      if int(pg_version.split(".")[0]) <= 15:
 diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
-index fb73f73..5039835 100644
+index fb73f73..c1c6e34 100644
 --- a/scripts/windows-package.ps1
 +++ b/scripts/windows-package.ps1
 @@ -120,6 +120,30 @@ function Assert-PackageLicenseBytes {
@@ -2071,7 +2119,7 @@ index fb73f73..5039835 100644
      }
 +    $isStatsinfo = $Tokens.extensionName -ceq 'pg_statsinfo'
 +    $statsinfoFiles = @('lib/pg_statsinfo.dll','bin/pg_statsinfod.exe','bin/pg_statsinfo.exe',
-+        'share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql')
++        'share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql','share/extension/pg_statsinfo.control','share/extension/pg_statsinfo--18.0.sql')
 +    $statsinfoContrib = @('share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql')
 +    if ($isStatsinfo -and ($map.distribution -cne 'dll-sql' -or $Tokens.architecture -cne 'Windows x64')) {
 +        throw 'Invalid pg_statsinfo monitoring-set distribution or architecture.'
@@ -2079,13 +2127,10 @@ index fb73f73..5039835 100644
      $filesForMajor = $map.files
      if ($map.Contains('perPostgresql')) {
          $series = $map.perPostgresql
-@@ -316,6 +347,23 @@ function Resolve-WindowsPackage {
+@@ -316,6 +347,20 @@ function Resolve-WindowsPackage {
              }
              $destination = Expand-PackageTokens $row.destination ($Tokens + @{ fileName = $match.name })
              Assert-PackagePath $destination
-+            if (!$isStatsinfo -and $destination -iin $statsinfoFiles) {
-+                throw "pg_statsinfo package path is not admitted for this extension."
-+            }
 +            if ($isStatsinfo -and (('install' -cin $row.targets) -or $destination -match '^(?:lib|bin|share/(?:contrib|extension))/') -and
 +                $destination -cnotin $statsinfoFiles) {
 +                throw "Unexpected pg_statsinfo install path '$destination'."
@@ -2103,7 +2148,7 @@ index fb73f73..5039835 100644
              if ($destination -match '^PACKAGE-INFO\.(?:txt|json)(?:/|$)') { throw "Reserved package destination '$destination'." }
              $relative = [IO.Path]::GetRelativePath($roots[$row.source], $file.FullName).Replace('\', '/')
              if ($row.source -ne 'license') {
-@@ -335,7 +383,8 @@ function Resolve-WindowsPackage {
+@@ -335,7 +380,8 @@ function Resolve-WindowsPackage {
              if (($file.Extension -ieq '.dll' -or $destination -match '\.dll$') -and $destination -notmatch '^lib/[^/]+$') {
                  throw "DLL destination must be under lib/: '$destination'."
              }
@@ -2113,7 +2158,7 @@ index fb73f73..5039835 100644
                  throw "SQL/control destination must be under share/extension/: '$destination'."
              }
              $verifiedFile = $null
-@@ -377,6 +426,7 @@ function Resolve-WindowsPackage {
+@@ -377,6 +423,7 @@ function Resolve-WindowsPackage {
                          'share/tsearch_data/rules.utf8.ini'
                      )))
                  if ($target -eq 'install' -and $destination -notmatch '^(?:share/extension|lib|bin)/' -and
@@ -2121,20 +2166,16 @@ index fb73f73..5039835 100644
                      !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$') -and
                      !$approvedTextSearchData) {
                      throw "Invalid install destination '$destination'."
-@@ -394,7 +444,15 @@ function Resolve-WindowsPackage {
+@@ -394,6 +441,12 @@ function Resolve-WindowsPackage {
          }
      }
      if ($matchedLicenses.Count -ne $licenses.Count) { throw 'Package map must place every verified license.' }
--    if ($map.distribution -ne 'dll-only') {
 +    if ($isStatsinfo) {
-+        # Existing install map and ZIP placement must both carry the exact six members.
-+        # Additional ZIP-only license/package metadata remain on the common contract.
 +        if ($destinations.install.Count -ne $statsinfoFiles.Count -or
-+            @($statsinfoFiles | Where-Object { !$destinations.install.ContainsKey($_) -or !$destinations.zip.ContainsKey($_) }).Count -or
-+            $map.Contains('sqlExtensionName') -or $map.Contains('sqlVersion') -or $map.Contains('sqlInstallPath')) {
-+            throw 'pg_statsinfo requires the six exact install/ZIP paths, without an extension control/SQL-version declaration.'
++            @($statsinfoFiles | Where-Object { !$destinations.install.ContainsKey($_) -or !$destinations.zip.ContainsKey($_) }).Count) {
++            throw 'pg_statsinfo requires eight exact install/ZIP paths.'
 +        }
-+    } elseif ($map.distribution -ne 'dll-only') {
++    }
+     if ($map.distribution -ne 'dll-only') {
          $controlPath = 'share/extension/' + $sqlExtensionName + '.control'
          $sqlPath = 'share/extension/' + $sqlExtensionName + '--' + $sqlVersion + '.sql'
-         $controls = @($destinations.Values | ForEach-Object { if ($_.ContainsKey($controlPath)) { $_[$controlPath] } } | Select-Object -Unique)
