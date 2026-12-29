@@ -34,6 +34,43 @@ try {
   Stamp "adapter start"
   & "$PWD/buildsrc/extensions/zhparser/adapter.ps1" -PgRoot $PgRoot -UpstreamDir "$PWD/buildsrc/upstream" -BuildOutputDir (Join-Path $root 'build') -PostgreSqlMajor 19
   Stamp "adapter done"
+
+  Stamp "checkpoint build start"
+  $patched = Join-Path $root 'zhparser-diag.c'
+  $src = [IO.File]::ReadAllText("$PWD/buildsrc/upstream/zhparser.c", [Text.UTF8Encoding]::new($false))
+  $marks = @(
+    @('if (!(scws = scws_new())) {', 'ereport(NOTICE,(errmsg("DIAG init entry"))); if (!(scws = scws_new())) {'),
+    @('get_share_path(my_exec_path, sharepath);', 'ereport(NOTICE,(errmsg("DIAG gucs done"))); get_share_path(my_exec_path, sharepath); ereport(NOTICE,(errmsg("DIAG sharepath=%s", sharepath)));'),
+    @('scws_set_charset(scws, "utf-8");', 'ereport(NOTICE,(errmsg("DIAG before set_charset"))); scws_set_charset(scws, "utf-8"); ereport(NOTICE,(errmsg("DIAG after set_charset")));'),
+    @('if( scws_set_dict(scws,dict_path,load_dict_mem_mode | SCWS_XDICT_XDB ) != 0){', 'ereport(NOTICE,(errmsg("DIAG before set_dict %s", dict_path))); if( scws_set_dict(scws,dict_path,load_dict_mem_mode | SCWS_XDICT_XDB ) != 0){'),
+    @('snprintf(dict_path, MAXPGPATH, "%s/base/zhprs_dict_%s.txt",', 'ereport(NOTICE,(errmsg("DIAG after set_dict"))); snprintf(dict_path, MAXPGPATH, "%s/base/zhprs_dict_%s.txt",'),
+    @('scws_set_rule(scws ,rule_path);', 'ereport(NOTICE,(errmsg("DIAG before set_rule %s", rule_path))); scws_set_rule(scws ,rule_path); ereport(NOTICE,(errmsg("DIAG init done")));'),
+    @('if(scws == NULL)', 'ereport(NOTICE,(errmsg("DIAG zhprs_start entry"))); if(scws == NULL)'),
+    @('scws_send_text(pst -> scws, pst -> buffer, pst -> len);', 'ereport(NOTICE,(errmsg("DIAG before send_text len=%d", pst->len))); scws_send_text(pst -> scws, pst -> buffer, pst -> len); ereport(NOTICE,(errmsg("DIAG after send_text")));'),
+    @('(pst -> head) = (pst -> curr) = scws_get_result(pst -> scws);', '(pst -> head) = (pst -> curr) = scws_get_result(pst -> scws); ereport(NOTICE,(errmsg("DIAG after get_result head=%p", (void*)pst->head)));')
+  )
+  foreach ($m in $marks) {
+    if (-not $src.Contains($m[0])) { throw "mark not found: $($m[0])" }
+    $src = $src.Replace($m[0], $m[1])
+  }
+  [IO.File]::WriteAllText($patched, $src, [Text.UTF8Encoding]::new($false))
+  $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+  $vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+  $vsDevCmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
+  $incSrv = Join-Path $PgRoot 'include\server'
+  $cmdLines = @(
+    '@echo off',
+    ('call "{0}" -arch=x64 -host_arch=x64 >nul' -f $vsDevCmd),
+    ('cl /nologo /O2 /MD /utf-8 /std:c11 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" /I"{1}" /I"{2}" /I"{3}" /I"{4}" /I"{5}" /I"{6}" /I"{7}" /c "{8}" /Fo"{9}"' -f "$PWD/buildsrc/extensions/zhparser/compat/windows-compat.h", (Join-Path $incSrv 'port\win32_msvc'), (Join-Path $incSrv 'port\win32'), $incSrv, (Join-Path $PgRoot 'include'), (Join-Path $root 'build\scws-gen'), "$PWD/buildsrc/upstream-scws/libscws", "$PWD/buildsrc/upstream", $patched, (Join-Path $root 'zhparser-diag.obj')),
+    'if errorlevel 1 exit /b %errorlevel%',
+    ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}" "{4}"' -f (Join-Path $root 'build\zhparser.dll'), (Join-Path $root 'build\zhparser.def'), (Join-Path $root 'zhparser-diag.obj'), (Join-Path $root 'build\libscws.lib'), (Join-Path $PgRoot 'lib\postgres.lib')),
+    'if errorlevel 1 exit /b %errorlevel%'
+  )
+  $cmdPath = Join-Path $root 'diag-build.cmd'
+  [IO.File]::WriteAllLines($cmdPath, [string[]]$cmdLines, [Text.Encoding]::ASCII)
+  & cmd.exe /d /c $cmdPath 2>&1 | ForEach-Object { Write-Host $_ }
+  if ($LASTEXITCODE -ne 0) { throw "diag build failed $LASTEXITCODE" }
+  Stamp "checkpoint build done"
   Copy-Item (Join-Path $root 'build\zhparser.dll') (Join-Path $PgRoot 'lib\zhparser.dll') -Force
   Copy-Item "$PWD/buildsrc/upstream/zhparser.control" (Join-Path $PgRoot 'share\extension\zhparser.control') -Force
   Copy-Item "$PWD/buildsrc/upstream/zhparser--*.sql" (Join-Path $PgRoot 'share\extension\') -Force
