@@ -90,13 +90,20 @@ class CandidateTable(unittest.TestCase):
 
     def test_staging_zip_not_a_release_asset(self):
         measured=[r for r in DATA["rows"] if r["verifiedStagingZip"] is not None]
-        self.assertEqual(len(measured),1)
-        r=measured[0];s=r["verifiedStagingZip"]
-        self.assertEqual((r["extension"],r["pgMajor"]),("pg_statsinfo",18))
-        self.assertIsNone(r["releaseAsset"]);self.assertIsNone(r["verifiedCiZip"]);self.assertIsNone(r["licenseLabel"])
-        self.assertEqual(s["artifactId"],18129003526)
-        self.assertTrue(valid_hash(s["sha256"]) and s["outerCrc"] and s["innerCrc"])
-        self.assertFalse(s["formalInclusion"] or s["signature"])
+        self.assertEqual({(r["extension"],r["pgMajor"]) for r in measured},{("pg_statsinfo",18),("pg_parquet",18)})
+        self.assertEqual(len(measured),2)
+        for r in measured:
+            s=r["verifiedStagingZip"]
+            self.assertIsNone(r["releaseAsset"]);self.assertIsNone(r["verifiedCiZip"]);self.assertIsNone(r["licenseLabel"])
+            self.assertTrue(valid_hash(s["sha256"]) and s["outerCrc"] and s["innerCrc"])
+            self.assertFalse(s["formalInclusion"] or s["signature"])
+        stats=next(r["verifiedStagingZip"] for r in measured if r["extension"]=="pg_statsinfo")
+        self.assertEqual(stats["artifactId"],18129003526)
+        parquet=next(r["verifiedStagingZip"] for r in measured if r["extension"]=="pg_parquet")
+        self.assertEqual((parquet["artifactId"],parquet["receiptArtifactId"],parquet["zipMembers"],parquet["installMembers"]),(18129758128,18130486671,22,16))
+        self.assertTrue(valid_hash(parquet["receiptArtifactSha256"]))
+        self.assertTrue(parquet["candidateOnly"] and parquet["rawPackageUploaded"])
+        self.assertEqual(parquet["notice"]["crateClosure"],parquet["notice"]["crateClosureMatched"])
 
     def test_no_unsupported_production_inputs(self):
         for r in DATA["rows"]:
@@ -108,7 +115,19 @@ class CandidateTable(unittest.TestCase):
           "verifiedDraftZipBytesAndShaRows":sum(r["releaseAsset"] is not None for r in DATA["rows"]),
           "draftAssetNameDirectReadbacks":0,"verifiedStagingZipRows":sum(r["verifiedStagingZip"] is not None for r in DATA["rows"]),
           "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
-        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],26)
+        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],25)
+        by_key={(r["extension"],r["pgMajor"]):r for r in DATA["rows"]}
+        for evidence in DATA["receiptOnlyNotPromoted"]:
+            row=by_key[(evidence["extension"],evidence["pgMajor"])]
+            self.assertIsNone(row["releaseAsset"]);self.assertIsNone(row["verifiedCiZip"]);self.assertIsNone(row["verifiedStagingZip"])
+        pg15=next(x for x in DATA["receiptOnlyNotPromoted"] if x["extension"]=="pg_tokenizer" and x["pgMajor"]==15)
+        self.assertTrue(pg15["receiptVerified"] and pg15["reportedMemberNamesMatchManifest"])
+        self.assertFalse(pg15["rawZipUploaded"] or pg15["independentZipInspection"] or pg15["packageInfoMemberHashesReported"])
+        self.assertEqual(pg15["pinnedPayloadTextsMatched"],4)
+        self.assertTrue(valid_hash(pg15["receiptInnerSha256"]))
+        for pending in DATA["pendingRunBindings"]:
+            self.assertTrue(valid_blob(pending["head"]))
+            self.assertFalse(pending["zipVerificationPromoted"])
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
