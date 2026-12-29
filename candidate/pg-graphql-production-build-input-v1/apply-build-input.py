@@ -87,6 +87,16 @@ def apply(build,upstream,expected_head,central=CENTRAL):
         committed.pop('generatedPath')
         need(len(rows)==14 and len(decl['packaging']['files'])==17 and decl['postgresql']['majors']==[15,16,17,18],
              'existing package roster or scope differs')
+        # The formal finalizer already requires these six compatibility fields.
+        decl['packaging']['packageInfo'] = [
+            "pg_graphql {version}",
+            "Upstream repository: {upstreamRepository}",
+            "Upstream ref: {upstreamRef}",
+            "Upstream commit: {upstreamCommit}",
+            "PostgreSQL major: {pgMajor}",
+            "PostgreSQL tested: {pgTested}",
+            "Architecture: {architecture}",
+        ]
         dest.mkdir()
         shutil.copytree(out/'licenses',dest/'licenses')
         shutil.copytree(central/'tests',dest/'tests')
