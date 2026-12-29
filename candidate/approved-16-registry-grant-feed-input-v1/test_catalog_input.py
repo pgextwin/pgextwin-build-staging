@@ -51,7 +51,14 @@ class CandidateTable(unittest.TestCase):
         for r in DATA["rows"]:
             n=r["extension"];d=r["releaseAsset"];ci=r["verifiedCiZip"]
             if n not in DRAFT:
-                self.assertIsNone(d);self.assertIsNone(ci);self.assertIsNone(r["licenseLabel"])
+                self.assertIsNone(d);self.assertIsNone(r["licenseLabel"])
+                if ci is not None:
+                    self.assertEqual((n,r["pgMajor"]),("zhparser",18))
+                    self.assertEqual((ci["runId"],ci["artifactId"]),(52473022559,18124887238))
+                    self.assertTrue(valid_blob(ci["buildHead"]) and valid_hash(ci["sha256"]) and ci["bytes"]>0)
+                    self.assertTrue(ci["outerCrc"] and ci["innerCrc"] and ci["peX64"] and ci["checksumSidecarMatch"])
+                    self.assertEqual((ci["zipMembers"],ci["installMembers"],ci["sourceMatches"],ci["licenseReferences"]),(18,13,12,3))
+                    self.assertFalse(ci["releaseAssetIdentityVerified"])
                 continue
             self.assertEqual(d["releaseId"],DRAFT[n])
             self.assertEqual(d["repositoryId"],1512723678)
@@ -121,8 +128,8 @@ class CandidateTable(unittest.TestCase):
           "selectedExtensions":len(APPROVED),"tableRows":len(DATA["rows"]),
           "verifiedDraftZipBytesAndShaRows":sum(r["releaseAsset"] is not None for r in DATA["rows"]),
           "draftAssetNameDirectReadbacks":0,"verifiedStagingZipRows":sum(r["verifiedStagingZip"] is not None for r in DATA["rows"]),
-          "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
-        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],22)
+          "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedCiZip"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
+        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],21)
         by_key={(r["extension"],r["pgMajor"]):r for r in DATA["rows"]}
         for evidence in DATA["receiptOnlyNotPromoted"]:
             row=by_key[(evidence["extension"],evidence["pgMajor"])]
