@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$ConfigPath)
+param([Parameter(Mandatory=$true)][string]$ConfigPath,[switch]$SupplyNotice)
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
 $r=[ordered]@{candidateOnly=$true;candidateCommit=$env:GITHUB_SHA;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
@@ -121,7 +121,15 @@ try {
  } finally { $z.Dispose() }
  $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
  $r.stage='complete';$r.success=$true
-} catch { $r.failure=$_.Exception.Message;throw }
+ if ($SupplyNotice) {
+  $noticeResult=Join-Path $root 'notice-export-result.json'
+  $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $noticeResult -Encoding utf8NoBOM
+  $noticeOut=Join-Path $env:RUNNER_TEMP 'vectorscale-notice-supply'
+  $noticeBinding=@(& python.exe -B (Join-Path $central 'notice-supply.py') export --owned-root $root --export-dir $noticeOut --result-json $noticeResult --head $env:GITHUB_SHA --run-id $env:GITHUB_RUN_ID)
+  if ($LASTEXITCODE -ne 0 -or $noticeBinding.Count -ne 1) { throw 'NOTICE supply export failed' }
+  $r.noticeSupply=@{generatedBodyExported=$true;binding=($noticeBinding[0] | ConvertFrom-Json -AsHashtable);persistentAggregateSupplied=$false;formalRedistribution=$false}
+ }
+} catch { $r.success=$false;$r.failure=$_.Exception.Message;throw }
 finally {
  if ($running -and $pgBin -and $data) {
   & (Join-Path $pgBin 'pg_ctl.exe') -D $data -m immediate -w stop | Out-Host
