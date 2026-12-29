@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "packId": "group-b4-central-contract-wrappers-v1",
+  "targetGroup": "B4",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "b4CentralCandidateReadyBefore": "0/4",
+    "b4CentralCandidateReadyAfter": "1/4",
+    "completedId": "wrappers",
+    "b4SelectionAudit": {
+      "wrappers": "selected (non-dot B4 target; #1876 probe has centralAdapterAndFullManifest=false; central contract unstarted)",
+      "pg_graphql": "excluded-dot-scope-and-existing (#1872)",
+      "pg_jsonschema": "excluded-dot-scope (#1871)",
+      "vectorscale": "excluded-dot-scope (#1874)",
+      "zombodb": "excluded-deferred-out-of-scope (#1862/#1866)"
+    },
+    "pgParquetAudit": "excluded-dot-scope (#1875)",
+    "formalGroupBCandidatesUnchanged": "14/26",
+    "formalB4Unchanged": "0/5"
+  },
+  "nonOverlapPolicy": {
+    "excludedDotScope": [
+      "vectorscale",
+      "pg_parquet",
+      "pg_jsonschema",
+      "pg_graphql"
+    ],
+    "excludedLegacyGroups": [
+      "group_a",
+      "odbc_fdw"
+    ],
+    "excludedDeferredFive": [
+      "citus",
+      "documentdb",
+      "pg_net",
+      "zombodb",
+      "pg_mooncake"
+    ],
+    "sharedScriptsModified": false,
+    "formalExtensionsDirModified": false
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "publicSafeOnly": true
+  },
+  "candidate": {
+    "id": "wrappers",
+    "evidencePrs": [1763, 1784, 1836, 1847, 1851, 1852, 1854, 1862, 1866, 1867, 1876],
+    "upstream": {
+      "repository": "supabase/wrappers",
+      "officialUrl": "https://github.com/supabase/wrappers",
+      "pinnedTag": "v0.6.4",
+      "pinnedCommit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
+      "controlVersion": "0.6.4",
+      "pgrxVersion": "0.19.2",
+      "lockPackages": 1010
+    },
+    "license": {
+      "spdx": "Apache-2.0",
+      "upstreamLicensePath": "LICENSE",
+      "upstreamLicenseBlob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+      "workspaceSubLicenses": [
+        "supabase-wrappers/LICENSE",
+        "supabase-wrappers-macros/LICENSE"
+      ],
+      "selectedFdwNoticePending": "selected-FDW Rust crate closure -> THIRD-PARTY-NOTICES.md"
+    },
+    "postgresql": {
+      "formalTargetMajors": [15, 16, 17, 18],
+      "experimentalMajors": [19],
+      "dispatchFirstMajor": 18,
+      "measuredSuccessRuns": {
+        "pg17": 52373730604,
+        "pg18": 52366182325,
+        "pg19ExperimentOnly": 52386324844
+      },
+      "retestPendingRuns": {
+        "pg15": 52375209591,
+        "pg16": 52375201983
+      }
+    },
+    "centralContractPaths": {
+      "extensionTemplate": "candidate/wrappers-central-win32/extension.template.json",
+      "adapter": "candidate/wrappers-central-win32/adapter.ps1",
+      "testContract": "candidate/wrappers-central-win32/tests/test-contract.json",
+      "smokeTestScript": "candidate/wrappers-central-win32/tests/smoke-test.ps1",
+      "smokeSql": "candidate/wrappers-central-win32/tests/smoke.sql"
+    },
+    "unverifiedItems": [
+      "正式配布に含める FDW feature 構成範囲のオーナー決定（現行候補は auth0_fdw 単体フィクスチャ）",
+      "PG 15（#1852）・PG 16（#1851）プローブ再実行 PASS および実験的 PG 19（#1854）採否を含む確定対応 PG 範囲のオーナー承認",
+      "確定 FDW feature 閉包に対する Rust クレート全量棚卸し・GPL/AGPL 非混入確認・THIRD-PARTY-NOTICES.md 確定",
+      "採用 FDW 集合での Windows x64 ビルド時間・DLL サイズ・信頼済み TLS 動作実測（現行は負方向プロトコル不一致のみ）",
+      "中央テスト入口からの固定上流フィクスチャ引渡し接続および正式ビルド・署名・package-limitations.json 要否確定"
+    ]
+  }
+}

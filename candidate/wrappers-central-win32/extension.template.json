@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "name": "wrappers",
+  "candidateOnly": true,
+  "upstream": {
+    "repository": "supabase/wrappers",
+    "ref": "v0.6.4",
+    "version": "0.6.4",
+    "controlVersion": "0.6.4",
+    "commit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
+    "manifestPath": "wrappers/Cargo.toml",
+    "manifestGitBlob": "1416362ae7142ca22b4de586c96d2552f88c0e44",
+    "rootManifestGitBlob": "2d6eea2e36f6c678d7d3725c269c322a58588765",
+    "controlPath": "wrappers/wrappers.control",
+    "controlGitBlob": "c54c96b9fa9f43ea5598bd64f07255b564392f2a",
+    "lockGitBlob": "1f955750795758aa191e42d12e248fdb85c7ec24",
+    "expectedLockPackages": 1010
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18
+    ],
+    "experimentalMajors": [
+      19
+    ],
+    "experimentalNote": "PG 19 probe (#1854 Run 52386324844) succeeded experimentally, but formal PG 19 adoption awaits owner approval.",
+    "dispatchFirstMajor": 18,
+    "measuredProbeRuns": {
+      "pg15": {
+        "pr": 1852,
+        "head": "49531ea2365cede4da893238fb362ab92348d184",
+        "runId": 52374616587,
+        "secondaryCancelledRunId": 52375209591
+      },
+      "pg16": {
+        "pr": 1851,
+        "head": "990f59aaaf3c372963e14fc5f0e449b4673090b6",
+        "runId": 52374610474,
+        "secondaryCancelledRunId": 52375201983
+      },
+      "pg17": {
+        "pr": 1847,
+        "head": "518a5ac97296e357f40b80219f179f033248ff1c",
+        "runId": 52373730604,
+        "conclusion": "success"
+      },
+      "pg18": {
+        "pr": 1836,
+        "head": "ef10e47c9af66d15ccc6c30387607af4745302bd",
+        "runId": 52366182325,
+        "conclusion": "success"
+      },
+      "pg19": {
+        "pr": 1854,
+        "head": "6dbfadb30ad4b8e3428809bffb4fe68abad98c96",
+        "runId": 52386324844,
+        "conclusion": "success",
+        "experimentOnly": true
+      }
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "target": "x86_64-pc-windows-msvc",
+    "officialUpstreamDll": false,
+    "requiresSharedPreloadLibraries": false,
+    "tlsScope": "Candidate smoke tests verify negative HTTPS-to-plain-HTTP rejection on loopback only; positive trusted TLS and live external service connectivity are not claimed."
+  },
+  "build": {
+    "kind": "pgrx",
+    "pgrxVersion": "0.19.2",
+    "rustVersion": "1.97.1",
+    "distribution": "dll-sql",
+    "noDefaultFeatures": true,
+    "probeFeature": "auth0_fdw",
+    "formalFeatureScopeSelected": false,
+    "cargoFeaturesByMajor": {
+      "15": ["pg15", "auth0_fdw"],
+      "16": ["pg16", "auth0_fdw"],
+      "17": ["pg17", "auth0_fdw"],
+      "18": ["pg18", "auth0_fdw"]
+    },
+    "upstreamSourceModified": false
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "license": {
+    "spdx": "Apache-2.0",
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamPath": "LICENSE",
+        "upstreamBlob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "k4Verification": "upstream-blob-exact"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "generated-selected-fdw-cargo-lock-closure-and-owner-approval-required"
+      }
+    ],
+    "workspaceSubLicenses": [
+      "supabase-wrappers/LICENSE",
+      "supabase-wrappers-macros/LICENSE"
+    ]
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "Release/wrappers.dll",
+        "destination": "lib/wrappers.dll",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/wrappers.control",
+        "destination": "share/extension/wrappers.control",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/wrappers--0.6.4.sql",
+        "destination": "share/extension/wrappers--0.6.4.sql",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "targets": ["zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.md",
+        "destination": "THIRD-PARTY-NOTICES.md",
+        "targets": ["zip"]
+      }
+    ]
+  }
+}
