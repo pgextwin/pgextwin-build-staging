@@ -304,23 +304,44 @@
       "actualApplyReverse": "PASS",
       "gitDiffCheck": "PASS",
       "yamlStatic": "PASS",
-      "windows": "retry not run",
+      "windows": "PG18 previous exact patch and previous workflow HEAD success; remaining four single-frame measurements pending",
       "priorProbeRun": 52547854979,
       "priorProbeHead": "237fbfe7ed72b82269df153161de55047c35922e",
       "priorProbeConclusion": "failure",
       "matrixResolution": "success",
       "parserFailure": "PowerShell parser PG$Major: at line76 and identical pg_config throw",
       "cleanupFailure": "PGROOT not emitted because installer did not parse; cleanup stays strict",
-      "parserScopeScan": "all five touched PS scripts + workflow: ambiguous pattern 0; actual pwsh unavailable"
+      "parserScopeScan": "all five touched PS scripts + workflow: ambiguous pattern 0; actual pwsh unavailable",
+      "pg18Retry": {
+        "runId": 52558198572,
+        "head": "316176b6bc50c1f541e108050c0a4f3675e3df57",
+        "conclusion": "success",
+        "allJobStepsSucceeded": true,
+        "jobId": 162618185911,
+        "receiptArtifact": {
+          "id": 18161006450,
+          "name": "prod-edb-candidate-receipt-52558198572",
+          "bytes": 521,
+          "digest": "sha256:bf9d92acffae77a8eeb811964d2311d74bf66b47de6721e2063e633d805bc44e",
+          "jsonAndCrcIndependentReadback": "not verified; execution environment unavailable"
+        }
+      }
     },
     "dispatch": {
       "repository": "pgextwin/pgextwin-build-staging",
       "workflow": "prod-edb-zip-unification-probe.yml",
       "ref": "rehearsal/prod-build-pg-edb-zip-unification-input-v1",
       "extension": "hypopg",
-      "pg_major": "18",
+      "pg_major": [
+        "15",
+        "16",
+        "17",
+        "19"
+      ],
       "expected_commit": "<exact candidate HEAD>",
-      "registration": "Muse registers workflow on staging main if needed"
+      "registration": "Muse updates registered staging main workflow from exact new candidate workflow blob (PG15–19 choice). Invoke one pg_major per dispatch, exact final candidate branch HEAD.",
+      "workflowBlob": "17f63584a57c72c81e8094c6dea4666c3384bc62",
+      "previousPg18Evidence": 52558198572
     },
     "futureProductionDispatch": {
       "repository": "pgextwin/build",
@@ -331,6 +352,14 @@
       "bridge_providers": "",
       "requiresApprovedProductionApplication": true
     },
-    "productionApplied": false
+    "productionApplied": false,
+    "productionPatchScope": {
+      "files": 12,
+      "modified": 7,
+      "added": 5,
+      "productionBaseToCurrentMainChangedPaths": 4,
+      "overlappingPaths": 0,
+      "productionApplied": false
+    }
   }
 }
