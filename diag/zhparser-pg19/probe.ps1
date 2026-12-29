@@ -53,6 +53,7 @@ try {
     if (-not $src.Contains($m[0])) { throw "mark not found: $($m[0])" }
     $src = $src.Replace($m[0], $m[1])
   }
+  $src = "#include `"postgres.h`"`n#include `"utils/lsyscache.h`"`n" + $src
   [IO.File]::WriteAllText($patched, $src, [Text.UTF8Encoding]::new($false))
   $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
   $vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
