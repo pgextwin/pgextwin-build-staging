@@ -294,6 +294,51 @@ def validate_pending(data):
                  t["technical"]["staticValidation"]["conclusion"] == "success",
                  "wrappers static observation drift")
 
+        if p["id"] == "vectorscale":
+            o = e["observed"]
+            m = t["technical"]
+            need(o["centralContract.existingK4"] and o["centralContract.centralResolverUsed"] and
+                 o["centralContract.zipCrcPassed"] and o["cleanup"] and
+                 o["centralContract.productionApplied"] is False and
+                 o["centralContract.formalRedistribution"] is False and
+                 o["centralContract.distributedClosureApproved"] is False and
+                 o["centralContract.persistentAggregateSupplied"] is False and
+                 o["centralContract.formalPackageReady"] is False and
+                 o["centralContract.sourceTextExported"] is False and
+                 o["centralContract.zipUploaded"] is False and o["zip.uploaded"] is False and
+                 o["centralContract.prerequisiteBundled"] is False and not m["formalReady"],
+                 "vectorscale candidate/formal distinction drift")
+            need(m["centralInstall"] == o["centralContract.installMembers"] == o["centralContract.exactInstallPlacements"] and
+                 m["centralZipMembers"] == o["centralContract.zipMembers"] == o["centralContract.exactZipPlacements"] and
+                 m["separateScratchZipMembers"] == o["zip.members"] and
+                 m["sameRunnerExactLicenseReferences"] == o["centralContract.sameRunnerVerifiedLicenseReferences"] and
+                 m["persistentUpstreamLicenseReferences"] == o["centralContract.persistentUpstreamReferences"] and
+                 m["centralZipCrcPassed"] == o["centralContract.zipCrcPassed"],
+                 "vectorscale central/separate ZIP placement projection drift")
+            need(m["lockEntries"] == o["lock"]["packages"] and o["lock"]["historicalMatch"] is True and
+                 o["lock"]["historicalBitflagsRestored"] is True and
+                 o["upgrade.actualOldBinaryUpgrade"] is False and m["actualOldBinaryUpgradeMeasured"] is False and
+                 m["functionalAssertionsPassed"] == o["functional.passed"] == o["functional.count"] ==
+                 len(o["functional.caseIds"]) == len(set(o["functional.caseIds"])) and
+                 o["functional.serverStopped"] and o["functional.txRolledBack"] and o["functional.loopbackOnly"] and
+                 o["functional.usedExistingProbeServer"] is False and o["simdHost"]["avx2"] and o["simdHost"]["fma"],
+                 "vectorscale functional and historical-lock projection drift")
+            latest = next(x for x in t["unprovided"] if x["id"] == "aggregate_notice_bytes")
+            n = latest["latestCandidateObservation"]
+            need(n["runId"] == p["runId"] and n["observedSha256"] == o["notices.noticeSha256"] ==
+                 o["centralContract.aggregateSameRunnerSha256"] and n["licenseTexts"] == o["notices.licenseTexts"] and
+                 n["matchesHistoricalObservation"] == o["centralContract.historicalAggregateNoticeMatch"] is False and
+                 n["observedSha256"] != latest["observedSha256"] and n["persistentBytesSupplied"] is False,
+                 "vectorscale historical/current notice observation drift")
+            static = p["verifiedReadback"]["staticValidation"]
+            need(m["staticValidation"] == static and static["conclusion"] == "success" and
+                 m["directAdapterAndSmokeEntryMeasured"] is True and
+                 m["commonCredentialFreeBoundaryMeasured"] is False and
+                 static["commonCredentialFreeBoundaryMeasured"] is False and
+                 static["directAdapterArguments"] == 4 and static["directSmokeArguments"] == 3 and
+                 static["smokeSqlLogObserved"] is True and m["functionalScenarios"] == static["contractScenarios"],
+                 "vectorscale direct candidate boundary observation drift")
+
     # A later candidate Run does not erase or supersede an earlier verified receipt
     # until its own result is independently read back.
     for p in followups:
@@ -521,6 +566,15 @@ def pending_self_test(data):
             lambda a: a["evidence"][key]["observed"].update(isolatedCentralSmoke=False),
             lambda a: a["evidence"][key]["observed"].update({"functional.usedExistingProbeServer":True}),
             lambda a: a["evidence"][key]["observed"].update({"centralContract.persistentAggregateSupplied":True}),
+        ])
+    vectorscale_verified = next((r for r in verified if r["id"] == "vectorscale"), None)
+    if vectorscale_verified:
+        vk = str(vectorscale_verified["runId"])
+        mutations.extend([
+            lambda a: next(r for r in a["targets"] if r["id"] == "vectorscale")["technical"].update(commonCredentialFreeBoundaryMeasured=True),
+            lambda a: next(r for r in a["targets"] if r["id"] == "vectorscale")["technical"].update(centralZipMembers=94),
+            lambda a: a["evidence"][vk]["observed"].update({"centralContract.persistentAggregateSupplied":True}),
+            lambda a: a["evidence"][vk]["observed"].update({"centralContract.historicalAggregateNoticeMatch":True}),
         ])
     for f in mutations:
         altered = copy.deepcopy(data)
