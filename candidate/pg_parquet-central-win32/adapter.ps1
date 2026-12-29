@@ -78,6 +78,41 @@ try {
         if (!(Test-Path -LiteralPath $member -PathType Leaf) -or (Get-Item -LiteralPath $member).Length -eq 0) { throw 'Generated package member missing or empty' }
         Copy-Item -LiteralPath $member -Destination (Join-Path $BuildOutputDir $name)
     }
+    # Owner-accepted redistribution notice preparation: observe the exact same
+    # locked Windows PG18 build graph and reuse only its cached original crates.
+    # Keep this distinct from the existing unsigned central package result.
+    $noticeDir=Join-Path $BuildOutputDir 'notice-collection'
+    $noticeReason='cargo-metadata-not-observed'
+    try {
+        $metadata=Join-Path $work 'notice-metadata.json'
+        $tree=Join-Path $work 'notice-tree.txt'
+        Push-Location -LiteralPath $source
+        try {
+            & $cargo metadata --format-version 1 --locked --offline --filter-platform x86_64-pc-windows-msvc --no-default-features --features pg18 --color never |
+                Set-Content -LiteralPath $metadata -Encoding utf8NoBOM
+            if ($LASTEXITCODE -ne 0) {throw 'Locked target metadata failed'}
+            $noticeReason='cargo-tree-not-observed'
+            & $cargo tree --locked --offline --target x86_64-pc-windows-msvc --no-default-features --features pg18 --edges normal,no-proc-macro --prefix none --format '{p}' --color never |
+                Set-Content -LiteralPath $tree -Encoding utf8NoBOM
+            if ($LASTEXITCODE -ne 0) {throw 'Locked target normal tree failed'}
+        } finally { Pop-Location }
+        $noticeReason='source-notice-collection-failed'
+        & python -B (Join-Path $PSScriptRoot 'collect-redistribution-notice.py') --metadata $metadata --tree $tree --lock $lock --cargo-home $env:CARGO_HOME --output $noticeDir
+        if ($LASTEXITCODE -ne 0) {throw 'Original notice collection failed'}
+        if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) {throw 'NOTICE observation changed Cargo.lock'}
+    } catch {
+        # The successful central candidate is not a complete redistribution
+        # notice. Emit a bounded HOLD record while retaining the known build.
+        if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) {throw 'Cargo.lock changed'}
+        if (!(Test-Path -LiteralPath $noticeDir)) {New-Item -ItemType Directory -Path $noticeDir | Out-Null}
+        foreach ($name in @('THIRD-PARTY-NOTICES.md','THIRD-PARTY-NOTICES.partial.md')) {
+            $known=Join-Path $noticeDir $name
+            if (Test-Path -LiteralPath $known -PathType Leaf) {Remove-Item -LiteralPath $known -Force}
+        }
+        [ordered]@{schemaVersion=1;candidateOnly=$true;target='x86_64-pc-windows-msvc';feature='pg18';lockSha256=$expectedLock;status='HOLD';reason=$noticeReason;originalTextCollectionComplete=$false;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false;redistributionNoticeComplete=$false;rawSourceArchivesUploaded=$false;rawPackageUploaded=$false} |
+            ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $noticeDir 'notice-collection.json') -Encoding utf8NoBOM
+        Write-Host "PG_PARQUET_NOTICE_COLLECTION_HOLD $noticeReason"
+    }
     Write-Host 'PG_PARQUET_CENTRAL_BUILD_PASS:16;UPGRADE_BLOBS:13;LOCK:UNCHANGED'
 } finally {
     # This directory was created by this invocation and owns only its package/target/home.

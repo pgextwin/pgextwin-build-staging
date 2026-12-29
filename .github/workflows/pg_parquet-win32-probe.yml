@@ -22,7 +22,7 @@ jobs:
           if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-parquet-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'Candidate HEAD mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;buildBase='93f49fe5102a19fe524049d520467feab73571eb';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;pgMajor=18;runId=$env:GITHUB_RUN_ID;head=$env:GITHUB_SHA;noticeCollection=$null;buildBase='93f49fe5102a19fe524049d520467feab73571eb';nativeSmoke=$null;installMembers=0;packageMembers=0;k4License=$false;lockUnchanged=$false;rawPackageUploaded=$false;signature=$false;publication=$false;redistributionNoticeComplete=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-parquet-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -55,6 +55,8 @@ jobs:
           "PG_PARQUET_OVERLAY_COMMIT=$overlay" >> $env:GITHUB_ENV
           python -B candidate/pg_parquet-central-win32/tests/test_http_fixture.py
           if ($LASTEXITCODE -ne 0) { throw 'Bounded HTTP fixture tests failed' }
+          python -B candidate/pg_parquet-central-win32/tests/test_collect_redistribution_notice.py
+          if ($LASTEXITCODE -ne 0) { throw 'NOTICE collector fixture tests failed' }
       - name: Check out exact upstream source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -126,6 +128,26 @@ jobs:
             $receipt.k4License=$true
             $receipt.lockUnchanged=$true
           } finally { $archive.Dispose() }
+          # Carry only the derived public notices and sanitized index, not Cargo
+          # metadata paths, registry caches, source archives, or product ZIP.
+          $collection=Join-Path $buildRoot 'extensions/pg_parquet/build/notice-collection'
+          $factsPath=Join-Path $collection 'notice-collection.json'
+          if (Test-Path -LiteralPath $factsPath -PathType Leaf) {
+            $facts=Get-Content -LiteralPath $factsPath -Raw | ConvertFrom-Json -AsHashtable
+            $handoff=Join-Path $env:RUNNER_TEMP 'pg-parquet-notice-collection'
+            New-Item -ItemType Directory -Path $handoff | Out-Null
+            Copy-Item -LiteralPath $factsPath -Destination $handoff
+            if ($facts.Contains('notice')) {
+              $name=$facts.notice.name
+              if ($name -cnotin @('THIRD-PARTY-NOTICES.md','THIRD-PARTY-NOTICES.partial.md')) {throw 'Unexpected derived notice name'}
+              $derived=Join-Path $collection $name
+              if ((Get-Item -LiteralPath $derived).Length -ne $facts.notice.bytes -or (Get-FileHash -LiteralPath $derived -Algorithm SHA256).Hash.ToLowerInvariant() -cne $facts.notice.sha256) {throw 'Derived notice bytes differ'}
+              Copy-Item -LiteralPath $derived -Destination $handoff
+              $receipt.noticeCollection=@{originalTextCollectionComplete=$facts.originalTextCollectionComplete;selectedPackages=$facts.selectedPackages;packagesWithOriginalTexts=$facts.packagesWithOriginalTexts;missingCount=$facts.missing.Count;distinctOriginalTexts=$facts.distinctOriginalTexts;notice=$facts.notice;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false}
+            } else {
+              $receipt.noticeCollection=@{originalTextCollectionComplete=$false;status='HOLD';reason=$facts.reason;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false}
+            }
+          }
           $receipt.zipBytes=(Get-Item -LiteralPath $zip).Length
           $receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           $receipt.phase='complete'
@@ -153,4 +175,11 @@ jobs:
           name: pg-parquet-pg18-central-receipt-${{ github.run_id }}
           path: ${{ runner.temp }}/pg-parquet-central-receipt.json
           if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg-parquet-notice-collection-${{ github.run_id }}
+          path: ${{ runner.temp }}/pg-parquet-notice-collection
+          if-no-files-found: ignore
           retention-days: 7
