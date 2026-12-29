@@ -70,6 +70,33 @@ try {
     }
     $createdDirs += $baseCandidate
     Copy-Item -LiteralPath $srcCandidate -Destination $baseCandidate -Recurse
+    # #1877 expects a loose DLL in dist; #1782 emits a ZIP only (Run 52416181841).
+    # Apply only this output-path correction to the already blob-verified scratch adapter.
+    $adapterPath = Join-Path $baseCandidate 'adapter.ps1'
+    $adapterText = [IO.File]::ReadAllText($adapterPath)
+    $oldAdapterOutput = @'
+$builtDll = Get-ChildItem -LiteralPath $scratchDist -Filter "zhparser.dll" -Recurse | Select-Object -First 1
+if ($null -eq $builtDll) {
+    throw "Expected zhparser.dll not produced under $scratchDist"
+}
+Copy-Item -LiteralPath $builtDll.FullName -Destination (Join-Path $releaseDir "zhparser.dll") -Force
+'@
+    $newAdapterOutput = @'
+$buildInfo = Get-Content -LiteralPath (Join-Path $scratchDist 'build-info.json') -Raw | ConvertFrom-Json
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $scratchDist $buildInfo.zip))
+try {
+    $members = @($archive.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq 'lib/zhparser.dll' })
+    if ($members.Count -ne 1) { throw 'Expected one lib/zhparser.dll in candidate ZIP' }
+    $member = $members[0]
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($member, (Join-Path $releaseDir 'zhparser.dll'), $true)
+} finally { $archive.Dispose() }
+'@
+    $start = $adapterText.IndexOf($oldAdapterOutput, [StringComparison]::Ordinal)
+    if ($start -lt 0 -or $start -ne $adapterText.LastIndexOf($oldAdapterOutput, [StringComparison]::Ordinal)) {
+        throw 'Unexpected fixed adapter output preimage'
+    }
+    [IO.File]::WriteAllText($adapterPath, $adapterText.Replace($oldAdapterOutput, $newAdapterOutput), [Text.UTF8Encoding]::new($false))
     $createdDirs += $scratch
     New-Item -Path $scratch -ItemType Directory | Out-Null
 
