@@ -1,38 +1,39 @@
 # 非収録ページ 4 分類（30 件）公開用文面 直接入力パック（ドラフト）
 
 - **対象**: 非収録 30 件の 4 分類公開文面（EN / JA）— 第 6 手「非収録ページ分類」直接入力
-- **ステータス**: ドラフト（**未公開・未マージ・未署名・正式収録なし・上流未送信**）
-- **照合元（承認済み分類正本）**:
-  - 2026-12-28 23:14 JST 確定の 4 分類振り分け（`10 / 7 / 5 / 8`、計 30 件）
-  - `pgextwin/catalog` ドラフト PR `#33`（`feat/in-progress-list-page-candidate-v1`, HEAD `5343284d8fe2379ce7a172a24da6fd3e92e2069f`, `site/data/not-included.json`）
+- **ステータス**: ドラフト（**未公開・未マージ・未署名・正式収録なし・上流未送信・workflow_dispatch なし**）
+- **進捗管理**: ドラフト内部件数整合 `0/1 → 1/1`（親分子「非収録ページ分類 `0/1`」「対応中一覧 `0/1`」は正式収録確定後の公開適用まで不変）
+- **照合元（実データ検証結果）**:
+  - `pgextwin/catalog` `main` `site/data/not-included.json`: 計 30 件（カテゴリ未付与）
+  - `pgextwin/catalog` ドラフト PR `#33`（`feat/in-progress-list-page-candidate-v1`, HEAD `5343284d8fe2379ce7a172a24da6fd3e92e2069f`, `site/data/not-included.json`）: 旧ベースライン `10 / 7 / 5 / 8`（計 30 件）。同 PR `site/data/in-progress-candidate.json` の `reviewNotes.pgagent` に `2026-12-29 00:11 JST` 正式収録見送り確定に伴う再確認注記あり。
+  - **最新件数整合差分**: `pgagent` を `in-progress` → `out-of-scope` へ移行し、最新件数 **`9 / 7 / 5 / 9`（合計 30 件）** へ整合（`catalog#33` 現 HEAD 自体は未変更のため、公開適用時に同期反映が必要）。
 
-## 1. ページ導入文（EN / JA）
+## 1. ページ導入文・件数表示（EN / JA）
 
 - **EN Title**: `Not Included Extensions`
 - **EN Lead**: This page lists 30 PostgreSQL extensions and related items that are not currently included in the pgextwin Windows x64 catalog, grouped into four categories by current status and eligibility.
+- **EN Count Summary**: Total: 30 items (In progress: 9 / Planned: 7 / Not eligible under current terms: 5 / Out of scope: 9).
 - **JA タイトル**: `非収録の拡張機能`
 - **JA リード文**: 現在 pgextwin の Windows x64 カタログに収録していない 30 件の拡張機能・関連項目について、現在の対応状況および収録可否の観点から 4 つの分類に整理して掲載しています。
+- **JA 件数サマリー**: 合計 30 件（対応中 9 件／対応予定 7 件／条件により収録不可 5 件／対象外 9 件）。
 
 ## 2. 4 分類サマリー（表示順・実数固定）
 
-| 順序 | category ID | 見出し（JA） | Heading（EN） | 件数 |
-|---:|---|---|---|---:|
-| 1 | `in-progress` | 対応中 | In progress | 10 |
-| 2 | `planned` | 対応予定（返事・リリース待ち） | Planned (awaiting upstream response or release) | 7 |
-| 3 | `ineligible-by-terms` | 条件により収録不可 | Not eligible under current terms | 5 |
-| 4 | `out-of-scope` | 対象外 | Out of scope | 8 |
+| 順序 | category ID | 見出し（JA） | Heading（EN） | 件数（旧→新） | JA 件数表示 | EN Count Display |
+|---:|---|---|---|---:|---|---|
+| 1 | `in-progress` | 対応中 | In progress | 10 → **9** | 対応中（9件） | In progress (9) |
+| 2 | `planned` | 対応予定（返事・リリース待ち） | Planned (awaiting upstream response or release) | 7 | 対応予定（返事・リリース待ち）（7件） | Planned (awaiting upstream response or release) (7) |
+| 3 | `ineligible-by-terms` | 条件により収録不可 | Not eligible under current terms | 5 | 条件により収録不可（5件） | Not eligible under current terms (5) |
+| 4 | `out-of-scope` | 対象外 | Out of scope | 8 → **9** | 対象外（9件） | Out of scope (9) |
+| — | **合計 / Total** | **全 4 分類合計** | **All 4 categories total** | **30** | **合計 30 件** | **Total: 30** |
 
 ## 3. 分類別 公開文面一覧（EN / JA・全 30 件）
 
-### 1. 対応中 / In progress（10 件）
+### 1. 対応中（9件） / In progress (9)
 
 - **分類説明（JA）**: Windows 向けのビルド検証やパッケージ化、動作調査を現在進めている拡張機能です。
 - **Category Description (EN)**: Extensions currently under active investigation, Windows build verification, or packaging work.
 
-- **`pgagent`** — pgAgent / pgAgent
-  - **JA**: 上流はpgAgentの廃止方針を公表しています。審査したWindowsインストーラー全体と同梱の補助EXE 3本についても、適用条件と通知を確定できていません。
-  - **EN**: Upstream has announced the discontinuation of pgAgent. Terms and notices for the reviewed Windows installer and its three helper executables remain unverified.
-  - **Official URL**: https://github.com/pgadmin-org/pgagent / **Last Reviewed**: `2026-12-21`
 - **`pg_uuidv7`** — pg_uuidv7 / pg_uuidv7
   - **JA**: 審査したリリースにはソース配布がありますが、対象PGメジャーのWindows配布物は検証できていません。PG18以降の組み込み関数は拡張機能全体の代替とは限りません。
   - **EN**: The reviewed release provides source distributions. Windows deliverables for the target majors have not been verified. PostgreSQL's built-in UUIDv7 function does not necessarily replace the whole extension.
@@ -70,7 +71,7 @@
   - **EN**: The v3.1.11 ZIP contains source. A standard Windows module and libsodium ABI are not verified. Supabase flags it for deprecation on its platform.
   - **Official URL**: https://github.com/michelp/pgsodium / **Last Reviewed**: `2026-12-21`
 
-### 2. 対応予定（返事・リリース待ち） / Planned (awaiting upstream response or release)（7 件）
+### 2. 対応予定（返事・リリース待ち）（7件） / Planned (awaiting upstream response or release) (7)
 
 - **分類説明（JA）**: ライセンス確認の回答待ちや、上流での Windows 修正・次期リリースを待ってから対応を進める予定の拡張機能です。
 - **Category Description (EN)**: Extensions awaiting upstream responses on licensing, Windows fixes, or upcoming releases before packaging can proceed.
@@ -104,7 +105,7 @@
   - **EN**: The published RC documents Linux packaging and explicitly says it is not packaged for Windows.
   - **Official URL**: https://github.com/Brick-Abode/pldotnet / **Last Reviewed**: `2026-12-21`
 
-### 3. 条件により収録不可 / Not eligible under current terms（5 件）
+### 3. 条件により収録不可（5件） / Not eligible under current terms (5)
 
 - **分類説明（JA）**: 現在のライセンス条件や再配布条件のもとではカタログへ収録できない項目です。
 - **Category Description (EN)**: Items that cannot be redistributed in the catalog under their current license or distribution terms.
@@ -130,7 +131,7 @@
   - **EN**: This distributed PostgreSQL extension is provided under the AGPL-3.0 license (latest release v15.0.0), which differs from pgextwin's current inclusion policy, so pgextwin does not include it. If the licensing terms change to align with the policy, pgextwin will reconsider including it.
   - **Official URL**: https://github.com/citusdata/citus / **Last Reviewed**: `2026-12-28`
 
-### 4. 対象外 / Out of scope（8 件）
+### 4. 対象外（9件） / Out of scope (9)
 
 - **分類説明（JA）**: 拡張機能以外の製品、アーカイブ済みリポジトリ、Linux 専用構成など、pgextwin の Windows 拡張機能カタログの対象外としている項目です。
 - **Category Description (EN)**: Items outside the scope of the pgextwin Windows extension catalog, such as non-extension products, archived repositories, or Linux-only architectures.
@@ -167,20 +168,26 @@
   - **JA**: 公式リポジトリはアーカイブ済み（最新リリース v3000.2.8、2025-03-01）です。上流は PostgreSQL 12〜15（PostgreSQL 15 を含む）に対応していますが、pgextwin では PostgreSQL 15 限定での収録を行っていないため、現時点では収録していません。開発の再開や PostgreSQL 16 以降への対応が加わった場合は、収録を再検討します。
   - **EN**: The official repository is archived (latest release v3000.2.8, 2025-03-01). Upstream supports PostgreSQL 12–15 (including PostgreSQL 15), but because pgextwin does not include extensions solely for PostgreSQL 15, it is not included at this time. Inclusion will be reconsidered if development resumes or support for PostgreSQL 16 and later is added.
   - **Official URL**: https://github.com/zombodb/zombodb / **Last Reviewed**: `2026-12-28`
+- **`pgagent`** — pgAgent / pgAgent
+  - **JA**: 上流はpgAgentの廃止方針を公表しています。審査したWindowsインストーラー全体と同梱の補助EXE 3本についても、適用条件と通知を確定できていません。
+  - **EN**: Upstream has announced the discontinuation of pgAgent. Terms and notices for the reviewed Windows installer and its three helper executables remain unverified.
+  - **Official URL**: https://github.com/pgadmin-org/pgagent / **Last Reviewed**: `2026-12-21`
 
-## 4. 未検証項目（推測禁止・公開前要確認）
+## 4. 未確認項目（推測禁止・公開前要確認）
 
-1. pgagent の最終分類（2026-12-28 確定の振り分け正本および catalog PR #33 に従い in-progress 10 件に含めているが、継続対応か別分類かの再確認が必要。公開ページ本文には内部注記を出力しない）
-2. 各エントリの lastReviewedOn 日付（30 件中 24 件が 2026-12-21、6 件が 2026-12-28。正式公開直前に上流状況と確認日を最新化するか要確認）
-3. 正式収録移行に伴う除外タイミングと件数同期（in-progress 10 件のうち候補化・公開文面準備が進んでいる pg_uuidv7・pg_similarity・hll・sqlite_fdw・icu_ext・pg_hashids・pgsodium・pg_statsinfo について、正式収録と非収録ページ公開の先後関係に応じた件数更新が要確認）
-4. 公開日時および catalog PR #32 → PR #33 の本番反映タイミング（オーナー承認待ち・未確定）
-5. 全 30 件の officialUrl に対する公開直前時点の HTTP 疎通・リダイレクト先確認（本ドラフト作成時点では未検証）
+1. 未確認: pgextwin/catalog PR #33（HEAD 5343284d8fe2379ce7a172a24da6fd3e92e2069f）実ファイルへの 9/7/5/9 同期反映（現 HEAD の site/data/not-included.json は 10/7/5/8 のまま。正式公開適用時に pgagent の category を out-of-scope へ更新し、in-progress-candidate.json を 9 件へ同期する必要あり）
+2. 未確認: pgagent の最終分類に関するオーナー最終承認（2026-12-29 00:11 JST 正式収録見送り確定および上流廃止方針に基づき out-of-scope へ整合済みだが、補助 EXE 3 本の条件未確定を理由に ineligible-by-terms とするか out-of-scope を維持するかの最終確認が必要。公開ページ本文には内部注記を出力しない）
+3. 未確認: pg_lockout および pg_prohibit_commands の上流書面回答結果（現時点は planned だが、回答内容により ineligible-by-terms へ移行する可能性あり）
+4. 未確認: periods の Windows 動作・btree_gist 依存・PostgreSQL 19 対応実測（未確認のため out-of-scope を維持）
+5. 未確認: 各エントリの lastReviewedOn 日付（30 件中 24 件が 2026-12-21、6 件が 2026-12-28。正式公開直前に上流状況と確認日を最新化するか要確認）
+6. 未確認: 正式収録移行に伴う除外件数と公開タイミング（in-progress 9 件のうち正式収録確定分を非収録ページから除外する最終件数、および catalog PR #32 → PR #33 の本番反映日時はオーナー承認待ち）
+7. 未確認: 全 30 件の officialUrl に対する公開直前時点の HTTP 疎通・リダイレクト先確認（本ドラフト更新時点では未検証）
 
 ## 5. 公開直前チェックリスト
 
-- [ ] 4 分類の順序（in-progress → planned → ineligible-by-terms → out-of-scope）および実数表示（10 / 7 / 5 / 8、計 30 件）が site/data/not-included.json と完全一致していることを確認する
-- [ ] pgagent の扱いについてオーナー再確認を完了し、変更がある場合は 4 分類正本および site/data/not-included.json を同期更新する（公開本文へ内部注記を出さない）
-- [ ] 公開時点で正式収録へ移行済みの拡張がある場合は not-included.json から除外し、分類件数と対応中一覧ページを再生成・整合確認する
+- [ ] 4 分類の順序（in-progress → planned → ineligible-by-terms → out-of-scope）および最新件数（9 / 7 / 5 / 9、計 30 件）が site/data/not-included.json と完全一致していることを確認する（catalog PR #33 の旧 10 / 7 / 5 / 8 から pgagent を out-of-scope へ同期反映済みであること）
+- [ ] pgagent の out-of-scope 分類についてオーナー最終確認を完了する（公開本文へ内部注記を出さない）
+- [ ] 公開時点で正式収録へ移行済みの拡張がある場合は site/data/not-included.json から除外し、分類件数と対応中一覧ページ（in-progress-candidate.json）を再生成・整合確認する
 - [ ] 全 30 件の officialUrl について公開直前のリンク疎通・リダイレクト先を確認する
-- [ ] catalog PR #32（カタログ紹介文 119 件）→ PR #33（非収録 4 分類＋対応中 10 件）の推奨順序で反映し、tools/site/build_site.py --check および既存テストの全件 PASS を確認する
+- [ ] catalog PR #32（カタログ紹介文 119 件）→ PR #33（非収録 4 分類 9/7/5/9＋対応中 9 件）の推奨順序で反映し、tools/site/build_site.py --check および既存テストの全件 PASS を確認する
 - [ ] オーナーの最終承認を得てから公開・マージを行う

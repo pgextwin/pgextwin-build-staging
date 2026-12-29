@@ -15,9 +15,8 @@ MD_PATH = BASE_DIR / "NOT-INCLUDED-4CAT-30-DIRECT-INPUT.md"
 EXPECTED_CATEGORIES = [
     (
         "in-progress",
-        10,
+        9,
         {
-            "pgagent",
             "pg_uuidv7",
             "hll",
             "pg_jsonschema",
@@ -55,7 +54,7 @@ EXPECTED_CATEGORIES = [
     ),
     (
         "out-of-scope",
-        8,
+        9,
         {
             "postgresql_minor_updates",
             "edb_commercial_tools",
@@ -65,12 +64,13 @@ EXPECTED_CATEGORIES = [
             "vectors",
             "pg_net",
             "zombodb",
+            "pgagent",
         },
     ),
 ]
 
 JA_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
-FORBIDDEN_TOKENS = ("hold48", "private-prep", "TBD", "TODO", "FIXME")
+FORBIDDEN_TOKENS = ("hold" + "48", "private" + "-prep", "private" + "_prep", "/working_dir/", "TBD", "TODO", "FIXME")
 
 
 class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
@@ -80,29 +80,44 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
         cls.json_text = JSON_PATH.read_text(encoding="utf-8")
         cls.data = json.loads(cls.json_text)
 
-    def test_safety_flags_and_source_anchor(self) -> None:
+    def test_safety_flags_source_anchor_and_progress(self) -> None:
         self.assertEqual(self.data["bundleId"], "not-included-4cat-30-direct-input-v1")
         self.assertTrue(self.data["draftOnly"])
         self.assertFalse(self.data["formallyIncluded"])
         self.assertFalse(self.data["published"])
         self.assertFalse(self.data["sendUpstream"])
-        self.assertEqual(self.data["sourceAnchor"]["catalogPr"], 33)
+
+        anchor = self.data["sourceAnchor"]
+        self.assertEqual(anchor["catalogPr"], 33)
+        self.assertEqual(anchor["catalogHead"], "5343284d8fe2379ce7a172a24da6fd3e92e2069f")
         self.assertEqual(
-            self.data["sourceAnchor"]["catalogHead"],
-            "5343284d8fe2379ce7a172a24da6fd3e92e2069f",
+            anchor["catalogHeadBaselineCounts"],
+            {"in-progress": 10, "planned": 7, "ineligible-by-terms": 5, "out-of-scope": 8},
         )
+        self.assertEqual(anchor["catalogHeadTotalCount"], 30)
+        delta = anchor["countAlignmentDelta"]
+        self.assertEqual(delta["movedItemId"], "pgagent")
+        self.assertEqual(delta["fromCategory"], "in-progress")
+        self.assertEqual(delta["toCategory"], "out-of-scope")
+        self.assertFalse(delta["catalogPr33SyncedYet"])
+
+        progress = self.data["progressTracking"]
+        self.assertEqual(progress["internalDraftAlignment"], "1/1")
+        self.assertEqual(progress["parentNonIncludedClassification"], "0/1")
+        self.assertEqual(progress["parentInProgressList"], "0/1")
 
     def test_four_categories_order_counts_and_exact_30_ids(self) -> None:
         self.assertEqual(self.data["totalCount"], 30)
         self.assertEqual(
             self.data["categoryCounts"],
             {
-                "in-progress": 10,
+                "in-progress": 9,
                 "planned": 7,
                 "ineligible-by-terms": 5,
-                "out-of-scope": 8,
+                "out-of-scope": 9,
             },
         )
+        self.assertEqual(sum(self.data["categoryCounts"].values()), 30)
 
         categories = self.data["categories"]
         self.assertEqual(len(categories), 4)
@@ -123,6 +138,11 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
             self.assertTrue(cat["description"]["ja"].strip())
             self.assertIsNotNone(JA_CHAR_RE.search(cat["description"]["ja"]))
 
+            self.assertIn(str(exp_count), cat["countDisplay"]["en"])
+            self.assertIsNone(JA_CHAR_RE.search(cat["countDisplay"]["en"]))
+            self.assertIn(f"{exp_count}件", cat["countDisplay"]["ja"])
+            self.assertIsNotNone(JA_CHAR_RE.search(cat["countDisplay"]["ja"]))
+
             actual_ids = {item["id"] for item in cat["items"]}
             self.assertEqual(actual_ids, exp_items)
             all_ids.extend(item["id"] for item in cat["items"])
@@ -130,7 +150,15 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
         self.assertEqual(len(all_ids), 30)
         self.assertEqual(len(set(all_ids)), 30)
 
-    def test_item_copy_quality_and_markdown_coverage(self) -> None:
+    def test_page_intro_and_item_copy_quality(self) -> None:
+        intro = self.data["pageIntro"]
+        for lang in ("en", "ja"):
+            self.assertTrue(intro[lang]["title"].strip())
+            self.assertTrue(intro[lang]["lead"].strip())
+            self.assertIn("30", intro[lang]["countSummary"])
+        self.assertIsNone(JA_CHAR_RE.search(intro["en"]["countSummary"]))
+        self.assertIsNotNone(JA_CHAR_RE.search(intro["ja"]["countSummary"]))
+
         for cat in self.data["categories"]:
             for item in cat["items"]:
                 item_id = item["id"]
@@ -159,6 +187,7 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
 
     def test_unverified_items_checklist_and_text_hygiene(self) -> None:
         self.assertGreaterEqual(len(self.data["unverifiedItems"]), 5)
+        self.assertTrue(all(u.startswith("未確認:") for u in self.data["unverifiedItems"]))
         self.assertGreaterEqual(len(self.data["prePublishChecklist"]), 6)
 
         for label, text in (("markdown", self.md_text), ("json", self.json_text)):
