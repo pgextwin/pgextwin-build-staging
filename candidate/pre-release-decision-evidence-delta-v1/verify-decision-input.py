@@ -173,9 +173,9 @@ def validate_pending(data):
     awaiting = section.get("awaitingDispatch", [])
     failed = section.get("failedRunHistory", [])
     targets = {r["id"]: r for r in data["targets"]}
-    expected = {"pg_jsonschema", "wrappers", "vectorscale"}
+    expected = B4
     active = pending + verified + awaiting
-    need(len(active) == 3 and {p["id"] for p in active} == expected,
+    need(len(active) == len(expected) and {p["id"] for p in active} == expected,
          "central candidate target scope changed")
     need(section["oldAcceptedEvidenceUnchanged"], "old accepted evidence changed")
     known_run_ids = [p["runId"] for p in pending + verified + failed]
