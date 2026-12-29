@@ -1,0 +1,143 @@
+--- a/extensions/sqlite_fdw/build-candidate.ps1
++++ b/extensions/sqlite_fdw/build-candidate.ps1
+@@ -2,7 +2,8 @@
+ param(
+     [Parameter(Mandatory = $true)][string]$PgRoot,
+     [Parameter(Mandatory = $true)][string]$UpstreamDir,
+-    [Parameter(Mandatory = $true)][string]$DistDir
++    [Parameter(Mandatory = $true)][string]$DistDir,
++    [switch]$CentralBuildOnly
+ )
+ Set-StrictMode -Version Latest
+ $ErrorActionPreference = 'Stop'
+@@ -72,10 +73,11 @@
+ }
+ $control = Get-Content -LiteralPath (Join-Path $UpstreamDir 'sqlite_fdw.control') -Raw
+ if ($control -cnotmatch "(?m)^default_version\s*=\s*'$ControlVersion'") { throw 'control default_version is not 1.1' }
+-$work = Join-Path $env:RUNNER_TEMP 'sqlite_fdw-candidate-work'
+-if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
++$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('sqlite-fdw-central-build-').FullName } else { Join-Path $env:RUNNER_TEMP 'sqlite_fdw-candidate-work' }
++if (-not $CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
+ [void][IO.Directory]::CreateDirectory($work); [void][IO.Directory]::CreateDirectory($DistDir)
+ 
++try {
+ # pinned SQLite amalgamation (public domain), statically linked
+ $sqliteZip = Join-Path $work $SqliteZipName
+ Invoke-WebRequest -Uri $SqliteUrl -OutFile $sqliteZip -UseBasicParsing
+@@ -142,6 +144,64 @@
+ $dllSize = (Get-Item -LiteralPath $dll).Length
+ Write-Host "DLL built: $dllSize bytes sha256=$dllHash"
+ 
++$notice = @"
++sqlite_fdw $Version - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: pgspider/sqlite_fdw, tag v$Version
++Upstream commit: $ExpectedCommit
++Upstream tree: $ExpectedTree
++PostgreSQL: $pgVersion (major 18), Windows x64
++License: PostgreSQL-style licence; see License (Copyright (c) 2018
++TOSHIBA CORPORATION; Copyright (c) 2011-2016 EnterpriseDB Corporation).
++Upstream v$Version lists PG13-17 in its Makefile PGXS gate. The only
++source modification is patches/pg18-api.patch (PostgreSQL 18 API
++adaptation: PathKey pk_cmptype/CompareType, width argument of
++create_foreignscan/join/upper_path, MSVC list_make4 hoist), applied
++at build time to a copy and included in the embedded source ZIP
++under pgextwin/patches/.
++
++Bundled component: SQLite $SqliteVersion amalgamation, statically
++linked into sqlite_fdw.dll (no runtime sqlite3.dll dependency).
++SQLite is in the public domain; see licenses/SQLite-PUBLIC-DOMAIN.txt.
++Amalgamation source: $SqliteUrl
++Amalgamation zip SHA-256: $SqliteZipSha256
++The pinned amalgamation zip is embedded under source/ in this ZIP.
++Corresponding sqlite_fdw source: source/sqlite_fdw-$Version-source.zip.
++Install: copy lib/sqlite_fdw.dll to the PostgreSQL lib directory and
++share/extension files to share/extension, then CREATE EXTENSION sqlite_fdw.
++"@
++if ($CentralBuildOnly) { $notice = $notice -replace '\r?\n', ([string][char]13 + [char]10) }
++$srcStage = Join-Path $work 'source-stage'; $srcRoot = Join-Path $srcStage "sqlite_fdw-$Version"
++[void][IO.Directory]::CreateDirectory($srcRoot)
++Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.git' } |
++    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $srcRoot -Recurse -Force }
++$addDir = Join-Path $srcRoot 'pgextwin'; [void][IO.Directory]::CreateDirectory($addDir)
++Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-candidate.ps1') -Destination $addDir -Force
++[void][IO.Directory]::CreateDirectory((Join-Path $addDir 'patches'))
++Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\pg18-api.patch') -Destination (Join-Path $addDir 'patches') -Force
++[IO.File]::WriteAllText((Join-Path $addDir 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
++
++# In the central adapter mode the common Build owns install, independent smoke and packaging.
++if ($CentralBuildOnly) {
++    if ($pgVersion -cne 'PostgreSQL 18.7') {throw 'PG18.7 candidate only'}
++    Copy-Item -LiteralPath $dll -Destination (Join-Path $DistDir 'sqlite_fdw.dll')
++    foreach ($f in @('sqlite_fdw.control','sqlite_fdw--1.0.sql','sqlite_fdw--1.0--1.1.sql')) {
++        Copy-Item -LiteralPath (Join-Path $UpstreamDir $f) -Destination $DistDir
++    }
++    foreach ($d in @('licenses','source','probe')) { [void][IO.Directory]::CreateDirectory((Join-Path $DistDir $d)) }
++    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses\SQLite-PUBLIC-DOMAIN.txt') -Destination (Join-Path $DistDir 'licenses\SQLite-PUBLIC-DOMAIN.txt')
++    [IO.File]::WriteAllText((Join-Path $DistDir 'licenses\THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
++    # Corresponding source is regenerated from the same fixed upstream and the
++    # real candidate build script/patch. Never report an old archive digest for it.
++    Compress-Archive -Path $srcRoot -DestinationPath (Join-Path $DistDir "source\sqlite_fdw-$Version-source.zip") -Force
++    Copy-Item -LiteralPath $sqliteZip -Destination (Join-Path $DistDir "source\$SqliteZipName")
++    Copy-Item -LiteralPath (Join-Path $work 'sqlite3.exe') -Destination (Join-Path $DistDir 'probe\sqlite3.exe')
++    [ordered]@{candidateOnly=$true;pgMajor=18;upstreamCommit=$ExpectedCommit;upstreamTree=$ExpectedTree;dllSha256=$dllHash;dllBytes=$dllSize;exportsVerified=$exports.Count;extensionSqlCount=2;staticSqlite=$true;runtimeSqliteDll=$false;amalgamationSha256=$gotHash;amalgamationBytes=(Get-Item -LiteralPath $sqliteZip).Length;sourceZipRegenerated=$true;probeShellPackaged=$false} |
++        ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $DistDir 'sqlite_fdw-build.json') -Encoding utf8NoBOM
++    return
++}
++
+ # seed a real SQLite database file for the smoke
+ $dbPath = Join-Path $work 'smoke.db'
+ & (Join-Path $work 'sqlite3.exe') $dbPath "CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT, val REAL); INSERT INTO items VALUES(1,'alpha',1.5),(2,'beta',2.5);"
+@@ -179,42 +239,7 @@
+ }
+ Write-Host 'Smoke: all 8 checks true'
+ 
+-$notice = @"
+-sqlite_fdw $Version - unofficial Windows x64 candidate build by pgextwin
+-(not an official upstream release; not yet a formal pgextwin inclusion)
+-
+-Upstream: pgspider/sqlite_fdw, tag v$Version
+-Upstream commit: $ExpectedCommit
+-Upstream tree: $ExpectedTree
+-PostgreSQL: $pgVersion (major 18), Windows x64
+-License: PostgreSQL-style licence; see License (Copyright (c) 2018
+-TOSHIBA CORPORATION; Copyright (c) 2011-2016 EnterpriseDB Corporation).
+-Upstream v$Version lists PG13-17 in its Makefile PGXS gate. The only
+-source modification is patches/pg18-api.patch (PostgreSQL 18 API
+-adaptation: PathKey pk_cmptype/CompareType, width argument of
+-create_foreignscan/join/upper_path, MSVC list_make4 hoist), applied
+-at build time to a copy and included in the embedded source ZIP
+-under pgextwin/patches/.
+-
+-Bundled component: SQLite $SqliteVersion amalgamation, statically
+-linked into sqlite_fdw.dll (no runtime sqlite3.dll dependency).
+-SQLite is in the public domain; see licenses/SQLite-PUBLIC-DOMAIN.txt.
+-Amalgamation source: $SqliteUrl
+-Amalgamation zip SHA-256: $SqliteZipSha256
+-The pinned amalgamation zip is embedded under source/ in this ZIP.
+-Corresponding sqlite_fdw source: source/sqlite_fdw-$Version-source.zip.
+-Install: copy lib/sqlite_fdw.dll to the PostgreSQL lib directory and
+-share/extension files to share/extension, then CREATE EXTENSION sqlite_fdw.
+-"@
+-$srcStage = Join-Path $work 'source-stage'; $srcRoot = Join-Path $srcStage "sqlite_fdw-$Version"
+-[void][IO.Directory]::CreateDirectory($srcRoot)
+-Get-ChildItem -LiteralPath $UpstreamDir -Force | Where-Object { $_.Name -cne '.git' } |
+-    ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $srcRoot -Recurse -Force }
+-$addDir = Join-Path $srcRoot 'pgextwin'; [void][IO.Directory]::CreateDirectory($addDir)
+-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'build-candidate.ps1') -Destination $addDir -Force
+-[void][IO.Directory]::CreateDirectory((Join-Path $addDir 'patches'))
+-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'patches\pg18-api.patch') -Destination (Join-Path $addDir 'patches') -Force
+-[IO.File]::WriteAllText((Join-Path $addDir 'THIRD-PARTY-NOTICES.md'), $notice, [Text.UTF8Encoding]::new($false))
++
+ $pkgStage = Join-Path $work 'pkg-stage'
+ foreach ($d in @('lib', 'share\extension', 'source', 'licenses')) { [void][IO.Directory]::CreateDirectory((Join-Path $pkgStage $d)) }
+ $sourceZipInPkg = Join-Path $pkgStage "source\sqlite_fdw-$Version-source.zip"
+@@ -255,3 +280,7 @@
+     zip=$zipName; zipSha256=$zipHash; zipEntries=$entries; sourceZipEntries=$sourceEntries }
+ [IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'), ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+ Write-Host 'Candidate build, smoke and packaging complete.'
++
++} finally {
++    if ($CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
++}
