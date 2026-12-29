@@ -1,0 +1,84 @@
+name: PostgreSQL auto-resolution (staging probe)
+
+# Owner-approved 2026-12-29 (1A/3A/4A): versions.json + EDB ZIP
+# auto-resolution for staging candidate/probe CI and local tests.
+# Formal production (pgextwin/build) stays fixed-pin; unifying it to
+# EDB ZIP + pre-pinned SHA256 is deferred (2A). This workflow only
+# resolves (HEAD + .sha256 sidecar) on PRs; a full ZIP download runs
+# only on explicit workflow_dispatch. No publication, no signing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      download_major:
+        description: Major to download+verify once (empty = resolve only)
+        type: string
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - scripts/resolve_postgresql.py
+      - scripts/resolve-postgresql.ps1
+      - tests/test_resolve_postgresql.py
+      - .github/workflows/postgresql-auto-resolution.yml
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Unit tests (network mocked)
+        run: python3 -m unittest discover -s tests -v
+
+  resolve-windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        major: [15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Resolve latest minor (HEAD probe + .sha256 sidecar only)
+        shell: pwsh
+        run: |
+          ./scripts/resolve-postgresql.ps1 resolve --major ${{ matrix.major }} --receipt "$env:RUNNER_TEMP\resolution-${{ matrix.major }}.json"
+          if ($LASTEXITCODE -ne 0) { throw 'resolution failed' }
+          Get-Content -LiteralPath "$env:RUNNER_TEMP\resolution-${{ matrix.major }}.json"
+      - name: Read-only diff vs pinned metadata (3A)
+        if: matrix.major == 18
+        shell: pwsh
+        run: |
+          ./scripts/resolve-postgresql.ps1 diff --metadata metadata/postgresql.json
+          if ($LASTEXITCODE -ne 0) { throw 'diff failed' }
+
+  download-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.download_major != ''
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download + SHA256-verify + expand + postgres -V
+        shell: pwsh
+        env:
+          MAJOR: ${{ inputs.download_major }}
+        run: |
+          if ($env:MAJOR -cnotmatch '^\d+$') { throw 'download_major must be numeric' }
+          $dest = Join-Path $env:RUNNER_TEMP 'pg-auto'
+          ./scripts/resolve-postgresql.ps1 download --major $env:MAJOR --dest-dir $dest --receipt "$dest\receipt.json"
+          if ($LASTEXITCODE -ne 0) { throw 'download/verify failed' }
+          $zip = @(Get-ChildItem -LiteralPath $dest -Filter '*.zip')
+          if ($zip.Count -ne 1) { throw 'expected exactly one ZIP' }
+          Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath "$dest\sdk"
+          & "$dest\sdk\pgsql\bin\postgres.exe" -V
+          if ($LASTEXITCODE -ne 0) { throw 'postgres -V failed' }
