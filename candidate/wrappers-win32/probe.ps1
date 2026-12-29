@@ -73,6 +73,13 @@ try {
  Blob $c.controlPath $c.controlGitBlob
  Blob $c.fixture.sourcePath $c.fixture.sourceGitBlob
  Blob $c.fixture.upstreamTestPath $c.fixture.upstreamTestBlob
+ Blob 'wrappers/sql/bootstrap.sql' 'c4a929ea64ecc1c9a95afd4beff038c3ec2227cc'
+ Blob 'wrappers/sql/finalize.sql' 'a305bbcb64bea6bb84078f4785269e3b0e435c69'
+ Blob 'wrappers/src/fdw/auth0_fdw/auth0_fdw.rs' 'b954968bb25e25f11c47ab69e01fb0a159371aac'
+ Blob 'wrappers/src/fdw/auth0_fdw/auth0_client/mod.rs' 'f78b7db9e858088a2bac7a6767cb84884923acb9'
+ Blob 'wrappers/src/fdw/auth0_fdw/auth0_client/row.rs' 'b94192149442b61914fae9b3983a71b826d8d5c5'
+ Blob 'wrappers/src/fdw/auth0_fdw/auth0_client/rows_iterator.rs' '4481111cb03ab08508293ab4b6f4c1d0c8caee0a'
+ $r.functionalSource=@{bootstrapBlob='c4a929ea64ecc1c9a95afd4beff038c3ec2227cc';finalizeBlob='a305bbcb64bea6bb84078f4785269e3b0e435c69'}
  foreach ($entry in $c.localManifests) { Blob $entry.path $entry.gitBlob }
  if ($c.lockMode -eq 'upstream-lock') { Blob 'Cargo.lock' $c.lockGitBlob }
  elseif (Test-Path Cargo.lock) { throw 'unexpected upstream lock' }
@@ -109,7 +116,9 @@ try {
  $env:CARGO_NET_OFFLINE='true'
  $r.stage='build';$out=Join-Path $root 'packages'
  New-Item -ItemType Directory -Path $out | Out-Null
+ $packageTimer=[System.Diagnostics.Stopwatch]::StartNew()
  N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features',$features)
+ $packageTimer.Stop()
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
  $dllName=$c.extension+'-'+$c.packageVersion+'.dll'
  $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter $dllName)
@@ -118,6 +127,7 @@ try {
  if ($dlls.Count -ne 1 -or $ctls.Count -ne 1 -or $sqls.Count -lt 1) { throw 'payload missing/ambiguous' }
  $image=(& dumpbin /headers $dlls[0].FullName | Out-String)
  if ($LASTEXITCODE -ne 0 -or $image -notmatch '8664 machine [(]x64[)]') { throw 'DLL not x64' }
+ $r.buildMeasurement=@{scope='cargo pgrx package only';elapsedMs=$packageTimer.ElapsedMilliseconds;dllBytes=$dlls[0].Length;dllSha256=(Get-ProbeSha256 $dlls[0].FullName);feature=$ProbeFeature}
  $payload=Join-Path $root 'candidate'
  New-Item -ItemType Directory -Path (Join-Path $payload 'lib'),(Join-Path $payload 'share\extension'),(Join-Path $payload 'licenses') | Out-Null
  Copy-Item -LiteralPath $dlls[0].FullName -Destination (Join-Path $payload 'lib')
@@ -221,7 +231,11 @@ try {
  $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
  N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
  $r.representativeSqlPassed=$true
+ $r.stage='functional-guarantee'
+ $r.functional = & (Join-Path $PSScriptRoot 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18 -ExistingProbeServer -ExistingProbeDataDir $data
  N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
+ if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) { throw 'probe server still running' }
+ $r.functional.serverStopped=$true
  $running=$false;$r.stage='zip';$zip=Join-Path $root 'candidate.zip'
  Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
@@ -233,6 +247,7 @@ try {
  $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
  if (-not $fixtureProcess.HasExited) { $fixtureProcess.Kill(); if (-not $fixtureProcess.WaitForExit(10000)) { throw 'local fixture did not exit' } }
  $r.fixture.stopped=$true
+ $r.functional.fixtureStopped=$true
  $r.stage='complete';$r.success=$true
 } catch { $r.failure=$_.Exception.Message;throw }
 finally {
