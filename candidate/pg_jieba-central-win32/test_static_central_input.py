@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check exact public candidate bytes and the existing resolver boundary, not formal adoption."""
+"""Check exact public candidate bytes and candidate-only resolver scope, not formal adoption."""
 import argparse
 import hashlib
 import json
@@ -54,13 +54,22 @@ def main():
                           for r in c["licenseRefs"][1:]]
     assert [row["destination"] for row in rows if row["source"]=="license"]==[r["zipPath"] for r in c["licenseRefs"]]
     assert sum("zip" in row["targets"] for row in rows)==13 and c["originalZipMembers"]==14
-    assert [n for n in actual if n.startswith("share/tsearch_data/")]==c["centralResolver"]["unacceptedInstallDestinations"]
-    # The existing production classifier does not contain this layout; never hide the dictionary rows.
+    policy=c["centralResolver"]
+    pairs=policy["approvedExactPairs"]
+    names=[n for n in actual if n.startswith("share/tsearch_data/")]
+    assert names==pairs["pg_jieba"] and len(names)==5
+    assert pairs["zhparser"]==["share/tsearch_data/dict.utf8.xdb","share/tsearch_data/rules.utf8.ini"]
+    assert sum(map(len,pairs.values()))==7
+    assert policy["activeCandidateExtension"]=="pg_jieba"
+    assert not any(policy[k] for k in ("productionResolverChanged","productionGrantChanged","productionCliChanged","formalReady"))
     resolver=(REPO/"scripts/windows-package.ps1").read_text()
     assert "^(?:share/extension|lib|bin)/" in resolver and "Invalid install destination" in resolver
-    assert not c["centralResolver"]["formalReady"]
+    assert "$Tokens.extensionName -ceq 'pg_jieba'" in resolver
+    assert "$destination -cin $candidateTsearchData.pg_jieba" in resolver
+    assert "$destination -cin $candidateTsearchData.zhparser" not in resolver
+    assert all(resolver.count("'"+n+"'")==1 for values in pairs.values() for n in values)
     assert (HERE/"tests/test-contract.json").is_file()
-    print("Actual public source/dictionary blobs 7/7, static license references 5/5; original ZIP14 = 8 install + 5 license + metadata; central map retains all 5 blocked dictionaries without claiming formal ready")
+    print("Actual public source/dictionary blobs 7/7, static license references 5/5; original ZIP14 = 8 install + 5 license + metadata; candidate map retains five exact dictionary paths; seven approved pairs recorded, only pg_jieba active; production unchanged")
 
 if __name__=="__main__":
     main()

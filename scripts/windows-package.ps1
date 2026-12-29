@@ -364,8 +364,27 @@ function Resolve-WindowsPackage {
                 $matchedLicenses.Add($path, $licenseEntry)
             }
             foreach ($target in $row.targets) {
+                # Candidate branch only: the approved seven exact paths are recorded together,
+                # but this branch can exercise only the pg_jieba five. The production resolver
+                # and the separate zhparser candidate are not changed by this branch.
+                $candidateTsearchData = @{
+                    pg_jieba = @(
+                        'share/tsearch_data/jieba.dict.utf8',
+                        'share/tsearch_data/jieba.hmm_model.utf8',
+                        'share/tsearch_data/jieba.user.dict.utf8',
+                        'share/tsearch_data/jieba.stop',
+                        'share/tsearch_data/jieba.idf.utf8'
+                    )
+                    zhparser = @(
+                        'share/tsearch_data/dict.utf8.xdb',
+                        'share/tsearch_data/rules.utf8.ini'
+                    )
+                }
+                $candidateTsearchAllowed = ($Tokens.extensionName -ceq 'pg_jieba' -and
+                    $destination -cin $candidateTsearchData.pg_jieba)
                 if ($target -eq 'install' -and $destination -notmatch '^(?:share/extension|lib|bin)/' -and
-                    !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$')) {
+                    !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$') -and
+                    !$candidateTsearchAllowed) {
                     throw "Invalid install destination '$destination'."
                 }
                 $selected = $destinations[$target]
