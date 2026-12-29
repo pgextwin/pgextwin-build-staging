@@ -63,10 +63,14 @@ try {
     try {
         & $cargo pgrx init "--pg${PostgreSqlMajor}=$pgConfig" | Out-Host
         if ($LASTEXITCODE -ne 0) { throw 'pgrx init failed' }
-        # pgrx 0.19.3 package.rs forwards repeatable --cargo flags to cargo
-        # metadata and build; unlike install, package writes into scratch.
-        & $cargo pgrx package --pg-config $pgConfig --out-dir $pkg --features "pg$PostgreSqlMajor" --no-default-features --cargo=--locked | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw 'Locked pgrx package failed' }
+        if ($PostgreSqlMajor -eq 19) {
+            & (Join-Path $PSScriptRoot 'package-pg19.ps1')
+        } else {
+            # pgrx 0.19.3 package.rs forwards repeatable --cargo flags to cargo
+            # metadata and build; unlike install, package writes into scratch.
+            & $cargo pgrx package --pg-config $pgConfig --out-dir $pkg --features "pg$PostgreSqlMajor" --no-default-features --cargo=--locked | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'Locked pgrx package failed' }
+        }
     } finally { Pop-Location }
     if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) { throw 'Cargo.lock changed' }
     $lib=Join-Path $pkg 'lib'
