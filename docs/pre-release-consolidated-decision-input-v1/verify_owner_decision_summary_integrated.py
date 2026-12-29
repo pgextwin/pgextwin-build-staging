@@ -94,13 +94,13 @@ def readback(data, md_text):
     need(b4["status"] == "historical-central-runtime-2of4-current-runs-pending", "current B4 status drift")
     now = b4["latestDotB4Runs"]
     need(now["pg_graphql"]["runId"] == 52436396402 and now["pg_graphql"]["conclusion"] == "success" and now["pg_graphql"]["creditAssessment"]["formalPackageReady"] is False, "pg_graphql latest success/scope drift")
-    need(now["vectorscale"]["runId"] == 52433379047 and now["vectorscale"]["status"] == "completed" and now["vectorscale"]["conclusion"] == "failure" and now["vectorscale"]["countedAsSuccess"] is False and now["vectorscale"]["counted_in_parent_numerator"] is False, "vectorscale failed run overstated")
+    need(now["vectorscale"]["runId"] == 52439587391 and now["vectorscale"]["head"] == "4c9ec1ecc00baa52e461fb0871833e390fe07158" and now["vectorscale"]["status"] == "completed" and now["vectorscale"]["conclusion"] == "success" and now["vectorscale"]["artifactId"] == 18109704988 and now["vectorscale"]["counted_in_parent_numerator"] is False and now["vectorscale"]["creditAssessment"]["formalPackageReady"] is False, "vectorscale 52439587391 run/parent-numerator drift")
     need(data["progress"]["vectorscaleFailureTriageInputBefore"] == "0/1" and data["progress"]["vectorscaleFailureTriageInputAfter"] == "1/1", "vectorscale triage progress drift")
     need(data["progress"]["latestEvidenceConsistencyCheckBefore"] == "0/1" and data["progress"]["latestEvidenceConsistencyCheckAfter"] == "1/1", "latest evidence consistency check progress drift")
-    need(data["sourceDeltas"]["companionPr1895LatestObservedHead"] == "5ade9ebfb5754eaeeebfd5557773909cfd443b8a" and data["sourceDeltas"]["companionPr1895PgJsonschema52438320423Reflected"] is False, "PR #1895 latest HEAD/unreflected drift")
+    need(data["progress"]["finalEvidenceAlignmentBefore"] == "0/1" and data["progress"]["finalEvidenceAlignmentAfter"] == "1/1", "final evidence alignment progress drift")
+    need(data["sourceDeltas"]["companionPr1895LatestObservedHead"] == "0dac7ad302b380c0708f50b5a9fbec351980c79c" and data["sourceDeltas"]["companionPr1895PgJsonschema52438320423Reflected"] is True and data["sourceDeltas"]["companionPr1895Vectorscale52439587391Reflected"] is False, "PR #1895 latest HEAD/reflected drift")
     need(now["pg_jsonschema"]["runId"] == 52438320423 and now["pg_jsonschema"]["counted_in_parent_numerator"] is False, "pg_jsonschema 52438320423 drift")
     need(now["wrappers"]["counted_in_parent_numerator"] is False, "wrappers counted_in_parent_numerator drift")
-    need(now["vectorscale"]["latestInFlightRun"]["runId"] == 52439587391 and now["vectorscale"]["latestInFlightRun"]["countedAsSuccess"] is False, "vectorscale 52439587391 drift")
     need(now["wrappers"]["runId"] == 52436587459 and now["wrappers"]["completeCentralPackageVerified"] is False and now["wrappers"]["centralRuntimeReady"] is False and now["wrappers"]["countedAsSuccess"] is False, "wrappers unachieved run overstated")
     need(now["pg_jsonschema"]["formalPackageReady"] is False and now["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema formal ready overstated")
 

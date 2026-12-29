@@ -61,11 +61,13 @@ def readback(data):
 
     latest = data["latestDotB4Runs"]
     need(set(latest) == {"pg_jsonschema", "wrappers", "vectorscale", "pg_graphql"}, "current B4 run roster drift")
-    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 12:25 JST", "current run observation timestamp drift")
+    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 12:33 JST", "current run observation timestamp drift")
     chk = data["latestEvidenceConsistencyCheck"]
     need(chk["internalProgress"] == {"before": "0/1", "after": "1/1"} and
-         chk["companionPr1895Head"] == "5ade9ebfb5754eaeeebfd5557773909cfd443b8a" and
-         chk["companionPr1895PgJsonschema52438320423Accepted"] is False, "latest evidence consistency check drift")
+         chk["finalAlignmentInternalProgress"] == {"before": "0/1", "after": "1/1"} and
+         chk["companionPr1895Head"] == "0dac7ad302b380c0708f50b5a9fbec351980c79c" and
+         chk["companionPr1895PgJsonschema52438320423Accepted"] is True and
+         chk["companionPr1895Vectorscale52439587391Accepted"] is False, "latest evidence consistency check drift")
     js = latest["pg_jsonschema"]
     need(js["pr"] == 1896 and js["runId"] == 52438320423 and js["head"] == "3b0c7b3e585f637abfc561b9437bac19aa2fce50" and
          js["artifactId"] == 18111151832 and js["status"] == "completed" and js["conclusion"] == "success" and
@@ -83,10 +85,20 @@ def readback(data):
          "pg_graphql credit assessment boundary drift")
     v = latest["vectorscale"]
     need((v["runId"], v["pr"], v["head"], v["status"], v["conclusion"], v["artifactId"]) ==
-         (52433379047, 1898, "a8af302aef0c4e24c78f1a5112a0d0d2583b0311", "completed", "failure", 18110595492),
-         "vectorscale latest run identity/failure drift")
-    need(v["receiptAccepted"] is False and v["countedAsSuccess"] is False and v["counted_in_parent_numerator"] is False,
-         "vectorscale failed run cannot be accepted")
+         (52439587391, 1898, "4c9ec1ecc00baa52e461fb0871833e390fe07158", "completed", "success", 18109704988),
+         "vectorscale latest run identity/success drift")
+    need(v["receiptAccepted"] is True and v["companionPr1895Accepted"] is False and
+         v["countedAsSuccess"] is True and v["counted_in_parent_numerator"] is False,
+         "vectorscale candidate run must not increment parent numerator")
+    vca = v["creditAssessment"]
+    need(vca["probeSuccess"] is True and vca["functionalGuaranteeCandidateScope"] is True and
+         vca["functionalPassed"] == "19/19" and vca["centralContractResolverBoundaryReady"] is True and
+         vca["lockHistoricalMatch"] is True and vca["exactInstallPlacements"] == 72 and
+         vca["exactZipPlacements"] == 95 and vca["formalPackageReady"] is False and
+         vca["persistentAggregateNoticeSupplied"] is False and vca["historicalAggregateNoticeMatch"] is False and
+         vca["distributedClosureApproved"] is False and vca["formalInclusionDecisionMade"] is False and
+         vca["companionPr1895Reflected"] is False,
+         "vectorscale credit assessment boundary drift")
     tr = v["failureTriage"]
     need(tr["internalProgress"] == {"before": "0/1", "after": "1/1"}, "vectorscale triage progress drift")
     need(tr["counted_in_parent_numerator"] is False, "vectorscale triage must keep counted_in_parent_numerator=False")
@@ -104,12 +116,8 @@ def readback(data):
          w["aggregateNoticeOriginalSupplied"] is False and w["receiptAccepted"] is False and
          w["countedAsSuccess"] is False and w["counted_in_parent_numerator"] is False,
          "wrappers incomplete central package cannot be counted as achieved")
-    v_inf = v["latestInFlightRun"]
-    need(v["latestPr1898Head"] == "4c9ec1ecc00baa52e461fb0871833e390fe07158" and
-         v_inf["runId"] == 52439587391 and v_inf["status"] == "in_progress" and
-         v_inf["conclusion"] is None and v_inf["countedAsSuccess"] is False and
-         v_inf["counted_in_parent_numerator"] is False,
-         "vectorscale latest in-flight run drift")
+    need(v["priorFailedRunId"] == 52433379047 and v["priorFailedArtifactId"] == 18110595492,
+         "vectorscale prior failed run pointer drift")
     need(data["evidence"]["52429655004"]["pr"] == 1896, "pg_jsonschema evidence PR binding drift")
 
     rows = {row["id"]: row for row in data["targets"]}

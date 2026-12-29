@@ -1,6 +1,6 @@
 # グループ B4 中央実測未達成（`wrappers` / `vectorscale`）正式収録判断用 直接入力
 
-- **作成・最終実測同期日**: `2026-12-29`（`12:25 JST` `#1895`〜`#1898` 最新証拠整合チェック反映済み）
+- **作成・最終実測同期日**: `2026-12-29`（`12:33 JST` `#1895` HEAD `0dac7ad3`・`vectorscale` Run `52439587391` 最終整合反映済み）
 - **位置づけ**: 公開直前一括判断入力のうち、中央実測が未達成のまま残っている `wrappers`・`vectorscale`（2件）について、**未達成のまま正確に扱い、正式収録判断時にオーナーが選択・即適用できる直接入力**を整備したもの（未達成を正確に判断可能にした件数: **`2` 件**。**達成件数・成功件数には一切数えない**）。
 - **dot 担当作業との非重複**: dot 側で継続中の `pg_jsonschema` `#1896` 配線・`wrappers`（PR `#1897`）・`vectorscale`（PR `#1898`）修正、`pg_statsinfo` `#1857` 緑化、C1 機能保証とは重複せず、コード修正・再実行（`workflow_dispatch`）は行わない。なお `pg_graphql`（PR `#1888` HEAD `ee4a4248`）は Run `52436396402`（Artifact `18110121322`）で `completed/success` を確認済み（候補アダプタ境界まで計上可、`formalPackageReady=false` のため親分子不変）。
 - **ステータス**: ドラフト（**未正式収録・未公開・未署名・未マージ・上流未送信・未 dispatch**）。親分子（グループB `14/26`・B4 `0/5`・B4 中央実測達成 `2/4`・`pg_statsinfo` `0/1`・C1 `0/3`・グループA `0/3`・`odbc_fdw` `0/1`・非収録ページ分類 `0/1`・対応中一覧 `0/1`）はいずれも不変。`pgagent` の `out-of-scope` 移行要否は正式収録確定後の一括反映時の確認事項のまま変更しない。
@@ -68,7 +68,7 @@
 
 ### (1) 何が未達成か
 - **PG18 中央ネイティブ実測（中央アダプタ経路での `success=true` かつ receipt 検収）が未達成**。
-- 完了済み中央ネイティブ Run 2件（`52429666400` および PR `#1898` 旧 Run `52433379047` HEAD `a8af302a`）は `completed / failure` で確定。PR `#1898` は最新 HEAD `4c9ec1ecc00baa52e461fb0871833e390fe07158` へ進み新 Run **`52439587391`** が `in_progress`（結果待ち）のため、**未達維持（`counted_in_parent_numerator=false`, `countedAsSuccess=false`）**。
+- 過去中央ネイティブ Run 2件（`52429666400` および PR `#1898` 旧 Run `52433379047` HEAD `a8af302a`）は `completed / failure`。後続 PR `#1898` HEAD `4c9ec1ecc00baa52e461fb0871833e390fe07158` の新 Run **`52439587391`**（job `162219043218`, `2026-12-29T03:29:12Z` 完了）が **`completed / success`**（Artifact `18109704988`）となり、候補中央 probe・`#1859` lock 一致・機能保証 `19/19`・`centralResolverUsed=true`（`72/72` install / `95/95` zip）を通過。**ただし `candidateOnly=true`・`formalInclusion=false`・`signature=false`・`centralContract.formalPackageReady=false`・`persistentAggregateSupplied=false`・`historicalAggregateNoticeMatch=false`・`distributedClosureApproved=false`・`notices.candidatePolicyOnly=true`、かつ `#1895`（HEAD `0dac7ad3`）へ未反映のため、親分子には計上しない（`counted_in_parent_numerator=false`、親分子 B `14/26`・B4 `0/5`・`#1895` 検収 `2/4` は不変）**。
 
 ### (2) 失敗の実測根拠（確認済み範囲）
 - **失敗 Run**: Run `52429666400`（job `162194762093` `probe`、`status=completed` / `conclusion=failure`）
