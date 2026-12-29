@@ -27,11 +27,13 @@ def check_blob(relative, expected):
 
 
 def validate_layout():
-    if not CFG["candidateOnly"] or CFG["formalPackageReady"] or CFG["persistentAggregateSupplied"] or CFG["selectedMajor"] != 18:
+    if not CFG["candidateOnly"] or CFG["formalPackageReady"] or not CFG["persistentAggregateSupplied"] or CFG["selectedMajor"] != 18:
         raise ValueError("candidate-only fixed PG18 input required")
     for path, expected in SHARED["commonInputBlobs"].items():
         check_blob(path, expected)
     check_blob("candidate/vectorscale-central-win32/extension.template.json", SHARED["templateBlob"])
+    notice = CFG["persistentAggregateReference"]
+    check_blob("candidate/vectorscale-central-win32/" + notice["repositoryPath"], notice["gitBlob"])
     for name, expected in CFG["fixture"]["files"].items():
         check_blob("candidate/vectorscale-win32/tests/" + name, expected)
         check_blob("candidate/vectorscale-central-win32/tests/" + name, expected)

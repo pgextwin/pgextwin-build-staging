@@ -11,7 +11,7 @@ $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $cfg=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'candidate-input.json') | ConvertFrom-Json
 $decl=Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'extension.template.json') | ConvertFrom-Json -AsHashtable
-if (-not $cfg.candidateOnly -or $cfg.formalPackageReady -or $cfg.persistentAggregateSupplied -or $cfg.formalRedistribution) { throw 'Candidate scope differs' }
+if (-not $cfg.candidateOnly -or $cfg.formalPackageReady -or -not $cfg.persistentAggregateSupplied -or $cfg.formalRedistribution) { throw 'Candidate scope differs' }
 function N([string]$Exe,[string[]]$Argv) {
  & $Exe @Argv | Out-Host
  if ($LASTEXITCODE -ne 0) { throw "$Exe exit $LASTEXITCODE" }
@@ -43,19 +43,37 @@ foreach ($ref in $cfg.persistentRefsSource.references) {
      (Sha $actual) -cne $ref.sha256) { throw "Fixed upstream reference differs: $($ref.name)" }
  Copy-Item -LiteralPath $local -Destination (Join-Path $pack ('licenses/'+$ref.name))
 }
-# Runtime-only exact generated aggregate and named copyright/notice files from the
-# successful adapter, under the existing K4 build-origin contract. No persistent
-# aggregate/input, no legal-selection claim and no source-text export.
+# The exact generated aggregate from the successful candidate Run is now a
+# committed K4 build-origin reference. The named copyright/notice files remain
+# measured generated references; no formal redistribution or release is claimed.
 $runtimeLicenseFiles=@(Get-ChildItem -LiteralPath $sourceLic -File | Where-Object { $_.Name -cnotin @('UPSTREAM-LICENSE','NOTICE') } | Sort-Object Name)
 $aggregate=@($runtimeLicenseFiles | Where-Object Name -CEQ 'THIRD_PARTY_NOTICES.txt')
 if ($aggregate.Count -ne 1 -or $aggregate[0].Length -le 0) { throw 'Actual generated aggregate absent' }
 $aggregateSha=Sha $aggregate[0].FullName
+$ref=$cfg.persistentAggregateReference
+$localAggregate=Join-Path $PSScriptRoot $ref.repositoryPath
+$aggregateEvidence=Get-Content -LiteralPath (Join-Path $PSScriptRoot $ref.bindingPath) -Raw | ConvertFrom-Json
+if ((Sha $localAggregate) -cne $ref.sha256 -or (Get-Item -LiteralPath $localAggregate).Length -ne $ref.bytes -or
+    (& git hash-object --no-filters -- $localAggregate).Trim() -cne $ref.gitBlob -or $LASTEXITCODE -ne 0 -or
+    $aggregateSha -cne $ref.sha256 -or $aggregateEvidence.noticeSha256 -cne $ref.sha256 -or
+    $aggregateEvidence.head -cne $ref.runHead -or $aggregateEvidence.runId -ne $ref.runId -or
+    -not $aggregateEvidence.persistentAggregateSupplied -or $aggregateEvidence.formalRedistribution) {
+ throw 'Persistent aggregate differs from actual verified candidate generation'
+}
 foreach ($f in $runtimeLicenseFiles) {
  $rel='licenses/'+$f.Name
  if ($f.Length -le 0) { throw "Empty generated license: $($f.Name)" }
- Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pack $rel)
- $pins+=@(@{repositoryPath=$rel;origin='build';generatedSource='buildOutput';generatedPath=('Release/'+$rel);sha256=(Sha $f.FullName)})
- $decl.packaging.files+=@(@{source='license';path=$rel;destination=$rel;targets=@('zip')})
+ if ($f.Name -ceq 'THIRD_PARTY_NOTICES.txt') {
+  Copy-Item -LiteralPath $localAggregate -Destination (Join-Path $pack $rel)
+  if (@($pins | Where-Object { $_.repositoryPath -ceq $rel -and $_.sha256 -ceq $aggregateSha }).Count -ne 1 -or
+      @($decl.packaging.files | Where-Object { $_.source -ceq 'license' -and $_.path -ceq $rel -and $_.destination -ceq $rel }).Count -ne 1) {
+   throw 'Persistent aggregate K4 placement is not unique'
+  }
+ } else {
+  Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pack $rel)
+  $pins+=@(@{repositoryPath=$rel;origin='build';generatedSource='buildOutput';generatedPath=('Release/'+$rel);sha256=(Sha $f.FullName)})
+  $decl.packaging.files+=@(@{source='license';path=$rel;destination=$rel;targets=@('zip')})
+ }
 }
 
 # Preserve all exact emitted upgrade files from the measured package, not just
@@ -121,7 +139,7 @@ return [ordered]@{
  persistentUpstreamReferences=@($cfg.persistentRefsSource.references).Count;
  sameRunnerVerifiedLicenseReferences=$pins.Count; aggregateSameRunnerSha256=$aggregateSha;
  historicalAggregateNoticeMatch=($aggregateSha -ceq $cfg.historicalAggregateNoticeSha256);
- persistentAggregateSupplied=$false; sourceTextExported=$false; distributedClosureApproved=$false;
+ persistentAggregateSupplied=$true; sourceTextExported=$false; distributedClosureApproved=$false;
  installMembers=$install.Count; exactInstallPlacements=$install.Count;
  zipMembers=$members.Count; exactZipPlacements=$members.Count; zipSha256=(Sha $centralZip);
  zipBytes=(Get-Item -LiteralPath $centralZip).Length; zipCrcPassed=$true; zipUploaded=$false;

@@ -85,13 +85,23 @@ class CentralInput(unittest.TestCase):
         for r in refs:
             data = (HERE / "licenses" / r["name"]).read_bytes()
             self.assertEqual((sha(data), blob(data), len(data)), (r["sha256"], r["gitBlob"], r["bytes"]))
+        meta = json.loads((HERE / "notice-supply-evidence.json").read_bytes())
+        ref = INPUT["persistentAggregateReference"]
+        body = (HERE / ref["repositoryPath"]).read_bytes()
+        self.assertEqual((sha(body), blob(body), len(body)), (ref["sha256"], ref["gitBlob"], ref["bytes"]))
+        self.assertEqual(meta["noticeSha256"], ref["sha256"])
+        self.assertEqual(meta["head"], ref["runHead"])
+        self.assertEqual(meta["runId"], ref["runId"])
         self.assertEqual(TEMPLATE["license"]["files"], [
             {"repositoryPath": "licenses/LICENSE", "upstreamPath": "LICENSE"},
             {"repositoryPath": "licenses/NOTICE", "upstreamPath": "NOTICE"},
+            meta["licenseReference"],
         ])
-        self.assertFalse(INPUT["persistentAggregateSupplied"])
-        self.assertFalse(TEMPLATE["license"]["persistentAggregateSupplied"])
-        self.assertFalse((HERE / "licenses/THIRD_PARTY_NOTICES.txt").exists())
+        self.assertEqual(TEMPLATE["packaging"]["files"].count(meta["packagePlacement"]), 1)
+        self.assertTrue(INPUT["persistentAggregateSupplied"])
+        self.assertTrue(TEMPLATE["license"]["persistentAggregateSupplied"])
+        self.assertFalse(TEMPLATE["license"]["aggregateCandidateRuntimeOnly"])
+        self.assertFalse(meta["formalRedistribution"])
 
     def test_real_central_installs_and_versioned_dll(self):
         rows = TEMPLATE["packaging"]["files"]
@@ -103,7 +113,7 @@ class CentralInput(unittest.TestCase):
         self.assertIn("existingK4=$true", PACKAGE)
         self.assertIn("verify-license-bytes.py", PACKAGE)
         self.assertIn("generatedSource='buildOutput'", PACKAGE)
-        self.assertIn("persistentAggregateSupplied=$false", PACKAGE)
+        self.assertIn("persistentAggregateSupplied=$true", PACKAGE)
         self.assertIn("sourceTextExported=$false", PACKAGE)
         self.assertIn("zipCrcPassed=$true", PACKAGE)
         self.assertIn("Packaged update SQL differs from upstream", ADAPTER)
