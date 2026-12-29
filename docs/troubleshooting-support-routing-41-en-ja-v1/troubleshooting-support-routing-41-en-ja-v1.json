@@ -1,0 +1,1835 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "troubleshooting-support-routing-41-en-ja-v1",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "humanFacingCopyOwner": "Gemini App Task",
+  "guards": {
+    "formalInclusionApplied": false,
+    "publishedToCatalog": false,
+    "signed": false,
+    "merged": false,
+    "upstreamSent": false,
+    "externalRegistrationDone": false,
+    "workflowDispatched": false
+  },
+  "dedupCheck": {
+    "checkedRange": "open PRs #1967-#1978 (+ #1947)",
+    "overlapFound": false,
+    "distinctFrom": [
+      {
+        "pr": 1947,
+        "head": "5cf69a549a2b",
+        "scope": "approved 16 extensions FAQ/troubleshooting prose only (not 41-entity structured support-routing)"
+      },
+      {
+        "pr": 1967,
+        "head": "00bf61b1dfa50e658b06003b061342a955f38801",
+        "scope": "SEO/OGP meta copy"
+      },
+      {
+        "pr": 1974,
+        "head": "0301c42cd43812a0a44901d815973524cf5a7522",
+        "scope": "FAQPage JSON-LD"
+      },
+      {
+        "pr": 1977,
+        "head": "81656343e94eea2b533c41fe0b52afc48cbcc90f",
+        "scope": "comparison & selection guide"
+      },
+      {
+        "pr": 1978,
+        "head": "cadc8acc63b18c7b54df4578c0a3f26f004c38ed",
+        "scope": "status banner & callout copy"
+      }
+    ]
+  },
+  "counts": {
+    "totalEntities": 41,
+    "byGroupEntities": {
+      "approved_16": 16,
+      "not_included_23": 23,
+      "in_progress_2": 2
+    },
+    "byGroupUnits": {
+      "approved_16": 32,
+      "not_included_23": 46,
+      "in_progress_2": 4
+    },
+    "readyUnitsTotal": 82,
+    "readyUnitsEn": 41,
+    "readyUnitsJa": 41,
+    "remainingPlaceholderTypes": 2,
+    "remainingPlaceholderUnits": 50,
+    "remainingPlaceholderBreakdown": {
+      "{{CONFIRMED_PG_MAJORS}}": 18,
+      "{{UPSTREAM_ISSUE_URL}}": 32
+    }
+  },
+  "entries": [
+    {
+      "unitId": "approved_16:pg_stat_kcache",
+      "group": "approved_16",
+      "entityId": "pg_stat_kcache",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_stat_kcache",
+        "commonSymptoms": [
+          "`CREATE EXTENSION pg_stat_kcache` fails or reports missing preload library",
+          "Query CPU/I/O columns remain zero or missing"
+        ],
+        "triageSteps": [
+          "Confirm `pg_stat_statements` and `pg_stat_kcache` are both listed in `shared_preload_libraries` and PostgreSQL restarted",
+          "Verify target PostgreSQL major matches {{CONFIRMED_PG_MAJORS}}"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_stat_kcache",
+        "commonSymptoms": [
+          "`CREATE EXTENSION pg_stat_kcache` が失敗する、または preload 未設定エラーが出る",
+          "クエリ単位の CPU/I/O 列が 0 のまま・表示されない"
+        ],
+        "triageSteps": [
+          "`shared_preload_libraries` に `pg_stat_statements` と `pg_stat_kcache` の両方を指定し PostgreSQL を再起動済みか確認",
+          "対象 PostgreSQL メジャーが {{CONFIRMED_PG_MAJORS}} に一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_uuidv7",
+      "group": "approved_16",
+      "entityId": "pg_uuidv7",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_uuidv7",
+        "commonSymptoms": [
+          "`uuid_generate_v7()` is undefined after install",
+          "Extension fails to load on target PostgreSQL major"
+        ],
+        "triageSteps": [
+          "Confirm `CREATE EXTENSION pg_uuidv7;` ran in the target database and schema search_path includes it",
+          "Verify package DLL placement matches the active PostgreSQL major"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_uuidv7",
+        "commonSymptoms": [
+          "インストール後に `uuid_generate_v7()` が未定義になる",
+          "対象 PostgreSQL メジャーで拡張がロードできない"
+        ],
+        "triageSteps": [
+          "対象データベースで `CREATE EXTENSION pg_uuidv7;` を実行済みか、`search_path` に含まれるか確認",
+          "パッケージ DLL 配置先が利用中の PostgreSQL メジャーと一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_similarity",
+      "group": "approved_16",
+      "entityId": "pg_similarity",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_similarity",
+        "commonSymptoms": [
+          "Similarity function not found or wrong argument signature",
+          "Extension load error during `CREATE EXTENSION pg_similarity`"
+        ],
+        "triageSteps": [
+          "Confirm extension is created in the target database and matches {{CONFIRMED_PG_MAJORS}}",
+          "Check whether the SQL query uses the upstream-documented function signature"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_similarity",
+        "commonSymptoms": [
+          "類似度関数が見つからない・引数型エラーが出る",
+          "`CREATE EXTENSION pg_similarity` 時にロードエラーが発生する"
+        ],
+        "triageSteps": [
+          "対象データベースで拡張が作成済みで {{CONFIRMED_PG_MAJORS}} と一致するか確認",
+          "SQL クエリの引数型が上流ドキュメントの関数シグネチャと一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jieba",
+      "group": "approved_16",
+      "entityId": "pg_jieba",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_jieba",
+        "commonSymptoms": [
+          "Chinese full-text search returns unexpected tokens or dictionary load error",
+          "`CREATE EXTENSION pg_jieba` fails on load"
+        ],
+        "triageSteps": [
+          "Verify dictionary files packaged with pg_jieba are present and readable by the PostgreSQL service account",
+          "Verify target PostgreSQL major matches {{CONFIRMED_PG_MAJORS}}"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_jieba",
+        "commonSymptoms": [
+          "中国語全文検索で想定外の分割結果や辞書ロードエラーが出る",
+          "`CREATE EXTENSION pg_jieba` がロード失敗する"
+        ],
+        "triageSteps": [
+          "pg_jieba 同梱辞書ファイルが配置済みで PostgreSQL サービスアカウントから読めるか確認",
+          "対象 PostgreSQL メジャーが {{CONFIRMED_PG_MAJORS}} に一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:zhparser",
+      "group": "approved_16",
+      "entityId": "zhparser",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "zhparser",
+        "commonSymptoms": [
+          "SCWS dictionary missing or Chinese text search parser error",
+          "`CREATE EXTENSION zhparser` fails to load on Windows"
+        ],
+        "triageSteps": [
+          "Confirm SCWS dictionary assets are installed with the package and readable by PostgreSQL",
+          "Verify target PostgreSQL major matches {{CONFIRMED_PG_MAJORS}}"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "zhparser",
+        "commonSymptoms": [
+          "SCWS 辞書欠落や中国語全文検索パーサーエラーが出る",
+          "Windows 上で `CREATE EXTENSION zhparser` がロード失敗する"
+        ],
+        "triageSteps": [
+          "SCWS 辞書ファイルがパッケージ同梱で配置され PostgreSQL から読めるか確認",
+          "対象 PostgreSQL メジャーが {{CONFIRMED_PG_MAJORS}} に一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:vectorscale",
+      "group": "approved_16",
+      "entityId": "vectorscale",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "vectorscale",
+        "commonSymptoms": [
+          "DiskANN index creation fails or reports missing `vector` type",
+          "Extension fails to load on target PostgreSQL major"
+        ],
+        "triageSteps": [
+          "Confirm `pgvector` (`vector` extension) is installed and created before creating `vectorscale`",
+          "Verify target PostgreSQL major matches {{CONFIRMED_PG_MAJORS}}"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "vectorscale",
+        "commonSymptoms": [
+          "DiskANN インデックス作成失敗や `vector` 型未定義エラーが出る",
+          "対象 PostgreSQL メジャーで拡張がロードできない"
+        ],
+        "triageSteps": [
+          "`vectorscale` 作成前に `pgvector`（`vector` 拡張）がインストール・作成済みか確認",
+          "対象 PostgreSQL メジャーが {{CONFIRMED_PG_MAJORS}} に一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:icu_ext",
+      "group": "approved_16",
+      "entityId": "icu_ext",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "icu_ext",
+        "commonSymptoms": [
+          "ICU collation or Unicode utility function returns unexpected error",
+          "Extension fails to load due to runtime library mismatch"
+        ],
+        "triageSteps": [
+          "Verify PostgreSQL Windows binary and package ICU dependencies match the installed PostgreSQL major",
+          "Test the function call against upstream documentation examples"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "icu_ext",
+        "commonSymptoms": [
+          "ICU 照合順序・Unicode ユーティリティ関数でエラーが出る",
+          "ランタイムライブラリ不一致で拡張がロードできない"
+        ],
+        "triageSteps": [
+          "Windows 版 PostgreSQL バイナリとパッケージの ICU 依存が対象メジャーと一致するか確認",
+          "関数呼び出しが上流ドキュメントの例と一致するか検証"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:hll",
+      "group": "approved_16",
+      "entityId": "hll",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "hll",
+        "commonSymptoms": [
+          "HyperLogLog aggregate errors or type mismatch on `hll` column",
+          "Extension fails to load after upgrade"
+        ],
+        "triageSteps": [
+          "Confirm `CREATE EXTENSION hll;` ran in the target database and schema matches your query",
+          "Check upstream hll docs for expected cardinality precision and error bounds"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "hll",
+        "commonSymptoms": [
+          "HyperLogLog 集計エラーや `hll` 列の型不一致が出る",
+          "アップグレード後に拡張がロードできない"
+        ],
+        "triageSteps": [
+          "対象データベースで `CREATE EXTENSION hll;` を実行済みか確認",
+          "許容誤差・精度設定が上流 hll ドキュメント仕様と合致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_hashids",
+      "group": "approved_16",
+      "entityId": "pg_hashids",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_hashids",
+        "commonSymptoms": [
+          "`id_encode` / `id_decode` returns unexpected values or missing function",
+          "Confusion over cryptographic strength of encoded IDs"
+        ],
+        "triageSteps": [
+          "Verify salt/min_length/alphabet parameters match between encode and decode calls",
+          "Remember Hashids is reversible obfuscation, not encryption"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_hashids",
+        "commonSymptoms": [
+          "`id_encode` / `id_decode` が想定外の値を返す・関数未定義になる",
+          "変換後 ID の暗号学的安全性に関する誤解"
+        ],
+        "triageSteps": [
+          "encode と decode で salt・min_length・alphabet 引数が一致するか確認",
+          "Hashids は可逆難読化であり暗号化ではない点を確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:sqlite_fdw",
+      "group": "approved_16",
+      "entityId": "sqlite_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "sqlite_fdw",
+        "commonSymptoms": [
+          "Cannot open SQLite database file from foreign table query",
+          "Permission or path resolution error on Windows"
+        ],
+        "triageSteps": [
+          "Confirm the SQLite file path is accessible to the Windows PostgreSQL service account",
+          "Verify foreign server options and SQLite file lock state"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "sqlite_fdw",
+        "commonSymptoms": [
+          "外部テーブル参照時に SQLite ファイルを開けない",
+          "Windows 上で権限エラーやパス解決エラーが出る"
+        ],
+        "triageSteps": [
+          "Windows PostgreSQL サービスアカウントが SQLite ファイルへアクセス可能か確認",
+          "外部サーバオプションと SQLite ファイルのロック状態を確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_graphql",
+      "group": "approved_16",
+      "entityId": "pg_graphql",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_graphql",
+        "commonSymptoms": [
+          "GraphQL schema/function call fails or returns incomplete types",
+          "Extension load error on target PostgreSQL major"
+        ],
+        "triageSteps": [
+          "Verify target PostgreSQL major matches {{CONFIRMED_PG_MAJORS}} and required schema privileges are granted",
+          "Check upstream pg_graphql docs for supported SQL-to-GraphQL type mappings"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_graphql",
+        "commonSymptoms": [
+          "GraphQL スキーマ・関数呼び出しが失敗する、型が不足する",
+          "対象 PostgreSQL メジャーで拡張がロードできない"
+        ],
+        "triageSteps": [
+          "対象 PostgreSQL メジャーが {{CONFIRMED_PG_MAJORS}} に一致し必要権限が付与されているか確認",
+          "SQL-to-GraphQL 型マッピングが上流 pg_graphql 仕様と一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jsonschema",
+      "group": "approved_16",
+      "entityId": "pg_jsonschema",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_jsonschema",
+        "commonSymptoms": [
+          "JSON Schema validation rejects valid document or raises syntax error",
+          "Extension load error on target PostgreSQL major"
+        ],
+        "triageSteps": [
+          "Verify the JSON Schema document syntax and target PostgreSQL major ({{CONFIRMED_PG_MAJORS}})",
+          "Distinguish schema-rule behavior (upstream) from Windows DLL load failures (pgextwin)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_jsonschema",
+        "commonSymptoms": [
+          "JSON Schema 検証で想定ドキュメントが拒否される・構文エラーが出る",
+          "対象 PostgreSQL メジャーで拡張がロードできない"
+        ],
+        "triageSteps": [
+          "JSON Schema 定義の構文および対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）を確認",
+          "スキーマ検証仕様（上流）と Windows DLL ロード失敗（pgextwin）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_statsinfo",
+      "group": "approved_16",
+      "entityId": "pg_statsinfo",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_statsinfo",
+        "commonSymptoms": [
+          "Statistics snapshot or server log collection does not start",
+          "Missing configuration parameters or load failure on Windows"
+        ],
+        "triageSteps": [
+          "Confirm `pg_statsinfo` preload and logging parameters are configured and PostgreSQL restarted",
+          "Verify service account write permissions for log/snapshot paths"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_statsinfo",
+        "commonSymptoms": [
+          "統計スナップショットやサーバログ収集が開始されない",
+          "Windows 上で設定パラメータ不足やロード失敗が起きる"
+        ],
+        "triageSteps": [
+          "`pg_statsinfo` の preload・ログ関連設定を反映し PostgreSQL を再起動済みか確認",
+          "ログ・スナップショット保存先へのサービスアカウント書込権限を確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_tokenizer",
+      "group": "approved_16",
+      "entityId": "pg_tokenizer",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_tokenizer",
+        "commonSymptoms": [
+          "Custom tokenizer pipeline fails to register or tokenize text",
+          "Extension fails to load after installation"
+        ],
+        "triageSteps": [
+          "Confirm tokenizer configuration syntax matches upstream examples and extension is enabled in the target DB",
+          "Verify package DLL placement matches the active PostgreSQL major"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_tokenizer",
+        "commonSymptoms": [
+          "カスタムトークナイザー構成の登録・トークン分割が失敗する",
+          "インストール後に拡張がロードできない"
+        ],
+        "triageSteps": [
+          "トークナイザー構成構文が上流例と一致し対象 DB で拡張有効化済みか確認",
+          "パッケージ DLL 配置先が利用中 PostgreSQL メジャーと一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:pg_parquet",
+      "group": "approved_16",
+      "entityId": "pg_parquet",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "pg_parquet",
+        "commonSymptoms": [
+          "`COPY` to/from Parquet fails with file path or permission error",
+          "Extension load error on target PostgreSQL major"
+        ],
+        "triageSteps": [
+          "Confirm Windows path accessibility for the PostgreSQL service account and target PostgreSQL major ({{CONFIRMED_PG_MAJORS}})",
+          "Check whether the Parquet file schema/compression matches upstream supported types"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "pg_parquet",
+        "commonSymptoms": [
+          "Parquet 形式の `COPY` 入出力でパス・権限エラーが出る",
+          "対象 PostgreSQL メジャーで拡張がロードできない"
+        ],
+        "triageSteps": [
+          "PostgreSQL サービスアカウントからの Windows パス到達性と対象メジャー（{{CONFIRMED_PG_MAJORS}}）を確認",
+          "Parquet スキーマ・圧縮形式が上流対応仕様と一致するか確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "approved_16:odbc_fdw",
+      "group": "approved_16",
+      "entityId": "odbc_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}",
+        "{{UPSTREAM_ISSUE_URL}}"
+      ],
+      "en": {
+        "displayName": "odbc_fdw",
+        "commonSymptoms": [
+          "ODBC connection error, DSN not found, or architecture mismatch (x64)",
+          "Foreign table query fails against external ODBC source"
+        ],
+        "triageSteps": [
+          "Confirm a 64-bit Windows ODBC driver and DSN are configured and match {{CONFIRMED_PG_MAJORS}}",
+          "Test the DSN connection outside PostgreSQL before diagnosing FDW mapping"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows packaging, DLL/dependency load failures, catalog metadata, installer/CLI errors, or SHA-256 checksum mismatches.",
+          "upstream": "Extension SQL semantics, feature bugs, or algorithm behavior reproducible independently of pgextwin packaging.",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      },
+      "ja": {
+        "displayName": "odbc_fdw",
+        "commonSymptoms": [
+          "ODBC 接続エラー、DSN 未検出、アーキテクチャ不一致（x64）が出る",
+          "外部 ODBC データソースへの外部テーブル参照が失敗する"
+        ],
+        "triageSteps": [
+          "64-bit Windows ODBC ドライバ・DSN 設定と対象メジャー（{{CONFIRMED_PG_MAJORS}}）を確認",
+          "FDW マッピング調査前に PostgreSQL 外で DSN 接続単体を確認"
+        ],
+        "supportRouting": {
+          "pgextwin": "Windows パッケージング、DLL/依存ロード失敗、カタログメタデータ、CLI・インストーラ異常、SHA-256 不一致。",
+          "upstream": "pgextwin パッケージングに依存せず再現する拡張の SQL 仕様・機能不具合・アルゴリズム挙動。",
+          "upstreamUrl": "{{UPSTREAM_ISSUE_URL}}"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pgsodium",
+      "group": "not_included_23",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "commonSymptoms": [
+          "pgsodium cannot be installed via pgextwin catalog today (In Progress)",
+          "Questions about upstream features, build requirements, or licensing for pgsodium"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is In Progress and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/michelp/pgsodium"
+        }
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pgsodium をインストールできない（対応中）",
+          "pgsodium の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応中」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/michelp/pgsodium"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:wrappers",
+      "group": "not_included_23",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "commonSymptoms": [
+          "Supabase Wrappers (wrappers) cannot be installed via pgextwin catalog today (In Progress)",
+          "Questions about upstream features, build requirements, or licensing for Supabase Wrappers (wrappers)"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is In Progress and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/supabase/wrappers"
+        }
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから Supabase Wrappers（wrappers） をインストールできない（対応中）",
+          "Supabase Wrappers（wrappers） の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応中」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/supabase/wrappers"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:file_textarray_fdw",
+      "group": "not_included_23",
+      "entityId": "file_textarray_fdw",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "file_textarray_fdw",
+        "commonSymptoms": [
+          "file_textarray_fdw cannot be installed via pgextwin catalog today (Planned)",
+          "Questions about upstream features, build requirements, or licensing for file_textarray_fdw"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Planned and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/adunstan/file_text_array_fdw"
+        }
+      },
+      "ja": {
+        "displayName": "file_textarray_fdw",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから file_textarray_fdw をインストールできない（対応予定）",
+          "file_textarray_fdw の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応予定」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/adunstan/file_text_array_fdw"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_lockout",
+      "group": "not_included_23",
+      "entityId": "pg_lockout",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_lockout",
+        "commonSymptoms": [
+          "pg_lockout cannot be installed via pgextwin catalog today (Planned)",
+          "Questions about upstream features, build requirements, or licensing for pg_lockout"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Planned and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://www.cybertec-postgresql.com/"
+        }
+      },
+      "ja": {
+        "displayName": "pg_lockout",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pg_lockout をインストールできない（対応予定）",
+          "pg_lockout の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応予定」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://www.cybertec-postgresql.com/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_prohibit_commands",
+      "group": "not_included_23",
+      "entityId": "pg_prohibit_commands",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_prohibit_commands",
+        "commonSymptoms": [
+          "pg_prohibit_commands cannot be installed via pgextwin catalog today (Planned)",
+          "Questions about upstream features, build requirements, or licensing for pg_prohibit_commands"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Planned and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://www.cybertec-postgresql.com/"
+        }
+      },
+      "ja": {
+        "displayName": "pg_prohibit_commands",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pg_prohibit_commands をインストールできない（対応予定）",
+          "pg_prohibit_commands の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応予定」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://www.cybertec-postgresql.com/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pgroonga",
+      "group": "not_included_23",
+      "entityId": "pgroonga",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PGroonga",
+        "commonSymptoms": [
+          "PGroonga cannot be installed via pgextwin catalog today (Planned)",
+          "Questions about upstream features, build requirements, or licensing for PGroonga"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Planned and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://pgroonga.github.io/"
+        }
+      },
+      "ja": {
+        "displayName": "PGroonga",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから PGroonga をインストールできない（対応予定）",
+          "PGroonga の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応予定」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://pgroonga.github.io/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pldotnet",
+      "group": "not_included_23",
+      "entityId": "pldotnet",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PL/.NET",
+        "commonSymptoms": [
+          "PL/.NET cannot be installed via pgextwin catalog today (Planned)",
+          "Questions about upstream features, build requirements, or licensing for PL/.NET"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Planned and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/Brick-Abode/pldotnet"
+        }
+      },
+      "ja": {
+        "displayName": "PL/.NET",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから PL/.NET をインストールできない（対応予定）",
+          "PL/.NET の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応予定」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/Brick-Abode/pldotnet"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:semver",
+      "group": "not_included_23",
+      "entityId": "semver",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "semver",
+        "commonSymptoms": [
+          "semver cannot be installed via pgextwin catalog today (Planned)",
+          "Questions about upstream features, build requirements, or licensing for semver"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Planned and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/theory/pg-semver"
+        }
+      },
+      "ja": {
+        "displayName": "semver",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから semver をインストールできない（対応予定）",
+          "semver の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応予定」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/theory/pg-semver"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:sslutils",
+      "group": "not_included_23",
+      "entityId": "sslutils",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sslutils",
+        "commonSymptoms": [
+          "sslutils cannot be installed via pgextwin catalog today (Planned)",
+          "Questions about upstream features, build requirements, or licensing for sslutils"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Planned and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/EnterpriseDB/sslutils"
+        }
+      },
+      "ja": {
+        "displayName": "sslutils",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから sslutils をインストールできない（対応予定）",
+          "sslutils の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応予定」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/EnterpriseDB/sslutils"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:asp_bluefin",
+      "group": "not_included_23",
+      "entityId": "asp_bluefin",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ASP Bluefin",
+        "commonSymptoms": [
+          "ASP Bluefin cannot be installed via pgextwin catalog today (Ineligible by Terms)",
+          "Questions about upstream features, build requirements, or licensing for ASP Bluefin"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Ineligible by Terms and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://www.enterprisedb.com/docs/pg_extensions/advanced_storage_pack/"
+        }
+      },
+      "ja": {
+        "displayName": "ASP Bluefin",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから ASP Bluefin をインストールできない（条件により収録不可）",
+          "ASP Bluefin の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「条件により収録不可」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://www.enterprisedb.com/docs/pg_extensions/advanced_storage_pack/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:citus",
+      "group": "not_included_23",
+      "entityId": "citus",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Citus",
+        "commonSymptoms": [
+          "Citus cannot be installed via pgextwin catalog today (Ineligible by Terms)",
+          "Questions about upstream features, build requirements, or licensing for Citus"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Ineligible by Terms and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/citusdata/citus"
+        }
+      },
+      "ja": {
+        "displayName": "Citus（Microsoft）",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから Citus（Microsoft） をインストールできない（条件により収録不可）",
+          "Citus（Microsoft） の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「条件により収録不可」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/citusdata/citus"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_language_pack",
+      "group": "not_included_23",
+      "entityId": "edb_language_pack",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB Language Pack",
+        "commonSymptoms": [
+          "EDB Language Pack cannot be installed via pgextwin catalog today (Ineligible by Terms)",
+          "Questions about upstream features, build requirements, or licensing for EDB Language Pack"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Ineligible by Terms and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://www.enterprisedb.com/docs/language_pack/latest/"
+        }
+      },
+      "ja": {
+        "displayName": "EDB Language Pack",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから EDB Language Pack をインストールできない（条件により収録不可）",
+          "EDB Language Pack の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「条件により収録不可」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://www.enterprisedb.com/docs/language_pack/latest/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:plpgsql_sec",
+      "group": "not_included_23",
+      "entityId": "plpgsql_sec",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "plpgsql_sec",
+        "commonSymptoms": [
+          "plpgsql_sec cannot be installed via pgextwin catalog today (Ineligible by Terms)",
+          "Questions about upstream features, build requirements, or licensing for plpgsql_sec"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Ineligible by Terms and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://www.cybertec-postgresql.com/en/products/plpgsql_sec-encrypt-source-code/"
+        }
+      },
+      "ja": {
+        "displayName": "plpgsql_sec",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから plpgsql_sec をインストールできない（条件により収録不可）",
+          "plpgsql_sec の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「条件により収録不可」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://www.cybertec-postgresql.com/en/products/plpgsql_sec-encrypt-source-code/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:timescaledb_toolkit",
+      "group": "not_included_23",
+      "entityId": "timescaledb_toolkit",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "TimescaleDB Toolkit",
+        "commonSymptoms": [
+          "TimescaleDB Toolkit cannot be installed via pgextwin catalog today (Ineligible by Terms)",
+          "Questions about upstream features, build requirements, or licensing for TimescaleDB Toolkit"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Ineligible by Terms and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/timescale/timescaledb-toolkit"
+        }
+      },
+      "ja": {
+        "displayName": "TimescaleDB Toolkit",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから TimescaleDB Toolkit をインストールできない（条件により収録不可）",
+          "TimescaleDB Toolkit の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「条件により収録不可」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/timescale/timescaledb-toolkit"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:documentdb",
+      "group": "not_included_23",
+      "entityId": "documentdb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "DocumentDB",
+        "commonSymptoms": [
+          "DocumentDB cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for DocumentDB"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/documentdb/documentdb"
+        }
+      },
+      "ja": {
+        "displayName": "DocumentDB",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから DocumentDB をインストールできない（対象外）",
+          "DocumentDB の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/documentdb/documentdb"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_commercial_tools",
+      "group": "not_included_23",
+      "entityId": "edb_commercial_tools",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB commercial tools",
+        "commonSymptoms": [
+          "EDB commercial tools cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for EDB commercial tools"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://www.enterprisedb.com/docs/pem/latest/"
+        }
+      },
+      "ja": {
+        "displayName": "EDB 商用ツール",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから EDB 商用ツール をインストールできない（対象外）",
+          "EDB 商用ツール の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://www.enterprisedb.com/docs/pem/latest/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:periods",
+      "group": "not_included_23",
+      "entityId": "periods",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "periods",
+        "commonSymptoms": [
+          "periods cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for periods"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/xocolatl/periods"
+        }
+      },
+      "ja": {
+        "displayName": "periods",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから periods をインストールできない（対象外）",
+          "periods の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/xocolatl/periods"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_mooncake",
+      "group": "not_included_23",
+      "entityId": "pg_mooncake",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_mooncake",
+        "commonSymptoms": [
+          "pg_mooncake cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for pg_mooncake"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/Mooncake-Labs/pg_mooncake"
+        }
+      },
+      "ja": {
+        "displayName": "pg_mooncake",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pg_mooncake をインストールできない（対象外）",
+          "pg_mooncake の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/Mooncake-Labs/pg_mooncake"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_net",
+      "group": "not_included_23",
+      "entityId": "pg_net",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_net",
+        "commonSymptoms": [
+          "pg_net cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for pg_net"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/supabase/pg_net"
+        }
+      },
+      "ja": {
+        "displayName": "pg_net",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pg_net をインストールできない（対象外）",
+          "pg_net の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/supabase/pg_net"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:pgagent",
+      "group": "not_included_23",
+      "entityId": "pgagent",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgAgent",
+        "commonSymptoms": [
+          "pgAgent cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for pgAgent"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/pgadmin-org/pgagent"
+        }
+      },
+      "ja": {
+        "displayName": "pgAgent",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pgAgent をインストールできない（対象外）",
+          "pgAgent の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/pgadmin-org/pgagent"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:postgresql_minor_updates",
+      "group": "not_included_23",
+      "entityId": "postgresql_minor_updates",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PostgreSQL server installers and minor updates",
+        "commonSymptoms": [
+          "PostgreSQL server installers and minor updates cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for PostgreSQL server installers and minor updates"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://www.postgresql.org/support/versioning/"
+        }
+      },
+      "ja": {
+        "displayName": "PostgreSQL 本体・マイナー更新用インストーラー",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから PostgreSQL 本体・マイナー更新用インストーラー をインストールできない（対象外）",
+          "PostgreSQL 本体・マイナー更新用インストーラー の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://www.postgresql.org/support/versioning/"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:vectors",
+      "group": "not_included_23",
+      "entityId": "vectors",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgvecto.rs (vectors)",
+        "commonSymptoms": [
+          "pgvecto.rs (vectors) cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for pgvecto.rs (vectors)"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/tensorchord/pgvecto.rs"
+        }
+      },
+      "ja": {
+        "displayName": "pgvecto.rs（vectors）",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pgvecto.rs（vectors） をインストールできない（対象外）",
+          "pgvecto.rs（vectors） の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/tensorchord/pgvecto.rs"
+        }
+      }
+    },
+    {
+      "unitId": "not_included_23:zombodb",
+      "group": "not_included_23",
+      "entityId": "zombodb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ZomboDB",
+        "commonSymptoms": [
+          "ZomboDB cannot be installed via pgextwin catalog today (Out of Scope)",
+          "Questions about upstream features, build requirements, or licensing for ZomboDB"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is Out of Scope and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/zombodb/zombodb"
+        }
+      },
+      "ja": {
+        "displayName": "ZomboDB",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから ZomboDB をインストールできない（対象外）",
+          "ZomboDB の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対象外」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/zombodb/zombodb"
+        }
+      }
+    },
+    {
+      "unitId": "in_progress_2:wrappers",
+      "group": "in_progress_2",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "commonSymptoms": [
+          "Supabase Wrappers (wrappers) cannot be installed via pgextwin catalog today (In Progress)",
+          "Questions about upstream features, build requirements, or licensing for Supabase Wrappers (wrappers)"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is In Progress and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/supabase/wrappers"
+        }
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから Supabase Wrappers（wrappers） をインストールできない（対応中）",
+          "Supabase Wrappers（wrappers） の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応中」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/supabase/wrappers"
+        }
+      }
+    },
+    {
+      "unitId": "in_progress_2:pgsodium",
+      "group": "in_progress_2",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "commonSymptoms": [
+          "pgsodium cannot be installed via pgextwin catalog today (In Progress)",
+          "Questions about upstream features, build requirements, or licensing for pgsodium"
+        ],
+        "triageSteps": [
+          "Confirm the current catalog status is In Progress and not yet included in pgextwin",
+          "Distinguish catalog status/scope questions (pgextwin) from upstream technical/licensing questions (upstream)"
+        ],
+        "supportRouting": {
+          "pgextwin": "Catalog status labels, non-inclusion reason updates, or scope classification inquiries.",
+          "upstream": "Upstream source code, build issues, licensing terms, or feature requests.",
+          "upstreamUrl": "https://github.com/michelp/pgsodium"
+        }
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "commonSymptoms": [
+          "現在 pgextwin カタログから pgsodium をインストールできない（対応中）",
+          "pgsodium の上流機能・ビルド要件・ライセンス条件に関する疑問"
+        ],
+        "triageSteps": [
+          "現在のカタログ状態が「対応中」（pgextwin 未収録）であることを確認",
+          "カタログ掲載・ステータス理由の問い合わせ（pgextwin）と上流技術・ライセンスの問い合わせ（上流）を切り分け"
+        ],
+        "supportRouting": {
+          "pgextwin": "カタログ上のステータス表記、非収録理由の更新、対象範囲区分に関する問い合わせ。",
+          "upstream": "上流ソースコード、ビルド不具合、ライセンス条件、機能要望。",
+          "upstreamUrl": "https://github.com/michelp/pgsodium"
+        }
+      }
+    }
+  ]
+}
