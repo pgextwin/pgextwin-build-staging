@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "packId": "group-c1-central-contract-pg-tokenizer-v1",
+  "targetGroup": "C1",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "c1CentralCandidateReadyBefore": "2/3",
+    "c1CentralCandidateReadyAfter": "3/3",
+    "previouslyCompletedPr": 1877,
+    "previouslyCompletedIds": [
+      "pg_jieba",
+      "zhparser"
+    ],
+    "completedId": "pg_tokenizer",
+    "remainingIds": [],
+    "formalC1CandidatesUnchanged": "0/3"
+  },
+  "nonOverlapPolicy": {
+    "excludedDotScope": [
+      "vectorscale",
+      "pg_parquet",
+      "pg_jsonschema",
+      "pg_graphql"
+    ],
+    "excludedLegacyGroups": [
+      "group_a",
+      "odbc_fdw"
+    ],
+    "sharedScriptsModified": false,
+    "formalExtensionsDirModified": false
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "publicSafeOnly": true
+  },
+  "candidate": {
+    "id": "pg_tokenizer",
+    "evidencePrs": [1781, 1860, 1864, 1867, 1877],
+    "upstream": {
+      "repository": "supervc-stack/pg_tokenizer.rs",
+      "formerly": "tensorchord/pg_tokenizer.rs",
+      "officialUrl": "https://github.com/supervc-stack/pg_tokenizer.rs",
+      "pinnedTag": "0.1.1",
+      "pinnedCommit": "2a3afc523353eff623b56aa8f911637476eabaf9",
+      "pinnedTree": "239a33dba4b77d432d29a61d8c8ad6dc78989fb4",
+      "controlVersion": "0.1.1",
+      "pgrxVersionPin": "=0.16.1",
+      "hasPatches": true,
+      "patchPaths": [
+        "patches/win32-exec-backend-pg-init.patch",
+        "patches/drop-gemma2b-wiki-tocken-models.patch"
+      ]
+    },
+    "modelExclusionPolicy": {
+      "ownerApproved": true,
+      "excludedModels": [
+        "gemma2b",
+        "wiki_tocken"
+      ],
+      "availableBuiltInModels": [
+        "bert_base_uncased",
+        "llmlingua2"
+      ],
+      "customModelApi": "tokenizer_catalog.create_huggingface_model"
+    },
+    "postgresql": {
+      "supportedCandidateMajors": [15, 16, 17, 18],
+      "pg19Supported": false,
+      "pg19UnsupportedReason": "Upstream pins pgrx =0.16.1 and defines no pg19 Cargo feature.",
+      "measuredMatrixRun": 52327763873,
+      "recommendedFirstMajor": 18
+    },
+    "license": {
+      "spdx": "Apache-2.0",
+      "upstreamLicenseBlob": "f49a4e16e68b128803cc2dcea614603632b04eac",
+      "cargoLockCommittedUpstream": false,
+      "bundledNotices": [
+        "bert_base_uncased.json (Apache-2.0, google-bert/bert-base-uncased)",
+        "llmlingua2.json (MIT, microsoft/llmlingua-2-xlm-roberta-large-meetingbank)",
+        "assets/stopwords: lucene_english (Apache-2.0), nltk_english (Apache-2.0), iso_english (MIT)",
+        "jieba-rs 0.7.2 (MIT, embedded src/data/dict.txt)",
+        "lindera 0.42.2 (MIT, built without lindera-* dictionary features; IPADIC NOT embedded)",
+        "rust-stemmers 1.2.0 (MIT OR BSD-3-Clause, rev 51696378e352688b7ffd4fface615370ff5e8768)",
+        "tokenizers 0.21.0 (Apache-2.0; onig BSD-2-Clause, esaxx-rs MIT/Apache-2.0), tocken 0.1.0 (Apache-2.0), pgrx 0.16.1 (MIT)"
+      ]
+    },
+    "centralContractPaths": {
+      "extensionTemplate": "candidate/pg_tokenizer-central-win32/extension.template.json",
+      "adapter": "candidate/pg_tokenizer-central-win32/adapter.ps1",
+      "testContract": "candidate/pg_tokenizer-central-win32/tests/test-contract.json",
+      "smokeTestScript": "candidate/pg_tokenizer-central-win32/tests/smoke-test.ps1",
+      "smokeSql": "candidate/pg_tokenizer-central-win32/tests/smoke.sql"
+    },
+    "dispatchPreflight": {
+      "existingCandidateWorkflow": ".github/workflows/pg_tokenizer-candidate.yml",
+      "requiresSharedPreloadLibraries": true,
+      "singleSlotOnly": true,
+      "receiptOnlyUpload": true
+    },
+    "unverifiedItems": [
+      "上流未コミット Cargo.lock を固定生成した上での推移的 Rust クレート通知閉包（THIRD-PARTY-NOTICES.md）最終確定およびオーナー承認（K4 正式固定前ゲート）",
+      "正式採用バージョン（0.1.1）・packagingRevision・PG 15–18 全 4 枠採用（PG 19 除外）および site/data/package-limitations.json 文面（#1860）のオーナー承認",
+      "中央 adapter.ps1＋Test Contract v2（preload: shared）＋拡張 smoke.sql（DROP EXTENSION・複数バックエンド EXEC_BACKEND 再現性）の Windows 実ランナー単一枠 dispatch 検証",
+      "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant"
+    ]
+  }
+}

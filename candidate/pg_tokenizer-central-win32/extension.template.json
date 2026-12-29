@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "name": "pg_tokenizer",
+  "candidateOnly": true,
+  "upstream": {
+    "repository": "supervc-stack/pg_tokenizer.rs",
+    "formerly": "tensorchord/pg_tokenizer.rs",
+    "ref": "0.1.1",
+    "version": "0.1.1",
+    "controlVersion": "0.1.1",
+    "commit": "2a3afc523353eff623b56aa8f911637476eabaf9",
+    "tree": "239a33dba4b77d432d29a61d8c8ad6dc78989fb4"
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18
+    ],
+    "unsupportedMajors": [
+      19
+    ],
+    "unsupportedReason": "Upstream pins pgrx =0.16.1 and defines no pg19 Cargo feature; PG19 requires a separate pgrx major upgrade (0.19+).",
+    "dispatchFirstMajor": 18,
+    "measuredProbeRuns": {
+      "15-18-matrix": 52327763873
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false,
+    "requiresSharedPreloadLibraries": true,
+    "execBackendConstraint": "Requires shared_preload_libraries = 'pg_tokenizer' and win32-exec-backend-pg-init.patch so child backends load cleanly under Windows EXEC_BACKEND."
+  },
+  "build": {
+    "kind": "pgrx",
+    "pgrxVersion": "0.16.1",
+    "distribution": "dll-sql",
+    "noDefaultFeatures": true,
+    "cargoFeatures": [
+      "pg15",
+      "pg16",
+      "pg17",
+      "pg18"
+    ],
+    "excludedFeatures": [
+      "lindera-ipadic",
+      "lindera-ipadic-neologd",
+      "lindera-unidic",
+      "lindera-ko-dic",
+      "lindera-cc-cedict"
+    ],
+    "excludedBuiltinModels": [
+      {
+        "name": "gemma2b",
+        "ownerDecision": "approved-excluded",
+        "reason": "Gemma Terms of Use flow-down"
+      },
+      {
+        "name": "wiki_tocken",
+        "ownerDecision": "approved-excluded",
+        "reason": "Unconfirmed WikiText-103 provenance"
+      }
+    ],
+    "availableBuiltinModels": [
+      "bert_base_uncased",
+      "llmlingua2"
+    ],
+    "patches": [
+      {
+        "path": "patches/win32-exec-backend-pg-init.patch",
+        "sourcePr": 1781,
+        "reason": "Check !process_shared_preload_libraries_in_progress instead of IsUnderPostmaster in _PG_init() for Windows EXEC_BACKEND child processes."
+      },
+      {
+        "path": "patches/drop-gemma2b-wiki-tocken-models.patch",
+        "sourcePr": 1781,
+        "reason": "Owner-approved removal of gemma2b and wiki_tocken builtin models from src/model/builtin.rs and build copy, verified by DLL byte scan."
+      }
+    ],
+    "upstreamSourceModified": true
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "license": {
+    "spdx": "Apache-2.0",
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamPath": "LICENSE",
+        "upstreamBlob": "f49a4e16e68b128803cc2dcea614603632b04eac",
+        "k4Verification": "upstream-blob-exact"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "generated-cargo-lock-closure-and-owner-approval-required"
+      }
+    ],
+    "bundledAssetsAndCrates": [
+      {
+        "name": "bert_base_uncased.json",
+        "spdx": "Apache-2.0",
+        "provenance": "google-bert/bert-base-uncased (embedded via include_bytes!)"
+      },
+      {
+        "name": "llmlingua2.json",
+        "spdx": "MIT",
+        "provenance": "microsoft/llmlingua-2-xlm-roberta-large-meetingbank (embedded via include_bytes!, default preloaded)"
+      },
+      {
+        "name": "assets/stopwords (lucene_english, nltk_english, iso_english)",
+        "spdx": "Apache-2.0 AND MIT",
+        "provenance": "Apache Lucene (Apache-2.0), NLTK (Apache-2.0), stopwords-iso (MIT)"
+      },
+      {
+        "name": "jieba-rs 0.7.2 (embedded src/data/dict.txt)",
+        "spdx": "MIT",
+        "provenance": "Cargo crate jieba-rs default-dict"
+      },
+      {
+        "name": "lindera 0.42.2 (no embedded dictionaries)",
+        "spdx": "MIT",
+        "provenance": "Built without lindera-* dictionary features; IPADIC is NOT embedded"
+      },
+      {
+        "name": "rust-stemmers 1.2.0",
+        "spdx": "MIT OR BSD-3-Clause",
+        "provenance": "tensorchord/rust-stemmers rev 51696378e352688b7ffd4fface615370ff5e8768"
+      },
+      {
+        "name": "tokenizers 0.21.0 / tocken 0.1.0 / pgrx 0.16.1",
+        "spdx": "Apache-2.0 AND MIT AND BSD-2-Clause",
+        "provenance": "Transitive Rust crates (including onig/Oniguruma BSD-2-Clause, esaxx-rs MIT/Apache-2.0)"
+      }
+    ]
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "Release/pg_tokenizer.dll",
+        "destination": "lib/pg_tokenizer.dll",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/pg_tokenizer.control",
+        "destination": "share/extension/pg_tokenizer.control",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "buildOutput",
+        "path": "Release/pg_tokenizer--0.1.1.sql",
+        "destination": "share/extension/pg_tokenizer--0.1.1.sql",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "targets": ["zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.md",
+        "destination": "THIRD-PARTY-NOTICES.md",
+        "targets": ["zip"]
+      }
+    ]
+  }
+}
