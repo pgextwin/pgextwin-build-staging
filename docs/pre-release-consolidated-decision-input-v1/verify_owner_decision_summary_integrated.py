@@ -94,7 +94,8 @@ def readback(data, md_text):
     need(b4["status"] == "historical-central-runtime-2of4-current-runs-pending", "current B4 status drift")
     now = b4["latestDotB4Runs"]
     need(now["pg_graphql"]["runId"] == 52436396402 and now["pg_graphql"]["conclusion"] == "success" and now["pg_graphql"]["creditAssessment"]["formalPackageReady"] is False, "pg_graphql latest success/scope drift")
-    need(now["vectorscale"]["runId"] == 52433379047 and now["vectorscale"]["status"] == "completed" and now["vectorscale"]["conclusion"] == "failure" and now["vectorscale"]["countedAsSuccess"] is False, "vectorscale failed run overstated")
+    need(now["vectorscale"]["runId"] == 52433379047 and now["vectorscale"]["status"] == "completed" and now["vectorscale"]["conclusion"] == "failure" and now["vectorscale"]["countedAsSuccess"] is False and now["vectorscale"]["counted_in_parent_numerator"] is False, "vectorscale failed run overstated")
+    need(data["progress"]["vectorscaleFailureTriageInputBefore"] == "0/1" and data["progress"]["vectorscaleFailureTriageInputAfter"] == "1/1", "vectorscale triage progress drift")
     need(now["wrappers"]["runId"] == 52436587459 and now["wrappers"]["completeCentralPackageVerified"] is False and now["wrappers"]["centralRuntimeReady"] is False and now["wrappers"]["countedAsSuccess"] is False, "wrappers unachieved run overstated")
     need(now["pg_jsonschema"]["formalPackageReady"] is False and now["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema formal ready overstated")
 

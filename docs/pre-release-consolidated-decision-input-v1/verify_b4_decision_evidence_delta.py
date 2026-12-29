@@ -79,8 +79,17 @@ def readback(data):
     need((v["runId"], v["pr"], v["head"], v["status"], v["conclusion"], v["artifactId"]) ==
          (52433379047, 1898, "a8af302aef0c4e24c78f1a5112a0d0d2583b0311", "completed", "failure", 18110595492),
          "vectorscale latest run identity/failure drift")
-    need(v["receiptAccepted"] is False and v["countedAsSuccess"] is False,
+    need(v["receiptAccepted"] is False and v["countedAsSuccess"] is False and v["counted_in_parent_numerator"] is False,
          "vectorscale failed run cannot be accepted")
+    tr = v["failureTriage"]
+    need(tr["internalProgress"] == {"before": "0/1", "after": "1/1"}, "vectorscale triage progress drift")
+    need(tr["counted_in_parent_numerator"] is False, "vectorscale triage must keep counted_in_parent_numerator=False")
+    pe = tr["primaryEvidence"]
+    need(pe["failedScriptLine"] == "candidate/vectorscale-central-win32/adapter.ps1:85", "vectorscale failed line drift")
+    need(pe["expectedLockPackages"] == 306 and pe["expectedGeneratedLockBytes"] == 72935 and
+         pe["expectedGeneratedLockSha256"] == "d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e" and
+         pe["packageCountCheckLine84Passed"] is True and pe["buildStageReached"] is False,
+         "vectorscale triage primaryEvidence drift")
     w = latest["wrappers"]
     need((w["runId"], w["pr"], w["head"], w["artifactId"]) ==
          (52436587459, 1897, "0b2930e007e4d82bd720716aad4f597cdbcde524", 18110825533),
@@ -147,6 +156,7 @@ class TestB4DecisionEvidenceDelta(unittest.TestCase):
             lambda a: a["summaryCounts"].update(centralContractRuntimeMeasuredAccepted="4/4"),
             lambda a: a["limitations"].update(formalDecisionsMade=True),
             lambda a: a["existingFormalNumeratorsUnchanged"].update(groupB4="2/5"),
+            lambda a: a["latestDotB4Runs"]["vectorscale"].update(counted_in_parent_numerator=True),
         ]
         for mutate in mutations:
             altered = copy.deepcopy(self.data)

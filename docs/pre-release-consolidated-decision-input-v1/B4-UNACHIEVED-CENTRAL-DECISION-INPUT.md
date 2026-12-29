@@ -83,8 +83,18 @@
   - 失敗ステップ: Step 4 `Execute one PG18 x64 candidate frame`（`failure`）
   - Artifact: `18110595492`（`vectorscale-pg18-receipt`, `464` B, sha256 `784e315b89d48a177142ff02f0456bca3c337ddf7a1304a889c25ab1b62eb224`）→ `candidate-probe-receipt.json`（`480` B）
   - Receipt 実測値: `stage="central-adapter"`, `success=false`, `failure="generated lock differs from exact historical #1859 inventory"`, `zip=null`, `cleanup=true`。未達成のまま記録し、達成に数えない。
+- **原因切り分け（Run `52433379047` 一次証拠照合・内部入力 `0/1 → 1/1`、`counted_in_parent_numerator=false` 維持）**:
+  - **失敗箇所（実測）**: `candidate/vectorscale-central-win32/adapter.ps1:85`（`stage="central-adapter"`、内部 `dependency-resolution` 段階。`stage="build"`・配置・スモーク段階には未到達）。
+  - **期待値（historical `#1859` inventory, HEAD `e0bed2e866a51560229e01d9149b02e7950dc4aa`, `inventoryBlob: f7975f6e9a70c32baac502809122a3575d77fe15`）vs 実行ログ**:
+    - `adapter-input.json` は `lockMode="generate-and-freeze-in-run"` で実行時に `cargo generate-lockfile` を実行（ログ: `Locking 304 packages to latest compatible versions`、ワークスペース内 2 件を含め `[[package]]` 計 `306` 件）。
+    - **`adapter.ps1:84` のパッケージ総数チェック（`expectedLockPackages=306`）は通過**した一方、**`adapter.ps1:85` の SHA-256（期待 `d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e`）またはバイト長（期待 `72935` B）の完全一致チェックで例外送出**。
+  - **差分の種類（実測範囲）**: パッケージ数不一致や配置差・ビルド失敗ではなく、**動的生成 `Cargo.lock` の SHA-256／バイト長不一致**。生成された `Cargo.lock` 本体の実測 SHA-256・バイト長および個別クレート版差・改行差はログ・receipt に未出力（スクラッチ削除、`zip=null`）のため**未確認**。
+  - **論点切り分け**:
+    - **dot 側の実装修正で解消すべき論点（`#1898` 側、本作業は非介入）**: `generate-and-freeze-in-run` による crates.io 動的解決と `#1859` 固定ハッシュ完全一致要求の矛盾解消（固定 `Cargo.lock` 持込または生成 lock＋NOTICE 棚卸しの同期、不一致時の実測値出力）。
+    - **判断入力側で未達として保持すべき論点（`#1889` 側）**: `vectorscale` は未達成のまま維持し、`counted_in_parent_numerator=false`・`countedAsSuccess=false` を保持（親分子 グループB候補 `14/26`・B4 `0/5`・B4 中央実測 `2/4` は不変）。仮に再実測が緑化しても、固定 `Cargo.lock` 正式運用方針と恒久集約 NOTICE（`persistentAggregateSupplied=false`）のオーナー承認が別途必要。
 - **未確認項目（推測で埋めない）**:
   - Run `52429666400` の `python.exe exit 1` の詳細トレースバック（dot 側修正担当領域のため未確認）。
+  - Run `52433379047` で生成された `Cargo.lock` の実測 SHA-256・バイト長・個別クレート差分（スクラッチ削除・未出力のため未確認）。
 
 ### (3) 達成扱いにできない理由
 - 既存の緑 Run（`#1874` Run `52412324972` PG18 機能プローブ 19/19 PASS および `#1887` 静的中央契約）は個別機能プローブ／静的契約であり、中央アダプタ経路を通した PG18 ネイティブ実測（`stage="central-adapter"` 通過・`success=true`）の代替にはならない。

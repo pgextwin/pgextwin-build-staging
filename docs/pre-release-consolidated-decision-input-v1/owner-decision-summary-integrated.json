@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "pre-release-owner-decision-summary-integrated",
   "candidateOnly": true,
-  "updatedAtJst": "2026-12-29 12:08 JST",
+  "updatedAtJst": "2026-12-29 12:17 JST",
   "targetPr": 1889,
   "branch": "rehearsal/pre-release-consolidated-decision-input-v1",
   "summaryFile": "docs/pre-release-consolidated-decision-input-v1/OWNER-DECISION-SUMMARY.md",
@@ -22,7 +22,9 @@
     "consolidatedDecisionInputReadyBefore": "0/1",
     "consolidatedDecisionInputReadyAfter": "1/1",
     "finalSummaryIntegrationBefore": "0/1",
-    "finalSummaryIntegrationAfter": "1/1"
+    "finalSummaryIntegrationAfter": "1/1",
+    "vectorscaleFailureTriageInputBefore": "0/1",
+    "vectorscaleFailureTriageInputAfter": "1/1"
   },
   "parentNumeratorsUnchanged": {
     "pgStatsinfo": "0/1",
@@ -157,7 +159,56 @@
           "artifactId": 18110595492,
           "failureReasonFromReceipt": "generated lock differs from exact historical #1859 inventory",
           "receiptAccepted": false,
-          "countedAsSuccess": false
+          "countedAsSuccess": false,
+          "counted_in_parent_numerator": false,
+          "failureTriage": {
+            "status": "triaged-unachieved",
+            "internalProgress": {
+              "before": "0/1",
+              "after": "1/1"
+            },
+            "counted_in_parent_numerator": false,
+            "countedInParentNumeratorReason": "Run 52433379047 failed at adapter.ps1:85 (dependency-resolution / central-adapter) with success=false and zip=null; vectorscale central measurement remains unachieved so parent numerators (Group B 14/26, B4 0/5, B4 central 2/4) must not be incremented.",
+            "primaryEvidence": {
+              "pr": 1898,
+              "head": "a8af302aef0c4e24c78f1a5112a0d0d2583b0311",
+              "runId": 52433379047,
+              "jobId": 162208713125,
+              "artifactId": 18110595492,
+              "receiptStage": "central-adapter",
+              "receiptFailure": "generated lock differs from exact historical #1859 inventory",
+              "failedScriptLine": "candidate/vectorscale-central-win32/adapter.ps1:85",
+              "lockMode": "generate-and-freeze-in-run",
+              "logLockedExternalPackages": 304,
+              "expectedLockPackages": 306,
+              "packageCountCheckLine84Passed": true,
+              "expectedGeneratedLockSha256": "d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e",
+              "expectedGeneratedLockBytes": 72935,
+              "historicalInventoryPr": 1859,
+              "historicalInventoryHead": "e0bed2e866a51560229e01d9149b02e7950dc4aa",
+              "historicalInventoryBlob": "f7975f6e9a70c32baac502809122a3575d77fe15",
+              "buildStageReached": false
+            },
+            "diffClassification": {
+              "confirmedType": "generated-lock-sha256-and-or-bytes-mismatch-after-package-count-match",
+              "packageCountMismatch": false,
+              "placementOrBuildFailure": false,
+              "unconfirmedDetails": [
+                "actual generated Cargo.lock sha256 and byte length (not logged; scratch cleaned up, zip=null)",
+                "exact crate-level version or line-ending diff against historical #1859 inventory"
+              ]
+            },
+            "responsibilitySplit": {
+              "dotImplementationFix": [
+                "Resolve mismatch between dynamic lockMode='generate-and-freeze-in-run' (cargo generate-lockfile against live crates.io index) and exact historical #1859 sha256/bytes pin in #1898 (e.g., pinned Cargo.lock handling or updated lock+notice inventory sync).",
+                "Do not edit #1898 from this decision-input lane."
+              ],
+              "decisionInputHoldAsUnachieved": [
+                "Keep vectorscale unachieved (counted_in_parent_numerator=false, countedAsSuccess=false) until central adapter green run and receipt acceptance.",
+                "Keep owner approval requirement for fixed Cargo.lock policy and persistent aggregate NOTICE even after green re-run."
+              ]
+            }
+          }
         },
         "wrappers": {
           "pr": 1897,
