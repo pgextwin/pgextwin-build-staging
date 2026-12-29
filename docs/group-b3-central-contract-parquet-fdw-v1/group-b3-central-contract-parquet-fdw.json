@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "packId": "group-b3-central-contract-parquet-fdw-v1",
+  "targetGroup": "B3",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "b3CentralCandidateReadyBefore": "0/4",
+    "b3CentralCandidateReadyAfter": "1/4",
+    "completedId": "parquet_fdw",
+    "b3SelectionAudit": {
+      "parquet_fdw": "selected (probe workflow #1870 in_progress Run 52408785312; central contract unstarted)",
+      "parquet_s3_fdw": "remaining-next (probe workflow #1873 in_progress Run 52412060440; central contract unstarted)",
+      "pg_parquet": "excluded-dot-scope (#1875)",
+      "pg_mooncake": "excluded-out-of-scope (#1861/#1866/catalog#33)"
+    },
+    "formalGroupBCandidatesUnchanged": "14/26",
+    "formalB3Unchanged": "0/4"
+  },
+  "nonOverlapPolicy": {
+    "excludedDotScope": [
+      "vectorscale",
+      "pg_parquet",
+      "pg_jsonschema",
+      "pg_graphql"
+    ],
+    "excludedLegacyGroups": [
+      "group_a",
+      "odbc_fdw"
+    ],
+    "sharedScriptsModified": false,
+    "formalExtensionsDirModified": false
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "publicSafeOnly": true
+  },
+  "candidate": {
+    "id": "parquet_fdw",
+    "evidencePrs": [1762, 1837, 1861, 1866, 1867, 1868, 1870],
+    "upstream": {
+      "repository": "adjust/parquet_fdw",
+      "officialUrl": "https://github.com/adjust/parquet_fdw",
+      "pinnedTag": "v0.2.1",
+      "pinnedCommit": "086e567bdb0f2ce33602e9d290172c93e5053988",
+      "controlVersion": "0.2"
+    },
+    "license": {
+      "spdx": "PostgreSQL",
+      "upstreamLicensePath": "LICENSE.md",
+      "upstreamLicenseBlob": "b4eb36cd22257ba23aa743994430982b26a44ac4",
+      "dynamicDependencyNoticePending": "vcpkg arrow[parquet]:x64-windows DLL closure -> THIRD-PARTY-NOTICES.md"
+    },
+    "postgresql": {
+      "targetMajors": [15, 16, 17, 18, 19],
+      "dispatchFirstMajor": 17,
+      "measuredSuccessCount": 0,
+      "inProgressRun": {
+        "pr": 1870,
+        "runId": 52408785312,
+        "pgMajor": 17
+      }
+    },
+    "centralContractPaths": {
+      "extensionTemplate": "candidate/parquet_fdw-central-win32/extension.template.json",
+      "adapter": "candidate/parquet_fdw-central-win32/adapter.ps1",
+      "testContract": "candidate/parquet_fdw-central-win32/tests/test-contract.json",
+      "smokeTestScript": "candidate/parquet_fdw-central-win32/tests/smoke-test.ps1",
+      "smokeSql": "candidate/parquet_fdw-central-win32/tests/smoke.sql"
+    },
+    "unverifiedItems": [
+      "PG 17 単枠 probe（#1870 Run 52408785312）の Windows x64 MSVC ビルド・vcpkg Arrow/Parquet 動的 DLL 解決・スモーク試験合否確定",
+      "PG 15 / 16 / 18 / 19 各単枠の Windows x64 ビルドおよびローカル Parquet 読み取り・マルチファイル FOREIGN TABLE 実測",
+      "vcpkg arrow[parquet]:x64-windows 動的 DLL 閉包の確定・再配布対象 DLL 一覧および THIRD-PARTY-NOTICES.md へのオーナー承認（K4 正式固定前ゲート）",
+      "正式採用バージョン表記（v0.2.1 / control 0.2）・packagingRevision・確定対応 PG 範囲・正式ビルド公開日・アセット URL・SHA-256・署名付き install grant"
+    ]
+  }
+}

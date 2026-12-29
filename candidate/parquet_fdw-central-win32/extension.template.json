@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "name": "parquet_fdw",
+  "candidateOnly": true,
+  "upstream": {
+    "repository": "adjust/parquet_fdw",
+    "ref": "v0.2.1",
+    "version": "0.2.1",
+    "controlVersion": "0.2",
+    "commit": "086e567bdb0f2ce33602e9d290172c93e5053988"
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "dispatchFirstMajor": 17,
+    "inProgressProbe": {
+      "pr": 1870,
+      "runId": 52408785312,
+      "pgMajor": 17,
+      "status": "in_progress"
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false,
+    "linkMode": "dynamic-vcpkg-dll",
+    "vcpkgTriplet": "x64-windows",
+    "vcpkgPackages": [
+      "arrow[parquet]"
+    ]
+  },
+  "build": {
+    "compiler": "MSVC x64",
+    "cppStandard": "C++11+",
+    "distribution": "dll-sql-vcpkg-dlls",
+    "cppSources": [
+      "src/common.cpp",
+      "src/reader.cpp",
+      "src/exec_state.cpp",
+      "src/parquet_impl.cpp"
+    ],
+    "cSources": [
+      "src/parquet_fdw.c"
+    ],
+    "upstreamSourceModified": false
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "license": {
+    "spdx": "PostgreSQL",
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamPath": "LICENSE.md",
+        "upstreamBlob": "b4eb36cd22257ba23aa743994430982b26a44ac4",
+        "k4Verification": "upstream-blob-exact"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "vcpkg-arrow-parquet-dll-closure-and-owner-approval-required"
+      }
+    ]
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "Release/parquet_fdw.dll",
+        "destination": "lib/parquet_fdw.dll",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "parquet_fdw.control",
+        "destination": "share/extension/parquet_fdw.control",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "parquet_fdw--0.1.sql",
+        "destination": "share/extension/parquet_fdw--0.1.sql",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "parquet_fdw--0.1--0.2.sql",
+        "destination": "share/extension/parquet_fdw--0.1--0.2.sql",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "targets": ["zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.md",
+        "destination": "THIRD-PARTY-NOTICES.md",
+        "targets": ["zip"]
+      }
+    ]
+  }
+}

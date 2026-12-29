@@ -1,0 +1,51 @@
+{
+  "contractVersion": 2,
+  "extension": "parquet_fdw",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "none",
+    "backgroundWorker": false,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "none",
+    "backgroundWorker": false,
+    "settings": []
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-applicable",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-applicable",
+    "upgrade": "not-covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "parquet-fdw-create-server-and-local-read",
+      "description": "CREATE EXTENSION parquet_fdw, CREATE SERVER, CREATE FOREIGN TABLE on local data/simple/example1.parquet using Windows path, and SELECT verification",
+      "evidence": [
+        "sql-result"
+      ]
+    },
+    {
+      "id": "parquet-fdw-type-conversion-and-predicate-pushdown",
+      "description": "Verify scalar/array/timestamp type conversion and WHERE predicate pushdown plan/result on local Parquet fixture",
+      "evidence": [
+        "sql-result"
+      ]
+    },
+    {
+      "id": "parquet-fdw-multifile-and-clean-drop",
+      "description": "Multi-file FOREIGN TABLE filename option reading and clean DROP EXTENSION parquet_fdw CASCADE",
+      "evidence": [
+        "sql-result"
+      ]
+    }
+  ]
+}
