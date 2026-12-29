@@ -99,14 +99,14 @@ jobs:
         run: |
           python scripts/upstream_source.py checkout --host $env:HOST --repository $env:OWNER_REPO --ref $env:REF --commit $env:PIN --dest upstream
           if ($LASTEXITCODE) { throw 'upstream fetch failed' }
-      - name: Prepare PostgreSQL on disposable Windows runner
+      - name: Prepare PostgreSQL on disposable Windows runner (versions.json + EDB ZIP auto-resolution)
         shell: pwsh
         env:
           ROW: ${{ toJSON(matrix) }}
         run: |
           $m = ConvertFrom-Json $env:ROW
           if ((git -C upstream rev-parse HEAD).Trim() -cne $m.upstreamCommit) { throw 'upstream SHA mismatch' }
-          & ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
+          & ./scripts/install-postgresql.ps1 -Major $m.major -TestPort $m.testPort
       - name: Build, run functional smoke, verify all notices and package
         shell: pwsh
         env:

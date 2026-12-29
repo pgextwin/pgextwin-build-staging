@@ -28,8 +28,6 @@ jobs:
       matrix:
         include:
           - pg: 18
-            choco: postgresql18
-            choco_version: "18.7.1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -52,25 +50,32 @@ jobs:
           ref: 2a3afc523353eff623b56aa8f911637476eabaf9
           path: upstream
           persist-credentials: false
-      - name: Install PostgreSQL ${{ matrix.pg }} (Chocolatey ${{ matrix.choco }})
+      - name: Prepare PostgreSQL ${{ matrix.pg }} (versions.json + EDB ZIP auto-resolution)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ('${{ matrix.choco_version }}') {
-            choco install ${{ matrix.choco }} --version=${{ matrix.choco_version }} -y --no-progress
-          } else {
-            choco install ${{ matrix.choco }} -y --no-progress
-          }
-          if ($LASTEXITCODE -ne 0) { throw "choco install failed: $LASTEXITCODE" }
-          $pgConfig = 'C:\Program Files\PostgreSQL\${{ matrix.pg }}\bin\pg_config.exe'
-          if (-not (Test-Path -LiteralPath $pgConfig)) {
-            $found = @(Get-ChildItem -Path 'C:\Program Files\PostgreSQL' -Recurse -Filter pg_config.exe -ErrorAction SilentlyContinue)
-            if ($found.Count -ne 1) { throw "pg_config.exe not uniquely found: $($found.FullName -join '; ')" }
-            $pgConfig = $found[0].FullName
-          }
+          $dest = Join-Path $env:RUNNER_TEMP 'pg-auto-18'
+          New-Item -ItemType Directory -Path $dest -Force | Out-Null
+          $receipt = Join-Path $dest 'receipt.json'
+          & ./scripts/resolve-postgresql.ps1 download --major ${{ matrix.pg }} --dest-dir $dest --receipt $receipt
+          if ($LASTEXITCODE -ne 0) { throw "PostgreSQL auto-resolution/download failed: $LASTEXITCODE" }
+          Write-Host '=== PostgreSQL PG${{ matrix.pg }} resolution receipt ==='
+          Get-Content -LiteralPath $receipt | ForEach-Object { Write-Host $_ }
+          $zips = @(Get-ChildItem -LiteralPath $dest -Filter '*.zip' -File)
+          if ($zips.Count -ne 1) { throw "Expected exactly one verified EDB ZIP, found $($zips.Count)" }
+          $sdkDir = Join-Path $dest 'sdk'
+          Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath $sdkDir -Force
+          $pgRoot = Join-Path $sdkDir 'pgsql'
+          $postgresExe = Join-Path $pgRoot 'bin\postgres.exe'
+          $pgConfig = Join-Path $pgRoot 'bin\pg_config.exe'
+          if (-not (Test-Path -LiteralPath $postgresExe -PathType Leaf)) { throw "postgres.exe missing: $postgresExe" }
+          if (-not (Test-Path -LiteralPath $pgConfig -PathType Leaf)) { throw "pg_config.exe missing: $pgConfig" }
+          & $postgresExe -V
+          if ($LASTEXITCODE -ne 0) { throw "postgres.exe -V failed: $LASTEXITCODE" }
           & $pgConfig --version
-          "PG_ROOT=$(Split-Path -Parent (Split-Path -Parent $pgConfig))" |
-            Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw "pg_config.exe --version failed: $LASTEXITCODE" }
+          "PG_ROOT=$pgRoot" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Join-Path $pgRoot 'bin') | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       - name: Prepare Rust, libclang and cargo-pgrx 0.16.1
         shell: pwsh
         run: |
