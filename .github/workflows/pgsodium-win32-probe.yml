@@ -1,11 +1,10 @@
-name: pgsodium Windows candidate probe (PG17)
+name: pgsodium Windows central candidate (PG17)
 on:
   workflow_dispatch:
-  push:
-    branches: [candidate/pgsodium-win32-probe]
-    paths:
-      - '.github/workflows/pgsodium-win32-probe.yml'
-      - 'candidate/pgsodium-win32/**'
+    inputs:
+      expected_commit:
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -16,14 +15,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build and probe pgsodium and static libsodium
+      - name: Bind fixed PG17 candidate
         shell: pwsh
-        run: ./candidate/pgsodium-win32/probe.ps1
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          if ($env:EXPECTED_COMMIT -cne (git rev-parse HEAD).Trim()) { throw 'Candidate HEAD mismatch' }
+      - name: Existing central adapter, K4, package placement and smoke
+        shell: pwsh
+        run: ./candidate/pgsodium-central-win32/run-central.ps1
       - name: Upload result receipt only
-        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: pgsodium-pg17-probe-receipt
-          path: ${{ runner.temp }}/pgsodium-probe-receipt.json
+          name: pgsodium-pg17-central-receipt
+          path: ${{ runner.temp }}/pgsodium-central-receipt.json
           retention-days: 7
           if-no-files-found: error
