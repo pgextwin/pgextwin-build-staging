@@ -75,3 +75,36 @@
    - 確定条件: `pgextwin/build` での正式ビルド・署名・リリース公開完了および `pgextwin/catalog` での `registry/current.json` 追加＋`site/data/not-included.json` 同時削除の確認
    - 確認先: `pgextwin/build` 正式リリース・`pgextwin/catalog` 正式収録 PR
    - オーナー判断要否: **要判断**（正式公開承認）
+
+## 6. 即 dispatch 仕様（実測定義ベース・dispatch 未実施 / `2026-12-29 13:08 JST` 追記）
+
+- **関連参照追加**: `#1879`（`candidate/pg-statsinfo-summary-dispatch-ready-v1`, HEAD `db353003fd45e8a15b736cf6a04c9e7aa1cc768a`）
+- **親分子不変**: `pg_statsinfo` 移植 `0/1`・正式収録 `0/1`（本差分更新で `workflow_dispatch`・正式収録・公開・署名・マージは未実施）。
+
+### 6-1. Track A: PG18 中央 Build 監視一式 probe（PASS 済み・再 dispatch 原則不要）
+- **対象リポジトリ / Workflow**: `pgextwin/pgextwin-build-staging`（ID `1504524330`） / `.github/workflows/statsinfo-win32-probe.yml`（Workflow ID `471537055`）
+- **`ref`**: `rehearsal/pg-statsinfo-central-build-input-v1`（PR `#1858`）
+- **必須 inputs**: `pg_major="18"`（choice `['18']`）、`expected_commit="5bdcb426ade9f920ac276d709fb6594115174be8"`（40桁小文字 SHA）
+- **任意 inputs**: なし（`none`）
+- **期待成果物・成功判定**: `statsinfo-central-receipt.json`（Run `52392486265` / Artifact `18090283787` で既に PASS：`packageMemberCount=6`, `placementChecks=18`, `nativeSummary.status="PASS"`, `snapshotIds=[1,2]`, `summaryFieldsMatched=10`, `reporterListRowsMatched=2`, `reporterExit=0`, `cleanup=true`）。`#1858` HEAD 変更がない限り再 dispatch 不要。
+- **失敗時ログ・再実行可否**: `GITHUB_RUN_ATTEMPT == 1` 制約のため GitHub Actions の Re-run 不可。`statsinfo-central-receipt.json` の `phase`/`status` と失敗ステップログを確認のうえ新規 `workflow_dispatch` を実施。
+
+### 6-2. Track B: `#1857` Catalog/CLI Windows ネイティブ実測（残る技術実測 `0/1`）
+- **対象リポジトリ / Workflow**: `pgextwin/catalog`（ID `1512723737`） / `.github/workflows/cli-contract-fixtures.yml`（Workflow ID: **未確認**）
+- **`ref`**: **未確認**（`#1857` の `catalog-candidate.patch` を `pgextwin/catalog` base `75b7d405`［PR `#29` 適用後］へ適用した候補ブランチ作成後に確定）
+- **必須 inputs**: `expected_commit` = **未確認**（上記候補ブランチの最終 40 桁 SHA 確定後に設定）
+- **任意 inputs**: なし（`none`）
+- **ワークフロー制約（`#1857` パッチ適用後）**: `github.event_name == 'workflow_dispatch' && github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' && github.run_attempt == 1 && github.sha == inputs.expected_commit`（`windows-2022` / `.NET SDK 11.0.100` / `timeout-minutes: 35` / `permissions: contents: read`）
+- **期待成果物・成功判定**: `pgextwin-cli-fixture-receipt.json`（`schema="pgextwin.cli-contract-fixture-receipt/v1"`, `fixtureOnly=true`, `realPgApply=false`, `realSignature=false`, `formalBindingCount=0`）および `test_inventory_consistency.py`・`test_materialize_current_registry.py`・`test_build_install_grant.py`・`run-cli-contract-fixtures.ps1`・`run-signed-feed-connection.ps1`（通常＋`-FullRosterNativeBridge`）全 PASS。
+- **失敗時ログ・再実行可否**: `github.run_attempt == 1` 制約のため Re-run 不可。`pgextwin-cli-fixture-receipt.json` と失敗ステップログを確認し、修正コミット後に新しい 40 桁 SHA で新規 `workflow_dispatch` を実施。
+
+## 7. カタログ・リリース説明 清書文面（日本語／英語・誇張なし）
+
+- **カタログ紹介文（JA）**:
+  > PostgreSQL 18（Windows x64）向けの統計情報・稼働メトリクス収集監視セットです。エージェント DLL、常駐デーモン EXE、レポータ EXE、および SQL/control ファイル一式を含みます。Windows 固有の運用手順や OS 統計取得範囲の差異はパッケージ制限事項ページをご確認ください。
+- **カタログ紹介文（EN）**:
+  > A PostgreSQL 18 (Windows x64) monitoring set for collecting database statistics and operational metrics, packaging the agent DLL, daemon EXE, reporter EXE, and SQL/control files. See the package limitations page for Windows-specific daemon management and OS-metric scope.
+- **リリース説明文（JA）**:
+  > pg_statsinfo（上流 18.0 ベース、Windows x64 / PostgreSQL 18 向け監視セット）を追加しました。エージェント DLL・デーモン EXE・レポータ EXE・SQL/control の 6 ペイロードを同梱し、Windows 上での 2 スナップショット差分（-r Summary）および導入・ロールバック契約を検証しています。対象は PostgreSQL 18（x64）であり、他メジャーバージョンの正式収録は別途判断となります。
+- **リリース説明文（EN）**:
+  > Added pg_statsinfo (based on upstream 18.0) as a Windows x64 monitoring set for PostgreSQL 18, including the 6-payload set (agent DLL, daemon EXE, reporter EXE, and SQL/control files) with verified Windows two-snapshot summary (-r Summary) and install/rollback contract checks. This release targets PostgreSQL 18 (x64) only.

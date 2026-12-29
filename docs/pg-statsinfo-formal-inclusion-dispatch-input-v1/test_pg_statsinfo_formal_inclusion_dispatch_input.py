@@ -50,6 +50,7 @@ class TestPgStatsinfoFormalInclusionDispatchInput(unittest.TestCase):
         self.assertEqual(refs["releaseCopyPr"]["number"], 1832)
         self.assertEqual(refs["catalogCliInstallContractPr"]["number"], 1857)
         self.assertEqual(refs["centralBuildContractPr"]["number"], 1858)
+        self.assertEqual(refs["summaryDispatchReadyPr"]["number"], 1879)
 
     def test_monitoring_components_and_unconfirmed_items(self):
         self.assertEqual(self.data["targetId"], "pg_statsinfo")
@@ -79,6 +80,38 @@ class TestPgStatsinfoFormalInclusionDispatchInput(unittest.TestCase):
             self.assertTrue(item["resolutionCondition"].strip())
             self.assertTrue(item["verificationSource"].strip())
             self.assertIsInstance(item["ownerDecisionRequired"], bool)
+
+
+    def test_dispatch_specs_and_polished_copy(self):
+        specs = {s["trackId"]: s for s in self.data["dispatchSpecs"]}
+        self.assertEqual(
+            set(specs),
+            {
+                "pg18_central_build_probe_already_passed",
+                "catalog_cli_windows_native_verification_pending",
+            },
+        )
+        pg18 = specs["pg18_central_build_probe_already_passed"]
+        self.assertFalse(pg18["dispatchNeededNow"])
+        self.assertEqual(pg18["workflowPath"], ".github/workflows/statsinfo-win32-probe.yml")
+        self.assertEqual(pg18["workflowId"], 471537055)
+        self.assertEqual(pg18["requiredInputs"]["pg_major"], "18")
+        self.assertEqual(len(pg18["requiredInputs"]["expected_commit"]), 40)
+        self.assertFalse(pg18["failureLogAndRetryPolicy"]["rerunAllowed"])
+
+        cli = specs["catalog_cli_windows_native_verification_pending"]
+        self.assertTrue(cli["dispatchNeededNow"])
+        self.assertEqual(cli["repository"], "pgextwin/catalog")
+        self.assertEqual(cli["workflowPath"], ".github/workflows/cli-contract-fixtures.yml")
+        self.assertIn("未確認", cli["ref"])
+        self.assertIn("未確認", cli["requiredInputs"]["expected_commit"])
+        self.assertFalse(cli["failureLogAndRetryPolicy"]["rerunAllowed"])
+        self.assertGreaterEqual(len(cli["successCriteria"]), 3)
+
+        cp = self.data["applyReadyCopy"]
+        for k in ("catalogDescriptionJa", "catalogDescriptionEn", "releaseNoteJa", "releaseNoteEn"):
+            self.assertTrue(cp[k].strip(), f"missing copy {k}")
+            self.assertNotIn("PG19", cp[k], f"unconfirmed PG19 claim in {k}")
 
     def test_no_mojibake_or_forbidden_tokens(self):
         for label, content in (("markdown", self.md_text), ("json", self.json_text)):
