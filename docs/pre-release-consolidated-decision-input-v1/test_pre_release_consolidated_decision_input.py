@@ -25,6 +25,21 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         cls.json_text = JSON_PATH.read_text(encoding="utf-8")
         cls.data = json.loads(cls.json_text)
 
+    def test_decision_timing_and_sole_remaining_technical_incomplete(self):
+        self.assertEqual(self.data["refreshStatus"], "1/1")
+        dt = self.data["decisionTimingPolicy"]
+        self.assertEqual(dt["formalInclusionDecisionMode"], "pre-release-consolidated-single-decision")
+        self.assertIn("公開直前一括", dt["summary"])
+        rem = dt["remainingTechnicalIncomplete"]
+        self.assertEqual(len(rem), 1)
+        self.assertEqual(rem[0]["group"], "B3")
+        self.assertEqual(rem[0]["id"], "pg_parquet")
+        self.assertEqual(rem[0]["pr"], 1886)
+        self.assertEqual(rem[0]["runId"], 52419530924)
+        self.assertEqual(rem[0]["status"], "in_progress")
+        self.assertIn("正式収録判断は公開直前一括", self.md_text)
+        self.assertIn("52419530924", self.md_text)
+
     def test_functional_receipt_acceptance_c1_3of3_b4_4of4(self):
         acc = self.data["functionalReceiptAcceptance"]
         self.assertEqual(acc["c1FunctionalGuarantee"], "3/3")
@@ -70,6 +85,7 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         pg_parquet = b3["items"]["pg_parquet"]
         self.assertEqual(pg_parquet["centralPr"], 1886)
         self.assertEqual(pg_parquet["centralHead"], "a4f3872f4d6723936f8a16aadb85acd92b4b93f9")
+        self.assertEqual(pg_parquet["centralRunInProgress"], 52419530924)
         self.assertTrue(pg_parquet["testContractSchemaValidated"])
         self.assertEqual(pg_parquet["testContractScenarios"], 10)
         self.assertEqual(pg_parquet["httpFixtureUnitTestsPassed"], "4/4")

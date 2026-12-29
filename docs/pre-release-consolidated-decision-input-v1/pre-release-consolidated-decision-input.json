@@ -2,7 +2,22 @@
   "schemaVersion": 1,
   "packId": "pre-release-consolidated-decision-input-v1",
   "reviewedDate": "2026-12-29",
-  "refreshStatus": "0/1->1/1",
+  "refreshStatus": "1/1",
+  "decisionTimingPolicy": {
+    "formalInclusionDecisionMode": "pre-release-consolidated-single-decision",
+    "summary": "正式収録判断は公開直前一括で実施する（新規分母・新規ゲート追加なし）",
+    "remainingTechnicalIncomplete": [
+      {
+        "group": "B3",
+        "id": "pg_parquet",
+        "pr": 1886,
+        "runId": 52419530924,
+        "head": "a4f3872f4d6723936f8a16aadb85acd92b4b93f9",
+        "status": "in_progress",
+        "note": "残る技術未完は B3 pg_parquet 中央 Run 52419530924 実行中のみ"
+      }
+    ]
+  },
   "functionalReceiptAcceptance": {
     "c1FunctionalGuarantee": "3/3",
     "b4Target4FunctionalGuarantee": "4/4",
@@ -134,7 +149,7 @@
         "httpFixtureUnitTestsPassed": "4/4",
         "publicSafetyHits": 0,
         "duplicatePrAvoided": true,
-        "centralRunQueued": 52419530924
+        "centralRunInProgress": 52419530924
       }
     },
     "parquetDecoupledDeferralPolicy": {
@@ -292,10 +307,11 @@
       "evidencePrs": [1775, 1794, 1802, 1817, 1822, 1861, 1875, 1886],
       "evidenceRuns": [
         { "runId": 52412637599, "conclusion": "success", "scope": "PG18 functional guarantee (#1875)" },
-        { "runId": 52419530924, "conclusion": "queued", "scope": "PG18 central contract (#1886 HEAD a4f3872f4d6723936f8a16aadb85acd92b4b93f9)" }
+        { "runId": 52419530924, "conclusion": "in_progress", "scope": "PG18 central contract (#1886 HEAD a4f3872f4d6723936f8a16aadb85acd92b4b93f9; sole remaining technical incomplete)" }
       ],
-      "functionalGuaranteeMeasured": "pass (PG15-19 probes + PG18 functional guarantee PASS; #1886 static tests PASS: Test Contract v2 10 scenarios + test_http_fixture.py 4/4)",
+      "functionalGuaranteeMeasured": "central-run-in-progress (PG15-19 probes + PG18 functional guarantee PASS; #1886 static tests PASS: Test Contract v2 10 scenarios + test_http_fixture.py 4/4; central Run 52419530924 in_progress)",
       "unconfirmedItems": [
+        "B3 pg_parquet 中央 Run 52419530924 完走確認（残る唯一の技術未完）",
         "実配布閉包 NOTICE・正式採用枠のオーナー承認"
       ],
       "recommendation": "include-ready"
