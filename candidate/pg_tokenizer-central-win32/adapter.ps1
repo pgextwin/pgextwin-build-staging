@@ -55,7 +55,7 @@ $zip = Join-Path $scratchDist "pg_tokenizer-0.1.1-pg$PostgreSqlMajor-windows-x64
 if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Candidate ZIP missing' }
 $unpacked = Join-Path $BuildOutputDir 'candidate-unpacked'
 Expand-Archive -LiteralPath $zip -DestinationPath $unpacked
-$members = @('lib/pg_tokenizer.dll', 'share/extension/pg_tokenizer.control', 'share/extension/pg_tokenizer--0.1.1.sql')
+$members = @('lib/pg_tokenizer.dll', 'share/extension/pg_tokenizer.control', 'share/extension/pg_tokenizer--0.1.1.sql', 'share/extension/pg_tokenizer--0.1.0--0.1.1.sql')
 foreach ($member in $members) {
     $source = Join-Path $unpacked $member
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "ZIP member missing: $member" }
