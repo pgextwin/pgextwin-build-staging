@@ -23,10 +23,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/pg-statsinfo-central-build-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/statsinfo-hold' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=18;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='93f49fe5102a19fe524049d520467feab73571eb';patchSha256='f5c889c290e5636103b729e300fcf30e18a33f9960c34e417b29b8f40f1bee7b';scratchOverlay=$true;packageMemberCount=0;placementChecks=0;nativeSmokeCompleted=$false;nativeSummary=$null;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=18;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='ad00eafc79bd78a97cea2d30d70c95ff9a207b22';patchSha256='b7f9c953fb8b1fe27e7269579c456903f27ab7a17ca6374da565c307455a8294';scratchOverlay=$true;packageMemberCount=0;placementChecks=0;nativeSmokeCompleted=$false;nativeSummary=$null;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\statsinfo-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: pgextwin/build
-          ref: '93f49fe5102a19fe524049d520467feab73571eb'
+          ref: 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22'
           path: build-overlay
           persist-credentials: false
       - name: Apply and test temporary Build overlay
@@ -43,8 +43,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $patch = (Resolve-Path -LiteralPath 'candidate/pg-statsinfo-central-build-input/candidate.patch').Path
-          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'f5c889c290e5636103b729e300fcf30e18a33f9960c34e417b29b8f40f1bee7b') { throw 'candidate patch bytes differ' }
-          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '93f49fe5102a19fe524049d520467feab73571eb') { throw 'Build preimage differs' }
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b7f9c953fb8b1fe27e7269579c456903f27ab7a17ca6374da565c307455a8294') { throw 'candidate patch bytes differ' }
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'ad00eafc79bd78a97cea2d30d70c95ff9a207b22') { throw 'Build preimage differs' }
           git -C build-overlay apply --check $patch
           if ($LASTEXITCODE -ne 0) { throw 'Build patch preimage differs' }
           git -C build-overlay apply $patch
@@ -134,7 +134,7 @@ jobs:
             $manifest = Get-Content -LiteralPath 'extensions/pg_statsinfo/extension.json' -Raw | ConvertFrom-Json
             $expected = @($manifest.packaging.files | Where-Object { 'install' -cin $_.targets } | ForEach-Object destination)
             $payload = @($names | Where-Object { $_ -match '^(?:lib|bin|share/(?:contrib|extension))/' })
-            if ($expected.Count -ne 6 -or $payload.Count -ne 6 -or @($expected | Where-Object { $_ -cnotin $payload }).Count) { throw 'candidate exact-six package differs' }
+            if ("NOTICE.txt" -cnotin $names -or $expected.Count -ne 6 -or $payload.Count -ne 6 -or @($expected | Where-Object { $_ -cnotin $payload }).Count) { throw 'candidate exact-six package differs' }
             $receipt.packageMemberCount = $payload.Count
           } finally { $archive.Dispose() }
           $receipt.packageBytes = $item.Length

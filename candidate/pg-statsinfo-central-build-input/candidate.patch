@@ -1,7 +1,8 @@
 diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+index 8f23020..19697a4 100644
 --- a/.github/workflows/build-extension.yml
 +++ b/.github/workflows/build-extension.yml
-@@ -203,7 +203,7 @@
+@@ -223,7 +223,7 @@ jobs:
            "PGEXTWIN_BRIDGE_RECEIPT_SHA256=$hash" >> $env:GITHUB_ENV
  
        - name: Fetch pinned supply archive
@@ -12,6 +13,7 @@ diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-ext
            EXTENSION_NAME: ${{ needs.matrix.outputs.extension_name }}
 diff --git a/extensions/pg_statsinfo/adapter.ps1 b/extensions/pg_statsinfo/adapter.ps1
 new file mode 100644
+index 0000000..6741da0
 --- /dev/null
 +++ b/extensions/pg_statsinfo/adapter.ps1
 @@ -0,0 +1,123 @@
@@ -140,9 +142,10 @@ new file mode 100644
 +}
 diff --git a/extensions/pg_statsinfo/extension.json b/extensions/pg_statsinfo/extension.json
 new file mode 100644
+index 0000000..48c9efd
 --- /dev/null
 +++ b/extensions/pg_statsinfo/extension.json
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,177 @@
 +{
 +  "schemaVersion": 1,
 +  "name": "pg_statsinfo",
@@ -265,6 +268,14 @@ new file mode 100644
 +        "targets": [
 +          "zip"
 +        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/NOTICE.txt",
++        "destination": "NOTICE.txt",
++        "targets": [
++          "zip"
++        ]
 +      }
 +    ],
 +    "packageInfo": [
@@ -298,6 +309,11 @@ new file mode 100644
 +        "generatedSource": "buildOutput",
 +        "generatedPath": "licenses/POSTGRESQL-COPYRIGHT",
 +        "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
++      },
++      {
++        "repositoryPath": "licenses/NOTICE.txt",
++        "origin": "packaging",
++        "sha256": "46f440f833d399160bdfe96dec8739900e6f946c655a17686d9d6744be03e1da"
 +      }
 +    ]
 +  },
@@ -307,8 +323,66 @@ new file mode 100644
 +    "stableTagPattern": "^(?P<version>[0-9]+\\.[0-9]+)$"
 +  }
 +}
+diff --git a/extensions/pg_statsinfo/licenses/NOTICE.txt b/extensions/pg_statsinfo/licenses/NOTICE.txt
+new file mode 100644
+index 0000000..c32213d
+--- /dev/null
++++ b/extensions/pg_statsinfo/licenses/NOTICE.txt
+@@ -0,0 +1,51 @@
++Copyright (c) 2009-2026, NTT, Inc.
++
++Portions Copyright (c) 1996-2025, PostgreSQL Global Development Group
++Portions Copyright (c) 1994, The Regents of the University of California
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++    * Redistributions of source code must retain the above copyright notice,
++      this list of conditions and the following disclaimer.
++    * Redistributions in binary form must reproduce the above copyright
++      notice, this list of conditions and the following disclaimer in the
++      documentation and/or other materials provided with the distribution.
++    * Neither the name of NTT, Inc. nor the names of its contributors may
++      be used to endorse or promote products derived from this software
++      without specific prior written permission.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
++FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
++SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
++OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++
++PostgreSQL Database Management System
++(also known as Postgres, formerly known as Postgres95)
++
++Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group
++
++Portions Copyright (c) 1994, The Regents of the University of California
++
++Permission to use, copy, modify, and distribute this software and its
++documentation for any purpose, without fee, and without a written agreement
++is hereby granted, provided that the above copyright notice and this
++paragraph and the following two paragraphs appear in all copies.
++
++IN NO EVENT SHALL THE UNIVERSITY OF CALIFORNIA BE LIABLE TO ANY PARTY FOR
++DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING
++LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS
++DOCUMENTATION, EVEN IF THE UNIVERSITY OF CALIFORNIA HAS BEEN ADVISED OF THE
++POSSIBILITY OF SUCH DAMAGE.
++
++THE UNIVERSITY OF CALIFORNIA SPECIFICALLY DISCLAIMS ANY WARRANTIES,
++INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY
++AND FITNESS FOR A PARTICULAR PURPOSE.  THE SOFTWARE PROVIDED HEREUNDER IS
++ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
++PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 diff --git a/extensions/pg_statsinfo/licenses/PG_STATSINFO-LICENSE b/extensions/pg_statsinfo/licenses/PG_STATSINFO-LICENSE
 new file mode 100644
+index 0000000..12f66d3
 --- /dev/null
 +++ b/extensions/pg_statsinfo/licenses/PG_STATSINFO-LICENSE
 @@ -0,0 +1,27 @@
@@ -341,6 +415,7 @@ new file mode 100644
 +OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 diff --git a/extensions/pg_statsinfo/licenses/POSTGRESQL-COPYRIGHT b/extensions/pg_statsinfo/licenses/POSTGRESQL-COPYRIGHT
 new file mode 100644
+index 0000000..0a39764
 --- /dev/null
 +++ b/extensions/pg_statsinfo/licenses/POSTGRESQL-COPYRIGHT
 @@ -0,0 +1,23 @@
@@ -369,6 +444,7 @@ new file mode 100644
 +PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 diff --git a/extensions/pg_statsinfo/patches/win32-compat.c b/extensions/pg_statsinfo/patches/win32-compat.c
 new file mode 100644
+index 0000000..682f4a2
 --- /dev/null
 +++ b/extensions/pg_statsinfo/patches/win32-compat.c
 @@ -0,0 +1,78 @@
@@ -452,6 +528,7 @@ new file mode 100644
 +}
 diff --git a/extensions/pg_statsinfo/patches/win32-port.patch b/extensions/pg_statsinfo/patches/win32-port.patch
 new file mode 100644
+index 0000000..8f18374
 --- /dev/null
 +++ b/extensions/pg_statsinfo/patches/win32-port.patch
 @@ -0,0 +1,780 @@
@@ -1237,6 +1314,7 @@ new file mode 100644
 + 
 diff --git a/extensions/pg_statsinfo/pg18-pins.json b/extensions/pg_statsinfo/pg18-pins.json
 new file mode 100644
+index 0000000..73db9c6
 --- /dev/null
 +++ b/extensions/pg_statsinfo/pg18-pins.json
 @@ -0,0 +1,68 @@
@@ -1310,6 +1388,7 @@ new file mode 100644
 +}
 diff --git a/extensions/pg_statsinfo/tests/smoke-test.ps1 b/extensions/pg_statsinfo/tests/smoke-test.ps1
 new file mode 100644
+index 0000000..11141c7
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/smoke-test.ps1
 @@ -0,0 +1,28 @@
@@ -1343,6 +1422,7 @@ new file mode 100644
 +}
 diff --git a/extensions/pg_statsinfo/tests/summary_probe.py b/extensions/pg_statsinfo/tests/summary_probe.py
 new file mode 100644
+index 0000000..8fe84a7
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/summary_probe.py
 @@ -0,0 +1,270 @@
@@ -1618,6 +1698,7 @@ new file mode 100644
 +    run(args)
 diff --git a/extensions/pg_statsinfo/tests/test-contract.json b/extensions/pg_statsinfo/tests/test-contract.json
 new file mode 100644
+index 0000000..93fc4af
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/test-contract.json
 @@ -0,0 +1,86 @@
@@ -1709,6 +1790,7 @@ new file mode 100644
 +}
 diff --git a/extensions/pg_statsinfo/tests/test_summary_probe.py b/extensions/pg_statsinfo/tests/test_summary_probe.py
 new file mode 100644
+index 0000000..b2ec169
 --- /dev/null
 +++ b/extensions/pg_statsinfo/tests/test_summary_probe.py
 @@ -0,0 +1,113 @@
@@ -1826,9 +1908,10 @@ new file mode 100644
 +            self.assertNotIn("OLD_PREFIX",out.getvalue())
 +if __name__=="__main__":unittest.main()
 diff --git a/scripts/fetch-pinned-supply.py b/scripts/fetch-pinned-supply.py
+index 4f48e46..07b66bc 100644
 --- a/scripts/fetch-pinned-supply.py
 +++ b/scripts/fetch-pinned-supply.py
-@@ -43,6 +43,14 @@
+@@ -43,6 +43,14 @@ SPECS = {
          "parameter": "PinnedPgCoreSourceArchivePath",
          "verifier": ["verify-final-local-tar-original.py", "--kind", "pg-core", "--pg-version", "16.16"],
      },
@@ -1843,7 +1926,7 @@ diff --git a/scripts/fetch-pinned-supply.py b/scripts/fetch-pinned-supply.py
      "curl": {
          "filename": "curl-8.24.0.tar.gz",
          "url": "https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.gz",
-@@ -65,6 +73,8 @@
+@@ -65,6 +73,8 @@ def supply_key(extension, pg_major):
          if pg_major == 16:
              return "pg-core:16.16"
          return "winflex"
@@ -1853,9 +1936,10 @@ diff --git a/scripts/fetch-pinned-supply.py b/scripts/fetch-pinned-supply.py
          return "curl"
      raise ValueError("no pinned supply archive for extension: %r" % (extension,))
 diff --git a/scripts/invoke-central-build.ps1 b/scripts/invoke-central-build.ps1
+index 0352fb8..74189d8 100644
 --- a/scripts/invoke-central-build.ps1
 +++ b/scripts/invoke-central-build.ps1
-@@ -132,6 +132,16 @@
+@@ -132,6 +132,16 @@ $configFile = if ([IO.Path]::IsPathRooted($ExtensionConfigPath)) {
      Join-Path $SourceDir $ExtensionConfigPath
  }
  $declaration = Get-Content -LiteralPath $configFile -Raw | ConvertFrom-Json -AsHashtable
@@ -1872,11 +1956,10 @@ diff --git a/scripts/invoke-central-build.ps1 b/scripts/invoke-central-build.ps1
  $localOriginalMode = ""
  $declaredToolchain = ""
  if ($declaration["build"] -and $declaration["build"].ContainsKey("toolchain")) {
-@@ -151,6 +161,14 @@
-             $declaration["build"]["toolchain"]["coreSourceMode"] -cne "pinned-exact-pg-config" -or
+@@ -152,6 +162,14 @@ switch -CaseSensitive ($declaredToolchain) {
              [int]$row.major -notin @(15,16,17,18,19)) { throw "Invalid hint local-source declaration" }
          $localOriginalMode = if ([int]$row.major -ge 17) { "winflex" } else { "pg-core" }
-+    }
+     }
 +    "pg-statsinfo-pg18-local-original" {
 +        if ($ExtensionName -cne 'pg_statsinfo' -or $declaration["name"] -cne 'pg_statsinfo' -or
 +            $normExtPath -cne 'extensions/pg_statsinfo' -or [int]$row.major -ne 18 -or
@@ -1884,13 +1967,15 @@ diff --git a/scripts/invoke-central-build.ps1 b/scripts/invoke-central-build.ps1
 +            throw "Invalid pg_statsinfo pinned PostgreSQL original declaration"
 +        }
 +        $localOriginalMode = "pg-core"
-     }
++    }
      "http-curl-local-original" {
          if ($ExtensionName -cne 'http' -or $declaration["name"] -cne 'http' -or
+             $declaration["build"]["toolchain"]["version"] -cne '8.24.0' -or
 diff --git a/scripts/verify-final-local-tar-original.py b/scripts/verify-final-local-tar-original.py
+index 06cc11c..e40ba1e 100644
 --- a/scripts/verify-final-local-tar-original.py
 +++ b/scripts/verify-final-local-tar-original.py
-@@ -27,6 +27,54 @@
+@@ -27,6 +27,54 @@ def identity(kind, pg_version):
          need(not pg_version, "UNEXPECTED_PG_VERSION")
          return ("curl-8.24.0.tar.gz", "curl-8.24.0", CURL_SHA, "r:gz",
                  {"COPYING": COPYING_SHA, "CMakeLists.txt": None})
@@ -1946,14 +2031,13 @@ diff --git a/scripts/verify-final-local-tar-original.py b/scripts/verify-final-l
      root = "postgresql-" + pg_version
      if int(pg_version.split(".")[0]) <= 15:
 diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
+index fb73f73..5039835 100644
 --- a/scripts/windows-package.ps1
 +++ b/scripts/windows-package.ps1
-@@ -118,6 +118,30 @@
-         $name = if ($Label) { $Label } else { $License.repositoryPath }
-         throw "Verified license bytes changed for '$name'."
+@@ -120,6 +120,30 @@ function Assert-PackageLicenseBytes {
      }
-+}
-+
+ }
+ 
 +# Only the explicitly approved pg_statsinfo monitoring-set binaries use this PE check.
 +function Assert-StatsinfoPe {
 +    param([IO.FileInfo]$File, [bool]$MustBeDll)
@@ -1976,24 +2060,26 @@ diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
 +                $reader.ReadUInt16() -ne 0x20b) { throw 'pg_statsinfo PE executable kind or optional header mismatch.' }
 +        } finally { $reader.Dispose() }
 +    } finally { $stream.Dispose() }
- }
- 
++}
++
  function Resolve-WindowsPackage {
-@@ -136,6 +160,13 @@
-         $map.distribution -cnotin @('sql-only', 'dll-sql', 'dll-only') -or
+     param(
+         [string]$MapPath, [string]$PackagingDir, [string]$UpstreamDir, [string]$BuildOutputDir,
+@@ -137,6 +161,13 @@ function Resolve-WindowsPackage {
          $map.files -isnot [array] -or !$map.files.Count -or $map.packageInfo -isnot [array] -or !$map.packageInfo.Count) {
          throw 'Invalid schema version, distribution, files or packageInfo in package map.'
-+    }
+     }
 +    $isStatsinfo = $Tokens.extensionName -ceq 'pg_statsinfo'
 +    $statsinfoFiles = @('lib/pg_statsinfo.dll','bin/pg_statsinfod.exe','bin/pg_statsinfo.exe',
 +        'share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql')
 +    $statsinfoContrib = @('share/contrib/pg_statsinfo.sql','share/contrib/pg_statsrepo.sql','share/contrib/pg_statsrepo_alert.sql')
 +    if ($isStatsinfo -and ($map.distribution -cne 'dll-sql' -or $Tokens.architecture -cne 'Windows x64')) {
 +        throw 'Invalid pg_statsinfo monitoring-set distribution or architecture.'
-     }
++    }
      $filesForMajor = $map.files
      if ($map.Contains('perPostgresql')) {
-@@ -316,6 +347,23 @@
+         $series = $map.perPostgresql
+@@ -316,6 +347,23 @@ function Resolve-WindowsPackage {
              }
              $destination = Expand-PackageTokens $row.destination ($Tokens + @{ fileName = $match.name })
              Assert-PackagePath $destination
@@ -2017,7 +2103,7 @@ diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
              if ($destination -match '^PACKAGE-INFO\.(?:txt|json)(?:/|$)') { throw "Reserved package destination '$destination'." }
              $relative = [IO.Path]::GetRelativePath($roots[$row.source], $file.FullName).Replace('\', '/')
              if ($row.source -ne 'license') {
-@@ -335,7 +383,8 @@
+@@ -335,7 +383,8 @@ function Resolve-WindowsPackage {
              if (($file.Extension -ieq '.dll' -or $destination -match '\.dll$') -and $destination -notmatch '^lib/[^/]+$') {
                  throw "DLL destination must be under lib/: '$destination'."
              }
@@ -2027,15 +2113,15 @@ diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
                  throw "SQL/control destination must be under share/extension/: '$destination'."
              }
              $verifiedFile = $null
-@@ -365,6 +414,7 @@
-             }
-             foreach ($target in $row.targets) {
+@@ -377,6 +426,7 @@ function Resolve-WindowsPackage {
+                         'share/tsearch_data/rules.utf8.ini'
+                     )))
                  if ($target -eq 'install' -and $destination -notmatch '^(?:share/extension|lib|bin)/' -and
 +                    !($isStatsinfo -and $destination -cin $statsinfoContrib) -and
-                     !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$')) {
+                     !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$') -and
+                     !$approvedTextSearchData) {
                      throw "Invalid install destination '$destination'."
-                 }
-@@ -381,7 +431,15 @@
+@@ -394,7 +444,15 @@ function Resolve-WindowsPackage {
          }
      }
      if ($matchedLicenses.Count -ne $licenses.Count) { throw 'Package map must place every verified license.' }
