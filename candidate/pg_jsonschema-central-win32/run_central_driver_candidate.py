@@ -2,6 +2,7 @@
 """Candidate-only adapter and independent smoke entry using the existing central execution boundary."""
 import argparse
 import importlib
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -41,7 +42,8 @@ def validate_layout():
     sys.path.insert(0, str(ROOT/"scripts"))
     boundary = importlib.import_module("central-package")
     adapter = HERE/CFG["adapter"]["path"]
-    smoke = HERE/CFG["tests"]["smokeTest"]
+    smoke = HERE/CFG["tests"]["executionEntry"]
+    fixture = HERE/CFG["tests"]["smokeTest"]
     contract = HERE/CFG["tests"]["contract"]
     if not contract.is_file():
         raise ValueError("candidate central Test Contract absent")
@@ -49,6 +51,9 @@ def validate_layout():
         raise ValueError("existing central execution boundary rejected candidate paths")
     boundary.assert_adapter_script_encoding(adapter)
     boundary.assert_adapter_script_encoding(smoke)
+    if boundary.adapter_script_kind(fixture,HERE)[0] != "test":
+        raise ValueError("existing fixture entry rejected")
+    boundary.assert_adapter_script_encoding(fixture)
     return boundary, adapter, smoke
 
 
@@ -86,6 +91,35 @@ def toolchain_extras(path):
     return values
 
 
+RESULT_PREFIX = "PGEXTWIN_CENTRAL_RESULT="
+
+
+def observed_result(stdout, phase):
+    """Recover exactly one machine result from the real isolated child's stdout."""
+    candidates = [line[len(RESULT_PREFIX):] for line in stdout.splitlines()
+                  if line.startswith(RESULT_PREFIX)]
+    if len(candidates) != 1:
+        raise ValueError("expected exactly one isolated central result")
+    observation = json.loads(candidates[0])
+    if not isinstance(observation, dict):
+        raise ValueError("invalid isolated central result")
+    if phase == "adapter":
+        pin = json.loads((HERE/"central-input.json").read_bytes())
+        expected_lock = {"sha256":pin["lockSha256"], "packages":pin["lockPackages"],
+                         "bytes":pin["lockBytes"], "mode":"upstream-lock"}
+        if observation != {"lock":expected_lock, "adapterOutputMembers":3,
+                           "adapterOutputExact":3, "adapterDllX64":True}:
+            raise ValueError("isolated adapter observation differs from fixed native checks")
+    else:
+        names = json.loads((HERE/"tests/functional-cases.json").read_bytes())
+        sql_sha = hashlib.sha256((HERE/"tests/smoke.sql").read_bytes()).hexdigest()
+        if observation != {"count":len(names),"passed":len(names),"caseIds":names,
+                           "sqlSha256":sql_sha,"loopbackOnly":True,
+                           "usedExistingProbeServer":False,"serverStopped":True,"txRolledBack":True}:
+            raise ValueError("isolated smoke observation differs from fixed native checks")
+    return observation
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--phase",choices=("adapter","smoke"))
@@ -95,7 +129,8 @@ def main():
     p.add_argument("--upstream",type=Path)
     p.add_argument("--build-output",type=Path)
     p.add_argument("--pg-port",type=int)
-    p.add_argument("--toolchain-env-json",type=Path,help="existing trusted Initialize-PgrxToolchain output")
+    p.add_argument("--toolchain-env-json",type=Path,help="trusted host provisioned values matching Initialize-PgrxToolchain")
+    p.add_argument("--result-json",type=Path,help="new observation file inside owned runner scratch")
     a=p.parse_args()
     boundary,adapter,smoke=validate_layout()
     if a.check:
@@ -103,10 +138,13 @@ def main():
             p.error("--check does not execute a phase")
         print("Exact existing central boundary accepts the candidate adapter and independent smoke paths.")
         return
-    if not a.phase or not a.owned_root or not a.pg_root:
-        p.error("phase, owned runner scratch and PG root required")
+    if not a.phase or not a.owned_root or not a.pg_root or not a.result_json:
+        p.error("phase, owned runner scratch, PG root and new observation file required")
     runner_temp=Path(os.environ["RUNNER_TEMP"]).resolve(strict=True)
     owned=owned_path(a.owned_root,runner_temp)
+    destination = owned_path(a.result_json,owned,must_exist=False)
+    if destination.exists():
+        raise ValueError("isolated result file must be new")
     if a.phase=="adapter":
         if not a.upstream or not a.build_output or not a.toolchain_env_json:
             p.error("adapter requires upstream, build-output, and trusted toolchain env")
@@ -122,7 +160,12 @@ def main():
     result=boundary.run_adapter_script(entry,args,extension_root=HERE,extra_values=extras,timeout=1800)
     sys.stdout.write(result.stdout)
     sys.stderr.write(result.stderr)
-    raise SystemExit(result.returncode)
+    if result.returncode != 0:
+        raise SystemExit(result.returncode)
+    observation = observed_result(result.stdout,a.phase)
+    with destination.open("x",encoding="utf-8",newline="\n") as output:
+        json.dump(observation,output,indent=2)
+        output.write("\n")
 
 
 if __name__=="__main__":
