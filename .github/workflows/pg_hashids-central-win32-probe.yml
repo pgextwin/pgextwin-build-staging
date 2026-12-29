@@ -1,0 +1,193 @@
+name: pg_hashids PG18 central functional candidate (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['18']
+      expected_commit:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Verify candidate PG18 and initialize receipt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg_hashids-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;head=$env:GITHUB_SHA;pgMajor=18;buildBase='0ebbc9fe457fad6b37597a4c4fe38538906c2db8';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;nativeBuild=$null;k4LicenseCount=0;formalRedistribution=$false;rawPackageUploaded=$false;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg_hashids-central-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Checkout exact existing Build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '0ebbc9fe457fad6b37597a4c4fe38538906c2db8'
+          path: build-overlay
+          persist-credentials: false
+      - name: Prepare only this extension and the fixed prior build-only patch
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '0ebbc9fe457fad6b37597a4c4fe38538906c2db8') {throw 'Build base differs'}
+          python -B candidate/pg_hashids-central-win32/tests/test_candidate_input.py
+          if ($LASTEXITCODE -ne 0) {throw 'Existing fixed input tests failed'}
+          $prior=(Resolve-Path -LiteralPath 'extensions/pg_hashids').Path
+          $candidate=(Resolve-Path -LiteralPath 'candidate/pg_hashids-central-win32').Path
+          $dst=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_hashids'
+          if (Test-Path -LiteralPath $dst) {throw 'Unexpected existing extension'}
+          Copy-Item -LiteralPath $prior -Destination $dst -Recurse
+          foreach ($f in @(Get-ChildItem -LiteralPath $prior -Recurse -File -Force)) {
+            $target=Join-Path $dst ([IO.Path]::GetRelativePath($prior,$f.FullName))
+            if ((Get-FileHash -LiteralPath $f.FullName).Hash -cne (Get-FileHash -LiteralPath $target).Hash) {throw 'Prior fixed overlay byte mismatch'}
+          }
+          $patch=Join-Path $candidate 'build-only.patch'
+          git -C build-overlay apply --check $patch
+          if ($LASTEXITCODE -ne 0) {throw 'Existing build-only patch does not apply'}
+          git -C build-overlay apply $patch
+          if ($LASTEXITCODE -ne 0) {throw 'Build-only patch failed'}
+          git -C build-overlay apply --reverse --check $patch
+          if ($LASTEXITCODE -ne 0) {throw 'Build-only reverse check failed'}
+          foreach ($name in @('adapter.ps1','extension.json','input.json','tests/smoke-test.ps1','tests/test-contract.json')) {
+            Copy-Item -LiteralPath (Join-Path $candidate $name) -Destination (Join-Path $dst $name) -Force
+          }
+          git -C build-overlay add -- extensions/pg_hashids
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch git add failed'}
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary PG18 pg_hashids fixture overlay'
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch commit failed'}
+          "HASHIDS_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+      - name: Checkout exact upstream pg_hashids source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: iCyberon/pg_hashids
+          ref: '16907249ccbc300b31c89c3eccd6042c5674505f'
+          path: upstream-pg_hashids
+          persist-credentials: false
+      - name: Checkout separately pinned bundled Hashids license source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: tzvetkoff/hashids.c
+          ref: '902e04f837b87e616692ebcf1511cbc6d18ae1ca'
+          path: upstream-hashids-license
+          persist-credentials: false
+      - name: Verify declared bundled license against pinned primary source and previous ZIP bytes
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $c=Get-Content -LiteralPath 'candidate/pg_hashids-central-win32/input.json' -Raw | ConvertFrom-Json
+          $src=$c.bundledLicenseSource
+          if ((git -C upstream-hashids-license rev-parse HEAD).Trim() -cne $src.commit -or (git -C upstream-hashids-license hash-object LICENSE.md).Trim() -cne $src.blob) {throw 'Bundled license source identity differs'}
+          $official='upstream-hashids-license/LICENSE.md'
+          $copy='extensions/pg_hashids/licenses/hashids.c-LICENSE'
+          $expected=@($c.priorTextMembers | Where-Object {$_.name -ceq $src.packagePath})
+          if ($expected.Count -ne 1 -or (Get-Item -LiteralPath $official).Length -ne $src.bytes -or (Get-FileHash -LiteralPath $official).Hash.ToLowerInvariant() -cne $src.sha256 -or (Get-Item -LiteralPath $copy).Length -ne $expected[0].bytes -or (Get-FileHash -LiteralPath $copy).Hash.ToLowerInvariant() -cne $expected[0].sha256) {throw 'Bundled license exact bytes differ'}
+          if (([IO.File]::ReadAllText((Resolve-Path $official).Path) -replace '\s+',' ').Trim() -cne ([IO.File]::ReadAllText((Resolve-Path $copy).Path) -replace '\s+',' ').Trim()) {throw 'Bundled license text differs from official license'}
+      - name: Resolve existing central matrix and Test Contract v2
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) {throw 'Existing schema validator setup failed'}
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/pg_hashids/tests/test-contract.json --extension-config extensions/pg_hashids/extension.json --repository-root extensions/pg_hashids
+          if ($LASTEXITCODE -ne 0) {throw 'Test Contract v2 failed'}
+          $oldOutput=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'pg_hashids-central-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_hashids/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+          } finally {$env:GITHUB_OUTPUT=$oldOutput}
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) {throw 'Matrix output differs'}
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 18 -or $rows[0].minor -cne '18.7' -or $rows[0].chocolateyVersion -cne '18.7.1' -or $rows[0].upstreamCommit -cne '16907249ccbc300b31c89c3eccd6042c5674505f') {throw 'PG18 matrix differs'}
+          $row=$rows[0]
+          "HASHIDS_MATRIX=$($row | ConvertTo-Json -Depth 12 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing central build, K4, functional smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\pg_hashids-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-pg_hashids'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/pg_hashids' -ExtensionConfigPath 'extensions/pg_hashids/extension.json' -ExtensionName pg_hashids -UpstreamRepository iCyberon/pg_hashids -MatrixJson $env:HASHIDS_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:HASHIDS_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/pg_hashids-central-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit '16907249ccbc300b31c89c3eccd6042c5674505f' -ValidateMetadata
+          $c=Get-Content -LiteralPath 'extensions/pg_hashids/input.json' -Raw | ConvertFrom-Json
+          $receipt.nativeSmoke=Get-Content -LiteralPath 'extensions/pg_hashids/build/pg_hashids-functional.json' -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.nativeBuild=Get-Content -LiteralPath 'extensions/pg_hashids/build/pg_hashids-build.json' -Raw | ConvertFrom-Json -AsHashtable
+          if ($receipt.nativeSmoke.status -cne 'pass' -or $receipt.nativeSmoke.functionalAssertions.Count -ne 8 -or !$receipt.nativeSmoke.serverStopped -or !$receipt.nativeSmoke.pgScratchRemoved -or (Compare-Object @($c.functionalAssertions) $receipt.nativeSmoke.functionalAssertions -CaseSensitive) -or $receipt.nativeBuild.exportsVerified -ne 9) {throw 'Pinned native observations differ'}
+          $manifest=Get-Content -LiteralPath 'extensions/pg_hashids/extension.json' -Raw | ConvertFrom-Json
+          $zip=Join-Path $buildRoot 'dist/pg_hashids-v1.2.1-pg18-windows-x64.zip'
+          $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
+          $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
+          $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $names=@($archive.Entries | Where-Object {!$_.FullName.EndsWith('/')} | ForEach-Object FullName)
+            if ($names.Count -ne 11 -or $expected.Count -ne 11 -or (Compare-Object $expected $names -CaseSensitive)) {throw 'ZIP roster differs'}
+            $install=@($names | Where-Object {$_ -match '^(?:lib/|share/extension/)'})
+            if ($install.Count -ne 6 -or (Compare-Object $expectedInstall $install -CaseSensitive)) {throw 'Install roster differs'}
+            $textCount=0;$digests=@()
+            foreach ($item in $c.priorTextMembers) {
+              $member=$archive.GetEntry($item.name)
+              if ($member.Length -ne $item.bytes) {throw "Prior text member size differs: $($item.name)"}
+              $stream=$member.Open()
+              try {$actual=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()} finally {$stream.Dispose()}
+              if ($actual -cne $item.sha256) {throw "Prior text member SHA differs: $($item.name)"}
+              $textCount++
+              if ($item.name -in @('LICENSE','licenses/hashids.c-LICENSE','THIRD-PARTY-NOTICES.md')) {$digests+=@{name=$item.name;sha256=$actual}}
+            }
+            if ($textCount -ne 8 -or $digests.Count -ne 3) {throw 'Existing text/K4 roster differs'}
+            $stream=$archive.GetEntry('lib/pg_hashids.dll').Open()
+            try {$dll=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()} finally {$stream.Dispose()}
+            if ($dll -cne $receipt.nativeBuild.dllSha256) {throw 'Built DLL member differs'}
+            $receipt.k4Licenses=$digests;$receipt.k4LicenseCount=$digests.Count;$receipt.bundledLicenseSourceVerified=$true;$receipt.bundledLicenseOriginalBytesMatch=$false;$receipt.bundledLicenseWordMatch=$true
+            $receipt.priorExactTextMembers=$textCount
+            $receipt.installCount=$install.Count;$receipt.zipCount=$names.Count
+          } finally {$archive.Dispose()}
+          python -B -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; z.close()' $zip
+          if ($LASTEXITCODE -ne 0) {throw 'Candidate ZIP CRC failed'}
+          $receipt.zipCrcPassed=$true
+          $receipt.zipBytes=(Get-Item -LiteralPath $zip).Length
+          $receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.status='PASS';$receipt.phase='complete'
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Remove exact candidate ZIP and native receipts
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\pg_hashids-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/pg_hashids-v1.2.1-pg18-windows-x64.zip'
+          $smoke=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_hashids/build/pg_hashids-functional.json'
+          $build=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_hashids/build/pg_hashids-build.json'
+          foreach ($path in @($zip,$smoke,$build)) {if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}}
+          $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $smoke) -and !(Test-Path -LiteralPath $build)
+          if (!$receipt.cleanup) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) {throw 'Scratch ZIP cleanup incomplete'}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg_hashids-pg18-central-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/pg_hashids-central-receipt.json
+          if-no-files-found: error
+          retention-days: 7
