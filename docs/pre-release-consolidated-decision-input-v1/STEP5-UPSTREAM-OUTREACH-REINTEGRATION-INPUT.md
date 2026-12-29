@@ -49,3 +49,58 @@
 - **機械照合データ**: `step5-upstream-outreach-reintegration-input.json`（および `verify_step5_upstream_outreach_reintegration_input.py`）に同内容の件数・条件・安全ガードを定義。
 - **非対象**: グループA・`odbc_fdw`・据え置き5件の新規準備、および `parquet` 系の深追いは行わない。
 - **禁止操作未実施**: マージ・正式収録・公開・署名・上流送信・`workflow_dispatch` は一切未実施。
+
+## 5. `defer` / `watch` / `hold` 区分別 文面清書・送信前確認・送信しない条件（送信なし・直接入力）
+
+- **更新日時**: `2026-12-29 13:02 JST`（既存ドラフト PR `#1889` への差分更新。新規 PR 作成なし）
+- **79件ベース文面参照先**: `pgextwin/pgextwin-build-staging#1092`（HEAD `277b1be364247637476dc243ad9f0679f4c21434`、公開一次資料ベース 79/79、`privateMasterTranscribed=false`）
+- **個別マッピングの扱い（未確認事項）**: 残55件（`defer` 1 / `watch` 6 / `hold` 48）の個別拡張IDと各区分の対応付けは、公開安全性のため公開 staging 側へ私的マスタを転記しておらず**未確認**です。推測による割り当ては行わず、オーナー承認時に正本マスタと突き合わせて適用します。
+- **即適用可能な清書入力**: 残3区分（`defer` 1件・`watch` 6件・`hold` 48件、計55件）に対する公開安全な日英清書テンプレート・送信前確認事項・送信しない条件（計 **3区分テンプレート**、親分子 承認 `24/79`・実送信 `24/79` は据え置き）。
+
+### 5-1. `defer`（`0/1` 件）
+- **送信先種別（公開範囲のみ）**: GitHub Issues（公開リポジトリ）／ GitHub Discussions（公開リポジトリ）
+- **件名案**:
+  - JA: `【pgextwin】Windows 向けパッケージ公開状況のご共有（対象拡張・採用版）`
+  - EN: `[pgextwin] Windows package distribution update for <extension>`
+- **本文清書（JA）**:
+  > お世話になっております。PostgreSQL Windows 向け拡張機能カタログ pgextwin プロジェクトです。
+  > 貴プロジェクトの拡張機能について、Windows x64（PostgreSQL 対象メジャー）向けパッケージの正式公開およびライセンス・NOTICE 表記が確定いたしましたのでご報告いたします。
+  > 公開ページ・ライセンス表記に修正やご要望がございましたら、本スレッドにてお知らせいただけますと幸いです。引き続きよろしくお願いいたします。
+- **本文清書（EN）**:
+  > Hello from the pgextwin project (Windows x64 PostgreSQL extension catalog).
+  > We are writing to share that our Windows x64 package for your extension (target PostgreSQL majors) has been published with upstream license and NOTICE attribution.
+  > Please let us know on this thread if you have any feedback or adjustments regarding the listing or attribution. Thank you for maintaining this project.
+- **送信前確認事項**: 正式収録・配布アセット・NOTICE・公開URLの確定／遅延連絡解除のオーナー承認／`#1092` 既存文面からの遅延表現除去／公開チャネル・私的情報非混入の確認。
+- **送信しない条件**: 判断が据え置き・対象外（オーナー明示の事前通知承認除く）／アセット・NOTICE・URL 未確定／オーナー承認未取得。
+
+### 5-2. `watch`（`0/6` 件）
+- **送信先種別（公開範囲のみ）**: GitHub Issues（公開リポジトリ・既存Issueコメント含む）／ GitHub Discussions（公開リポジトリ）／ GitLab Work Items（公開Issueトラッカー）
+- **件名案**:
+  - JA: `【pgextwin】Windows 向け対応完了のご報告（対象拡張・採用版）`
+  - EN: `[pgextwin] Windows x64 packaging confirmation for <extension>`
+- **本文清書（JA）**:
+  > お世話になっております。pgextwin プロジェクトです。
+  > これまで対応状況を確認しておりました貴プロジェクトの拡張機能について、Windows x64（対象 PostgreSQL メジャー）向けのビルド・検証およびライセンス・NOTICE 記載を完了し、正式公開いたしました。
+  > 表記内容や参照リンク等に不備がございましたらお知らせください。今後ともよろしくお願いいたします。
+- **本文清書（EN）**:
+  > Hello from the pgextwin project.
+  > Following up on our compatibility review, we have completed Windows x64 packaging and verification for your extension (target PostgreSQL majors) and published it with license and NOTICE attribution.
+  > Please let us know if any correction to our listing or attribution is needed. Thank you.
+- **送信前確認事項**: 監視対象条件（技術・ビルド・上流更新）の解消と正式収録確定／採用版・PGメジャー・公開URL・NOTICE の一致／「監視中・確認中」表記の除去／オーナー承認・公開チャネル確認。
+- **送信しない条件**: 監視条件未解消のまま据え置き／対象外確定／上流アーカイブ済み（read-only）またはオーナー承認未取得。
+
+### 5-3. `hold`（`0/48` 件）
+- **送信先種別（公開範囲のみ）**: GitHub Issues（公開リポジトリ）／ GitHub Discussions（公開リポジトリ）／ GitLab Work Items（公開Issueトラッカー）
+- **件名案**:
+  - JA: `【pgextwin】Windows 向け配布およびライセンス表記のご連絡（対象拡張・採用版）`
+  - EN: `[pgextwin] Notice of Windows x64 packaging and attribution for <extension>`
+- **本文清書（JA）**:
+  > お世話になっております。PostgreSQL Windows 向け拡張機能カタログ pgextwin プロジェクトです。
+  > 貴プロジェクトの拡張機能について、Windows x64（対象 PostgreSQL メジャー）向けパッケージの配布条件およびライセンス・NOTICE 表記を確認のうえ公開いたしましたのでご連絡いたします。
+  > 記載内容や配布方法についてご意見・修正のご要望がございましたら、本スレッドよりお知らせいただけますと幸いです。
+- **本文清書（EN）**:
+  > Hello from the pgextwin project (Windows x64 PostgreSQL extension catalog).
+  > We have verified the redistribution terms and attribution for your extension and published our Windows x64 package (target PostgreSQL majors) with full license and NOTICE files.
+  > Please let us know on this thread if you have any questions or requested adjustments.
+- **送信前確認事項**: 正式収録確定かつ保留解除要件（権利・ライセンス確認、配布条件整合、公開URL確定）の全充足／非公開の正本マスタとの突き合わせとオーナー承認／最新実測との一致／保留詳細・私的情報・内部パスの非混入確認。
+- **送信しない条件**: 保留解除要件が 1 件でも未充足／判断が据え置き・対象外（オーナー明示の事前相談承認除く）／正本マスタ突き合わせまたはオーナー承認未了／上流アーカイブ済み（read-only）。

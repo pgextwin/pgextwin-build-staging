@@ -73,8 +73,32 @@ def verify(data: dict, md_text: str) -> None:
     for k, v in sg.items():
         need(v is False, f"safetyGuard {k} must be False")
 
-    for required_token in ("24/79", "0/1", "0/6", "0/48", "set_user", "52436396402", "52436587459", "52433379047"):
+    cp = data["copyPolishDirectInput"]
+    need(cp["bucketTemplatesCount"] == 3 and cp["coveredRemainingTotal"] == 55, "copyPolishDirectInput count drift")
+    need(cp["coveredBreakdown"] == EXPECTED_BUCKETS, "copyPolishDirectInput breakdown drift")
+    need("未確認" in cp["individualItemToBucketMapping"], "individual mapping must be marked unconfirmed")
+
+    tpls = data["polishedOutreachTemplates"]
+    need(len(tpls) == 3, "must have 3 bucket polished templates")
+    tpl_buckets = {}
+    for t in tpls:
+        bk = t["bucket"]
+        tpl_buckets[bk] = t["bucketTotal"]
+        need(len(t["allowedChannelTypes"]) >= 2, f"{bk} allowedChannelTypes missing")
+        for f in ("subjectJa", "subjectEn", "bodyJa", "bodyEn"):
+            need(isinstance(t.get(f), str) and len(t[f].strip()) >= 15, f"{bk}.{f} empty")
+        need(len(t["preSendChecklist"]) >= 3, f"{bk} preSendChecklist too short")
+        need(len(t["doNotSendConditions"]) >= 3, f"{bk} doNotSendConditions too short")
+        need(t["individualMappingStatus"] == "unconfirmed-not-transcribed-to-public-staging", f"{bk} mapping status drift")
+    need(tpl_buckets == EXPECTED_BUCKETS and sum(tpl_buckets.values()) == 55, "template bucket sum must equal 55")
+
+    for required_token in ("24/79", "0/1", "0/6", "0/48", "set_user", "52436396402", "52436587459", "52433379047", "本文清書", "送信前確認事項", "送信しない条件", "未確認"):
         need(required_token in md_text, f"markdown missing {required_token}")
+
+    forbidden = ["hold" + "48", "private" + "-prep", "private" + "_prep", "/working" + "_dir/", "T" + "BD", "[In" + "sert", "\ufffd"]
+    raw_json = json.dumps(data, ensure_ascii=False)
+    for tok in forbidden:
+        need(tok not in md_text and tok not in raw_json, f"forbidden token {tok!r} detected")
 
 
 class TestStep5UpstreamOutreachReintegrationInput(unittest.TestCase):
