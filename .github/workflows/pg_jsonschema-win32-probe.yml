@@ -23,6 +23,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify existing central Test Contract v2 and PowerShell syntax
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check "jsonschema>=4,<5"
+          if ($LASTEXITCODE -ne 0) { throw 'Test Contract dependency setup failed' }
+          python -B scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract candidate/pg_jsonschema-win32/tests/test-contract.json --extension-config candidate/pg_jsonschema-central-win32/extension.template.json --repository-root candidate/pg_jsonschema-win32
+          if ($LASTEXITCODE -ne 0) { throw 'Central Test Contract validation failed' }
+          foreach ($script in @('candidate/pg_jsonschema-win32/probe.ps1','candidate/pg_jsonschema-central-win32/adapter.ps1','candidate/pg_jsonschema-central-win32/central-placement.ps1','candidate/pg_jsonschema-win32/tests/smoke-test.ps1')) {
+            $tokens=$null; $errors=$null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $script).Path,[ref]$tokens,[ref]$errors)
+            if ($errors.Count) { throw ('Candidate script parse failed: '+$script) }
+          }
       - name: Execute one PG18 x64 candidate frame
         shell: pwsh
         run: ./candidate/pg_jsonschema-win32/probe.ps1 -ConfigPath ./candidate/pg_jsonschema-win32/input.json
