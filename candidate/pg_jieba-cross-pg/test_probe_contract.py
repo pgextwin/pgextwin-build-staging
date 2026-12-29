@@ -26,7 +26,7 @@ def suite(pins_text, workflow, probe, baseline_build):
                 self.assertRegex(pins["upstream"][key], r"^[0-9a-f]{40}$")
                 self.assertIn(pins["upstream"][key], baseline_build)
             self.assertIn("submodule','update','--init','--recursive'", probe)
-            self.assertIn("build-candidate.ps1", probe)
+            self.assertIn("'adapter.ps1'", probe)
             self.assertIn("git apply --check", baseline_build)
             self.assertIn("ts_parse_jieba=", baseline_build)
 
@@ -77,6 +77,7 @@ def suite(pins_text, workflow, probe, baseline_build):
             self.assertIn("functional-smoke", probe)
             self.assertIn("functionalChecksPassed = 9", probe)
             self.assertIn("functional-stop", probe)
+            self.assertIn("central-static-verify.ps1", probe)
             self.assertIn("validate-test-contract.py", workflow)
             self.assertFalse(pins["functionalSource"]["centralFormalReady"])
 
