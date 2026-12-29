@@ -61,19 +61,37 @@ def readback(data):
 
     latest = data["latestDotB4Runs"]
     need(set(latest) == {"pg_jsonschema", "wrappers", "vectorscale", "pg_graphql"}, "current B4 run roster drift")
-    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 12:33 JST", "current run observation timestamp drift")
+    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 12:37 JST", "current run observation timestamp drift")
     chk = data["latestEvidenceConsistencyCheck"]
     need(chk["internalProgress"] == {"before": "0/1", "after": "1/1"} and
          chk["finalAlignmentInternalProgress"] == {"before": "0/1", "after": "1/1"} and
-         chk["companionPr1895Head"] == "0dac7ad302b380c0708f50b5a9fbec351980c79c" and
+         chk["companionPr1895Head"] == "21ae4e0576073b174900e5a8982be7d93603e0de" and
+         chk["companionPr1895InputBlob"] == "136f4737e4d070244274fbcb59b2468f7a0deab8" and
          chk["companionPr1895PgJsonschema52438320423Accepted"] is True and
-         chk["companionPr1895Vectorscale52439587391Accepted"] is False, "latest evidence consistency check drift")
+         chk["companionPr1895AcceptedEvidenceCount"] == 19 and
+         chk["companionPr1895PriorAcceptedEvidenceCount"] == 18 and chk["companionPr1895Vectorscale52439587391Accepted"] is True, "latest evidence consistency check drift")
+    scope = chk["currentCandidateScope"]
+    need(scope["candidateConnectionsPrepared"] == sc["centralContractStaticDraftReady"] == "4/4" and
+         scope["fullyMeasuredCentralPackageCandidateMembers"] == ["pg_graphql", "pg_jsonschema", "vectorscale"] and
+         scope["diagnosticOnlyNativeAccepted"] == ["wrappers"] and scope["centralRetryInProgress"] == [] and
+         scope["persistentAggregateNoticeInputsMissing"] == 4 and scope["formalPackageReady"] is False,
+         "candidate, package, diagnostic and formal scopes conflated")
     js = latest["pg_jsonschema"]
     need(js["pr"] == 1896 and js["runId"] == 52438320423 and js["head"] == "3b0c7b3e585f637abfc561b9437bac19aa2fce50" and
          js["artifactId"] == 18111151832 and js["status"] == "completed" and js["conclusion"] == "success" and
          js["countedAsSuccess"] is True and js["formalPackageReady"] is False and
          js["persistentAggregateNoticeSupplied"] is False and js["counted_in_parent_numerator"] is False,
          "pg_jsonschema current success scope drift")
+    obs = data["evidence"]["52438320423"]["observed"]
+    ar = js["companionAcceptedArtifact"]
+    ev = data["evidence"]["52438320423"]
+    need(ar == {"id":ev["artifactId"],"bytes":ev["artifactBytes"],"sha256":ev["artifactSha256"],"inner":ev["inner"]}, "companion receipt binding drift")
+    need(obs["isolatedCentralAdapter"] and obs["isolatedCentralSmoke"] and obs["functional.usedExistingProbeServer"] is False and
+         obs["functional.passed"] == obs["functional.count"] == 30 and len(set(obs["functional.caseIds"])) == 30 and
+         obs["functional.serverStopped"] and obs["functional.txRolledBack"] and
+         js["creditAssessment"]["isolatedCentralEntryMeasured"] == "2/2" and js["creditAssessment"]["functionalPassed"] == "30/30" and
+         obs["centralContract.formalPackageReady"] is False and obs["centralContract.persistentAggregateSupplied"] is False,
+         "isolated entry/functional receipt projection drift")
     g = latest["pg_graphql"]
     need((g["runId"], g["pr"], g["head"], g["status"], g["conclusion"], g["artifactId"]) ==
          (52436396402, 1888, "ee4a424872d8625ebfd20a40782be5dc676cad16", "completed", "success", 18110121322),
@@ -84,21 +102,18 @@ def readback(data):
          ca["persistentAggregateNoticeSupplied"] is False and ca["formalInclusionDecisionMade"] is False,
          "pg_graphql credit assessment boundary drift")
     v = latest["vectorscale"]
-    need((v["runId"], v["pr"], v["head"], v["status"], v["conclusion"], v["artifactId"]) ==
-         (52439587391, 1898, "4c9ec1ecc00baa52e461fb0871833e390fe07158", "completed", "success", 18109704988),
-         "vectorscale latest run identity/success drift")
-    need(v["receiptAccepted"] is True and v["companionPr1895Accepted"] is False and
-         v["countedAsSuccess"] is True and v["counted_in_parent_numerator"] is False,
-         "vectorscale candidate run must not increment parent numerator")
-    vca = v["creditAssessment"]
-    need(vca["probeSuccess"] is True and vca["functionalGuaranteeCandidateScope"] is True and
-         vca["functionalPassed"] == "19/19" and vca["centralContractResolverBoundaryReady"] is True and
-         vca["lockHistoricalMatch"] is True and vca["exactInstallPlacements"] == 72 and
-         vca["exactZipPlacements"] == 95 and vca["formalPackageReady"] is False and
-         vca["persistentAggregateNoticeSupplied"] is False and vca["historicalAggregateNoticeMatch"] is False and
-         vca["distributedClosureApproved"] is False and vca["formalInclusionDecisionMade"] is False and
-         vca["companionPr1895Reflected"] is False,
-         "vectorscale credit assessment boundary drift")
+    need((v["runId"],v["pr"],v["head"],v["status"],v["conclusion"],v["artifactId"]) ==
+         (52439587391,1898,"4c9ec1ecc00baa52e461fb0871833e390fe07158","completed","success",18109704988) and
+         v["receiptAccepted"] and v["countedAsSuccess"] and v["counted_in_parent_numerator"] is False and
+         v["formalPackageReady"] is False and v["persistentAggregateNoticeSupplied"] is False,
+         "vectorscale current technical receipt/formal scope drift")
+    need(v["companionPr1895Accepted"] is True and v["creditAssessment"]["companionPr1895Reflected"] is True and
+         v["priorFailedRunId"] == 52433379047 and v["priorFailedArtifactId"] == 18110595492, "vectorscale companion/history binding drift")
+    prior_v = v["priorFailedCentralRun"]
+    need((prior_v["runId"],prior_v["pr"],prior_v["head"],prior_v["status"],prior_v["conclusion"],prior_v["artifactId"]) ==
+         (52433379047,1898,"a8af302aef0c4e24c78f1a5112a0d0d2583b0311","completed","failure",18110595492) and
+         prior_v["receiptAccepted"] is False and prior_v["countedAsSuccess"] is False and
+         prior_v["counted_in_parent_numerator"] is False, "vectorscale prior failed run drift")
     tr = v["failureTriage"]
     need(tr["internalProgress"] == {"before": "0/1", "after": "1/1"}, "vectorscale triage progress drift")
     need(tr["counted_in_parent_numerator"] is False, "vectorscale triage must keep counted_in_parent_numerator=False")
@@ -113,11 +128,41 @@ def readback(data):
          (52436587459, 1897, "0b2930e007e4d82bd720716aad4f597cdbcde524", 18110825533),
          "wrappers latest run identity drift")
     need(w["completeCentralPackageVerified"] is False and w["centralRuntimeReady"] is False and
-         w["aggregateNoticeOriginalSupplied"] is False and w["receiptAccepted"] is False and
+         w["aggregateNoticeOriginalSupplied"] is False and w["receiptAccepted"] is True and
+         w["candidateDiagnosticReceiptAccepted"] is True and w["fullCentralPackageAccepted"] is False and
          w["countedAsSuccess"] is False and w["counted_in_parent_numerator"] is False,
          "wrappers incomplete central package cannot be counted as achieved")
-    need(v["priorFailedRunId"] == 52433379047 and v["priorFailedArtifactId"] == 18110595492,
-         "vectorscale prior failed run pointer drift")
+    wc = w["latestCandidateZipVerification"]
+    need(wc["head"] == "277054c391c7b43d349dd630ceb0df82c449f4a5" and wc["inputs"]["expected_commit"] == wc["head"] and
+         wc["inputs"]["probe_feature"] == "auth0_fdw" and wc["staticCandidateReady"] is True and
+         wc["dispatchRunObserved"] is None and wc["windowsNativeZipMeasured"] is False and wc["partialCandidateZipOnly"] is True and
+         wc["fullCentralPackageVerified"] is False and wc["formalPackageReady"] is False, "wrappers candidate ZIP readiness overstated")
+    v_inf = prior_v["latestInFlightRun"]
+    need(prior_v["latestPr1898Head"] == v["head"] and v_inf["runId"] == v["runId"] and v_inf["status"] == "in_progress" and
+         v_inf["conclusion"] is None and v_inf["countedAsSuccess"] is False and v_inf["counted_in_parent_numerator"] is False,
+         "vectorscale historical in-flight observation drift")
+    native = v["candidateNative"]
+    need(native["historicalLockEntries"] == 306 and native["historicalLockBytes"] == 72935 and
+         native["historicalLockSha256"] == pe["expectedGeneratedLockSha256"] and
+         native["installMembers"] == native["exactInstallPlacements"] == 72 and
+         native["centralZipMembers"] == native["exactZipPlacements"] == 95 and native["centralZipCrcPassed"] and
+         native["k4RootReferences"] == 2 and native["sameRunnerLicenseReferences"] == 22 and
+         native["functionalAssertions"] == 19 and native["serverStopped"] and native["txRolledBack"] and native["cleanup"] and
+         native["historicalAggregateNoticeMatch"] is False and native["candidateAggregateSha256"] != native["historicalAggregateSha256"] and
+         native["persistentAggregateNoticeSupplied"] is False and native["formalPackageReady"] is False,
+         "vectorscale exact current native/NOTICE distinction drift")
+    ve = data["evidence"]["52439587391"]
+    vo = ve["observed"]
+    need(v["artifactReadback"]["artifactSha256"] == ve["artifactSha256"] and
+         v["artifactReadback"]["inner"] == ve["inner"] and
+         v["staticValidation"]["commonCredentialFreeBoundaryMeasured"] is False and
+         v["creditAssessment"]["directAdapterNativeReady"] and v["creditAssessment"]["directSmokeNativeReady"] and
+         v["creditAssessment"]["commonCredentialFreeBoundaryMeasured"] is False and
+         vo["centralContract.exactInstallPlacements"] == native["exactInstallPlacements"] and
+         vo["centralContract.exactZipPlacements"] == native["exactZipPlacements"] and
+         vo["centralContract.aggregateSameRunnerSha256"] == native["candidateAggregateSha256"] and
+         vo["centralContract.historicalAggregateNoticeMatch"] is False and
+         vo["centralContract.persistentAggregateSupplied"] is False, "vectorscale verified companion/readback scope drift")
     need(data["evidence"]["52429655004"]["pr"] == 1896, "pg_jsonschema evidence PR binding drift")
 
     rows = {row["id"]: row for row in data["targets"]}
@@ -127,7 +172,7 @@ def readback(data):
         need(rows[fail_name]["status"]["latestCentralProbeFailureCause"] == "unconfirmed", f"{fail_name} cause drift")
 
     evidence = data["evidence"]
-    expected_runs = {"52412980044", "52422276696", "52409062714", "52429655004", "52412324972", "52418443528"}
+    expected_runs = {"52412980044", "52422276696", "52409062714", "52429655004", "52412324972", "52418443528", "52438320423", "52439587391"}
     need(set(evidence) == expected_runs, "evidence keys drift")
     for rid, b in evidence.items():
         need(b["conclusion"] == "success", f"run {rid} not success")
@@ -168,7 +213,7 @@ class TestB4DecisionEvidenceDelta(unittest.TestCase):
         cls.md_text = MD_PATH.read_text(encoding="utf-8")
 
     def test_readback_passes(self):
-        self.assertEqual(readback(self.data), 6)
+        self.assertEqual(readback(self.data), 8)
 
     def test_negative_mutations_rejected(self):
         mutations = [
@@ -178,6 +223,10 @@ class TestB4DecisionEvidenceDelta(unittest.TestCase):
             lambda a: a["limitations"].update(formalDecisionsMade=True),
             lambda a: a["existingFormalNumeratorsUnchanged"].update(groupB4="2/5"),
             lambda a: a["latestDotB4Runs"]["vectorscale"].update(counted_in_parent_numerator=True),
+            lambda a: a["latestDotB4Runs"]["vectorscale"]["candidateNative"].update(historicalAggregateNoticeMatch=True),
+            lambda a: a["evidence"]["52438320423"]["observed"].update(isolatedCentralSmoke=False),
+            lambda a: a["latestEvidenceConsistencyCheck"].update(companionPr1895AcceptedEvidenceCount=18),
+            lambda a: a["latestEvidenceConsistencyCheck"]["currentCandidateScope"].update(formalPackageReady=True),
         ]
         for mutate in mutations:
             altered = copy.deepcopy(self.data)
