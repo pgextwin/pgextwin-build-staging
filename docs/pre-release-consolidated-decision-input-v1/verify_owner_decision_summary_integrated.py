@@ -93,10 +93,9 @@ def readback(data, md_text):
     need(b4["latestDotB4RunsObservedAtJst"] == delta["latestDotB4RunsObservedAtJst"], "integrated current B4 timestamp drift")
     need(b4["status"] == "historical-central-runtime-2of4-current-runs-pending", "current B4 status drift")
     now = b4["latestDotB4Runs"]
-    need(now["wrappers"]["status"] == "completed" and now["wrappers"]["conclusion"] == "failure" and now["wrappers"]["countedAsSuccess"] is False, "wrappers failed run overstated")
-    for name in ("vectorscale", "pg_graphql"):
-        need(now[name]["conclusion"] is None and now[name]["countedAsSuccess"] is False, f"{name} pending run overstated")
-    need(now["pg_graphql"]["head"] == "ee4a424872d8625ebfd20a40782be5dc676cad16" and now["pg_graphql"]["priorFailedRunId"] == 52433621720, "pg_graphql latest HEAD/prior failure drift")
+    need(now["pg_graphql"]["runId"] == 52436396402 and now["pg_graphql"]["conclusion"] == "success" and now["pg_graphql"]["creditAssessment"]["formalPackageReady"] is False, "pg_graphql latest success/scope drift")
+    need(now["vectorscale"]["runId"] == 52433379047 and now["vectorscale"]["status"] == "completed" and now["vectorscale"]["conclusion"] == "failure" and now["vectorscale"]["countedAsSuccess"] is False, "vectorscale failed run overstated")
+    need(now["wrappers"]["runId"] == 52436587459 and now["wrappers"]["completeCentralPackageVerified"] is False and now["wrappers"]["centralRuntimeReady"] is False and now["wrappers"]["countedAsSuccess"] is False, "wrappers unachieved run overstated")
     need(now["pg_jsonschema"]["formalPackageReady"] is False and now["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema formal ready overstated")
 
     need(sec["deferredFive"]["newPrepAdded"] is False, "deferredFive prep added")

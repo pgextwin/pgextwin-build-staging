@@ -61,29 +61,33 @@ def readback(data):
 
     latest = data["latestDotB4Runs"]
     need(set(latest) == {"pg_jsonschema", "wrappers", "vectorscale", "pg_graphql"}, "current B4 run roster drift")
-    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 11:53 JST", "current run observation timestamp drift")
+    need(data["latestDotB4RunsObservedAtJst"] == "2026-12-29 12:08 JST", "current run observation timestamp drift")
     need(latest["pg_jsonschema"]["pr"] == 1896 and latest["pg_jsonschema"]["runId"] == 52429655004 and
          latest["pg_jsonschema"]["status"] == "completed" and latest["pg_jsonschema"]["conclusion"] == "success" and
          latest["pg_jsonschema"]["countedAsSuccess"] is True and latest["pg_jsonschema"]["formalPackageReady"] is False and
          latest["pg_jsonschema"]["persistentAggregateNoticeSupplied"] is False, "pg_jsonschema current success scope drift")
-    w = latest["wrappers"]
-    need((w["runId"], w["pr"], w["head"], w["status"], w["conclusion"]) ==
-         (52433925898, 1897, "ecb2cbb1cfd8cd161d39a1b7200d4829b9d3663c", "completed", "failure"),
-         "wrappers latest run identity/failure drift")
-    need(w["receiptAccepted"] is False and w["countedAsSuccess"] is False and w["failureCauseStatus"] == "unconfirmed",
-         "wrappers failed run cannot be accepted")
-    v = latest["vectorscale"]
-    need((v["runId"], v["pr"], v["head"], v["status"]) ==
-         (52433379047, 1898, "a8af302aef0c4e24c78f1a5112a0d0d2583b0311", "in_progress"),
-         "vectorscale latest run identity drift")
-    need(v["conclusion"] is None and v["receiptAccepted"] is False and v["countedAsSuccess"] is False,
-         "vectorscale pending run cannot be accepted")
     g = latest["pg_graphql"]
-    need((g["runId"], g["pr"], g["head"], g["status"], g["priorFailedRunId"], g["priorFailedConclusion"]) ==
-         (52436396402, 1888, "ee4a424872d8625ebfd20a40782be5dc676cad16", "in_progress", 52433621720, "failure"),
-         "pg_graphql latest run identity drift")
-    need(g["conclusion"] is None and g["receiptAccepted"] is False and g["countedAsSuccess"] is False,
-         "pg_graphql pending run cannot be accepted")
+    need((g["runId"], g["pr"], g["head"], g["status"], g["conclusion"], g["artifactId"]) ==
+         (52436396402, 1888, "ee4a424872d8625ebfd20a40782be5dc676cad16", "completed", "success", 18110121322),
+         "pg_graphql latest run identity/success drift")
+    ca = g["creditAssessment"]
+    need(ca["probeSuccess"] is True and ca["functionalGuaranteeCandidateScope"] is True and
+         ca["centralContractAdapterBoundaryReady"] is True and ca["formalPackageReady"] is False and
+         ca["persistentAggregateNoticeSupplied"] is False and ca["formalInclusionDecisionMade"] is False,
+         "pg_graphql credit assessment boundary drift")
+    v = latest["vectorscale"]
+    need((v["runId"], v["pr"], v["head"], v["status"], v["conclusion"], v["artifactId"]) ==
+         (52433379047, 1898, "a8af302aef0c4e24c78f1a5112a0d0d2583b0311", "completed", "failure", 18110595492),
+         "vectorscale latest run identity/failure drift")
+    need(v["receiptAccepted"] is False and v["countedAsSuccess"] is False,
+         "vectorscale failed run cannot be accepted")
+    w = latest["wrappers"]
+    need((w["runId"], w["pr"], w["head"], w["artifactId"]) ==
+         (52436587459, 1897, "0b2930e007e4d82bd720716aad4f597cdbcde524", 18110825533),
+         "wrappers latest run identity drift")
+    need(w["completeCentralPackageVerified"] is False and w["centralRuntimeReady"] is False and
+         w["aggregateNoticeOriginalSupplied"] is False and w["receiptAccepted"] is False and w["countedAsSuccess"] is False,
+         "wrappers incomplete central package cannot be counted as achieved")
     need(data["evidence"]["52429655004"]["pr"] == 1896, "pg_jsonschema evidence PR binding drift")
 
     rows = {row["id"]: row for row in data["targets"]}
