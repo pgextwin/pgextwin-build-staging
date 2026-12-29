@@ -1,0 +1,2069 @@
+diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
+--- a/scripts/windows-package.ps1
++++ b/scripts/windows-package.ps1
+@@ -364,8 +364,21 @@
+                 $matchedLicenses.Add($path, $licenseEntry)
+             }
+             foreach ($target in $row.targets) {
++                $approvedTextSearchData = (($Tokens.extensionName -ceq 'pg_jieba' -and
++                    $destination -cin @(
++                        'share/tsearch_data/jieba.dict.utf8',
++                        'share/tsearch_data/jieba.hmm_model.utf8',
++                        'share/tsearch_data/jieba.user.dict.utf8',
++                        'share/tsearch_data/jieba.stop',
++                        'share/tsearch_data/jieba.idf.utf8'
++                    )) -or ($Tokens.extensionName -ceq 'zhparser' -and
++                    $destination -cin @(
++                        'share/tsearch_data/dict.utf8.xdb',
++                        'share/tsearch_data/rules.utf8.ini'
++                    )))
+                 if ($target -eq 'install' -and $destination -notmatch '^(?:share/extension|lib|bin)/' -and
+-                    !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$')) {
++                    !($file.Extension -ieq '.h' -and $destination -match '^include/[^/]+\.h$') -and
++                    !$approvedTextSearchData) {
+                     throw "Invalid install destination '$destination'."
+                 }
+                 $selected = $destinations[$target]
+diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -145,6 +145,26 @@
+             throw "Upstream SHA mismatch: expected $env:EXPECTED_COMMIT, got $actual"
+           }
+ 
++      - name: Acquire pinned pg_jieba libjieba gitlink
++        if: needs.matrix.outputs.extension_name == 'pg_jieba'
++        shell: pwsh
++        run: |
++          $gitlink = (& git -C upstream rev-parse HEAD:libjieba).Trim()
++          if ($LASTEXITCODE -ne 0 -or $gitlink -cne '45809955f5a345886ec3d49cbed3ec68ced70b1c') {throw 'Pinned libjieba gitlink differs'}
++          git -c core.autocrlf=false -C upstream submodule update --init --recursive -- libjieba
++          if ($LASTEXITCODE -ne 0) {throw 'Pinned libjieba checkout failed'}
++          $head = (& git -C upstream/libjieba rev-parse HEAD).Trim()
++          if ($LASTEXITCODE -ne 0 -or $head -cne '45809955f5a345886ec3d49cbed3ec68ced70b1c') {throw 'Pinned libjieba commit differs'}
++
++      - name: Check out pinned zhparser SCWS 1.2.3
++        if: needs.matrix.outputs.extension_name == 'zhparser'
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
++        with:
++          repository: hightman/scws
++          ref: 'a04ef5e655213eb6b07fb57761d0eac72c281ad4'
++          path: upstream-scws
++          persist-credentials: false
++
+       - name: Install PostgreSQL ${{ matrix.major }}
+         shell: pwsh
+         run: |
+diff --git a/THIRD-PARTY-NOTICES.md b/THIRD-PARTY-NOTICES.md
+--- a/THIRD-PARTY-NOTICES.md
++++ b/THIRD-PARTY-NOTICES.md
+@@ -22,6 +22,7 @@
+ | pg_hint_plan | [COPYRIGHT](extensions/pg_hint_plan/licenses/COPYRIGHT), [COPYRIGHT.postgresql](extensions/pg_hint_plan/licenses/pg15_16/COPYRIGHT.postgresql), [COPYRIGHT.postgresql](extensions/pg_hint_plan/licenses/pg17_18/COPYRIGHT.postgresql), [COPYRIGHT.postgresql](extensions/pg_hint_plan/licenses/pg19/COPYRIGHT.postgresql) |
+ | pg_incremental | [LICENSE](extensions/pg_incremental/licenses/LICENSE) |
+ | pg_ivm | [LICENSE](extensions/pg_ivm/licenses/LICENSE) |
++| pg_jieba | [LICENSE](extensions/pg_jieba/licenses/LICENSE), [cppjieba-LICENSE](extensions/pg_jieba/licenses/cppjieba-LICENSE), [limonp-LICENSE](extensions/pg_jieba/licenses/limonp-LICENSE), [jieba-LICENSE](extensions/pg_jieba/licenses/jieba-LICENSE), [THIRD-PARTY-NOTICES.md](extensions/pg_jieba/licenses/THIRD-PARTY-NOTICES.md) |
+ | pg_partman | [LICENSE](extensions/pg_partman/licenses/LICENSE) |
+ | pg_permissions | [LICENSE](extensions/pg_permissions/licenses/LICENSE) |
+ | pg_profile | [LICENSE](extensions/pg_profile/licenses/LICENSE) |
+@@ -58,6 +59,7 @@
+ | timeseries | [LICENSE](extensions/timeseries/licenses/LICENSE) |
+ | vector | [LICENSE](extensions/vector/licenses/LICENSE) |
+ | wal2json | [LICENSE](extensions/wal2json/licenses/LICENSE) |
++| zhparser | [LICENSE](extensions/zhparser/licenses/LICENSE), [scws-COPYING](extensions/zhparser/licenses/scws-COPYING), [THIRD-PARTY-NOTICES.md](extensions/zhparser/licenses/THIRD-PARTY-NOTICES.md) |
+ | ip4r | [LICENSE](extensions/ip4r/licenses/LICENSE) |
+ | pg_background | [LICENSE](extensions/pg_background/licenses/LICENSE) |
+ | pg_bulkload | [COPYRIGHT](extensions/pg_bulkload/licenses/COPYRIGHT), [POSTGRESQL-COPYRIGHT](extensions/pg_bulkload/licenses/POSTGRESQL-COPYRIGHT) |
+diff --git a/extensions/pg_jieba/adapter.ps1 b/extensions/pg_jieba/adapter.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/adapter.ps1
+@@ -0,0 +1,233 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)][string]$PgRoot,
++    [Parameter(Mandatory = $true)][string]$UpstreamDir,
++    [Parameter(Mandatory = $true)][string]$BuildOutputDir,
++    [Parameter(Mandatory = $true)][ValidateSet(15,16,17,18,19)][int]$PostgreSqlMajor
++)
++$PgMajor = $PostgreSqlMajor
++
++Set-StrictMode -Version Latest
++$ErrorActionPreference = 'Stop'
++[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
++
++$Name                  = 'pg_jieba'
++$ExpectedCommit        = '8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b'
++$ExpectedTree          = 'ca729479bf113976ca9636dfc66fc3006b29b3cb'
++$ExpectedSubmoduleHead = '45809955f5a345886ec3d49cbed3ec68ced70b1c'
++$ExpectedSubmoduleTree = '3ee1270de4391f34238f82ce1920d5dbf642cebe'
++$Version               = '2.0.1'
++$ControlVersion        = '1.1.0'
++$UpstreamRepo          = 'jaiminpan/pg_jieba'
++$SubmoduleRepo         = 'yanyiwu/cppjieba'
++$LicenseSpdx           = 'BSD-3-Clause'
++
++function Assert-LastExit([string]$What) {
++    if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
++}
++
++# ---- pinned upstream identity -------------------------------------------
++$head = (& git -C $UpstreamDir rev-parse HEAD).Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD'
++$tree = (& git -C $UpstreamDir rev-parse 'HEAD^{tree}').Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD^{tree}'
++if ($head -cne $ExpectedCommit) { throw "Upstream commit mismatch: $head" }
++if ($tree -cne $ExpectedTree)   { throw "Upstream tree mismatch: $tree" }
++$dirty = @(& git -C $UpstreamDir status --porcelain)
++Assert-LastExit 'git status'
++if ($dirty.Count -ne 0) { throw "Upstream tree is dirty: $($dirty -join '; ')" }
++
++$expectedBlobs = [ordered]@{
++    '.gitmodules'             = 'fc886d57ca2bf3753ab8dc4d17fd2e4dad19f38a'
++    'CMakeLists.txt'          = 'b48052bf24ef3119876b05e29e68f4eb16595bbf'
++    'LICENSE'                 = '61d60f8999dbfb02b790c25c5248543abf749746'
++    'pg_jieba.control'        = '590239984dd7465808a8c19004bc7b0f58730701'
++    'pg_jieba.cpp'            = '24c513e11ce60fb878f4e1b89fadb4b23950064e'
++    'pg_jieba.sql'            = '4da824c757d2a965a82046000afd94b06f960729'
++    'pg_jieba--unpackaged.sql'= '8fe5d699dd2a299ade911ee019ae233162b671bb'
++}
++foreach ($rel in $expectedBlobs.Keys) {
++    $blob = (& git -C $UpstreamDir hash-object -- $rel).Trim().ToLowerInvariant()
++    Assert-LastExit "git hash-object $rel"
++    if ($blob -cne $expectedBlobs[$rel]) {
++        throw "Upstream file is not byte-exact: $rel blob=$blob expected=$($expectedBlobs[$rel])"
++    }
++}
++Write-Host "Upstream pg_jieba LICENSE/source/control/SQL blobs byte-exact ($($expectedBlobs.Count)/$($expectedBlobs.Count))"
++
++# ---- pinned libjieba submodule identity ---------------------------------
++$subDir = Join-Path $UpstreamDir 'libjieba'
++if (-not (Test-Path -LiteralPath (Join-Path $subDir 'include\cppjieba\Jieba.hpp'))) {
++    throw "libjieba submodule not checked out: $subDir"
++}
++$gitlinkLine = (& git -C $UpstreamDir ls-tree HEAD -- libjieba).Trim()
++Assert-LastExit 'git ls-tree HEAD libjieba'
++if ($gitlinkLine -notmatch "^160000 commit $ExpectedSubmoduleHead\s+libjieba$") {
++    throw "Upstream gitlink mismatch for libjieba: $gitlinkLine"
++}
++$subHead = (& git -C $subDir rev-parse HEAD).Trim().ToLowerInvariant()
++Assert-LastExit 'git -C libjieba rev-parse HEAD'
++$subTree = (& git -C $subDir rev-parse 'HEAD^{tree}').Trim().ToLowerInvariant()
++Assert-LastExit 'git -C libjieba rev-parse HEAD^{tree}'
++if ($subHead -cne $ExpectedSubmoduleHead) { throw "libjieba commit mismatch: $subHead" }
++if ($subTree -cne $ExpectedSubmoduleTree) { throw "libjieba tree mismatch: $subTree" }
++$subDirty = @(& git -C $subDir status --porcelain)
++Assert-LastExit 'git -C libjieba status'
++if ($subDirty.Count -ne 0) { throw "libjieba tree is dirty: $($subDirty -join '; ')" }
++
++$expectedDictBlobs = [ordered]@{
++    'dict/jieba.dict.utf8' = '0015948de30f38fa97dd20adef231c1909bd8efd'
++    'dict/hmm_model.utf8'  = '2e1f807a0f31eeee3abe4cd1e0a0419d143af96a'
++    'dict/user.dict.utf8'  = '6a42ee4e06fb197d968d2bb39becad65e01b2e57'
++    'dict/stop_words.utf8' = '32ac9e67dc44222534de99cc298dccd4b8de9907'
++    'dict/idf.utf8'        = '4ca9cecfc1d4108d639f06b83d42ab930a79fa92'
++}
++foreach ($rel in $expectedDictBlobs.Keys) {
++    $blob = (& git -C $subDir hash-object -- $rel).Trim().ToLowerInvariant()
++    Assert-LastExit "git -C libjieba hash-object $rel"
++    if ($blob -cne $expectedDictBlobs[$rel]) {
++        throw "Submodule dict file is not byte-exact: $rel blob=$blob expected=$($expectedDictBlobs[$rel])"
++    }
++}
++Write-Host "Pinned libjieba commit/tree and $($expectedDictBlobs.Count) dict blobs verified byte-exact"
++
++# Repository copy of upstream LICENSE must match upstream LICENSE.
++function Get-NormalizedTextHash([string]$Path) {
++    $text = [IO.File]::ReadAllText($Path) -replace "`r`n", "`n"
++    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($text)
++    $sha = [Security.Cryptography.SHA256]::Create()
++    try { return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '') }
++    finally { $sha.Dispose() }
++}
++function Copy-NormalizedText([string]$Source, [string]$Destination) {
++    $text = [IO.File]::ReadAllText($Source) -replace "`r`n", "`n"
++    [IO.File]::WriteAllText($Destination, $text, [Text.UTF8Encoding]::new($false))
++}
++$repoLicenseHash = Get-NormalizedTextHash (Join-Path $PSScriptRoot 'licenses\LICENSE')
++$upstreamLicenseHash = Get-NormalizedTextHash (Join-Path $UpstreamDir 'LICENSE')
++if ($repoLicenseHash -cne $upstreamLicenseHash) { throw 'licenses/LICENSE differs from upstream LICENSE' }
++
++$control = Get-Content -LiteralPath (Join-Path $UpstreamDir 'pg_jieba.control') -Raw
++if ($control -cnotmatch "(?m)^default_version\s*=\s*'$ControlVersion'\s*$") {
++    throw "Upstream control default_version is not $ControlVersion"
++}
++
++# ---- PostgreSQL identity --------------------------------------------------
++$pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
++if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
++$pgVersion = (& $pgConfig --version).Trim()
++Assert-LastExit 'pg_config --version'
++if ($pgVersion -notmatch "^PostgreSQL $PgMajor\.") { throw "Expected PostgreSQL $PgMajor, got: $pgVersion" }
++$includedirServer = (& $pgConfig --includedir-server).Trim()
++$includedir       = (& $pgConfig --includedir).Trim()
++$libdir           = (& $pgConfig --libdir).Trim()
++$pkglibdir        = (& $pgConfig --pkglibdir).Trim()
++$sharedir         = (& $pgConfig --sharedir).Trim()
++$bindir           = (& $pgConfig --bindir).Trim()
++Write-Host "PostgreSQL: $pgVersion"
++Write-Host "pkglibdir=$pkglibdir sharedir=$sharedir libdir=$libdir"
++
++# ---- apply minimal pinned patch (after byte-exact upstream verification) --
++$patchRel  = 'patches\0001-fix-jieba_lextype-palloc-size.patch'
++$patchPath = Join-Path $PSScriptRoot $patchRel
++if (-not (Test-Path -LiteralPath $patchPath)) { throw "Patch missing: $patchPath" }
++& git -C $UpstreamDir apply --check $patchPath
++Assert-LastExit "git apply --check $patchRel"
++& git -C $UpstreamDir apply $patchPath
++Assert-LastExit "git apply $patchRel"
++Write-Host "Applied pinned patch: $patchRel"
++
++# ---- MSVC C++ build of pinned upstream source (+ CI patch) -----------------
++$work = $BuildOutputDir
++[void][IO.Directory]::CreateDirectory($work)
++
++# exports: Pg_magic_func, _PG_init, _PG_fini plus every PG_FUNCTION_INFO_V1 symbol and its pg_finfo_
++$sourceText = Get-Content -LiteralPath (Join-Path $UpstreamDir 'pg_jieba.cpp') -Raw
++$funcNames = @([regex]::Matches($sourceText, 'PG_FUNCTION_INFO_V1\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)') |
++    ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
++if ($funcNames.Count -ne 5) { throw "Unexpected PG_FUNCTION_INFO_V1 symbol count: $($funcNames.Count)" }
++$exports = @('Pg_magic_func', '_PG_init', '_PG_fini') + @($funcNames | ForEach-Object { $_; "pg_finfo_$_" })
++$defPath = Join-Path $work 'pg_jieba.def'
++[IO.File]::WriteAllLines($defPath,
++    [string[]](@('LIBRARY pg_jieba', 'EXPORTS') + @($exports | ForEach-Object { "    $_" })),
++    [Text.Encoding]::ASCII)
++
++$dll = Join-Path $work 'pg_jieba.dll'
++$obj = Join-Path $work 'pg_jieba.obj'
++$includes = @(
++    (Join-Path $subDir 'include'),
++    (Join-Path $subDir 'deps'),
++    (Join-Path $includedirServer 'port\win32_msvc'),
++    (Join-Path $includedirServer 'port\win32'),
++    $includedirServer,
++    $includedir,
++    $UpstreamDir
++)
++$compat = Join-Path $PSScriptRoot 'windows-compat.h'
++
++$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
++$vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
++Assert-LastExit 'vswhere'
++if (-not $vsPath) { throw 'Visual Studio C++ tools not found' }
++$vsDevCmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
++Write-Host "VsDevCmd: $vsDevCmd"
++
++$includeArgs = ($includes | ForEach-Object { '/I"' + $_ + '"' }) -join ' '
++$cmdLines = @(
++    '@echo off',
++    ('call "{0}" -arch=x64 -host_arch=x64 >nul' -f $vsDevCmd),
++    'if errorlevel 1 exit /b %errorlevel%',
++    'cl 2>&1 | findstr /C:"Version"',
++    ('cl /nologo /O2 /MD /EHsc /std:c++20 /utf-8 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /DNOMINMAX /D_HAS_AUTO_PTR_ETC=1 /D_HAS_FEATURES_REMOVED_IN_CXX20=1 /D_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
++        $compat, $includeArgs, (Join-Path $UpstreamDir 'pg_jieba.cpp'), $obj),
++    'if errorlevel 1 exit /b %errorlevel%',
++    ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}"' -f
++        $dll, $defPath, $obj, (Join-Path $libdir 'postgres.lib')),
++    'if errorlevel 1 exit /b %errorlevel%',
++    ('dumpbin /nologo /exports "{0}"' -f $dll),
++    'if errorlevel 1 exit /b %errorlevel%',
++    ('dumpbin /nologo /dependents "{0}"' -f $dll),
++    'if errorlevel 1 exit /b %errorlevel%'
++)
++
++$cmdPath = Join-Path $work 'build.cmd'
++[IO.File]::WriteAllLines($cmdPath, [string[]]$cmdLines, [Text.Encoding]::ASCII)
++$buildOutput = @(& cmd.exe /d /c $cmdPath 2>&1)
++$buildExit = $LASTEXITCODE
++$buildOutput | ForEach-Object { Write-Host $_ }
++if ($buildExit -ne 0 -or -not (Test-Path -LiteralPath $dll)) {
++    throw "MSVC build failed with exit code $buildExit"
++}
++$dumpText = $buildOutput -join "`n"
++foreach ($symbol in $exports) {
++    if ($dumpText -notmatch ('(?m)\s' + [regex]::Escape($symbol) + '\s*$')) {
++        throw "Required DLL export missing: $symbol"
++    }
++}
++$dllHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash.ToLowerInvariant()
++$dllSize = (Get-Item -LiteralPath $dll).Length
++Write-Host "DLL built: $dllSize bytes sha256=$dllHash; $($exports.Count) exports verified"
++
++# ---- extension SQL & tsearch_data files (upstream CMakeLists.txt rules) ---
++$shareExtStage = Join-Path $work 'share-extension'
++$tsearchStage  = Join-Path $work 'share-tsearch_data'
++[void][IO.Directory]::CreateDirectory($shareExtStage)
++[void][IO.Directory]::CreateDirectory($tsearchStage)
++
++Copy-Item -LiteralPath (Join-Path $UpstreamDir 'pg_jieba.control') -Destination $shareExtStage -Force
++$versionedSql = "pg_jieba--$ControlVersion.sql"
++Copy-Item -LiteralPath (Join-Path $UpstreamDir 'pg_jieba.sql') -Destination (Join-Path $shareExtStage $versionedSql) -Force
++
++$dictMappings = [ordered]@{
++    'dict\jieba.dict.utf8' = 'jieba.dict.utf8'
++    'dict\hmm_model.utf8'  = 'jieba.hmm_model.utf8'
++    'dict\user.dict.utf8'  = 'jieba.user.dict.utf8'
++    'dict\stop_words.utf8' = 'jieba.stop'
++    'dict\idf.utf8'        = 'jieba.idf.utf8'
++}
++foreach ($srcRel in $dictMappings.Keys) {
++    $srcFile = Join-Path $subDir $srcRel
++    $dstName = $dictMappings[$srcRel]
++    if (-not (Test-Path -LiteralPath $srcFile)) { throw "Upstream dict missing: $srcFile" }
++    Copy-Item -LiteralPath $srcFile -Destination (Join-Path $tsearchStage $dstName) -Force
++}
+diff --git a/extensions/pg_jieba/extension.json b/extensions/pg_jieba/extension.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/extension.json
+@@ -0,0 +1,193 @@
++{
++  "schemaVersion": 1,
++  "name": "pg_jieba",
++  "upstream": {
++    "repository": "jaiminpan/pg_jieba",
++    "ref": "v2.0.1",
++    "version": "2.0.1",
++    "commit": "8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b"
++  },
++  "postgresql": {
++    "majors": [
++      15,
++      16,
++      17,
++      18,
++      19
++    ]
++  },
++  "windows": {
++    "architecture": "x64"
++  },
++  "build": {
++    "distribution": "dll-sql"
++  },
++  "adapter": {
++    "path": "adapter.ps1"
++  },
++  "packaging": {
++    "files": [
++      {
++        "source": "buildOutput",
++        "path": "pg_jieba.dll",
++        "destination": "lib/pg_jieba.dll",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "share-extension/pg_jieba.control",
++        "destination": "share/extension/pg_jieba.control",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "share-extension/pg_jieba--1.1.0.sql",
++        "destination": "share/extension/pg_jieba--1.1.0.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "share-tsearch_data/jieba.dict.utf8",
++        "destination": "share/tsearch_data/jieba.dict.utf8",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "share-tsearch_data/jieba.hmm_model.utf8",
++        "destination": "share/tsearch_data/jieba.hmm_model.utf8",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "share-tsearch_data/jieba.user.dict.utf8",
++        "destination": "share/tsearch_data/jieba.user.dict.utf8",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "share-tsearch_data/jieba.stop",
++        "destination": "share/tsearch_data/jieba.stop",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "share-tsearch_data/jieba.idf.utf8",
++        "destination": "share/tsearch_data/jieba.idf.utf8",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/LICENSE",
++        "destination": "LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/cppjieba-LICENSE",
++        "destination": "licenses/cppjieba-LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/limonp-LICENSE",
++        "destination": "licenses/limonp-LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/jieba-LICENSE",
++        "destination": "licenses/jieba-LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/THIRD-PARTY-NOTICES.md",
++        "destination": "THIRD-PARTY-NOTICES.md",
++        "targets": [
++          "zip"
++        ]
++      }
++    ],
++    "sqlExtensionName": "pg_jieba",
++    "sqlVersion": "1.1.0",
++    "packageInfo": [
++      "pg_jieba {version} (control 1.1.0) Windows x64 (unofficial pgextwin build)",
++      "Upstream repository: {upstreamRepository}",
++      "Upstream ref: {upstreamRef}",
++      "Upstream commit: {upstreamCommit}",
++      "PostgreSQL major: {pgMajor}",
++      "PostgreSQL tested: {pgTested}",
++      "Architecture: {architecture}"
++    ]
++  },
++  "tests": {
++    "contract": "tests/test-contract.json",
++    "smokeTest": "tests/smoke-test.ps1"
++  },
++  "license": {
++    "verifyAgainstUpstream": true,
++    "files": [
++      {
++        "repositoryPath": "licenses/LICENSE",
++        "upstreamPath": "LICENSE"
++      },
++      {
++        "repositoryPath": "licenses/cppjieba-LICENSE",
++        "origin": "packaging",
++        "sha256": "75733df0597c1865d89019566a0795926b50f66872b59fdd61eea48403c81669"
++      },
++      {
++        "repositoryPath": "licenses/limonp-LICENSE",
++        "origin": "packaging",
++        "sha256": "cab515751fc507e793ccf6d827cf8193cba7b5873601f5654457dce1bcead389"
++      },
++      {
++        "repositoryPath": "licenses/jieba-LICENSE",
++        "origin": "packaging",
++        "sha256": "da0f4524654e0c1ff0a52fc8451bd4a97cba0a71fca706d3d557daaf981554be"
++      },
++      {
++        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
++        "origin": "packaging",
++        "sha256": "694d022604940a7b9442a86d7f4d590afb998037a65eeb5433b59af71a383ca7"
++      }
++    ]
++  },
++  "watch": {
++    "strategy": "releases",
++    "prereleases": false,
++    "stableTagPattern": "^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
++  }
++}
+diff --git a/extensions/pg_jieba/licenses/LICENSE b/extensions/pg_jieba/licenses/LICENSE
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/licenses/LICENSE
+@@ -0,0 +1,28 @@
++Copyright (c) 2015, Jaimin Pan (jaimin.pan@gmail.com)
++All rights reserved.
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions are met:
++
++* Redistributions of source code must retain the above copyright notice, this
++  list of conditions and the following disclaimer.
++
++* Redistributions in binary form must reproduce the above copyright notice,
++  this list of conditions and the following disclaimer in the documentation
++  and/or other materials provided with the distribution.
++
++* Neither the name of pg_jieba nor the names of its
++  contributors may be used to endorse or promote products derived from
++  this software without specific prior written permission.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
++AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
++IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
++DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
++FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
++DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
++SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
++OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
++OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
++
+diff --git a/extensions/pg_jieba/licenses/THIRD-PARTY-NOTICES.md b/extensions/pg_jieba/licenses/THIRD-PARTY-NOTICES.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/licenses/THIRD-PARTY-NOTICES.md
+@@ -0,0 +1,104 @@
++# Third-party notices: pg_jieba candidate
++
++This candidate ZIP is an unofficial pgextwin Windows x64 build. It is not an
++official upstream release and not yet a formal pgextwin inclusion.
++
++## pg_jieba v2.0.1 (control version 1.1.0)
++
++- Upstream: jaiminpan/pg_jieba, tag v2.0.1,
++  commit 8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b,
++  tree ca729479bf113976ca9636dfc66fc3006b29b3cb
++- Copyright (c) 2015, Jaimin Pan (jaimin.pan@gmail.com)
++- License: BSD-3-Clause. The full license text is in `LICENSE` at the root
++  of this ZIP and in `extensions/pg_jieba/licenses/LICENSE` in the staging
++  repository, byte-identical to the upstream `LICENSE` file (blob
++  `61d60f8999dbfb02b790c25c5248543abf749746`, verified in CI).
++- Build additions and CI patch by pgextwin (upstream tree is verified
++  byte-exact before patching):
++  - `windows-compat.h` (force-included header defining `NOMINMAX`, guarding
++    `<sys/stat.h>` to match PostgreSQL's `win32_port.h`, pre-including
++    `cppjieba/Jieba.hpp` ahead of `postgres.h`, and undefining limonp's
++    `print` macro), MSVC `/std:c++20 /D_HAS_AUTO_PTR_ETC=1 /D_HAS_FEATURES_REMOVED_IN_CXX20=1`
++    (for PG18 `PG_MODULE_MAGIC` designated initializers alongside `limonp`
++    C++11 functional adaptors), and a generated linker `.def` export list.
++  - Separate CI patch `patches/0001-fix-jieba_lextype-palloc-size.patch`:
++    changes `palloc(sizeof(LexDescr) * size)` to `palloc(sizeof(LexDescr) * (size + 1))`
++    in `jieba_lextype()` (`pg_jieba.cpp`) so the trailing sentinel write
++    `descr[size].lexid = 0` does not overflow the Windows heap allocation
++    (`0xC0000374` `STATUS_HEAP_CORRUPTION` during `ts_token_type('jieba')`
++    under `ALLOCSET_SMALL_SIZES`).
++
++## cppjieba v5.0.0 (`libjieba` git submodule)
++
++- Upstream: yanyiwu/cppjieba, commit
++  45809955f5a345886ec3d49cbed3ec68ced70b1c (pinned by upstream `.gitmodules`
++  and gitlink), tree 3ee1270de4391f34238f82ce1920d5dbf642cebe
++- Header-only C++ library (`include/cppjieba/*.hpp`) compiled into
++  `pg_jieba.dll`.
++- Copyright (c) 2013 Yanyi Wu
++- License: MIT. Commit `45809955f5a345886ec3d49cbed3ec68ced70b1c` declares
++  MIT in `README.md` / `README_EN.md` (`http://yanyiwu.mit-license.org`)
++  without a standalone root `LICENSE` file (which was removed in upstream
++  commit `56c524f7a8a3` and later restored in `23ce5c705087`). To satisfy the
++  MIT notice-inclusion condition, the MIT license text is reproduced in
++  `licenses/cppjieba-LICENSE` (repository and candidate ZIP).
++
++## limonp (vendored in `libjieba/deps/limonp/`)
++
++- Upstream: yanyiwu/limonp (vendored headers in `libjieba/deps/limonp/`).
++- Only four headers are transitively included when compiling `pg_jieba.cpp`:
++  `StringUtil.hpp`, `Logging.hpp`, `StdExtension.hpp`, and `LocalVector.hpp`.
++- Copyright (c) 2013 Yanyi Wu (`wuyanyi09@gmail.com`)
++- License: MIT. The vendored directory carries no `LICENSE` file, so the
++  MIT license text from `yanyiwu/limonp` is reproduced in
++  `licenses/limonp-LICENSE` (repository and candidate ZIP).
++- Excluded components present in the pinned `libjieba` submodule tree that
++  are NOT compiled, linked, or packaged into `pg_jieba.dll` or the candidate
++  ZIP:
++  - `libjieba/deps/limonp/Md5.hpp` (RSA Data Security, Inc. MD5 notice) —
++    not included by any header compiled into `pg_jieba.dll`.
++  - `libjieba/deps/gtest/` (GoogleTest, BSD-3-Clause) — upstream unit-test
++    harness only; not compiled, linked, or packaged.
++
++## Dictionary and model data (`libjieba/dict/*`)
++
++The following dictionary/model files from the pinned `yanyiwu/cppjieba`
++tree (`45809955f5a345886ec3d49cbed3ec68ced70b1c`) are packaged verbatim
++under `share/tsearch_data/`, matching upstream `CMakeLists.txt` install
++rules and `pg_jieba.cpp` / `pg_jieba.sql` runtime paths:
++
++- `share/tsearch_data/jieba.dict.utf8`
++  (from `libjieba/dict/jieba.dict.utf8`, blob `0015948de30f38fa97dd20adef231c1909bd8efd`)
++  — Max-Probability segmentation dictionary loaded by `pg_jieba.cpp` (`DICT_PATH = "jieba.dict"`).
++- `share/tsearch_data/jieba.hmm_model.utf8`
++  (from `libjieba/dict/hmm_model.utf8`, blob `2e1f807a0f31eeee3abe4cd1e0a0419d143af96a`)
++  — HMM segmentation model loaded by `pg_jieba.cpp` (`HMM_PATH = "jieba.hmm_model"`).
++- `share/tsearch_data/jieba.user.dict.utf8`
++  (from `libjieba/dict/user.dict.utf8`, blob `6a42ee4e06fb197d968d2bb39becad65e01b2e57`)
++  — Default user dictionary loaded by `pg_jieba.cpp` (`USER_DICT = "jieba.user.dict"`).
++- `share/tsearch_data/jieba.stop`
++  (from `libjieba/dict/stop_words.utf8`, blob `32ac9e67dc44222534de99cc298dccd4b8de9907`)
++  — Stopword list loaded by PostgreSQL's `simple` template for `jieba_stem`
++  (`stopwords = 'jieba'` in `pg_jieba.sql`).
++- `share/tsearch_data/jieba.idf.utf8`
++  (from `libjieba/dict/idf.utf8`, blob `4ca9cecfc1d4108d639f06b83d42ab930a79fa92`)
++  — IDF weight table installed by upstream `CMakeLists.txt` (not directly
++  opened by `pg_jieba.cpp` at `v2.0.1`).
++
++Not packaged:
++- `libjieba/dict/pos_dict/{char_state_tab,prob_emit,prob_start,prob_trans}.utf8`
++  exist in the pinned `cppjieba` submodule tree, but are neither installed
++  by `pg_jieba`'s `CMakeLists.txt` nor loaded by `pg_jieba.cpp` (`MixSegment`
++  looks up POS tags from `jieba.dict.utf8` via `DictTrie`).
++
++License and provenance:
++- The dictionary and model files are distributed in `yanyiwu/cppjieba`
++  under MIT and originate from Python `jieba` (`fxsjy/jieba`, Copyright (c)
++  2013 Sun Junyi, MIT), credited by both `pg_jieba/README.md` and
++  `cppjieba/README.md`. The `fxsjy/jieba` MIT license text is reproduced in
++  `licenses/jieba-LICENSE` (repository and candidate ZIP).
++- Provenance note: while `fxsjy/jieba` and `yanyiwu/cppjieba` distribute
++  these statistical dictionaries/models under MIT, neither upstream
++  documents the original training corpus provenance in per-file headers
++  (e.g., `jieba.dict.utf8` uses ICTCLAS-compatible POS tags). This should be
++  reviewed before any formal inclusion or public distribution decision.
+diff --git a/extensions/pg_jieba/licenses/cppjieba-LICENSE b/extensions/pg_jieba/licenses/cppjieba-LICENSE
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/licenses/cppjieba-LICENSE
+@@ -0,0 +1,20 @@
++The MIT License (MIT)
++
++Copyright (c) 2013 Yanyi Wu
++
++Permission is hereby granted, free of charge, to any person obtaining a copy of
++this software and associated documentation files (the "Software"), to deal in
++the Software without restriction, including without limitation the rights to
++use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
++of the Software, and to permit persons to whom the Software is furnished to do
++so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
++FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
++COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
++IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
++CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+diff --git a/extensions/pg_jieba/licenses/jieba-LICENSE b/extensions/pg_jieba/licenses/jieba-LICENSE
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/licenses/jieba-LICENSE
+@@ -0,0 +1,20 @@
++The MIT License (MIT)
++
++Copyright (c) 2013 Sun Junyi
++
++Permission is hereby granted, free of charge, to any person obtaining a copy of
++this software and associated documentation files (the "Software"), to deal in
++the Software without restriction, including without limitation the rights to
++use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
++of the Software, and to permit persons to whom the Software is furnished to do
++so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
++FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
++COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
++IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
++CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+diff --git a/extensions/pg_jieba/licenses/limonp-LICENSE b/extensions/pg_jieba/licenses/limonp-LICENSE
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/licenses/limonp-LICENSE
+@@ -0,0 +1,20 @@
++The MIT License (MIT)
++
++Copyright (c) 2013
++
++Permission is hereby granted, free of charge, to any person obtaining a copy of
++this software and associated documentation files (the "Software"), to deal in
++the Software without restriction, including without limitation the rights to
++use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
++of the Software, and to permit persons to whom the Software is furnished to do
++so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
++FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
++COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
++IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
++CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+diff --git a/extensions/pg_jieba/patches/0001-fix-jieba_lextype-palloc-size.patch b/extensions/pg_jieba/patches/0001-fix-jieba_lextype-palloc-size.patch
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/patches/0001-fix-jieba_lextype-palloc-size.patch
+@@ -0,0 +1,32 @@
++From: pgextwin candidate evaluation
++Subject: [PATCH] Fix off-by-one palloc size in jieba_lextype
++
++In upstream pg_jieba v2.0.1, jieba_lextype() allocates sizeof(LexDescr) * size
++bytes (55 * 24 = 1320 bytes on x64) and then writes the sentinel
++descr[size].lexid = 0 past the end of the allocation.
++
++When invoked via ts_token_type('jieba'), PostgreSQL runs jieba_lextype() in
++funcctx->multi_call_memory_ctx (ALLOCSET_SMALL_SIZES, allocChunkLimit = 1024),
++so 1320 bytes is allocated as a dedicated malloc() block. Writing descr[55]
++overwrites the Windows heap header immediately past the block, terminating
++the backend with STATUS_HEAP_CORRUPTION (0xC0000374) on context teardown.
++
++Allocate sizeof(LexDescr) * (size + 1) to include the trailing sentinel entry.
++---
++ pg_jieba.cpp | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/pg_jieba.cpp b/pg_jieba.cpp
++index 24c513e..9f5a87a 100644
++--- a/pg_jieba.cpp
+++++ b/pg_jieba.cpp
++@@ -351,7 +351,7 @@ Datum jieba_end(PG_FUNCTION_ARGS)
++ Datum jieba_lextype(PG_FUNCTION_ARGS)
++ {
++   auto size = jieba->GetLexTypeSize();
++-  LexDescr *descr = static_cast<LexDescr*>(palloc(sizeof(LexDescr) * size));
+++  LexDescr *descr = static_cast<LexDescr*>(palloc(sizeof(LexDescr) * (size + 1)));
++ 
++   for (int i = 1; i <= size; i++) {
++     descr[i - 1].lexid = i;
++--
+diff --git a/extensions/pg_jieba/tests/baseline-smoke.sql b/extensions/pg_jieba/tests/baseline-smoke.sql
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/tests/baseline-smoke.sql
+@@ -0,0 +1,21 @@
++SET client_encoding = 'UTF8';
++CREATE EXTENSION pg_jieba;
++SELECT 'extversion=' || extversion FROM pg_extension WHERE extname = 'pg_jieba';
++SELECT 'lextype_count=' || count(*) FROM ts_token_type('jieba');
++SELECT 'ts_parse_jieba=' || string_agg(token, '/' ORDER BY ord)
++  FROM ts_parse('jieba', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造') WITH ORDINALITY AS t(tokid, token, ord);
++SELECT 'ts_parse_jiebaqry=' || string_agg(token, '/' ORDER BY ord)
++  FROM ts_parse('jiebaqry', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造') WITH ORDINALITY AS t(tokid, token, ord);
++SELECT 'to_tsvector_jiebacfg=' || to_tsvector('jiebacfg', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造')::text;
++SELECT 'to_tsvector_jiebaqry_match=' ||
++       (to_tsvector('jiebaqry', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造')
++        @@ to_tsquery('jiebacfg', '京都 & 大学'))::text;
++SELECT 'user_dict_cloud=' ||
++       (to_tsvector('jiebacfg', '李小福是创新办主任也是云计算方面的专家')
++        @@ to_tsquery('jiebacfg', '李小福 & 云计算 & 专家'))::text;
++SELECT 'user_dict_blockchain=' ||
++       (to_tsvector('jiebacfg', '区块链技术')
++        @@ to_tsquery('jiebacfg', '区块链'))::text;
++SELECT 'stopwords_filtered=' ||
++       (NOT ('，' = ANY(tsvector_to_array(to_tsvector('jiebacfg', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造'))))
++        AND NOT ('于' = ANY(tsvector_to_array(to_tsvector('jiebacfg', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造')))))::text;
+diff --git a/extensions/pg_jieba/windows-compat.h b/extensions/pg_jieba/windows-compat.h
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/windows-compat.h
+@@ -0,0 +1,30 @@
++/* pgextwin Windows candidate compatibility header, force-included ahead of
++ * the unmodified upstream pg_jieba.cpp when compiling with MSVC.
++ *
++ * 1. Define NOMINMAX before Windows headers (pulled in via postgres.h) so
++ *    min/max macros do not break C++ std::min / std::numeric_limits::min().
++ * 2. Include <sys/stat.h> with fstat/stat renamed to microsoft_native_*
++ *    (matching PostgreSQL's port/win32_port.h) ahead of C++ STL headers,
++ *    preventing MSVC UCRT's struct stat from conflicting with win32_port.h's
++ *    redefinition of struct stat (MSVC C2011).
++ * 3. Pre-include cppjieba/Jieba.hpp (and its C++ STL and limonp header
++ *    dependencies) ahead of postgres.h so PostgreSQL's Win32 C compatibility
++ *    macros (open, stat, vsnprintf, ERROR, etc.) do not collide with MSVC C++
++ *    standard library headers (<fstream>, <cstdio>, <locale>) or cppjieba/limonp.
++ * 4. Undefine limonp's convenience macro `print` afterwards so it cannot
++ *    collide with PostgreSQL headers.
++ *
++ * No upstream file is modified. */
++#pragma once
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#define fstat microsoft_native_fstat
++#define stat microsoft_native_stat
++#include <sys/stat.h>
++#undef fstat
++#undef stat
++#include "cppjieba/Jieba.hpp"
++#ifdef print
++#undef print
++#endif
+diff --git a/extensions/pg_jieba/tests/smoke.sql b/extensions/pg_jieba/tests/smoke.sql
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/tests/smoke.sql
+@@ -0,0 +1,42 @@
++SET client_encoding = 'UTF8';
++CREATE EXTENSION pg_jieba;
++
++SELECT 'extversion=' || extversion FROM pg_extension WHERE extname = 'pg_jieba';
++
++-- Boundary check for 0001-fix-jieba_lextype-palloc-size.patch (heap-corruption guard on Windows)
++SELECT 'lextype_count=' || count(*) FROM ts_token_type('jieba');
++SELECT 'lextype_nonzero=' || (count(*) > 0)::text FROM ts_token_type('jieba');
++
++-- Standard & query parsers (grounded in #1780 baseline)
++SELECT 'ts_parse_jieba=' || string_agg(token, '/' ORDER BY ord)
++  FROM ts_parse('jieba', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造') WITH ORDINALITY AS t(tokid, token, ord);
++SELECT 'ts_parse_jiebaqry=' || string_agg(token, '/' ORDER BY ord)
++  FROM ts_parse('jiebaqry', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造') WITH ORDINALITY AS t(tokid, token, ord);
++SELECT 'to_tsvector_jiebacfg=' || to_tsvector('jiebacfg', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造')::text;
++SELECT 'to_tsvector_jiebaqry_match=' ||
++       (to_tsvector('jiebaqry', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造')
++        @@ to_tsquery('jiebacfg', '京都 & 大学'))::text;
++
++-- v2.0.1 pg_jieba.sql exposes only these two configurations; verify their actual parser bindings.
++SELECT 'jiebacfg_mapping=' || EXISTS (
++       SELECT 1 FROM pg_catalog.pg_ts_config AS c
++       JOIN pg_catalog.pg_ts_parser AS p ON p.oid=c.cfgparser
++       WHERE c.oid='jiebacfg'::regconfig AND p.prsname='jieba' AND c.cfgnamespace=p.prsnamespace)::text;
++SELECT 'jiebaqry_mapping=' || EXISTS (
++       SELECT 1 FROM pg_catalog.pg_ts_config AS c
++       JOIN pg_catalog.pg_ts_parser AS p ON p.oid=c.cfgparser
++       WHERE c.oid='jiebaqry'::regconfig AND p.prsname='jiebaqry' AND c.cfgnamespace=p.prsnamespace)::text;
++
++-- Bundled UTF-8 user dictionary & stopword filtering
++SELECT 'user_dict_cloud=' ||
++       (to_tsvector('jiebacfg', '李小福是创新办主任也是云计算方面的专家')
++        @@ to_tsquery('jiebacfg', '李小福 & 云计算 & 专家'))::text;
++SELECT 'user_dict_blockchain=' ||
++       (to_tsvector('jiebacfg', '区块链技术')
++        @@ to_tsquery('jiebacfg', '区块链'))::text;
++SELECT 'stopwords_filtered=' ||
++       (NOT ('，' = ANY(tsvector_to_array(to_tsvector('jiebacfg', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造'))))
++        AND NOT ('于' = ANY(tsvector_to_array(to_tsvector('jiebacfg', '小明硕士毕业于中国科学院计算所，后在日本京都大学深造')))))::text;
++
++DROP EXTENSION pg_jieba CASCADE;
++SELECT 'dropped_clean=' || (NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_jieba'))::text;
+diff --git a/extensions/pg_jieba/tests/test-contract.json b/extensions/pg_jieba/tests/test-contract.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/tests/test-contract.json
+@@ -0,0 +1,51 @@
++{
++  "contractVersion": 2,
++  "extension": "pg_jieba",
++  "smokeTest": {
++    "script": "tests/smoke-test.ps1"
++  },
++  "runtimeRequirements": {
++    "extensionCreation": "required",
++    "preload": "none",
++    "backgroundWorker": false,
++    "clientExecutable": {
++      "required": false,
++      "packagePaths": []
++    }
++  },
++  "testSetup": {
++    "preload": "none",
++    "backgroundWorker": false,
++    "settings": []
++  },
++  "coverage": {
++    "createExtension": "covered",
++    "backgroundWorker": "not-applicable",
++    "clientExecutable": "not-applicable",
++    "serverLogAssertions": "not-applicable",
++    "upgrade": "not-covered"
++  },
++  "functionalScenarios": [
++    {
++      "id": "pg-jieba-create-and-lextype-boundary",
++      "description": "CREATE EXTENSION pg_jieba and ts_token_type('jieba') boundary check covering 0001-fix-jieba_lextype-palloc-size.patch",
++      "evidence": [
++        "sql-result"
++      ]
++    },
++    {
++      "id": "pg-jieba-parsers-and-configs",
++      "description": "Tokenization, FTS matching, and actual parser bindings of the pinned jiebacfg and jiebaqry text search configurations",
++      "evidence": [
++        "sql-result"
++      ]
++    },
++    {
++      "id": "pg-jieba-utf8-user-dict-and-stopwords",
++      "description": "Bundled UTF-8 dictionary loading under share/tsearch_data/, user dictionary terms, stopword filtering, and clean DROP EXTENSION",
++      "evidence": [
++        "sql-result"
++      ]
++    }
++  ]
++}
+diff --git a/extensions/pg_jieba/tests/functional-smoke.ps1 b/extensions/pg_jieba/tests/functional-smoke.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/tests/functional-smoke.ps1
+@@ -0,0 +1,46 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)]
++    [string]$PgRoot,
++
++    [Parameter(Mandatory = $false)]
++    [int]$Port = 55432,
++
++    [Parameter(Mandatory = $false)]
++    [string]$Database = "postgres"
++)
++
++Set-StrictMode -Version Latest
++$ErrorActionPreference = "Stop"
++
++$psql = Join-Path $PgRoot "bin\psql.exe"
++if (-not (Test-Path -LiteralPath $psql)) {
++    throw "psql.exe not found under $PgRoot"
++}
++
++$smokeSql = Join-Path $PSScriptRoot "smoke.sql"
++$output = & $psql -h 127.0.0.1 -p $Port -d $Database -v ON_ERROR_STOP=1 -At -f $smokeSql
++if ($LASTEXITCODE -ne 0) {
++    throw "pg_jieba smoke.sql failed with exit code $LASTEXITCODE"
++}
++
++$requiredTokens = @(
++    "extversion=1.1.0",
++    "lextype_nonzero=true",
++    "to_tsvector_jiebaqry_match=true",
++    "jiebacfg_mapping=true",
++    "jiebaqry_mapping=true",
++    "user_dict_cloud=true",
++    "user_dict_blockchain=true",
++    "stopwords_filtered=true",
++    "dropped_clean=true"
++)
++
++$joined = ($output -join "`n")
++foreach ($token in $requiredTokens) {
++    if ($joined -notmatch [regex]::Escape($token)) {
++        throw "pg_jieba functional guarantee assertion missing: $token"
++    }
++}
++
++Write-Host "[pg_jieba] All $($requiredTokens.Count) functional guarantee assertions passed."
+diff --git a/extensions/zhparser/adapter.ps1 b/extensions/zhparser/adapter.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/adapter.ps1
+@@ -0,0 +1,255 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)][string]$PgRoot,
++    [Parameter(Mandatory = $true)][string]$UpstreamDir,
++    [Parameter(Mandatory = $true)][string]$BuildOutputDir,
++    [Parameter(Mandatory = $true)][ValidateSet(15,16,17,18,19)][int]$PostgreSqlMajor
++)
++$PgMajor = $PostgreSqlMajor
++$ScwsDir = Join-Path (Split-Path -Parent $UpstreamDir) 'upstream-scws'
++
++Set-StrictMode -Version Latest
++$ErrorActionPreference = 'Stop'
++[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
++
++$Name                = 'zhparser'
++$ExpectedCommit      = 'dd292fd591edbcb7ebee79d3c3cdc969e9cddced'
++$ExpectedTree        = '6219ed2b63cde58fea4c5ef800f72f2d8ef4bd81'
++$Version             = '2.3'
++$UpstreamTag         = 'v2.3'
++$ControlVersion      = '2.3'
++$UpstreamRepo        = 'amutu/zhparser'
++$LicenseSpdx         = 'PostgreSQL'
++
++$ScwsExpectedCommit  = 'a04ef5e655213eb6b07fb57761d0eac72c281ad4'
++$ScwsExpectedTree    = '668fac3b12492fb0bfae5f432c856e4c6fa6565e'
++$ScwsVersion         = '1.2.3'
++$ScwsRepo            = 'hightman/scws'
++
++function Assert-LastExit([string]$What) {
++    if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
++}
++
++function Get-NormalizedTextHash([string]$Path) {
++    $text = [IO.File]::ReadAllText($Path, [Text.UTF8Encoding]::new($false)) -replace "`r`n", "`n"
++    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($text)
++    $sha = [Security.Cryptography.SHA256]::Create()
++    try { return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '') }
++    finally { $sha.Dispose() }
++}
++
++function Copy-NormalizedText([string]$Source, [string]$Destination) {
++    $text = [IO.File]::ReadAllText($Source, [Text.UTF8Encoding]::new($false)) -replace "`r`n", "`n"
++    [IO.File]::WriteAllText($Destination, $text, [Text.UTF8Encoding]::new($false))
++}
++
++# ---- pinned upstream zhparser identity ------------------------------------
++$head = (& git -C $UpstreamDir rev-parse HEAD).Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD (zhparser)'
++$tree = (& git -C $UpstreamDir rev-parse 'HEAD^{tree}').Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD^{tree} (zhparser)'
++if ($head -cne $ExpectedCommit) { throw "Upstream zhparser commit mismatch: $head" }
++if ($tree -cne $ExpectedTree)   { throw "Upstream zhparser tree mismatch: $tree" }
++$dirty = @(& git -C $UpstreamDir status --porcelain)
++Assert-LastExit 'git status (zhparser)'
++if ($dirty.Count -ne 0) { throw "Upstream zhparser tree is dirty: $($dirty -join '; ')" }
++
++$expectedBlobs = [ordered]@{
++    'COPYRIGHT'                     = '047740bda63daaa3dd99a4a8e984516bb9cd244d'
++    'Makefile'                      = '199f34df167a67b8d1ec46188c2d45f4edfcef43'
++    'zhparser.control'              = '1e0679084322a69ca91edcd6253fde39c563d9b6'
++    'zhparser.c'                    = '77c4c4572922cd3c8c652f442d5ebf835f591599'
++    'zhparser.h'                    = 'ba9b0c9725bccb677810561afc658e569bb78e62'
++    'dict.utf8.xdb'                 = '5afe1078394164a8b16c425762e4d7345eb6fc0d'
++    'rules.utf8.ini'                = '766608c77e9e0fa738d369dc068cb9ae667abba2'
++    'zhparser--1.0.sql'             = '152ad1a41d12c4c9415240469586edf2b803d3e0'
++    'zhparser--unpackaged--1.0.sql' = '7242154e476a1412c2138b5b6b9635bd5b84a5c5'
++    'zhparser--1.0--2.0.sql'        = '9b202fc16b66a9c52cb4b3b6a49a9864f068a42b'
++    'zhparser--2.0.sql'             = 'd4183ce3cab180d3156accdde3e8413bfb65fa39'
++    'zhparser--2.0--2.1.sql'        = '29460454387d601849fc5a1c926fe886b6e920fd'
++    'zhparser--2.1.sql'             = '29e57bd7b6bc5414c71aee97182e50a653e6504d'
++    'zhparser--2.1--2.2.sql'        = 'f93c1c239b9cc8daed3c4c22eb2b85d522791fc9'
++    'zhparser--2.2.sql'             = 'e2e3e37a929741bde4aa981d89254fbacddf3787'
++    'zhparser--2.3.sql'             = 'a718e1bf046725f7d7ca286168b4c427cb12a3f3'
++}
++foreach ($rel in $expectedBlobs.Keys) {
++    $blob = (& git -C $UpstreamDir hash-object -- $rel).Trim().ToLowerInvariant()
++    Assert-LastExit "git hash-object zhparser/$rel"
++    if ($blob -cne $expectedBlobs[$rel]) {
++        throw "Upstream zhparser file is not byte-exact: $rel blob=$blob expected=$($expectedBlobs[$rel])"
++    }
++}
++Write-Host "Upstream zhparser blobs byte-exact ($($expectedBlobs.Count)/$($expectedBlobs.Count))"
++
++# ---- pinned upstream SCWS identity ----------------------------------------
++$scwsHead = (& git -C $ScwsDir rev-parse HEAD).Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD (scws)'
++$scwsTree = (& git -C $ScwsDir rev-parse 'HEAD^{tree}').Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD^{tree} (scws)'
++if ($scwsHead -cne $ScwsExpectedCommit) { throw "Upstream SCWS commit mismatch: $scwsHead" }
++if ($scwsTree -cne $ScwsExpectedTree)   { throw "Upstream SCWS tree mismatch: $scwsTree" }
++$scwsDirty = @(& git -C $ScwsDir status --porcelain)
++Assert-LastExit 'git status (scws)'
++if ($scwsDirty.Count -ne 0) { throw "Upstream SCWS tree is dirty: $($scwsDirty -join '; ')" }
++
++$expectedScwsBlobs = [ordered]@{
++    'COPYING'               = 'cca9b78e8fe847ce212879872bd244b345666292'
++    'libscws/charset.c'     = '019a305917677f3e7c6950b7ecb8328385d7a130'
++    'libscws/crc32.c'       = '7f7191c3aa5d9caf1a87dd732ce9e3c1bb63af7e'
++    'libscws/darray.c'      = '3e479d8109bfc3873a2e578ba7ead6f574aa1e82'
++    'libscws/lock.c'        = 'f8faaf69e68e079ed28f4428a031709ada1fb7f8'
++    'libscws/pool.c'        = '1c333207c57351b64a165527caffce9f000ec49a'
++    'libscws/rule.c'        = '7fedda4a368ba75258484bb0661011590b4b229b'
++    'libscws/scws.c'        = 'a97e24b464839dd42bf0090fe1f32b6497d87fd5'
++    'libscws/xdb.c'         = '71273bdec3639111339779bc318317c53d73a185'
++    'libscws/xdict.c'       = 'b9ff078cc5f924b1a68b9ba1a52a681a11ff73d9'
++    'libscws/xtree.c'       = '01a8200b5d28407f7ccc9e0000ccee4c25ca9a7c'
++    'libscws/config_win32.h'= 'da1c93f2f3e76a8c22159187cc413e20b23a1781'
++    'libscws/version.h.in'  = 'faba154e44fc45bcaee854109fb92b76b791875e'
++    'libscws/scws.h'        = '319d2f02dea2653c365ff9f4bfce3924d682d3f4'
++    'libscws/lock.h'        = '8ab0bda002917190653dbeb33b67c6443cd47985'
++}
++foreach ($rel in $expectedScwsBlobs.Keys) {
++    $blob = (& git -C $ScwsDir hash-object -- $rel).Trim().ToLowerInvariant()
++    Assert-LastExit "git hash-object scws/$rel"
++    if ($blob -cne $expectedScwsBlobs[$rel]) {
++        throw "Upstream SCWS file is not byte-exact: $rel blob=$blob expected=$($expectedScwsBlobs[$rel])"
++    }
++}
++Write-Host "Upstream SCWS blobs byte-exact ($($expectedScwsBlobs.Count)/$($expectedScwsBlobs.Count))"
++
++# Repository copies of upstream license files must match pinned trees
++$repoLicenseHash = Get-NormalizedTextHash (Join-Path $PSScriptRoot 'licenses\LICENSE')
++$upstreamLicenseHash = Get-NormalizedTextHash (Join-Path $UpstreamDir 'COPYRIGHT')
++if ($repoLicenseHash -cne $upstreamLicenseHash) { throw 'licenses/LICENSE differs from upstream COPYRIGHT' }
++
++$repoScwsCopyHash = Get-NormalizedTextHash (Join-Path $PSScriptRoot 'licenses\scws-COPYING')
++$upstreamScwsCopyHash = Get-NormalizedTextHash (Join-Path $ScwsDir 'COPYING')
++if ($repoScwsCopyHash -cne $upstreamScwsCopyHash) { throw 'licenses/scws-COPYING differs from upstream SCWS COPYING' }
++Write-Host 'Repository license copies verified against pinned upstream trees'
++
++$control = Get-Content -LiteralPath (Join-Path $UpstreamDir 'zhparser.control') -Raw
++if ($control -cnotmatch "(?m)^default_version\s*=\s*'$ControlVersion'\s*$") {
++    throw "Upstream control default_version is not $ControlVersion"
++}
++
++# ---- PostgreSQL identity --------------------------------------------------
++$pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
++if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
++$pgVersion = (& $pgConfig --version).Trim()
++Assert-LastExit 'pg_config --version'
++if ($pgVersion -notmatch "^PostgreSQL $PgMajor\.") { throw "Expected PostgreSQL $PgMajor, got: $pgVersion" }
++$includedirServer = (& $pgConfig --includedir-server).Trim()
++$includedir       = (& $pgConfig --includedir).Trim()
++$libdir           = (& $pgConfig --libdir).Trim()
++$pkglibdir        = (& $pgConfig --pkglibdir).Trim()
++$sharedir         = (& $pgConfig --sharedir).Trim()
++$bindir           = (& $pgConfig --bindir).Trim()
++Write-Host "PostgreSQL: $pgVersion"
++Write-Host "pkglibdir=$pkglibdir sharedir=$sharedir libdir=$libdir"
++
++# ---- MSVC build: static libscws + zhparser.dll ----------------------------
++$work = $BuildOutputDir
++[void][IO.Directory]::CreateDirectory($work)
++
++# Generate libscws/version.h outside the upstream checkout
++$scwsGenDir = Join-Path $work 'scws-gen'
++[void][IO.Directory]::CreateDirectory($scwsGenDir)
++$versionIn = [IO.File]::ReadAllText((Join-Path $ScwsDir 'libscws\version.h.in'), [Text.UTF8Encoding]::new($false))
++$versionOut = $versionIn.Replace('@VERSION@', $ScwsVersion).Replace('@PACKAGE_BUGREPORT@', 'http://www.xunsearch.com/scws')
++[IO.File]::WriteAllText((Join-Path $scwsGenDir 'version.h'), $versionOut, [Text.UTF8Encoding]::new($false))
++
++# Exports: Pg_magic_func plus every PG_FUNCTION_INFO_V1 symbol and its pg_finfo_
++$sourceText = Get-Content -LiteralPath (Join-Path $UpstreamDir 'zhparser.c') -Raw
++$funcNames = @([regex]::Matches($sourceText, 'PG_FUNCTION_INFO_V1\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)') |
++    ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
++if ($funcNames.Count -ne 4) { throw "Unexpected PG_FUNCTION_INFO_V1 symbol count: $($funcNames.Count)" }
++$exports = @('Pg_magic_func') + @($funcNames | ForEach-Object { $_; "pg_finfo_$_" })
++$defPath = Join-Path $work 'zhparser.def'
++[IO.File]::WriteAllLines($defPath,
++    [string[]](@('LIBRARY zhparser', 'EXPORTS') + @($exports | ForEach-Object { "    $_" })),
++    [Text.Encoding]::ASCII)
++
++$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
++$vsPath = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
++Assert-LastExit 'vswhere'
++if (-not $vsPath) { throw 'Visual Studio C++ tools not found' }
++$vsDevCmd = Join-Path $vsPath 'Common7\Tools\VsDevCmd.bat'
++Write-Host "VsDevCmd: $vsDevCmd"
++
++$scwsLibDir     = Join-Path $ScwsDir 'libscws'
++$scwsCompatHdr  = Join-Path $PSScriptRoot 'compat\scws-compat.h'
++$scwsCompatInc  = Join-Path $PSScriptRoot 'compat\scws'
++$zhCompatHdr    = Join-Path $PSScriptRoot 'compat\windows-compat.h'
++$scwsSources    = @('charset.c', 'crc32.c', 'darray.c', 'lock.c', 'pool.c',
++                    'rule.c', 'scws.c', 'xdb.c', 'xdict.c', 'xtree.c')
++$scwsLib        = Join-Path $work 'libscws.lib'
++$zhObj          = Join-Path $work 'zhparser.obj'
++$dll            = Join-Path $work 'zhparser.dll'
++
++$scwsIncludes = @($scwsCompatInc, $scwsGenDir, $scwsLibDir)
++$scwsIncludeArgs = ($scwsIncludes | ForEach-Object { '/I"' + $_ + '"' }) -join ' '
++
++$zhIncludes = @(
++    (Join-Path $includedirServer 'port\win32_msvc'),
++    (Join-Path $includedirServer 'port\win32'),
++    $includedirServer,
++    $includedir,
++    $scwsGenDir,
++    $scwsLibDir,
++    $UpstreamDir
++)
++$zhIncludeArgs = ($zhIncludes | ForEach-Object { '/I"' + $_ + '"' }) -join ' '
++
++$cmdLines = @(
++    '@echo off',
++    ('call "{0}" -arch=x64 -host_arch=x64 >nul' -f $vsDevCmd),
++    'if errorlevel 1 exit /b %errorlevel%',
++    'cl 2>&1 | findstr /C:"Version"'
++)
++
++$scwsObjs = @()
++foreach ($src in $scwsSources) {
++    $srcPath = Join-Path $scwsLibDir $src
++    $objPath = Join-Path $work ('scws_' + [IO.Path]::GetFileNameWithoutExtension($src) + '.obj')
++    $scwsObjs += $objPath
++    $cmdLines += ('cl /nologo /O2 /MD /utf-8 /std:c11 /DWIN32 /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
++        $scwsCompatHdr, $scwsIncludeArgs, $srcPath, $objPath)
++    $cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
++}
++$scwsObjArgs = ($scwsObjs | ForEach-Object { '"' + $_ + '"' }) -join ' '
++$cmdLines += ('lib /nologo /MACHINE:X64 /OUT:"{0}" {1}' -f $scwsLib, $scwsObjArgs)
++$cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
++
++$cmdLines += ('cl /nologo /O2 /MD /utf-8 /std:c11 /DWIN32 /DWIN32_NO_STATUS /D__WINDOWS__ /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /FI"{0}" {1} /c "{2}" /Fo"{3}"' -f
++    $zhCompatHdr, $zhIncludeArgs, (Join-Path $UpstreamDir 'zhparser.c'), $zhObj)
++$cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
++
++$cmdLines += ('link /nologo /DLL /MACHINE:X64 /OUT:"{0}" /DEF:"{1}" "{2}" "{3}" "{4}"' -f
++    $dll, $defPath, $zhObj, $scwsLib, (Join-Path $libdir 'postgres.lib'))
++$cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
++$cmdLines += ('dumpbin /nologo /exports "{0}"' -f $dll)
++$cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
++$cmdLines += ('dumpbin /nologo /dependents "{0}"' -f $dll)
++$cmdLines += 'if errorlevel 1 exit /b %errorlevel%'
++
++$cmdPath = Join-Path $work 'build.cmd'
++[IO.File]::WriteAllLines($cmdPath, [string[]]$cmdLines, [Text.Encoding]::ASCII)
++$buildOutput = @(& cmd.exe /d /c $cmdPath 2>&1)
++$buildExit = $LASTEXITCODE
++$buildOutput | ForEach-Object { Write-Host $_ }
++if ($buildExit -ne 0 -or -not (Test-Path -LiteralPath $dll)) {
++    throw "MSVC build failed with exit code $buildExit"
++}
++$dumpText = $buildOutput -join "`n"
++foreach ($symbol in $exports) {
++    if ($dumpText -notmatch ('(?m)\s' + [regex]::Escape($symbol) + '\s*$')) {
++        throw "Required DLL export missing: $symbol"
++    }
++}
++if ($dumpText -match '(?i)scws\.dll') {
++    throw 'Unexpected dynamic SCWS DLL dependency detected; expected static linking'
++}
++$dllHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash.ToLowerInvariant()
++$dllSize = (Get-Item -LiteralPath $dll).Length
++Write-Host "DLL built: $dllSize bytes sha256=$dllHash; $($exports.Count) exports verified; SCWS statically linked"
+diff --git a/extensions/zhparser/extension.json b/extensions/zhparser/extension.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/extension.json
+@@ -0,0 +1,152 @@
++{
++  "schemaVersion": 1,
++  "name": "zhparser",
++  "upstream": {
++    "repository": "amutu/zhparser",
++    "ref": "v2.3",
++    "version": "2.3",
++    "commit": "dd292fd591edbcb7ebee79d3c3cdc969e9cddced"
++  },
++  "postgresql": {
++    "majors": [
++      15,
++      16,
++      17,
++      18,
++      19
++    ]
++  },
++  "windows": {
++    "architecture": "x64"
++  },
++  "build": {
++    "distribution": "dll-sql"
++  },
++  "adapter": {
++    "path": "adapter.ps1"
++  },
++  "packaging": {
++    "files": [
++      {
++        "source": "buildOutput",
++        "path": "zhparser.dll",
++        "destination": "lib/zhparser.dll",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "upstream",
++        "path": "zhparser.control",
++        "destination": "share/extension/zhparser.control",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "upstream",
++        "path": "zhparser--*.sql",
++        "destination": "share/extension/{fileName}",
++        "targets": [
++          "install",
++          "zip"
++        ],
++        "expectedCount": 9
++      },
++      {
++        "source": "upstream",
++        "path": "dict.utf8.xdb",
++        "destination": "share/tsearch_data/dict.utf8.xdb",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "upstream",
++        "path": "rules.utf8.ini",
++        "destination": "share/tsearch_data/rules.utf8.ini",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/LICENSE",
++        "destination": "LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/scws-COPYING",
++        "destination": "licenses/scws-COPYING",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/THIRD-PARTY-NOTICES.md",
++        "destination": "THIRD-PARTY-NOTICES.md",
++        "targets": [
++          "zip"
++        ]
++      }
++    ],
++    "sqlVersion": "2.3",
++    "packageInfo": [
++      "zhparser {version} Windows x64 (unofficial pgextwin build)",
++      "Upstream repository: {upstreamRepository}",
++      "Upstream ref: {upstreamRef}",
++      "Upstream commit: {upstreamCommit}",
++      "Upstream tree: 6219ed2b63cde58fea4c5ef800f72f2d8ef4bd81",
++      "SCWS dependency (statically linked): hightman/scws tag 1.2.3",
++      "SCWS commit: a04ef5e655213eb6b07fb57761d0eac72c281ad4",
++      "SCWS tree: 668fac3b12492fb0bfae5f432c856e4c6fa6565e",
++      "PostgreSQL major: {pgMajor}",
++      "PostgreSQL tested: {pgTested}",
++      "Architecture: {architecture}",
++      "License: PostgreSQL (zhparser) + BSD-3-Clause / PHP-3.01 & UW notices in libscws/lock.c; see LICENSE, licenses/scws-COPYING and THIRD-PARTY-NOTICES.md",
++      "dict.utf8.xdb sha256: fd76a689f996c4e68ce53325a6a24dc652a678b1e7f676e4c5ca76265609a3e2",
++      "rules.utf8.ini sha256: 45395f794226581fb1cc02b44ae1481804152511fc59fa677e2f7b755440479c",
++      "Install by copying:",
++      "  - lib/zhparser.dll -> PostgreSQL lib directory",
++      "  - share/extension/* -> PostgreSQL share/extension directory",
++      "  - share/tsearch_data/* -> PostgreSQL share/tsearch_data directory",
++      "Then run CREATE EXTENSION zhparser."
++    ]
++  },
++  "tests": {
++    "contract": "tests/test-contract.json",
++    "smokeTest": "tests/smoke-test.ps1"
++  },
++  "license": {
++    "verifyAgainstUpstream": true,
++    "files": [
++      {
++        "repositoryPath": "licenses/LICENSE",
++        "upstreamPath": "COPYRIGHT"
++      },
++      {
++        "repositoryPath": "licenses/scws-COPYING",
++        "origin": "packaging",
++        "sha256": "087453ca4ebef0041a0b1d3a5040d30bbdc09b5b6656a51f89b3fefc1593107f"
++      },
++      {
++        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
++        "origin": "packaging",
++        "sha256": "18b8e32333b0f48e6cff0bb037473cf59a8b6400b3e2fbaa11cfbb3f217215d5"
++      }
++    ]
++  },
++  "watch": {
++    "strategy": "releases",
++    "prereleases": false,
++    "stableTagPattern": "^v(?P<version>[0-9]+\\.[0-9]+(?:\\.[0-9]+)?)$"
++  }
++}
+diff --git a/extensions/zhparser/licenses/LICENSE b/extensions/zhparser/licenses/LICENSE
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/licenses/LICENSE
+@@ -0,0 +1,20 @@
++zhparser
++
++Portions Copyright (c) 2012-2013, Jov(amutu@amutu.com)
++
++Permission to use, copy, modify, and distribute this software and its
++documentation for any purpose, without fee, and without a written agreement
++is hereby granted, provided that the above copyright notice and this
++paragraph and the following two paragraphs appear in all copies.
++
++IN NO EVENT SHALL THE UNIVERSITY OF CALIFORNIA BE LIABLE TO ANY PARTY FOR
++DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING
++LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS
++DOCUMENTATION, EVEN IF THE UNIVERSITY OF CALIFORNIA HAS BEEN ADVISED OF THE
++POSSIBILITY OF SUCH DAMAGE.
++
++THE UNIVERSITY OF CALIFORNIA SPECIFICALLY DISCLAIMS ANY WARRANTIES,
++INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY
++AND FITNESS FOR A PARTICULAR PURPOSE.  THE SOFTWARE PROVIDED HEREUNDER IS
++ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
++PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
+diff --git a/extensions/zhparser/licenses/THIRD-PARTY-NOTICES.md b/extensions/zhparser/licenses/THIRD-PARTY-NOTICES.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/licenses/THIRD-PARTY-NOTICES.md
+@@ -0,0 +1,141 @@
++# Third-party notices: zhparser candidate
++
++This candidate ZIP is an unofficial pgextwin Windows x64 build. It is not an
++official upstream release and not yet a formal pgextwin inclusion.
++
++## zhparser v2.3
++
++- Upstream: `amutu/zhparser`, tag `v2.3`,
++  commit `dd292fd591edbcb7ebee79d3c3cdc969e9cddced`,
++  tree `6219ed2b63cde58fea4c5ef800f72f2d8ef4bd81`
++- Copyright: Portions Copyright (c) 2012-2013, Jov(amutu@amutu.com)
++  (README.md lists 2012-2017)
++- License: PostgreSQL License. The full license text is in `LICENSE` at the
++  root of this ZIP and in `extensions/zhparser/licenses/LICENSE` in the
++  staging repository, byte-identical to the upstream `COPYRIGHT` file
++  (blob `047740bda63daaa3dd99a4a8e984516bb9cd244d`).
++- No upstream source file was modified. Build additions by pgextwin:
++  `compat/windows-compat.h` (force-included PG header ordering and
++  `PGDLLEXPORT` declarations for the four `PG_FUNCTION_INFO_V1` entry points)
++  and a generated linker `.def` export list.
++
++## SCWS 1.2.3 (statically linked into `zhparser.dll`)
++
++- Upstream: `hightman/scws`, tag `1.2.3`,
++  commit `a04ef5e655213eb6b07fb57761d0eac72c281ad4`,
++  tree `668fac3b12492fb0bfae5f432c856e4c6fa6565e`
++- Copyright: Copyright (C) 2010-2013 by hightman / Copyright (C) 2007-2013,
++  hightman (`COPYING`); `configure.ac` lists 2007-2016.
++- License: BSD-3-Clause. The full upstream `COPYING` text is reproduced
++  byte-identically in `licenses/scws-COPYING` in this ZIP and in
++  `extensions/zhparser/licenses/scws-COPYING` in the staging repository
++  (blob `cca9b78e8fe847ce212879872bd244b345666292`).
++- Note on upstream `web/about.php`: `web/about.php` in the SCWS 1.2.3 tree
++  states that SCWS has been officially released under the BSD open-source
++  license since 1.1.9 (`COPYING` is BSD-3-Clause), while an older Chinese
++  paragraph in `web/about.php` still mentions not modifying/porting `libscws`
++  without consent. This candidate builds `libscws` from the unmodified
++  upstream source files and statically links it into `zhparser.dll` using
++  separate added build shims only: `compat/scws-compat.h` (renaming SCWS
++  `pstrdup` to `scws_pstrdup` to avoid collision with PostgreSQL's `pstrdup`,
++  forcing `_O_BINARY` on `open()` in `xdb.c` for binary `.xdb` reads on
++  Windows, and pre-including `<math.h>`/`<windows.h>` ahead of
++  `config_win32.h`), `compat/scws/unistd.h` (for `xdict.c`'s unconditional
++  `#include <unistd.h>`), and a generated `version.h` from `version.h.in`.
++
++### Sub-components within SCWS 1.2.3 (`libscws`)
++
++1. **`libscws/lock.c` and `libscws/lock.h` (PHP License v3.01 + University of
++   Washington notice)**
++   - These two files in upstream `hightman/scws` carry the PHP Version 5
++     header (`Copyright (c) 1997-2007 The PHP Group`, Author: Sascha
++     Schumann `<sascha@schumann.cx>`, PHP License v3.01,
++     `http://www.php.net/license/3_01.txt`).
++   - Required PHP License v3.01 acknowledgment:
++     > This product includes PHP software, freely available from
++     > `<http://www.php.net/software/>`.
++   - The `#elif defined(WIN32)` section of `libscws/lock.c` (compiled in
++     this Windows build) additionally contains the following notice,
++     reproduced verbatim:
++
++     ```text
++     Program:   Unix compatibility routines
++
++     Author:  Mark Crispin
++          Networks and Distributed Computing
++          Computing & Communications
++          University of Washington
++          Administration Building, AG-44
++          Seattle, WA  98195
++          Internet: MRC@CAC.Washington.EDU
++
++     Date:    14 September 1996
++     Last Edited: 14 August 1997
++
++     Copyright 1997 by the University of Washington
++
++      Permission to use, copy, modify, and distribute this software and its
++     documentation for any purpose and without fee is hereby granted, provided
++     that the above copyright notice appears in all copies and that both the
++     above copyright notice and this permission notice appear in supporting
++     documentation, and that the name of the University of Washington not be
++     used in advertising or publicity pertaining to distribution of the software
++     without specific, written prior permission.  This software is made available
++     "as is", and
++     THE UNIVERSITY OF WASHINGTON DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED,
++     WITH REGARD TO THIS SOFTWARE, INCLUDING WITHOUT LIMITATION ALL IMPLIED
++     WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE, AND IN
++     NO EVENT SHALL THE UNIVERSITY OF WASHINGTON BE LIABLE FOR ANY SPECIAL,
++     INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
++     LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, TORT
++     (INCLUDING NEGLIGENCE) OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
++     WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
++     ```
++
++   - Note for formal inclusion review: because `libscws/lock.c` carries the
++     PHP License v3.01 header (with its naming/endorsement and acknowledgment
++     clauses), formal pgextwin inclusion/publication should confirm
++     acceptability of the PHP-3.01 notice in `libscws`.
++
++2. **`libscws/crc32.c`**
++   - Carries attribution comment:
++     `Original code by Spencer Garrett <srg@quick.com>` (AUTODIN II CRC-32
++     table), distributed in SCWS under `COPYING`.
++
++## Bundled tsearch data files (`share/tsearch_data/`)
++
++1. **`rules.utf8.ini`**
++   - Bundled byte-exact from `amutu/zhparser` `v2.3`
++     (blob `766608c77e9e0fa738d369dc068cb9ae667abba2`, 4,396 bytes,
++     sha256 `45395f794226581fb1cc02b44ae1481804152511fc59fa677e2f7b755440479c`).
++   - Originates from `hightman/scws` `etc/rules.utf8.ini` (imported into
++     `amutu/zhparser` on 2013-02-24; differs from SCWS 1.2.3's
++     `etc/rules.utf8.ini` by two `[attrs]` lines added later in SCWS).
++   - Covered by SCWS's BSD-3-Clause license (`licenses/scws-COPYING`) and
++     `amutu/zhparser`'s `COPYRIGHT` (`LICENSE`).
++
++2. **`dict.utf8.xdb`**
++   - Bundled byte-exact from `amutu/zhparser` `v2.3`
++     (blob `5afe1078394164a8b16c425762e4d7345eb6fc0d`, 14,315,393 bytes,
++     sha256 `fd76a689f996c4e68ce53325a6a24dc652a678b1e7f676e4c5ca76265609a3e2`).
++   - Provenance as documented upstream:
++     - `amutu/zhparser` committed `dict.utf8.xdb` on 2013-10-23 (`CHANGELOG`
++       0.1.3: "add the Chinese dict for SCWS") and its `README.md` points to
++       `http://www.xunsearch.com/scws/download.php` for SCWS XDB dictionaries.
++       `amutu/zhparser` does not include a separate per-file license header or
++       data-license notice for `dict.utf8.xdb`.
++     - In `hightman/scws` (`1.2.3`), `web/download.php` distributes the
++       general-purpose Simplified Chinese UTF-8 XDB dictionary
++       (`scws-dict-chs-utf8.tar.bz2`, ~280k words) separately from the git
++       source tree; `README.md` describes it as a self-collected general
++       internet vocabulary word-frequency dictionary provided free of charge;
++       `web/about.php` states that the software and all code and files
++       including dictionaries (`词典`) and rule set files (`规则集文件`) were
++       independently created by `hightman` and released under the BSD license
++       since version 1.1.9.
++   - Caveat for formal inclusion review: neither `amutu/zhparser` nor the
++     binary `dict.utf8.xdb` file carries an explicit per-file license header
++     or underlying corpus attribution breakdown, and SCWS distributes the XDB
++     tarball outside the `hightman/scws` git repository. Redistribution
++     clearance for bundling `dict.utf8.xdb` should be confirmed explicitly
++     before any formal pgextwin inclusion or publication.
+diff --git a/extensions/zhparser/licenses/scws-COPYING b/extensions/zhparser/licenses/scws-COPYING
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/licenses/scws-COPYING
+@@ -0,0 +1,36 @@
++SCWS LICENSE
++============
++$Id$
++
++SCWS 是一个免费开源的中文分词组件，在以下描述的 BSD 许可证的条款下发布。
++Copyright (C) 2007-2013，著作权由 hightman 所有，著作权人保留一切相关权利。
++
++Copyright (C) 2010-2013 by hightman
++All rights reserved.
++
++Redistribution and use in source and binary forms, with or without
++modification, are permitted provided that the following conditions
++are met:
++
++ * Redistributions of source code must retain the above copyright
++   notice, this list of conditions and the following disclaimer.
++ * Redistributions in binary form must reproduce the above copyright
++   notice, this list of conditions and the following disclaimer in
++   the documentation and/or other materials provided with the 
++   distribution.
++ * Neither the name of hightman nor the names of its contributors 
++   may be used to endorse or promote products derived from this 
++   software without specific prior written permission.
++
++THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT 
++LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE 
++COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
++LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
++CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE 
++POSSIBILITY OF SUCH DAMAGE.
+diff --git a/extensions/zhparser/compat/scws-compat.h b/extensions/zhparser/compat/scws-compat.h
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/compat/scws-compat.h
+@@ -0,0 +1,43 @@
++/* pgextwin Windows candidate compatibility header, force-included ahead of
++ * each unmodified upstream hightman/scws 1.2.3 libscws/*.c translation unit
++ * when compiling with MSVC for static linking into zhparser.dll.
++ *
++ * 1. Includes <windows.h> (with WIN32_LEAN_AND_MEAN so lock.c's <winsock.h>
++ *    does not conflict), <io.h>, <fcntl.h>, <stdarg.h>, and <math.h> before
++ *    SCWS's config_win32.h (which defines `#define logf(x) ...` that would
++ *    otherwise collide with MSVC <math.h>'s logf declaration).
++ * 2. Renames SCWS pool.c's `pstrdup` to `scws_pstrdup` so static linking into
++ *    zhparser.dll cannot collide with PostgreSQL's `pstrdup` in postgres.lib
++ *    (matching zhparser.h's `#define pstrdup scws_pstrdup`).
++ * 3. Wraps POSIX `open()` (used only in libscws/xdb.c for binary .xdb files)
++ *    to include _O_BINARY on Windows, preventing MSVC CRT text-mode translation
++ *    (CRLF / 0x1A EOF truncation) from corrupting dict.utf8.xdb reads.
++ *
++ * No upstream file is modified. */
++#pragma once
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#include <windows.h>
++#include <io.h>
++#include <fcntl.h>
++#include <stdarg.h>
++#include <math.h>
++
++#define pstrdup scws_pstrdup
++
++static __inline int scws_win32_open(const char *path, int oflag, ...)
++{
++    if (oflag & _O_CREAT)
++    {
++        int pmode;
++        va_list ap;
++        va_start(ap, oflag);
++        pmode = va_arg(ap, int);
++        va_end(ap);
++        return _open(path, oflag | _O_BINARY, pmode);
++    }
++    return _open(path, oflag | _O_BINARY);
++}
++
++#define open scws_win32_open
+diff --git a/extensions/zhparser/compat/scws/unistd.h b/extensions/zhparser/compat/scws/unistd.h
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/compat/scws/unistd.h
+@@ -0,0 +1,8 @@
++/* pgextwin Windows candidate shim header for compiling unmodified upstream
++ * hightman/scws 1.2.3 libscws/xdict.c with MSVC.
++ * SCWS 1.2.3 added an unconditional `#include <unistd.h>` in libscws/xdict.c
++ * outside `#ifndef WIN32`. Placed on the include path for libscws only.
++ * No upstream file is modified. */
++#pragma once
++#include <io.h>
++#include <process.h>
+diff --git a/extensions/zhparser/compat/windows-compat.h b/extensions/zhparser/compat/windows-compat.h
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/compat/windows-compat.h
+@@ -0,0 +1,19 @@
++/* pgextwin Windows candidate compatibility header, force-included ahead of
++ * the unmodified upstream zhparser.c when compiling with MSVC.
++ *
++ * 1. Includes postgres.h and fmgr.h before zhparser.h -> scws.h so that
++ *    PostgreSQL's Win32/socket headers initialize first and PG's pstrdup()
++ *    declaration is established cleanly before zhparser.h temporarily maps
++ *    pstrdup -> scws_pstrdup around scws.h.
++ * 2. Forward-declares the four PG_FUNCTION_INFO_V1 entry points with
++ *    PGDLLEXPORT so MSVC does not reject subsequent non-PGDLLEXPORT
++ *    declarations/definitions with C2375.
++ *
++ * No upstream file is modified. */
++#pragma once
++#include "postgres.h"
++#include "fmgr.h"
++extern PGDLLEXPORT Datum zhprs_start(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum zhprs_getlexeme(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum zhprs_end(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum zhprs_lextype(PG_FUNCTION_ARGS);
+diff --git a/extensions/zhparser/tests/baseline-smoke.sql b/extensions/zhparser/tests/baseline-smoke.sql
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/tests/baseline-smoke.sql
+@@ -0,0 +1,41 @@
++\encoding UTF8
++CREATE EXTENSION zhparser;
++SELECT 'extversion=' || extversion FROM pg_extension WHERE extname = 'zhparser';
++
++SELECT 'tokentypes_count=' || count(*) FROM ts_token_type('zhparser');
++SELECT 'tokentype_n=' || alias || ':' || description FROM ts_token_type('zhparser') WHERE alias = 'n';
++
++CREATE TEXT SEARCH CONFIGURATION testzhcfg (PARSER = zhparser);
++ALTER TEXT SEARCH CONFIGURATION testzhcfg ADD MAPPING FOR n,v,a,i,e,l WITH simple;
++
++SELECT 'parse_tokens=' || string_agg(tokid::text || ':' || token, '|' ORDER BY ord)
++FROM ts_parse('zhparser', 'hello world! 2010年保障房建设在全国范围内获全面启动') WITH ORDINALITY AS t(tokid, token, ord);
++
++SELECT 'dict_multiword_ok=' || (
++    EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '保障')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '全国')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '范围')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '全面')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '启动')
++);
++
++SELECT 'rules_special_cpp=' || EXISTS (
++    SELECT 1 FROM ts_parse('zhparser', 'C++编程语言') WHERE token = 'C++'
++);
++
++SELECT 'fts_match=' || (
++    to_tsvector('testzhcfg', '“今年保障房新开工数量虽然有所下调，但实际的年度在建规模以及竣工规模会超以往年份，相对应的对资金的需求也会创历史纪录。”陈国强说。在他看来，与2011年相比，2012年的保障房建设在资金配套上的压力将更为严峻。')
++    @@ plainto_tsquery('testzhcfg', '保障 资金 压力')
++);
++
++SELECT 'fts_tsquery=' || to_tsquery('testzhcfg', '保障房资金压力')::text;
++SELECT 'fts_tsvector=' || to_tsvector('testzhcfg', '保障房建设在全国范围内全面启动')::text;
++
++SET zhparser.punctuation_ignore = true;
++SELECT 'punct_ignored=' || NOT EXISTS (
++    SELECT 1 FROM ts_parse('zhparser', 'hello world! 保障房建设。') WHERE token IN ('!', '。')
++);
++RESET zhparser.punctuation_ignore;
++
++DROP EXTENSION zhparser CASCADE;
++SELECT 'dropped_clean=' || NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'zhparser');
+diff --git a/extensions/zhparser/tests/smoke.sql b/extensions/zhparser/tests/smoke.sql
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/tests/smoke.sql
+@@ -0,0 +1,49 @@
++\encoding UTF8
++CREATE EXTENSION zhparser;
++SELECT 'extversion=' || extversion FROM pg_extension WHERE extname = 'zhparser';
++
++SELECT 'tokentypes_count=' || count(*) FROM ts_token_type('zhparser');
++SELECT 'tokentype_n=' || alias || ':' || description FROM ts_token_type('zhparser') WHERE alias = 'n';
++
++CREATE TEXT SEARCH CONFIGURATION testzhcfg (PARSER = zhparser);
++ALTER TEXT SEARCH CONFIGURATION testzhcfg ADD MAPPING FOR n,v,a,i,e,l WITH simple;
++
++-- Grounded in #1782 baseline: dict.utf8.xdb multiword segmentation & rules.utf8.ini special rule
++SELECT 'parse_tokens=' || string_agg(tokid::text || ':' || token, '|' ORDER BY ord)
++FROM ts_parse('zhparser', 'hello world! 2010年保障房建设在全国范围内获全面启动') WITH ORDINALITY AS t(tokid, token, ord);
++
++SELECT 'dict_multiword_ok=' || (
++    EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '保障')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '全国')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '范围')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '全面')
++    AND EXISTS (SELECT 1 FROM ts_parse('zhparser', '2010年保障房建设在全国范围内获全面启动') WHERE token = '启动')
++);
++
++SELECT 'rules_special_cpp=' || EXISTS (
++    SELECT 1 FROM ts_parse('zhparser', 'C++编程语言') WHERE token = 'C++'
++);
++
++SELECT 'fts_match=' || (
++    to_tsvector('testzhcfg', '“今年保障房新开工数量虽然有所下调，但实际的年度在建规模以及竣工规模会超以往年份，相对应的对资金的需求也会创历史纪录。”陈国强说。在他看来，与2011年相比，2012年的保障房建设在资金配套上的压力将更为严峻。')
++    @@ plainto_tsquery('testzhcfg', '保障 资金 压力')
++);
++
++SELECT 'fts_tsquery=' || to_tsquery('testzhcfg', '保障房资金压力')::text;
++SELECT 'fts_tsvector=' || to_tsvector('testzhcfg', '保障房建设在全国范围内全面启动')::text;
++
++-- GUC toggles grounded in #1782 and #1867 functional-guarantee checklist
++SET zhparser.punctuation_ignore = true;
++SELECT 'punct_ignored=' || NOT EXISTS (
++    SELECT 1 FROM ts_parse('zhparser', 'hello world! 保障房建设。') WHERE token IN ('!', '。')
++);
++RESET zhparser.punctuation_ignore;
++
++SET zhparser.multi_short = true;
++SELECT 'multi_short_ok=' || (
++    SELECT count(*) >= 2 FROM ts_parse('zhparser', '保障房建设')
++);
++RESET zhparser.multi_short;
++
++DROP EXTENSION zhparser CASCADE;
++SELECT 'dropped_clean=' || NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'zhparser');
+diff --git a/extensions/zhparser/tests/test-contract.json b/extensions/zhparser/tests/test-contract.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/tests/test-contract.json
+@@ -0,0 +1,51 @@
++{
++  "contractVersion": 2,
++  "extension": "zhparser",
++  "smokeTest": {
++    "script": "tests/smoke-test.ps1"
++  },
++  "runtimeRequirements": {
++    "extensionCreation": "required",
++    "preload": "none",
++    "backgroundWorker": false,
++    "clientExecutable": {
++      "required": false,
++      "packagePaths": []
++    }
++  },
++  "testSetup": {
++    "preload": "none",
++    "backgroundWorker": false,
++    "settings": []
++  },
++  "coverage": {
++    "createExtension": "covered",
++    "backgroundWorker": "not-applicable",
++    "clientExecutable": "not-applicable",
++    "serverLogAssertions": "not-applicable",
++    "upgrade": "not-covered"
++  },
++  "functionalScenarios": [
++    {
++      "id": "zhparser-create-and-tokentypes",
++      "description": "CREATE EXTENSION zhparser and ts_token_type('zhparser') verification",
++      "evidence": [
++        "sql-result"
++      ]
++    },
++    {
++      "id": "zhparser-scws-dict-and-rules-fts",
++      "description": "Binary dict.utf8.xdb and rules.utf8.ini loading under share/tsearch_data/, multiword segmentation, C++ special rule, and FTS matching",
++      "evidence": [
++        "sql-result"
++      ]
++    },
++    {
++      "id": "zhparser-guc-toggles-and-clean-drop",
++      "description": "GUC toggles (zhparser.punctuation_ignore, zhparser.multi_short) and clean DROP EXTENSION",
++      "evidence": [
++        "sql-result"
++      ]
++    }
++  ]
++}
+diff --git a/extensions/zhparser/tests/functional-smoke.ps1 b/extensions/zhparser/tests/functional-smoke.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/tests/functional-smoke.ps1
+@@ -0,0 +1,49 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)]
++    [string]$PgRoot,
++
++    [Parameter(Mandatory = $false)]
++    [Alias("PgPort")]
++    [int]$Port = 55432,
++
++    [Parameter(Mandatory = $false)]
++    [int]$PostgreSqlMajor = 18,
++
++    [Parameter(Mandatory = $false)]
++    [string]$Database = "postgres"
++)
++
++Set-StrictMode -Version Latest
++$ErrorActionPreference = "Stop"
++
++$psql = Join-Path $PgRoot "bin\psql.exe"
++if (-not (Test-Path -LiteralPath $psql)) {
++    throw "psql.exe not found under $PgRoot"
++}
++
++$smokeSql = Join-Path $PSScriptRoot "smoke.sql"
++$output = & $psql -h 127.0.0.1 -p $Port -U postgres -d $Database -v ON_ERROR_STOP=1 -At -f $smokeSql
++if ($LASTEXITCODE -ne 0) {
++    throw "zhparser smoke.sql failed with exit code $LASTEXITCODE"
++}
++
++$requiredTokens = @(
++    "extversion=2.3",
++    "tokentype_n=n:noun",
++    "dict_multiword_ok=t",
++    "rules_special_cpp=t",
++    "fts_match=t",
++    "punct_ignored=t",
++    "multi_short_ok=t",
++    "dropped_clean=t"
++)
++
++$joined = ($output -join "`n")
++foreach ($token in $requiredTokens) {
++    if ($joined -notmatch [regex]::Escape($token)) {
++        throw "zhparser functional guarantee assertion missing: $token"
++    }
++}
++
++Write-Host "[zhparser] All $($requiredTokens.Count) functional guarantee assertions passed."
+diff --git a/extensions/pg_jieba/tests/smoke-test.ps1 b/extensions/pg_jieba/tests/smoke-test.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_jieba/tests/smoke-test.ps1
+@@ -0,0 +1,78 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory=$true)][string]$PgRoot,
++    [Parameter(Mandatory=$true)][int]$PgPort,
++    [Parameter(Mandatory=$true)][ValidateSet(15,16,17,18,19)][int]$PostgreSqlMajor
++)
++Set-StrictMode -Version Latest
++$ErrorActionPreference='Stop'
++$root=[IO.Directory]::CreateTempSubdirectory('pgextwin-pg_jieba-').FullName
++$data=Join-Path $root 'data'
++$log=Join-Path $root 'postgres.log'
++$bin=Join-Path $PgRoot 'bin'
++$pgCtl=Join-Path $bin 'pg_ctl.exe'
++$psql=Join-Path $bin 'psql.exe'
++$env:PGUSER='postgres'
++$env:PGCLIENTENCODING='UTF8'
++function Run-Bounded([string]$Exe,[string[]]$ArgsList,[int]$Seconds,[string]$Label) {
++ if (@($ArgsList | Where-Object { $_.Contains('"') }).Count) { throw 'Unexpected quoted process argument' }
++ $quoted=($ArgsList | ForEach-Object { '"' + $_ + '"' }) -join ' '
++ $stdout=Join-Path $root "$Label.stdout"
++ $stderr=Join-Path $root "$Label.stderr"
++ $proc=Start-Process -FilePath $Exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
++ try {
++  if (-not $proc.WaitForExit($Seconds*1000)) {
++   $proc.Kill($true)
++   $null=$proc.WaitForExit(30000)
++   throw "$Label timed out"
++  }
++  if ($proc.ExitCode -ne 0) {
++   Get-Content -LiteralPath $stdout -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   Get-Content -LiteralPath $stderr -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   throw "$Label failed ($($proc.ExitCode))"
++  }
++ } finally { $proc.Dispose() }
++}
++
++try {
++    $version=(& (Join-Path $bin 'pg_config.exe') --version).Trim()
++    if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL '+$PostgreSqlMajor+'\.')) {throw 'Unexpected PostgreSQL distribution'}
++    Run-Bounded (Join-Path $bin 'initdb.exe') @('-D',$data,'-U','postgres','--auth=trust','-E','UTF8','--locale=C','--no-instructions') 120 'initdb'
++    Run-Bounded $pgCtl @('-D',$data,'-l',$log,'-o',"-p $PgPort -c listen_addresses=127.0.0.1",'-w','-t','45','start') 65 'baseline-start'
++    $baseline=Join-Path $root 'baseline-raw.txt'
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-f',(Join-Path $PSScriptRoot 'baseline-smoke.sql'),'-o',$baseline) 120 'baseline-smoke'
++    $smokeText=([IO.File]::ReadAllText($baseline,[Text.UTF8Encoding]::new($false)) -replace "`r`n","`n").TrimEnd("`n")
++    $smokeChecks = @(
++        'extversion=1.1.0',
++        'lextype_count=55',
++        'ts_parse_jieba=小明/硕士/毕业/于/中国科学院/计算所/，/后/在/日本京都大学/深造',
++        'ts_parse_jiebaqry=小明/硕士/毕业/于/中国/科学/学院/科学院/中国科学院/计算/计算所/，/后/在/日本/京都/大学/日本京都大学/深造',
++        'to_tsvector_jiebacfg=',
++        "'中国科学院'",
++        "'日本京都大学'",
++        'to_tsvector_jiebaqry_match=true',
++        'user_dict_cloud=true',
++        'user_dict_blockchain=true',
++        'stopwords_filtered=true'
++    )
++    foreach ($check in $smokeChecks) {
++        if ($smokeText -notmatch [regex]::Escape($check)) {throw "Original baseline smoke assertion missing: $check"}
++    }
++    Write-Host "PASS: pg_jieba baseline 11/11"
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','CREATE DATABASE pg_jieba_contract') 45 'functional-db'
++    Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'functional-smoke.ps1'),'-PgRoot',$PgRoot,'-Port',([string]$PgPort),'-Database','pg_jieba_contract') 120 'functional-smoke'
++    $result=Get-Content -LiteralPath (Join-Path $root 'functional-smoke.stdout') -Raw
++    if ($result -notmatch [regex]::Escape('[pg_jieba] All 9 functional guarantee assertions passed.')) {throw 'Existing functional result differs'}
++    Write-Host $result
++} finally {
++    try {
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {
++            Run-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'stop'
++        }
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {throw 'Owned smoke PostgreSQL server did not stop'}
++    } finally {
++        if (!(Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) -and (Test-Path -LiteralPath $root)) {
++            Remove-Item -LiteralPath $root -Recurse -Force
++        }
++    }
++}
+diff --git a/extensions/zhparser/tests/smoke-test.ps1 b/extensions/zhparser/tests/smoke-test.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/zhparser/tests/smoke-test.ps1
+@@ -0,0 +1,77 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory=$true)][string]$PgRoot,
++    [Parameter(Mandatory=$true)][int]$PgPort,
++    [Parameter(Mandatory=$true)][ValidateSet(15,16,17,18,19)][int]$PostgreSqlMajor
++)
++Set-StrictMode -Version Latest
++$ErrorActionPreference='Stop'
++$root=[IO.Directory]::CreateTempSubdirectory('pgextwin-zhparser-').FullName
++$data=Join-Path $root 'data'
++$log=Join-Path $root 'postgres.log'
++$bin=Join-Path $PgRoot 'bin'
++$pgCtl=Join-Path $bin 'pg_ctl.exe'
++$psql=Join-Path $bin 'psql.exe'
++$env:PGUSER='postgres'
++$env:PGCLIENTENCODING='UTF8'
++function Run-Bounded([string]$Exe,[string[]]$ArgsList,[int]$Seconds,[string]$Label) {
++ if (@($ArgsList | Where-Object { $_.Contains('"') }).Count) { throw 'Unexpected quoted process argument' }
++ $quoted=($ArgsList | ForEach-Object { '"' + $_ + '"' }) -join ' '
++ $stdout=Join-Path $root "$Label.stdout"
++ $stderr=Join-Path $root "$Label.stderr"
++ $proc=Start-Process -FilePath $Exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
++ try {
++  if (-not $proc.WaitForExit($Seconds*1000)) {
++   $proc.Kill($true)
++   $null=$proc.WaitForExit(30000)
++   throw "$Label timed out"
++  }
++  if ($proc.ExitCode -ne 0) {
++   Get-Content -LiteralPath $stdout -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   Get-Content -LiteralPath $stderr -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   throw "$Label failed ($($proc.ExitCode))"
++  }
++ } finally { $proc.Dispose() }
++}
++
++try {
++    $version=(& (Join-Path $bin 'pg_config.exe') --version).Trim()
++    if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL '+$PostgreSqlMajor+'\.')) {throw 'Unexpected PostgreSQL distribution'}
++    Run-Bounded (Join-Path $bin 'initdb.exe') @('-D',$data,'-U','postgres','--auth=trust','-E','UTF8','--no-instructions') 120 'initdb'
++    Run-Bounded $pgCtl @('-D',$data,'-l',$log,'-o',"-p $PgPort -c listen_addresses=127.0.0.1",'-w','-t','45','start') 65 'baseline-start'
++    $baseline=Join-Path $root 'baseline-raw.txt'
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-f',(Join-Path $PSScriptRoot 'baseline-smoke.sql'),'-o',$baseline) 120 'baseline-smoke'
++    $smokeText=([IO.File]::ReadAllText($baseline,[Text.UTF8Encoding]::new($false)) -replace "`r`n","`n").TrimEnd("`n")
++    $stderrText=Get-Content -LiteralPath (Join-Path $root 'baseline-smoke.stderr') -Raw
++    if ($stderrText -match 'zhparser set dict.*failed') {throw 'Dictionary load failure NOTICE detected'}
++    $smokeChecks = @(
++        'extversion=2.3',
++        'tokentypes_count=26',
++        'tokentype_n=n:noun,名词',
++        'dict_multiword_ok=true',
++        'rules_special_cpp=true',
++        'fts_match=true',
++        'punct_ignored=true',
++        'dropped_clean=true'
++    )
++    foreach ($check in $smokeChecks) {
++        if ($smokeText -notmatch ('(?m)^' + [regex]::Escape($check) + '$')) {throw "Original baseline smoke assertion missing: $check"}
++    }
++    Write-Host "PASS: zhparser baseline 8/8"
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','CREATE DATABASE zhparser_contract') 45 'functional-db'
++    Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'functional-smoke.ps1'),'-PgRoot',$PgRoot,'-Port',([string]$PgPort),'-Database','zhparser_contract') 120 'functional-smoke'
++    $result=Get-Content -LiteralPath (Join-Path $root 'functional-smoke.stdout') -Raw
++    if ($result -notmatch [regex]::Escape('[zhparser] All 8 functional guarantee assertions passed.')) {throw 'Existing functional result differs'}
++    Write-Host $result
++} finally {
++    try {
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {
++            Run-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'stop'
++        }
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {throw 'Owned smoke PostgreSQL server did not stop'}
++    } finally {
++        if (!(Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) -and (Test-Path -LiteralPath $root)) {
++            Remove-Item -LiteralPath $root -Recurse -Force
++        }
++    }
++}
