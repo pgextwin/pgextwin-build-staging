@@ -25,6 +25,30 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         cls.json_text = JSON_PATH.read_text(encoding="utf-8")
         cls.data = json.loads(cls.json_text)
 
+    def test_final_completeness_audit_all_seven_categories(self):
+        audit = self.data["finalCompletenessAudit"]
+        self.assertEqual(audit["status"], "complete-no-gaps")
+        self.assertFalse(audit["newDenominatorsOrGatesAdded"])
+        self.assertTrue(audit["pgParquetReceiptNotInspectedYet"])
+        cats = audit["categories"]
+        self.assertEqual(len(cats), 7)
+        self.assertEqual(
+            {c["category"] for c in cats},
+            {
+                "pg_statsinfo",
+                "group_c1_3",
+                "group_b4_target_4",
+                "group_b3_pg_parquet",
+                "deferred_five",
+                "group_a_3",
+                "odbc_fdw_1",
+            },
+        )
+        for c in cats:
+            self.assertTrue(c["present"], f"Category missing: {c['category']}")
+        self.assertIn("全7区分漏れなし", self.md_text)
+        self.assertIn("#1857", self.md_text)
+
     def test_decision_timing_and_sole_remaining_technical_incomplete(self):
         self.assertEqual(self.data["refreshStatus"], "1/1")
         dt = self.data["decisionTimingPolicy"]
