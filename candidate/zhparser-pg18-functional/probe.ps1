@@ -19,8 +19,8 @@ $fixedContract = '841a928bec8c6b9e29b6ba10d09eb9283d6910cf'
 $fixedBuilderBlob = 'b763df7ab765974c5bf56cef138746dd9709fd15'
 $source = Join-Path $repo 'contract-source'
 $baseCandidate = Join-Path $repo 'candidate\zhparser-central-win32'
-$baselineWork = Join-Path $env:RUNNER_TEMP 'zhparser-candidate-work'
 $scratch = Join-Path $env:RUNNER_TEMP 'zhparser-pg18-functional'
+$baselineWork = Join-Path $scratch 'zhparser-candidate-work'
 $receiptPath = Join-Path $env:RUNNER_TEMP 'zhparser-pg18-functional-receipt.json'
 $receipt = [ordered]@{
     status='HOLD'; phase='preflight'; candidateOnly=$true; head=$ExpectedCommit; pgMajor=$PgMajor
@@ -28,6 +28,7 @@ $receipt = [ordered]@{
     inputBlobsMatched=0; staticBlobsMatched=0; builderBlob=$fixedBuilderBlob; contractValidated=$false
     k4VerifiedLicenses=0; k4PackagedLicenses=0; k4Licenses=@()
     centralResolverUsed=$false; centralRejectedCases=@(); centralPackage=$null; centralProductionApplied=$false
+    commonBoundaryBlob='6c85c00d5ae879c0b7b33841d3126a5dd0839c31'; commonAdapterExecuted=$false; commonSmokeExecuted=$false
     scenarios=@(); baselineSmokeChecks=0; functionalSmokePassed=$false
     sdkSha256=$null; sdkBytes=$null; postgresql=$null
     upstreamCommit=$null; scwsCommit=$null; scwsLinkage=$null
@@ -171,9 +172,12 @@ try {
     $receipt.phase = 'adapter'
     $out = Join-Path $scratch 'output'
     New-Item -Path $out -ItemType Directory | Out-Null
-    $env:ZHPARSER_SCWS_DIR = Join-Path $repo 'upstream-scws'
     $createdDirs += $baselineWork
-    & (Join-Path $baseCandidate 'adapter.ps1') -PgRoot $pg -UpstreamDir (Join-Path $repo 'upstream') -BuildOutputDir $out -PostgreSqlMajor $PgMajor
+    $boundaryDriver = Join-Path $baseCandidate 'run_central_boundary_candidate.py'
+    & python -B -X utf8 $boundaryDriver --phase adapter --owned-root $scratch --pg-root $pg `
+        --upstream (Join-Path $repo 'upstream') --build-output $out
+    Assert-Exit 'Common isolated adapter'
+    $receipt.commonAdapterExecuted = $true
     $dist = Join-Path $out 'candidate-dist'
     $b = Get-Content -LiteralPath (Join-Path $dist 'build-info.json') -Raw | ConvertFrom-Json
     $zip = Get-Item -LiteralPath (Join-Path $dist $b.zip)
@@ -287,20 +291,16 @@ try {
     $port = 15589
     & (Join-Path $bin 'initdb.exe') -D $data -U postgres --auth=trust -E UTF8 --no-instructions
     Assert-Exit 'functional initdb'
-    $previousUser = $env:PGUSER
-    $previousEncoding = $env:PGCLIENTENCODING
-    $env:PGUSER = 'postgres'
-    $env:PGCLIENTENCODING = 'UTF8'
     try {
         & (Join-Path $bin 'pg_ctl.exe') -D $data -l $log -o "-p $port -c listen_addresses=127.0.0.1" -w start
         Assert-Exit 'functional pg_ctl start'
-        # Run the exact #1877 contract driver and SQL, separately from baseline smoke.
-        & (Join-Path $baseCandidate $contract.smokeTest.script) -PgRoot $pg -PgPort $port -PostgreSqlMajor $PgMajor -Database 'postgres'
+        # Run the exact #1877 contract through the common three-argument test host.
+        & python -B -X utf8 $boundaryDriver --phase smoke --owned-root $scratch --pg-root $pg --pg-port $port
+        Assert-Exit 'Common isolated functional smoke'
+        $receipt.commonSmokeExecuted = $true
         $receipt.functionalSmokePassed = $true
         $receipt.scenarios = @($contract.functionalScenarios | ForEach-Object { $_.id })
     } finally {
-        $env:PGUSER = $previousUser
-        $env:PGCLIENTENCODING = $previousEncoding
         if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {
             & (Join-Path $bin 'pg_ctl.exe') -D $data -m fast -w stop
             Assert-Exit 'functional pg_ctl stop'
