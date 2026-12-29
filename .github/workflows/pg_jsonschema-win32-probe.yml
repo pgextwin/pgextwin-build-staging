@@ -26,7 +26,7 @@ jobs:
           if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-jsonschema-central-pg18-win32-probe' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('15','16','17','18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
           git config --global core.autocrlf false
           git config --global core.eol lf
-          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;productionBuildDefinition=$true;head=$env:GITHUB_SHA;pgMajor=[int]$env:PG_MAJOR;buildBase='1581dffce9b4bb4f26b610a7e667ef7d00e0e073';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;noticeCollection=$null;k4LicenseCount=0;rawPackageUploaded=$false;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-jsonschema-central-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;productionBuildDefinition=$true;head=$env:GITHUB_SHA;pgMajor=[int]$env:PG_MAJOR;buildBase='1581dffce9b4bb4f26b610a7e667ef7d00e0e073';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;noticeCollection=$null;k4LicenseCount=0;rawPackageUploaded=$false;candidateZipArtifact=$null;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\pg-jsonschema-central-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -149,9 +149,23 @@ jobs:
           $receipt.zipCrcPassed=$true;$receipt.zipBytes=(Get-Item -LiteralPath $zip).Length;$receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           $receipt.status='PASS';$receipt.phase='complete'
           $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
-      - name: Remove exact candidate ZIP and scratch receipts
+      - name: Upload only the validated unsigned candidate ZIP
+        id: candidate_zip
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pg-jsonschema-pg${{ inputs.pg_major }}-package-${{ github.run_id }}
+          path: ${{ github.workspace }}/build-overlay/dist/pg_jsonschema-v0.3.4-pg${{ inputs.pg_major }}-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Record candidate ZIP artifact identity and remove exact scratch files
         if: always()
         shell: pwsh
+        env:
+          ZIP_UPLOAD_OUTCOME: ${{ steps.candidate_zip.outcome }}
+          ZIP_ARTIFACT_ID: ${{ steps.candidate_zip.outputs.artifact-id }}
+          ZIP_ARTIFACT_DIGEST: ${{ steps.candidate_zip.outputs.artifact-digest }}
         run: |
           $ErrorActionPreference='Stop'
           $rp="$env:RUNNER_TEMP\pg-jsonschema-central-receipt.json"
@@ -161,9 +175,17 @@ jobs:
           $notice=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_jsonschema/build/licenses/notice-evidence.json'
           foreach ($path in @($zip,$smoke,$notice)) {if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}}
           $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $smoke) -and !(Test-Path -LiteralPath $notice)
+          $receipt.rawPackageUploaded=$env:ZIP_UPLOAD_OUTCOME -ceq 'success'
+          if ($receipt.rawPackageUploaded) {
+            $digest=$env:ZIP_ARTIFACT_DIGEST -replace '^sha256:', ''
+            if ($env:ZIP_ARTIFACT_ID -cmatch '^[0-9]+$' -and $digest -cmatch '^[a-f0-9]{64}$') {
+              $receipt.candidateZipArtifact=@{name=('pg-jsonschema-pg'+$env:PG_MAJOR+'-package-'+$env:GITHUB_RUN_ID);artifactId=$env:ZIP_ARTIFACT_ID;outerSha256=$digest;innerName=('pg_jsonschema-v0.3.4-pg'+$env:PG_MAJOR+'-windows-x64.zip');innerBytes=$receipt.zipBytes;innerSha256=$receipt.zipSha256}
+            } else {$receipt.status='HOLD';$receipt.phase='zip-artifact-identity'}
+          } elseif ($receipt.status -ceq 'PASS') {$receipt.status='HOLD';$receipt.phase='zip-artifact-upload'}
           if (!$receipt.cleanup) {$receipt.status='HOLD'}
           $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
           if (!$receipt.cleanup) {throw 'Scratch ZIP cleanup incomplete'}
+          if ($receipt.phase -cin @('zip-artifact-identity','zip-artifact-upload')) {throw 'Candidate ZIP artifact not independently locatable'}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
