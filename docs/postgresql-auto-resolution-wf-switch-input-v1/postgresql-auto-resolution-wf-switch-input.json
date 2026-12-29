@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "postgresql-auto-resolution-wf-switch-input-v1",
+  "draftOnly": true,
+  "applied": false,
+  "dispatched": false,
+  "merged": false,
+  "published": false,
+  "signed": false,
+  "sendUpstream": false,
+  "productionBuildChanged": false,
+  "provenAnchor": {
+    "repository": "pgextwin/pgextwin-build-staging",
+    "baseBranch": "main",
+    "baseHead": "3fb414f22de0463a5d4450265af0a0d6890a3096",
+    "provenRunId": 52443275559,
+    "provenRunUrl": "https://github.com/pgextwin/pgextwin-build-staging/actions/runs/52443275559",
+    "provenWorkflow": ".github/workflows/postgresql-auto-resolution.yml",
+    "provenConclusion": "success",
+    "provenMajors": [
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "resolverScriptPy": "scripts/resolve_postgresql.py",
+    "resolverScriptPs1": "scripts/resolve-postgresql.ps1",
+    "updateDetectionPolicy": "月1回＋バッチ開始前の Read-only 確認（resolve-postgresql.ps1 diff --metadata metadata/postgresql.json）で差分のみ報告（3A 確定済み）",
+    "productionBuildScope": "pgextwin/build の正式生産ビルド一本化は次バッチ公開後（2A 据え置き・今回対象外）"
+  },
+  "progressTracking": {
+    "internalDirectInputReady": "1/1",
+    "internalDirectInputReadyDelta": "0/1 -> 1/1",
+    "parentInfrastructureProgress": "3/5",
+    "parentPostApplyTarget": "4/5",
+    "parentInvariantReason": "本PRはドラフト直接入力であり、既存stagingワークフローへの実適用・Museによるdispatch検証完了まで親進捗は3/5のまま不変。"
+  },
+  "requiredGuardrails4A": [
+    "versions.json を正本とし、versions.rss と照合（trailing-zero 欠落防御＋1回のみ RSS フォールバック、両方失敗時は即エラー）",
+    "自動解決した EDB ZIP に対し .sha256 サイドカー照合およびダウンロード済み ZIP の SHA-256 検証を必須化（不一致時はファイル削除のうえ即エラー）",
+    "supported:false（EOL メジャー）は既定拒否（明示的な --allow-eol 指定がない限りエラー）",
+    "解決済みバージョン・取得元・URL・SHA-256・receipt JSON を実行ログへ明示出力",
+    "Chocolatey .exe 依存および陳腐化したハードコード EDB フォールバック表（14.24.0〜18.6.5、PG19 欠落）を撤去"
+  ],
+  "workflowInventorySummary": {
+    "totalWorkflowsOnMain": 14,
+    "switchTargetImmediate": 2,
+    "alreadyMigratedReference": 1,
+    "deferredCandidateBranchDotActive": 6,
+    "outOfScope": 5
+  },
+  "workflows": [
+    {
+      "path": ".github/workflows/fleet-rehearsal.yml",
+      "classification": "switch_target_immediate",
+      "currentAcquisition": "scripts/install-postgresql.ps1 経由で Chocolatey .exe（metadata/postgresql.json 固定ピン）＋陳腐化ハードコード EDB .exe フォールバック表（PG14–18、PG19欠落）を使用",
+      "targetAcquisition": "scripts/resolve-postgresql.ps1 download --major <major> --dest-dir <dir> --receipt <receipt> で EDB ZIP を自動解決・SHA256 検証・展開し、postgres.exe -V と receipt JSON をログ出力して PGROOT/PATH へ設定",
+      "legacyScriptImpact": "scripts/install-postgresql.ps1 を EDB ZIP 自動解決呼び出しへ置換（または新スクリプト scripts/prepare-postgresql-zip.ps1 へ切替）し、Chocolatey .exe とハードコード $edb 表を撤去",
+      "dispatchBy": "Muse（本PRでは未実行）"
+    },
+    {
+      "path": ".github/workflows/pg_tokenizer-candidate.yml",
+      "classification": "switch_target_immediate",
+      "currentAcquisition": "ワークフロー内で choco: postgresql18 / choco_version: '18.7.1' をハードコードし、choco install を直接実行",
+      "targetAcquisition": "choco / choco_version の固定ピンを撤去し、scripts/resolve-postgresql.ps1 download --major ${{ matrix.pg }} --dest-dir $env:RUNNER_TEMP\\pg-auto --receipt $env:RUNNER_TEMP\\pg-auto\\receipt.json で自動解決・SHA256 検証・展開・ログ出力へ切替",
+      "legacyScriptImpact": "ワークフロー内インライン Chocolatey ステップのみ置換（他候補PRとの衝突なし）",
+      "dispatchBy": "Muse（本PRでは未実行）"
+    },
+    {
+      "path": ".github/workflows/postgresql-auto-resolution.yml",
+      "classification": "already_migrated_reference",
+      "currentAcquisition": "scripts/resolve-postgresql.ps1（resolve / diff / download）実装済み（Run 52443275559 success、PG15–19 解決実証済み）",
+      "targetAcquisition": "切替不要（参照実装・Read-only diff 確認基準として維持）",
+      "legacyScriptImpact": "なし",
+      "dispatchBy": "参照のみ"
+    },
+    {
+      "path": ".github/workflows/pg_graphql-win32-probe.yml",
+      "classification": "deferred_candidate_branch_dot_active",
+      "currentAcquisition": "main 上はスタブ（candidate/pg_graphql-win32/probe.ps1 は候補ブランチ側で管理）",
+      "targetAcquisition": "dot 担当の C1/B 候補検証と重複回避のため今回変更しない。候補ブランチ側で probe.ps1 内の PG 取得を resolve-postgresql.ps1 へ順次統一",
+      "legacyScriptImpact": "未確認（候補ブランチ側 probe.ps1 の現行 PG 取得経路は dot 作業完了後に確認）",
+      "dispatchBy": "対象外（dot 完了後に別途）"
+    },
+    {
+      "path": ".github/workflows/pg_jsonschema-win32-probe.yml",
+      "classification": "deferred_candidate_branch_dot_active",
+      "currentAcquisition": "main 上はスタブ（candidate/pg_jsonschema-win32/probe.ps1 は候補ブランチ側で管理）",
+      "targetAcquisition": "dot 担当の C1 候補検証と重複回避のため今回変更しない。候補ブランチ側で順次統一",
+      "legacyScriptImpact": "未確認（候補ブランチ側 probe.ps1）",
+      "dispatchBy": "対象外（dot 完了後に別途）"
+    },
+    {
+      "path": ".github/workflows/pg_jieba-candidate.yml",
+      "classification": "deferred_candidate_branch_dot_active",
+      "currentAcquisition": "main 上はスタブ（candidate/pg_jieba-cross-pg/probe.ps1 は候補ブランチ側で管理）",
+      "targetAcquisition": "dot 担当の B 候補接続作業と重複回避のため今回変更しない。候補ブランチ側で順次統一",
+      "legacyScriptImpact": "未確認（候補ブランチ側 probe.ps1）",
+      "dispatchBy": "対象外（dot 完了後に別途）"
+    },
+    {
+      "path": ".github/workflows/vectorscale-win32-probe.yml",
+      "classification": "deferred_candidate_branch_dot_active",
+      "currentAcquisition": "main 上はスタブ（candidate/vectorscale-win32/probe.ps1 は候補ブランチ側で管理）",
+      "targetAcquisition": "dot 担当の B4 候補検証と重複回避のため今回変更しない。候補ブランチ側で順次統一",
+      "legacyScriptImpact": "未確認（候補ブランチ側 probe.ps1）",
+      "dispatchBy": "対象外（dot 完了後に別途）"
+    },
+    {
+      "path": ".github/workflows/wrappers-win32-probe.yml",
+      "classification": "deferred_candidate_branch_dot_active",
+      "currentAcquisition": "main 上はスタブ（candidate/wrappers-win32/probe.ps1 は候補ブランチ側で管理）",
+      "targetAcquisition": "dot 担当の B4 候補検証と重複回避のため今回変更しない（オーナー決定により今回は見送り・対応中維持）",
+      "legacyScriptImpact": "未確認（候補ブランチ側 probe.ps1）",
+      "dispatchBy": "対象外（dot 完了後に別途）"
+    },
+    {
+      "path": ".github/workflows/zhparser-candidate.yml",
+      "classification": "deferred_candidate_branch_dot_active",
+      "currentAcquisition": "main 上はスタブ（candidate/zhparser-pg18-functional/probe.ps1 は候補ブランチ側で管理）",
+      "targetAcquisition": "dot 担当の B 候補検証と重複回避のため今回変更しない。候補ブランチ側で順次統一",
+      "legacyScriptImpact": "未確認（候補ブランチ側 probe.ps1）",
+      "dispatchBy": "対象外（dot 完了後に別途）"
+    },
+    {
+      "path": ".github/workflows/cli-distribution-windows-validation.yml",
+      "classification": "out_of_scope",
+      "currentAcquisition": "PostgreSQL 取得なし（tools/seo-cli-windows-validation/run.py の CLI 配布検証のみ）",
+      "targetAcquisition": "切替不要（対象外）",
+      "legacyScriptImpact": "なし",
+      "dispatchBy": "対象外"
+    },
+    {
+      "path": ".github/workflows/parquet-fdw-win32-probe.yml",
+      "classification": "out_of_scope",
+      "currentAcquisition": "main 上はスタブ（parquet 系候補）",
+      "targetAcquisition": "parquet 系深追い禁止方針のため対象外",
+      "legacyScriptImpact": "対象外",
+      "dispatchBy": "対象外"
+    },
+    {
+      "path": ".github/workflows/parquet-s3-fdw-win32-probe.yml",
+      "classification": "out_of_scope",
+      "currentAcquisition": "main 上はスタブ（parquet 系候補）",
+      "targetAcquisition": "parquet 系深追い禁止方針のため対象外",
+      "legacyScriptImpact": "対象外",
+      "dispatchBy": "対象外"
+    },
+    {
+      "path": ".github/workflows/parquet_fdw-pg17-win32-probe.yml",
+      "classification": "out_of_scope",
+      "currentAcquisition": "main 上はスタブ（parquet 系候補）",
+      "targetAcquisition": "parquet 系深追い禁止方針のため対象外",
+      "legacyScriptImpact": "対象外",
+      "dispatchBy": "対象外"
+    },
+    {
+      "path": ".github/workflows/pg_parquet-win32-probe.yml",
+      "classification": "out_of_scope",
+      "currentAcquisition": "main 上はスタブ（parquet 系候補）",
+      "targetAcquisition": "parquet 系深追い禁止方針のため対象外",
+      "legacyScriptImpact": "対象外",
+      "dispatchBy": "対象外"
+    }
+  ],
+  "legacyScriptsInventory": [
+    {
+      "path": "scripts/install-postgresql.ps1",
+      "status": "replace_on_switch",
+      "note": "fleet-rehearsal.yml から呼び出されている Chocolatey .exe＋陳腐化ハードコード EDB 表（PG14–18）。EDB ZIP 自動解決（scripts/resolve-postgresql.ps1 download）ベースへ置換対象。"
+    },
+    {
+      "path": "scripts/install-postgresql-component-only.ps1",
+      "status": "legacy_unused_experiment",
+      "note": "過去の PR 限定 Chocolatey 実験スクリプト（PG14–18 固定）。現行ワークフローから未使用のため切替対象外（将来整理候補）。"
+    }
+  ],
+  "humanFacingCopy": {
+    "ja": {
+      "title": "staging ワークフローの PostgreSQL 取得方式切替（versions.json 自動解決）",
+      "summary": "staging 環境の候補・プローブ系ワークフローにおける PostgreSQL 取得方式を、固定ピンおよび Chocolatey インストーラー依存から、postgresql.org の versions.json と EDB 公式 ZIP を用いた自動解決へ切り替えるための直接入力です。",
+      "guardrailsSummary": "versions.json と versions.rss の相互照合、.sha256 サイドカーおよび ZIP 本体の SHA-256 検証、supported:false（サポート終了メジャー）の既定拒否、解決済みバージョンと SHA-256 のログ明示を必須とします。",
+      "scopeBoundary": "本切替は staging 環境の検証ワークフローのみを対象とし、正式配布ビルド（pgextwin/build）の固定ピン運用は次バッチ公開後まで変更しません。更新検知は月 1 回およびバッチ開始前の読み取り専用差分確認（差分のみ報告）で運用します。"
+    },
+    "en": {
+      "title": "Switching Staging Workflows to PostgreSQL Auto-Resolution (versions.json + EDB ZIP)",
+      "summary": "This direct input prepares existing staging candidate and probe workflows to move off fixed version pins and Chocolatey installers onto verified automatic PostgreSQL resolution using postgresql.org versions.json and official EDB ZIP archives.",
+      "guardrailsSummary": "Every auto-resolved download enforces versions.json and versions.rss cross-checking, mandatory .sha256 sidecar and archive SHA-256 verification, default rejection of supported:false (EOL) majors, and explicit logging of the resolved version and SHA-256.",
+      "scopeBoundary": "This switch applies only to staging verification workflows; formal production builds in pgextwin/build remain fixed-pin until after the next batch release. Update detection runs as a read-only diff check once a month and before each batch, reporting differences only."
+    }
+  },
+  "unconfirmedItems": [
+    "未確認: fleet-rehearsal.yml 後続ステップにおけるポータブル EDB ZIP 展開環境（initdb / pg_ctl 実行権限・Windows サービス非登録状態）の初回実測結果（Muse による切替後初回 dispatch にて確認）",
+    "未確認: pg_tokenizer-candidate.yml の EDB ZIP 展開後パス（PGROOT / pg_config.exe / pgrx 連携）の初回実測結果（Muse による切替後初回 dispatch にて確認）",
+    "未確認: dot 並行作業中の 6 候補ブランチ（pg_graphql / pg_jsonschema / pg_jieba / vectorscale / wrappers / zhparser）上にある probe.ps1 の現行 PG 取得実装（重複回避のため dot 完了後に個別確認）"
+  ]
+}
