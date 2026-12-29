@@ -10,6 +10,7 @@ JSON_PATH = HERE / "final-audit-presentation.json"
 MD_PATH = HERE / "FINAL-AUDIT-PRESENTATION.md"
 B4_PATH = HERE / "b4-decision-evidence-delta.json"
 OWN_PATH = HERE / "owner-decision-summary-integrated.json"
+OWN_MD_PATH = HERE / "OWNER-DECISION-SUMMARY.md"
 
 FORBIDDEN_TOKENS = [
     "hold" + "48",
@@ -72,6 +73,14 @@ def readback(data, md_text, b4_data, own_data):
         "277054c391c7b43d349dd630ceb0df82c449f4a5",
     ):
         need(tok in md_text, f"MD missing {tok}")
+    fc = data["freshnessConfirmation"]
+    need(fc["internalProgress"] == {"before": "0/1", "after": "1/1"}, "freshness confirmation progress drift")
+    need(fc["pr1895LatestHeadObserved"] == "21ae4e0576073b174900e5a8982be7d93603e0de", "freshness #1895 HEAD drift")
+    need(len(fc["itemByItemEvidenceMap"]) == 5 and all(x["reflectedIn1889"] for x in fc["itemByItemEvidenceMap"]), "freshness map drift")
+    own_md = OWN_MD_PATH.read_text(encoding="utf-8")
+    need("21ae4e0576073b174900e5a8982be7d93603e0de" in own_md, "OWNER-DECISION-SUMMARY.md missing #1895 21ae4e05")
+    need("0dac7ad3" not in own_md, "stale 0dac7ad3 still in OWNER-DECISION-SUMMARY.md")
+    need("52443758740" in own_md and "52443758740" in md_text, "wrappers in-progress Run 52443758740 missing")
     return True
 
 

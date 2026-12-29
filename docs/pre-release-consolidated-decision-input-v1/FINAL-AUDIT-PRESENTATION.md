@@ -11,7 +11,7 @@
 - **整合結果**: `#1889`（`b48019b` 同期済み＋`e5f1ea11`）と `#1895` HEAD `21ae4e0576073b174900e5a8982be7d93603e0de` の間で**矛盾 0 件**。
 - **B4 候補スコープの分離確認**: 候補接続準備 `4/4`・候補中央パッケージ実測 `3/4`（`pg_graphql`, `pg_jsonschema`, `vectorscale`）・診断のみ実測 `1/4`（`wrappers`）・恒久集約 NOTICE 未提供 `4/4`・`formalPackageReady=false` が正確に分離されており、正式収録分子への混入なし。
 - **`vectorscale` Run `52439587391` の境界確認**: `#1895` `21ae4e05` へ直接中央候補結果として反映済みだが、`commonCredentialFreeBoundaryMeasured=false`・`formalPackageReady=false`・`persistentAggregateSupplied=false`・`aggregateNoticeMatchesPriorObservation=false`（旧 `25755fd2...` vs `ff938758...`）・`actualOldBinaryUpgradeMeasured=false` のため `counted_in_parent_numerator=false` を維持。
-- **最新未実行 HEAD の観測**: `wrappers` PR `#1897` は最新 HEAD `277054c391c7b43d349dd630ceb0df82c449f4a5`（`2026-12-29T03:38:13Z`）へ更新されているが当該 HEAD のワークフロー Run は未実行（直近完了 Run `52436587459` at `0b2930e0` は診断のみ・`completeCentralPackageVerified=false` のまま未達成維持）。
+- **最新進行中 Run の観測**: `wrappers` PR `#1897` 最新 HEAD `277054c391c7b43d349dd630ceb0df82c449f4a5` に対して新 Run **`52443758740`**（`2026-12-29T03:48:08Z` 開始、`in_progress`）が実行中（未確定・成功非計上；直近完了 Run `52436587459` at `0b2930e0` は診断のみ・`completeCentralPackageVerified=false` のまま未達成維持）。
 
 ## 2. 公開直前一括判断提示（第5手1〜5＋据え置き5件）監査マトリクス
 
@@ -28,3 +28,15 @@
 
 - グループA・`odbc_fdw`・据え置き5件の新規準備なし、parquet系の深追いなし。
 - 正式収録・公開・署名・マージ・上流送信・`workflow_dispatch` は一切未実施。
+
+## 4. `#1895` 最新 HEAD 差分再照合・鮮度最終確定（`0/1 → 1/1` / `2026-12-29 12:53 JST`）
+
+- **`#1895` 最新 HEAD 実測**: `21ae4e0576073b174900e5a8982be7d93603e0de`（`21ae4e05` 以降の新規コミット **0 件**）。
+- **未反映だった陳腐化表記の是正**: `OWNER-DECISION-SUMMARY.md`（L5・L16・L74・L76・L80）に残っていた旧 `#1895` HEAD `0dac7ad3` および `vectorscale` Run `52439587391` の「`#1895` 反映前／未反映」表記を `#1895` `21ae4e05` 反映済みへ同期し、`wrappers` 新 Run `52443758740`（`in_progress` 未確定）を追記しました。
+- **項目別 反映済み証拠（ファイル・行・Run 番号）**:
+  - `pg_jsonschema` Run `52438320423`: `OWNER-DECISION-SUMMARY.md` L5/16/74/80・`b4-decision-evidence-delta.json` L87/1040・`owner-decision-summary-integrated.json` L18/19/161
+  - `vectorscale` Run `52439587391`（`#1895` `21ae4e05` 反映済・`counted_in_parent_numerator=false`）: `OWNER-DECISION-SUMMARY.md` L5/16/76/80・`b4-decision-evidence-delta.json` L169/1040・`owner-decision-summary-integrated.json` L18/20/243
+  - `pg_graphql` Run `52436396402`: `OWNER-DECISION-SUMMARY.md` L16/73/80・`b4-decision-evidence-delta.json` L142・`owner-decision-summary-integrated.json` L216
+  - `wrappers` Run `52436587459`（診断のみ）＋新 Run `52443758740`（`in_progress` 未確定）: `OWNER-DECISION-SUMMARY.md` L16/75/80・`b4-decision-evidence-delta.json` L345/365・`owner-decision-summary-integrated.json` L419/439
+  - `pg_statsinfo`（Run `52392486265`）・C1 3件・B3 `pg_parquet`（Run `52419530924`）・A 3件・`odbc_fdw`・据え置き 5件: `OWNER-DECISION-SUMMARY.md` L13–19
+- **公開直前一括判断提示の鮮度確定**: **`0/1 → 1/1`**（親分子はすべて据え置き）。
