@@ -3,6 +3,81 @@
   "packId": "pre-release-consolidated-decision-input-v1",
   "reviewedDate": "2026-12-29",
   "refreshStatus": "0/1->1/1",
+  "functionalReceiptAcceptance": {
+    "c1FunctionalGuarantee": "2/3",
+    "b4Target4FunctionalGuarantee": "3/4",
+    "excludedSeparateLanes": [
+      { "group": "C1", "id": "zhparser", "runId": 52418438607, "status": "failure", "reason": "separate-lane" },
+      { "group": "B4", "id": "wrappers", "runId": 52418443528, "status": "in_progress", "reason": "separate-lane" }
+    ],
+    "acceptedReceipts": [
+      {
+        "group": "C1",
+        "id": "pg_jieba",
+        "pr": 1880,
+        "runId": 52416175467,
+        "head": "caf8c4fd74eab55f657698fd409f054481f4509e",
+        "headMatchedPr": true,
+        "artifactId": 18099364830,
+        "artifactName": "pg-jieba-pg18-probe-receipt",
+        "binaryUploaded": false,
+        "accepted": true,
+        "summary": "PG18.7, status=pass, smokeChecksPassed=11, functionalChecksPassed=9, functionalScenarioCount=3, exportsVerified=13, cleanup=true"
+      },
+      {
+        "group": "C1",
+        "id": "pg_tokenizer",
+        "pr": 1882,
+        "runId": 52416187266,
+        "head": "6ddcbc8da13beda8de0b9125cd1762f547f58a81",
+        "headMatchedPr": true,
+        "artifactId": 18100058862,
+        "artifactName": "pg_tokenizer-pg18-contract-receipt",
+        "binaryUploaded": false,
+        "accepted": true,
+        "summary": "PG18, status=pass, scenarios=3, contractAssertions=9, baselineChecks=12"
+      },
+      {
+        "group": "B4",
+        "id": "pg_jsonschema",
+        "pr": 1871,
+        "runId": 52409062714,
+        "head": "0f08fe2d0eb53c721ebd6886013c759e4732708f",
+        "headMatchedPr": true,
+        "artifactId": 18098257124,
+        "artifactName": "pg-jsonschema-pg18-receipt",
+        "binaryUploaded": false,
+        "accepted": true,
+        "summary": "PG18.7, stage=complete, success=true, lockPackages=269, functional=30/30 passed"
+      },
+      {
+        "group": "B4",
+        "id": "vectorscale",
+        "pr": 1874,
+        "runId": 52412324972,
+        "head": "61434d066acbeab7c199f752b81fe90bb6925040",
+        "headMatchedPr": true,
+        "artifactId": 18100405552,
+        "artifactName": "vectorscale-pg18-receipt",
+        "binaryUploaded": false,
+        "accepted": true,
+        "summary": "PG18.7, stage=complete, success=true, lockPackages=306 (historicalMatch=true), functional=19/19 passed, txRolledBack=true, serverStopped=true"
+      },
+      {
+        "group": "B4",
+        "id": "pg_graphql",
+        "pr": 1872,
+        "runId": 52412980044,
+        "head": "00b6c5d257740bdcedadae74474edb1315127cbe",
+        "headMatchedPr": true,
+        "artifactId": 18100068492,
+        "artifactName": "pg-graphql-pg18-receipt",
+        "binaryUploaded": false,
+        "accepted": true,
+        "summary": "PG18.7, stage=complete, success=true, lockPackages=282, centralContract smokePassed=true, functionalScenarios=3, existingK4=true, exactZipPlacements=17"
+      }
+    ]
+  },
   "b4CentralReadyConfirmed": {
     "status": "4/4",
     "items": {
@@ -83,9 +158,9 @@
       "id": "pg_jieba",
       "evidencePrs": [1780, 1792, 1860, 1864, 1877, 1880],
       "evidenceRuns": [
-        { "runId": 52416175467, "conclusion": "success", "scope": "PG18 functional contract (#1880)" }
+        { "runId": 52416175467, "conclusion": "success", "head": "caf8c4fd74eab55f657698fd409f054481f4509e", "artifactId": 18099364830, "scope": "PG18 functional contract (#1880, receipt accepted)" }
       ],
-      "functionalGuaranteeMeasured": "pass (PG15-19 probes + PG18 functional contract PASS)",
+      "functionalGuaranteeMeasured": "receipt-accepted (PG15-19 probes + PG18 functional 9 checks / 3 scenarios PASS)",
       "unconfirmedItems": [
         "正式採用版・同梱辞書 NOTICE 最終承認"
       ],
@@ -96,9 +171,9 @@
       "id": "pg_tokenizer",
       "evidencePrs": [1781, 1860, 1864, 1878, 1882],
       "evidenceRuns": [
-        { "runId": 52416187266, "conclusion": "success", "scope": "PG18 central contract execution (#1882)" }
+        { "runId": 52416187266, "conclusion": "success", "head": "6ddcbc8da13beda8de0b9125cd1762f547f58a81", "artifactId": 18100058862, "scope": "PG18 central contract execution (#1882, receipt accepted)" }
       ],
-      "functionalGuaranteeMeasured": "pass (PG15-18 probes + PG18 central contract PASS; PG19 unsupported)",
+      "functionalGuaranteeMeasured": "receipt-accepted (PG15-18 probes + PG18 central contract 9 assertions / 3 scenarios PASS; PG19 unsupported)",
       "unconfirmedItems": [
         "gemma2b/wiki_tocken 除外維持・実配布閉包 NOTICE・PG19 非対応注記の最終承認"
       ],
@@ -110,7 +185,7 @@
       "evidencePrs": [1782, 1791, 1860, 1864, 1877, 1881],
       "evidenceRuns": [
         { "runId": 52416181841, "conclusion": "failure", "scope": "PG18 central contract (#1881)" },
-        { "runId": 52418438607, "conclusion": "failure", "scope": "PG18 central contract retry (#1881)" }
+        { "runId": 52418438607, "conclusion": "failure", "scope": "PG18 central contract retry (#1881, separate-lane)" }
       ],
       "functionalGuaranteeMeasured": "base-probes-only (PG15-19 base PASS; PG18 central contract not yet PASS)",
       "unconfirmedItems": [
@@ -135,9 +210,9 @@
       "id": "pg_graphql",
       "evidencePrs": [1778, 1798, 1803, 1807, 1862, 1872, 1888],
       "evidenceRuns": [
-        { "runId": 52412980044, "conclusion": "success", "scope": "PG18 central functional contract (#1872)" }
+        { "runId": 52412980044, "conclusion": "success", "head": "00b6c5d257740bdcedadae74474edb1315127cbe", "artifactId": 18100068492, "scope": "PG18 central functional contract (#1872, receipt accepted)" }
       ],
-      "functionalGuaranteeMeasured": "pass (PG15-18 probes + PG18 central contract PASS)",
+      "functionalGuaranteeMeasured": "receipt-accepted (PG15-18 probes + PG18 central contract 3 scenarios / smokePassed=true)",
       "unconfirmedItems": [
         "実配布閉包 NOTICE 最終承認・PG19 非対応注記要否"
       ],
@@ -148,9 +223,9 @@
       "id": "pg_jsonschema",
       "evidencePrs": [1776, 1801, 1806, 1810, 1862, 1871, 1885],
       "evidenceRuns": [
-        { "runId": 52409062714, "conclusion": "success", "scope": "PG18 functional guarantee 30 cases (#1871)" }
+        { "runId": 52409062714, "conclusion": "success", "head": "0f08fe2d0eb53c721ebd6886013c759e4732708f", "artifactId": 18098257124, "scope": "PG18 functional guarantee 30/30 cases (#1871, receipt accepted)" }
       ],
-      "functionalGuaranteeMeasured": "pass (PG15-18 probes + PG18 functional guarantee PASS)",
+      "functionalGuaranteeMeasured": "receipt-accepted (PG15-18 probes + PG18 functional 30/30 passed)",
       "unconfirmedItems": [
         "実配布閉包 NOTICE 承認、site/data/not-included.json 同時削除、PG19 非対応注記"
       ],
@@ -161,9 +236,9 @@
       "id": "vectorscale",
       "evidencePrs": [1777, 1804, 1809, 1816, 1859, 1862, 1874, 1887],
       "evidenceRuns": [
-        { "runId": 52412324972, "conclusion": "success", "scope": "PG18 functional guarantee 19 cases (#1874)" }
+        { "runId": 52412324972, "conclusion": "success", "head": "61434d066acbeab7c199f752b81fe90bb6925040", "artifactId": 18100405552, "scope": "PG18 functional guarantee 19/19 cases (#1874, receipt accepted)" }
       ],
-      "functionalGuaranteeMeasured": "pass (PG15-18 probes + PG18 functional guarantee PASS)",
+      "functionalGuaranteeMeasured": "receipt-accepted (PG15-18 probes + PG18 functional 19/19 passed + fixed lock match)",
       "unconfirmedItems": [
         "実配布閉包 NOTICE・固定 Cargo.lock 正式運用・pgvector 前提/PG19 非対応注記のオーナー承認"
       ],
@@ -175,9 +250,9 @@
       "evidencePrs": [1836, 1847, 1851, 1852, 1854, 1862, 1876, 1884],
       "evidenceRuns": [
         { "runId": 52414533764, "conclusion": "failure", "scope": "PG18 Auth0 functional guarantee (#1876)" },
-        { "runId": 52418443528, "conclusion": "queued", "scope": "PG18 Auth0 functional guarantee retry (#1876)" }
+        { "runId": 52418443528, "conclusion": "in_progress", "scope": "PG18 Auth0 functional guarantee retry (#1876, separate-lane)" }
       ],
-      "functionalGuaranteeMeasured": "pending-retry (PG17/18/19 base PASS; PG15/16 cancelled; PG18 functional retry queued)",
+      "functionalGuaranteeMeasured": "pending-separate-lane (PG17/18/19 base PASS; PG15/16 cancelled; PG18 functional retry in_progress)",
       "unconfirmedItems": [
         "正式採用 FDW feature 範囲のオーナー決定",
         "PG15/16 再実行・採用 FDW 閉包 1010 クレート棚卸し"
