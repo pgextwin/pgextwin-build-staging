@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory=$true)][ValidateSet('15','16','17','19')][string]$PgMajor,
+    [Parameter(Mandatory=$true)][ValidateSet('18')][string]$PgMajor,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9a-f]{40}$')][string]$ExpectedCommit
 )
 $ErrorActionPreference = 'Stop'
@@ -13,7 +13,7 @@ $receipt = [ordered]@{
     status='fail'; phase='preflight'; pgMajor=[int]$PgMajor; candidateCommit=$null
     sourceCommit=$null; sdkSha256=$null; sdkBytes=$null; postgres=$null
     dllSha256=$null; zipSha256=$null; zipBytes=$null; smokeChecksPassed=0
-    exportsVerified=0; zipEntries=0; cleanup=$false; originalUpload=$false
+    exportsVerified=0; zipEntries=0; functionalContractPr=1877; functionalChecksPassed=0; functionalScenarioCount=0; cleanup=$false; originalUpload=$false
     formalRedistribution=$false; candidateOnly=$true
 }
 $problem = $null
@@ -125,6 +125,31 @@ try {
     $receipt.smokeChecksPassed = $info.smokeChecksPassed
     $receipt.exportsVerified = $info.exportsVerified
     $receipt.zipEntries = @($info.zipEntries).Count
+
+    # Reuse #1877 functional contract in a second database on the already built, owned PG18 SDK.
+    # The original #1780 smoke ran and stopped its disposable server before this step.
+    $receipt.phase = 'functional-contract'
+    $contractRoot = Join-Path $repo 'candidate\pg_jieba-central-win32'
+    $data = Join-Path $root 'pg_jieba-candidate-work\data'
+    $port = 15540 + [int]$PgMajor
+    $log = Join-Path $root 'pg_jieba-functional-postgres.log'
+    $oldPgUser = $env:PGUSER
+    $oldEncoding = $env:PGCLIENTENCODING
+    $env:PGUSER = 'postgres'
+    $env:PGCLIENTENCODING = 'UTF8'
+    try {
+        Run-Bounded (Join-Path $pg 'bin\pg_ctl.exe') @('-D',$data,'-l',$log,'-o',"-p $port -c listen_addresses=127.0.0.1",'-w','-t','45','start') 65 'functional-start'
+        Run-Bounded (Join-Path $pg 'bin\psql.exe') @('-h','127.0.0.1','-p',([string]$port),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','CREATE DATABASE pg_jieba_contract') 45 'functional-db'
+        Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',(Join-Path $contractRoot 'tests\smoke-test.ps1'),'-PgRoot',$pg,'-Port',([string]$port),'-Database','pg_jieba_contract') 120 'functional-smoke'
+        $result = Get-Content -LiteralPath (Join-Path $root 'functional-smoke.stdout') -Raw
+        if ($result -notmatch '\[pg_jieba\] All 9 functional guarantee assertions passed\.') { throw 'Functional assertion result mismatch' }
+        $receipt.functionalChecksPassed = 9
+        $receipt.functionalScenarioCount = 3
+        Run-Bounded (Join-Path $pg 'bin\pg_ctl.exe') @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'functional-stop'
+    } finally {
+        $env:PGUSER = $oldPgUser
+        $env:PGCLIENTENCODING = $oldEncoding
+    }
     $receipt.status = 'pass'
     $receipt.phase = 'complete'
 } catch {
