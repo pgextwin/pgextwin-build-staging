@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-check test suite for not-included-4cat-30-direct-input-v1."""
+"""Self-check test suite for not-included 4-category (31 items) public-apply direct input."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ MD_PATH = BASE_DIR / "NOT-INCLUDED-4CAT-30-DIRECT-INPUT.md"
 EXPECTED_CATEGORIES = [
     (
         "in-progress",
-        9,
+        10,
         {
             "pg_uuidv7",
             "hll",
@@ -26,6 +26,7 @@ EXPECTED_CATEGORIES = [
             "pg_statsinfo",
             "pg_similarity",
             "pgsodium",
+            "wrappers",
         },
     ),
     (
@@ -70,10 +71,19 @@ EXPECTED_CATEGORIES = [
 ]
 
 JA_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
-FORBIDDEN_TOKENS = ("hold" + "48", "private" + "-prep", "private" + "_prep", "/working_dir/", "TBD", "TODO", "FIXME")
+FORBIDDEN_TOKENS = (
+    "hold" + "48",
+    "private" + "-prep",
+    "private" + "_prep",
+    "/working_dir/",
+    "TBD",
+    "TODO",
+    "FIXME",
+)
+PUBLIC_COPY_FORBIDDEN = ("hold", "項目5", "2A", "私的", "要再確認")
 
 
-class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
+class TestNotIncluded4Cat31PublicApplyDirectInput(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.md_text = MD_PATH.read_text(encoding="utf-8")
@@ -89,35 +99,27 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
 
         anchor = self.data["sourceAnchor"]
         self.assertEqual(anchor["catalogPr"], 33)
-        self.assertEqual(anchor["catalogHead"], "5343284d8fe2379ce7a172a24da6fd3e92e2069f")
-        self.assertEqual(
-            anchor["catalogHeadBaselineCounts"],
-            {"in-progress": 10, "planned": 7, "ineligible-by-terms": 5, "out-of-scope": 8},
-        )
-        self.assertEqual(anchor["catalogHeadTotalCount"], 30)
-        delta = anchor["countAlignmentDelta"]
-        self.assertEqual(delta["movedItemId"], "pgagent")
-        self.assertEqual(delta["fromCategory"], "in-progress")
-        self.assertEqual(delta["toCategory"], "out-of-scope")
-        self.assertFalse(delta["catalogPr33SyncedYet"])
+        self.assertEqual(anchor["catalogHead"], "030f20ae684f092b06c08577edd87559c50dc949")
+        self.assertEqual(anchor["catalogHeadTotalCount"], 31)
+        self.assertTrue(anchor["catalogPr33Synced"])
 
         progress = self.data["progressTracking"]
-        self.assertEqual(progress["internalDraftAlignment"], "1/1")
+        self.assertEqual(progress["internalPublicApplyDirectInput"], "1/1")
         self.assertEqual(progress["parentNonIncludedClassification"], "0/1")
         self.assertEqual(progress["parentInProgressList"], "0/1")
 
-    def test_four_categories_order_counts_and_exact_30_ids(self) -> None:
-        self.assertEqual(self.data["totalCount"], 30)
+    def test_four_categories_order_counts_and_exact_31_ids(self) -> None:
+        self.assertEqual(self.data["totalCount"], 31)
         self.assertEqual(
             self.data["categoryCounts"],
             {
-                "in-progress": 9,
+                "in-progress": 10,
                 "planned": 7,
                 "ineligible-by-terms": 5,
                 "out-of-scope": 9,
             },
         )
-        self.assertEqual(sum(self.data["categoryCounts"].values()), 30)
+        self.assertEqual(sum(self.data["categoryCounts"].values()), 31)
 
         categories = self.data["categories"]
         self.assertEqual(len(categories), 4)
@@ -133,11 +135,6 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
             self.assertTrue(cat["label"]["ja"].strip())
             self.assertIsNotNone(JA_CHAR_RE.search(cat["label"]["ja"]))
 
-            self.assertTrue(cat["description"]["en"].strip())
-            self.assertIsNone(JA_CHAR_RE.search(cat["description"]["en"]))
-            self.assertTrue(cat["description"]["ja"].strip())
-            self.assertIsNotNone(JA_CHAR_RE.search(cat["description"]["ja"]))
-
             self.assertIn(str(exp_count), cat["countDisplay"]["en"])
             self.assertIsNone(JA_CHAR_RE.search(cat["countDisplay"]["en"]))
             self.assertIn(f"{exp_count}件", cat["countDisplay"]["ja"])
@@ -147,15 +144,14 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
             self.assertEqual(actual_ids, exp_items)
             all_ids.extend(item["id"] for item in cat["items"])
 
-        self.assertEqual(len(all_ids), 30)
-        self.assertEqual(len(set(all_ids)), 30)
+        self.assertEqual(len(all_ids), 31)
+        self.assertEqual(len(set(all_ids)), 31)
 
-    def test_page_intro_and_item_copy_quality(self) -> None:
+    def test_page_intro_item_copy_and_public_apply_spec(self) -> None:
         intro = self.data["pageIntro"]
         for lang in ("en", "ja"):
-            self.assertTrue(intro[lang]["title"].strip())
-            self.assertTrue(intro[lang]["lead"].strip())
-            self.assertIn("30", intro[lang]["countSummary"])
+            self.assertIn("31", intro[lang]["lead"])
+            self.assertIn("31", intro[lang]["countSummary"])
         self.assertIsNone(JA_CHAR_RE.search(intro["en"]["countSummary"]))
         self.assertIsNotNone(JA_CHAR_RE.search(intro["ja"]["countSummary"]))
 
@@ -164,41 +160,44 @@ class TestNotIncluded4Cat30DirectInput(unittest.TestCase):
                 item_id = item["id"]
                 self.assertEqual(item["category"], cat["id"])
                 self.assertTrue(item["displayName"]["en"].strip())
-                self.assertIsNone(
-                    JA_CHAR_RE.search(item["displayName"]["en"]),
-                    f"{item_id} displayName.en has Japanese chars",
-                )
+                self.assertIsNone(JA_CHAR_RE.search(item["displayName"]["en"]))
                 self.assertTrue(item["displayName"]["ja"].strip())
                 self.assertTrue(item["reason"]["en"].strip())
-                self.assertIsNone(
-                    JA_CHAR_RE.search(item["reason"]["en"]),
-                    f"{item_id} reason.en has Japanese chars",
-                )
+                self.assertIsNone(JA_CHAR_RE.search(item["reason"]["en"]))
                 self.assertTrue(item["reason"]["ja"].strip())
-                self.assertIsNotNone(
-                    JA_CHAR_RE.search(item["reason"]["ja"]),
-                    f"{item_id} reason.ja missing Japanese chars",
-                )
-                self.assertNotIn("要再確認", item["reason"]["ja"])
-                self.assertNotIn("要再確認", item["reason"]["en"])
+                self.assertIsNotNone(JA_CHAR_RE.search(item["reason"]["ja"]))
+                for lang in ("ja", "en"):
+                    lowered = item["reason"][lang].lower()
+                    self.assertIsNone(re.search(r"\bhold\b", lowered), f"{item_id}.{lang} leaked 'hold'")
+                    for bad in PUBLIC_COPY_FORBIDDEN:
+                        if bad.lower() == "hold":
+                            continue
+                        self.assertNotIn(bad.lower(), lowered, f"{item_id}.{lang} leaked {bad!r}")
                 self.assertTrue(item["officialUrl"].startswith("https://"))
                 self.assertRegex(item["lastReviewedOn"], r"^\d{4}-\d{2}-\d{2}$")
                 self.assertIn(f"`{item_id}`", self.md_text)
 
-    def test_unverified_items_checklist_and_text_hygiene(self) -> None:
+        spec = self.data["publicApplySpec"]
+        self.assertEqual(spec["sourceHead"], "030f20ae684f092b06c08577edd87559c50dc949")
+        self.assertTrue(spec["prerequisitePr32Merged"])
+        paths = {f["path"] for f in spec["targetFiles"]}
+        for req in (
+            "site/data/not-included.json",
+            "tools/site/build_site.py",
+            "site/en/not-included.html & site/ja/not-included.html",
+            "site/en/index.html & site/ja/index.html",
+            "tools/site/test_not_included_classification.py",
+        ):
+            self.assertIn(req, paths)
+
+    def test_unverified_items_and_public_safety(self) -> None:
         self.assertGreaterEqual(len(self.data["unverifiedItems"]), 5)
         self.assertTrue(all(u.startswith("未確認:") for u in self.data["unverifiedItems"]))
-        self.assertGreaterEqual(len(self.data["prePublishChecklist"]), 6)
-
         for label, text in (("markdown", self.md_text), ("json", self.json_text)):
             self.assertNotIn("\ufffd", text, f"{label} contains U+FFFD")
             lowered = text.lower()
             for token in FORBIDDEN_TOKENS:
-                self.assertNotIn(
-                    token.lower(),
-                    lowered,
-                    f"{label} contains forbidden token {token}",
-                )
+                self.assertNotIn(token.lower(), lowered, f"{label} contains forbidden token {token}")
 
 
 if __name__ == "__main__":

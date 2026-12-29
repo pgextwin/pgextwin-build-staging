@@ -1,35 +1,53 @@
-# 非収録ページ 4 分類（30 件）公開用文面 直接入力パック（ドラフト）
+# 非収録ページ 4 分類（31 件）公開適用・直接入力パック（ドラフト）
 
-- **対象**: 非収録 30 件の 4 分類公開文面（EN / JA）— 第 6 手「非収録ページ分類」直接入力
+- **対象**: 非収録 31 件（`10 / 7 / 5 / 9`）の公開適用・直接入力（`pgextwin/catalog#33` 最新 HEAD 基準）
 - **ステータス**: ドラフト（**未公開・未マージ・未署名・正式収録なし・上流未送信・workflow_dispatch なし**）
-- **進捗管理**: ドラフト内部件数整合 `0/1 → 1/1`（親分子「非収録ページ分類 `0/1`」「対応中一覧 `0/1`」は正式収録確定後の公開適用まで不変）
-- **照合元（実データ検証結果）**:
-  - `pgextwin/catalog` `main` `site/data/not-included.json`: 計 30 件（カテゴリ未付与）
-  - `pgextwin/catalog` ドラフト PR `#33`（`feat/in-progress-list-page-candidate-v1`, HEAD `5343284d8fe2379ce7a172a24da6fd3e92e2069f`, `site/data/not-included.json`）: 旧ベースライン `10 / 7 / 5 / 8`（計 30 件）。同 PR `site/data/in-progress-candidate.json` の `reviewNotes.pgagent` に `2026-12-29 00:11 JST` 正式収録見送り確定に伴う再確認注記あり。
-  - **最新件数整合差分**: `pgagent` を `in-progress` → `out-of-scope` へ移行し、最新件数 **`9 / 7 / 5 / 9`（合計 30 件）** へ整合（`catalog#33` 現 HEAD 自体は未変更のため、公開適用時に同期反映が必要）。
+- **進捗管理**: 内部「非収録ページ分類 公開適用・直接入力」`0/1 → 1/1`（親分子「非収録ページ分類 `0/1`」「対応中一覧 `0/1`」は正式収録確定後の公開適用まで不変）
+- **基準アンカー**:
+  - `pgextwin/catalog#33`（`feat/in-progress-list-page-candidate-v1`, HEAD `030f20ae684f092b06c08577edd87559c50dc949`）: 非収録 **31 件**（対応中 10／対応予定 7／条件により収録不可 5／対象外 9、`wrappers` 追加・`pgagent` 対象外移行済み）
+  - `pgextwin/pgextwin-build-staging#1904`（HEAD `e25c8bca3910bdb5562b589853348bf31801e494`）および `#1834`（HEAD `8593ff916e49a54be60890ac801fd7d3d274c285`）と完全整合
+  - `pgextwin/catalog#32`: `main` へ先行マージ済み（merge commit `146be91bf9c7f8f3546b58daefffd40d85f5ee90`）
 
 ## 1. ページ導入文・件数表示（EN / JA）
 
-- **EN Title**: `Not Included Extensions`
-- **EN Lead**: This page lists 30 PostgreSQL extensions and related items that are not currently included in the pgextwin Windows x64 catalog, grouped into four categories by current status and eligibility.
-- **EN Count Summary**: Total: 30 items (In progress: 9 / Planned: 7 / Not eligible under current terms: 5 / Out of scope: 9).
 - **JA タイトル**: `非収録の拡張機能`
-- **JA リード文**: 現在 pgextwin の Windows x64 カタログに収録していない 30 件の拡張機能・関連項目について、現在の対応状況および収録可否の観点から 4 つの分類に整理して掲載しています。
-- **JA 件数サマリー**: 合計 30 件（対応中 9 件／対応予定 7 件／条件により収録不可 5 件／対象外 9 件）。
+- **JA リード文**: 現在 pgextwin の Windows x64 カタログに収録していない 31 件の拡張機能・関連項目について、現在の対応状況および収録可否の観点から 4 つの分類に整理して掲載しています。
+- **JA 件数サマリー**: 合計 31 件（対応中 10 件／対応予定 7 件／条件により収録不可 5 件／対象外 9 件）。
+- **EN Title**: `Not Included Extensions`
+- **EN Lead**: This page lists 31 PostgreSQL extensions and related items that are not currently included in the pgextwin Windows x64 catalog, grouped into four categories by current status and eligibility.
+- **EN Count Summary**: Total: 31 items (In progress: 10 / Planned: 7 / Not eligible under current terms: 5 / Out of scope: 9).
 
-## 2. 4 分類サマリー（表示順・実数固定）
+## 2. 4 分類サマリー（表示順・31 件固定）
 
-| 順序 | category ID | 見出し（JA） | Heading（EN） | 件数（旧→新） | JA 件数表示 | EN Count Display |
+| 順序 | category ID | 見出し（JA） | Heading（EN） | 件数 | JA 件数表示 | EN Count Display |
 |---:|---|---|---|---:|---|---|
-| 1 | `in-progress` | 対応中 | In progress | 10 → **9** | 対応中（9件） | In progress (9) |
-| 2 | `planned` | 対応予定（返事・リリース待ち） | Planned (awaiting upstream response or release) | 7 | 対応予定（返事・リリース待ち）（7件） | Planned (awaiting upstream response or release) (7) |
-| 3 | `ineligible-by-terms` | 条件により収録不可 | Not eligible under current terms | 5 | 条件により収録不可（5件） | Not eligible under current terms (5) |
-| 4 | `out-of-scope` | 対象外 | Out of scope | 8 → **9** | 対象外（9件） | Out of scope (9) |
-| — | **合計 / Total** | **全 4 分類合計** | **All 4 categories total** | **30** | **合計 30 件** | **Total: 30** |
+| 1 | `in-progress` | 対応中 | In progress | **10** | 対応中（10件） | In progress (10) |
+| 2 | `planned` | 対応予定（返事・リリース待ち） | Planned (awaiting upstream response or release) | **7** | 対応予定（返事・リリース待ち）（7件） | Planned (awaiting upstream response or release) (7) |
+| 3 | `ineligible-by-terms` | 条件により収録不可 | Not eligible under current terms | **5** | 条件により収録不可（5件） | Not eligible under current terms (5) |
+| 4 | `out-of-scope` | 対象外 | Out of scope | **9** | 対象外（9件） | Out of scope (9) |
+| — | **合計 / Total** | **全 4 分類合計** | **All 4 categories total** | **31** | **合計 31 件** | **Total: 31** |
 
-## 3. 分類別 公開文面一覧（EN / JA・全 30 件）
+## 3. 公開適用 対象ファイル・差分案（`pgextwin/catalog`）
 
-### 1. 対応中（9件） / In progress (9)
+| 対象ファイル | 差分案 |
+|---|---|
+| `site/data/not-included.json` | catalog #33 HEAD 030f20ae で 10/7/5/9=31（wrappers を in-progress に追加・pgagent を out-of-scope へ移行）へ整合済み。公開適用時は正式収録確定分 k 件を同時控除する。 |
+| `tools/site/build_site.py` | L282 の非収録件数アサーションを収録確定後の実数（31 - k）へ整合し、L319 の index.html 固定表記 (30) を動的件数 len(non) へ修正する。 |
+| `site/en/not-included.html & site/ja/not-included.html` | python3 tools/site/build_site.py で 4 分類グループ表示（控除前 10/7/5/9=31、EN/JA 対訳・見出し順固定）を再生成する。 |
+| `site/en/index.html & site/ja/index.html` | python3 tools/site/build_site.py 再生成により非収録ページリンクの件数表示を 31 - k へ同期する。 |
+| `tools/site/test_not_included_classification.py` | 控除後件数・4 分類順序・EN/JA 対訳・全 https:// URL 検証を含め unittest と build_site.py --check 全件 PASS を確認する。 |
+
+### 公開適用手順（収録確定・オーナー承認後に実施）
+
+- 1. オーナー正式収録判断確定後、pgextwin/catalog #33（HEAD 030f20ae）を main（#32 merge 146be91b 適用済み）基準で競合確認する。
+- 2. 正式収録確定分 k 件を site/data/not-included.json（および対応中一覧 site/data/in-progress-candidate.json）から同時控除する。
+- 3. tools/site/build_site.py L319 の固定表記 (30) を動的件数 len(non) へ更新し、python3 tools/site/build_site.py を実行して EN/JA HTML を再生成する。
+- 4. python3 tools/site/build_site.py --check および python3 -m unittest tools/site/test_not_included_classification.py tools/site/test_in_progress_candidate.py の全件 PASS を確認する。
+- 5. オーナー最終承認後にのみマージ・公開適用する（本ドラフト時点では未適用）。
+
+## 4. 分類別 公開文面一覧（EN / JA・全 31 件）
+
+### 1. 対応中（10件） / In progress (10)
 
 - **分類説明（JA）**: Windows 向けのビルド検証やパッケージ化、動作調査を現在進めている拡張機能です。
 - **Category Description (EN)**: Extensions currently under active investigation, Windows build verification, or packaging work.
@@ -70,6 +88,10 @@
   - **JA**: v3.1.11のZIPはソースで、標準Windows上のlibsodiumとの動作経路は未確認です。Supabaseは同社環境で非推奨化予定と案内しています。
   - **EN**: The v3.1.11 ZIP contains source. A standard Windows module and libsodium ABI are not verified. Supabase flags it for deprecation on its platform.
   - **Official URL**: https://github.com/michelp/pgsodium / **Last Reviewed**: `2026-12-21`
+- **`wrappers`** — Supabase Wrappers（wrappers） / Supabase Wrappers (wrappers)
+  - **JA**: 複数の外部データラッパーを提供する拡張機能群です。Windows x64 向けのビルド構成および依存関係の検証を現在進めています。
+  - **EN**: A suite of foreign data wrapper extensions for PostgreSQL. Windows x64 build configuration and dependency verification are currently in progress.
+  - **Official URL**: https://github.com/supabase/wrappers / **Last Reviewed**: `2026-12-29`
 
 ### 2. 対応予定（返事・リリース待ち）（7件） / Planned (awaiting upstream response or release) (7)
 
@@ -173,21 +195,20 @@
   - **EN**: Upstream has announced the discontinuation of pgAgent. Terms and notices for the reviewed Windows installer and its three helper executables remain unverified.
   - **Official URL**: https://github.com/pgadmin-org/pgagent / **Last Reviewed**: `2026-12-21`
 
-## 4. 未確認項目（推測禁止・公開前要確認）
+## 5. 未確認項目（推測禁止・公開前要確認）
 
-1. 未確認: pgextwin/catalog PR #33（HEAD 5343284d8fe2379ce7a172a24da6fd3e92e2069f）実ファイルへの 9/7/5/9 同期反映（現 HEAD の site/data/not-included.json は 10/7/5/8 のまま。正式公開適用時に pgagent の category を out-of-scope へ更新し、in-progress-candidate.json を 9 件へ同期する必要あり）
-2. 未確認: pgagent の最終分類に関するオーナー最終承認（2026-12-29 00:11 JST 正式収録見送り確定および上流廃止方針に基づき out-of-scope へ整合済みだが、補助 EXE 3 本の条件未確定を理由に ineligible-by-terms とするか out-of-scope を維持するかの最終確認が必要。公開ページ本文には内部注記を出力しない）
-3. 未確認: pg_lockout および pg_prohibit_commands の上流書面回答結果（現時点は planned だが、回答内容により ineligible-by-terms へ移行する可能性あり）
-4. 未確認: periods の Windows 動作・btree_gist 依存・PostgreSQL 19 対応実測（未確認のため out-of-scope を維持）
-5. 未確認: 各エントリの lastReviewedOn 日付（30 件中 24 件が 2026-12-21、6 件が 2026-12-28。正式公開直前に上流状況と確認日を最新化するか要確認）
-6. 未確認: 正式収録移行に伴う除外件数と公開タイミング（in-progress 9 件のうち正式収録確定分を非収録ページから除外する最終件数、および catalog PR #32 → PR #33 の本番反映日時はオーナー承認待ち）
-7. 未確認: 全 30 件の officialUrl に対する公開直前時点の HTTP 疎通・リダイレクト先確認（本ドラフト更新時点では未検証）
+1. 未確認: 公開適用時点での正式収録確定分 k 件の同時控除後件数（本直接入力は catalog #33 HEAD 030f20ae の控除前ベースライン 31 件＝10/7/5/9 を定義）
+2. 未確認: pg_lockout および pg_prohibit_commands の上流書面回答結果（現時点は planned だが、回答内容により ineligible-by-terms へ移行する可能性あり）
+3. 未確認: periods の Windows 動作・btree_gist 依存・PostgreSQL 19 対応実測（未確認のため out-of-scope を維持）
+4. 未確認: 各エントリの lastReviewedOn 日付（31 件中 24 件が 2026-12-21、6 件が 2026-12-28、wrappers が 2026-12-29。公開直前に最新化するか要確認）
+5. 未確認: 全 31 件の officialUrl に対する公開直前時点の HTTP 疎通・リダイレクト先確認
+6. 未確認: catalog PR #33 の本番マージ・公開承認日時（#32 は 146be91b で先行マージ済み、#33 本番反映はオーナー最終承認待ち）
 
-## 5. 公開直前チェックリスト
+## 6. 公開直前チェックリスト
 
-- [ ] 4 分類の順序（in-progress → planned → ineligible-by-terms → out-of-scope）および最新件数（9 / 7 / 5 / 9、計 30 件）が site/data/not-included.json と完全一致していることを確認する（catalog PR #33 の旧 10 / 7 / 5 / 8 から pgagent を out-of-scope へ同期反映済みであること）
-- [ ] pgagent の out-of-scope 分類についてオーナー最終確認を完了する（公開本文へ内部注記を出さない）
-- [ ] 公開時点で正式収録へ移行済みの拡張がある場合は site/data/not-included.json から除外し、分類件数と対応中一覧ページ（in-progress-candidate.json）を再生成・整合確認する
-- [ ] 全 30 件の officialUrl について公開直前のリンク疎通・リダイレクト先を確認する
-- [ ] catalog PR #32（カタログ紹介文 119 件）→ PR #33（非収録 4 分類 9/7/5/9＋対応中 9 件）の推奨順序で反映し、tools/site/build_site.py --check および既存テストの全件 PASS を確認する
-- [ ] オーナーの最終承認を得てから公開・マージを行う
+- [ ] catalog PR #33（HEAD 030f20ae、10/7/5/9=31）から正式収録確定分 k 件を site/data/not-included.json および site/data/in-progress-candidate.json から同時控除する
+- [ ] tools/site/build_site.py L319 の固定表記 (30) を動的件数 len(non) へ修正し、site/{en,ja}/not-included.html および index.html を再生成する
+- [ ] 全 31 件（控除後 31 - k 件）の officialUrl について公開直前のリンク疎通・リダイレクト先を確認する
+- [ ] build_site.py --check・render_in_progress_candidate.py --check・関連 unittest が全件 PASS することを確認する
+- [ ] 公開文面へ内部保留詳細・私的情報・文字化けが混入していないことを確認する
+- [ ] オーナーの最終承認を得てからマージ・公開適用を行う
