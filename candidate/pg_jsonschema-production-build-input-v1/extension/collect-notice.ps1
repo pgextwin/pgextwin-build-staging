@@ -64,14 +64,22 @@ try {
  N cargo @('about','generate','--locked','--offline','--fail','--manifest-path','Cargo.toml','--config',$aboutCfg,'--target',$target,'--no-default-features','--features',$feature,'--format','json','--output-file',$aboutJson)
  N cargo @('deny','--manifest-path','Cargo.toml','--target',$target,'--no-default-features','--features',$feature,'--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
  $about=Get-Content -LiteralPath $aboutJson -Raw | ConvertFrom-Json
- if (@($about.licenses).Count -ne $c.notice.licenseTexts -or (Digest $aboutJson) -cne $c.notice.aboutJsonSha256) {throw 'Historical about JSON bytes or count differ'}
+ $actualAboutCount=@($about.licenses).Count
+ $actualAboutSha=Digest $aboutJson
+ if ($actualAboutCount -ne $c.notice.licenseTexts -or $actualAboutSha -cne $c.notice.aboutJsonSha256) {
+  # Bounded diagnostic only: never print the JSON or absolute package paths.
+  throw "Historical about JSON bytes or count differ: count=$actualAboutCount expected=$($c.notice.licenseTexts) sha256=$actualAboutSha expected=$($c.notice.aboutJsonSha256)"
+ }
  New-Item -ItemType Directory -Path $OutputDir | Out-Null
  $notice=Join-Path $OutputDir 'THIRD_PARTY_NOTICES.txt'
  foreach ($lic in $about.licenses) {
   if (-not $lic.text) {throw 'empty dependency license text'}
   ($lic.id+" "+($lic.used_by | ConvertTo-Json -Depth 10 -Compress)+[Environment]::NewLine+$lic.text+[Environment]::NewLine) | Add-Content -LiteralPath $notice -Encoding utf8
  }
- if ((Digest $notice) -cne $c.notice.aggregateSha256) {throw 'Historical aggregate NOTICE bytes differ'}
+ $actualAggregateSha=Digest $notice
+ if ($actualAggregateSha -cne $c.notice.aggregateSha256) {
+  throw "Historical aggregate NOTICE bytes differ: sha256=$actualAggregateSha expected=$($c.notice.aggregateSha256)"
+ }
  # Exact digest above also prevents exposing runner-specific paths in the retained text.
  $metadata=(& cargo metadata --locked --offline --format-version 1 --manifest-path 'Cargo.toml' --no-default-features --features $feature --filter-platform $target | Out-String)
  if ($LASTEXITCODE -ne 0) {throw 'cargo metadata failed'}

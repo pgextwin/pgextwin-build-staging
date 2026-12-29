@@ -33,6 +33,20 @@ class Tests(unittest.TestCase):
         self.assertIn("$pin.archiveSha256",n)
         self.assertIn("$c.notice.aggregateSha256",n)
         self.assertIn("$c.notice.aboutJsonSha256",n)
+    def test_historical_path_replay_without_digest_relaxation(self):
+        w=(HERE.parents[1]/".github/workflows/pg_jsonschema-win32-probe.yml").read_text()
+        n=(SOURCE/"collect-notice.ps1").read_text()
+        self.assertIn("Join-Path $env:RUNNER_TEMP 'bounded-probe-pg_jsonschema'",w)
+        self.assertIn("Join-Path $scratch 'source'",w)
+        self.assertIn("Join-Path $scratch 'cargo'",w)
+        self.assertIn("fetch --depth 1 $checkout "+CONFIG["sourceCommit"],w)
+        self.assertIn("-UpstreamDir $src",w)
+        self.assertIn("Historical NOTICE scratch must be new",w)
+        self.assertIn("$actualAboutCount -ne $c.notice.licenseTexts -or $actualAboutSha -cne $c.notice.aboutJsonSha256",n)
+        self.assertIn("$actualAggregateSha -cne $c.notice.aggregateSha256",n)
+        self.assertEqual(CONFIG["notice"]["aboutJsonSha256"],"4e1e9aacaf7d75b6985157a9f922966cd094831bd322ef039db4193d351d0384")
+        self.assertEqual(CONFIG["notice"]["aggregateSha256"],"dcd07aefd22aed184ba83ba37a68a364da7fda65984c8de198c99a04deac9cb1")
+        self.assertEqual(CONFIG["notice"]["licenseTexts"],97)
     def fixture(self,root):
         cfg=copy.deepcopy(CONFIG)
         aggregate=b"synthetic license text\n"

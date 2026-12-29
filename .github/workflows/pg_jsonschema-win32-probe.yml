@@ -50,14 +50,32 @@ jobs:
           $ErrorActionPreference='Stop'
           rustup toolchain install 1.96.0 --profile minimal --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) {throw 'Fixed Rust setup failed'}
-          $scratch=[IO.Directory]::CreateTempSubdirectory('pg-jsonschema-notice-cargo-').FullName
+          # cargo-about 0.9.3 JSON includes absolute cargo_metadata package
+          # paths and license source paths. Reuse the previously successful
+          # fixed runner-owned source/registry layout, not a random cargo root
+          # or the actions checkout path. No digest or license policy changes.
+          $scratch=Join-Path $env:RUNNER_TEMP 'bounded-probe-pg_jsonschema'
+          if (Test-Path -LiteralPath $scratch) {throw 'Historical NOTICE scratch must be new'}
+          $checkout=(Resolve-Path -LiteralPath 'upstream-jsonschema').Path
+          $src=Join-Path $scratch 'source'
           $env:CARGO_HOME=Join-Path $scratch 'cargo'
-          New-Item -ItemType Directory -Path $env:CARGO_HOME | Out-Null
+          New-Item -ItemType Directory -Path $scratch | Out-Null
           $env:RUSTUP_TOOLCHAIN='1.96.0'
           $env:PATH="$(Join-Path $env:CARGO_HOME 'bin');$env:PATH"
           $out=Join-Path $env:RUNNER_TEMP 'pg-jsonschema-notice-collection'
           try {
-            & ./candidate/pg_jsonschema-production-build-input-v1/extension/collect-notice.ps1 -UpstreamDir (Resolve-Path upstream-jsonschema).Path -OutputDir $out -PostgreSqlMajor 18 -ProvisionTools
+            New-Item -ItemType Directory -Path $src,$env:CARGO_HOME | Out-Null
+            git -C $src init
+            if ($LASTEXITCODE -ne 0) {throw 'Historical source init failed'}
+            git -C $src config core.autocrlf false
+            if ($LASTEXITCODE -ne 0) {throw 'Historical source config failed'}
+            # The exact upstream checkout is already available. Fetch its
+            # objects locally, then the collector checks commit and blob/SHA.
+            git -C $src fetch --depth 1 $checkout cbe74b570d38aa0c4d42914e7a118bcb3adaee7a
+            if ($LASTEXITCODE -ne 0) {throw 'Historical source fetch failed'}
+            git -C $src checkout --detach FETCH_HEAD
+            if ($LASTEXITCODE -ne 0) {throw 'Historical source checkout failed'}
+            & ./candidate/pg_jsonschema-production-build-input-v1/extension/collect-notice.ps1 -UpstreamDir $src -OutputDir $out -PostgreSqlMajor 18 -ProvisionTools
             $facts=Get-Content -LiteralPath (Join-Path $out 'notice-evidence.json') -Raw | ConvertFrom-Json -AsHashtable
             if ($facts.namedNoticeCount -ne 12 -or $facts.licenseTextCount -ne 97 -or $facts.aggregateSha256 -cne 'dcd07aefd22aed184ba83ba37a68a364da7fda65984c8de198c99a04deac9cb1') {throw 'Exact historical NOTICE evidence differs'}
             $facts['candidateHead']=$env:GITHUB_SHA
