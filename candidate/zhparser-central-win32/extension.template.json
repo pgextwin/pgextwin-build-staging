@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "name": "zhparser",
+  "candidateOnly": true,
+  "upstream": {
+    "repository": "amutu/zhparser",
+    "ref": "v2.3",
+    "version": "2.3",
+    "controlVersion": "2.3",
+    "tagDate": "2025-01-24",
+    "commit": "dd292fd591edbcb7ebee79d3c3cdc969e9cddced",
+    "tree": "6219ed2b63cde58fea4c5ef800f72f2d8ef4bd81",
+    "dependencies": [
+      {
+        "name": "scws",
+        "repository": "hightman/scws",
+        "ref": "1.2.3",
+        "version": "1.2.3",
+        "commit": "a04ef5e655213eb6b07fb57761d0eac72c281ad4",
+        "tree": "668fac3b12492fb0bfae5f432c856e4c6fa6565e",
+        "linkage": "static",
+        "upstreamSourceModified": false
+      }
+    ]
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "dispatchFirstMajor": 18,
+    "pg19UsesShim": true,
+    "measuredProbeRuns": {
+      "15": 52335680827,
+      "16": 52336542555,
+      "17": 52337376566,
+      "18": 52310653249,
+      "19": 52338106660
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false,
+    "extraRuntimeDllRequired": false
+  },
+  "build": {
+    "distribution": "dll-sql",
+    "upstreamSourceModified": false,
+    "pg19ShimAdoption": "owner-decision-pending"
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "license": {
+    "spdx": "PostgreSQL",
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamPath": "COPYRIGHT"
+      },
+      {
+        "repositoryPath": "licenses/scws-COPYING",
+        "origin": "packaging",
+        "sha256": "087453ca4ebef0041a0b1d3a5040d30bbdc09b5b6656a51f89b3fefc1593107f"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "origin": "packaging",
+        "sha256": "18b8e32333b0f48e6cff0bb037473cf59a8b6400b3e2fbaa11cfbb3f217215d5"
+      }
+    ]
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "Release/zhparser.dll",
+        "destination": "lib/zhparser.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "zhparser.control",
+        "destination": "share/extension/zhparser.control",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "zhparser--*.sql",
+        "destination": "share/extension/{fileName}",
+        "targets": [
+          "install",
+          "zip"
+        ],
+        "expectedCount": 9
+      },
+      {
+        "source": "upstream",
+        "path": "dict.utf8.xdb",
+        "destination": "share/tsearch_data/dict.utf8.xdb",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "rules.utf8.ini",
+        "destination": "share/tsearch_data/rules.utf8.ini",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/scws-COPYING",
+        "destination": "licenses/scws-COPYING",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.md",
+        "destination": "THIRD-PARTY-NOTICES.md",
+        "targets": [
+          "zip"
+        ]
+      }
+    ],
+    "sqlVersion": "2.3",
+    "packageInfo": [
+      "zhparser {version} Windows x64 candidate (unofficial pgextwin build)",
+      "Upstream repository: {upstreamRepository}",
+      "Upstream tag: {upstreamRef}",
+      "Upstream commit: {upstreamCommit}",
+      "Upstream tree: 6219ed2b63cde58fea4c5ef800f72f2d8ef4bd81",
+      "SCWS dependency (statically linked): hightman/scws tag 1.2.3",
+      "SCWS commit: a04ef5e655213eb6b07fb57761d0eac72c281ad4",
+      "SCWS tree: 668fac3b12492fb0bfae5f432c856e4c6fa6565e",
+      "PostgreSQL tested: {pgTested}",
+      "Architecture: x64",
+      "License: PostgreSQL (zhparser) + BSD-3-Clause / PHP-3.01 & UW notices in libscws/lock.c; see LICENSE, licenses/scws-COPYING and THIRD-PARTY-NOTICES.md",
+      "dict.utf8.xdb sha256: fd76a689f996c4e68ce53325a6a24dc652a678b1e7f676e4c5ca76265609a3e2",
+      "rules.utf8.ini sha256: 45395f794226581fb1cc02b44ae1481804152511fc59fa677e2f7b755440479c",
+      "Install by copying:",
+      "  - lib/zhparser.dll -> PostgreSQL lib directory",
+      "  - share/extension/* -> PostgreSQL share/extension directory",
+      "  - share/tsearch_data/* -> PostgreSQL share/tsearch_data directory",
+      "Then run CREATE EXTENSION zhparser."
+    ]
+  },
+  "tests": {
+    "contract": "tests/test-contract.json",
+    "smokeTest": "tests/smoke-test.ps1"
+  }
+}

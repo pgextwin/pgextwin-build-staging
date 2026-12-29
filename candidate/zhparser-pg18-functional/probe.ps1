@@ -18,7 +18,6 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $fixedContract = '841a928bec8c6b9e29b6ba10d09eb9283d6910cf'
 $fixedBuilderBlob = 'b763df7ab765974c5bf56cef138746dd9709fd15'
 $source = Join-Path $repo 'contract-source'
-$srcCandidate = Join-Path $source 'candidate\zhparser-central-win32'
 $baseCandidate = Join-Path $repo 'candidate\zhparser-central-win32'
 $baselineWork = Join-Path $env:RUNNER_TEMP 'zhparser-candidate-work'
 $scratch = Join-Path $env:RUNNER_TEMP 'zhparser-pg18-functional'
@@ -26,7 +25,8 @@ $receiptPath = Join-Path $env:RUNNER_TEMP 'zhparser-pg18-functional-receipt.json
 $receipt = [ordered]@{
     status='HOLD'; phase='preflight'; candidateOnly=$true; head=$ExpectedCommit; pgMajor=$PgMajor
     baseline='2c026c66df22a2687802425042375a70486238a9'; contractCommit=$fixedContract
-    inputBlobsMatched=0; builderBlob=$fixedBuilderBlob; contractValidated=$false
+    inputBlobsMatched=0; staticBlobsMatched=0; builderBlob=$fixedBuilderBlob; contractValidated=$false
+    k4VerifiedLicenses=0; k4PackagedLicenses=0; k4Licenses=@()
     scenarios=@(); baselineSmokeChecks=0; functionalSmokePassed=$false
     sdkSha256=$null; sdkBytes=$null; postgresql=$null
     upstreamCommit=$null; scwsCommit=$null; scwsLinkage=$null
@@ -57,6 +57,7 @@ try {
         'candidate/zhparser-central-win32/tests/test-contract.json'='24962fbe93ece5e4d444737f350fa244fccece02'
         'scripts/validate-test-contract.py'='9ec17b66993a6cc581b46669ef5b7ade8a2072dc'
         'schema/test-contract.schema.json'='dcd60a4a9e94978ca0714314b38b603e4a1d8da1'
+        'scripts/verify-license-bytes.py'='3673db972d2f7b3bac68846b700371e34de62303'
     }
     foreach ($rel in $pins.Keys) {
         $blob = (& git -C $source hash-object --no-filters -- $rel).Trim()
@@ -64,42 +65,27 @@ try {
         if ($blob -cne $pins[$rel]) { throw "Contract input blob mismatch: $rel" }
         $receipt.inputBlobsMatched++
     }
-    # Adapter resolves the existing PG18 builder relative to its two-level path.
-    foreach ($dir in @($baseCandidate,$scratch,$baselineWork)) {
+    # Static candidate is the successful adapter correction, not a runtime source rewrite.
+    $staticPins = [ordered]@{
+        'candidate/zhparser-central-win32/adapter.ps1'='2f763c1f99b202bb7b96f4578d09a965dca8b092'
+        'candidate/zhparser-central-win32/extension.template.json'='e864fc956560a3b9dadbdf92ecc3cb7d1a25e173'
+        'candidate/zhparser-central-win32/license-inputs.json'='645e306a6845f0778e54b2c24efd9d7165337c79'
+        'candidate/zhparser-central-win32/tests/smoke-test.ps1'='c4e2239238346503e5c5850635a9f021749a90d0'
+        'candidate/zhparser-central-win32/tests/smoke.sql'='797f9536a9918107b6b90e816f9ae90090d7f382'
+        'candidate/zhparser-central-win32/tests/test-contract.json'='24962fbe93ece5e4d444737f350fa244fccece02'
+        'candidate/zhparser-central-win32/licenses/LICENSE'='047740bda63daaa3dd99a4a8e984516bb9cd244d'
+        'candidate/zhparser-central-win32/licenses/scws-COPYING'='cca9b78e8fe847ce212879872bd244b345666292'
+        'candidate/zhparser-central-win32/licenses/THIRD-PARTY-NOTICES.md'='c46826d9db390daff1c0ba5beb791046085fb3a3'
+    }
+    foreach ($rel in $staticPins.Keys) {
+        $blob = (& git -C $repo rev-parse "HEAD:$rel").Trim()
+        Assert-Exit "static input $rel"
+        if ($blob -cne $staticPins[$rel]) { throw "Static input blob mismatch: $rel" }
+        $receipt.staticBlobsMatched++
+    }
+    foreach ($dir in @($scratch,$baselineWork)) {
         if (Test-Path -LiteralPath $dir) { throw "Unexpected existing scratch path: $dir" }
     }
-    $createdDirs += $baseCandidate
-    Copy-Item -LiteralPath $srcCandidate -Destination $baseCandidate -Recurse
-    # #1877 expects a loose DLL in dist; #1782 emits a ZIP only (Run 52416181841).
-    # Apply only this output-path correction to the already blob-verified scratch adapter.
-    $adapterPath = Join-Path $baseCandidate 'adapter.ps1'
-    $adapterText = [IO.File]::ReadAllText($adapterPath)
-    $oldAdapterOutput = @'
-$builtDll = Get-ChildItem -LiteralPath $scratchDist -Filter "zhparser.dll" -Recurse | Select-Object -First 1
-if ($null -eq $builtDll) {
-    throw "Expected zhparser.dll not produced under $scratchDist"
-}
-Copy-Item -LiteralPath $builtDll.FullName -Destination (Join-Path $releaseDir "zhparser.dll") -Force
-'@
-    $newAdapterOutput = @'
-$buildInfo = Get-Content -LiteralPath (Join-Path $scratchDist 'build-info.json') -Raw | ConvertFrom-Json
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $scratchDist $buildInfo.zip))
-try {
-    $members = @($archive.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq 'lib/zhparser.dll' })
-    if ($members.Count -ne 1) { throw 'Expected one lib/zhparser.dll in candidate ZIP' }
-    $member = $members[0]
-    [IO.Compression.ZipFileExtensions]::ExtractToFile($member, (Join-Path $releaseDir 'zhparser.dll'), $true)
-} finally { $archive.Dispose() }
-'@
-    # The first checkout may use CRLF; the later fixed adapter checkout is byte-exact LF.
-    $oldAdapterOutput = $oldAdapterOutput.Replace("`r`n", "`n")
-    $newAdapterOutput = $newAdapterOutput.Replace("`r`n", "`n")
-    $start = $adapterText.IndexOf($oldAdapterOutput, [StringComparison]::Ordinal)
-    if ($start -lt 0 -or $start -ne $adapterText.LastIndexOf($oldAdapterOutput, [StringComparison]::Ordinal)) {
-        throw 'Unexpected fixed adapter output preimage'
-    }
-    [IO.File]::WriteAllText($adapterPath, $adapterText.Replace($oldAdapterOutput, $newAdapterOutput), [Text.UTF8Encoding]::new($false))
     $createdDirs += $scratch
     New-Item -Path $scratch -ItemType Directory | Out-Null
 
@@ -115,6 +101,56 @@ try {
         --contract $contractPath --extension-config $templatePath --repository-root $baseCandidate
     Assert-Exit 'Test Contract v2'
     $receipt.contractValidated = $true
+
+    $receipt.phase = 'k4-license'
+    $licenseEvidence = Get-Content -LiteralPath (Join-Path $baseCandidate 'license-inputs.json') -Raw | ConvertFrom-Json
+    # K4 supports one upstream checkout. The SCWS source is independently
+    # byte-verified against its fixed public checkout, then a packaging pin.
+    foreach ($licenseInput in $licenseEvidence.inputs) {
+        $repoPath = 'candidate/zhparser-central-win32/' + $licenseInput.repositoryPath
+        $blob = (& git -C $repo rev-parse "HEAD:$repoPath").Trim()
+        Assert-Exit "packaging license blob $repoPath"
+        if ($blob -cne $licenseInput.sourceGitBlob) { throw "License source blob mismatch: $repoPath" }
+        if ($licenseInput.sourceRepository -ceq 'hightman/scws' -or $licenseInput.sourceRepository -ceq 'amutu/zhparser') {
+            $upstreamRoot = if ($licenseInput.sourceRepository -ceq 'hightman/scws') {
+                Join-Path $repo 'upstream-scws'
+            } else { Join-Path $repo 'upstream' }
+            $sourceHead = (& git -C $upstreamRoot rev-parse HEAD).Trim()
+            Assert-Exit 'license upstream HEAD'
+            $upstreamBlob = (& git -C $upstreamRoot hash-object --no-filters -- $licenseInput.sourcePath).Trim()
+            Assert-Exit 'license upstream blob'
+            $sourcePath = Join-Path $upstreamRoot $licenseInput.sourcePath
+            if ($sourceHead -cne $licenseInput.sourceCommit -or $upstreamBlob -cne $licenseInput.sourceGitBlob -or
+                (Sha $sourcePath) -cne $licenseInput.sha256 -or (Get-Item -LiteralPath $sourcePath).Length -ne $licenseInput.bytes) {
+                throw "Upstream license source mismatch: $($licenseInput.sourceRepository)"
+            }
+        }
+    }
+    $k4Input = Join-Path $scratch 'license-pins.json'
+    $k4Stage = Join-Path $scratch 'verified-licenses'
+    $k4Output = Join-Path $scratch 'verified-blobs.json'
+    $actualLicenseFiles = @((Get-Content -LiteralPath $templatePath -Raw | ConvertFrom-Json -AsHashtable).license.files)
+    foreach ($entry in $actualLicenseFiles) {
+        $entry.repositoryPath = 'candidate/zhparser-central-win32/' + $entry.repositoryPath
+    }
+    ConvertTo-Json -InputObject $actualLicenseFiles -Depth 5 | Set-Content -LiteralPath $k4Input -Encoding utf8NoBOM
+    & python (Join-Path $source 'scripts\verify-license-bytes.py') `
+        --license-files $k4Input --upstream-dir (Join-Path $repo 'upstream') --packaging-dir $repo `
+        --stage-dir $k4Stage --verified-list $k4Output
+    Assert-Exit 'Existing K4 license verification'
+    $k4 = Get-Content -LiteralPath $k4Output -Raw | ConvertFrom-Json
+    if ($k4.upstreamCommit -cne $template.upstream.commit -or $k4.packagingCommit -cne $ExpectedCommit -or
+        @($k4.licenses).Count -ne @($licenseEvidence.inputs).Count) { throw 'K4 verified-list mismatch' }
+    foreach ($licenseInput in $licenseEvidence.inputs) {
+        $repoPath = 'candidate/zhparser-central-win32/' + $licenseInput.repositoryPath
+        $verified = @($k4.licenses | Where-Object { $_.repositoryPath -ceq $repoPath })
+        if ($verified.Count -ne 1 -or $verified[0].sha256 -cne $licenseInput.sha256 -or
+            $verified[0].size -ne $licenseInput.bytes -or (Sha (Join-Path $k4Stage $repoPath)) -cne $licenseInput.sha256) {
+            throw "K4 staged license mismatch: $repoPath"
+        }
+        $receipt.k4VerifiedLicenses++
+    }
+    $receipt.k4Licenses = @($k4.licenses)
 
     $receipt.phase = 'sdk'
     # Same measured EDB PG18.7 binary pin as the prior native PG18 success (#1811).
@@ -171,6 +207,13 @@ try {
         foreach ($member in $matches) {
             $relative = $dest.Replace('{fileName}', $member.Name)
             if ($relative -cnotin $b.zipEntries) { throw "Package readback missing: $relative" }
+            if ($item.source -ceq 'license') {
+                $verifiedPath = Join-Path $k4Stage ('candidate/zhparser-central-win32/' + $item.path)
+                if ((Sha $member.FullName) -cne (Sha $verifiedPath)) {
+                    throw "K4 packaged license mismatch: $relative"
+                }
+                $receipt.k4PackagedLicenses++
+            }
             if ('install' -in $item.targets) {
                 if ($item.source -ceq 'buildOutput') {
                     $origin = Join-Path $out $item.path
@@ -189,6 +232,7 @@ try {
         }
     }
 
+    if ($receipt.k4PackagedLicenses -ne $receipt.k4VerifiedLicenses) { throw 'K4 license placement incomplete' }
     $receipt.phase = 'functional-runtime'
     $data = Join-Path $scratch 'functional-data'
     $log = Join-Path $scratch 'functional-postgres.log'
@@ -204,7 +248,7 @@ try {
         & (Join-Path $bin 'pg_ctl.exe') -D $data -l $log -o "-p $port -c listen_addresses=127.0.0.1" -w start
         Assert-Exit 'functional pg_ctl start'
         # Run the exact #1877 contract driver and SQL, separately from baseline smoke.
-        & (Join-Path $baseCandidate $contract.smokeTest.script) -PgRoot $pg -Port $port -Database 'postgres'
+        & (Join-Path $baseCandidate $contract.smokeTest.script) -PgRoot $pg -PgPort $port -PostgreSqlMajor $PgMajor -Database 'postgres'
         $receipt.functionalSmokePassed = $true
         $receipt.scenarios = @($contract.functionalScenarios | ForEach-Object { $_.id })
     } finally {

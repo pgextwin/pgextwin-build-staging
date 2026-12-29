@@ -25,7 +25,7 @@ jobs:
       - name: Validate exact single-frame dispatch
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF -cne 'refs/heads/candidate/zhparser-pg18-central-contract-v1' -or
+          if ($env:GITHUB_REF -cne 'refs/heads/candidate/zhparser-central-static-k4-v1' -or
               $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or
               $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or
               $env:TARGET_PG_MAJOR -cne '18') { throw 'Unexpected candidate input' }
@@ -58,10 +58,11 @@ jobs:
           sparse-checkout: |
             candidate/zhparser-central-win32
             scripts/validate-test-contract.py
+            scripts/verify-license-bytes.py
             schema/test-contract.schema.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Execute existing adapter, placement and functional contract
+      - name: Execute static adapter, K4, placement and functional contract
         shell: pwsh
         run: |
           ./candidate/zhparser-pg18-functional/probe.ps1 -PgMajor $env:TARGET_PG_MAJOR -ExpectedCommit $env:EXPECTED_COMMIT
