@@ -158,6 +158,8 @@ try {
  $r.functional=$markers[0].Substring('WRAPPERS_SMOKE_RECEIPT:'.Length) | ConvertFrom-Json
  if ($r.functional.count -ne 21 -or $r.functional.passed -ne 21 -or -not $r.functional.serverStopped -or -not $r.functional.txRolledBack) { throw 'central functional receipt differs' }
  $r.adapterConnectionPassed=$true
+ $r.stage='central-partial-candidate-zip'
+ $r.candidateZip=& (Join-Path $ext 'central-candidate-zip.ps1') -BuildInfraDir $infra -UpstreamDir $upstream -BuildOutputDir $buildOutput -OwnedRoot $root -MaterializedSourceDir $materialized -Tokens $tokens -AdapterObservation $obs
  $r.stage='complete'
 } catch {
  $r.failure=$_.Exception.Message

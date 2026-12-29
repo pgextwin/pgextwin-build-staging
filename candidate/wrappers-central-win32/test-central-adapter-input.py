@@ -168,6 +168,65 @@ with tempfile.TemporaryDirectory() as folder:
         self.assertIn("N python @('-X','utf8',$runner,$infra,$extraPath",D)
         self.assertIn("$smokeOut=@(& python -X utf8 $runner",D)
 
+    def test_same_run_partial_zip_boundaries(self):
+        z=json.loads((ROOT/"candidate-zip-input.json").read_text())
+        script=(ROOT/"central-candidate-zip.ps1").read_text()
+        self.assertEqual(z["priorCentralRun"]["head"],"0b2930e007e4d82bd720716aad4f597cdbcde524")
+        self.assertEqual(z["priorCentralRun"]["noticeSha256"],"68fb4e0347b169ed22cc1f9b460a1cc4ebcc181f0c617da7e194aa45f7c4db64")
+        self.assertEqual(z["historicalNotice"]["sha256"],K["noticeObservation"]["sha256"])
+        self.assertNotEqual(z["priorCentralRun"]["noticeSha256"],z["historicalNotice"]["sha256"])
+        self.assertFalse(z["priorNoticeHashesEqual"])
+        self.assertFalse(z["persistentAggregateSupplied"])
+        self.assertFalse(z["completeCentralPackageVerified"])
+        self.assertIn("same-run generated aggregate differs from adapter observation",script)
+        self.assertIn("generatedPath=$noticeRel;sha256=$noticeSha",script)
+        self.assertIn("verify-license-bytes.py",script)
+        self.assertIn("Resolve-WindowsPackage",script)
+        self.assertIn("Write-WindowsPackageStage",script)
+        self.assertIn("Compress-Archive",script)
+        self.assertIn("Get-FileHash -InputStream",script)
+        self.assertIn("z.testzip() is None",script)
+        self.assertIn("partialCandidateZip=$true; completeCentralPackageVerified=$false",script)
+        self.assertIn("persistentAggregateSupplied=$false; aggregateNoticeOriginalSupplied=$false",script)
+        self.assertIn("zipUploaded=$false",script)
+        self.assertNotIn("finalize-package",script)
+        self.assertLess(D.index("$r.adapterConnectionPassed=$true"),D.index("central-candidate-zip.ps1"))
+        self.assertLess(D.index("central-candidate-zip.ps1"),D.index("$r.stage='complete'"))
+
+    def test_existing_same_run_verifier_with_test_only_aggregate(self):
+        # Existing K4 execution, solely an explicit synthetic unit-test
+        # value; never a substitute for either observed NOTICE original.
+        mod=load("wrappers_same_run_materializer",ROOT/"materialize-k4.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            t=Path(tmp); pack=t/"pack"; mod.materialize(U,pack)
+            synthetic=b"TEST ONLY synthetic same-run verifier input; no actual license approval\n"
+            generated="Release/THIRD_PARTY_NOTICES.txt"
+            ref="licenses/THIRD-PARTY-NOTICES.md"
+            (pack/ref).write_bytes(synthetic)
+            (pack/".gitattributes").write_text("* -text\n")
+            git(pack,"init","-q");git(pack,"config","core.autocrlf","false")
+            git(pack,"add","licenses",".gitattributes")
+            git(pack,"-c","user.name=fixture","-c","user.email=fixture@example.invalid",
+                "-c","commit.gpgsign=false","commit","-qm","Temporary verifier fixture, no distribution")
+            pins=json.loads((pack/"source-license-files.json").read_text())+[
+                {"origin":"build","repositoryPath":ref,"generatedSource":"buildOutput",
+                 "generatedPath":generated,"sha256":sha(synthetic)}]
+            pp=t/"pins.json";pp.write_text(json.dumps(pins))
+            verifier=[sys.executable,"-B",str(B/"scripts/verify-license-bytes.py"),
+                     "--license-files",str(pp),"--upstream-dir",str(U),"--packaging-dir",str(pack),
+                     "--stage-dir",str(t/"stage"),"--verified-list",str(t/"verified.json")]
+            subprocess.run(verifier,check=True,capture_output=True)
+            rows=json.loads((t/"verified.json").read_text())["licenses"]
+            self.assertEqual(len(rows),4)
+            self.assertEqual((t/"stage"/ref).read_bytes(),synthetic)
+            self.assertEqual(rows[-1]["sha256"],sha(synthetic))
+            self.assertEqual(rows[-1]["generatedPath"],generated)
+            pins[-1]["sha256"]="0"*64
+            pp.write_text(json.dumps(pins))
+            rejected=subprocess.run(verifier,capture_output=True)
+            self.assertNotEqual(rejected.returncode,0)
+            self.assertFalse((ROOT/ref).exists())
+
     def test_manual_receipt_only(self):
         w=(ROOT.parents[1]/".github/workflows/wrappers-win32-probe.yml").read_text()
         for v in ("workflow_dispatch:","expected_commit:","probe_feature:","persist-credentials: false","contents: read","/wrappers-central-receipt.json"):
