@@ -103,7 +103,7 @@ def apply(build,upstream,expected_head,central=CENTRAL):
         shutil.copyfile(central/'central-input.json',dest/'central-input.json')
         shutil.copyfile(HERE/'compare-notice-closure.py',dest/'compare-notice-closure.py')
         (dest/'adapter.ps1').write_bytes(production_adapter((central/'adapter.ps1').read_bytes()))
-        (dest/'.gitattributes').write_text('licenses/* -text\n/licenses/THIRD_PARTY_NOTICES.txt -diff\n')
+        (dest/'.gitattributes').write_text('licenses/* -text\n/licenses/THIRD_PARTY_NOTICES.txt -diff\n',encoding='utf-8',newline='\n')
         write_json(dest/'extension.json',decl)
         write_json(dest/'notice-supply-evidence.json',evidence)
         for row in rows:

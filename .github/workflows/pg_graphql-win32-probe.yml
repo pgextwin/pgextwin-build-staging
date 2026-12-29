@@ -1,9 +1,22 @@
-name: pg_graphql Windows candidate probe (PG18 x64)
+name: pg_graphql Windows candidate probe (unsigned)
+run-name: "pg_graphql ${{ inputs.mode }} PG${{ inputs.pg_major }} / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        type: choice
+        description: Existing historical probe or reviewed isolated production definition
+        options: [historical-probe, production-central]
+        default: historical-probe
+        required: true
+      pg_major:
+        type: choice
+        description: One approved PG slot (historical probe is PG18 only)
+        options: ['15','16','17','18']
+        default: '18'
+        required: true
       expected_commit:
-        description: Exact PG18 candidate commit SHA
+        description: Exact reviewed candidate commit SHA
         required: true
         type: string
       supply_notice:
@@ -15,6 +28,7 @@ permissions:
   contents: read
 jobs:
   probe:
+    if: ${{ inputs.mode == 'historical-probe' }}
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -23,7 +37,9 @@ jobs:
         env:
           EXPECTED_COMMIT: ${{ inputs.expected_commit }}
           ACTUAL_COMMIT: ${{ github.sha }}
+          HISTORICAL_MAJOR: ${{ inputs.pg_major }}
         run: |
+          if ($env:HISTORICAL_MAJOR -cne '18') {throw 'Historical mode is PG18 only'}
           if ($env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_COMMIT -cne $env:ACTUAL_COMMIT) { throw 'candidate commit mismatch' }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -61,5 +77,149 @@ jobs:
         with:
           name: pg-graphql-pg18-receipt
           path: ${{ runner.temp }}/candidate-probe-receipt.json
+          if-no-files-found: error
+          retention-days: 7
+  production:
+    if: ${{ inputs.mode == 'production-central' }}
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      SUPPLY_NOTICE: ${{ inputs.supply_notice }}
+      BUILD_BASE: '1581dffce9b4bb4f26b610a7e667ef7d00e0e073'
+    steps:
+      - name: Bind exactly one reviewed production candidate slot
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-graphql-static-license-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:PG_MAJOR -cnotin @('15','16','17','18') -or $env:SUPPLY_NOTICE -ceq 'true') {throw 'Production candidate identity mismatch'}
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;productionBuildDefinition=$true;head=$env:GITHUB_SHA;pgMajor=[int]$env:PG_MAJOR;buildBase=$env:BUILD_BASE;runId=$env:GITHUB_RUN_ID;formalRedistribution=$false;formalInclusion=$false;signature=$false;rawPackageUploaded=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP/pg-graphql-production-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Checkout exact fixed Build for isolated normal driver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '1581dffce9b4bb4f26b610a7e667ef7d00e0e073'
+          path: build-overlay
+          persist-credentials: false
+      - name: Checkout exact pg_graphql source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: supabase/pg_graphql
+          ref: 'b0f17eb181ada671a6902a429796a7cee5c49d1d'
+          path: upstream-graphql
+          persist-credentials: false
+      - name: Materialize fixed source and actual recovered NOTICE in isolated Build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $input=Join-Path $env:GITHUB_WORKSPACE 'candidate/pg-graphql-production-build-input-v1/production-probe.py'
+          $prepared=(& python -B $input prepare --build (Join-Path $env:GITHUB_WORKSPACE 'build-overlay') --upstream (Join-Path $env:GITHUB_WORKSPACE 'upstream-graphql') --pg-major $env:PG_MAJOR | Out-String)
+          if ($LASTEXITCODE -ne 0) {throw 'Existing production materializer failed'}
+          $v=$prepared | ConvertFrom-Json
+          if ($v.postimages -ne 23 -or $v.buildBase -cne $env:BUILD_BASE -or $v.pgMajor -ne [int]$env:PG_MAJOR -or $v.licenseReferences -ne 14) {throw 'Existing production input readback differs'}
+          "GRAPHQL_OVERLAY_COMMIT=$($v.overlayCommit)" >> $env:GITHUB_ENV
+      - name: Resolve existing central single-slot matrix and Test Contract
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) {throw 'Existing validator setup failed'}
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/pg_graphql/tests/test-contract.json --extension-config extensions/pg_graphql/extension.json --repository-root extensions/pg_graphql
+          if ($LASTEXITCODE -ne 0) {throw 'Existing Test Contract failed'}
+          $old=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'graphql-central-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_graphql/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
+          } finally {$env:GITHUB_OUTPUT=$old}
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) {throw 'Matrix output differs'}
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          $c=Get-Content -LiteralPath 'extensions/pg_graphql/central-input.json' -Raw | ConvertFrom-Json
+          if ($rows.Count -ne 1 -or $rows[0].major -ne [int]$env:PG_MAJOR -or $rows[0].minor -cne $c.pgMinor.PSObject.Properties[$env:PG_MAJOR].Value -or $rows[0].upstreamCommit -cne $c.sourceCommit -or $rows[0].licenseFiles.Count -ne 14) {throw 'Fixed single slot differs'}
+          $row=$rows[0]
+          $matrixJson=Join-Path $env:RUNNER_TEMP 'graphql-central-matrix.json'
+          $row | ConvertTo-Json -Depth 12 -Compress | Set-Content -LiteralPath $matrixJson -Encoding utf8NoBOM
+          "GRAPHQL_MATRIX=$($row | ConvertTo-Json -Depth 12 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing normal central Build, K4 and three native smoke scenarios; finalize unsigned
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP/pg-graphql-production-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-graphql'
+          $log=Join-Path $env:RUNNER_TEMP 'pg-graphql-production-driver.log'
+          try {
+            & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/pg_graphql' -ExtensionConfigPath 'extensions/pg_graphql/extension.json' -ExtensionName pg_graphql -UpstreamRepository supabase/pg_graphql -MatrixJson $env:GRAPHQL_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:GRAPHQL_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/pg_graphql-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit 'b0f17eb181ada671a6902a429796a7cee5c49d1d' -ValidateMetadata *>> $log
+          } catch {
+            if (Test-Path -LiteralPath $log) {Get-Content -LiteralPath $log -Tail 100 | Out-Host}
+            throw
+          }
+          $input=Join-Path $env:GITHUB_WORKSPACE 'candidate/pg-graphql-production-build-input-v1/production-probe.py'
+          $result=(& python -B $input verify --build $buildRoot --pg-root $env:PGROOT --pg-major $env:PG_MAJOR --run-id $env:GITHUB_RUN_ID --overlay $env:GRAPHQL_OVERLAY_COMMIT --matrix-json (Join-Path $env:RUNNER_TEMP 'graphql-central-matrix.json') --driver-log $log --upload-dir (Join-Path $env:RUNNER_TEMP 'pg-graphql-verified-package') | Out-String)
+          if ($LASTEXITCODE -ne 0) {Get-Content -LiteralPath $log -Tail 80 | Out-Host;throw 'Existing finalized package readback failed'}
+          $v=$result | ConvertFrom-Json -AsHashtable
+          foreach ($k in $v.Keys) {$receipt[$k]=$v[$k]}
+          $receipt | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Clean owned isolated Build and source checkout
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP/pg-graphql-production-receipt.json"
+          if (!(Test-Path -LiteralPath $rp -PathType Leaf)) {throw 'No exact candidate receipt'}
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $owned=@((Join-Path $env:GITHUB_WORKSPACE 'build-overlay'),(Join-Path $env:GITHUB_WORKSPACE 'upstream-graphql'),(Join-Path $env:RUNNER_TEMP 'pg-graphql-production-driver.log'),(Join-Path $env:RUNNER_TEMP 'graphql-central-matrix.txt'),(Join-Path $env:RUNNER_TEMP 'graphql-central-matrix.json'))
+          foreach ($p in $owned) {if (Test-Path -LiteralPath $p) {Remove-Item -LiteralPath $p -Recurse -Force}}
+          $receipt.cleanup=@($owned | Where-Object {Test-Path -LiteralPath $_}).Count -eq 0
+          if (!$receipt.cleanup) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) {throw 'Owned candidate scratch remains'}
+      - name: Upload only verified candidate ZIP for independent member inspection
+        id: package_upload
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pg-graphql-pg${{ inputs.pg_major }}-unsigned-package-${{ github.run_id }}
+          path: ${{ runner.temp }}/pg-graphql-verified-package/pg_graphql-v1.6.3-pg${{ inputs.pg_major }}-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Record actual artifact upload and remove local verified ZIP
+        if: always()
+        shell: pwsh
+        env:
+          PACKAGE_OUTCOME: ${{ steps.package_upload.outcome }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP/pg-graphql-production-receipt.json"
+          if (!(Test-Path -LiteralPath $rp -PathType Leaf)) {throw 'No bound candidate receipt'}
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $pkg=Join-Path $env:RUNNER_TEMP 'pg-graphql-verified-package'
+          $receipt.rawPackageUploaded=$env:PACKAGE_OUTCOME -ceq 'success'
+          if (Test-Path -LiteralPath $pkg) {Remove-Item -LiteralPath $pkg -Recurse -Force}
+          $receipt.cleanup=$receipt.cleanup -and !(Test-Path -LiteralPath $pkg)
+          if (!$receipt.rawPackageUploaded -or !$receipt.cleanup) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) {throw 'Candidate scratch package cleanup failed'}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg-graphql-pg${{ inputs.pg_major }}-production-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/pg-graphql-production-receipt.json
           if-no-files-found: error
           retention-days: 7
