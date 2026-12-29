@@ -79,7 +79,7 @@ try {
         Copy-Item -LiteralPath $member -Destination (Join-Path $BuildOutputDir $name)
     }
     # Owner-accepted redistribution notice preparation: observe the exact same
-    # locked Windows PG18 build graph and reuse only its cached original crates.
+    # locked Windows build graph and reuse only its cached original crates.
     # Keep this distinct from the existing unsigned central package result.
     $noticeDir=Join-Path $BuildOutputDir 'notice-collection'
     $noticeReason='cargo-metadata-not-observed'
@@ -97,19 +97,17 @@ try {
             if ($LASTEXITCODE -ne 0) {throw 'Locked target normal tree failed'}
         } finally { Pop-Location }
         $noticeReason='source-notice-collection-failed'
-        & python -B (Join-Path $PSScriptRoot 'collect-redistribution-notice.py') --metadata $metadata --tree $tree --lock $lock --cargo-home $env:CARGO_HOME --output $noticeDir --fallback (Join-Path $PSScriptRoot 'licenses/upstream-notice-fallback.json')
+        & python -B (Join-Path $PSScriptRoot 'collect-redistribution-notice.py') --feature "pg$PostgreSqlMajor" --metadata $metadata --tree $tree --lock $lock --cargo-home $env:CARGO_HOME --output $noticeDir --fallback (Join-Path $PSScriptRoot 'licenses/upstream-notice-fallback.json')
         if ($LASTEXITCODE -ne 0) {throw 'Original notice collection failed'}
         if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) {throw 'NOTICE observation changed Cargo.lock'}
     } catch {
-        # The successful central candidate is not a complete redistribution
-        # notice. Emit a bounded HOLD record while retaining the known build.
         if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) {throw 'Cargo.lock changed'}
         if (!(Test-Path -LiteralPath $noticeDir)) {New-Item -ItemType Directory -Path $noticeDir | Out-Null}
         foreach ($name in @('THIRD-PARTY-NOTICES.md','THIRD-PARTY-NOTICES.partial.md')) {
             $known=Join-Path $noticeDir $name
             if (Test-Path -LiteralPath $known -PathType Leaf) {Remove-Item -LiteralPath $known -Force}
         }
-        [ordered]@{schemaVersion=1;candidateOnly=$true;target='x86_64-pc-windows-msvc';feature="pg$PostgreSqlMajor";lockSha256=$expectedLock;status='HOLD';reason=$noticeReason;originalTextCollectionComplete=$false;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false;redistributionNoticeComplete=$false;rawSourceArchivesUploaded=$false;rawPackageUploaded=$false} |
+        [ordered]@{schemaVersion=1;target='x86_64-pc-windows-msvc';feature="pg$PostgreSqlMajor";lockSha256=$expectedLock;status='HOLD';reason=$noticeReason;originalTextCollectionComplete=$false;licenseAlternativesSelected=$false;permanentReferenceInstalled=$false;redistributionNoticeComplete=$false;rawSourceArchivesUploaded=$false;rawPackageUploaded=$false} |
             ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $noticeDir 'notice-collection.json') -Encoding utf8NoBOM
         Write-Host "PG_PARQUET_NOTICE_COLLECTION_HOLD $noticeReason"
     }

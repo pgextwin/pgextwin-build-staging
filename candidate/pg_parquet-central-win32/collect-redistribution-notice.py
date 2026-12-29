@@ -1,4 +1,4 @@
-"""Collect original redistribution notice texts for the fixed PG18 Windows Cargo graph.
+"""Collect original redistribution notice texts for the selected Windows Cargo graph.
 
 This consumes the target-specific normal/no-proc-macro graph observed by Cargo
 after the existing locked package build. It does not select SPDX alternatives,
@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path, PurePosixPath
 
 TARGET = "x86_64-pc-windows-msvc"
-FEATURE = "pg18"
+
 ROOT = ("pg_parquet", "0.6.2")
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
 LOCK_SHA = "64b64f4662053def6b2187c873b91bb64e35530f8e47b8f85a5914b15d11f351"
@@ -269,6 +269,7 @@ def main():
     p.add_argument("--cargo-home",required=True)
     p.add_argument("--output",required=True)
     p.add_argument("--fallback")
+    p.add_argument("--feature",required=True,choices=["pg15","pg16","pg17","pg18","pg19"])
     args=p.parse_args()
     out=Path(args.output)
     out.mkdir(parents=True,exist_ok=False)
@@ -278,8 +279,8 @@ def main():
     body=render(rows,groups,bool(missing))
     filename="THIRD-PARTY-NOTICES.partial.md" if missing else "THIRD-PARTY-NOTICES.md"
     (out/filename).write_bytes(body)
-    facts={"schemaVersion":1,"candidateOnly":True,"scope":"cargo tree normal,no-proc-macro (Windows target, pg18, no-default-features)",
-           "target":TARGET,"feature":FEATURE,"lockSha256":LOCK_SHA,"packageVersion":ROOT[1],
+    facts={"schemaVersion":1,"scope":f"cargo tree normal,no-proc-macro (Windows target, {args.feature}, no-default-features)",
+           "target":TARGET,"feature":args.feature,"lockSha256":LOCK_SHA,"packageVersion":ROOT[1],
            "selectedPackages":len(rows),"packagesWithOriginalTexts":sum("members" in x for x in rows),
            "distinctOriginalTexts":len(groups),"missing":missing,"packages":rows,
            "notice":{"name":filename,"bytes":len(body),"sha256":sha(body)},
