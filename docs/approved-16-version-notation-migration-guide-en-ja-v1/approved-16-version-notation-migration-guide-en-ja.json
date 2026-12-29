@@ -1,0 +1,321 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "approved-16-version-notation-migration-guide-en-ja",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "guards": {
+    "formalInclusion": false,
+    "publicRelease": false,
+    "signing": false,
+    "merge": false,
+    "upstreamSubmission": false,
+    "publicPosting": false,
+    "workflowDispatch": false
+  },
+  "referencesNoDuplication": [
+    "#1935",
+    "#1937",
+    "#1938",
+    "#1942",
+    "#1943",
+    "#1944",
+    "#1946",
+    "#1947",
+    "#1948"
+  ],
+  "placeholders": [
+    "{{UPSTREAM_VERSION}}",
+    "{{CONFIRMED_PG_MAJORS}}",
+    "{{CONFIRMED_PACKAGE_TAG}}",
+    "{{PREVIOUS_PACKAGE_TAG}}",
+    "{{RELEASE_DATE_UTC}}",
+    "{{RELEASE_TAG_URL}}",
+    "{{ASSET_SHA256_TABLE}}",
+    "{{MIGRATION_NOTES_URL}}"
+  ],
+  "metadata": {
+    "releaseDateUtc": "{{RELEASE_DATE_UTC}}",
+    "releaseTagUrl": "{{RELEASE_TAG_URL}}",
+    "assetSha256Table": "{{ASSET_SHA256_TABLE}}",
+    "migrationNotesUrl": "{{MIGRATION_NOTES_URL}}"
+  },
+  "versioningPolicy": {
+    "newExtensionsInitialRevision": "windows.1",
+    "newExtensionsCount": 15,
+    "updatedExtensionsInitialRevision": "windows.2",
+    "updatedExtensionsCount": 1,
+    "vectorscaleExcludedInitialRevisions": [
+      "windows.2",
+      "windows.3"
+    ],
+    "en": {
+      "summary": "pgextwin package tags pair the upstream version ({{UPSTREAM_VERSION}}) with a Windows packaging revision (-windows.N). All 15 newly included extensions publish with windows.1 as their initial public revision; vectorscale windows.2 and windows.3 are NOT used as initial public releases. odbc_fdw is an update to an already-included extension and publishes as windows.2 ({{PREVIOUS_PACKAGE_TAG}} -> {{CONFIRMED_PACKAGE_TAG}}). See {{MIGRATION_NOTES_URL}} and {{RELEASE_TAG_URL}} once confirmed."
+    },
+    "ja": {
+      "summary": "pgextwin のパッケージタグは、上流バージョン（{{UPSTREAM_VERSION}}）に Windows 向けパッケージ改訂番号（-windows.N）を付記します。新規収録15拡張はいずれも windows.1 を初回公開版とし、vectorscale の windows.2 / windows.3 は初回公開版にしません。odbc_fdw は既収録拡張の更新として windows.2 とします（{{PREVIOUS_PACKAGE_TAG}} → {{CONFIRMED_PACKAGE_TAG}}）。確定後は {{MIGRATION_NOTES_URL}} および {{RELEASE_TAG_URL}} を参照してください。"
+    }
+  },
+  "extensions": {
+    "pg_stat_kcache": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Packaging revision tracks Windows build updates independently of the upstream version.",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. If moving from a manually built copy, remove unmanaged binaries before adopting {{CONFIRMED_PACKAGE_TAG}} so ownership is tracked cleanly.",
+        "upgradeRollbackRule": "When replacing or rolling back, back up postgresql.conf shared_preload_libraries settings, match digests against {{ASSET_SHA256_TABLE}}, and run ALTER EXTENSION only if upstream SQL version advances."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。パッケージ改訂番号は上流バージョンとは独立して Windows ビルド更新を識別します。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。手動ビルド版から移行する場合は、未管理バイナリを退避・除去してから {{CONFIRMED_PACKAGE_TAG}} を導入し、台帳管理へ切り替えてください。",
+        "upgradeRollbackRule": "更新・切り戻し時は postgresql.conf の shared_preload_libraries を控えたうえで {{ASSET_SHA256_TABLE}} と照合し、上流 SQL バージョンが上がる場合のみ ALTER EXTENSION を検討します。"
+      }
+    },
+    "pg_uuidv7": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Every public release at windows.1 must bundle the mandatory MPL-2.0 corresponding source ZIP (SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip).",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. If replacing a manual install, verify existing UUID columns require no data rewrite and adopt {{CONFIRMED_PACKAGE_TAG}} with the bundled MPL-2.0 source archive.",
+        "upgradeRollbackRule": "Keep the matching MPL-2.0 corresponding source ZIP paired with each {{CONFIRMED_PACKAGE_TAG}} binary set and confirm checksums in {{ASSET_SHA256_TABLE}} before rolling back or upgrading."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。windows.1 の公開には MPL-2.0 対応ソース ZIP（SOURCES/pg_uuidv7-1.8.0-corresponding-source.zip）の同梱が必須です。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。手動導入環境から切り替える場合、既存 UUID 列の再構築は不要か確認し、MPL-2.0 対応ソース ZIP を伴う {{CONFIRMED_PACKAGE_TAG}} へ移行します。",
+        "upgradeRollbackRule": "更新・切り戻し時は {{CONFIRMED_PACKAGE_TAG}} に対応する MPL-2.0 対応ソース ZIP の組を維持し、{{ASSET_SHA256_TABLE}} で整合性を確認してください。"
+      }
+    },
+    "pg_similarity": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Future Windows packaging fixes increment -windows.N without changing the upstream version number.",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. Transition from unmanaged builds by verifying no duplicate similarity operator definitions remain before switching to {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "Compare {{CONFIRMED_PACKAGE_TAG}} against {{ASSET_SHA256_TABLE}}; packaging-only updates require binary replacement without ALTER EXTENSION UPDATE."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。今後の Windows パッケージ修正は上流版番号を変えずに -windows.N を繰り上げます。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。未管理ビルドから移行する場合は、類似度演算子の重複定義が残っていないか確認してから {{CONFIRMED_PACKAGE_TAG}} へ切り替えます。",
+        "upgradeRollbackRule": "適用前に {{ASSET_SHA256_TABLE}} で {{CONFIRMED_PACKAGE_TAG}} を照合してください。パッケージ改訂のみの更新では ALTER EXTENSION UPDATE は不要です。"
+      }
+    },
+    "pg_jieba": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Dictionary assets packaged with the extension are versioned together under this tag.",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. If migrating from a local copy, back up any custom user dictionaries before switching to {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "After upgrading or rolling back using {{ASSET_SHA256_TABLE}}, re-verify tokenization output on existing GIN/GiST search indexes if dictionary contents change."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。同梱辞書ファイルも同じタグ単位で一括バージョン管理されます。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。ローカル導入版から移行する場合は、カスタム辞書を事前に退避してから {{CONFIRMED_PACKAGE_TAG}} へ切り替えてください。",
+        "upgradeRollbackRule": "{{ASSET_SHA256_TABLE}} で照合のうえ更新・切り戻しを行い、辞書内容が変わる場合は既存検索インデックスのトークン化結果を確認してください。"
+      }
+    },
+    "zhparser": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Bundled SCWS runtime and dictionary assets align with this package revision.",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. Back up custom SCWS dictionaries and text search configuration mappings before adopting {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "Verify {{CONFIRMED_PACKAGE_TAG}} digests via {{ASSET_SHA256_TABLE}}. Packaging revisions that modify dictionaries may warrant rebuilding affected full-text indexes."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。同梱 SCWS ランタイムおよび辞書ファイルはこの改訂番号に連動します。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。カスタム SCWS 辞書やテキスト検索設定を退避したうえで {{CONFIRMED_PACKAGE_TAG}} を導入してください。",
+        "upgradeRollbackRule": "{{ASSET_SHA256_TABLE}} で {{CONFIRMED_PACKAGE_TAG}} を照合してください。辞書に変更が入った場合は影響する全文検索インデックスの再構築を検討します。"
+      }
+    },
+    "vectorscale": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "excludedInitialRevisions": [
+        "windows.2",
+        "windows.3"
+      ],
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}} (PG15-18 only)",
+      "en": {
+        "versionNotation": "Initial public revision is strictly windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Revisions windows.2 and windows.3 are NOT published as the initial release. Mandatory permanent aggregate NOTICE (THIRD_PARTY_NOTICES.txt) must remain bundled.",
+        "migrationGuide": "First-time central catalog addition for PG15-18 ({{CONFIRMED_PG_MAJORS}}). Do not reference draft windows.2/windows.3 tags as initial public baselines; adopt {{CONFIRMED_PACKAGE_TAG}} (windows.1) alongside compatible pgvector.",
+        "upgradeRollbackRule": "Confirm pgvector version compatibility and verify THIRD_PARTY_NOTICES.txt remains intact in every release or rollback package matched against {{ASSET_SHA256_TABLE}}."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）に固定します。vectorscale の windows.2 / windows.3 は初回公開版にしません。恒久集約 NOTICE（THIRD_PARTY_NOTICES.txt）の同梱が必須条件です。",
+        "migrationGuide": "PG15–18（{{CONFIRMED_PG_MAJORS}}）向けの新規収録です。ドラフト上の windows.2 / windows.3 を初回公開基準として参照せず、互換 pgvector と併せて {{CONFIRMED_PACKAGE_TAG}}（windows.1）を導入してください。",
+        "upgradeRollbackRule": "更新・切り戻し時は pgvector との互換性と THIRD_PARTY_NOTICES.txt の維持を確認し、{{ASSET_SHA256_TABLE}} でダイジェストを照合します。"
+      }
+    },
+    "icu_ext": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Distinguishes the first Windows catalog package from subsequent packaging rebuilds.",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. Verify target PostgreSQL matches ICU major linkage when replacing any unmanaged build with {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "Validate {{CONFIRMED_PACKAGE_TAG}} against {{ASSET_SHA256_TABLE}}; reindex collation-dependent indexes if ICU library versions ever change."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。初回の Windows カタログ配布版と後続のパッケージ再ビルドを区別します。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。未管理ビルドから {{CONFIRMED_PACKAGE_TAG}} へ切り替える際は、対象 PostgreSQL の ICU リンク整合性を確認します。",
+        "upgradeRollbackRule": "{{ASSET_SHA256_TABLE}} で {{CONFIRMED_PACKAGE_TAG}} を確認し、将来 ICU ライブラリ版が変わる場合は照合順序依存インデックスを再構築します。"
+      }
+    },
+    "hll": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1).",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. Existing HLL column payloads remain standard PostgreSQL binary/text formats when adopting {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "Verify {{CONFIRMED_PACKAGE_TAG}} against {{ASSET_SHA256_TABLE}} before upgrading or rolling back; run ALTER EXTENSION only when upstream SQL version increments."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。{{CONFIRMED_PACKAGE_TAG}} 導入時も既存 HLL 列データは標準形式で互換性を維持する前提です。",
+        "upgradeRollbackRule": "更新・切り戻し前に {{ASSET_SHA256_TABLE}} と照合し、上流 SQL 版が上がる場合のみ ALTER EXTENSION を実行します。"
+      }
+    },
+    "pg_hashids": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1).",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. No data migration is needed for deterministic encoded IDs when adopting {{CONFIRMED_PACKAGE_TAG}} from a compatible upstream build.",
+        "upgradeRollbackRule": "Check {{CONFIRMED_PACKAGE_TAG}} checksums in {{ASSET_SHA256_TABLE}}; packaging-only updates do not alter encoding output."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。互換上流ビルドから {{CONFIRMED_PACKAGE_TAG}} へ切り替える場合、既存エンコード ID のデータ移行は不要です。",
+        "upgradeRollbackRule": "{{ASSET_SHA256_TABLE}} で {{CONFIRMED_PACKAGE_TAG}} を照合してください。パッケージ改訂のみではエンコード結果は変わりません。"
+      }
+    },
+    "sqlite_fdw": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Pairs sqlite_fdw and its required SQLite runtime DLLs under one revision tag.",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. Back up existing foreign server and foreign table definitions before replacing any manual sqlite_fdw DLL with {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "Match {{CONFIRMED_PACKAGE_TAG}} and dependent DLL digests against {{ASSET_SHA256_TABLE}} during upgrade or rollback; do not mix DLLs across revisions."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。sqlite_fdw 本体と必要な SQLite ランタイム DLL を同一改訂タグで管理します。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。手動配置した DLL を {{CONFIRMED_PACKAGE_TAG}} へ置き換える前に、既存の外部サーバー・外部テーブル定義を控えてください。",
+        "upgradeRollbackRule": "更新・切り戻し時は {{ASSET_SHA256_TABLE}} で本体と依存 DLL を照合し、異なる改訂の DLL を混在させないでください。"
+      }
+    },
+    "pg_graphql": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1).",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. Ensure no pre-existing unmanaged graphql schema conflicts before installing {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "Confirm {{CONFIRMED_PACKAGE_TAG}} against {{ASSET_SHA256_TABLE}} and test introspection queries after any upgrade or rollback."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。{{CONFIRMED_PACKAGE_TAG}} の導入前に、未管理の graphql スキーマと競合しないことを確認してください。",
+        "upgradeRollbackRule": "{{ASSET_SHA256_TABLE}} で {{CONFIRMED_PACKAGE_TAG}} を照合し、更新・切り戻し後にイントロスペクションクエリで疎通を確認します。"
+      }
+    },
+    "pg_jsonschema": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1).",
+        "migrationGuide": "First-time central catalog addition for {{CONFIRMED_PG_MAJORS}}. Re-run CHECK constraint validation tests on representative JSON payloads when adopting {{CONFIRMED_PACKAGE_TAG}}.",
+        "upgradeRollbackRule": "Match {{CONFIRMED_PACKAGE_TAG}} against {{ASSET_SHA256_TABLE}}; packaging-only updates leave JSON Schema validation rules unchanged."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。",
+        "migrationGuide": "{{CONFIRMED_PG_MAJORS}} 向けの新規収録です。{{CONFIRMED_PACKAGE_TAG}} 導入時に代表的な JSON データで CHECK 制約の検証テストを実施してください。",
+        "upgradeRollbackRule": "{{ASSET_SHA256_TABLE}} で {{CONFIRMED_PACKAGE_TAG}} を照合してください。パッケージ改訂のみでは JSON Schema 検証挙動は変わりません。"
+      }
+    },
+    "pg_statsinfo": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "PG18 single-slot lead ({{CONFIRMED_PG_MAJORS}}; PG19 excluded)",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1), scoped strictly to PG18 single-slot lead (PG19 excluded).",
+        "migrationGuide": "First-time central catalog addition for PG18 only ({{CONFIRMED_PG_MAJORS}}). Do not plan PG19 rollout on this revision. Adopt {{CONFIRMED_PACKAGE_TAG}} via shared_preload_libraries + share/contrib/ SQL scripts instead of CREATE EXTENSION.",
+        "upgradeRollbackRule": "Back up the statsinfo repository schema and postgresql.conf GUC settings before any upgrade or rollback matched against {{ASSET_SHA256_TABLE}}."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。PG18 単枠先行（PG19 除外）のみを対象とします。",
+        "migrationGuide": "PG18 単枠先行（{{CONFIRMED_PG_MAJORS}}）向けの新規収録です。この改訂では PG19 展開を前提とせず、CREATE EXTENSION ではなく shared_preload_libraries と share/contrib/ SQL スクリプトで {{CONFIRMED_PACKAGE_TAG}} を導入します。",
+        "upgradeRollbackRule": "更新・切り戻し前に statsinfo リポジトリスキーマと postgresql.conf の GUC 設定をバックアップし、{{ASSET_SHA256_TABLE}} で整合性を確認します。"
+      }
+    },
+    "pg_tokenizer": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "PG15-18 only ({{CONFIRMED_PG_MAJORS}}; PG19 unsupported upstream)",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1), restricted to PG15-18 (PG19 unsupported upstream).",
+        "migrationGuide": "First-time central catalog addition for PG15-18 ({{CONFIRMED_PG_MAJORS}}). Excluded models (gemma2b/wiki_tocken) and embedded lindera-* dictionaries are not part of {{CONFIRMED_PACKAGE_TAG}}; configure external Lindera paths if needed.",
+        "upgradeRollbackRule": "Keep shared_preload_libraries = 'pg_tokenizer' aligned across upgrade or rollback verified against {{ASSET_SHA256_TABLE}}."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。対応範囲は PG15–18 限定（PG19 は上流未対応）です。",
+        "migrationGuide": "PG15–18（{{CONFIRMED_PG_MAJORS}}）向けの新規収録です。gemma2b / wiki_tocken および内蔵 lindera-* 辞書は {{CONFIRMED_PACKAGE_TAG}} に含まれないため、必要に応じて外部 Lindera パスを構成します。",
+        "upgradeRollbackRule": "更新・切り戻し時は shared_preload_libraries = 'pg_tokenizer' の設定を維持し、{{ASSET_SHA256_TABLE}} で照合してください。"
+      }
+    },
+    "pg_parquet": {
+      "inclusionType": "new",
+      "initialPublicWindowsRevision": "windows.1",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.1",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}} (PG18 verified; other majors pending)",
+      "en": {
+        "versionNotation": "Initial public revision is windows.1 (v{{UPSTREAM_VERSION}}-windows.1). Mandatory redistribution NOTICE (THIRD-PARTY-NOTICES.md) must remain bundled with every public package.",
+        "migrationGuide": "First-time central catalog addition ({{CONFIRMED_PG_MAJORS}}; PG18 verified, other majors pending). Validate COPY ... WITH (format 'parquet') pipelines against {{CONFIRMED_PACKAGE_TAG}} in staging before production cutover.",
+        "upgradeRollbackRule": "Preserve THIRD-PARTY-NOTICES.md alongside binaries and verify digests in {{ASSET_SHA256_TABLE}} for every upgrade or rollback."
+      },
+      "ja": {
+        "versionNotation": "初回公開版は windows.1（v{{UPSTREAM_VERSION}}-windows.1）。再配布 NOTICE（THIRD-PARTY-NOTICES.md）の同梱が必須条件です。",
+        "migrationGuide": "新規収録（{{CONFIRMED_PG_MAJORS}}・PG18 検証済み、他メジャーは確認中）。本番移行前にステージングで {{CONFIRMED_PACKAGE_TAG}} の COPY ... WITH (format 'parquet') 処理を確認してください。",
+        "upgradeRollbackRule": "更新・切り戻し時も THIRD-PARTY-NOTICES.md の同梱を維持し、{{ASSET_SHA256_TABLE}} でダイジェストを照合してください。"
+      }
+    },
+    "odbc_fdw": {
+      "inclusionType": "update",
+      "initialPublicWindowsRevision": "windows.2",
+      "versionPattern": "v{{UPSTREAM_VERSION}}-windows.2",
+      "supportedPgMajors": "{{CONFIRMED_PG_MAJORS}}",
+      "en": {
+        "versionNotation": "Existing included extension update at windows.2 (v{{UPSTREAM_VERSION}}-windows.2; transitioning from {{PREVIOUS_PACKAGE_TAG}}, switching maintained source fork from CartoDB/odbc_fdw to ShutenOishi/odbc_fdw).",
+        "migrationGuide": "Upgrade from {{PREVIOUS_PACKAGE_TAG}} (windows.1) to {{CONFIRMED_PACKAGE_TAG}} (windows.2) while preserving existing 64-bit Windows ODBC DSNs, foreign servers, and user mappings. The separate pg18-compat.patch is removed in the maintained fork.",
+        "upgradeRollbackRule": "Stop PostgreSQL, verify {{CONFIRMED_PACKAGE_TAG}} against {{ASSET_SHA256_TABLE}}, apply via pgextwin install --apply, and retain {{PREVIOUS_PACKAGE_TAG}} temporarily for clean rollback if an external ODBC driver shows incompatibility."
+      },
+      "ja": {
+        "versionNotation": "既収録拡張の更新版として windows.2（v{{UPSTREAM_VERSION}}-windows.2）。{{PREVIOUS_PACKAGE_TAG}} からの移行で、参照フォークを CartoDB/odbc_fdw から ShutenOishi/odbc_fdw へ切り替えます。",
+        "migrationGuide": "{{PREVIOUS_PACKAGE_TAG}}（windows.1）から {{CONFIRMED_PACKAGE_TAG}}（windows.2）へ更新します。既存の 64-bit Windows ODBC DSN、外部サーバー、ユーザーマッピングは維持してください。自前フォーク側で pg18-compat.patch は削除済みです。",
+        "upgradeRollbackRule": "PostgreSQL 停止後、{{ASSET_SHA256_TABLE}} で {{CONFIRMED_PACKAGE_TAG}} を照合して pgextwin install --apply を実行します。外部 ODBC ドライバの互換性確認が終わるまで {{PREVIOUS_PACKAGE_TAG}} を切り戻し用に保持してください。"
+      }
+    }
+  }
+}
