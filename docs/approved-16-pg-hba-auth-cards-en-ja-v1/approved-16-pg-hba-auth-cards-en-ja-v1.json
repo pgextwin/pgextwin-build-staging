@@ -1,0 +1,577 @@
+{
+  "meta": {
+    "documentId": "approved-16-pg-hba-auth-cards-en-ja-v1",
+    "titleEn": "Approved 16 pg_hba.conf & Client Authentication Check Cards (EN/JA, 32 Units)",
+    "titleJa": "正式収録16拡張 pg_hba.conf・接続認証確認カード（EN/JA 32単位）",
+    "status": "PRE_PUBLICATION_DRAFT",
+    "authorRole": "Gemini App Task",
+    "authorNotationJa": "GeminiアプリTask担当",
+    "branch": "rehearsal/approved-16-pg-hba-auth-cards-en-ja-v1",
+    "requestedTheme": "REINDEX・インデックス保守確認カード",
+    "pivotedFrom": [
+      {
+        "prNumber": 2020,
+        "headSha": "19bf67861b97f6ecb2382ce7418483fc00bd27d0",
+        "branch": "rehearsal/approved-16-perf-index-design-cards-en-ja-v1"
+      },
+      {
+        "prNumber": 2050,
+        "headSha": "e88e04c461729d813adb13dc3e865e2f753a8d94",
+        "branch": "rehearsal/approved-16-vacuum-bloat-cards-en-ja-v1"
+      }
+    ],
+    "overlapCheckRange": "#1945-#2071",
+    "overlapFound": false,
+    "readyEn": 16,
+    "readyJa": 16,
+    "totalUnits": 32,
+    "placeholderCount": 0,
+    "notes": "Operational check cards covering client authentication scope, pg_hba.conf rules, reload behavior, audit hygiene, and verification items. No unverified versions, dates, URLs, contacts, or fixed numeric thresholds are included."
+  },
+  "units": [
+    {
+      "unitId": "hll-en-pg-hba-auth-v1",
+      "extension": "hll",
+      "version": "2.21",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "No separate background listener; clients querying hll functions authenticate strictly through standard pg_hba.conf rules.",
+      "hbaRules": "Use hostssl entries with scram-sha-256 (or cert) for analytics/rollup clients; disallow trust or broad unencrypted host entries.",
+      "reloadBehavior": "Reloading pg_hba.conf affects new connections only; existing sessions reading/writing hll sketches stay connected until closed.",
+      "auditAndHygiene": "Verify pg_hba_file_rules reports zero syntax errors after edits and keep rule order explicit from narrowest to broadest.",
+      "verificationItems": [
+        "Confirm analytics roles match an explicit hostssl rule for hll access.",
+        "Verify non-TLS client attempts are rejected by pg_hba.conf.",
+        "Check pg_hba_file_rules shows no error entries after reload."
+      ]
+    },
+    {
+      "unitId": "hll-ja-pg-hba-auth-v1",
+      "extension": "hll",
+      "version": "2.21",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "独自リスナーは持たず、hll関数を参照するクライアントは標準のpg_hba.confルールで認証されます。",
+      "hbaRules": "分析／ロールアップ接続にはhostssl＋scram-sha-256（またはcert）を使用し、trustや広範囲な非暗号化hostエントリを避けます。",
+      "reloadBehavior": "pg_hba.confのリロードは新規接続にのみ反映され、既存のhll参照・更新セッションは切断まで継続します。",
+      "auditAndHygiene": "編集後にpg_hba_file_rulesで構文エラーがないことを確認し、狭いルールから広いルールの順序を明確にします。",
+      "verificationItems": [
+        "分析ロールがhllアクセス用の明示的hostsslルールに一致することを確認する。",
+        "非TLS接続がpg_hba.confで拒否されることを確認する。",
+        "リロード後のpg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "icu_ext-en-pg-hba-auth-v1",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Executes inside standard PostgreSQL sessions; no extra authentication channel exists beyond pg_hba.conf.",
+      "hbaRules": "Enforce hostssl and strong authentication methods (scram-sha-256 or cert) for all application and batch roles calling icu_ext.",
+      "reloadBehavior": "Config reloads apply to subsequent logins without interrupting in-flight collation or string queries.",
+      "auditAndHygiene": "Review pg_hba.conf rule precedence so broad maintenance entries do not accidentally widen application access.",
+      "verificationItems": [
+        "Confirm application roles authenticate over hostssl with strong auth.",
+        "Verify pg_hba_file_rules is clean after configuration updates.",
+        "Test newly opened sessions after reload execute icu_ext queries normally."
+      ]
+    },
+    {
+      "unitId": "icu_ext-ja-pg-hba-auth-v1",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "標準PostgreSQLセッション内で動作し、pg_hba.conf以外の独自認証経路はありません。",
+      "hbaRules": "icu_extを利用する全アプリ・バッチロールにhostsslと強固な認証方式（scram-sha-256またはcert）を適用します。",
+      "reloadBehavior": "設定リロードは後続ログインから反映され、実行中の照合／文字列クエリは中断しません。",
+      "auditAndHygiene": "広範囲な保守エントリがアプリ権限を意図せず拡張しないようpg_hba.confの評価順を点検します。",
+      "verificationItems": [
+        "アプリロールがhostssl＋強固認証で接続することを確認する。",
+        "更新後のpg_hba_file_rulesに構文エラーがないことを確認する。",
+        "リロード後の新規セッションでicu_extクエリが正常動作することを確認する。"
+      ]
+    },
+    {
+      "unitId": "odbc_fdw-en-pg-hba-auth-v1",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Inbound clients use local pg_hba.conf; outbound ODBC connections authenticate separately against the remote database's own client-auth policy.",
+      "hbaRules": "Restrict inbound integration roles to dedicated hostssl pg_hba.conf entries, and keep outbound DSN/user mapping credentials scoped to those roles.",
+      "reloadBehavior": "Reloading local pg_hba.conf does not rotate or reload remote ODBC authentication policies; coordinate both sides during changes.",
+      "auditAndHygiene": "Verify remote server authentication rules disallow weak or plaintext auth fallback alongside local hostssl enforcement.",
+      "verificationItems": [
+        "Confirm inbound ETL roles match dedicated hostssl rules in pg_hba.conf.",
+        "Verify outbound ODBC auth rejects unencrypted connections where required.",
+        "Check pg_hba_file_rules after reload and test a fresh odbc_fdw query."
+      ]
+    },
+    {
+      "unitId": "odbc_fdw-ja-pg-hba-auth-v1",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "受信クライアントはローカルpg_hba.confで認証し、送信ODBC接続は接続先外部DB側の認証ポリシーで別途認証します。",
+      "hbaRules": "受信側の連携ロールを専用hostsslルールへ限定し、送信側DSN／ユーザーマッピング認証情報も対象ロールのみに絞ります。",
+      "reloadBehavior": "ローカルpg_hba.confリロードは外部ODBC認証方針へ影響しないため、変更時は双方を協調管理します。",
+      "auditAndHygiene": "ローカルhostssl徹底と併せて、外部DB側も弱い認証や非暗号化フォールバックを禁止しているか確認します。",
+      "verificationItems": [
+        "ETLロールがpg_hba.confの専用hostsslルールに一致することを確認する。",
+        "必須要件下で送信ODBCが非暗号化接続を拒否することを確認する。",
+        "リロード後にpg_hba_file_rules確認と新規odbc_fdw疎通テストを行う。"
+      ]
+    },
+    {
+      "unitId": "pg_graphql-en-pg-hba-auth-v1",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "API gateways/callers executing pg_graphql authenticate via pg_hba.conf before PostgreSQL applies role/session claims.",
+      "hbaRules": "Allow API gateway source addresses only via narrow hostssl rules with scram-sha-256 or cert; never expose database ports broadly.",
+      "reloadBehavior": "When tightening pg_hba.conf rules for gateway pools, reload and verify pooled reconnects authenticate cleanly.",
+      "auditAndHygiene": "Confirm gateway CIDR entries stay tight and match actual network topology; verify no stray trust entries remain.",
+      "verificationItems": [
+        "Verify GraphQL gateway connections match explicit hostssl rules.",
+        "Confirm unauthorized client IPs are rejected before reaching SQL execution.",
+        "Check pg_hba_file_rules reports zero errors after policy updates."
+      ]
+    },
+    {
+      "unitId": "pg_graphql-ja-pg-hba-auth-v1",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "pg_graphqlを呼び出すAPIゲートウェイは、ロール／セッションクレーム適用前にpg_hba.confで認証されます。",
+      "hbaRules": "APIゲートウェイ送信元のみ狭いhostssl＋scram-sha-256／certルールで許可し、DBポートを広範囲公開しないようにします。",
+      "reloadBehavior": "ゲートウェイプール向けルールを厳格化した際は、リロード後に再接続認証が正常か確認します。",
+      "auditAndHygiene": "ゲートウェイCIDRが実ネットワーク構成と一致し、不要なtrustエントリが残っていないか確認します。",
+      "verificationItems": [
+        "GraphQLゲートウェイ接続が明示的hostsslルールに一致することを確認する。",
+        "未認可IPがSQL実行前に拒否されることを確認する。",
+        "更新後のpg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_hashids-en-pg-hba-auth-v1",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "No separate service endpoint; clients calling Hashids functions authenticate via standard pg_hba.conf.",
+      "hbaRules": "Require hostssl and scram-sha-256/cert for application roles; avoid broad local or network trust lines.",
+      "reloadBehavior": "pg_hba.conf reloads take effect on new connections without affecting existing sessions.",
+      "auditAndHygiene": "Keep rule comments clear so reviewers know which application pools map to each pg_hba.conf entry.",
+      "verificationItems": [
+        "Confirm application roles use hostssl rules in pg_hba.conf.",
+        "Verify pg_hba_file_rules reports no errors.",
+        "Test fresh connections after reload execute id_encode/id_decode cleanly."
+      ]
+    },
+    {
+      "unitId": "pg_hashids-ja-pg-hba-auth-v1",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "独自エンドポイントは持たず、Hashids関数呼び出しは標準のpg_hba.confで認証されます。",
+      "hbaRules": "アプリロールにhostssl＋scram-sha-256／certを必須化し、広範囲なtrustルールを避けます。",
+      "reloadBehavior": "pg_hba.confリロードは新規接続から反映され、既存セッションへ影響しません。",
+      "auditAndHygiene": "どのアプリプールが各ルールに対応するかレビューしやすいようコメントを整備します。",
+      "verificationItems": [
+        "アプリロールがhostsslルールを使用していることを確認する。",
+        "pg_hba_file_rulesにエラーがないことを確認する。",
+        "リロード後の新規接続でid_encode／id_decodeが動作することを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_jieba-en-pg-hba-auth-v1",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Full-text search and tokenization run in standard PostgreSQL backends governed by pg_hba.conf.",
+      "hbaRules": "Separate search API roles and batch indexing roles onto distinct narrow hostssl entries.",
+      "reloadBehavior": "Reloading pg_hba.conf leaves ongoing batch tokenization sessions intact while applying updates to new logins.",
+      "auditAndHygiene": "Verify dictionary-maintenance admin sessions require strong authenticated channels rather than broad subnet rules.",
+      "verificationItems": [
+        "Confirm search and indexing roles match intended pg_hba.conf entries.",
+        "Verify unauthorized hosts cannot connect to search databases.",
+        "Check pg_hba_file_rules is clean after reload."
+      ]
+    },
+    {
+      "unitId": "pg_jieba-ja-pg-hba-auth-v1",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "全文検索・形態素解析はpg_hba.confで制御される標準PostgreSQLバックエンド内で動作します。",
+      "hbaRules": "検索APIロールと一括インデックス更新ロールを別々の狭いhostsslルールへ分離します。",
+      "reloadBehavior": "pg_hba.confリロードは実行中のバッチセッションを維持しつつ、新規ログインへ変更を反映します。",
+      "auditAndHygiene": "辞書保守用の管理セッションに広範囲サブネットではなく強固認証経路を要求しているか確認します。",
+      "verificationItems": [
+        "検索・更新ロールが想定のpg_hba.confエントリに一致することを確認する。",
+        "未認可ホストから検索DBへ接続できないことを確認する。",
+        "リロード後にpg_hba_file_rulesが正常であることを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_jsonschema-en-pg-hba-auth-v1",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Schema validation runs inside caller database sessions; pg_hba.conf controls who may connect and submit writes.",
+      "hbaRules": "Enforce hostssl + scram-sha-256/cert for ingestion services and migration admin accounts.",
+      "reloadBehavior": "Reloading pg_hba.conf affects only subsequent logins without disrupting active validated inserts.",
+      "auditAndHygiene": "Confirm temporary migration/admin rules added for schema changes are removed promptly after maintenance.",
+      "verificationItems": [
+        "Verify ingestion services authenticate over hostssl.",
+        "Confirm temporary admin pg_hba.conf entries are cleaned up post-change.",
+        "Check pg_hba_file_rules reports zero errors."
+      ]
+    },
+    {
+      "unitId": "pg_jsonschema-ja-pg-hba-auth-v1",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "スキーマ検証は呼び出し元セッション内で実行され、接続・書込許可はpg_hba.confで制御します。",
+      "hbaRules": "取込サービスおよび移行管理アカウントにhostssl＋scram-sha-256／certを強制します。",
+      "reloadBehavior": "pg_hba.confリロードは実行中の検証付きINSERTを中断せず、後続ログインへ反映します。",
+      "auditAndHygiene": "スキーマ変更時に一時追加した管理ルールが保守後に速やかに削除されることを確認します。",
+      "verificationItems": [
+        "取込サービスがhostsslで認証していることを確認する。",
+        "一時管理エントリが保守後に削除されていることを確認する。",
+        "pg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_parquet-en-pg-hba-auth-v1",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "PostgreSQL sessions invoking Parquet import/export authenticate via pg_hba.conf; remote object-storage calls use separate storage credentials.",
+      "hbaRules": "Restrict ETL roles that can execute bulk Parquet transfers to narrow hostssl entries from approved batch runner hosts.",
+      "reloadBehavior": "Reloading pg_hba.conf does not alter object-storage credentials or existing transfer sessions.",
+      "auditAndHygiene": "Ensure batch runner host rules remain tight and verify failed auth attempts are logged.",
+      "verificationItems": [
+        "Confirm Parquet ETL roles connect only from approved runner hosts over hostssl.",
+        "Verify unapproved hosts are rejected by pg_hba.conf.",
+        "Check pg_hba_file_rules after edits and test a fresh transfer login."
+      ]
+    },
+    {
+      "unitId": "pg_parquet-ja-pg-hba-auth-v1",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "Parquet入出力を呼ぶPostgreSQLセッションはpg_hba.confで認証し、外部オブジェクトストレージ接続は別資格情報で認証します。",
+      "hbaRules": "一括Parquet転送を実行するETLロールは、承認済みバッチ実行ホストからの狭いhostsslエントリに限定します。",
+      "reloadBehavior": "pg_hba.confリロードは外部ストレージ資格情報や実行中転送セッションに影響しません。",
+      "auditAndHygiene": "バッチ実行ホストのルールが狭く保たれ、認証失敗がログ記録されることを確認します。",
+      "verificationItems": [
+        "Parquet ETLロールが承認ホストからのhostsslのみ許可されることを確認する。",
+        "未承認ホストがpg_hba.confで拒否されることを確認する。",
+        "編集後にpg_hba_file_rules確認と新規転送ログイン試験を行う。"
+      ]
+    },
+    {
+      "unitId": "pg_similarity-en-pg-hba-auth-v1",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Executes inside standard sessions; no auxiliary listener outside pg_hba.conf.",
+      "hbaRules": "Require hostssl + strong auth for analytics and deduplication batch roles invoking pg_similarity.",
+      "reloadBehavior": "Config reloads apply only to new connections; active batch matching jobs continue uninterrupted.",
+      "auditAndHygiene": "Verify ad-hoc read roles cannot bypass restricted network entries.",
+      "verificationItems": [
+        "Confirm analytics roles match explicit hostssl rules.",
+        "Verify pg_hba_file_rules shows no errors.",
+        "Test fresh connections after reload run similarity queries cleanly."
+      ]
+    },
+    {
+      "unitId": "pg_similarity-ja-pg-hba-auth-v1",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "標準セッション内で動作し、pg_hba.conf以外の独自リスナーは持ちません。",
+      "hbaRules": "pg_similarityを利用する分析・重複検出バッチロールにhostssl＋強固認証を必須化します。",
+      "reloadBehavior": "設定リロードは新規接続にのみ反映され、実行中バッチ突合を止めません。",
+      "auditAndHygiene": "アドホック参照ロールが制限付きネットワークエントリを迂回できないことを確認します。",
+      "verificationItems": [
+        "分析ロールが明示的hostsslルールに一致することを確認する。",
+        "pg_hba_file_rulesにエラーがないことを確認する。",
+        "リロード後の新規接続で類似検索が動作することを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_stat_kcache-en-pg-hba-auth-v1",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Monitoring scrapers reading pg_stat_kcache views authenticate through pg_hba.conf.",
+      "hbaRules": "Grant dedicated hostssl entries strictly for observability collector hosts and monitoring roles.",
+      "reloadBehavior": "After reloading pg_hba.conf, confirm collector reconnects succeed so metrics remain continuous.",
+      "auditAndHygiene": "Avoid granting broad superuser or wide-CIDR rules solely for telemetry scraping.",
+      "verificationItems": [
+        "Confirm scraper hosts match narrow monitoring hostssl rules.",
+        "Verify collector reconnects cleanly after pg_hba.conf reload.",
+        "Check pg_hba_file_rules reports zero syntax errors."
+      ]
+    },
+    {
+      "unitId": "pg_stat_kcache-ja-pg-hba-auth-v1",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "pg_stat_kcacheビューを取得する監視スクレイパーはpg_hba.conf経由で認証します。",
+      "hbaRules": "観測コレクタホストと監視ロール向けに専用の狭いhostsslエントリを割り当てます。",
+      "reloadBehavior": "pg_hba.confリロード後、コレクタ再接続が成功しメトリクス欠損がないことを確認します。",
+      "auditAndHygiene": "テレメトリ取得だけのために広範囲CIDRや特権ルールを作らないようにします。",
+      "verificationItems": [
+        "スクレイパーホストが狭い監視hostsslルールに一致することを確認する。",
+        "リロード後にコレクタが正常再接続することを確認する。",
+        "pg_hba_file_rulesに構文エラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_statsinfo-en-pg-hba-auth-v1",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Both local/remote statsinfo agents connecting to monitored DBs and repository writers rely on pg_hba.conf rules.",
+      "hbaRules": "Create explicit least-privilege hostssl (or tightly scoped local) rules for the statsinfo collector role on monitored and repository databases.",
+      "reloadBehavior": "Reload both monitored and repository pg_hba.conf carefully and watch for snapshot collection gaps.",
+      "auditAndHygiene": "Confirm statsinfo agent rules match only the collector host/account and avoid broad subnet trust entries.",
+      "verificationItems": [
+        "Verify collector connections match dedicated pg_hba.conf entries on both DBs.",
+        "Confirm snapshot collection continues uninterrupted after reload.",
+        "Check pg_hba_file_rules reports zero errors."
+      ]
+    },
+    {
+      "unitId": "pg_statsinfo-ja-pg-hba-auth-v1",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "監視対象DBへ接続するstatsinfoエージェントおよびリポジトリ書込接続の双方がpg_hba.confに依存します。",
+      "hbaRules": "監視対象DBとリポジトリDB双方で、statsinfoコレクタロール向けの最小権限hostssl（または厳格local）ルールを作成します。",
+      "reloadBehavior": "双方のpg_hba.confリロード後はスナップショット欠損が出ないか確認します。",
+      "auditAndHygiene": "コレクタホスト／アカウントのみに限定され、広範囲trustエントリがないことを確認します。",
+      "verificationItems": [
+        "双方DBでコレクタ接続が専用pg_hba.confエントリに一致することを確認する。",
+        "リロード後もスナップショット収集が継続することを確認する。",
+        "pg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_tokenizer-en-pg-hba-auth-v1",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Tokenization executes inside standard sessions authenticated by pg_hba.conf.",
+      "hbaRules": "Use narrow hostssl + strong auth entries for ETL/tokenization workers and search API roles.",
+      "reloadBehavior": "Reloads take effect on new logins without interrupting in-flight tokenization batches.",
+      "auditAndHygiene": "Keep worker host rules documented and prune retired runner IP ranges promptly.",
+      "verificationItems": [
+        "Confirm tokenization workers match intended hostssl rules.",
+        "Verify retired hosts are removed from pg_hba.conf.",
+        "Check pg_hba_file_rules is clean after reload."
+      ]
+    },
+    {
+      "unitId": "pg_tokenizer-ja-pg-hba-auth-v1",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "トークン化はpg_hba.confで認証された標準セッション内で実行されます。",
+      "hbaRules": "ETL／トークン化ワーカーと検索APIロールに狭いhostssl＋強固認証ルールを適用します。",
+      "reloadBehavior": "リロードは実行中バッチを止めず新規ログインから反映されます。",
+      "auditAndHygiene": "ワーカーホストのルールを文書化し、廃止された実行ホストIPを速やかに削除します。",
+      "verificationItems": [
+        "トークン化ワーカーが想定のhostsslルールに一致することを確認する。",
+        "廃止ホストがpg_hba.confから削除されていることを確認する。",
+        "リロード後のpg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_uuidv7-en-pg-hba-auth-v1",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Standard session-only execution; no authentication mechanism outside pg_hba.conf.",
+      "hbaRules": "Enforce hostssl + scram-sha-256/cert across all application roles inserting UUIDv7-keyed rows.",
+      "reloadBehavior": "pg_hba.conf reloads affect only new logins.",
+      "auditAndHygiene": "Follow standard cluster auth hygiene and review rule ordering periodically.",
+      "verificationItems": [
+        "Confirm app roles match hostssl rules in pg_hba.conf.",
+        "Verify pg_hba_file_rules shows zero errors.",
+        "Test fresh login INSERT with UUIDv7 default after reload."
+      ]
+    },
+    {
+      "unitId": "pg_uuidv7-ja-pg-hba-auth-v1",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "標準セッション内でのみ動作し、pg_hba.conf以外の認証機構はありません。",
+      "hbaRules": "UUIDv7キー行を登録する全アプリロールにhostssl＋scram-sha-256／certを強制します。",
+      "reloadBehavior": "pg_hba.confリロードは新規ログインにのみ反映されます。",
+      "auditAndHygiene": "クラスタ標準の認証衛生方針に従いルール順序を定期点検します。",
+      "verificationItems": [
+        "アプリロールがhostsslルールに一致することを確認する。",
+        "pg_hba_file_rulesにエラーがないことを確認する。",
+        "リロード後の新規ログインでUUIDv7既定INSERTが成功することを確認する。"
+      ]
+    },
+    {
+      "unitId": "sqlite_fdw-en-pg-hba-auth-v1",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Inbound PostgreSQL clients authenticate via pg_hba.conf; backing SQLite files have no network auth and rely entirely on OS filesystem ACLs.",
+      "hbaRules": "Restrict PostgreSQL roles querying sqlite_fdw foreign tables to narrow hostssl entries so remote users cannot bypass OS protection.",
+      "reloadBehavior": "Reloading pg_hba.conf does not modify OS ACLs on the SQLite file directory; audit both layers together.",
+      "auditAndHygiene": "Verify least-privilege rules in pg_hba.conf pair with strict service-account-only ACLs on SQLite files.",
+      "verificationItems": [
+        "Confirm roles accessing sqlite_fdw match narrow hostssl rules.",
+        "Verify OS ACLs restrict SQLite files to the PostgreSQL service account.",
+        "Check pg_hba_file_rules is clean after updates."
+      ]
+    },
+    {
+      "unitId": "sqlite_fdw-ja-pg-hba-auth-v1",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "受信PostgreSQLクライアントはpg_hba.confで認証し、背後SQLiteファイルはネットワーク認証を持たずOSファイルシステムACLで保護されます。",
+      "hbaRules": "sqlite_fdw外部テーブルを参照するロールを狭いhostsslルールへ限定し、OS保護の迂回を防ぎます。",
+      "reloadBehavior": "pg_hba.confリロードはSQLiteディレクトリのOS ACLを変更しないため、両層を併せて点検します。",
+      "auditAndHygiene": "最小権限のpg_hba.confルールとサービスアカウント限定OS ACLの整合を確認します。",
+      "verificationItems": [
+        "sqlite_fdw参照ロールが狭いhostsslルールに一致することを確認する。",
+        "OS ACLがPostgreSQLサービスアカウントのみに限定されていることを確認する。",
+        "更新後のpg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "vectorscale-en-pg-hba-auth-v1",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Vector API callers and embedding ingestion workers authenticate via standard pg_hba.conf.",
+      "hbaRules": "Separate query API roles and bulk embedding ingestion roles onto distinct narrow hostssl entries with strong authentication.",
+      "reloadBehavior": "Reloads affect new logins only; existing vector search pools reconnect cleanly when cycled.",
+      "auditAndHygiene": "Review source CIDRs for embedding pipelines and remove temporary notebook/debug client entries promptly.",
+      "verificationItems": [
+        "Confirm vector API and ingestion roles match dedicated hostssl rules.",
+        "Verify temporary dev/notebook entries are not left in production pg_hba.conf.",
+        "Check pg_hba_file_rules reports zero errors after reload."
+      ]
+    },
+    {
+      "unitId": "vectorscale-ja-pg-hba-auth-v1",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "ベクトルAPI呼び出し元および埋め込み投入ワーカーは標準pg_hba.confで認証されます。",
+      "hbaRules": "検索APIロールと一括埋め込み投入ロールを別々の狭いhostssl＋強固認証ルールへ分離します。",
+      "reloadBehavior": "リロードは新規ログインのみ反映され、既存ベクトル検索プールは再接続時に適用されます。",
+      "auditAndHygiene": "埋め込みパイプラインの送信元CIDRを点検し、一時的なデバッグ／検証ホスト許可を残さないようにします。",
+      "verificationItems": [
+        "ベクトルAPI／投入ロールが専用hostsslルールに一致することを確認する。",
+        "一時検証ホストエントリが本番pg_hba.confに残っていないことを確認する。",
+        "リロード後にpg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "zhparser-en-pg-hba-auth-v1",
+      "extension": "zhparser",
+      "version": "2.3",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "authScope": "Chinese segmentation and full-text queries execute inside standard sessions governed by pg_hba.conf.",
+      "hbaRules": "Use dedicated narrow hostssl entries for search API and dictionary-maintenance roles.",
+      "reloadBehavior": "Reloading pg_hba.conf affects new connections without interrupting running search or re-tokenization batches.",
+      "auditAndHygiene": "Ensure dictionary admin access is restricted to strong authenticated hosts rather than broad ranges.",
+      "verificationItems": [
+        "Confirm search and indexing roles match intended pg_hba.conf entries.",
+        "Verify unauthorized hosts cannot open sessions to search databases.",
+        "Check pg_hba_file_rules reports zero errors after reload."
+      ]
+    },
+    {
+      "unitId": "zhparser-ja-pg-hba-auth-v1",
+      "extension": "zhparser",
+      "version": "2.3",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "authScope": "中国語分割および全文検索クエリはpg_hba.confで制御される標準セッション内で動作します。",
+      "hbaRules": "検索APIロールと辞書保守ロールに専用の狭いhostsslエントリを適用します。",
+      "reloadBehavior": "pg_hba.confリロードは実行中の検索や再トークン化を止めず、新規接続から反映されます。",
+      "auditAndHygiene": "辞書管理アクセスが広範囲ではなく強固認証ホストに限定されているか確認します。",
+      "verificationItems": [
+        "検索・更新ロールが想定のpg_hba.confエントリに一致することを確認する。",
+        "未認可ホストから検索DBへ接続できないことを確認する。",
+        "リロード後にpg_hba_file_rulesにエラーがないことを確認する。"
+      ]
+    }
+  ]
+}
