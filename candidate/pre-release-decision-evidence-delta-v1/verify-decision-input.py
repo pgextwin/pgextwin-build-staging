@@ -114,6 +114,44 @@ def readback(data):
              f["centralStatic.formalLicenseSelection"] is False and
              f["centralStatic.formalCentralReady"] is False and f["centralStatic.formalRedistribution"] is False,
              "pg_jieba follow-up SDK placement/license/formal projection drift")
+    zt = rows["zhparser"]["technical"]
+    if "followupCentralReceiptRun" in zt:
+        follow = evidence[str(zt["followupCentralReceiptRun"])]
+        f = follow["observed"]
+        need(zt["followupCentralReceiptRun"] in rows["zhparser"]["runs"] and
+             {"pr": follow["pr"], "head": follow["head"]} in rows["zhparser"]["prs"] and
+             f["head"] == follow["head"] and f["pgMajor"] == 18 and
+             f["commonAdapterExecuted"] and f["commonSmokeExecuted"] and
+             f["commonBoundaryBlob"] == zt["followupCommonBoundaryBlob"] and
+             f["cleanup"] and not f["originalUpload"] and not f["formalRedistribution"] and
+             not f["centralProductionApplied"] and zt["commonCredentialFreeBoundaryMeasured"] is True and
+             zt["followupNativeMeasured"] is True, "zhparser follow-up boundary observation drift")
+        need(f["scenarios"] == z["scenarios"] and f["functionalSmokePassed"] and f["contractValidated"] and
+             f["baselineSmokeChecks"] == z["baselineSmokeChecks"] and f["centralResolverUsed"] and
+             f["centralRejectedCases"] == z["centralRejectedCases"] and
+             zt["followupK4Licenses"] == f["k4VerifiedLicenses"] == f["k4PackagedLicenses"] ==
+             f["centralPackage.k4PackagedLicenses"] == z["k4VerifiedLicenses"] and
+             zt["followupCentralInstall"] == f["placedFiles"] == zt["centralInstall"] and
+             zt["followupCentralZipMembers"] == f["centralPackage.entries"] == zt["centralZipMembers"] and
+             zt["followupCentralZipBytes"] == f["centralPackage.size"] and
+             zt["followupCentralZipSha256"] == f["centralPackage.sha256"] and
+             f["centralPackage.metadata"] == "candidate-package-info-text-only",
+             "zhparser follow-up placement/functional/K4 observation drift")
+        old_members = z["centralPackage.memberSha256"]
+        new_members = f["centralPackage.memberSha256"]
+        need(set(old_members) == set(new_members) and
+             all(new_members[path] == old_members[path] for path in old_members if path != "lib/zhparser.dll") and
+             new_members["lib/zhparser.dll"] == f["dllSha256"] and
+             set(expected_paths["zhparser"]) == {path for path in new_members if path.startswith("share/tsearch_data/")} and
+             f["dictSha256"] == new_members["share/tsearch_data/dict.utf8.xdb"] and
+             f["rulesSha256"] == new_members["share/tsearch_data/rules.utf8.ini"],
+             "zhparser follow-up fixed dictionary/member observation drift")
+        run = zt["followupBuildRun"]
+        need(run["fixedInputBlobsMatched"] == f["inputBlobsMatched"] and
+             run["fixedStaticBlobsMatched"] == f["staticBlobsMatched"] and
+             run["testContractValidated"] == f["contractValidated"] and
+             run["functionalScenarios"] == len(f["scenarios"]),
+             "zhparser follow-up static observation drift")
     need(t["staticLicenseReferenceChecks"] == t["zipLicenseReferenceChecks"]
          == rows["pg_tokenizer"]["technical"]["staticReferencesMeasured"],
          "tokenizer static references drift")
@@ -178,6 +216,14 @@ def self_test(data, raw=None):
             lambda a: next(t for t in a["targets"] if t["id"] == "pg_jieba")["technical"].update(centralSdkInstallPositions=9),
             lambda a: a["evidence"][jk]["observed"].update(isolatedCentralSmoke=False),
             lambda a: a["evidence"][jk]["observed"].update({"centralStatic.formalLicenseSelection":True}),
+        ])
+    zhparser = next(t for t in data["targets"] if t["id"] == "zhparser")
+    if "followupCentralReceiptRun" in zhparser["technical"]:
+        zk = str(zhparser["technical"]["followupCentralReceiptRun"])
+        mutation_cases.extend([
+            lambda a: next(t for t in a["targets"] if t["id"] == "zhparser")["technical"].update(followupCentralInstall=14),
+            lambda a: a["evidence"][zk]["observed"].update(commonSmokeExecuted=False),
+            lambda a: a["evidence"][zk]["observed"].update(centralProductionApplied=True),
         ])
     for mutation in mutation_cases:
         altered = copy.deepcopy(data)
