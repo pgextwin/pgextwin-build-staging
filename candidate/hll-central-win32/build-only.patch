@@ -1,0 +1,46 @@
+--- a/extensions/hll/build-candidate.ps1
++++ b/extensions/hll/build-candidate.ps1
+@@ -3,7 +3,8 @@
+     [Parameter(Mandatory = $true)][string]$PgRoot,
+     [Parameter(Mandatory = $true)][string]$UpstreamDir,
+     [Parameter(Mandatory = $true)][string]$DistDir,
+-    [int]$PgMajor = 18
++    [int]$PgMajor = 18,
++    [switch]$CentralBuildOnly
+ )
+ 
+ Set-StrictMode -Version Latest
+@@ -91,8 +92,8 @@
+ # ---- MSVC build of the unmodified upstream source -------------------------
+ $tempRoot = $env:RUNNER_TEMP
+ if (-not $tempRoot) { $tempRoot = $env:TEMP }
+-$work = Join-Path $tempRoot 'hll-candidate-work'
+-if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
++$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('hll-central-build-').FullName } else { Join-Path $tempRoot 'hll-candidate-work' }
++if (-not $CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
+ [void][IO.Directory]::CreateDirectory($work)
+ [void][IO.Directory]::CreateDirectory($DistDir)
+ 
+@@ -208,6 +209,22 @@
+     }
+ }
+ 
++# In the central adapter mode the common Build owns install, independent smoke and packaging.
++if ($CentralBuildOnly) {
++    try {
++        if ($PgMajor -ne 18) { throw 'Central candidate is PG18 only' }
++        Copy-Item -LiteralPath $dll -Destination (Join-Path $DistDir 'hll.dll')
++        Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object {
++            Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $DistDir $_.Name)
++        }
++        [void][IO.Directory]::CreateDirectory((Join-Path $DistDir 'licenses'))
++        Copy-NormalizedText (Join-Path $PSScriptRoot 'licenses\THIRD-PARTY-NOTICES.md') (Join-Path $DistDir 'licenses\THIRD-PARTY-NOTICES.md')
++        [ordered]@{candidateOnly=$true;pgMajor=$PgMajor;upstreamCommit=$head;upstreamTree=$tree;dllSha256=$dllHash;dllBytes=$dllSize;exportsVerified=$exports.Count;extensionSqlCount=$sqlNames.Count} |
++            ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $DistDir 'hll-build.json') -Encoding utf8NoBOM
++    } finally { Remove-Item -LiteralPath $work -Recurse -Force }
++    return
++}
++
+ # ---- smoke against a disposable cluster -------------------------------------
+ Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'hll.dll') -Force
+ $extShare = Join-Path $sharedir 'extension'
