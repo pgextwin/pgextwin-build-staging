@@ -60,29 +60,18 @@ try {
  N cargo @('install','--locked','cargo-pgrx','--version',$c.pgrxVersion)
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)
- N cargo @('pgrx','init','--pg18',$pgConfig,'--no-run')
- $r.stage='dependency-resolution'
- if ($c.lockMode -eq 'generate-and-freeze-in-run') { N cargo @('generate-lockfile') }
- $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock');$count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
- if ($null -ne $c.expectedLockPackages -and $count -ne $c.expectedLockPackages) { throw 'lock package count mismatch' }
- $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
- N cargo @('fetch','--locked')
+ $central=(Resolve-Path (Join-Path $PSScriptRoot '../pg_jsonschema-central-win32')).Path
+ $r.stage='central-adapter'
+ $buildOutput=Join-Path $root 'central-build'
+ $adapter=& (Join-Path $central 'adapter.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $buildOutput -PostgreSqlMajor 18
+ foreach ($key in $adapter.Keys) { $r[$key]=$adapter[$key] }
+ $lock=$adapter.lock.sha256
  $env:CARGO_NET_OFFLINE='true'
- $r.stage='build';$out=Join-Path $root 'packages'
- New-Item -ItemType Directory -Path $out | Out-Null
- N cargo @('pgrx','package','--manifest-path',$c.manifestPath,'--package',$c.extension,'--pg-config',$pgConfig,'--out-dir',$out,'--target',$c.target,'--no-default-features','--features','pg18')
- if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed' }
- $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.dll'))
- $ctls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'.control'))
- $sqls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter ($c.extension+'--*.sql'))
- if ($dlls.Count -ne 1 -or $ctls.Count -ne 1 -or $sqls.Count -lt 1) { throw 'payload missing/ambiguous' }
- $image=(& dumpbin /headers $dlls[0].FullName | Out-String)
- if ($LASTEXITCODE -ne 0 -or $image -notmatch '8664 machine [(]x64[)]') { throw 'DLL not x64' }
+ # Historical package shape remains the exact byte comparison input to the central resolver.
  $payload=Join-Path $root 'candidate'
  New-Item -ItemType Directory -Path (Join-Path $payload 'lib'),(Join-Path $payload 'share\extension'),(Join-Path $payload 'licenses') | Out-Null
- Copy-Item -LiteralPath $dlls[0].FullName -Destination (Join-Path $payload 'lib')
- Copy-Item -LiteralPath $ctls[0].FullName -Destination (Join-Path $payload 'share\extension')
- foreach ($f in $sqls) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'share\extension') }
+ Copy-Item -LiteralPath (Join-Path $buildOutput 'Release/pg_jsonschema.dll') -Destination (Join-Path $payload 'lib')
+ foreach ($name in @('pg_jsonschema.control','pg_jsonschema--0.3.4.sql')) { Copy-Item -LiteralPath (Join-Path $buildOutput ('Release/'+$name)) -Destination (Join-Path $payload 'share\extension') }
  $r.stage='licenses'
  Copy-Item -LiteralPath $c.licensePath -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
  foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
@@ -114,23 +103,11 @@ try {
   }
  }
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
- $r.stage='installation'
- if ($null -ne $c.vectorDependency) {
-  $vZip=Join-Path $root 'vector.zip';$vd=Join-Path $root 'vector'
-  Download $c.vectorDependency.url $vZip $c.vectorDependency.sha256
-  if ((Get-Item -LiteralPath $vZip).Length -ne $c.vectorDependency.bytes) { throw 'vector bytes mismatch' }
-  Expand-Archive -LiteralPath $vZip -DestinationPath $vd
-  $vDll=@(Get-ChildItem -LiteralPath $vd -Recurse -File -Filter vector.dll)
-  $vCtl=@(Get-ChildItem -LiteralPath $vd -Recurse -File -Filter vector.control)
-  $vSql=@(Get-ChildItem -LiteralPath $vd -Recurse -File -Filter 'vector--*.sql')
-  if ($vDll.Count -ne 1 -or $vCtl.Count -ne 1 -or $vSql.Count -lt 1) { throw 'vector prerequisite incomplete' }
-  Copy-Item -LiteralPath $vDll[0].FullName -Destination (Join-Path $pgHome 'lib')
-  Copy-Item -LiteralPath $vCtl[0].FullName -Destination (Join-Path $pgHome 'share\extension')
-  foreach ($f in $vSql) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
-  $r.vectorDependencySha256=(Get-ProbeSha256 $vZip)
- }
- foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'lib') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'lib') }
- foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'share\extension') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'share\extension') }
+ $r.stage='central-k4-placement'
+ if ($null -ne $c.vectorDependency) { throw 'unexpected dependency for pg_jsonschema' }
+ $mapped=& (Join-Path $central 'central-placement.ps1') -Payload $payload -BuildOutputDir $buildOutput -UpstreamDir $src -PgRoot $pgHome -PgMajor 18 -OwnedRoot $root -AboutJson $aboutJson
+ $r.centralContract=$mapped.observations
+ $payload=$mapped.zipStage
  $r.stage='smoke';$data=Join-Path $root 'data';$pgLog=Join-Path $root 'pg.log'
  N (Join-Path $pgBin 'initdb.exe') @('-D',$data,'-U','postgres','-A','trust','--no-locale')
  # Run 52317622636 printed "server started" then the native PowerShell pipeline never returned.
@@ -165,7 +142,9 @@ try {
   if (@($entries | Where-Object { $_ -like ('share/extension/'+$c.extension+'--*.sql') }).Count -lt 1) { throw 'ZIP SQL missing' }
   if ('lib/vector.dll' -in $entries) { throw 'prerequisite bundled' }
  } finally { $z.Dispose() }
+ if ($entries.Count -ne $r.centralContract.exactZipPlacements) { throw 'central ZIP member count mismatch' }
  $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
+ $r.centralContract['functionalScenarios']=5;$r.centralContract['functionalAssertions']=$r.functional.passed
  $r.stage='complete';$r.success=$true
 } catch { $r.failure=$_.Exception.Message;throw }
 finally {
