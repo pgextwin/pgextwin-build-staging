@@ -1,0 +1,401 @@
+{
+  "schemaVersion": 1,
+  "kind": "pre-release-b3-decision-evidence-delta",
+  "candidateOnly": true,
+  "readbackJst": "2026-12-29 11:05 JST",
+  "baseDecisionInput": {
+    "pr": 1889,
+    "head": "8f8ded772ae8f0aaf30c29e12b25c02afbedde15",
+    "jsonBlob": "43231ab12d84fb2de8309b995721bcc1a89d552b",
+    "companionDeltaPr": 1895,
+    "companionDeltaHead": "370d7986fbbdab83d2cf9e26deeda5edd76f0e99",
+    "appliesOnlyTo": [
+      "pg_parquet",
+      "parquet_fdw",
+      "parquet_s3_fdw",
+      "pg_mooncake"
+    ],
+    "crossGroupReconciledOnly": [
+      "pg_graphql"
+    ],
+    "outsideDeltaUnchanged": true
+  },
+  "progress": {
+    "b3EvidenceDeltaBefore": "0/1",
+    "b3EvidenceDeltaAfter": "1/1"
+  },
+  "existingFormalNumeratorsUnchanged": {
+    "groupBCandidates": "14/26",
+    "groupB4": "0/5",
+    "groupC1": "0/3",
+    "pgStatsinfo": "0/1",
+    "upstreamApproved": "24/79",
+    "upstreamSent": "24/79",
+    "newDenominatorsOrGatesAdded": false
+  },
+  "chartReconciliation": {
+    "remainingWorkChartClaims": {
+      "scope": "B3 target 3 + pg_mooncake deferred 1",
+      "probeSuccess": "1/3",
+      "functionalGuaranteeMeasured": "1/3",
+      "centralContractReady": "2/3",
+      "pgMooncakeDeferralDecision": "0/1"
+    },
+    "authoritativeB3Target3Evidence": {
+      "members": [
+        "pg_parquet",
+        "parquet_fdw",
+        "parquet_s3_fdw"
+      ],
+      "deferredMember": "pg_mooncake",
+      "probeSuccess": "1/3",
+      "probeSuccessMembers": [
+        "pg_parquet"
+      ],
+      "functionalGuaranteeMeasured": "1/3",
+      "functionalGuaranteeMeasuredMembers": [
+        "pg_parquet"
+      ],
+      "centralContractReady": "2/3",
+      "centralContractReadyMembers": [
+        "pg_parquet",
+        "parquet_fdw"
+      ],
+      "centralContractRuntimeBacked": "1/3",
+      "centralContractRuntimeBackedMembers": [
+        "pg_parquet"
+      ],
+      "pgMooncakeDeferralDecision": "0/1",
+      "chartMatchesAuthoritativeB3Evidence": true
+    },
+    "discrepanciesIdentified": [
+      {
+        "id": "pg_graphql_group_classification",
+        "detail": "pg_graphql (#1872 HEAD 00b6c5d257740bdcedadae74474edb1315127cbe / #1888 HEAD dc7324e8d21dfd4958ab4f695a3321e73d6b6dfa / Runs 52412980044 & 52422276696) は #1763・#1884・#1889・#1895 の一貫定義上グループ B4 所属であり、B3 ではない。B3 へ二重計上しない。",
+        "authoritativeGroup": "B4",
+        "alreadyRecordedInPr": 1895
+      },
+      {
+        "id": "pr1889_b3_functional_overcount",
+        "detail": "残工程図の B3 機能保証実測 1/3 は実証拠（pg_parquet Run 52419530924 のみ PASS・parquet_fdw / parquet_s3_fdw は probe 失敗）と一致しており正しい。一方 #1889 の先頭サマリー JSON 内 b3FunctionalGuarantee='2/3' は実証拠上 1/3（pg_parquet のみ）が正確である。",
+        "chartValue": "1/3",
+        "pr1889PriorValue": "2/3",
+        "verifiedEvidenceValue": "1/3"
+      },
+      {
+        "id": "parquet_fdw_central_ready_static_only",
+        "detail": "B3 中央接続 ready 2/3（pg_parquet #1886 + parquet_fdw #1883）は静的ドラフト PR + 静的テスト PASS 基準として残工程図 2/3 と一致する。ただし parquet_fdw は probe 失敗（Run 52408785312 / 52412643080）により今回公開バッチから据え置き退避方針のため、実測裏付け付きの中央接続 ready は pg_parquet の 1/3。",
+        "chartValue": "2/3",
+        "staticDraftReadyCount": "2/3",
+        "runtimeBackedCount": "1/3"
+      }
+    ]
+  },
+  "targets": [
+    {
+      "id": "pg_parquet",
+      "group": "B3",
+      "role": "target",
+      "prs": [
+        {
+          "pr": 1886,
+          "branch": "candidate/pg-parquet-pg18-central-contract",
+          "head": "a4f3872f4d6723936f8a16aadb85acd92b4b93f9"
+        },
+        {
+          "pr": 1875,
+          "branch": "candidate/pg-parquet-pg18-functional-guarantee",
+          "head": "c4b86244d912d11f7e065e961f8fdc3619a98f23"
+        }
+      ],
+      "runs": [
+        52419530924
+      ],
+      "status": {
+        "probeSuccess": true,
+        "functionalGuaranteeMeasured": true,
+        "centralContractReady": true,
+        "centralContractRuntimeBacked": true
+      },
+      "technical": {
+        "functionalMeasured": true,
+        "centralCandidatePackageMeasured": true,
+        "centralInstall": 16,
+        "centralZipMembers": 21,
+        "k4UpstreamLicense": true,
+        "redistributionNoticeComplete": false,
+        "productionApplied": false
+      },
+      "unprovided": [
+        {
+          "id": "distributed_transitive_notice_closure",
+          "source": "Run 52419530924 redistributionNoticeComplete=false; root LICENSE K4 true"
+        }
+      ],
+      "disposition": "include-ready-awaiting-owner-decision",
+      "ownerDecision": [
+        "formal_inclusion_and_pg_scope",
+        "distributed_dependency_notice_selection"
+      ]
+    },
+    {
+      "id": "parquet_fdw",
+      "group": "B3",
+      "role": "target-deferred-from-release-batch",
+      "prs": [
+        {
+          "pr": 1883,
+          "branch": "candidate/b3-central-contract-parquet-fdw-v1",
+          "head": "9f6fda2c3a70f926b3d4213466b1099b64fcdf29"
+        },
+        {
+          "pr": 1870,
+          "branch": "candidate/parquet-fdw-win32-probe",
+          "head": "8f83a162013b000e9cf36693a6840d6b2a8d5cbb"
+        },
+        {
+          "pr": 1869,
+          "branch": "candidate/parquet-fdw-pg17-win32-probe",
+          "head": "a8931de3dd53a72229b67ca029db764f95866a1b"
+        }
+      ],
+      "runs": [],
+      "failedProbeRuns": [
+        52408785312,
+        52412643080
+      ],
+      "status": {
+        "probeSuccess": false,
+        "functionalGuaranteeMeasured": false,
+        "centralContractReady": true,
+        "centralContractRuntimeBacked": false
+      },
+      "technical": {
+        "functionalMeasured": false,
+        "centralCandidatePackageMeasured": false,
+        "staticContractTestsPassed": true,
+        "productionApplied": false
+      },
+      "disposition": "defer-from-release-batch",
+      "deferralBasis": "MSVC Arrow C++20 std::span probe 失敗（Run 52408785312 / 52412643080）。2026-12-29 09:23 JST 採用の agy 方針により深追いせず据え置き退避。",
+      "ownerDecision": [
+        "confirm_deferral_from_current_release_batch"
+      ]
+    },
+    {
+      "id": "parquet_s3_fdw",
+      "group": "B3",
+      "role": "target-deferred-from-release-batch",
+      "prs": [
+        {
+          "pr": 1873,
+          "branch": "candidate/parquet-s3-fdw-win32-probe",
+          "head": "09d5d5539e52b20fef14d8d71cce8ea187299bd7"
+        }
+      ],
+      "runs": [],
+      "failedProbeRuns": [
+        52412060440
+      ],
+      "status": {
+        "probeSuccess": false,
+        "functionalGuaranteeMeasured": false,
+        "centralContractReady": false,
+        "centralContractRuntimeBacked": false
+      },
+      "technical": {
+        "functionalMeasured": false,
+        "centralCandidatePackageMeasured": false,
+        "staticContractTestsPassed": false,
+        "productionApplied": false
+      },
+      "disposition": "defer-from-release-batch",
+      "deferralBasis": "PG17 probe 失敗（Run 52412060440）。2026-12-29 09:23 JST 採用の agy 方針により深追いせず据え置き退避・中央契約 PR 未作成。",
+      "ownerDecision": [
+        "confirm_deferral_from_current_release_batch"
+      ]
+    },
+    {
+      "id": "pg_mooncake",
+      "group": "B3",
+      "role": "deferred-out-of-scope",
+      "prs": [
+        {
+          "pr": 1861,
+          "branch": "rehearsal/group-b3-unconfirmed-resolution-direct-input-v1",
+          "head": "80fb985652a861c4073dc9b4d3e46675110897c7"
+        }
+      ],
+      "runs": [],
+      "failedProbeRuns": [],
+      "status": {
+        "probeSuccess": false,
+        "functionalGuaranteeMeasured": false,
+        "centralContractReady": false,
+        "centralContractRuntimeBacked": false
+      },
+      "technical": {
+        "functionalMeasured": false,
+        "centralCandidatePackageMeasured": false,
+        "productionApplied": false
+      },
+      "disposition": "kept-non-included",
+      "deferralBasis": "据え置き5件の内数（#1861 / #1866 / catalog#33）。オーナー据え置き判断 0/1。",
+      "ownerDecision": [
+        "confirm_kept_non_included"
+      ]
+    }
+  ],
+  "crossGroupReference": {
+    "pg_graphql": {
+      "authoritativeGroup": "B4",
+      "countedInB3": false,
+      "alreadyCoveredInPr": 1895,
+      "prs": [
+        {
+          "pr": 1872,
+          "branch": "candidate/pg-graphql-central-pg18-win32-probe",
+          "head": "00b6c5d257740bdcedadae74474edb1315127cbe"
+        },
+        {
+          "pr": 1888,
+          "branch": "candidate/pg-graphql-static-license-input-v1",
+          "head": "dc7324e8d21dfd4958ab4f695a3321e73d6b6dfa"
+        }
+      ],
+      "runs": [
+        52412980044,
+        52422276696
+      ],
+      "status": {
+        "probeSuccess": true,
+        "functionalGuaranteeMeasured": true,
+        "centralContractReady": true,
+        "centralContractRuntimeBacked": true
+      },
+      "unprovided": [
+        {
+          "id": "aggregate_notice_bytes",
+          "candidateFilename": "THIRD_PARTY_NOTICES.txt",
+          "observedSha256": "c346b34347c6ea832c908c9e081222f2f5cf24614b32b409b5d60c4be992c3cc",
+          "licenseTexts": 89,
+          "persistentBytesSupplied": false
+        }
+      ]
+    }
+  },
+  "evidence": {
+    "52419530924": {
+      "extension": "pg_parquet",
+      "group": "B3",
+      "pr": 1886,
+      "head": "a4f3872f4d6723936f8a16aadb85acd92b4b93f9",
+      "conclusion": "success",
+      "artifactId": 18104311785,
+      "artifactName": "pg-parquet-pg18-central-receipt-52419530924",
+      "artifactBytes": 834,
+      "artifactSha256": "520e7658cb6e3d63b64371263b969cdad30215ad3dda03743d1a87105c1eb948",
+      "inner": {
+        "name": "pg-parquet-central-receipt.json",
+        "bytes": 1430,
+        "sha256": "2216aef2f8d41de715d6d61cf9d3ef8b075bf2138bcb56cdb1470656a2842957",
+        "crc32": "a0c5bbe8"
+      },
+      "observed": {
+        "status": "PASS",
+        "phase": "complete",
+        "candidateOnly": true,
+        "nativeSmoke.status": "pass",
+        "nativeSmoke.createExtension": true,
+        "nativeSmoke.functionalFixtureStopped": true,
+        "nativeSmoke.pgScratchRemoved": true,
+        "installMembers": 16,
+        "packageMembers": 21,
+        "k4License": true,
+        "lockUnchanged": true,
+        "cleanup": true,
+        "redistributionNoticeComplete": false,
+        "signature": false,
+        "publication": false,
+        "rawPackageUploaded": false,
+        "zipSha256": "df8680d8777a9b71c7d3834045dfbc2faa40bd5918fb1cb69016776f9e0af22d",
+        "head": "a4f3872f4d6723936f8a16aadb85acd92b4b93f9"
+      }
+    },
+    "52412980044": {
+      "extension": "pg_graphql",
+      "group": "B4",
+      "pr": 1872,
+      "head": "00b6c5d257740bdcedadae74474edb1315127cbe",
+      "conclusion": "success",
+      "artifactId": 18100068492,
+      "artifactName": "pg-graphql-pg18-receipt",
+      "artifactBytes": 846,
+      "artifactSha256": "4b8767700359188a479658f0ab0ee230c4b2fa2e321363ca45fbbf626394e465",
+      "inner": {
+        "name": "candidate-probe-receipt.json",
+        "bytes": 1333,
+        "sha256": "aac6b1ad7f197659cfbe494c134e9e3ebd76e5064382768fc49c19f3adbfed72",
+        "crc32": "fef36a56"
+      },
+      "observed": {
+        "success": true,
+        "stage": "complete",
+        "candidateOnly": true,
+        "formalInclusion": false,
+        "signature": false,
+        "centralContract.functionalScenarios": 3,
+        "centralContract.smokePassed": true,
+        "centralContract.existingCentralMap": true,
+        "centralContract.verifiedLicenseReferences": 14,
+        "centralContract.exactInstallPlacements": 3,
+        "centralContract.exactZipPlacements": 17,
+        "centralContract.formalPackageReady": false,
+        "zip.uploaded": false
+      }
+    },
+    "52422276696": {
+      "extension": "pg_graphql",
+      "group": "B4",
+      "pr": 1888,
+      "head": "dc7324e8d21dfd4958ab4f695a3321e73d6b6dfa",
+      "conclusion": "success",
+      "artifactId": 18104131476,
+      "artifactName": "pg-graphql-pg18-receipt",
+      "artifactBytes": 933,
+      "artifactSha256": "c96d1d52dccad95719f4033ba325c706bef71a8fbc8d74f3cd4bb9614d05092f",
+      "inner": {
+        "name": "candidate-probe-receipt.json",
+        "bytes": 1666,
+        "sha256": "8cefc38ad846c960ec17a3986485d6bf0633eabd0d45d352879079e54e4a67b5",
+        "crc32": "a42eec3d"
+      },
+      "observed": {
+        "success": true,
+        "stage": "complete",
+        "candidateOnly": true,
+        "formalInclusion": false,
+        "signature": false,
+        "centralContract.existingK4": true,
+        "centralContract.exactInstallPlacements": 3,
+        "centralContract.exactZipPlacements": 17,
+        "centralContract.functionalScenarios": 3,
+        "staticLicenseSupply.exactPayloadReferences": 14,
+        "staticLicenseSupply.sameRunnerReferences": 14,
+        "staticLicenseSupply.aggregateSha256": "c346b34347c6ea832c908c9e081222f2f5cf24614b32b409b5d60c4be992c3cc",
+        "staticLicenseSupply.scratchRemoved": true,
+        "staticLicenseSupply.persistentAggregateSupplied": false,
+        "staticLicenseSupply.sourceTextExported": false,
+        "staticLicenseSupply.formalPackageReady": false,
+        "zip.uploaded": false
+      }
+    }
+  },
+  "limitations": {
+    "formalDecisionsMade": false,
+    "noNewDenominatorsOrGates": true,
+    "noNewParquetDeepDive": true,
+    "noDispatchExecuted": true,
+    "publicSafeOnly": true
+  }
+}
