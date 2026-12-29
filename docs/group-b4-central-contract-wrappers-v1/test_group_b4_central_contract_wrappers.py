@@ -33,6 +33,8 @@ class TestGroupB4CentralContractWrappers(unittest.TestCase):
         prog = self.data["progress"]
         self.assertEqual(prog["b4CentralCandidateReadyBefore"], "0/4")
         self.assertEqual(prog["b4CentralCandidateReadyAfter"], "1/4")
+        self.assertEqual(prog["conditionalCheckInputBefore"], "0/1")
+        self.assertEqual(prog["conditionalCheckInputAfter"], "1/1")
         self.assertEqual(prog["completedId"], "wrappers")
         self.assertEqual(prog["formalGroupBCandidatesUnchanged"], "14/26")
         self.assertEqual(prog["formalB4Unchanged"], "0/5")
@@ -91,6 +93,52 @@ class TestGroupB4CentralContractWrappers(unittest.TestCase):
             "FUNCTIONAL_OK:",
         ):
             self.assertIn(marker, smoke_sql, f"smoke.sql missing required check {marker}")
+
+    def test_pg15_pg16_conditional_check_and_dispatch_inputs(self):
+        cand = self.data["candidate"]
+        runs = cand["postgresql"]["measuredSuccessRuns"]
+        self.assertEqual(runs["pg15"], 52374616587)
+        self.assertEqual(runs["pg16"], 52374610474)
+        self.assertEqual(runs["pg18Functional21Cases"], 52418443528)
+
+        check = cand["pg15Pg16ConditionalCheck"]
+        r18 = check["run52418443528Coverage"]
+        self.assertEqual(r18["pgMajor"], 18)
+        self.assertEqual(r18["functionalPassed"], 21)
+        self.assertEqual(r18["functionalCount"], 21)
+        self.assertFalse(r18["coversPg15"])
+        self.assertFalse(r18["coversPg16"])
+
+        central = check["centralContract1884Coverage"]
+        self.assertEqual(central["declaredMajors"], [15, 16, 17, 18])
+        self.assertTrue(central["cargoFeaturesByMajorReady"])
+        self.assertTrue(central["smokeSqlIncludes21Cases"])
+
+        reconcile = check["perMajorReconciliation"]
+        self.assertEqual(reconcile["pg15"]["pr"], 1852)
+        self.assertEqual(reconcile["pg15"]["successRunId"], 52374616587)
+        self.assertTrue(reconcile["pg15"]["representativeSqlPassed"])
+        self.assertFalse(reconcile["pg15"]["functional21CasesExecuted"])
+
+        self.assertEqual(reconcile["pg16"]["pr"], 1851)
+        self.assertEqual(reconcile["pg16"]["successRunId"], 52374610474)
+        self.assertTrue(reconcile["pg16"]["representativeSqlPassed"])
+        self.assertFalse(reconcile["pg16"]["functional21CasesExecuted"])
+
+        dispatch = check["dispatchReadyInputs"]
+        for major_key, expected_ref, expected_sha in (
+            ("pg15", "candidate/wrappers-pg15-win32-probe", "49531ea2365cede4da893238fb362ab92348d184"),
+            ("pg16", "candidate/wrappers-pg16-win32-probe", "990f59aaaf3c372963e14fc5f0e449b4673090b6"),
+        ):
+            item = dispatch[major_key]
+            self.assertEqual(item["workflowPath"], ".github/workflows/wrappers-win32-probe.yml")
+            self.assertEqual(item["workflowId"], 471968673)
+            self.assertEqual(item["ref"], expected_ref)
+            self.assertEqual(item["inputs"]["expected_commit"], expected_sha)
+            self.assertEqual(item["inputs"]["probe_feature"], "auth0_fdw")
+            self.assertTrue(item["singleFrame"])
+            self.assertIn(expected_ref, self.md_text)
+            self.assertIn(expected_sha, self.md_text)
 
     def test_validate_test_contract_v2_against_repo_schema(self):
         self.assertTrue(VALIDATOR_PATH.is_file())

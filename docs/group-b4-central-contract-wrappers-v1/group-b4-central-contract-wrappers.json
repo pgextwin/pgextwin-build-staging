@@ -6,6 +6,8 @@
   "progress": {
     "b4CentralCandidateReadyBefore": "0/4",
     "b4CentralCandidateReadyAfter": "1/4",
+    "conditionalCheckInputBefore": "0/1",
+    "conditionalCheckInputAfter": "1/1",
     "completedId": "wrappers",
     "b4SelectionAudit": {
       "wrappers": "selected (non-dot B4 target; #1876 probe has centralAdapterAndFullManifest=false; central contract unstarted)",
@@ -51,7 +53,7 @@
   },
   "candidate": {
     "id": "wrappers",
-    "evidencePrs": [1763, 1784, 1836, 1847, 1851, 1852, 1854, 1862, 1866, 1867, 1876],
+    "evidencePrs": [1763, 1784, 1836, 1847, 1851, 1852, 1854, 1862, 1866, 1867, 1876, 1889, 1894],
     "upstream": {
       "repository": "supabase/wrappers",
       "officialUrl": "https://github.com/supabase/wrappers",
@@ -69,20 +71,120 @@
         "supabase-wrappers/LICENSE",
         "supabase-wrappers-macros/LICENSE"
       ],
-      "selectedFdwNoticePending": "selected-FDW Rust crate closure -> THIRD-PARTY-NOTICES.md"
+      "selectedFdwNoticePending": "selected-FDW Rust crate closure -> THIRD-PARTY-NOTICES.md (#1894)"
     },
     "postgresql": {
       "formalTargetMajors": [15, 16, 17, 18],
       "experimentalMajors": [19],
       "dispatchFirstMajor": 18,
       "measuredSuccessRuns": {
+        "pg15": 52374616587,
+        "pg16": 52374610474,
         "pg17": 52373730604,
         "pg18": 52366182325,
+        "pg18Functional21Cases": 52418443528,
         "pg19ExperimentOnly": 52386324844
       },
       "retestPendingRuns": {
         "pg15": 52375209591,
         "pg16": 52375201983
+      }
+    },
+    "pg15Pg16ConditionalCheck": {
+      "reviewedAgainst": {
+        "centralContractPr": 1884,
+        "pg18FunctionalPr": 1876,
+        "pg18FunctionalRunId": 52418443528,
+        "pg18FunctionalHead": "8c9463fdeb5c6f165be70eb6365743c5d099ffe8",
+        "consolidatedDecisionPr": 1889,
+        "consolidatedDecisionHead": "8f8ded772ae8f0aaf30c29e12b25c02afbedde15",
+        "k4LicenseInputPr": 1894,
+        "k4LicenseInputHead": "d95beaa0432d724041413e5205fd5ba9e0d99fea"
+      },
+      "run52418443528Coverage": {
+        "pgMajor": 18,
+        "pgVersion": "PostgreSQL 18.7",
+        "arch": "x64",
+        "features": ["pg18", "auth0_fdw"],
+        "functionalPassed": 21,
+        "functionalCount": 21,
+        "representativeSqlPassed": true,
+        "coversPg15": false,
+        "coversPg16": false
+      },
+      "centralContract1884Coverage": {
+        "declaredMajors": [15, 16, 17, 18],
+        "cargoFeaturesByMajorReady": true,
+        "testContractV2Majors": [15, 16, 17, 18],
+        "smokeSqlIncludes21Cases": true
+      },
+      "perMajorReconciliation": {
+        "pg15": {
+          "pr": 1852,
+          "branch": "candidate/wrappers-pg15-win32-probe",
+          "headSha": "49531ea2365cede4da893238fb362ab92348d184",
+          "successRunId": 52374616587,
+          "cancelledRunId": 52375209591,
+          "pgVersion": "PostgreSQL 15.20",
+          "features": ["pg15", "auth0_fdw"],
+          "zipBytes": 1620232,
+          "zipMembers": 11,
+          "zipSha256": "1ee8b6260c8c5428261ca9582866cc636e3dd7b2c05355e0bfbea3c7ce436d4a",
+          "representativeSqlPassed": true,
+          "functional21CasesExecuted": false,
+          "gaps": [
+            "Run 52418443528 (#1876) は PG18 単枠のため PG15 を含まない",
+            "#1852 Run 52374616587 は基本代表 SQL プローブ PASS 済みだが 21 件機能保証スイート（functional ブロック）は未搭載",
+            "正式 FDW feature 構成（formalFeatureScopeSelected=false）および PG15 採否はオーナー判断待ち"
+          ]
+        },
+        "pg16": {
+          "pr": 1851,
+          "branch": "candidate/wrappers-pg16-win32-probe",
+          "headSha": "990f59aaaf3c372963e14fc5f0e449b4673090b6",
+          "successRunId": 52374610474,
+          "cancelledRunId": 52375201983,
+          "pgVersion": "PostgreSQL 16.16",
+          "features": ["pg16", "auth0_fdw"],
+          "zipBytes": 1623630,
+          "zipMembers": 11,
+          "zipSha256": "1e4b9e88825f5bf687ca72af81c6439ed7b401d66c33a5b76b9fb7aca2cbaaf2",
+          "representativeSqlPassed": true,
+          "functional21CasesExecuted": false,
+          "gaps": [
+            "Run 52418443528 (#1876) は PG18 単枠のため PG16 を含まない",
+            "#1851 Run 52374610474 は基本代表 SQL プローブ PASS 済みだが 21 件機能保証スイート（functional ブロック）は未搭載",
+            "正式 FDW feature 構成（formalFeatureScopeSelected=false）および PG16 採否はオーナー判断待ち"
+          ]
+        }
+      },
+      "dispatchReadyInputs": {
+        "pg15": {
+          "workflowPath": ".github/workflows/wrappers-win32-probe.yml",
+          "workflowId": 471968673,
+          "ref": "candidate/wrappers-pg15-win32-probe",
+          "inputs": {
+            "expected_commit": "49531ea2365cede4da893238fb362ab92348d184",
+            "probe_feature": "auth0_fdw"
+          },
+          "singleFrame": true,
+          "runner": "windows-2022",
+          "timeoutMinutes": 120,
+          "note": "基本プローブは Run 52374616587 で既に PASS 済み。キャンセル済み Run 52375209591 の再確認が必要な場合のみ条件付き単枠 dispatch。21 件機能保証を PG15 へ適用する場合はオーナー判断後に #1884 中央契約を適用する。"
+        },
+        "pg16": {
+          "workflowPath": ".github/workflows/wrappers-win32-probe.yml",
+          "workflowId": 471968673,
+          "ref": "candidate/wrappers-pg16-win32-probe",
+          "inputs": {
+            "expected_commit": "990f59aaaf3c372963e14fc5f0e449b4673090b6",
+            "probe_feature": "auth0_fdw"
+          },
+          "singleFrame": true,
+          "runner": "windows-2022",
+          "timeoutMinutes": 120,
+          "note": "基本プローブは Run 52374610474 で既に PASS 済み。キャンセル済み Run 52375201983 の再確認が必要な場合のみ条件付き単枠 dispatch。21 件機能保証を PG16 へ適用する場合はオーナー判断後に #1884 中央契約を適用する。"
+        }
       }
     },
     "centralContractPaths": {
@@ -94,7 +196,7 @@
     },
     "unverifiedItems": [
       "正式配布に含める FDW feature 構成範囲のオーナー決定（現行候補は auth0_fdw 単体フィクスチャ）",
-      "PG 15（#1852）・PG 16（#1851）プローブ再実行 PASS および実験的 PG 19（#1854）採否を含む確定対応 PG 範囲のオーナー承認",
+      "PG 15（#1852 Run 52374616587 基本プローブ PASS / 21件機能保証は未実行）・PG 16（#1851 Run 52374610474 基本プローブ PASS / 21件機能保証は未実行）および実験的 PG 19（#1854）採否を含む確定対応 PG 範囲のオーナー承認",
       "確定 FDW feature 閉包に対する Rust クレート全量棚卸し・GPL/AGPL 非混入確認・THIRD-PARTY-NOTICES.md 確定",
       "採用 FDW 集合での Windows x64 ビルド時間・DLL サイズ・信頼済み TLS 動作実測（現行は負方向プロトコル不一致のみ）",
       "中央テスト入口からの固定上流フィクスチャ引渡し接続および正式ビルド・署名・package-limitations.json 要否確定"
