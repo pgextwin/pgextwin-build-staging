@@ -82,7 +82,7 @@ SELECT pg_temp.w_reject('validator-missing-url',
     'HV000','url');
 SELECT pg_temp.w_reject('validator-missing-object',
     $$CREATE FOREIGN TABLE wfunc_no_object(user_id text) SERVER wfunc_origin$$,
-    'HV00D','required option');
+    'HV00J','required option');
 
 CREATE SERVER wfunc_invalid FOREIGN DATA WRAPPER wfunc_auth0 OPTIONS(url 'not-a-url',api_key 'fixture-only');
 CREATE FOREIGN TABLE wfunc_bad_url(user_id text) SERVER wfunc_invalid OPTIONS(object 'users');
