@@ -89,7 +89,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $out = Join-Path $env:RUNNER_TEMP 'tokenizer-contract'
+          python ./candidate/pg_tokenizer-central-win32/verify-static-license-inputs.py --upstream-license ./upstream/LICENSE
+          if ($LASTEXITCODE -ne 0) { throw 'Static reference check failed' }
           & ./candidate/pg_tokenizer-central-win32/adapter.ps1 -PgRoot $env:PG_ROOT -UpstreamDir (Join-Path $PWD 'upstream') -BuildOutputDir $out -PostgreSqlMajor 18
+          python ./candidate/pg_tokenizer-central-win32/verify-static-license-inputs.py --upstream-license ./upstream/LICENSE --package (Join-Path $out 'candidate-dist/pg_tokenizer-0.1.1-pg18-windows-x64-candidate.zip')
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP reference check failed' }
           $manifest = Get-Content ./candidate/pg_tokenizer-central-win32/extension.template.json -Raw | ConvertFrom-Json
           foreach ($entry in $manifest.packaging.files | Where-Object { $_.source -eq 'buildOutput' }) {
             $src = Join-Path $out $entry.path
@@ -124,7 +128,7 @@ jobs:
           }
           $info = Get-Content (Join-Path $out 'candidate-dist/build-info.json') -Raw | ConvertFrom-Json
           if ($info.smokeChecksPassed -ne 12) { throw 'Baseline checks incomplete' }
-          @{status='pass';pgMajor=18;candidateOnly=$true;head=(git rev-parse HEAD).Trim();baselineChecks=$info.smokeChecksPassed;contractAssertions=9;scenarios=$contract.functionalScenarios.Count;zipSha256=$info.zipSha256;dllSha256=$info.dllSha256;originalUpload=$false;formalRedistribution=$false} | ConvertTo-Json | Set-Content (Join-Path $env:RUNNER_TEMP 'pg_tokenizer-pg18-contract-receipt.json') -Encoding utf8NoBOM
+          @{status='pass';pgMajor=18;candidateOnly=$true;head=(git rev-parse HEAD).Trim();baselineChecks=$info.smokeChecksPassed;contractAssertions=9;staticLicenseReferenceChecks=2;zipLicenseReferenceChecks=2;fullTransitiveNoticeClosure=$false;scenarios=$contract.functionalScenarios.Count;zipSha256=$info.zipSha256;dllSha256=$info.dllSha256;originalUpload=$false;formalRedistribution=$false} | ConvertTo-Json | Set-Content (Join-Path $env:RUNNER_TEMP 'pg_tokenizer-pg18-contract-receipt.json') -Encoding utf8NoBOM
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: pg_tokenizer-pg18-contract-receipt
