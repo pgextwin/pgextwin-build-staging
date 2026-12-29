@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Inspect the candidate input table only; never modify catalog, grants, or feed."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import unittest
+
+HERE = Path(__file__).resolve().parent
+DATA = json.loads((HERE / "catalog-input.json").read_bytes())
+APPROVED = {
+    "pg_statsinfo":[18],"pg_jieba":[15,16,17,18,19],"pg_tokenizer":[15,16,17,18],
+    "zhparser":[15,16,17,18,19],"pg_graphql":[15,16,17,18],"pg_jsonschema":[15,16,17,18],
+    "vectorscale":[15,16,17,18],"icu_ext":[18],"hll":[18],"pg_hashids":[18],"sqlite_fdw":[18],
+    "pg_parquet":[18],"pg_stat_kcache":[15,16,17,18,19],"pg_uuidv7":[15,16,17,18,19],
+    "pg_similarity":[15,16,17,18,19],"odbc_fdw":[15,16,17,18,19],
+}
+DRAFT = {"pg_stat_kcache":502029509,"pg_uuidv7":502029597,"pg_similarity":502029688,
+         "pg_jieba":502032093,"odbc_fdw":501965282}
+def valid_hash(x): return bool(re.fullmatch(r"[0-9a-f]{64}",x or ""))
+def valid_blob(x): return bool(re.fullmatch(r"[0-9a-f]{40}",x or ""))
+
+class CandidateTable(unittest.TestCase):
+    def test_approved_scope_only(self):
+        self.assertEqual(set(DATA["definitions"]),set(APPROVED))
+        self.assertEqual({(r["extension"],r["pgMajor"]) for r in DATA["rows"]},
+                         {(n,m) for n,majors in APPROVED.items() for m in majors})
+        self.assertEqual(len(DATA["rows"]),sum(map(len,APPROVED.values())))
+        for n,majors in APPROVED.items():
+            self.assertEqual(DATA["definitions"][n]["approvedPgMajors"],majors)
+        # A table row count is not a new formal gate/denominator.
+        self.assertTrue(DATA["candidateOnly"])
+        self.assertFalse(any(DATA[k] for k in ("formalInclusion","publication","signature","registryMutated","grantGenerated","feedGenerated")))
+
+    def test_existing_definition_bindings(self):
+        for r in DATA["rows"]:
+            d = DATA["definitions"][r["extension"]]
+            self.assertEqual(r["version"],d["upstreamVersion"])
+            self.assertEqual(r["packagingRevision"],2 if r["extension"]=="odbc_fdw" else 1)
+            self.assertTrue(valid_blob(d["source"]["commit"]) and valid_blob(d["source"]["gitBlob"]))
+        base=DATA["catalogBase"]
+        self.assertEqual(base["provider"]["id"],"pgextwin-build")
+        self.assertEqual(base["provider"]["githubRepositoryId"],1512723678)
+        self.assertEqual(base["existingOdbcRoute"]["packagingRevision"],1)
+        self.assertEqual(base["existingOdbcRoute"]["releaseId"],500332741)
+        self.assertEqual(base["existingNewExtensionsInCurrent"],0)
+        self.assertTrue(all(valid_blob(x["gitBlob"]) for x in base["sourceBlobs"]))
+
+    def test_draft_sha_matches_independent_ci_and_name_status(self):
+        asset_ids=set()
+        for r in DATA["rows"]:
+            n=r["extension"];d=r["releaseAsset"];ci=r["verifiedCiZip"]
+            if n not in DRAFT:
+                self.assertIsNone(d);self.assertIsNone(ci);self.assertIsNone(r["licenseLabel"])
+                continue
+            self.assertEqual(d["releaseId"],DRAFT[n])
+            self.assertEqual(d["repositoryId"],1512723678)
+            self.assertTrue(d["isDraft"])
+            self.assertIsNone(d["assetName"])
+            self.assertFalse(d["assetNameDirectReadback"])
+            self.assertIsNone(d["downloadUrl"])
+            self.assertTrue(valid_hash(d["sha256"]) and d["bytes"]>0)
+            self.assertEqual(d["sha256"],ci["sha256"])
+            self.assertEqual(d["bytes"],ci["bytes"])
+            self.assertEqual(d["expectedAssetNameFromChecksumManifest"],ci["assetName"])
+            self.assertIn(f'-pg{r["pgMajor"]}-windows-x64.zip',ci["assetName"])
+            self.assertEqual(r["licenseLabel"],DATA["definitions"][n]["definitionLicenseLabel"])
+            self.assertNotIn(d["assetId"],asset_ids);asset_ids.add(d["assetId"])
+            self.assertTrue(ci["outerCrc"] and ci["innerCrc"] and ci["peX64"])
+        self.assertEqual(len(asset_ids),25)
+
+    def test_checksum_manifest_name_and_digest_bindings(self):
+        for n,check in DATA["releaseChecks"].items():
+            s=check["checksumAsset"]
+            self.assertTrue(valid_hash(s["sha256"]))
+            self.assertTrue(check["checksumVerifiedByReconstruction"] and check["zipNamesBoundByChecksumDigest"])
+            self.assertFalse(check["assetNameDirectReadback"])
+            rows=sorted((r for r in DATA["rows"] if r["extension"]==n),key=lambda r:r["pgMajor"])
+            self.assertEqual(len(rows),5)
+            if n=="odbc_fdw":
+                # Existing delegated full 15-entry ZIP/SPDX/SLSA manifest verification.
+                # Sidecar bytes/digests are not duplicated or fabricated by this input table.
+                self.assertEqual(s["bytes"],2160)
+                self.assertEqual(s["sha256"],"0db2ff83053e5091f4533f697fe34cd4544efb2907e8bf86cd8a45e9a3837541")
+                continue
+            raw="".join(f'{r["verifiedCiZip"]["sha256"]}  {r["verifiedCiZip"]["assetName"]}\n' for r in rows).encode("utf-8")
+            self.assertEqual(len(raw),s["bytes"])
+            self.assertEqual(hashlib.sha256(raw).hexdigest(),s["sha256"])
+        self.assertEqual(DATA["releaseChecks"]["pg_jieba"]["checksumAsset"]["sha256"],"7bea789dfe7ce2266db277e8581fa393235fc10fd2ec938acaa5f44f803e2cc1")
+
+    def test_staging_zip_not_a_release_asset(self):
+        measured=[r for r in DATA["rows"] if r["verifiedStagingZip"] is not None]
+        self.assertEqual(len(measured),1)
+        r=measured[0];s=r["verifiedStagingZip"]
+        self.assertEqual((r["extension"],r["pgMajor"]),("pg_statsinfo",18))
+        self.assertIsNone(r["releaseAsset"]);self.assertIsNone(r["verifiedCiZip"]);self.assertIsNone(r["licenseLabel"])
+        self.assertEqual(s["artifactId"],18129003526)
+        self.assertTrue(valid_hash(s["sha256"]) and s["outerCrc"] and s["innerCrc"])
+        self.assertFalse(s["formalInclusion"] or s["signature"])
+
+    def test_no_unsupported_production_inputs(self):
+        for r in DATA["rows"]:
+            for key in ("provenanceEvidence","sbomEvidence","registryReviewDigest","installGrantEvidence","feedGenerationEvidence"):
+                self.assertIsNone(r[key])
+        # The actual incomplete evidence remains null, not a synthetic approval or signed release.
+        self.assertEqual(DATA["observationCounts"],{
+          "selectedExtensions":len(APPROVED),"tableRows":len(DATA["rows"]),
+          "verifiedDraftZipBytesAndShaRows":sum(r["releaseAsset"] is not None for r in DATA["rows"]),
+          "draftAssetNameDirectReadbacks":0,"verifiedStagingZipRows":sum(r["verifiedStagingZip"] is not None for r in DATA["rows"]),
+          "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
+        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],26)
+
+if __name__=="__main__":
+    unittest.main(verbosity=2)
