@@ -1,0 +1,98 @@
+{
+  "contractVersion": 2,
+  "extension": "vectorscale",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "none",
+    "backgroundWorker": false,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "none",
+    "backgroundWorker": false,
+    "settings": []
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-applicable",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-applicable",
+    "upgrade": "not-covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "pgvector-required-and-cascade",
+      "description": "Fresh cluster rejects CREATE EXTENSION vectorscale without vector installed and succeeds with CASCADE.",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "diskann-cosine-crud",
+      "description": "Plain storage empty-index insert, cosine top-3 bounds, actual diskann index scan, update, delete, NULL update, and visibility.",
+      "evidence": [
+        "sql-result",
+        "query-plan"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "diskann-l2-256-and-update",
+      "description": "256-dimensional plain L2 diskann index scan and update on supported x64 AVX2/FMA runner.",
+      "evidence": [
+        "sql-result",
+        "query-plan"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "diskann-ip-and-labels",
+      "description": "Memory-optimized inner-product (IP) and label-filtered diskann index scans.",
+      "evidence": [
+        "sql-result",
+        "query-plan"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    {
+      "id": "upgrade-path-catalog-090-091",
+      "description": "Catalog update path 0.9.0 to 0.9.1 availability check; does not claim live ALTER EXTENSION without predecessor DLL.",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "packId": "group-b4-central-contract-vectorscale-v1",
+  "targetGroup": "B4",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "b4CentralCandidateReadyBefore": "2/4",
+    "b4CentralCandidateReadyAfter": "3/4",
+    "completedId": "vectorscale",
+    "priorCompletedIds": [
+      "wrappers",
+      "pg_jsonschema"
+    ],
+    "b4SelectionAudit": {
+      "wrappers": "already-completed (#1884)",
+      "pg_jsonschema": "already-completed (#1885)",
+      "vectorscale": "selected (#1874 probe has centralAdapterAndFullManifest=false; no existing central adapter PR)",
+      "pg_graphql": "existing-central-candidate (#1872)",
+      "zombodb": "excluded-deferred-out-of-scope (#1862/#1866)"
+    },
+    "pgParquetAudit": "remaining-next-if-needed (#1875 probe only)",
+    "formalGroupBCandidatesUnchanged": "14/26",
+    "formalB4Unchanged": "0/5"
+  },
+  "nonOverlapPolicy": {
+    "checkedExistingPrs": [1859, 1871, 1872, 1874, 1875, 1876, 1884, 1885],
+    "noOverlapWithExistingCentralAdapter": true,
+    "excludedLegacyGroups": [
+      "group_a",
+      "odbc_fdw"
+    ],
+    "excludedDeferredFive": [
+      "citus",
+      "documentdb",
+      "pg_net",
+      "zombodb",
+      "pg_mooncake"
+    ],
+    "sharedScriptsModified": false,
+    "formalExtensionsDirModified": false
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "publicSafeOnly": true
+  },
+  "candidate": {
+    "id": "vectorscale",
+    "evidencePrs": [1763, 1777, 1804, 1809, 1816, 1859, 1862, 1866, 1867, 1874],
+    "upstream": {
+      "repository": "timescale/pgvectorscale",
+      "officialUrl": "https://github.com/timescale/pgvectorscale",
+      "pinnedTag": "0.9.1",
+      "pinnedCommit": "9d9851ce9966f01cdbbdc80e510d4938e3cd26bf",
+      "controlVersion": "0.9.1",
+      "pgrxVersion": "0.16.1",
+      "generatedLockSha256": "d3102a987dc5c94c66436f39bcfb333c5189aed428adde7e3797e2afa7bc6e3e",
+      "lockPackages": 306
+    },
+    "license": {
+      "spdx": "PostgreSQL",
+      "upstreamLicensePath": "LICENSE",
+      "upstreamLicenseBlob": "96649f79774026ea468940e6957955db7ab97c82",
+      "distributedClosureNoticePending": "Windows x64 distributed DLL Rust crate closure -> THIRD-PARTY-NOTICES.md"
+    },
+    "postgresql": {
+      "formalTargetMajors": [15, 16, 17, 18],
+      "unsupportedMajors": [19],
+      "dispatchFirstMajor": 18,
+      "measuredSuccessRuns": {
+        "pg15": 52355376615,
+        "pg16": 52352033734,
+        "pg17": 52344440991,
+        "pg18": 52348674193
+      }
+    },
+    "centralContractPaths": {
+      "extensionTemplate": "candidate/vectorscale-central-win32/extension.template.json",
+      "adapter": "candidate/vectorscale-central-win32/adapter.ps1",
+      "testContract": "candidate/vectorscale-central-win32/tests/test-contract.json",
+      "smokeTestScript": "candidate/vectorscale-central-win32/tests/smoke-test.ps1",
+      "smokeSql": "candidate/vectorscale-central-win32/tests/smoke.sql"
+    },
+    "unverifiedItems": [
+      "Windows x64 配布 DLL 実リンク閉包に基づく THIRD-PARTY-NOTICES.md 生成・choice(6)/scope(7)/expression(8) 確認および固定 Cargo.lock 正式ビルド運用のオーナー承認",
+      "確定対応 PG 範囲（PG 15–18）、pgvector 前提および PG 19 非対応の package-limitations.json 記載要否のオーナー承認",
+      "旧版 0.9.0 DLL を用いた実 ALTER EXTENSION vectorscale UPDATE TO '0.9.1' 検証",
+      "Windows x64 ネイティブ環境での中央契約 smoke.sql（19 ケース）実測、上流 NOTICE blob 確定、および正式ビルド・署名・公開アセット確定"
+    ]
+  }
+}
