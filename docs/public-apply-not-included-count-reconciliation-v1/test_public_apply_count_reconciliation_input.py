@@ -128,5 +128,29 @@ class TestPublicApplyCountReconciliation(unittest.TestCase):
         self.assertIsNone(forbidden.search(cp_path.read_text(encoding="utf-8")))
 
 
+    def test_final_read_through_deferred7_and_no_premature_publish(self):
+        cp = json.loads((BASE / "public-apply-en-ja-copy-pattern1.json").read_text(encoding="utf-8"))
+        ft = cp["finalReadThroughCheck"]
+        self.assertTrue(ft["draftOnlyNotPublished"])
+        self.assertTrue(ft["noPrematurePublishedClaimVerified"])
+        self.assertEqual(ft["alignedWithApproved16CopyPr"]["pr"], 1925)
+        self.assertEqual(ft["alignedWithApproved16CopyPr"]["head"], "88ffe17aecc05cc26be5c993c52dca16287455ea")
+
+        d7 = ft["deferred7DispositionCheck"]
+        self.assertEqual(len(d7), 7)
+        by_id = {x["id"]: x for x in cp["notIncludedPatch"]["items"]}
+        for rec in d7:
+            if rec["presentInNotIncluded23"]:
+                self.assertIn(rec["id"], by_id)
+                self.assertEqual(by_id[rec["id"]]["category"], rec["catalog23Category"])
+            else:
+                self.assertNotIn(rec["id"], by_id)
+
+        premature = re.compile(r"(公開済み|is now published|already published)", re.IGNORECASE)
+        self.assertIsNone(premature.search(json.dumps(cp["notIncludedPatch"], ensure_ascii=False)))
+        self.assertIsNone(premature.search(json.dumps(cp["inProgressCandidatePatch"]["pageCopy"], ensure_ascii=False)))
+        self.assertIsNone(premature.search(json.dumps(ft["notIncludedPageCopyHeader"], ensure_ascii=False)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -71,3 +71,11 @@ python3 -m unittest tools/site/test_in_progress_candidate.py tools/site/test_not
   3. `site/data/not-included.json` の `pgsodium`（EN/JA 理由文）について、旧日付（`2026-12-21`）・旧「未確認」表現を、内部保留詳細や staging 番号を出さない公開安全な表現（「標準 Windows 向けのパッケージ化および収録確認を進めています」等、`lastReviewedOn: 2026-12-29`）へ最小修正。
 - **`planned`（7件）・`ineligible-by-terms`（5件）・`out-of-scope`（9件）および `wrappers`**: EN/JA 対訳・意味・事実の整合を確認済み（追加修正なし）。
 - **`plv8` 扱い**: Run `52452008897`（`in_progress`）は引き続き成功計上せず、`catalog#33` 外のため件数影響 `0`。
+
+## 6. 非収録23件・対応中2件 公開ページ文面 EN/JA 最終確認（`#1925` 連携）
+- **連携元**: `staging#1925`（HEAD `88ffe17aecc05cc26be5c993c52dca16287455ea`、承認済み16件 catalog/site 紹介文最終確認）。
+- **カバー範囲**:
+  - **非収録ページ（23件）**: 4分類見出し・説明（EN/JA 4組）＋ `in-progress` 2件・`planned` 7件・`ineligible-by-terms` 5件・`out-of-scope` 9件（計23件）。
+  - **対応中一覧ページ（2件）**: `pgsodium`・`wrappers`（EN/JA 見出し・導入文・UIラベル・各理由文）。
+  - **据え置き7件の正確な配置確認**: `zombodb`/`pg_mooncake`/`documentdb`/`pg_net` → `out-of-scope`、`citus` → `ineligible-by-terms`、`parquet_fdw`/`parquet_s3_fdw` → `catalog#33` 31/23 ベースライン外（新規文面なし）。
+- **公開済み誤認防止**: EN/JA 全文で「公開済み / is now published / already published」表現 **0件**。非収録ページ導入ヘッダーにも公開適用前ドラフトであることを明示。
