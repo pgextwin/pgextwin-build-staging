@@ -1,0 +1,177 @@
+--- a/extensions/pgauditlogtofile/build-candidate.ps1
++++ b/extensions/pgauditlogtofile/build-candidate.ps1
+@@ -3,7 +3,8 @@
+     [Parameter(Mandatory = $true)][string]$PgRoot,
+     [Parameter(Mandatory = $true)][string]$UpstreamDir,
+     [Parameter(Mandatory = $true)][string]$DistDir,
+-    [int]$PgMajor = 18
++    [int]$PgMajor = 18,
++    [switch]$CentralBuildOnly
+ )
+ 
+ Set-StrictMode -Version Latest
+@@ -98,11 +99,12 @@
+ $zstdDll = Find-BundledDll '^(libzstd|zstd)\.dll$' 'Zstandard'
+ Write-Host "PostgreSQL-bundled compression DLLs: $zlibDll, $lz4Dll, $zstdDll"
+ 
+-$work = Join-Path $env:RUNNER_TEMP 'pgauditlogtofile-candidate-work'
+-if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
++$work = if ($CentralBuildOnly) { [IO.Directory]::CreateTempSubdirectory('pgauditlogtofile-central-build-').FullName } else { Join-Path $env:RUNNER_TEMP 'pgauditlogtofile-candidate-work' }
++if (-not $CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
+ [void][IO.Directory]::CreateDirectory($work)
+ [void][IO.Directory]::CreateDirectory($DistDir)
+ 
++try {
+ # ---- bundled compression headers / import libraries ----------------------
+ foreach ($header in @('zlib.h', 'lz4frame.h', 'zstd.h')) {
+     if (-not (Test-Path -LiteralPath (Join-Path $includedir $header))) {
+@@ -288,6 +290,80 @@
+     [IO.File]::WriteAllText((Join-Path $genDir $sqlName), $body, [Text.UTF8Encoding]::new($false))
+ }
+ Write-Host "Generated control + $($sqlNames.Count) SQL files per upstream Makefile rules"
++
++$notice = @"
++pgauditlogtofile $Version - unofficial Windows x64 candidate build by pgextwin
++(not an official upstream release; not yet a formal pgextwin inclusion)
++
++Upstream: fmbiete/pgauditlogtofile
++Upstream tag: v$Version (extension/control version $ControlVersion)
++Upstream commit: $ExpectedCommit
++Upstream tree: $ExpectedTree
++PostgreSQL: $pgVersion (major $PgMajor)
++Architecture: Windows x64
++License: PostgreSQL License; see LICENSE and COPYING for the full
++texts and copyright notices, which must appear in all copies.
++
++Upstream source files are unmodified. pgextwin additions are the
++compat/ Windows shims (pthread surface, strsep, GNU attribute
++drop, sleep/umask mapping) and this packaging; see THIRD-PARTY-NOTICES.md.
++
++Runtime requirements: load via shared_preload_libraries after
++pgaudit (pgAudit is not bundled here). Optional audit-log
++compression uses the PostgreSQL-bundled $zlibDll / $lz4Dll /
++$zstdDll from the PostgreSQL bin directory; they are not bundled.
++"@
++$thirdParty = @"
++Third-party notices for the pgauditlogtofile $Version Windows x64 candidate
++
++1. pgauditlogtofile (fmbiete/pgauditlogtofile v$Version,
++   commit $ExpectedCommit)
++   PostgreSQL License. Verbatim texts: LICENSE and COPYING at the
++   ZIP root (copyright Francisco Miguel Biete Banon, the PostgreSQL
++   Global Development Group, the Regents of the University of
++   California, and 2ndQuadrant Ltd. for the pglog-derived parts).
++
++2. zlib (PostgreSQL-bundled header/import library used at build
++   time; runtime library is the PostgreSQL-bundled $zlibDll,
++   not redistributed here)
++   Copyright (c) 1995-2022 Jean-loup Gailly and Mark Adler.
++   License text: licenses/ZLIB-LICENSE.txt.
++
++3. LZ4 (PostgreSQL-bundled lz4frame.h/import library used at
++   build time; runtime library is the PostgreSQL-bundled
++   $lz4Dll, not redistributed here)
++   Copyright (c) 2011-2020 Yann Collet. BSD 2-Clause license for
++   the library. License texts: licenses/LZ4-LICENSE.txt and
++   licenses/LZ4-LIB-LICENSE.txt.
++
++4. Zstandard (PostgreSQL-bundled zstd.h/import library used at
++   build time; runtime library is the PostgreSQL-bundled
++   $zstdDll, not redistributed here)
++   Copyright (c) Meta Platforms, Inc. and affiliates. BSD license.
++   License text: licenses/ZSTD-LICENSE.txt.
++
++5. pgAudit (runtime dependency, loaded before pgauditlogtofile in
++   shared_preload_libraries) is not bundled in this ZIP.
++"@
++
++
++# In the central adapter mode the common Build owns install, independent smoke and packaging.
++if ($CentralBuildOnly) {
++    if ($PgMajor -ne 18 -or $pgVersion -cne 'PostgreSQL 18.7') {throw 'Central PG18.7 candidate only'}
++    Copy-Item -LiteralPath $dll -Destination (Join-Path $DistDir 'pgauditlogtofile.dll')
++    Copy-Item -LiteralPath $controlPath -Destination $DistDir
++    foreach ($sqlName in $sqlNames) { Copy-Item -LiteralPath (Join-Path $genDir $sqlName) -Destination $DistDir }
++    [void][IO.Directory]::CreateDirectory((Join-Path $DistDir 'licenses'))
++    foreach ($lic in @('ZLIB-LICENSE.txt','LZ4-LICENSE.txt','LZ4-LIB-LICENSE.txt','ZSTD-LICENSE.txt')) {
++        Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('licenses\'+$lic)) -Destination (Join-Path $DistDir ('licenses\'+$lic))
++    }
++    $crlf=[string][char]13+[char]10
++    [IO.File]::WriteAllText((Join-Path $DistDir 'licenses\NOTICE.md'), ($notice -replace '\r?\n',$crlf), [Text.UTF8Encoding]::new($false))
++    [IO.File]::WriteAllText((Join-Path $DistDir 'licenses\THIRD-PARTY-NOTICES.md'), ($thirdParty -replace '\r?\n',$crlf), [Text.UTF8Encoding]::new($false))
++    [ordered]@{candidateOnly=$true;pgMajor=$PgMajor;upstreamCommit=$head;upstreamTree=$tree;dllSha256=$dllHash;dllBytes=$dllSize;exportsVerified=$exports.Count;extensionSqlCount=$sqlNames.Count;bundledCompressionDlls=@($zlibDll,$lz4Dll,$zstdDll);compressionLibrariesRedistributed=$false;zstdCreateCCtxAdvancedExported=$zstdAdvancedExported} |
++        ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $DistDir 'pgauditlogtofile-build.json') -Encoding utf8NoBOM
++    return
++}
+ 
+ # ---- smoke against a disposable cluster ----------------------------------
+ Copy-Item -LiteralPath $dll -Destination (Join-Path $pkglibdir 'pgauditlogtofile.dll') -Force
+@@ -386,60 +462,6 @@
+ Write-Host "Smoke: all $($smokeChecks.Count) checks true"
+ 
+ # ---- candidate ZIP ---------------------------------------------------------
+-$notice = @"
+-pgauditlogtofile $Version - unofficial Windows x64 candidate build by pgextwin
+-(not an official upstream release; not yet a formal pgextwin inclusion)
+-
+-Upstream: fmbiete/pgauditlogtofile
+-Upstream tag: v$Version (extension/control version $ControlVersion)
+-Upstream commit: $ExpectedCommit
+-Upstream tree: $ExpectedTree
+-PostgreSQL: $pgVersion (major $PgMajor)
+-Architecture: Windows x64
+-License: PostgreSQL License; see LICENSE and COPYING for the full
+-texts and copyright notices, which must appear in all copies.
+-
+-Upstream source files are unmodified. pgextwin additions are the
+-compat/ Windows shims (pthread surface, strsep, GNU attribute
+-drop, sleep/umask mapping) and this packaging; see THIRD-PARTY-NOTICES.md.
+-
+-Runtime requirements: load via shared_preload_libraries after
+-pgaudit (pgAudit is not bundled here). Optional audit-log
+-compression uses the PostgreSQL-bundled $zlibDll / $lz4Dll /
+-$zstdDll from the PostgreSQL bin directory; they are not bundled.
+-"@
+-$thirdParty = @"
+-Third-party notices for the pgauditlogtofile $Version Windows x64 candidate
+-
+-1. pgauditlogtofile (fmbiete/pgauditlogtofile v$Version,
+-   commit $ExpectedCommit)
+-   PostgreSQL License. Verbatim texts: LICENSE and COPYING at the
+-   ZIP root (copyright Francisco Miguel Biete Banon, the PostgreSQL
+-   Global Development Group, the Regents of the University of
+-   California, and 2ndQuadrant Ltd. for the pglog-derived parts).
+-
+-2. zlib (PostgreSQL-bundled header/import library used at build
+-   time; runtime library is the PostgreSQL-bundled $zlibDll,
+-   not redistributed here)
+-   Copyright (c) 1995-2022 Jean-loup Gailly and Mark Adler.
+-   License text: licenses/ZLIB-LICENSE.txt.
+-
+-3. LZ4 (PostgreSQL-bundled lz4frame.h/import library used at
+-   build time; runtime library is the PostgreSQL-bundled
+-   $lz4Dll, not redistributed here)
+-   Copyright (c) 2011-2020 Yann Collet. BSD 2-Clause license for
+-   the library. License texts: licenses/LZ4-LICENSE.txt and
+-   licenses/LZ4-LIB-LICENSE.txt.
+-
+-4. Zstandard (PostgreSQL-bundled zstd.h/import library used at
+-   build time; runtime library is the PostgreSQL-bundled
+-   $zstdDll, not redistributed here)
+-   Copyright (c) Meta Platforms, Inc. and affiliates. BSD license.
+-   License text: licenses/ZSTD-LICENSE.txt.
+-
+-5. pgAudit (runtime dependency, loaded before pgauditlogtofile in
+-   shared_preload_libraries) is not bundled in this ZIP.
+-"@
+ 
+ $pkgStage = Join-Path $work 'pkg-stage'
+ foreach ($d in @('lib', 'share\extension', 'licenses')) {
+@@ -531,3 +553,7 @@
+ [IO.File]::WriteAllText((Join-Path $DistDir 'build-info.json'),
+     ($info | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+ Write-Host 'Candidate build, smoke and packaging complete.'
++
++} finally {
++    if ($CentralBuildOnly -and (Test-Path -LiteralPath $work)) { Remove-Item -LiteralPath $work -Recurse -Force }
++}
