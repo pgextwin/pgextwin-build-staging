@@ -31,6 +31,20 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows port patch apply failed' }
 # existing credential-free adapter environment. No download or installer here.
 . (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
 Initialize-MsvcEnvironment
+if ($PostgreSqlMajor -eq 15 -and -not (Test-Path -LiteralPath (Join-Path $PgRoot 'include\server\parser\gram.h'))) {
+    if ([string]::IsNullOrWhiteSpace($env:BINDGEN_EXTRA_CLANG_ARGS)) {
+        $env:BINDGEN_EXTRA_CLANG_ARGS = '-DGRAMPARSE_H'
+    } elseif ($env:BINDGEN_EXTRA_CLANG_ARGS -notmatch '(^|\s)-DGRAMPARSE_H(\s|$)') {
+        $env:BINDGEN_EXTRA_CLANG_ARGS = "$($env:BINDGEN_EXTRA_CLANG_ARGS) -DGRAMPARSE_H"
+    }
+
+    if ([string]::IsNullOrWhiteSpace($env:CFLAGS)) {
+        $env:CFLAGS = '-DGRAMPARSE_H'
+    } elseif ($env:CFLAGS -notmatch '(^|\s)[-/]DGRAMPARSE_H(\s|$)') {
+        $env:CFLAGS = "$($env:CFLAGS) -DGRAMPARSE_H"
+    }
+}
+
 $cargoBin=Join-Path $env:CARGO_HOME 'bin'
 if (($env:PATH -split ';') -notcontains $cargoBin) { $env:PATH="$cargoBin;$env:PATH" }
 $cargo=Join-Path $cargoBin 'cargo.exe'
