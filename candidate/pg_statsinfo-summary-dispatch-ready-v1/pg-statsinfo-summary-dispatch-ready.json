@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "packId": "pg-statsinfo-summary-dispatch-ready-v1",
+  "target": "pg_statsinfo",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "summaryDispatchReadyBefore": "0/1",
+    "summaryDispatchReadyAfter": "1/1",
+    "formalPortingNumeratorUnchanged": "0/1"
+  },
+  "reconciledPrs": {
+    "standaloneSummaryProbe": {
+      "number": 1790,
+      "branch": "candidate/pg-statsinfo-summary-cross-pg-v1",
+      "headSha": "e4e470183931ef6c45afc4e918e35e930112eff5",
+      "pg18VerifiedSuccessRun": 52339153832,
+      "pg15To17VerifiedSuccessRuns": {
+        "15": 52342041477,
+        "16": 52343605329,
+        "17": 52347724611
+      },
+      "priorCancelledRun": 52333575145
+    },
+    "centralBuildContract": {
+      "number": 1858,
+      "branch": "rehearsal/pg-statsinfo-central-build-input-v1",
+      "headSha": "5bdcb426ade9f920ac276d709fb6594115174be8",
+      "candidatePatchSha256": "f5c889c290e5636103b729e300fcf30e18a33f9960c34e417b29b8f40f1bee7b",
+      "pg18VerifiedSuccessRun": 52392486265,
+      "priorRoleFailureRun": 52389242829
+    },
+    "monitoringCatalogInstallContract": {
+      "number": 1857,
+      "branch": "candidate/pg-statsinfo-monitoring-catalog-install-v1",
+      "headSha": "ad9393f7fca788703c1bf386ebfa32071e708ab9"
+    },
+    "formalInclusionDispatchInput": {
+      "number": 1865,
+      "branch": "rehearsal/pg-statsinfo-formal-inclusion-dispatch-input-v1",
+      "headSha": "bebe0870e2d5fa115e6f1e7b3fe27e2a174ced8d"
+    }
+  },
+  "upstreamPinPg18": {
+    "repository": "ossc-db/pg_statsinfo",
+    "tag": "18.0",
+    "commit": "add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7",
+    "pgMajor": 18,
+    "pgMinor": "18.7"
+  },
+  "dispatchRoutes": {
+    "registeredWorkflowPath": ".github/workflows/statsinfo-win32-probe.yml",
+    "registeredWorkflowId": 471537055,
+    "primaryCentralPg18": {
+      "ref": "rehearsal/pg-statsinfo-central-build-input-v1",
+      "inputs": {
+        "pg_major": "18",
+        "expected_commit": "5bdcb426ade9f920ac276d709fb6594115174be8"
+      },
+      "expectedReceipt": "statsinfo-central-receipt.json",
+      "receiptOnlyUpload": true,
+      "singleFrameOnly": true
+    },
+    "secondaryStandalonePg18": {
+      "ref": "candidate/pg-statsinfo-summary-cross-pg-v1",
+      "inputs": {
+        "pg_major": "18",
+        "expected_commit": "e4e470183931ef6c45afc4e918e35e930112eff5"
+      },
+      "expectedReceipt": "statsinfo-summary-receipt.json",
+      "receiptOnlyUpload": true,
+      "singleFrameOnly": true
+    }
+  },
+  "startupWaitCancellationGuard": {
+    "priorIncidentRun": 52333575145,
+    "rootCause": "pg_ctl start spawns long-lived descendants (pg_statsinfod.exe) that inherit stdout/stderr PIPE handles; Windows subprocess.communicate hangs joining reader threads even after TimeoutExpired.",
+    "captureMode": "scratch-file-only-no-pipe",
+    "pgCtlStartWaitSec": 60,
+    "pgCtlStartOuterTimeoutSec": 90,
+    "daemonPollIntervalSec": 1,
+    "daemonPollTimeoutSec": 30,
+    "sqlStatementTimeoutMs": 30000,
+    "reporterSummaryTimeoutSec": 60,
+    "pgCtlStopWaitSec": 30,
+    "pgCtlStopOuterTimeoutSec": 45,
+    "daemonForceStopTimeoutSec": 20,
+    "explicitPostgresRoleLoopbackBinding": true,
+    "failureDiagnosticMaxFiles": 3,
+    "failureDiagnosticMaxTailBytes": 4096
+  },
+  "summaryVerificationContract": {
+    "reporterFlag": "-r Summary",
+    "requiresTwoSameInstanceSnapshots": true,
+    "expectedListRowsMatched": 2,
+    "expectedSummaryFieldsMatched": 10,
+    "expectedReporterExit": 0,
+    "cleanupRequired": true
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "publicSafeOnly": true,
+    "excludedLegacyGroups": ["group_a", "odbc_fdw"],
+    "sharedScriptsModified": false,
+    "formalExtensionsDirModified": false
+  },
+  "unverifiedItems": [
+    "PG 19 実験的フォワードポート（#1790 HEAD e4e470183931ef6c45afc4e918e35e930112eff5、pg_getopt_ctx.c 追加後）のネイティブ daemon/reporter および Summary 完走検証",
+    "PG 15–17 の中央 Build 契約展開（#1858 は PG 18 単枠のみ検証済み）",
+    "Catalog/CLI 監視一式 install 契約（#1857）のオーナー承認および本番反映判断",
+    "正式ビルド公開日・アセット URL・SHA-256・署名付き install grant"
+  ]
+}
