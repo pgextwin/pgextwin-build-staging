@@ -90,8 +90,8 @@ class CandidateTable(unittest.TestCase):
 
     def test_staging_zip_not_a_release_asset(self):
         measured=[r for r in DATA["rows"] if r["verifiedStagingZip"] is not None]
-        self.assertEqual({(r["extension"],r["pgMajor"]) for r in measured},{("pg_statsinfo",18),("pg_parquet",18)})
-        self.assertEqual(len(measured),2)
+        self.assertEqual({(r["extension"],r["pgMajor"]) for r in measured},{("pg_statsinfo",18),("pg_parquet",18),("pg_graphql",16)})
+        self.assertEqual(len(measured),3)
         for r in measured:
             s=r["verifiedStagingZip"]
             self.assertIsNone(r["releaseAsset"]);self.assertIsNone(r["verifiedCiZip"]);self.assertIsNone(r["licenseLabel"])
@@ -104,6 +104,12 @@ class CandidateTable(unittest.TestCase):
         self.assertTrue(valid_hash(parquet["receiptArtifactSha256"]))
         self.assertTrue(parquet["candidateOnly"] and parquet["rawPackageUploaded"])
         self.assertEqual(parquet["notice"]["crateClosure"],parquet["notice"]["crateClosureMatched"])
+        graphql=next(r["verifiedStagingZip"] for r in measured if r["extension"]=="pg_graphql")
+        self.assertEqual((graphql["artifactId"],graphql["receiptArtifactId"],graphql["zipMembers"],graphql["installMembers"],graphql["licenseReferences"],graphql["packageInfoFields"]),(18130782054,18130802069,19,3,14,6))
+        self.assertTrue(graphql["candidateOnly"] and graphql["rawPackageUploaded"] and graphql["cleanup"])
+        self.assertEqual(graphql["notice"]["sha256"],"c346b34347c6ea832c908c9e081222f2f5cf24614b32b409b5d60c4be992c3cc")
+        self.assertEqual((graphql["fixedLicenseOriginalMatches"],graphql["manifestMemberMatches"],graphql["receiptMemberMatches"]),(14,19,19))
+        self.assertTrue(graphql["peX64"])
 
     def test_no_unsupported_production_inputs(self):
         for r in DATA["rows"]:
@@ -115,7 +121,7 @@ class CandidateTable(unittest.TestCase):
           "verifiedDraftZipBytesAndShaRows":sum(r["releaseAsset"] is not None for r in DATA["rows"]),
           "draftAssetNameDirectReadbacks":0,"verifiedStagingZipRows":sum(r["verifiedStagingZip"] is not None for r in DATA["rows"]),
           "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
-        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],25)
+        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],24)
         by_key={(r["extension"],r["pgMajor"]):r for r in DATA["rows"]}
         for evidence in DATA["receiptOnlyNotPromoted"]:
             row=by_key[(evidence["extension"],evidence["pgMajor"])]
