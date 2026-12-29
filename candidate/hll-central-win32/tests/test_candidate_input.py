@@ -51,6 +51,19 @@ class InputTests(unittest.TestCase):
             self.assertIn("share/extension/hll.control",selected)
             self.assertEqual(scripts,{x for x in selected if x.endswith(".sql")})
             self.assertNotIn(prefix+"2.21.sql",selected)
+    def test_existing_finalizer_compatibility_fields(self):
+        # Existing fixed Build: finalize-package.ps1 lines 337-342,
+        # Get-PackageTokens/Get-PackageFinalizerInputs in windows-package.ps1.
+        tokens={"version":M["upstream"]["version"],"upstreamRepository":M["upstream"]["repository"],
+                "upstreamRef":P["upstreamRef"],"upstreamCommit":P["sourceCommit"],
+                "pgMajor":P["pgMajor"],"pgTested":P["postgresql"],"architecture":"Windows x64"}
+        text="\n".join(x.format_map(tokens) for x in M["packaging"]["packageInfo"])
+        fields={"Upstream repository":tokens["upstreamRepository"],"Upstream ref":tokens["upstreamRef"],
+                "Upstream commit":tokens["upstreamCommit"],"PostgreSQL major":str(tokens["pgMajor"]),
+                "PostgreSQL tested":tokens["pgTested"],"Architecture":tokens["architecture"]}
+        for label, expected in fields.items():
+            found=re.findall(r"(?m)^"+re.escape(label)+r":\s*(.+?)\s*$",text)
+            self.assertEqual(found,[expected],label)
     def test_existing_functional_scope(self):
         sql=(ROOT/"extensions/hll/tests/smoke.sql").read_text()
         self.assertEqual([r["id"] for r in C["functionalScenarios"]],P["functionalAssertions"])
