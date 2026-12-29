@@ -282,7 +282,7 @@ def validate_pending(data):
                  t["technical"]["functionalAssertionsPassed"] == o["functional.passed"] == o["functional.count"] and
                  o["functional.tlsPositiveVerified"] is False, "wrappers placement/functional projection drift")
             latest = next(x for x in t["unprovided"] if x["id"] == "aggregate_notice_bytes")
-            m = latest["latestCandidateObservation"]
+            m = latest.get("priorCentralCandidateObservation", latest["latestCandidateObservation"])
             n = o["adapter"]["notices"]
             need(m["runId"] == p["runId"] and m["observedSha256"] == n["noticeSha256"] and
                  m["licenseTexts"] == n["licenseTexts"] and
@@ -396,6 +396,60 @@ def validate_pending(data):
             need(t["technical"]["followupStaticValidation"] == static and static["conclusion"] == "success" and
                  static["caseIdsMatch"] is True and static["windowsSqlSha256"] == o["functional.sqlSha256"],
                  "isolated native static observation drift")
+
+        if p["id"] == "wrappers":
+            o = e["observed"]
+            prior = data["evidence"][str(p["previousVerifiedRunId"])]["observed"]
+            tech, z = t["technical"], o["candidateZip"]
+            need(o["candidateOnly"] and o["cleanup"] and o["adapterConnectionPassed"] and
+                 o["completeCentralPackageVerified"] is False and o["aggregateNoticeOriginalSupplied"] is False and
+                 o["zipUploaded"] is False and o["formalInclusion"] is False and o["signature"] is False and
+                 z["candidateOnly"] and z["partialCandidateZip"] and z["zipCrcPassed"] and
+                 not tech["centralCandidatePackageMeasured"] and tech["centralZipMembers"] is None and
+                 not tech["formalReady"], "wrappers partial candidate/formal distinction drift")
+            for key in ("completeCentralPackageVerified", "persistentAggregateSupplied",
+                        "aggregateNoticeOriginalSupplied", "formalRedistribution",
+                        "additionalNamedNoticeCoverageEstablished", "zipUploaded", "formalIncluded", "signature"):
+                need(z[key] is False, "wrappers partial ZIP scope promoted: " + key)
+            need(tech["partialCandidateZipMeasured"] is True and
+                 tech["partialCandidateZipMembers"] == z["zipMembers"] == z["exactZipPlacements"] and
+                 tech["partialCandidateZipBytes"] == z["zipBytes"] > 0 and
+                 tech["partialCandidateZipSha256"] == z["zipSha256"] and
+                 tech["partialCandidateZipCrcPassed"] == z["zipCrcPassed"] and
+                 tech["partialCandidateSameRunnerK4References"] == z["sameRunnerVerifiedLicenseRefs"] ==
+                 z["sourceLicenseRefs"] + z["sameRunGeneratedNoticeRefs"] and
+                 z["sourceLicenseRefs"] == prior["k4SourceLicenses"] == o["k4SourceLicenses"] and
+                 o["installFiles"] == prior["installFiles"] == tech["centralInstall"] and
+                 tech["completeCentralPackageVerified"] is False and
+                 tech["additionalNamedNoticeCoverageEstablished"] is False,
+                 "wrappers partial candidate ZIP placement or K4 projection drift")
+            need(o["functional.count"] == o["functional.passed"] ==
+                 prior["functional.passed"] == tech["functionalAssertionsPassed"] ==
+                 len(o["functional.caseIds"]) == len(set(o["functional.caseIds"])) and
+                 set(o["functional.caseIds"]) == set(prior["functional.caseIds"]) and
+                 o["functional.loopbackOnly"] and not o["functional.usedExistingProbeServer"] and
+                 o["functional.serverStopped"] and o["functional.txRolledBack"] and
+                 not o["functional.tlsPositiveVerified"] and not o["functional.liveService"],
+                 "wrappers follow-up functional scope drift")
+            a = next(x for x in t["unprovided"] if x["id"] == "aggregate_notice_bytes")
+            latest, old = a["latestCandidateObservation"], a["priorCentralCandidateObservation"]
+            n = o["adapter"]["notices"]
+            need(latest["runId"] == p["runId"] and old["runId"] == p["previousVerifiedRunId"] and
+                 latest["observedSha256"] == z["noticeSha256"] == n["noticeSha256"] and
+                 latest["noticeBytes"] == z["noticeBytes"] > 0 and
+                 latest["licenseTexts"] == n["licenseTexts"] and
+                 latest["nonDevDependencyClosure"] == o["adapter"]["dependencyGraph"]["nonDevClosureCount"] and
+                 a["observedSha256"] == z["historicalFunctionalNoticeSha256"] and
+                 old["observedSha256"] == z["priorCentralNoticeSha256"] and
+                 latest["observedSha256"] not in (a["observedSha256"], old["observedSha256"]) and
+                 latest["matchesHistoricalObservation"] == z["matchesHistoricalFunctionalNotice"] is False and
+                 latest["matchesPriorCentralObservation"] == z["matchesPriorCentralNotice"] is False and
+                 latest["persistentBytesSupplied"] is False and n["originalSupplied"] is False,
+                 "wrappers distinct same-run aggregate observations drift")
+            static = p["verifiedReadback"]["staticValidation"]
+            need(tech["followupStaticValidation"] == static and static["conclusion"] == "success" and
+                 static["caseIdsMatch"] is True and static["windowsSqlSha256"] == o["functional.sqlSha256"],
+                 "wrappers follow-up static observation drift")
 
     for p in failed:
         need(p["observedRun"]["status"] == "completed" and p["observedRun"]["conclusion"] == "failure",
@@ -566,6 +620,15 @@ def pending_self_test(data):
             lambda a: a["evidence"][key]["observed"].update(isolatedCentralSmoke=False),
             lambda a: a["evidence"][key]["observed"].update({"functional.usedExistingProbeServer":True}),
             lambda a: a["evidence"][key]["observed"].update({"centralContract.persistentAggregateSupplied":True}),
+        ])
+    wrappers_followup = next((r for r in verified_followups if r["id"] == "wrappers"), None)
+    if wrappers_followup:
+        wk = str(wrappers_followup["runId"])
+        mutations.extend([
+            lambda a: next(t for t in a["targets"] if t["id"] == "wrappers")["technical"].update(centralCandidatePackageMeasured=True),
+            lambda a: next(t for t in a["targets"] if t["id"] == "wrappers")["technical"].update(partialCandidateZipMembers=9),
+            lambda a: a["evidence"][wk]["observed"]["candidateZip"].update(persistentAggregateSupplied=True),
+            lambda a: a["evidence"][wk]["observed"]["candidateZip"].update(matchesPriorCentralNotice=True),
         ])
     vectorscale_verified = next((r for r in verified if r["id"] == "vectorscale"), None)
     if vectorscale_verified:
