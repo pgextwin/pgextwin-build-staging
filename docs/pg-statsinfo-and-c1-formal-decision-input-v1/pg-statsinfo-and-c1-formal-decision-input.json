@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "bundleId": "pg-statsinfo-and-c1-formal-decision-input-v1",
+  "generatedDate": "2026-12-29",
+  "internalDecisionInputOnly": true,
+  "publicCopyIncluded": false,
+  "draftOnly": true,
+  "formallyIncluded": false,
+  "published": false,
+  "signed": false,
+  "merged": false,
+  "upstreamSent": false,
+  "newGatesOrDenominatorsAdded": false,
+  "progressTracking": {
+    "internalDecisionInput": "1/1",
+    "parentPgStatsinfoUnchanged": "0/1",
+    "parentGroupC1Unchanged": "0/3"
+  },
+  "items": [
+    {
+      "id": "pg_statsinfo",
+      "group": "pg_statsinfo",
+      "parentNumerator": "0/1",
+      "license": "BSD-style / PostgreSQL-compatible upstream license (6-file monitoring set; NOTICE required)",
+      "targetPgMajors": [
+        "PG18"
+      ],
+      "constraints": [
+        "PG18 監視セット単枠先行（lib/pg_statsinfo.dll, bin/pg_statsinfod.exe, bin/pg_statsinfo.exe, share/contrib/pg_statsinfo.sql, pg_statsrepo.sql, pg_statsrepo_alert.sql）。",
+        "PG19 実験枠（#1790 Run 52352963762）は対象外分離。"
+      ],
+      "evidence": [
+        {
+          "scope": "central-build-and-summary",
+          "pr": 1858,
+          "head": "5bdcb426ade9f920ac276d709fb6594115174be8",
+          "runId": 52392486265,
+          "artifactId": 18090283787,
+          "status": "PASS"
+        },
+        {
+          "scope": "catalog-cli-windows-native",
+          "pr": 1857,
+          "head": "83c8779040556184cb5d64d4517274075eeb1493",
+          "runId": 52399060195,
+          "artifactId": 18092643053,
+          "status": "PASS"
+        },
+        {
+          "scope": "summary-dispatch-ready",
+          "pr": 1879,
+          "head": "db353003fd45e8a15b736cf6a04c9e7aa1cc768a",
+          "runId": null,
+          "artifactId": null,
+          "status": "READY"
+        },
+        {
+          "scope": "formal-dispatch-input",
+          "pr": 1865,
+          "head": "2927b7aa9d45c3e30835b4ea13d8134335a69e9e",
+          "runId": null,
+          "artifactId": null,
+          "status": "READY"
+        }
+      ],
+      "ownerDecisionChoices": [
+        "収録する（PG18 単枠先行）",
+        "見送る"
+      ],
+      "postDecisionApply": {
+        "targetRepos": [
+          "pgextwin/build",
+          "pgextwin/catalog"
+        ],
+        "steps": [
+          "pgextwin/build で PG18 監視セット（6 メンバー）を正式ビルド・署名・NOTICE 確定する。",
+          "pgextwin/catalog へ #1857 契約の監視セット install 定義とレジストリを反映し、site/data/not-included.json から pg_statsinfo を控除する。",
+          "tools/site/build_site.py --check 通過後に公開反映する。"
+        ]
+      }
+    },
+    {
+      "id": "pg_jieba",
+      "group": "C1",
+      "parentNumerator": "0/3",
+      "license": "BSD-3-Clause（同梱辞書 NOTICE 含む）",
+      "targetPgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "constraints": [
+        "同梱辞書ファイル群のライセンス／NOTICE 最終承認が必要。"
+      ],
+      "evidence": [
+        {
+          "scope": "central-static-k4-functional",
+          "pr": 1892,
+          "head": "d7a9d0e67c6fb469136418fb9981b0703db1f90e",
+          "runId": 52446142742,
+          "artifactId": 18113062396,
+          "status": "PASS"
+        },
+        {
+          "scope": "prior-pg18-functional-contract",
+          "pr": 1880,
+          "head": "caf8c4fd74eab55f657698fd409f054481f4509e",
+          "runId": 52416175467,
+          "artifactId": 18099364830,
+          "status": "PASS"
+        }
+      ],
+      "ownerDecisionChoices": [
+        "収録する（PG15–19）",
+        "見送る"
+      ],
+      "postDecisionApply": {
+        "targetRepos": [
+          "pgextwin/build",
+          "pgextwin/catalog"
+        ],
+        "steps": [
+          "pgextwin/build へ #1892 静的 K4・ZIP 配置契約を移植し、PG15–19 正式ビルド・署名・同梱辞書 NOTICE を確定する。",
+          "pgextwin/catalog レジストリへ登録し、tools/site/build_site.py --check 通過後に公開反映する。"
+        ]
+      }
+    },
+    {
+      "id": "pg_tokenizer",
+      "group": "C1",
+      "parentNumerator": "0/3",
+      "license": "Apache-2.0（実配布閉包 NOTICE 確認対象）",
+      "targetPgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18"
+      ],
+      "constraints": [
+        "PG19 非対応（上流 pgrx =0.16.1 固定）。",
+        "gemma2b / wiki_tocken モデル除外を維持。",
+        "実配布閉包 NOTICE の最終承認が必要。"
+      ],
+      "evidence": [
+        {
+          "scope": "central-package-resolver",
+          "pr": 1900,
+          "head": "a4d41ea9ad1eb555fb5c60bceb277abb26e72516",
+          "runId": 52452660026,
+          "artifactId": 18117770748,
+          "status": "PASS"
+        },
+        {
+          "scope": "static-license-pg18",
+          "pr": 1890,
+          "head": "50fbc88adc14e6d56971e663917cdbcff9310f7b",
+          "runId": 52424611795,
+          "artifactId": 18105216490,
+          "status": "PASS"
+        },
+        {
+          "scope": "prior-pg18-contract",
+          "pr": 1882,
+          "head": "6ddcbc8da13beda8de0b9125cd1762f547f58a81",
+          "runId": 52416187266,
+          "artifactId": 18100058862,
+          "status": "PASS"
+        }
+      ],
+      "ownerDecisionChoices": [
+        "収録する（PG15–18・PG19 非対応注記付き）",
+        "見送る"
+      ],
+      "postDecisionApply": {
+        "targetRepos": [
+          "pgextwin/build",
+          "pgextwin/catalog"
+        ],
+        "steps": [
+          "pgextwin/build へ #1900 / #1890 契約を移植し、gemma2b/wiki_tocken 除外維持で PG15–18 正式ビルド・署名・閉包 NOTICE を確定する。",
+          "pgextwin/catalog レジストリへ登録（PG19 非対応注記付き）し、tools/site/build_site.py --check 通過後に公開反映する。"
+        ]
+      }
+    },
+    {
+      "id": "zhparser",
+      "group": "C1",
+      "parentNumerator": "0/3",
+      "license": "PostgreSQL + SCWS 1.2.3 static（SCWS 同梱 NOTICE 含む）",
+      "targetPgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "constraints": [
+        "SCWS 1.2.3 静的リンク同梱の NOTICE 最終承認が必要。"
+      ],
+      "evidence": [
+        {
+          "scope": "central-static-k4-functional",
+          "pr": 1891,
+          "head": "8a775a0347810282e1fdad8a2b85ccea26317ccc",
+          "runId": 52446900576,
+          "artifactId": 18113877085,
+          "status": "PASS"
+        },
+        {
+          "scope": "prior-pg18-functional-contract",
+          "pr": 1881,
+          "head": "8c8cbc2a0dc98a5d8ca6d02bbdf7b6ad2de9aed0",
+          "runId": 52420854177,
+          "artifactId": 18103420013,
+          "status": "PASS"
+        }
+      ],
+      "ownerDecisionChoices": [
+        "収録する（PG15–19）",
+        "見送る"
+      ],
+      "postDecisionApply": {
+        "targetRepos": [
+          "pgextwin/build",
+          "pgextwin/catalog"
+        ],
+        "steps": [
+          "pgextwin/build へ #1891 静的 SCWS・K4 契約を移植し、PG15–19 正式ビルド・署名・SCWS NOTICE を確定する。",
+          "pgextwin/catalog レジストリへ登録し、tools/site/build_site.py --check 通過後に公開反映する。"
+        ]
+      }
+    }
+  ]
+}
