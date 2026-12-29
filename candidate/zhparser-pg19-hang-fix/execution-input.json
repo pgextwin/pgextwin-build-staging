@@ -19,7 +19,7 @@
     "exactSmokeSubphase": null
   },
   "patch": {
-    "sha256": "436dbec66748349c819426596b2a3cc358c516bdc6197e30fface2a26e49d118",
+    "sha256": "d2e01231a6ec575a2f37673187d7896d636fc2046e69544e1a27ddd4ae79ad88",
     "files": [
       {
         "path": "scripts/central-package.py",
@@ -30,6 +30,11 @@
         "path": "extensions/zhparser/tests/smoke-test.ps1",
         "before": "5a854410df09c062845e3ea6e8b7512404cdb9b236daa12547e125363fc6550b",
         "after": "c1738121407b2cb160139e83d81bfa627ae48a200badd156fd764b8d531dbe58"
+      },
+      {
+        "path": "extensions/zhparser/compat/windows-compat.h",
+        "beforeGitBlob": "d227df8f7d28ed51523a19d80cd3f4a34d7da32d",
+        "after": "8072c1dfdde329b99f612815769aee5672aae68cef12de356fc44e1cfc121827"
       }
     ]
   },
@@ -38,7 +43,7 @@
     "yamlAndPythonSyntax": "PASS",
     "staticBindings": "PASS 12/12",
     "linuxSubprocessModel": "PASS 4/4",
-    "windowsRuntime": "prior diagnostic executed; current observation not run",
+    "windowsRuntime": "Muse diagnostic evidence verified; combined candidate not run",
     "crashLogStatic": "PASS 10/10"
   },
   "dispatch": {
@@ -69,8 +74,41 @@
     "stop": "pg_ctl: server does not shut down",
     "rawPackageUploaded": false,
     "receiptCleanupScope": "scratch ZIP only",
-    "rootCause": null,
+    "rootCause": "subsequently identified by Muse; see rootCauseEvidence",
     "knownApiDeclarationChange": "get_database_name moved from commands/dbcommands.h to utils/lsyscache.h in PG19; return type and function symbol unchanged; no actual implicit declaration warning",
-    "nextObservation": "owned partial baseline result and postgres.log tails before and after existing cleanup; no SQL/native functionality change"
+    "nextObservation": "combined PG19 single-frame candidate run; retain existing hang diagnostics"
+  },
+  "productionFix": {
+    "path": "candidate/zhparser-pg19-hang-fix/production-fix.patch",
+    "sha256": "8e327615e08c5a83b16b788dac81e66e802088e1b2f66070aa1ef05e32bbd4da",
+    "sourceFile": "extensions/zhparser/compat/windows-compat.h",
+    "upstreamChanged": false,
+    "pgMajorCondition": "PG_VERSION_NUM >= 190000",
+    "beforeGitBlob": "d227df8f7d28ed51523a19d80cd3f4a34d7da32d",
+    "afterSha256": "8072c1dfdde329b99f612815769aee5672aae68cef12de356fc44e1cfc121827",
+    "verifiedMainHeader": true,
+    "applyReverse": "PASS",
+    "formalApply": false
+  },
+  "rootCauseEvidence": {
+    "reportedByMuse": "PG19 declaration moved; implicit char* truncation caused 0xC0000005",
+    "diagnosticRuns": [
+      {
+        "run": 52495414079,
+        "job": 162403721389,
+        "conclusion": "success",
+        "observed": "create-ext, token-types, parse-ascii, parse-zh-short, parse-zh-long exit 0; baseline-file exit 3"
+      },
+      {
+        "run": 52496096625,
+        "job": 162406042004,
+        "conclusion": "success",
+        "observed": "baseline-file exit 0, extversion=2.3, tokentypes_count=26, pg-stop exit 0"
+      }
+    ],
+    "unfixedProbe": {
+      "run": 52498016058,
+      "conclusion": "failure"
+    }
   }
 }
