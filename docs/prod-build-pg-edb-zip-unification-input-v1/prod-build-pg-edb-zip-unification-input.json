@@ -1151,6 +1151,49 @@
       ],
       "commandScope": "Existing commands extracted from observed source; workflow-context commands require their existing setup/variables. No new mandatory checks, no workflow dispatch or signing invoked. Existing full production workflow includes separate provenance attestation, and is not authorized by this handoff. Probe runs did not execute production SBOM or pg_tle/RUM reviewed SDK overrides.",
       "handoffOnly": true
+    },
+    "postProductionApplicationObservations": {
+      "productionApplied": false,
+      "diffObservation": {
+        "expectedCountsRef": "executionInput.finalProductionHandoff.counts",
+        "expectedFilesRef": "executionInput.finalProductionHandoff.files",
+        "beforeHeadRef": "executionInput.finalProductionHandoff.target.head",
+        "afterHead": null,
+        "observedModified": null,
+        "observedAdded": null,
+        "observedTotal": null,
+        "matchesExpected": null,
+        "source": "git diff --name-status <beforeHead> <afterHead>; count M and A; compare paths with existing files table"
+      },
+      "warningObservation": {
+        "source": "existing scripts/check_postgresql_update.py; inspect its actual CI step output only, excluding shell command echoes and fixture output",
+        "existingCommandRef": "executionInput.finalProductionHandoff.existingVerificationCommands[warning-read-only]",
+        "runId": null,
+        "stepLogAvailable": false,
+        "warningCount": null,
+        "warningPresent": null,
+        "countsByExistingAnnotationTitle": {
+          "PostgreSQL update check failed": null,
+          "PostgreSQL update check incomplete": null,
+          "PostgreSQL update available": null
+        },
+        "nonBlocking": true,
+        "automaticUpdate": false
+      },
+      "singleFrameRedispatchDecisionInputs": {
+        "existingCandidatePinReferenceAvailable": true,
+        "existingFiveProbeReceiptsAvailable": true,
+        "existingSingleFrameDispatchReferenceAvailable": true,
+        "productionAfterHeadAvailable": false,
+        "productionDiffObservationAvailable": false,
+        "productionPinObservationAvailable": false,
+        "productionCIConclusionAvailable": false,
+        "productionWarningObservationAvailable": false,
+        "productionPinObservation": null,
+        "productionCIConclusion": null,
+        "decision": null,
+        "dispatched": false
+      }
     }
   }
 }
