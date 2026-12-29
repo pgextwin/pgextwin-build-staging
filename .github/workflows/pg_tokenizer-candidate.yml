@@ -27,7 +27,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/pg-tokenizer-approved-production-build-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('15','16','17','18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg_tokenizer-zip' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('15','16','17','18') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity mismatch'}
           git config --global core.autocrlf false
           git config --global core.eol lf
           [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;productionBuildDefinition=$true;head=$env:GITHUB_SHA;pgMajor=[int]$env:PG_MAJOR;buildBase=$env:BUILD_BASE;runId=$env:GITHUB_RUN_ID;formalLicenseClosure=$false;formalRedistribution=$false;formalInclusion=$false;rawPackageUploaded=$false;signature=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP/pg-tokenizer-production-receipt.json" -Encoding utf8NoBOM
@@ -107,6 +107,13 @@ jobs:
           foreach ($k in $v.Keys) {$receipt[$k]=$v[$k]}
           $receipt.overlayCommit=$env:TOKENIZER_OVERLAY_COMMIT
           $receipt | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: package
+        with:
+          name: pg_tokenizer-pg${{ inputs.pg_major }}-zip-${{ github.run_id }}
+          path: build-overlay/dist/pg_tokenizer-0.1.1-pg${{ inputs.pg_major }}-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: Remove only owned candidate overlay and upstream scratch
         if: always()
         shell: pwsh
@@ -117,6 +124,7 @@ jobs:
           $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
           $owned=@((Join-Path $env:GITHUB_WORKSPACE 'build-overlay'),(Join-Path $env:GITHUB_WORKSPACE 'upstream-tokenizer'),(Join-Path $env:RUNNER_TEMP 'pg-tokenizer-central-driver.log'))
           foreach ($p in $owned) {if (Test-Path -LiteralPath $p) {Remove-Item -LiteralPath $p -Recurse -Force}}
+          $receipt.rawPackageUploaded=('${{ steps.package.outcome }}' -ceq 'success')
           $receipt.cleanup=@($owned | Where-Object {Test-Path -LiteralPath $_}).Count -eq 0
           if (!$receipt.cleanup) {$receipt.status='HOLD'}
           $receipt | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
