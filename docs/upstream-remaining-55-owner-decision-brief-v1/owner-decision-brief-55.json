@@ -1,94 +1,179 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "bundleId": "upstream-remaining-55-owner-decision-brief-v1",
+  "refreshedAtJst": "2026-12-29 10:21 JST",
   "draftOnly": true,
+  "formallyIncluded": false,
+  "published": false,
+  "merged": false,
+  "signed": false,
   "sendUpstream": false,
   "totals": {
     "allUpstreamItems": 79,
     "approvedReady": 24,
+    "sentActual": 24,
     "remainingForDecision": 55,
+    "presentationReadyRemaining": 55,
+    "presentationReadyTotal": 79,
     "defer": 1,
     "watch": 6,
     "hold": 48
   },
+  "reusedFinalCopyPrs": {
+    "defer1AndWatch6": { "pr": 1838, "head": "6bb0460953905f18e8e10700fed8fbc0f9c94fc8", "count": 7 },
+    "holdGroupA": { "pr": 1839, "head": "c882efdd62ed27d785f0025fba437281d165f7f4", "count": 8 },
+    "holdGroupB1To8": { "pr": 1840, "head": "ddf6808919f4f6816d946b7344e83a9d7d337b7e", "count": 8 },
+    "holdGroupB9To16": { "pr": 1842, "head": "8a830ec43b44f225d21301498c0f06928e90e87a", "count": 8 },
+    "holdGroupB17To26": { "pr": 1844, "head": "0a05554d6c1c8242d4a579e50b945966f34ec38f", "count": 10 },
+    "holdGroupC": { "pr": 1846, "head": "0f8a2d4f0660b76e1f464332d6f03857d8b7551c", "count": 12 },
+    "holdGroupD": { "pr": 1849, "head": "aec7dbd16eaa2a677bc9aee44a340a286986fb99", "count": 2 }
+  },
+  "syncedCandidateAndNotIncludedInputs": {
+    "consolidatedDecisionInputPr": 1889,
+    "consolidatedDecisionInputHead": "ca83944534a0c748090188b0233af1f36aed4414",
+    "step6NotIncludedCopyPr": 1850,
+    "step6NotIncludedCopyHead": "7f1f87e32b18c6d745c16b4128dad9d311aebf12",
+    "candidateSnapshot": {
+      "pgStatsinfo": "Catalog/CLI契約 #1857・PG18監視セット #1858 Run 52392486265 PASS・Summary dispatch-ready #1879（判断待ち）",
+      "groupC1": "機能保証 3/3 完了（pg_jieba / pg_tokenizer / zhparser）・正式判断 0/3",
+      "groupB4Target4": "機能保証 4/4 完了（pg_jsonschema / vectorscale / pg_graphql / wrappers）・判断待ち",
+      "groupB3PgParquet": "中央接続 Run 52419530924（#1886）実行中（残る唯一の技術未完）",
+      "groupB3ParquetDeferred": "parquet_fdw / parquet_s3_fdw は 2026-12-29 09:23 JST agy 案により今回公開バッチから据え置き退避",
+      "deferredFive": ["zombodb", "pg_mooncake", "citus", "documentdb", "pg_net"],
+      "groupA3": ["pg_stat_kcache", "pg_uuidv7", "pg_similarity"],
+      "odbcFdw": "#1841 Run 52308418807 PASS・#1751（正式収録更新候補・上流アーカイブ済みのため送信不要）"
+    },
+    "notIncludedFourCategoriesBaseline": {
+      "pgagentReclassifiedTo": "out-of-scope",
+      "counts": {
+        "in-progress": 9,
+        "planned": 7,
+        "ineligible-by-terms": 5,
+        "out-of-scope": 9
+      },
+      "total": 30,
+      "inProgressListCount": 9
+    }
+  },
+  "sendTimingClassification": {
+    "sendAfterFormalInclusionConfirmed": [
+      "hold グループ A のうち公開直前一括判断で正式収録確定となる項目（先行3件: pg_stat_kcache / pg_uuidv7 / pg_similarity 等・#1839）",
+      "hold グループ B のうち公開直前一括判断で正式収録確定となる項目（既完了14件・B4対象4件・pg_parquet 完走確定分等・#1840 / #1842 / #1844）",
+      "hold グループ C のうち非公開正本確認後にオーナーが個別許可照会を承認した項目（#1846）"
+    ],
+    "doNotSendNow": [
+      "defer 1件（odbc_fdw: 上流アーカイブ済み・自前フォーク #1841 運用確定で送信不要・#1838）",
+      "hold グループ D 2件（スコープ外: 連絡対象外として確定・#1849）",
+      "watch 6件（原則 watch 継続・公開4件は非収録 planned で上流返事/リリース待ち・#1838）",
+      "据え置き5件（zombodb / pg_mooncake / citus / documentdb / pg_net）および据え置き退避の parquet_fdw / parquet_s3_fdw",
+      "hold グループ C のうち見送り（条件により収録不可等）と判定される項目"
+    ]
+  },
+  "presentationOrder": [
+    "defer",
+    "hold-group-d",
+    "watch",
+    "hold-group-a",
+    "hold-group-b",
+    "hold-group-c"
+  ],
   "groups": [
     {
       "id": "defer",
+      "presentationOrder": 1,
       "label_ja": "defer（odbc_fdw）",
       "count": 1,
-      "sourcePrs": [1723, 1751],
-      "decisionSummary_ja": "上流アーカイブ済みのため、自前フォーク ShutenOishi/odbc_fdw を保守・Windows CI 化の主体として進めるか保留するかを判断。",
-      "recommendation_ja": "自前フォーク ShutenOishi/odbc_fdw で Windows x64 ビルド/CI 整備を進める（PR #1751 の MSVC 直接ビルド案）。上流への連絡は不要。",
-      "needsConfirmation": ["フォーク側 CI 運用開始のタイミング"],
+      "sendTiming": "do-not-send-now",
+      "finalCopyPrs": [1838],
+      "sourcePrs": [1723, 1751, 1838, 1841],
+      "decisionSummary_ja": "上流 CartoDB/odbc_fdw がアーカイブ済みのため、自前フォーク ShutenOishi/odbc_fdw（#1841 Run 52308418807 PASS）を正式収録更新対象とし、上流連絡は不要として確定する。",
+      "recommendation_ja": "上流連絡対象外（実送信 +0）で承認確定し、正式収録更新は公開直前一括判断（#1889）へ合流。",
+      "needsConfirmation": ["フォーク側正式署名・レジストリ更新適用のオーナー一括承認"],
       "numeratorImpact": {
-        "approvalDelta": "+1 (defer 0/1 -> 1/1)",
+        "approvalDelta": "+1 (defer 0/1 -> 1/1; 全体 24/79 -> 25/79)",
+        "actualSendDelta": "+0"
+      }
+    },
+    {
+      "id": "hold-group-d",
+      "presentationOrder": 2,
+      "label_ja": "hold グループ D（スコープ外）",
+      "count": 2,
+      "sendTiming": "do-not-send-now",
+      "finalCopyPrs": [1849],
+      "sourcePrs": [1849],
+      "decisionSummary_ja": "スコープ外 2 件（#1849 マスク済み最終入力）について、上流連絡を行わず「連絡対象外」として確定する。",
+      "recommendation_ja": "非公開正本で 2 件を確認のうえ「連絡対象外」（実送信 +0）として即時確定。",
+      "needsConfirmation": ["マスク済み 2 件の正本照合（要確認）"],
+      "numeratorImpact": {
+        "approvalDelta": "+2 (hold グループ D 2/2 確定)",
         "actualSendDelta": "+0"
       }
     },
     {
       "id": "watch",
+      "presentationOrder": 3,
       "label_ja": "watch（上流スレッド待機）",
       "count": 6,
-      "subCounts": {"public": 4, "privateMasked": 2},
-      "sourcePrs": [1723, 1728],
-      "decisionSummary_ja": "回答・リリース待ちの 6 件について、このまま watch 継続とするか進捗確認のフォローアップ返信を送るかを判断。",
-      "recommendation_ja": "原則 watch 継続（今すぐの追加送信は見送り）とし、長期停滞している公開スレッドのみ優先確認。非公開 2 件は私的マスタ照合が前提のため要確認。",
-      "needsConfirmation": ["非公開 2 件（PERMISSION-20 / PERMISSION-24）の個別詳細と私的マスタ照合"],
+      "subCounts": { "public": 4, "privateMasked": 2 },
+      "sendTiming": "do-not-send-now",
+      "finalCopyPrs": [1838],
+      "sourcePrs": [1723, 1728, 1838, 1850],
+      "decisionSummary_ja": "公開 4 件（sslutils / file_textarray_fdw / pgroonga / semver：非収録 planned 7件内）＋非公開 2 件（PERMISSION-20 / PERMISSION-24）について、watch 継続（今すぐ送らない）とするか個別フォローアップを送るかを判断。",
+      "recommendation_ja": "原則 watch 継続（実送信 +0）。オーナーが優先催促を指定した公開スレッドのみ #1838 文面で送信。",
+      "needsConfirmation": ["非公開 2 件（PERMISSION-20 / PERMISSION-24）の正本照合（要確認）"],
       "numeratorImpact": {
         "approvalDelta": "方針確定で最大 +6 (watch 0/6 -> 6/6)",
-        "actualSendDelta": "watch継続なら +0、フォローアップ承認分のみ最大 +6"
+        "actualSendDelta": "watch 継続なら +0、個別承認分のみ最大 +6"
       }
     },
     {
       "id": "hold-group-a",
+      "presentationOrder": 4,
       "label_ja": "hold グループ A（技術・製品判断）",
       "count": 8,
-      "sourcePrs": [1745, 1752],
-      "decisionSummary_ja": "先行 3 件への確認連絡と pldotnet の 3 択（フォーク収録/上流 RC 待ち/両方別件）の方針を決め、残り 4 件の対象・論点を確認。",
-      "recommendation_ja": "先行 3 件は PR #1745 の草案で上流確認連絡を承認、pldotnet は PR #1752 推奨案 (a) フォーク収録を選択。残り 4 件は公開資料未特定のため要確認。",
-      "needsConfirmation": ["グループ A 残り 4 件の個別対象と技術論点"],
+      "sendTiming": "send-after-formal-inclusion-for-included-only",
+      "finalCopyPrs": [1839],
+      "sourcePrs": [1745, 1752, 1839, 1843, 1845, 1848, 1889],
+      "decisionSummary_ja": "グループ A 8 件（#1839 最終文面完備）について、公開直前一括判断で収録確定となる先行 3 件（pg_stat_kcache / pg_uuidv7 / pg_similarity）の連絡承認と、pldotnet（非収録 planned 維持）および残件の扱いを確定。",
+      "recommendation_ja": "先行 3 件は公開直前一括判断での収録確定後に #1839 文面で送信承認。pldotnet フォーク案・見送り分は実送信 +0。",
+      "needsConfirmation": ["グループ A 残件の正本照合と最終送信対象選定（要確認）"],
       "numeratorImpact": {
-        "approvalDelta": "確認済み 4 件判断で +4（グループ全体で最大 +8）",
-        "actualSendDelta": "先行 3 件連絡承認で最大 +3（pldotnet 案 a は +0、残 4 件は要確認後）"
+        "approvalDelta": "最大 +8",
+        "actualSendDelta": "収録確定・連絡承認分のみ加算（先行 3 件は最大 +3、フォーク/見送り分は +0）"
       }
     },
     {
       "id": "hold-group-b",
-      "label_ja": "hold グループ B（構成部品条件）",
+      "presentationOrder": 5,
+      "label_ja": "hold グループ B（構成部品条件 B1〜B6）",
       "count": 26,
-      "sourcePrs": [1756, 1760, 1762, 1763, 1768, 1772],
-      "decisionSummary_ja": "外部ライブラリ・ランタイム依存を伴う 26 件（B1〜B6）について、条件を満たしやすいバッチから段階的に検証・連絡へ進めるかを判断。",
-      "recommendation_ja": "一括承認せず、依存が比較的軽い C/FDW 系（B1・B2）などから段階的に着手。各件の最終送信要否と文案は個別精査が要確認。",
-      "needsConfirmation": ["B1〜B6 各件の最終的な上流連絡要否と送信文案"],
+      "subBatches": { "B1-B2_1to8": 8, "B2-B4_9to16": 8, "B4-B6_17to26": 10 },
+      "sendTiming": "send-after-formal-inclusion-for-included-only",
+      "finalCopyPrs": [1840, 1842, 1844],
+      "sourcePrs": [1756, 1760, 1762, 1763, 1768, 1772, 1840, 1842, 1844, 1889],
+      "decisionSummary_ja": "構成部品条件 26 件（#1840/#1842/#1844 マスク済み最終文面完備）について、公開直前一括判断の結果（既完了14件・B4対象4件機能保証4/4完了・pg_parquet Run 52419530924 完走待ち）と連動させ、収録確定分のみ送信、据え置き5件および parquet_fdw / parquet_s3_fdw は今は送らない扱いとする。",
+      "recommendation_ja": "収録確定分のみ #1840/#1842/#1844 の既存文面で段階送信承認。据え置き5件（zombodb/pg_mooncake/citus/documentdb/pg_net）および据え置き退避（parquet_fdw/parquet_s3_fdw）は実送信 +0。",
+      "needsConfirmation": ["B3 pg_parquet 中央接続 Run 52419530924 の完走結果と、マスク済み 26 件の正本突合（要確認）"],
       "numeratorImpact": {
         "approvalDelta": "段階承認バッチ分のみ増加（最大 +26）",
-        "actualSendDelta": "技術条件通過かつ連絡必要と確定した件数分のみ増加"
+        "actualSendDelta": "収録確定かつ連絡必要と確定した件数分のみ増加（据え置き分は +0）"
       }
     },
     {
       "id": "hold-group-c",
+      "presentationOrder": 6,
       "label_ja": "hold グループ C（ライセンス許可）",
       "count": 12,
-      "sourcePrs": [],
-      "decisionSummary_ja": "ライセンス確認・再配布許可が必要な 12 件について、個別の権利者へ許可照会を行うか見送りとするかを判断。",
-      "recommendation_ja": "非公開側の正本資料をオーナーが直接確認し、許可見込みのある案件のみ個別承認、薄い案件は見送り。公開側には詳細がないため全 12 件要確認。",
-      "needsConfirmation": ["全 12 件の個別対象名・ライセンス条件・宛先・送信文面"],
+      "sendTiming": "do-not-send-now",
+      "finalCopyPrs": [1846],
+      "sourcePrs": [1846, 1850],
+      "decisionSummary_ja": "ライセンス許可 12 件（#1846 マスク済み最終文面完備）について、非公開正本で権利者・条件を確認し、許可照会を送る案件と収録見送り（非収録 ineligible-by-terms 等）とする案件を選別する。",
+      "recommendation_ja": "今は送らず、オーナーによる非公開正本確認後に許可見込みのある案件のみ #1846 文面で個別送信承認（見送り分は実送信 +0）。",
+      "needsConfirmation": ["全 12 件の非公開正本照合（対象名・条件・宛先・要確認）"],
       "numeratorImpact": {
         "approvalDelta": "個別確認後に判断確定した件数分（最大 +12）",
-        "actualSendDelta": "許可照会を承認した件数分のみ（最大 +12、見送り分は +0）"
-      }
-    },
-    {
-      "id": "hold-group-d",
-      "label_ja": "hold グループ D（スコープ外）",
-      "count": 2,
-      "sourcePrs": [],
-      "decisionSummary_ja": "対象範囲外の 2 件について、上流連絡を行わず「連絡対象外」として確定してよいかを判断。",
-      "recommendation_ja": "上流連絡は行わず「連絡対象外」として確定。ただし具体的な 2 件の項目名・理由は公開資料で未確認のため確定前に要確認。",
-      "needsConfirmation": ["対象外 2 件の具体的な項目名と対象外理由"],
-      "numeratorImpact": {
-        "approvalDelta": "対象外確定で +2",
-        "actualSendDelta": "+0"
+        "actualSendDelta": "許可照会承認分のみ増加（最大 +12、見送り分は +0）"
       }
     }
   ]
