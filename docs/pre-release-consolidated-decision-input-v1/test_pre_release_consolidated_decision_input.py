@@ -25,19 +25,22 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         cls.json_text = JSON_PATH.read_text(encoding="utf-8")
         cls.data = json.loads(cls.json_text)
 
-    def test_functional_receipt_acceptance_c1_2of3_b4_3of4(self):
+    def test_functional_receipt_acceptance_c1_3of3_b4_4of4(self):
         acc = self.data["functionalReceiptAcceptance"]
-        self.assertEqual(acc["c1FunctionalGuarantee"], "2/3")
-        self.assertEqual(acc["b4Target4FunctionalGuarantee"], "3/4")
+        self.assertEqual(acc["c1FunctionalGuarantee"], "3/3")
+        self.assertEqual(acc["b4Target4FunctionalGuarantee"], "4/4")
+        self.assertEqual(acc["excludedSeparateLanes"], [])
 
         accepted = acc["acceptedReceipts"]
-        self.assertEqual(len(accepted), 5)
+        self.assertEqual(len(accepted), 7)
         expected_runs = {
             "pg_jieba": (52416175467, "caf8c4fd74eab55f657698fd409f054481f4509e", 18099364830),
             "pg_tokenizer": (52416187266, "6ddcbc8da13beda8de0b9125cd1762f547f58a81", 18100058862),
+            "zhparser": (52420854177, "8c8cbc2a0dc98a5d8ca6d02bbdf7b6ad2de9aed0", 18103420013),
             "pg_jsonschema": (52409062714, "0f08fe2d0eb53c721ebd6886013c759e4732708f", 18098257124),
             "vectorscale": (52412324972, "61434d066acbeab7c199f752b81fe90bb6925040", 18100405552),
             "pg_graphql": (52412980044, "00b6c5d257740bdcedadae74474edb1315127cbe", 18100068492),
+            "wrappers": (52418443528, "8c9463fdeb5c6f165be70eb6365743c5d099ffe8", 18101929663),
         }
         for row in accepted:
             self.assertIn(row["id"], expected_runs)
@@ -47,10 +50,8 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
             self.assertEqual(row["artifactId"], art_id)
             self.assertTrue(row["headMatchedPr"])
             self.assertFalse(row["binaryUploaded"])
+            self.assertTrue(row["candidateOnly"])
             self.assertTrue(row["accepted"])
-
-        excl = {r["id"]: r["runId"] for r in acc["excludedSeparateLanes"]}
-        self.assertEqual(excl, {"zhparser": 52418438607, "wrappers": 52418443528})
 
     def test_b4_and_b3_central_ready_and_safety_guards(self):
         b4 = self.data["b4CentralReadyConfirmed"]
