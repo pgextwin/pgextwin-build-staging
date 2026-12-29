@@ -1,0 +1,153 @@
+{
+  "contractVersion": 2,
+  "extension": "pgauditlogtofile",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "shared",
+    "backgroundWorker": true,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "shared",
+    "backgroundWorker": true,
+    "settings": [
+      {
+        "name": "pgaudit.log_directory",
+        "value": "auditlog"
+      },
+      {
+        "name": "pgaudit.log_filename",
+        "value": "audit-smoke.log"
+      },
+      {
+        "name": "pgaudit.log_compression",
+        "value": "off"
+      }
+    ]
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-covered",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-covered",
+    "upgrade": "not-covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "extversion",
+      "description": "extversion=1.8",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "guc-log-directory",
+      "description": "guc_log_directory=auditlog",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "guc-log-filename",
+      "description": "guc_log_filename=audit-smoke.log",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "guc-log-format",
+      "description": "guc_log_format=csv",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "guc-log-compression",
+      "description": "guc_log_compression=off",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "audit-file-exists",
+      "description": "audit_file_exists=true",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "audit-file-has-session",
+      "description": "audit_file_has_session=true",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "audit-file-has-select",
+      "description": "audit_file_has_select=true",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "compression-gzip",
+      "description": "compression_gzip=true",
+      "evidence": [
+        "physical-storage"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "compression-lz4",
+      "description": "compression_lz4=true",
+      "evidence": [
+        "physical-storage"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "compression-zstd",
+      "description": "compression_zstd=true",
+      "evidence": [
+        "physical-storage"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    }
+  ]
+}
