@@ -26,7 +26,7 @@ jobs:
           if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/zhparser-pg19-hang-fix-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '19' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
           git config --global core.autocrlf false
           git config --global core.symlinks false
-          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=19;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='c6cfdf6f76233d0cc980f05728dcc772ff32b076';patchSha256='3a5762459cb50a93e8764836741d3e6227a6563abd32ede163d489900d588887';cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\zhparser-pg19-hang-receipt.json" -Encoding utf8NoBOM
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=19;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='c6cfdf6f76233d0cc980f05728dcc772ff32b076';patchSha256='436dbec66748349c819426596b2a3cc358c516bdc6197e30fface2a26e49d118';cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\zhparser-pg19-hang-receipt.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
@@ -43,7 +43,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $patch = (Resolve-Path -LiteralPath 'candidate/zhparser-pg19-hang-fix/candidate.patch').Path
-          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '3a5762459cb50a93e8764836741d3e6227a6563abd32ede163d489900d588887') { throw 'candidate patch bytes differ' }
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '436dbec66748349c819426596b2a3cc358c516bdc6197e30fface2a26e49d118') { throw 'candidate patch bytes differ' }
           if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'c6cfdf6f76233d0cc980f05728dcc772ff32b076') { throw 'Build preimage differs' }
           git -C build-overlay apply --check $patch
           if ($LASTEXITCODE -ne 0) { throw 'Build patch preimage differs' }
