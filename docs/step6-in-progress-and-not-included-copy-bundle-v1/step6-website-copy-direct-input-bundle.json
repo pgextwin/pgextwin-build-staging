@@ -15,8 +15,16 @@
     "classificationConfirmedAt": "2026-12-28 23:14 JST",
     "relatedStagingDraftPrs": [
       1833,
-      1834
-    ]
+      1834,
+      1853,
+      1855,
+      1889
+    ],
+    "catalogPr32": 32,
+    "catalogPr32Head": "cbfd729ddde26f28519a395092b076c4dea29903",
+    "refreshedAtJst": "2026-12-29 10:15 JST",
+    "consolidatedDecisionInputPr": 1889,
+    "consolidatedDecisionInputHead": "ca83944534a0c748090188b0233af1f36aed4414"
   },
   "notIncludedSection": {
     "pageCopy": {
@@ -33,15 +41,15 @@
     },
     "totalCount": 30,
     "categoryCounts": {
-      "in-progress": 10,
+      "in-progress": 9,
       "planned": 7,
       "ineligible-by-terms": 5,
-      "out-of-scope": 8
+      "out-of-scope": 9
     },
     "categories": [
       {
         "id": "in-progress",
-        "count": 10,
+        "count": 9,
         "label": {
           "en": "In progress",
           "ja": "対応中"
@@ -51,20 +59,6 @@
           "ja": "Windows 向けのビルド検証やパッケージ化、動作調査を現在進めている拡張機能です。"
         },
         "items": [
-          {
-            "id": "pgagent",
-            "category": "in-progress",
-            "displayName": {
-              "en": "pgAgent",
-              "ja": "pgAgent"
-            },
-            "reason": {
-              "en": "Upstream has announced the discontinuation of pgAgent. Terms and notices for the reviewed Windows installer and its three helper executables remain unverified.",
-              "ja": "上流はpgAgentの廃止方針を公表しています。審査したWindowsインストーラー全体と同梱の補助EXE 3本についても、適用条件と通知を確定できていません。"
-            },
-            "lastReviewedOn": "2026-12-21",
-            "officialUrl": "https://github.com/pgadmin-org/pgagent"
-          },
           {
             "id": "pg_uuidv7",
             "category": "in-progress",
@@ -391,7 +385,7 @@
       },
       {
         "id": "out-of-scope",
-        "count": 8,
+        "count": 9,
         "label": {
           "en": "Out of scope",
           "ja": "対象外"
@@ -512,6 +506,20 @@
             },
             "lastReviewedOn": "2026-12-28",
             "officialUrl": "https://github.com/zombodb/zombodb"
+          },
+          {
+            "id": "pgagent",
+            "category": "out-of-scope",
+            "displayName": {
+              "en": "pgAgent",
+              "ja": "pgAgent"
+            },
+            "reason": {
+              "en": "Upstream has announced the discontinuation of pgAgent. Terms and notices for the reviewed Windows installer and its three helper executables remain unverified.",
+              "ja": "上流はpgAgentの廃止方針を公表しています。審査したWindowsインストーラー全体と同梱の補助EXE 3本についても、適用条件と通知を確定できていません。"
+            },
+            "lastReviewedOn": "2026-12-21",
+            "officialUrl": "https://github.com/pgadmin-org/pgagent"
           }
         ]
       }
@@ -540,22 +548,8 @@
         "officialSiteLabel": "公式サイト"
       }
     },
-    "count": 10,
+    "count": 9,
     "items": [
-      {
-        "id": "pgagent",
-        "category": "in-progress",
-        "displayName": {
-          "en": "pgAgent",
-          "ja": "pgAgent"
-        },
-        "reason": {
-          "en": "Upstream has announced the discontinuation of pgAgent. Terms and notices for the reviewed Windows installer and its three helper executables remain unverified.",
-          "ja": "上流はpgAgentの廃止方針を公表しています。審査したWindowsインストーラー全体と同梱の補助EXE 3本についても、適用条件と通知を確定できていません。"
-        },
-        "lastReviewedOn": "2026-12-21",
-        "officialUrl": "https://github.com/pgadmin-org/pgagent"
-      },
       {
         "id": "pg_uuidv7",
         "category": "in-progress",
@@ -685,11 +679,218 @@
     ]
   },
   "unverifiedItems": [
-    "pgagent の最終分類（2026-12-28 23:14 JST 確定の承認済み 4 分類正本に従い対応中 10 件に含めているが、2026-12-29 00:11 JST に正式収録見送りが確定した記録があるため、公開前に分類移動要否のオーナー再確認が必要。公開ページ本文へ内部注記は出さない）",
     "対応中一覧ページの本番 Website 配置パスおよびナビゲーション導線（catalog PR #33 では候補出力先が docs/website/in-progress-candidate/{en,ja}/in-progress.html であり、本番配置先 site/{en,ja}/in-progress.html への昇格と相互リンク配線は未確定）",
-    "正式収録移行に伴う除外および件数同期（対応中 10 件のうち候補化・公開文面準備が進んでいる項目が先に正式収録された場合、not-included.json および対応中一覧の件数更新が必要）",
+    "正式収録一括判断の結果確定（対応中 9 件のうち正式収録確定件数 k に応じて decisionSyncMatrix の数値へ差し替えて適用する）",
+    "B3 pg_parquet 中央接続 Run 52419530924（#1886）の完走結果（2026-12-29 10:15 JST 時点で実行中・not-included.json 30 件外）",
     "各エントリの最終確認日（30 件中 24 件が 2026-12-21、6 件が 2026-12-28。公開直前に最新確認日へ更新するか未確定）",
     "全 30 件の公式リンク（officialUrl）に対する公開直前時点の HTTP 疎通・リダイレクト先確認（本ドラフト作成時点では未検証）",
-    "公開日時および catalog PR #32 → PR #33 の本番反映承認タイミング（オーナー承認待ち・未確定）"
-  ]
+    "公開日時および catalog PR #32 → PR #33（＋#1853 パッチ更新・#1855 適用順）の本番反映承認タイミング（オーナー承認待ち・未確定）"
+  ],
+  "pgagentClassificationConfirmed": {
+    "id": "pgagent",
+    "previousCategory": "in-progress",
+    "confirmedCategory": "out-of-scope",
+    "confirmedAtJst": "2026-12-29 00:11 JST",
+    "reasonSummary": "上流廃止告知による正式収録見送り確定のため、対応中(in-progress)から対象外(out-of-scope)へ移動確定（公開ページ本文へ内部注記は出さない）",
+    "inProgressCountDelta": -1,
+    "outOfScopeCountDelta": 1,
+    "notIncludedTotalDelta": 0
+  },
+  "latestConfirmedState": {
+    "c1FunctionalGuarantee": "3/3",
+    "b4Target4FunctionalGuarantee": "4/4",
+    "b3PgParquetCentralRun": {
+      "pr": 1886,
+      "runId": 52419530924,
+      "status": "in_progress",
+      "inNotIncluded30Baseline": false
+    },
+    "deferredFiveInNotIncluded30": {
+      "ineligible-by-terms": [
+        "citus"
+      ],
+      "out-of-scope": [
+        "zombodb",
+        "pg_mooncake",
+        "documentdb",
+        "pg_net"
+      ]
+    }
+  },
+  "decisionSyncMatrix": {
+    "baselineAfterPgagentReclassification": {
+      "in-progress": 9,
+      "planned": 7,
+      "ineligible-by-terms": 5,
+      "out-of-scope": 9,
+      "notIncludedTotal": 30,
+      "inProgressListCount": 9
+    },
+    "plugInFormula": {
+      "variable": "k = count of approved formal inclusions among the 9 in-progress items (0 <= k <= 9)",
+      "in-progress": "9 - k",
+      "planned": "7 (unchanged)",
+      "ineligible-by-terms": "5 (unchanged; includes citus)",
+      "out-of-scope": "9 (unchanged; includes zombodb, pg_mooncake, documentdb, pg_net, pgagent)",
+      "notIncludedTotal": "30 - k",
+      "inProgressListCount": "9 - k"
+    },
+    "inProgressDecisionSwitches": [
+      {
+        "group": "step5-4-group-a",
+        "ids": [
+          "pg_uuidv7",
+          "pg_similarity"
+        ],
+        "count": 2,
+        "ifIncluded": {
+          "in-progress": -2,
+          "notIncludedTotal": -2,
+          "inProgressListCount": -2
+        },
+        "ifDeferred": {
+          "in-progress": 0,
+          "notIncludedTotal": 0,
+          "inProgressListCount": 0
+        }
+      },
+      {
+        "group": "step5-3-group-b-completed-14",
+        "ids": [
+          "hll",
+          "sqlite_fdw",
+          "icu_ext",
+          "pg_hashids",
+          "pgsodium"
+        ],
+        "count": 5,
+        "ifIncluded": {
+          "in-progress": -5,
+          "notIncludedTotal": -5,
+          "inProgressListCount": -5
+        },
+        "ifDeferred": {
+          "in-progress": 0,
+          "notIncludedTotal": 0,
+          "inProgressListCount": 0
+        }
+      },
+      {
+        "group": "step5-3-group-b4-target-4",
+        "ids": [
+          "pg_jsonschema"
+        ],
+        "count": 1,
+        "ifIncluded": {
+          "in-progress": -1,
+          "notIncludedTotal": -1,
+          "inProgressListCount": -1
+        },
+        "ifDeferred": {
+          "in-progress": 0,
+          "notIncludedTotal": 0,
+          "inProgressListCount": 0
+        }
+      },
+      {
+        "group": "step5-1-pg_statsinfo",
+        "ids": [
+          "pg_statsinfo"
+        ],
+        "count": 1,
+        "ifIncluded": {
+          "in-progress": -1,
+          "notIncludedTotal": -1,
+          "inProgressListCount": -1
+        },
+        "ifDeferred": {
+          "in-progress": 0,
+          "notIncludedTotal": 0,
+          "inProgressListCount": 0
+        }
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "S0",
+        "label": "判断前ベースライン（pgagent対象外移動確定・k=0）",
+        "includedFromInProgress": 0,
+        "categoryCounts": {
+          "in-progress": 9,
+          "planned": 7,
+          "ineligible-by-terms": 5,
+          "out-of-scope": 9
+        },
+        "notIncludedTotal": 30,
+        "inProgressListCount": 9,
+        "remainingInProgressIds": [
+          "pg_uuidv7",
+          "hll",
+          "pg_jsonschema",
+          "sqlite_fdw",
+          "icu_ext",
+          "pg_hashids",
+          "pg_statsinfo",
+          "pg_similarity",
+          "pgsodium"
+        ]
+      },
+      {
+        "id": "S1",
+        "label": "pg_statsinfo以外8件を正式収録・pg_statsinfoのみ据え置き（k=8）",
+        "includedFromInProgress": 8,
+        "categoryCounts": {
+          "in-progress": 1,
+          "planned": 7,
+          "ineligible-by-terms": 5,
+          "out-of-scope": 9
+        },
+        "notIncludedTotal": 22,
+        "inProgressListCount": 1,
+        "remainingInProgressIds": [
+          "pg_statsinfo"
+        ]
+      },
+      {
+        "id": "S2",
+        "label": "対応中9件すべて正式収録確定（k=9）",
+        "includedFromInProgress": 9,
+        "categoryCounts": {
+          "in-progress": 0,
+          "planned": 7,
+          "ineligible-by-terms": 5,
+          "out-of-scope": 9
+        },
+        "notIncludedTotal": 21,
+        "inProgressListCount": 0,
+        "remainingInProgressIds": []
+      }
+    ],
+    "outsideNotIncluded30Baseline": {
+      "note": "以下は現行 not-included.json（30件）に未登録のため、正式収録確定時に上記4分類・対応中一覧の件数へ影響しない。据え置き時に新規で非収録へ載せる場合のみオーナー指定で個別追加する。",
+      "c1Completed3": [
+        "pg_jieba",
+        "pg_tokenizer",
+        "zhparser"
+      ],
+      "b4Other3Completed": [
+        "vectorscale",
+        "pg_graphql",
+        "wrappers"
+      ],
+      "b3PgParquetCentralRunInProgress": [
+        "pg_parquet"
+      ],
+      "b3ParquetDeferredPerAgyPolicy": [
+        "parquet_fdw",
+        "parquet_s3_fdw"
+      ],
+      "groupAOther1": [
+        "pg_stat_kcache"
+      ],
+      "odbcFdw1": [
+        "odbc_fdw"
+      ]
+    }
+  }
 }

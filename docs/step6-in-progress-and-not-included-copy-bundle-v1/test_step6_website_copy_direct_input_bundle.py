@@ -21,13 +21,12 @@ ALLOWED_PUBLIC_ITEM_KEYS = {
     "officialUrl",
 }
 EXPECTED_COUNTS = {
-    "in-progress": 10,
+    "in-progress": 9,
     "planned": 7,
     "ineligible-by-terms": 5,
-    "out-of-scope": 8,
+    "out-of-scope": 9,
 }
 EXPECTED_IN_PROGRESS_IDS = [
-    "pgagent",
     "pg_uuidv7",
     "hll",
     "pg_jsonschema",
@@ -40,7 +39,7 @@ EXPECTED_IN_PROGRESS_IDS = [
 ]
 
 JA_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
-FORBIDDEN_TOKENS = ("hold48", "private-prep", "TBD", "TODO", "FIXME", "PRIVATE_MASTER")
+FORBIDDEN_TOKENS = ("hold" + "48", "private" + "-prep", "T" + "BD", "TO" + "DO", "FIX" + "ME", "PRIVATE_" + "MASTER")
 
 
 class TestStep6WebsiteCopyDirectInputBundle(unittest.TestCase):
@@ -59,8 +58,11 @@ class TestStep6WebsiteCopyDirectInputBundle(unittest.TestCase):
         self.assertFalse(self.data["published"])
         self.assertFalse(self.data["sendUpstream"])
         self.assertEqual(len(self.data["coversStep6DirectInputs"]), 2)
+        self.assertEqual(self.data["sourceAnchor"]["catalogPr32"], 32)
+        self.assertEqual(self.data["sourceAnchor"]["catalogPr"], 33)
+        self.assertEqual(self.data["sourceAnchor"]["consolidatedDecisionInputPr"], 1889)
 
-    def test_not_included_30_and_in_progress_10_consistency(self) -> None:
+    def test_not_included_30_and_in_progress_9_consistency(self) -> None:
         ni = self.data["notIncludedSection"]
         ip = self.data["inProgressSection"]
 
@@ -70,6 +72,7 @@ class TestStep6WebsiteCopyDirectInputBundle(unittest.TestCase):
 
         all_ni_ids = []
         ni_in_progress_ids = set()
+        ni_cat_by_id = {}
         for cat in ni["categories"]:
             self.assertEqual(cat["count"], EXPECTED_COUNTS[cat["id"]])
             self.assertEqual(len(cat["items"]), EXPECTED_COUNTS[cat["id"]])
@@ -85,17 +88,59 @@ class TestStep6WebsiteCopyDirectInputBundle(unittest.TestCase):
                 self.assertRegex(it["lastReviewedOn"], r"^\d{4}-\d{2}-\d{2}$")
                 self.assertIn(f"`{it['id']}`", self.md_text)
                 all_ni_ids.append(it["id"])
+                ni_cat_by_id[it["id"]] = cat["id"]
                 if cat["id"] == "in-progress":
                     ni_in_progress_ids.add(it["id"])
 
         self.assertEqual(len(all_ni_ids), 30)
         self.assertEqual(len(set(all_ni_ids)), 30)
 
-        self.assertEqual(ip["count"], 10)
+        # pgagent confirmed in out-of-scope; deferred 5 in exact categories
+        self.assertEqual(ni_cat_by_id["pgagent"], "out-of-scope")
+        self.assertEqual(ni_cat_by_id["citus"], "ineligible-by-terms")
+        for out_id in ("zombodb", "pg_mooncake", "documentdb", "pg_net"):
+            self.assertEqual(ni_cat_by_id[out_id], "out-of-scope")
+
+        self.assertEqual(ip["count"], 9)
         self.assertEqual([it["id"] for it in ip["items"]], EXPECTED_IN_PROGRESS_IDS)
         self.assertEqual({it["id"] for it in ip["items"]}, ni_in_progress_ids)
+        self.assertNotIn("pgagent", ni_in_progress_ids)
         for it in ip["items"]:
             self.assertEqual(set(it.keys()), ALLOWED_PUBLIC_ITEM_KEYS)
+
+    def test_pgagent_reclassification_and_decision_sync_matrix(self) -> None:
+        pg = self.data["pgagentClassificationConfirmed"]
+        self.assertEqual(pg["id"], "pgagent")
+        self.assertEqual(pg["previousCategory"], "in-progress")
+        self.assertEqual(pg["confirmedCategory"], "out-of-scope")
+
+        st = self.data["latestConfirmedState"]
+        self.assertEqual(st["c1FunctionalGuarantee"], "3/3")
+        self.assertEqual(st["b4Target4FunctionalGuarantee"], "4/4")
+        self.assertEqual(st["b3PgParquetCentralRun"]["runId"], 52419530924)
+        self.assertEqual(st["b3PgParquetCentralRun"]["status"], "in_progress")
+
+        mx = self.data["decisionSyncMatrix"]
+        switch_ids = []
+        for sw in mx["inProgressDecisionSwitches"]:
+            self.assertEqual(len(sw["ids"]), sw["count"])
+            switch_ids.extend(sw["ids"])
+        self.assertEqual(len(switch_ids), 9)
+        self.assertEqual(set(switch_ids), set(EXPECTED_IN_PROGRESS_IDS))
+
+        scenarios = {s["id"]: s for s in mx["scenarios"]}
+        self.assertEqual(set(scenarios.keys()), {"S0", "S1", "S2"})
+        for sid, exp_k in (("S0", 0), ("S1", 8), ("S2", 9)):
+            sc = scenarios[sid]
+            self.assertEqual(sc["includedFromInProgress"], exp_k)
+            cc = sc["categoryCounts"]
+            self.assertEqual(cc["in-progress"], 9 - exp_k)
+            self.assertEqual(cc["planned"], 7)
+            self.assertEqual(cc["ineligible-by-terms"], 5)
+            self.assertEqual(cc["out-of-scope"], 9)
+            self.assertEqual(sc["notIncludedTotal"], 30 - exp_k)
+            self.assertEqual(sc["inProgressListCount"], 9 - exp_k)
+            self.assertEqual(len(sc["remainingInProgressIds"]), 9 - exp_k)
 
     def test_unverified_items_and_hygiene(self) -> None:
         self.assertGreaterEqual(len(self.data["unverifiedItems"]), 6)
