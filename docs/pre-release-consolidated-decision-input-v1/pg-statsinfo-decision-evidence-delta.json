@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "kind": "pre-release-pg-statsinfo-decision-evidence-delta",
+  "candidateOnly": true,
+  "readbackJst": "2026-12-29 11:14 JST",
+  "baseDecisionInput": {
+    "pr": 1889,
+    "head": "1920fafeecad62723ef67717669f2dafab74b56e",
+    "jsonBlob": "43231ab12d84fb2de8309b995721bcc1a89d552b",
+    "companionB3DeltaFile": "docs/pre-release-consolidated-decision-input-v1/b3-decision-evidence-delta.json",
+    "appliesOnlyTo": [
+      "pg_statsinfo"
+    ],
+    "outsideDeltaUnchanged": true
+  },
+  "progress": {
+    "pgStatsinfoEvidenceDeltaBefore": "0/1",
+    "pgStatsinfoEvidenceDeltaAfter": "1/1",
+    "parentPortingNumeratorUnchanged": "0/1",
+    "catalogCliMeasuredUnchanged": "0/1",
+    "formalDecisionUnchanged": "0/1"
+  },
+  "existingFormalNumeratorsUnchanged": {
+    "groupBCandidates": "14/26",
+    "groupB4": "0/5",
+    "groupC1": "0/3",
+    "pgStatsinfo": "0/1",
+    "upstreamApproved": "24/79",
+    "upstreamSent": "24/79",
+    "newDenominatorsOrGatesAdded": false
+  },
+  "statusReconciliation": {
+    "dimensions": {
+      "probeSuccess": {
+        "status": "PASS",
+        "measured": true,
+        "evidenceRuns": [52392486265, 52352963762],
+        "note": "PG18 中央監視セット（#1858 Run 52392486265）および PG19 実験枠（#1790 Run 52352963762）の双方が PASS。"
+      },
+      "functionalGuaranteeMeasured": {
+        "status": "PASS",
+        "measured": true,
+        "summaryTwoSnapshotPassed": true,
+        "redispatchRequired": false,
+        "evidenceRuns": [52392486265, 52352963762],
+        "note": "Run 52392486265（PG18）の nativeSummary（snapshotIds=[1,2], summaryFieldsMatched=10, reporterListRowsMatched=2, reporterExit=0）および Run 52352963762（PG19 実験枠）が既に PASS 済みのため、-r Summary の再 dispatch は不要。"
+      },
+      "centralContractReady": {
+        "status": "READY_WITH_RUNTIME_BACKING",
+        "ready": true,
+        "runtimeBacked": true,
+        "prs": [1858, 1879, 1865],
+        "note": "#1858（HEAD 5bdcb426ade9f920ac276d709fb6594115174be8, packageMemberCount=6, placementChecks=18, Run 52392486265 PASS）および #1879（HEAD db353003fd45e8a15b736cf6a04c9e7aa1cc768a, 静的テスト 4/4 PASS）で PG18 中央接続・Summary dispatch-ready 契約が整備済み。"
+      },
+      "catalogCliMeasured": {
+        "status": "IN_PROGRESS_NOT_MEASURED",
+        "measured": false,
+        "numerator": "0/1",
+        "ownerLane": "dot (#1857)",
+        "pr": 1857,
+        "head": "ad9393f7fca788703c1bf386ebfa32071e708ab9",
+        "localStaticVerification": {
+          "applyCheck": true,
+          "grantUnitTests": "6/6 PASS",
+          "catalogValidate": "6/6 PASS",
+          "sourcePins": "33/33 PASS",
+          "workflowYaml": "PASS",
+          "dotnetCompile": "NOT_RUN",
+          "windowsNative": "NOT_RUN"
+        },
+        "note": "#1857 でパッチ・ローカル静的検証までは完了しているが、dotnetCompile=NOT_RUN / windowsNative=NOT_RUN のため Windows ネイティブ Catalog/CLI 実測は未完了（0/1）。dot 担当領域につき重複作業は行わない。"
+      },
+      "formalInclusionDecision": {
+        "status": "AWAITING_OWNER_DECISION",
+        "decided": false,
+        "numerator": "0/1",
+        "note": "PG18 単枠先行採用範囲（PG19 実験枠採否含む）・Catalog/CLI 契約（#1857）・ライセンス/NOTICE・正式公開アセットはオーナー判断待ち。"
+      }
+    },
+    "discrepanciesIdentified": [
+      {
+        "id": "pr1889_summary_two_snapshot_already_passed",
+        "detail": "#1889 の旧 step5DecisionInputs では unconfirmedItems に '-r Summary 2スナップショット差分実測 PASS 確認' が残り、functionalGuaranteeMeasured も 'partial' 扱いだった。実 receipt 照合の結果、PG18（#1858 Run 52392486265, artifact 18090283787）で nativeSummary（snapshotIds=[1,2], summaryFieldsMatched=10, reporterListRowsMatched=2, reporterExit=0）が既に PASS しており、PG19 実験枠（#1790 Run 52352963762, artifact 18073578763）も PASS 済み。未完了として残っている技術実測は Catalog/CLI（#1857, windowsNative=NOT_RUN）のみであり、-r Summary の再 dispatch は不要。",
+        "pr1889PriorState": "unconfirmedItems listed '-r Summary 2スナップショット差分実測 PASS 確認'",
+        "verifiedEvidenceState": "PG18 Run 52392486265 nativeSummary=PASS & PG19 Run 52352963762 PASS; only Catalog/CLI (#1857) remains 0/1"
+      },
+      {
+        "id": "run52352963762_pg19_experimental_scope",
+        "detail": "Run 52352963762（#1790 HEAD e4e470183931ef6c45afc4e918e35e930112eff5）は PG19 実験枠（upstreamDeclaredSupport=false）の実測証跡であり、PG18 正式候補枠の主証跡は Run 52392486265（#1858 HEAD 5bdcb426ade9f920ac276d709fb6594115174be8）であることを明確に分離記録する。",
+        "pg18PrimaryRunId": 52392486265,
+        "pg19ExperimentalRunId": 52352963762
+      }
+    ]
+  },
+  "target": {
+    "id": "pg_statsinfo",
+    "track": "step5-1-pg_statsinfo",
+    "prs": [
+      {
+        "pr": 1858,
+        "role": "central-build-pg18",
+        "branch": "rehearsal/pg-statsinfo-central-build-input-v1",
+        "head": "5bdcb426ade9f920ac276d709fb6594115174be8"
+      },
+      {
+        "pr": 1879,
+        "role": "summary-dispatch-ready",
+        "branch": "candidate/pg-statsinfo-summary-dispatch-ready-v1",
+        "head": "db353003fd45e8a15b736cf6a04c9e7aa1cc768a"
+      },
+      {
+        "pr": 1857,
+        "role": "catalog-cli-contract-dot-lane",
+        "branch": "candidate/pg-statsinfo-monitoring-catalog-install-v1",
+        "head": "ad9393f7fca788703c1bf386ebfa32071e708ab9"
+      },
+      {
+        "pr": 1790,
+        "role": "summary-cross-pg-experimental",
+        "branch": "candidate/pg-statsinfo-summary-cross-pg-v1",
+        "head": "e4e470183931ef6c45afc4e918e35e930112eff5"
+      },
+      {
+        "pr": 1865,
+        "role": "formal-inclusion-dispatch-input",
+        "branch": "rehearsal/pg-statsinfo-formal-inclusion-dispatch-input-v1",
+        "head": "bebe0870e2d5fa115e6f1e7b3fe27e2a174ced8d"
+      }
+    ],
+    "runs": [
+      52392486265,
+      52352963762
+    ],
+    "technical": {
+      "pg18MonitoringSetMeasured": true,
+      "pg18TwoSnapshotSummaryPassed": true,
+      "pg19ExperimentalSummaryPassed": true,
+      "packageMemberCount": 6,
+      "placementChecks": 18,
+      "catalogCliNativeMeasured": false,
+      "productionApplied": false
+    },
+    "unprovided": [
+      {
+        "id": "catalog_cli_windows_native_measurement",
+        "source": "#1857 execution-input.json localVerification: dotnetCompile=NOT_RUN, windowsNative=NOT_RUN (dot lane in progress)"
+      }
+    ],
+    "disposition": "conditional-include-awaiting-catalog-cli-and-owner-decision",
+    "ownerDecision": [
+      "formal_inclusion_pg18_single_frame_scope",
+      "pg19_experimental_disposition",
+      "catalog_cli_contract_approval_after_1857_measurement",
+      "license_and_notice_approval"
+    ]
+  },
+  "evidence": {
+    "52392486265": {
+      "extension": "pg_statsinfo",
+      "pgMajor": 18,
+      "pr": 1858,
+      "head": "5bdcb426ade9f920ac276d709fb6594115174be8",
+      "conclusion": "success",
+      "artifactId": 18090283787,
+      "artifactName": "pg-statsinfo-pg18-central-receipt-52392486265",
+      "artifactBytes": 718,
+      "artifactSha256": "b4d1a6d391e01db1c5a1ab1100264eebcf824f09709a31d875c9ddfbcc080617",
+      "inner": {
+        "name": "statsinfo-central-receipt.json",
+        "bytes": 1064,
+        "sha256": "b847395647e2f9281ec28d8e4c375dceb3fd6b62997b66556af7ed05250aad45",
+        "crc32": "14c69ec9"
+      },
+      "observed": {
+        "status": "PASS",
+        "phase": "complete",
+        "candidateOnly": true,
+        "officialInclusion": false,
+        "publication": false,
+        "signature": false,
+        "rawPackageUploaded": false,
+        "pgMajor": 18,
+        "head": "5bdcb426ade9f920ac276d709fb6594115174be8",
+        "packageMemberCount": 6,
+        "placementChecks": 18,
+        "nativeSmokeCompleted": true,
+        "nativeSummary.status": "PASS",
+        "nativeSummary.snapshotIds": [1, 2],
+        "nativeSummary.sameInstance": true,
+        "nativeSummary.summarySQLRows": 1,
+        "nativeSummary.summaryFieldsMatched": 10,
+        "nativeSummary.reporterListRowsMatched": 2,
+        "nativeSummary.reporterExit": 0,
+        "cleanup": true,
+        "packageBytes": 214671,
+        "packageSha256": "5cff6599dc45f4619fb9909e7ede0cd9a302c8156782d170270e997536c4dcf7"
+      }
+    },
+    "52352963762": {
+      "extension": "pg_statsinfo",
+      "pgMajor": 19,
+      "experimentalOnly": true,
+      "pr": 1790,
+      "head": "e4e470183931ef6c45afc4e918e35e930112eff5",
+      "conclusion": "success",
+      "artifactId": 18073578763,
+      "artifactName": "statsinfo-summary-pg19-52352963762",
+      "artifactBytes": 880,
+      "artifactSha256": "7f8d3133c160cb745e6671886689826253658237b6c07bb383e6996750a59603",
+      "inner": {
+        "name": "statsinfo-summary-receipt.json",
+        "bytes": 1363,
+        "sha256": "50d53a3d723d8c84a578baac883f395a8db09488e410f529a2d3f4626658d23f",
+        "crc32": "a9d6c3c7"
+      },
+      "observed": {
+        "status": "PASS",
+        "phase": "complete",
+        "candidateOnly": true,
+        "officialInclusion": false,
+        "publication": false,
+        "signature": false,
+        "pgMajor": 19,
+        "commit": "e4e470183931ef6c45afc4e918e35e930112eff5",
+        "daemonSpawn": true,
+        "snapshotIds": [1, 2],
+        "sameInstance": true,
+        "summarySQLRows": 1,
+        "summaryFieldsMatched": 10,
+        "reporterListRowsMatched": 2,
+        "reporterExit": 0,
+        "buildObservation.upstreamDeclaredSupport": false,
+        "cleanup": true
+      }
+    }
+  },
+  "limitations": {
+    "formalDecisionsMade": false,
+    "noNewDenominatorsOrGates": true,
+    "noDuplicateCatalogCliWork": true,
+    "noDispatchExecuted": true,
+    "publicSafeOnly": true
+  }
+}
