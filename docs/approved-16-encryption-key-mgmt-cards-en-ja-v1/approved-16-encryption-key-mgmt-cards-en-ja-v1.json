@@ -1,0 +1,570 @@
+{
+  "meta": {
+    "documentId": "approved-16-encryption-key-mgmt-cards-en-ja-v1",
+    "titleEn": "Approved 16 Encryption & Key Management Check Cards (EN/JA, 32 Units)",
+    "titleJa": "正式収録16拡張 暗号化と鍵管理確認カード（EN/JA 32単位）",
+    "status": "PRE_PUBLICATION_DRAFT",
+    "authorRole": "Gemini App Task",
+    "authorNotationJa": "GeminiアプリTask担当",
+    "branch": "rehearsal/approved-16-encryption-key-mgmt-cards-en-ja-v1",
+    "requestedTheme": "接続プーリングと接続上限",
+    "pivotedFrom": {
+      "prNumber": 2029,
+      "headSha": "c02c6bdee3ca0a249686458174c7e3add2058f17",
+      "branch": "rehearsal/approved-16-connection-pool-session-cards-en-ja-v1"
+    },
+    "overlapCheckRange": "#1945-#2061",
+    "overlapFound": false,
+    "readyEn": 16,
+    "readyJa": 16,
+    "totalUnits": 32,
+    "placeholderCount": 0,
+    "notes": "Operational check cards covering in-transit/at-rest encryption boundaries, key and credential handling, rotation and certificate renewal, leakage prevention, and verification items. No unverified versions, dates, URLs, contacts, or fixed numeric thresholds are included."
+  },
+  "units": [
+    {
+      "unitId": "hll-en-encryption-key-mgmt-v1",
+      "extension": "hll",
+      "version": "2.21",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "HyperLogLog sketch columns hold probabilistic aggregates rather than raw plaintext, though sketch-bearing traffic still relies on server TLS in transit and volume-level encryption at rest.",
+      "keyAndCredentialHandling": "hll does not manage cryptographic keys or accept external key material; treat the underlying database encryption and backup encryption keys as the primary protection boundary.",
+      "rotationAndRenewal": "Rotate server TLS certificates and disk/backup encryption keys independently of hll metadata, confirming sketch reads succeed after reconnect.",
+      "leakagePrevention": "If input identifiers used to build sketches are sensitive, avoid logging raw hash input expressions in statement logs and restrict access to aggregate tables if cardinality trends are confidential.",
+      "verificationItems": [
+        "Verify hll reads/writes succeed over a TLS-enforced connection.",
+        "Confirm encrypted backup restore reproduces hll sketch union results.",
+        "Check statement logging excludes sensitive raw input values passed to hll_add."
+      ]
+    },
+    {
+      "unitId": "hll-ja-encryption-key-mgmt-v1",
+      "extension": "hll",
+      "version": "2.21",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "HyperLogLogスケッチ列は生テキストではなく確率的集計値を保持しますが、通信経路のTLSと保存領域の暗号化は引き続きサーバー側の保護に依存します。",
+      "keyAndCredentialHandling": "hll自体は暗号鍵や外部鍵マテリアルを管理しないため、データベース本体およびバックアップ暗号化鍵を主たる保護境界として扱います。",
+      "rotationAndRenewal": "サーバーTLS証明書およびディスク／バックアップ暗号化鍵はhllメタデータと独立してローテーションし、再接続後にスケッチ参照が成功することを確認します。",
+      "leakagePrevention": "スケッチ生成元の識別子が機微な場合は、SQLログに生入力式が出力されないよう制御し、カーディナリティ傾向が非公開であれば集計テーブルへのアクセスを制限します。",
+      "verificationItems": [
+        "TLS必須接続上でhllの読み書きが成功することを確認する。",
+        "暗号化バックアップからの復元後にhllスケッチ結合結果が一致することを確認する。",
+        "hll_addへ渡す機微な生入力値がログに記録されないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "icu_ext-en-encryption-key-mgmt-v1",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "icu_ext performs collation, locale, and text transformation inside PostgreSQL; protect transported strings with server TLS and stored text/indexes with storage-level encryption.",
+      "keyAndCredentialHandling": "No extension-specific encryption keys or credentials are stored by icu_ext; rely on host key management for TLS private keys and volume encryption.",
+      "rotationAndRenewal": "Rotating TLS certificates or OS/storage encryption keys requires no icu_ext data migration; re-establish sessions and confirm locale-sensitive queries behave identically.",
+      "leakagePrevention": "Avoid placing sensitive plaintext values directly in error-generating collation inputs or diagnostic logs when testing custom ICU rules.",
+      "verificationItems": [
+        "Verify icu_ext text operations succeed under TLS-enforced client connections.",
+        "Confirm storage key rotation does not affect ICU collation index scans.",
+        "Ensure diagnostic logs avoid exposing sensitive sample strings."
+      ]
+    },
+    {
+      "unitId": "icu_ext-ja-encryption-key-mgmt-v1",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "icu_extはPostgreSQL内部で照合順序・ロケール・文字列変換を行うため、通信中文字列はサーバーTLSで、保存データやインデックスはストレージ暗号化で保護します。",
+      "keyAndCredentialHandling": "icu_ext固有の暗号鍵や認証情報は保持しないため、TLS秘密鍵およびボリューム暗号化はホスト側の鍵管理に委ねます。",
+      "rotationAndRenewal": "TLS証明書やストレージ暗号化鍵のローテーションはicu_extのデータ移行を伴いません。セッション再接続後にロケール依存クエリが同様に動作することを確認します。",
+      "leakagePrevention": "カスタムICUルールの検証時に、機微な平文値をエラー誘発入力や診断ログへ直接含めないようにします。",
+      "verificationItems": [
+        "TLS必須接続でicu_extの文字列処理が正常に動作することを確認する。",
+        "ストレージ鍵更新後もICU照合インデックス検索に影響がないことを確認する。",
+        "診断ログに機微なサンプル文字列が露出しないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "odbc_fdw-en-encryption-key-mgmt-v1",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Outbound ODBC traffic crosses network boundaries to external databases; enforce TLS/encryption in both the ODBC DSN/driver settings and client-to-PostgreSQL TLS.",
+      "keyAndCredentialHandling": "External DSN entries, user mappings, and authentication material must be tightly restricted; never store plaintext remote credentials in version-controlled SQL scripts or broadly readable views.",
+      "rotationAndRenewal": "Coordinate remote credential and CA/TLS certificate rotation across both the target database and PostgreSQL user mappings/DSN files to avoid prolonged authentication outages.",
+      "leakagePrevention": "Restrict visibility of foreign server options and user mapping catalogs, and scrub connection strings from error messages, logs, and support bundles.",
+      "verificationItems": [
+        "Verify outbound ODBC connections reject unencrypted fallback when TLS is required.",
+        "Confirm rotated remote credentials work via updated user mapping without plaintext leaks in logs.",
+        "Check that non-admin roles cannot inspect foreign server connection options."
+      ]
+    },
+    {
+      "unitId": "odbc_fdw-ja-encryption-key-mgmt-v1",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "外部DBへのODBC通信はネットワーク境界をまたぐため、クライアント〜PostgreSQL間のTLSに加え、ODBC DSN／ドライバ設定でもTLS暗号化を必須化します。",
+      "keyAndCredentialHandling": "外部DSN定義・ユーザーマッピング・認証情報の権限を厳格に制限し、平文の接続認証情報をリポジトリ管理下のSQLや広範に参照可能なビューへ残さないようにします。",
+      "rotationAndRenewal": "接続先DBとPostgreSQL側のユーザーマッピング／DSNファイル間で認証情報およびCA・TLS証明書の更新を協調させ、認証エラーによる停止を防ぎます。",
+      "leakagePrevention": "外部サーバーオプションやユーザーマッピングの参照権限を限定し、エラーメッセージ・ログ・サポート資料から接続文字列を除外します。",
+      "verificationItems": [
+        "TLS必須時に非暗号化へのフォールバックが拒否されることを確認する。",
+        "更新後の認証情報でユーザーマッピング経由の接続が成功し、ログに平文が残らないことを確認する。",
+        "一般ロールから外部サーバー接続オプションが閲覧できないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_graphql-en-encryption-key-mgmt-v1",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "GraphQL payloads sent through PostgreSQL functions often carry user or business data; terminate TLS at the API gateway and enforce TLS on database connections.",
+      "keyAndCredentialHandling": "pg_graphql does not hold its own encryption keys; protect JWT signing keys, API tokens, and TLS private keys in the external identity/gateway layer rather than inside table defaults.",
+      "rotationAndRenewal": "When rotating API gateway TLS certificates or token signing keys, confirm pg_graphql callers continue passing valid session claims without caching stale credentials.",
+      "leakagePrevention": "Prevent introspection or overly broad GraphQL error payloads from disclosing internal column names, encrypted field internals, or sensitive values in logs.",
+      "verificationItems": [
+        "Verify GraphQL function calls run strictly over TLS-protected channels.",
+        "Confirm error responses and query logs do not leak sensitive payload fields.",
+        "Test gateway certificate/token rotation end-to-end against pg_graphql queries."
+      ]
+    },
+    {
+      "unitId": "pg_graphql-ja-encryption-key-mgmt-v1",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "PostgreSQL関数経由で処理されるGraphQLペイロードには業務データやユーザー情報が含まれることが多いため、APIゲートウェイ終端TLSとDB接続TLSの両方を強制します。",
+      "keyAndCredentialHandling": "pg_graphql自体は暗号鍵を保持しません。トークン署名鍵・APIトークン・TLS秘密鍵はテーブル既定値などではなく外部ID基盤／ゲートウェイ層で管理します。",
+      "rotationAndRenewal": "APIゲートウェイのTLS証明書や署名鍵をローテーションする際、古い認証情報をキャッシュせず有効なセッションクレームでpg_graphql呼び出しが継続することを確認します。",
+      "leakagePrevention": "イントロスペクションや過剰なエラー詳細から、内部列名・暗号化列の構造・機微ペイロード値がログや応答へ漏洩しないようにします。",
+      "verificationItems": [
+        "GraphQL関数呼び出しがTLS保護経路のみで実行されることを確認する。",
+        "エラー応答およびクエリログに機微フィールドが露出しないことを確認する。",
+        "ゲートウェイ証明書／トークン更新後にpg_graphqlクエリが疎通することを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_hashids-en-encryption-key-mgmt-v1",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Hashids are reversible obfuscation encodings, NOT cryptographic encryption; always protect Hashid-bearing traffic with TLS and stored identifiers with proper encryption if confidential.",
+      "keyAndCredentialHandling": "Do not treat Hashids salt strings as strong encryption keys; restrict access to salt values if obfuscation consistency matters, and avoid hardcoding production salts in public repos.",
+      "rotationAndRenewal": "Changing a Hashids salt alters all newly generated IDs and breaks decoding of old tokens; plan dual-read mapping windows before any salt change.",
+      "leakagePrevention": "Never rely on Hashids alone to hide authorization boundaries or sensitive primary keys; enforce access checks and keep salt values out of query logs.",
+      "verificationItems": [
+        "Confirm Hashids is documented as obfuscation only, never encryption.",
+        "Verify authorization checks remain enforced even when a decoded numeric ID is known.",
+        "Test salt-change transition plan in staging without breaking existing encoded ID lookups."
+      ]
+    },
+    {
+      "unitId": "pg_hashids-ja-encryption-key-mgmt-v1",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "Hashidsは可逆な難読化エンコードであり暗号化ではありません。通信経路はTLSで保護し、識別子自体に機密性がある場合は別途暗号化を適用します。",
+      "keyAndCredentialHandling": "Hashidsのソルト文字列を強固な暗号鍵として扱わないでください。難読化の一貫性が必要な場合はソルト参照権限を絞り、本番ソルトを公開リポジトリへ直書きしないようにします。",
+      "rotationAndRenewal": "ソルトを変更すると新規生成IDが変化し既存トークンの復号ができなくなるため、変更前に新旧両読みの移行期間を設計します。",
+      "leakagePrevention": "認可境界や機微な主キー保護をHashidsのみに依存せず、アクセス制御を徹底しクエリログからソルト値を除外します。",
+      "verificationItems": [
+        "Hashidsが難読化用途であり暗号化ではない旨が運用手順に明記されていることを確認する。",
+        "復号後の数値IDが推測されても認可チェックが機能することを確認する。",
+        "ステージングでソルト変更時の既存ID互換移行手順を検証する。"
+      ]
+    },
+    {
+      "unitId": "pg_jieba-en-encryption-key-mgmt-v1",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Tokenization and full-text search run locally inside PostgreSQL; protect client queries and returned snippets with TLS and stored search vectors with storage-level encryption.",
+      "keyAndCredentialHandling": "pg_jieba does not manage cryptographic keys; dictionary files on disk should inherit OS-level integrity and access controls alongside volume encryption.",
+      "rotationAndRenewal": "Rotating TLS certificates or storage encryption keys requires no dictionary rebuild; restart or reconnect affected clients and confirm search results match.",
+      "leakagePrevention": "Search vectors (tsvector) can still reveal sensitive words from encrypted source columns; avoid indexing highly sensitive plaintext terms unless required and authorized.",
+      "verificationItems": [
+        "Verify full-text search queries succeed over TLS-enforced connections.",
+        "Confirm OS permissions prevent unauthorized modification of custom dictionary files.",
+        "Review indexed columns to ensure confidential plaintext is not exposed via tsvector."
+      ]
+    },
+    {
+      "unitId": "pg_jieba-ja-encryption-key-mgmt-v1",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "形態素解析および全文検索はPostgreSQL内部で実行されるため、検索クエリ・スニペット通信はTLSで、保存済み検索ベクトルはストレージ暗号化で保護します。",
+      "keyAndCredentialHandling": "pg_jiebaは暗号鍵を管理しません。ディスク上の辞書ファイルはボリューム暗号化と合わせてOSレベルの整合性・アクセス制御で保護します。",
+      "rotationAndRenewal": "TLS証明書やストレージ暗号化鍵の更新で辞書再構築は不要です。再接続後に検索結果が変わらないことを確認します。",
+      "leakagePrevention": "暗号化対象列から生成した検索ベクトル（tsvector）にも語彙情報が残りうるため、機微な平文語彙は不要かつ未認可のインデックス対象に含めないようにします。",
+      "verificationItems": [
+        "TLS必須接続上で全文検索クエリが成功することを確認する。",
+        "カスタム辞書ファイルへの不正変更がOS権限で防止されていることを確認する。",
+        "機微な平文がtsvector経由で露出しないよう対象列を見直す。"
+      ]
+    },
+    {
+      "unitId": "pg_jsonschema-en-encryption-key-mgmt-v1",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "JSON validation executes in-database on submitted payloads; protect sensitive JSON documents in transit with TLS and at rest with volume/column encryption.",
+      "keyAndCredentialHandling": "pg_jsonschema does not store cryptographic keys; if JSON fields carry encrypted envelopes, ensure validation schemas enforce structural rules without demanding plaintext keys.",
+      "rotationAndRenewal": "TLS certificate and storage key rotation do not alter JSON schema check constraints; reconnect clients and verify insert/update validation still passes.",
+      "leakagePrevention": "Validation errors may echo portions of rejected JSON payloads; configure logging and client error handling so confidential attributes are redacted before emission.",
+      "verificationItems": [
+        "Verify JSON schema validation succeeds under TLS-enforced connections.",
+        "Confirm constraint violation logs do not leak sensitive JSON attribute values.",
+        "Ensure schema checks remain compatible with encrypted-field JSON structures."
+      ]
+    },
+    {
+      "unitId": "pg_jsonschema-ja-encryption-key-mgmt-v1",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "JSONスキーマ検証はDB内で投入ペイロードに対して実行されるため、機微なJSON文書は通信時TLSおよび保存時ボリューム／列暗号化で保護します。",
+      "keyAndCredentialHandling": "pg_jsonschemaは暗号鍵を保持しません。JSON内に暗号化エンベロープを持たせる場合、検証スキーマが平文鍵や平文値を要求しない構造にします。",
+      "rotationAndRenewal": "TLS証明書やストレージ鍵の更新はJSONスキーマCHECK制約を変更しません。クライアント再接続後に登録・更新検証が正常に動作することを確認します。",
+      "leakagePrevention": "検証エラー時に拒否されたJSONの一部がログへ出力されうるため、機微属性が外部へ露出する前にマスクする構成を確認します。",
+      "verificationItems": [
+        "TLS必須接続上でJSONスキーマ検証が成功することを確認する。",
+        "制約違反ログに機微なJSON属性値が漏洩しないことを確認する。",
+        "暗号化フィールドを含むJSON構造とスキーマ制約が両立することを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_parquet-en-encryption-key-mgmt-v1",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Parquet import/export moves data to local files or remote object storage; enforce HTTPS/TLS for remote object stores and server TLS for PostgreSQL client transfers.",
+      "keyAndCredentialHandling": "External object-storage credentials and KMS encryption keys must stay outside SQL scripts and tables; use short-lived credentials or tightly scoped host/role configuration.",
+      "rotationAndRenewal": "Rotate object-storage access keys, KMS data-encryption keys, and TLS trust bundles regularly, verifying both export and read-back paths immediately afterward.",
+      "leakagePrevention": "Apply bucket/file-level encryption by default and restrict OS/bucket read permissions on exported Parquet files so unencrypted copies are never left in temp directories.",
+      "verificationItems": [
+        "Verify remote Parquet transfers fail if TLS is disabled.",
+        "Confirm rotated object-storage credentials succeed for both copy-out and copy-in tests.",
+        "Check temporary staging paths do not retain unencrypted Parquet exports."
+      ]
+    },
+    {
+      "unitId": "pg_parquet-ja-encryption-key-mgmt-v1",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "Parquet入出力はローカルファイルや外部オブジェクトストレージへデータを移動するため、外部ストレージ通信のTLSとクライアント〜PostgreSQL間TLSの双方を強制します。",
+      "keyAndCredentialHandling": "外部ストレージ認証情報およびKMS暗号化鍵はSQLスクリプトやテーブルに埋め込まず、短寿命資格情報または権限を絞ったホスト／ロール設定で管理します。",
+      "rotationAndRenewal": "オブジェクトストレージのアクセス鍵・KMS鍵・TLS信頼ストアを定期更新し、更新直後にエクスポートと再読み込みの双方を検証します。",
+      "leakagePrevention": "出力先バケット／ファイルの暗号化を既定とし、OSおよびバケット権限を絞って一時ディレクトリへ非暗号化コピーが残らないようにします。",
+      "verificationItems": [
+        "TLS無効時にリモートParquet転送が失敗することを確認する。",
+        "更新後の外部ストレージ資格情報で入出力テストが成功することを確認する。",
+        "一時ディレクトリに非暗号化Parquetファイルが残存しないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_similarity-en-encryption-key-mgmt-v1",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Similarity functions compute scores inside PostgreSQL; protect compared strings in transit via TLS and at rest via storage-level encryption.",
+      "keyAndCredentialHandling": "pg_similarity has no internal key storage or external credential hooks; rely on server TLS and host encryption key lifecycle controls.",
+      "rotationAndRenewal": "Certificate and storage key rotations require no extension reconfiguration; verify similarity queries continue returning consistent scores after reconnection.",
+      "leakagePrevention": "Similarity scores and threshold probing can inadvertently infer sensitive stored strings if exposed to unauthorized users; restrict query access to authorized roles.",
+      "verificationItems": [
+        "Verify similarity queries execute over TLS-enforced sessions.",
+        "Confirm non-authorized roles cannot probe sensitive string columns via similarity functions.",
+        "Check query logs avoid storing sensitive comparison literals."
+      ]
+    },
+    {
+      "unitId": "pg_similarity-ja-encryption-key-mgmt-v1",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "類似度関数はPostgreSQL内部でスコアを算出するため、比較対象文字列の通信はTLSで、保存データはストレージ暗号化で保護します。",
+      "keyAndCredentialHandling": "pg_similarityは内部鍵保管や外部認証情報機構を持たないため、サーバーTLSとホスト暗号鍵のライフサイクル管理に依存します。",
+      "rotationAndRenewal": "証明書やストレージ鍵の更新で拡張の再設定は不要です。再接続後に類似度クエリが一貫したスコアを返すことを確認します。",
+      "leakagePrevention": "類似度スコアの閾値プロービングにより、未認可利用者が保存文字列を推測できる恐れがあるため、機微列に対する関数実行権限を認可ロールに限定します。",
+      "verificationItems": [
+        "TLS必須セッション上で類似度クエリが実行できることを確認する。",
+        "未認可ロールが類似度関数で機微文字列列を探れないことを確認する。",
+        "クエリログに機微な比較リテラルが残らないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_stat_kcache-en-encryption-key-mgmt-v1",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "pg_stat_kcache exposes OS resource telemetry joined with query statistics; restrict monitoring connections to TLS-protected internal networks.",
+      "keyAndCredentialHandling": "No cryptographic keys are stored by pg_stat_kcache; protect monitoring collector credentials and TLS client certificates used to scrape statistics views.",
+      "rotationAndRenewal": "Rotating collector credentials or server TLS certificates requires reconnecting telemetry scrapers; confirm metric continuity without gaps or stale auth failures.",
+      "leakagePrevention": "Paired with statement statistics, telemetry views can reveal query shapes and operational metadata; grant read access only to designated observability roles.",
+      "verificationItems": [
+        "Verify telemetry scrapers read pg_stat_kcache views over TLS only.",
+        "Confirm non-monitoring roles cannot inspect sensitive execution statistics.",
+        "Test monitoring credential rotation with zero prolonged scrape failures."
+      ]
+    },
+    {
+      "unitId": "pg_stat_kcache-ja-encryption-key-mgmt-v1",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "pg_stat_kcacheはクエリ統計と結合されたOSリソーステレメトリを公開するため、監視接続をTLS保護された内部ネットワークに限定します。",
+      "keyAndCredentialHandling": "pg_stat_kcacheは暗号鍵を保持しません。統計ビューを取得する監視コレクタの認証情報およびTLSクライアント証明書を適切に保護します。",
+      "rotationAndRenewal": "コレクタ認証情報やサーバーTLS証明書の更新時は監視スクレイパーを再接続させ、欠損や認証エラーが残らないことを確認します。",
+      "leakagePrevention": "実行統計と組み合わせることでクエリ傾向や運用メタ情報が把握されうるため、参照権限を専任の観測ロールのみに付与します。",
+      "verificationItems": [
+        "監視コレクタがTLS経由でのみpg_stat_kcacheビューを参照することを確認する。",
+        "非監視ロールから機微な実行統計が見えないことを確認する。",
+        "監視認証情報更新後もスクレイプが継続することを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_statsinfo-en-encryption-key-mgmt-v1",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "pg_statsinfo stores operational snapshots and can ship data to a repository database; enforce TLS on both local agent-to-DB and remote repository connections.",
+      "keyAndCredentialHandling": "Protect repository connection credentials, TLS certificates, and log-parsing permissions outside shared SQL scripts; limit OS access to snapshot configuration files.",
+      "rotationAndRenewal": "When rotating repository credentials or TLS certificates, update the statsinfo collector config and verify snapshot writes resume cleanly.",
+      "leakagePrevention": "Captured logs, GUC snapshots, and SQL text can inadvertently carry sensitive literals; review log redaction settings and restrict repository read access.",
+      "verificationItems": [
+        "Verify remote statsinfo repository links enforce TLS encryption.",
+        "Confirm snapshot configuration files are unreadable by unauthorized OS accounts.",
+        "Review stored snapshots for unintended plaintext credentials or literals."
+      ]
+    },
+    {
+      "unitId": "pg_statsinfo-ja-encryption-key-mgmt-v1",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "pg_statsinfoは運用スナップショットを保持しリポジトリDBへ送信できるため、ローカル接続およびリモートリポジトリ接続の双方でTLSを強制します。",
+      "keyAndCredentialHandling": "リポジトリ接続認証情報・TLS証明書・ログ読取権限を共有SQLスクリプト外で管理し、スナップショット設定ファイルのOSアクセス権を厳格に絞ります。",
+      "rotationAndRenewal": "リポジトリ認証情報やTLS証明書を更新する際はコレクタ設定を更新し、スナップショット書込が正常に再開することを確認します。",
+      "leakagePrevention": "収集ログ・GUCスナップショット・SQLテキストに機微リテラルが混入しうるため、マスキング設定とリポジトリ参照権限を点検します。",
+      "verificationItems": [
+        "リモートstatsinfoリポジトリ接続がTLS必須であることを確認する。",
+        "設定ファイルを未認可OSアカウントが読めないことを確認する。",
+        "保存済みスナップショットに意図しない平文認証情報やリテラルがないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_tokenizer-en-encryption-key-mgmt-v1",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Tokenization executes on text payloads within PostgreSQL; secure client queries/results with TLS and stored token arrays with disk-level encryption.",
+      "keyAndCredentialHandling": "pg_tokenizer does not store cryptographic keys; if external tokenizer models or vocabulary assets are deployed, verify file integrity and restrict write permissions.",
+      "rotationAndRenewal": "Rotating server TLS certificates or volume encryption keys does not alter token IDs; reconnect clients and verify tokenization outputs remain deterministic.",
+      "leakagePrevention": "Token arrays can reconstruct significant portions of original text if vocabulary mappings are known; treat token columns with the same classification as source text.",
+      "verificationItems": [
+        "Verify tokenization calls run over TLS-enforced connections.",
+        "Confirm OS permissions protect tokenizer assets from unauthorized replacement.",
+        "Ensure token output columns carry access controls matching the source text."
+      ]
+    },
+    {
+      "unitId": "pg_tokenizer-ja-encryption-key-mgmt-v1",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "トークン化処理はPostgreSQL内のテキストに対して実行されるため、通信はTLSで、保存済みトークン配列はディスク暗号化で保護します。",
+      "keyAndCredentialHandling": "pg_tokenizerは暗号鍵を保持しません。外部モデルや語彙資産を配置する場合はファイル整合性と書込権限の制限を徹底します。",
+      "rotationAndRenewal": "サーバーTLS証明書やボリューム暗号化鍵の更新でトークンIDは変化しません。再接続後に決定論的な出力が維持されることを確認します。",
+      "leakagePrevention": "語彙マッピングが既知であればトークン配列から原文の多くを復元できる可能性があるため、元テキストと同等の機密区分で保護します。",
+      "verificationItems": [
+        "TLS必須接続上でトークン化処理が実行されることを確認する。",
+        "トークン化資産の不正差替がOS権限で防止されていることを確認する。",
+        "トークン列のアクセス制御が元テキストと同水準であることを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_uuidv7-en-encryption-key-mgmt-v1",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "UUIDv7 identifiers are generated inside PostgreSQL and embed a creation timestamp; protect traffic with TLS and stored columns with encryption if identifiers are sensitive.",
+      "keyAndCredentialHandling": "pg_uuidv7 requires no cryptographic keys; do not treat UUIDv7 values as security tokens or unguessable bearer credentials.",
+      "rotationAndRenewal": "TLS certificate and storage encryption key rotation do not affect UUIDv7 generation; verify inserts succeed after reconnection.",
+      "leakagePrevention": "Because UUIDv7 contains an ordered timestamp prefix, exposing raw UUIDv7 values externally can leak record creation timing and approximate volume trends.",
+      "verificationItems": [
+        "Confirm UUIDv7 is not used as an authentication or bearer token.",
+        "Verify record creation timing exposure is acceptable where UUIDv7 is externally visible.",
+        "Confirm generation succeeds normally over TLS-enforced connections."
+      ]
+    },
+    {
+      "unitId": "pg_uuidv7-ja-encryption-key-mgmt-v1",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "UUIDv7識別子はPostgreSQL内で生成され生成時刻を内包します。通信はTLSで保護し、識別子自体が機微な場合は保存列の暗号化を適用します。",
+      "keyAndCredentialHandling": "pg_uuidv7は暗号鍵を必要としませんが、UUIDv7値をセキュリティトークンや推測不能なベアラー資格情報として扱わないでください。",
+      "rotationAndRenewal": "TLS証明書およびストレージ暗号化鍵の更新はUUIDv7生成に影響しません。再接続後にINSERTが正常に成功することを確認します。",
+      "leakagePrevention": "UUIDv7は先頭部に順序付きタイムスタンプを含むため、外部へそのまま公開すると作成時刻や登録量の傾向が推測されうる点に留意します。",
+      "verificationItems": [
+        "UUIDv7が認証トークンやベアラー資格情報として使われていないことを確認する。",
+        "外部公開されるUUIDv7の作成時刻露出が要件上許容されることを確認する。",
+        "TLS必須接続上でUUIDv7生成が正常動作することを確認する。"
+      ]
+    },
+    {
+      "unitId": "sqlite_fdw-en-encryption-key-mgmt-v1",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "sqlite_fdw reads local SQLite database files; client-to-PostgreSQL traffic needs TLS, while the backing SQLite file depends on host filesystem/volume encryption.",
+      "keyAndCredentialHandling": "Protect OS-level disk encryption keys and file permissions for the SQLite file, journal/WAL files, and backups; sqlite_fdw itself does not implement transparent file encryption.",
+      "rotationAndRenewal": "When rotating host disk encryption keys or migrating to encrypted storage, verify PostgreSQL retains least-privilege read/write access to the SQLite file and sidecar files.",
+      "leakagePrevention": "SQLite WAL/SHM/journal sidecar files hold unencrypted row images unless the underlying volume is encrypted; keep all sidecar files inside the same protected directory.",
+      "verificationItems": [
+        "Verify the SQLite file and WAL/journal files reside on encrypted storage.",
+        "Confirm OS permissions restrict SQLite file access to the PostgreSQL service account.",
+        "Test reads/writes over TLS-enforced PostgreSQL client connections."
+      ]
+    },
+    {
+      "unitId": "sqlite_fdw-ja-encryption-key-mgmt-v1",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "sqlite_fdwはローカルSQLiteファイルを参照するため、クライアント〜PostgreSQL間はTLS、背後のSQLiteファイルはホストのファイルシステム／ボリューム暗号化で保護します。",
+      "keyAndCredentialHandling": "SQLite本体・ジャーナル／WALファイル・バックアップのOS暗号鍵とファイル権限を保護します。sqlite_fdw自体は透過的ファイル暗号化を提供しません。",
+      "rotationAndRenewal": "ホストのディスク暗号鍵更新や暗号化ストレージ移行時は、PostgreSQLサービスアカウントがSQLite本体と付随ファイルに最小権限でアクセスできることを確認します。",
+      "leakagePrevention": "ボリュームが非暗号化の場合、SQLiteのWAL／SHM／ジャーナルファイルに平文行イメージが残りうるため、すべての付随ファイルを同一の保護ディレクトリに収めます。",
+      "verificationItems": [
+        "SQLiteファイルおよびWAL／ジャーナルファイルが暗号化領域にあることを確認する。",
+        "OS権限がPostgreSQLサービスアカウントのみに限定されていることを確認する。",
+        "TLS必須のPostgreSQL接続上で読み書きが成功することを確認する。"
+      ]
+    },
+    {
+      "unitId": "vectorscale-en-encryption-key-mgmt-v1",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Vector embeddings and similarity queries often derive from sensitive user content; protect client queries/results with TLS and stored tables/DiskANN indexes with volume encryption.",
+      "keyAndCredentialHandling": "vectorscale does not manage its own encryption keys; rely on host storage encryption, backup key management, and TLS certificate lifecycle controls.",
+      "rotationAndRenewal": "Rotating TLS certificates or storage encryption keys requires no DiskANN index rebuild; confirm approximate nearest-neighbor queries succeed after reconnect.",
+      "leakagePrevention": "Embeddings and DiskANN index pages can encode semantic traces of source text; classify vector tables and indexes at the same sensitivity level as source content.",
+      "verificationItems": [
+        "Verify vector similarity queries execute over TLS-enforced connections.",
+        "Confirm DiskANN index storage resides on encrypted volumes and backups.",
+        "Ensure access controls on vector tables match the underlying source content."
+      ]
+    },
+    {
+      "unitId": "vectorscale-ja-encryption-key-mgmt-v1",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "ベクトル埋め込みや類似検索クエリは機微なユーザーコンテンツ由来であることが多いため、通信はTLSで、テーブルおよびDiskANNインデックスはボリューム暗号化で保護します。",
+      "keyAndCredentialHandling": "vectorscale独自の暗号鍵管理機能はないため、ホスト側のストレージ暗号化・バックアップ鍵管理・TLS証明書ライフサイクル管理に依存します。",
+      "rotationAndRenewal": "TLS証明書やストレージ暗号化鍵の更新でDiskANNインデックス再構築は不要です。再接続後に近傍探索クエリが正常応答することを確認します。",
+      "leakagePrevention": "埋め込みベクトルおよびDiskANNインデックスページには元テキストの意味情報が反映されうるため、元データと同等の機密区分で管理します。",
+      "verificationItems": [
+        "TLS必須接続上でベクトル類似検索クエリが成功することを確認する。",
+        "DiskANNインデックス領域およびバックアップが暗号化されていることを確認する。",
+        "ベクトルテーブルのアクセス制御が元コンテンツと同水準であることを確認する。"
+      ]
+    },
+    {
+      "unitId": "zhparser-en-encryption-key-mgmt-v1",
+      "extension": "zhparser",
+      "version": "2.3",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "inTransitAndAtRest": "Chinese text segmentation runs inside PostgreSQL; protect search queries and returned snippets with TLS and stored tsvector/dictionary data with volume encryption.",
+      "keyAndCredentialHandling": "zhparser has no internal key manager; protect custom dictionary files with OS permissions, integrity checks, and host-level disk encryption.",
+      "rotationAndRenewal": "TLS certificate and storage key rotations require no zhparser dictionary rebuild; reconnect clients and verify segmented search queries match baseline behavior.",
+      "leakagePrevention": "Full-text vectors built from sensitive Chinese documents still expose term presence; restrict indexing and search view access to authorized roles only.",
+      "verificationItems": [
+        "Verify segmented full-text search queries succeed over TLS-enforced connections.",
+        "Confirm custom dictionary files cannot be modified by unprivileged OS users.",
+        "Review indexed text columns to prevent unintended exposure via tsvector."
+      ]
+    },
+    {
+      "unitId": "zhparser-ja-encryption-key-mgmt-v1",
+      "extension": "zhparser",
+      "version": "2.3",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "inTransitAndAtRest": "中国語テキスト分割はPostgreSQL内部で実行されるため、検索クエリ・スニペット通信はTLSで、保存済みtsvectorや辞書データはボリューム暗号化で保護します。",
+      "keyAndCredentialHandling": "zhparserは内部鍵管理機能を持たないため、カスタム辞書ファイルはOS権限・整合性確認・ホストレベルのディスク暗号化で保護します。",
+      "rotationAndRenewal": "TLS証明書やストレージ鍵の更新でzhparser辞書の再構築は不要です。再接続後に分割検索結果が基準動作と一致することを確認します。",
+      "leakagePrevention": "機微な中国語文書から生成した全文検索ベクトルにも語句の存在情報が残りうるため、インデックス作成と検索ビューの参照権限を認可ロールに限定します。",
+      "verificationItems": [
+        "TLS必須接続上で分割全文検索クエリが成功することを確認する。",
+        "カスタム辞書ファイルを非特権OSユーザーが変更できないことを確認する。",
+        "tsvector経由で意図しない語句情報が露出しないよう対象列を見直す。"
+      ]
+    }
+  ]
+}
