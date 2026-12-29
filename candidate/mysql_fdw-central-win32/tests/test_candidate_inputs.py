@@ -53,6 +53,13 @@ class CandidateInputs(unittest.TestCase):
             self.assertEqual(lic["generatedSource"], "buildOutput")
             self.assertEqual(lic["generatedPath"], lic["repositoryPath"])
             self.assertEqual(hashlib.sha256((root / lic["repositoryPath"]).read_bytes()).hexdigest(), lic["sha256"])
+    def test_fixed_upstream_ref_zip_name_readback_and_cleanup(self):
+        # Common Build Get-WindowsPackageAssetName uses upstreamRef, not version.
+        expected = f'{manifest["name"]}-{manifest["upstream"]["ref"]}-pg{pins["pgMajor"]}-windows-x64.zip'
+        self.assertEqual(expected, "mysql_fdw-REL-2_10_0-pg18-windows-x64.zip")
+        workflow = (root.parents[1] / ".github/workflows/mysql_fdw-win32-probe.yml").read_text()
+        paths = re.findall(r"(?m)^\s*\$zip=Join-Path [^\r\n]+?['\"](?:build-overlay/)?dist/([^'\"]+\.zip)['\"]\s*$", workflow)
+        self.assertEqual(paths, [expected, expected])
     def test_native_sql_markers(self):
         sql = (root / "tests/fixture.sql").read_text()
         self.assertEqual(re.findall(r"SELECT 'MYSQL_ASSERT:([a-z0-9-]+)'", sql), pins["functionalAssertions"])
