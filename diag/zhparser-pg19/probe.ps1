@@ -93,6 +93,7 @@ try {
   }
   foreach ($k in $stmts.Keys) {
     if ($k -eq 'baseline-file') {
+      [void](Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',"$port",'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-c','DROP EXTENSION zhparser CASCADE;') 40 'drop-ext')
       $ok = Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',"$port",'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-c',"SET statement_timeout='20s';",'-f',"$PWD/buildsrc/extensions/zhparser/tests/baseline-smoke.sql") 40 $k
     } else {
       $ok = Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',"$port",'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-c',"SET statement_timeout='20s'; $($stmts[$k])") 40 $k
