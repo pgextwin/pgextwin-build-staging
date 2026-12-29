@@ -19,7 +19,7 @@
     "exactSmokeSubphase": null
   },
   "patch": {
-    "sha256": "3a5762459cb50a93e8764836741d3e6227a6563abd32ede163d489900d588887",
+    "sha256": "436dbec66748349c819426596b2a3cc358c516bdc6197e30fface2a26e49d118",
     "files": [
       {
         "path": "scripts/central-package.py",
@@ -29,16 +29,17 @@
       {
         "path": "extensions/zhparser/tests/smoke-test.ps1",
         "before": "5a854410df09c062845e3ea6e8b7512404cdb9b236daa12547e125363fc6550b",
-        "after": "0b6818589577a227851a51e8b639ea83d43c4d8a5bd4f0470938a7dadd93e6eb"
+        "after": "c1738121407b2cb160139e83d81bfa627ae48a200badd156fd764b8d531dbe58"
       }
     ]
   },
   "verification": {
-    "actualPublicPinnedApplyReverse": "PASS 2/2",
+    "actualPublicPinnedApplyReverse": "PASS 2/2 (repeated against immutable public source)",
     "yamlAndPythonSyntax": "PASS",
     "staticBindings": "PASS 12/12",
     "linuxSubprocessModel": "PASS 4/4",
-    "windowsRuntime": "not run"
+    "windowsRuntime": "prior diagnostic executed; current observation not run",
+    "crashLogStatic": "PASS 10/10"
   },
   "dispatch": {
     "workflow": "zhparser-pg19-hang-probe.yml",
@@ -51,5 +52,25 @@
   "formalInclusion": false,
   "signature": false,
   "publication": false,
-  "rawPackageUploaded": false
+  "rawPackageUploaded": false,
+  "priorDiagnostic": {
+    "run": 52494962884,
+    "job": 162402224408,
+    "head": "1b0f05e2c5cf2c0832abe92fbd4f25578bfe733e",
+    "status": "failure",
+    "receiptArtifactId": 18133392767,
+    "receiptBytes": 472,
+    "receiptSha256": "138beb8a5ac1b2ff0a0eef0a3dce192bf9edb1d2d954adf2e10c19c18b2147b6",
+    "receiptStatus": "HOLD",
+    "hangReproduced": false,
+    "initdb": "pass",
+    "baselineStart": "pass",
+    "baselineSmoke": "server closed connection unexpectedly at baseline-smoke.sql:12",
+    "stop": "pg_ctl: server does not shut down",
+    "rawPackageUploaded": false,
+    "receiptCleanupScope": "scratch ZIP only",
+    "rootCause": null,
+    "knownApiDeclarationChange": "get_database_name moved from commands/dbcommands.h to utils/lsyscache.h in PG19; return type and function symbol unchanged; no actual implicit declaration warning",
+    "nextObservation": "owned partial baseline result and postgres.log tails before and after existing cleanup; no SQL/native functionality change"
+  }
 }
