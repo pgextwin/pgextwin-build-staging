@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$ConfigPath)
+param([Parameter(Mandatory=$true)][string]$ConfigPath,[switch]$IsolatedCentralDriver)
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
 $r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
@@ -63,7 +63,20 @@ try {
  $central=(Resolve-Path (Join-Path $PSScriptRoot '../pg_jsonschema-central-win32')).Path
  $r.stage='central-adapter'
  $buildOutput=Join-Path $root 'central-build'
- $adapter=& (Join-Path $central 'adapter.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $buildOutput -PostgreSqlMajor 18
+ if ($IsolatedCentralDriver) {
+  # The original pinned native host provisions all tools once. Only the same four non-secret
+  # toolchain inputs accepted by the common host cross its isolated build boundary.
+  $rustupHome=if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+  $extras=Join-Path $root 'central-extra-env.json'
+  [ordered]@{CARGO_HOME=$env:CARGO_HOME;RUSTUP_HOME=$rustupHome;LIBCLANG_PATH=$env:LIBCLANG_PATH;RUSTUP_TOOLCHAIN=$env:RUSTUP_TOOLCHAIN} | ConvertTo-Json -Compress | Set-Content -LiteralPath $extras -Encoding utf8NoBOM
+  $driver=Join-Path $central 'run_central_driver_candidate.py'
+  $adapterResult=Join-Path $root 'central-adapter-result.json'
+  N python.exe @('-B',$driver,'--phase','adapter','--owned-root',$root,'--pg-root',$pgHome,'--upstream',$src,'--build-output',$buildOutput,'--toolchain-env-json',$extras,'--result-json',$adapterResult)
+  $adapter=Get-Content -LiteralPath $adapterResult -Raw | ConvertFrom-Json -AsHashtable
+  $r.isolatedCentralAdapter=$true
+ } else {
+  $adapter=& (Join-Path $central 'adapter.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $buildOutput -PostgreSqlMajor 18
+ }
  foreach ($key in $adapter.Keys) { $r[$key]=$adapter[$key] }
  $lock=$adapter.lock.sha256
  $env:CARGO_NET_OFFLINE='true'
@@ -129,11 +142,23 @@ try {
  $c.smokeSql | Set-Content -LiteralPath $smoke -Encoding utf8
  N (Join-Path $pgBin 'psql.exe') @('-X','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p','55439','-U','postgres','-d','postgres','-f',$smoke)
  $r.stage='functional-guarantee'
- $r.functional = & (Join-Path $PSScriptRoot 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18 -ExistingProbeServer -ExistingProbeDataDir $data
+ if (-not $IsolatedCentralDriver) {
+  $r.functional = & (Join-Path $PSScriptRoot 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18 -ExistingProbeServer -ExistingProbeDataDir $data
+ }
  N (Join-Path $pgBin 'pg_ctl.exe') @('-D',$data,'-m','fast','-w','stop')
  if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) { throw 'probe server still running' }
- $r.functional.serverStopped=$true
- $running=$false;$r.stage='zip';$zip=Join-Path $root 'candidate.zip'
+ $running=$false
+ if ($IsolatedCentralDriver) {
+  # Keep the original representative SQL above, then run the unchanged 30-case fixture
+  # on its own cluster through the actual three-argument common smoke boundary.
+  $smokeResult=Join-Path $root 'central-smoke-result.json'
+  N python.exe @('-B',$driver,'--phase','smoke','--owned-root',$root,'--pg-root',$pgHome,'--pg-port','55439','--result-json',$smokeResult)
+  $r.functional=Get-Content -LiteralPath $smokeResult -Raw | ConvertFrom-Json -AsHashtable
+  $r.isolatedCentralSmoke=$true
+ } else {
+  $r.functional.serverStopped=$true
+ }
+ $r.stage='zip';$zip=Join-Path $root 'candidate.zip'
  Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
  try {
