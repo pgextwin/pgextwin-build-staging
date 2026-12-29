@@ -1,0 +1,129 @@
+name: pg_uuidv7 central MPL source ZIP candidate (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['15', '16', '17', '18', '19']
+      expected_commit:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Verify single candidate slot and initialize receipt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/pg-uuidv7-central-build-input-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cnotin @('15','16','17','18','19') -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') {throw 'Candidate identity differs'}
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;pgMajor=[int]$env:PG_MAJOR;buildBase='93f49fe5102a19fe524049d520467feab73571eb';formalInclusion=$false;signature=$false;rawPackageUploaded=$false;packageScratchRemoved=$false;source=$null} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\uuidv7-mpl-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Checkout existing central Build at #1843 base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '93f49fe5102a19fe524049d520467feab73571eb'
+          path: build-overlay
+          persist-credentials: false
+      - name: Checkout fixed upstream pg_uuidv7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: fboulnois/pg_uuidv7
+          ref: 'a1632a27e8de149c5bad4a40e11d0c4a8db41804'
+          path: upstream-pg_uuidv7
+          persist-credentials: false
+      - name: Apply and exercise existing #1843 input without changing it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $base=(git -C build-overlay rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $base -cne '93f49fe5102a19fe524049d520467feab73571eb') {throw 'Build base differs'}
+          $candidate=(Resolve-Path 'candidate/pg-uuidv7-central-build-input').Path
+          $patch=Join-Path $candidate 'candidate.patch'
+          git -C build-overlay apply --check $patch
+          if ($LASTEXITCODE -ne 0) {throw 'Existing candidate patch does not apply'}
+          git -C build-overlay apply $patch
+          if ($LASTEXITCODE -ne 0) {throw 'Existing candidate patch failed'}
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) {throw 'Existing validator dependency failed'}
+          python -B "$candidate/test_build_input.py" --build-tree build-overlay --upstream-tree upstream-pg_uuidv7
+          if ($LASTEXITCODE -ne 0) {throw 'Existing fixed source/placement tests failed'}
+          git -C build-overlay add -- extensions/pg_uuidv7 THIRD-PARTY-NOTICES.md
+          if ($LASTEXITCODE -ne 0) {throw 'Owned Build overlay git add failed'}
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary exact pg_uuidv7 candidate overlay'
+          if ($LASTEXITCODE -ne 0) {throw 'Owned overlay commit failed'}
+          "UUID_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+      - name: Resolve selected existing PG matrix slot and install pinned PostgreSQL
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $oldOutput=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'pg-uuidv7-mpl-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_uuidv7/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
+          } finally {$env:GITHUB_OUTPUT=$oldOutput}
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) {throw 'Matrix output differs'}
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne [int]$env:PG_MAJOR -or $rows[0].upstreamCommit -cne 'a1632a27e8de149c5bad4a40e11d0c4a8db41804') {throw 'Selected matrix differs'}
+          $row=$rows[0]
+          "UUID_MATRIX=$($row | ConvertTo-Json -Depth 12 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Execute existing central build and read actual nested MPL source ZIP
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\uuidv7-mpl-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-pg_uuidv7'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/pg_uuidv7' -ExtensionConfigPath 'extensions/pg_uuidv7/extension.json' -ExtensionName pg_uuidv7 -UpstreamRepository fboulnois/pg_uuidv7 -MatrixJson $env:UUID_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:UUID_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/pg-uuidv7-central-mpl-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit 'a1632a27e8de149c5bad4a40e11d0c4a8db41804' -ValidateMetadata
+          $zip=Join-Path $buildRoot "dist/pg_uuidv7-v1.8.0-pg$env:PG_MAJOR-windows-x64.zip"
+          $verifyResult="$env:RUNNER_TEMP\uuidv7-mpl-measurement.json"
+          python -B (Join-Path $env:GITHUB_WORKSPACE 'candidate/pg-uuidv7-central-build-input/verify_source_zip.py') --package $zip --extension-root extensions/pg_uuidv7 --upstream-tree $upstream --pgroot $env:PGROOT --receipt $verifyResult
+          if ($LASTEXITCODE -ne 0) {throw 'Actual central corresponding-source ZIP mismatch'}
+          $receipt.source=Get-Content -LiteralPath $verifyResult -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='complete';$receipt.status='PASS';$receipt.functionalScenarios=9
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Remove raw candidate ZIP and build output from owned overlay
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\uuidv7-mpl-receipt.json"
+          if (!(Test-Path -LiteralPath $rp -PathType Leaf)) {throw 'Candidate receipt missing'}
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $zip=Join-Path $env:GITHUB_WORKSPACE "build-overlay/dist/pg_uuidv7-v1.8.0-pg$env:PG_MAJOR-windows-x64.zip"
+          $build=Join-Path $env:GITHUB_WORKSPACE "build-overlay/extensions/pg_uuidv7/build"
+          $measure="$env:RUNNER_TEMP\uuidv7-mpl-measurement.json"
+          foreach ($path in @($zip,$build,$measure)) {if (Test-Path -LiteralPath $path) {Remove-Item -LiteralPath $path -Recurse -Force}}
+          $receipt.packageScratchRemoved=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $build) -and !(Test-Path -LiteralPath $measure)
+          if (!$receipt.packageScratchRemoved) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.packageScratchRemoved) {throw 'Candidate package cleanup incomplete'}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg-uuidv7-pg${{ inputs.pg_major }}-mpl-placement-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/uuidv7-mpl-receipt.json
+          if-no-files-found: error
+          retention-days: 7
