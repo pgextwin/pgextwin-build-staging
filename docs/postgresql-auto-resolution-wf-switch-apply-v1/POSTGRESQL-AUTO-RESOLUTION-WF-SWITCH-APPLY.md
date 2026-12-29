@@ -24,3 +24,9 @@ This draft candidate switches the two immediate-migration staging workflows (`.g
 ## 未検証項目
 1. 未確認: `fleet-rehearsal.yml` 切替後の Windows ランナー初回 `workflow_dispatch` 実測（ポータブル EDB ZIP 展開環境での `invoke-central-build.ps1` 完走確認）
 2. 未確認: `pg_tokenizer-candidate.yml` 切替後の Windows ランナー初回 `workflow_dispatch` 実測（`PG_ROOT` 展開先パスと `adapter.ps1` / `initdb.exe` / `pg_ctl.exe` 完走確認）
+## 更新検知ポリシー（2026-12-29 13:30 JST オーナー決定反映）
+- **進捗**: 内部「CI 警告直接入力」`0/1 → 1/1`（親「PostgreSQL 取得方式【基盤整備】」`3/5` は不変）
+- **比較元（実在ファイル）**: `metadata/postgresql.json`（PG 14〜19 の固定マイナーピン: `14.24` / `15.20` / `16.16` / `17.12` / `18.7` / `19.0`）
+- **実装箇所**: 共通ヘルパー `scripts/warn_postgresql_pin_diff.py` を `scripts/install-postgresql.ps1`（`fleet-rehearsal.yml` 経由）および `.github/workflows/pg_tokenizer-candidate.yml` の双方からビルド開始時の解決直後に非ブロッキング呼び出し。
+- **日本語説明（JA）**: 月 1 回の定期確認およびバッチ開始前の手作業チェックは廃止し、ビルド開始時に `versions.json` で解決した最新マイナー版と `metadata/postgresql.json` の固定ピンを自動比較します。差分がある場合のみ GitHub Actions の `::warning` 注釈とステップサマリー（`GITHUB_STEP_SUMMARY`）へ出力し、ピンの自動書き換えやビルド停止は行いません。警告チェック自体がエラーになった場合も警告記録のみでビルドを継続します。正式生産ビルド（`pgextwin/build`）側への同様の CI 警告導入は次バッチ公開後の一本化時に実施するため、今回は変更しません。
+- **English Explanation (EN)**: Monthly checks and manual pre-batch checks are no longer required. At build start, the workflow compares the latest minor version resolved from `versions.json` against the fixed pin in `metadata/postgresql.json`. When a difference is detected, it emits only a GitHub Actions `::warning` annotation and appends a summary entry to `GITHUB_STEP_SUMMARY`, with no automatic pin updates and no build failure (even if the warning check itself encounters an error). The same CI warning for formal production builds (`pgextwin/build`) is deferred until post-batch unification and is untouched here.

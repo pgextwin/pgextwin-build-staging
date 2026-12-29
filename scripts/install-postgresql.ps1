@@ -44,6 +44,29 @@ if (-not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
 Write-Host "=== PostgreSQL PG$Major resolution receipt ==="
 Get-Content -LiteralPath $receiptPath | ForEach-Object { Write-Host $_ }
 
+# Non-blocking CI pin diff warning (owner decision 2026-12-29 13:30 JST).
+# Compares versions.json-resolved minor against metadata/postgresql.json;
+# emits ::warning + GITHUB_STEP_SUMMARY only, never auto-updates or fails the build.
+try {
+    $warnScript = Join-Path $PSScriptRoot 'warn_postgresql_pin_diff.py'
+    $metadataFile = Join-Path $PSScriptRoot '..\metadata\postgresql.json'
+    $pythonCmd = $null
+    foreach ($cand in @('python', 'python3', 'py')) {
+        $found = Get-Command $cand -ErrorAction SilentlyContinue
+        if ($found) { $pythonCmd = $found.Source; break }
+    }
+    if ($pythonCmd -and (Test-Path -LiteralPath $warnScript -PathType Leaf)) {
+        & $pythonCmd $warnScript --major $Major --metadata $metadataFile --receipt $receiptPath
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "::warning title=PostgreSQL pin check error (PG$Major)::warn_postgresql_pin_diff.py exited $LASTEXITCODE; continuing build."
+        }
+    } else {
+        Write-Host "::warning title=PostgreSQL pin check skipped (PG$Major)::Python or warn_postgresql_pin_diff.py unavailable; continuing build."
+    }
+} catch {
+    Write-Host "::warning title=PostgreSQL pin check error (PG$Major)::$($_.Exception.Message); continuing build."
+}
+
 $zips = @(Get-ChildItem -LiteralPath $dest -Filter '*.zip' -File)
 if ($zips.Count -ne 1) {
     throw "Expected exactly one verified EDB ZIP in $dest, found $($zips.Count)."

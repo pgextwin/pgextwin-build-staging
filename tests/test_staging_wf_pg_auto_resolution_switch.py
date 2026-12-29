@@ -78,5 +78,66 @@ class TestStagingWfPgAutoResolutionSwitch(unittest.TestCase):
                 self.assertNotIn(token.lower(), lowered, f"{path.name} contains {token}")
 
 
+    def test_pin_diff_warning_helper_behavior_and_wiring(self) -> None:
+        import io
+        import json
+        import tempfile
+        from contextlib import redirect_stdout
+        import importlib.util
+
+        warn_script = REPO_ROOT / "scripts" / "warn_postgresql_pin_diff.py"
+        metadata_file = REPO_ROOT / "metadata" / "postgresql.json"
+        self.assertTrue(warn_script.is_file())
+        self.assertTrue(metadata_file.is_file())
+
+        spec = importlib.util.spec_from_file_location("warn_postgresql_pin_diff", warn_script)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # Verify both target workflows wire the non-blocking warning helper
+        self.assertIn("warn_postgresql_pin_diff.py", INSTALL_PS1.read_text(encoding="utf-8"))
+        self.assertIn("warn_postgresql_pin_diff.py", TOKENIZER_WF.read_text(encoding="utf-8"))
+
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+
+            # Case 1: Diff detected (18.8 vs pinned 18.7) -> ::warning + GITHUB_STEP_SUMMARY, exit 0
+            rec_diff = td_path / "receipt_diff.json"
+            rec_diff.write_text(json.dumps({
+                "resolved": [{"major": "18", "minor": 8, "version": "18.8-1", "source": "versions.json", "sha256": "a" * 64}]
+            }), encoding="utf-8")
+            sum_diff = td_path / "summary_diff.md"
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = mod.run_check("18", metadata_file, rec_diff, str(sum_diff))
+            self.assertEqual(rc, 0)
+            self.assertIn("::warning title=PostgreSQL minor diff (PG18)::", buf.getvalue())
+            self.assertTrue(sum_diff.is_file())
+            self.assertIn("18.7", sum_diff.read_text(encoding="utf-8"))
+            self.assertIn("18.8", sum_diff.read_text(encoding="utf-8"))
+
+            # Case 2: Up-to-date (18.7 == pinned 18.7) -> no ::warning, exit 0
+            rec_same = td_path / "receipt_same.json"
+            rec_same.write_text(json.dumps({
+                "resolved": [{"major": "18", "minor": 7, "version": "18.7-4", "source": "versions.json", "sha256": "b" * 64}]
+            }), encoding="utf-8")
+            sum_same = td_path / "summary_same.md"
+            buf2 = io.StringIO()
+            with redirect_stdout(buf2):
+                rc2 = mod.run_check("18", metadata_file, rec_same, str(sum_same))
+            self.assertEqual(rc2, 0)
+            self.assertNotIn("::warning", buf2.getvalue())
+            self.assertFalse(sum_same.exists())
+
+            # Case 3: Missing receipt / error -> ::warning only, still exit 0 (never fails build)
+            sum_err = td_path / "summary_err.md"
+            buf3 = io.StringIO()
+            with redirect_stdout(buf3):
+                rc3 = mod.run_check("18", metadata_file, td_path / "missing.json", str(sum_err))
+            self.assertEqual(rc3, 0)
+            self.assertIn("::warning", buf3.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
