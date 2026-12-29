@@ -142,9 +142,20 @@ jobs:
           $receipt.phase = 'complete'
           $receipt.status = 'PASS'
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
-      - name: Remove exact scratch package, supplied source and native receipt, preserve bounded receipt only
+      - name: Upload exact unsigned PG18 ZIP for independent staging inspection
+        id: upload_candidate_zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success()
+        with:
+          name: pg-statsinfo-pg18-central-zip-${{ github.run_id }}
+          path: build-overlay/dist/pg_statsinfo-18.0-pg18-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove exact scratch package, supplied source and native receipt, preserve bounded receipt
         if: always()
         shell: pwsh
+        env:
+          CANDIDATE_ZIP_UPLOAD_OUTCOME: ${{ steps.upload_candidate_zip.outcome }}
         run: |
           $ErrorActionPreference = 'Stop'
           $receiptPath = "$env:RUNNER_TEMP\statsinfo-central-receipt.json"
@@ -161,7 +172,8 @@ jobs:
             if (Test-Path -LiteralPath $path -PathType Leaf) { Remove-Item -LiteralPath $path -Force }
           }
           $receipt.cleanup = !(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $source) -and !(Test-Path -LiteralPath $nativeReceiptPath)
-          if (!$receipt.cleanup) { $receipt.status='HOLD' }
+          $receipt.rawPackageUploaded = $env:CANDIDATE_ZIP_UPLOAD_OUTCOME -ceq 'success'
+          if (!$receipt.cleanup -or !$receipt.rawPackageUploaded) { $receipt.status='HOLD' }
           $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
           if (!$receipt.cleanup) { throw 'exact scratch source/package cleanup incomplete' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
