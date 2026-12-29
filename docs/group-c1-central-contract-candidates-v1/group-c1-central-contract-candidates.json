@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "packId": "group-c1-central-contract-candidates-v1",
+  "targetGroup": "C1",
+  "reviewedDate": "2026-12-29",
+  "progress": {
+    "c1CentralCandidateReadyBefore": "0/3",
+    "c1CentralCandidateReadyAfter": "2/3",
+    "completedIds": [
+      "pg_jieba",
+      "zhparser"
+    ],
+    "remainingIds": [
+      "pg_tokenizer"
+    ],
+    "formalC1CandidatesUnchanged": "0/3"
+  },
+  "nonOverlapPolicy": {
+    "excludedDotScope": [
+      "vectorscale",
+      "pg_parquet",
+      "pg_jsonschema",
+      "pg_graphql"
+    ],
+    "excludedLegacyGroups": [
+      "group_a",
+      "odbc_fdw"
+    ],
+    "sharedScriptsModified": false,
+    "formalExtensionsDirModified": false
+  },
+  "safetyGuards": {
+    "draftOnly": true,
+    "dispatched": false,
+    "merged": false,
+    "published": false,
+    "formallyIncluded": false,
+    "signed": false,
+    "upstreamSent": false,
+    "publicSafeOnly": true
+  },
+  "candidates": [
+    {
+      "id": "pg_jieba",
+      "evidencePrs": [1780, 1792, 1860, 1864, 1867],
+      "upstream": {
+        "repository": "jaiminpan/pg_jieba",
+        "officialUrl": "https://github.com/jaiminpan/pg_jieba",
+        "pinnedTag": "v2.0.1",
+        "pinnedCommit": "8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b",
+        "pinnedTree": "ca729479bf113976ca9636dfc66fc3006b29b3cb",
+        "controlVersion": "1.1.0",
+        "submodule": {
+          "name": "cppjieba",
+          "repository": "yanyiwu/cppjieba",
+          "version": "5.0.0",
+          "commit": "45809955f5a345886ec3d49cbed3ec68ced70b1c",
+          "tree": "3ee1270de4391f34238f82ce1920d5dbf642cebe"
+        },
+        "hasPatches": true,
+        "patchPaths": [
+          "patches/0001-fix-jieba_lextype-palloc-size.patch"
+        ]
+      },
+      "license": {
+        "spdx": "BSD-3-Clause",
+        "upstreamLicenseBlob": "61d60f8999dbfb02b790c25c5248543abf749746",
+        "bundledNotices": [
+          "cppjieba v5.0.0 (MIT)",
+          "limonp (MIT)",
+          "UTF-8 dictionaries x5 under share/tsearch_data/ (MIT; training corpus provenance undocumented upstream)"
+        ]
+      },
+      "measuredPgFrames": {
+        "15": 52336549909,
+        "16": 52337383733,
+        "17": 52338113759,
+        "18": 52316716307,
+        "19": 52338420411
+      },
+      "centralContractPaths": {
+        "extensionTemplate": "candidate/pg_jieba-central-win32/extension.template.json",
+        "adapter": "candidate/pg_jieba-central-win32/adapter.ps1",
+        "testContract": "candidate/pg_jieba-central-win32/tests/test-contract.json",
+        "smokeTestScript": "candidate/pg_jieba-central-win32/tests/smoke-test.ps1",
+        "smokeSql": "candidate/pg_jieba-central-win32/tests/smoke.sql"
+      },
+      "dispatchPreflight": {
+        "existingCandidateWorkflow": ".github/workflows/pg_jieba-candidate.yml",
+        "recommendedFirstMajor": 18,
+        "singleSlotOnly": true,
+        "receiptOnlyUpload": true
+      },
+      "unverifiedItems": [
+        "同梱 UTF-8 辞書コーパス来歴の最終配布可否および THIRD-PARTY-NOTICES.md へのオーナー承認（K4 正式固定前ゲート）",
+        "正式採用バージョン表記（v2.0.1 / control 1.1.0）・packagingRevision・PG 15–19 採用枠のオーナー承認",
+        "中央 adapter.ps1＋拡張機能保証 SQL（jiebahmm / jiebamp 追加分）および複数バックエンド同時検索の Windows 実ランナー単一枠 dispatch 検証",
+        "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant"
+      ]
+    },
+    {
+      "id": "zhparser",
+      "evidencePrs": [1782, 1791, 1860, 1864, 1867],
+      "upstream": {
+        "repository": "amutu/zhparser",
+        "officialUrl": "https://github.com/amutu/zhparser",
+        "pinnedTag": "v2.3",
+        "pinnedTagDate": "2025-01-24",
+        "pinnedCommit": "dd292fd591edbcb7ebee79d3c3cdc969e9cddced",
+        "pinnedTree": "6219ed2b63cde58fea4c5ef800f72f2d8ef4bd81",
+        "controlVersion": "2.3",
+        "staticDependency": {
+          "name": "scws",
+          "repository": "hightman/scws",
+          "version": "1.2.3",
+          "commit": "a04ef5e655213eb6b07fb57761d0eac72c281ad4",
+          "tree": "668fac3b12492fb0bfae5f432c856e4c6fa6565e",
+          "linkage": "static"
+        },
+        "pg19UsesShim": true
+      },
+      "license": {
+        "spdx": "PostgreSQL",
+        "upstreamLicenseBlob": "047740bda63daaa3dd99a4a8e984516bb9cd244d",
+        "scwsCopyingBlob": "cca9b78e8fe847ce212879872bd244b345666292",
+        "bundledNotices": [
+          "SCWS 1.2.3 (BSD-3-Clause static; includes PHP-3.01 / University of Washington notices in libscws/lock.c and lock.h)",
+          "dict.utf8.xdb and rules.utf8.ini under share/tsearch_data/ (bundled from amutu/zhparser v2.3; dict.utf8.xdb has no per-file header)"
+        ]
+      },
+      "measuredPgFrames": {
+        "15": 52335680827,
+        "16": 52336542555,
+        "17": 52337376566,
+        "18": 52310653249,
+        "19": 52338106660
+      },
+      "centralContractPaths": {
+        "extensionTemplate": "candidate/zhparser-central-win32/extension.template.json",
+        "adapter": "candidate/zhparser-central-win32/adapter.ps1",
+        "testContract": "candidate/zhparser-central-win32/tests/test-contract.json",
+        "smokeTestScript": "candidate/zhparser-central-win32/tests/smoke-test.ps1",
+        "smokeSql": "candidate/zhparser-central-win32/tests/smoke.sql"
+      },
+      "dispatchPreflight": {
+        "existingCandidateWorkflow": ".github/workflows/zhparser-candidate.yml",
+        "recommendedFirstMajor": 18,
+        "singleSlotOnly": true,
+        "receiptOnlyUpload": true
+      },
+      "unverifiedItems": [
+        "SCWS サブコンポーネント通知（PHP-3.01 / University of Washington）および dict.utf8.xdb / rules.utf8.ini 来歴の最終配布確認・オーナー承認（K4 正式固定前ゲート）",
+        "PG 19 shim（#1791）採否・hasPatches・packagingRevision・確定対応 PG 範囲（PG 15–19 vs PG 15–18 限定）のオーナー決定",
+        "中央 adapter.ps1＋拡張機能保証 SQL（zhparser.multi_short・上流 sql/zhparser.sql 差分）および静的リンク DLL 依存検証の Windows 実ランナー単一枠 dispatch 検証",
+        "正式パッケージ公開日・アセット URL・SHA-256・署名付き install grant"
+      ]
+    }
+  ]
+}

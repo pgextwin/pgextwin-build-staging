@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "name": "pg_jieba",
+  "candidateOnly": true,
+  "upstream": {
+    "repository": "jaiminpan/pg_jieba",
+    "ref": "v2.0.1",
+    "version": "2.0.1",
+    "controlVersion": "1.1.0",
+    "commit": "8120aaf1f7ef70c0efbcdf22f0c9884141ad8b8b",
+    "tree": "ca729479bf113976ca9636dfc66fc3006b29b3cb",
+    "submodules": [
+      {
+        "name": "cppjieba",
+        "repository": "yanyiwu/cppjieba",
+        "path": "libjieba",
+        "version": "5.0.0",
+        "commit": "45809955f5a345886ec3d49cbed3ec68ced70b1c",
+        "tree": "3ee1270de4391f34238f82ce1920d5dbf642cebe"
+      }
+    ]
+  },
+  "postgresql": {
+    "majors": [
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "dispatchFirstMajor": 18,
+    "measuredProbeRuns": {
+      "15": 52336549909,
+      "16": 52337383733,
+      "17": 52338113759,
+      "18": 52316716307,
+      "19": 52338420411
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "officialUpstreamDll": false
+  },
+  "build": {
+    "distribution": "dll-sql-tsearch-data",
+    "upstreamSourceModified": true,
+    "patches": [
+      {
+        "path": "patches/0001-fix-jieba_lextype-palloc-size.patch",
+        "sourcePr": 1780,
+        "reason": "Fixes off-by-one palloc(sizeof(LexDescr) * size) -> (size + 1) in jieba_lextype() preventing STATUS_HEAP_CORRUPTION (0xC0000374) on Windows."
+      }
+    ]
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "license": {
+    "spdx": "BSD-3-Clause",
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/LICENSE",
+        "upstreamPath": "LICENSE",
+        "upstreamBlob": "61d60f8999dbfb02b790c25c5248543abf749746",
+        "k4Verification": "upstream-blob-exact"
+      },
+      {
+        "repositoryPath": "licenses/cppjieba-LICENSE",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "owner-approved-notice-pin-required"
+      },
+      {
+        "repositoryPath": "licenses/limonp-LICENSE",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "owner-approved-notice-pin-required"
+      },
+      {
+        "repositoryPath": "licenses/jieba-LICENSE",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "owner-approved-notice-pin-required"
+      },
+      {
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+        "upstreamPath": null,
+        "upstreamBlob": null,
+        "k4Verification": "owner-approved-notice-pin-required"
+      }
+    ]
+  },
+  "packaging": {
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "Release/pg_jieba.dll",
+        "destination": "lib/pg_jieba.dll",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "pg_jieba.control",
+        "destination": "share/extension/pg_jieba.control",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "pg_jieba--*.sql",
+        "destination": "share/extension/{fileName}",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "libjieba/dict/jieba.dict.utf8",
+        "destination": "share/tsearch_data/jieba.dict.utf8",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "libjieba/dict/hmm_model.utf8",
+        "destination": "share/tsearch_data/hmm_model.utf8",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "libjieba/dict/user.dict.utf8",
+        "destination": "share/tsearch_data/user.dict.utf8",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "libjieba/dict/stop_words.utf8",
+        "destination": "share/tsearch_data/stop_words.utf8",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "upstream",
+        "path": "libjieba/dict/idf.utf8",
+        "destination": "share/tsearch_data/idf.utf8",
+        "targets": ["install", "zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "targets": ["zip"]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.md",
+        "destination": "THIRD-PARTY-NOTICES.md",
+        "targets": ["zip"]
+      }
+    ]
+  }
+}
