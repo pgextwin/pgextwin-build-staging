@@ -99,11 +99,28 @@ try {
  $r.stage='toolchain'
  . (Join-Path $infra 'scripts/pgrx-build.ps1')
  $env:RUSTUP_TOOLCHAIN=$c.tools.rust
- $extra=Initialize-PgrxToolchain -PgrxVersion $c.pgrxVersion -RustToolchain $c.tools.rust
+ # Initialize-PgrxToolchain also emits native tool stdout. Run52431690297
+ # serialized that stream as a JSON list; the existing boundary expects a
+ # name->string map. Retain diagnostics, pass only the one returned map.
+ $toolchainOutput=@(Initialize-PgrxToolchain -PgrxVersion $c.pgrxVersion -RustToolchain $c.tools.rust)
+ $toolchainMaps=@($toolchainOutput | Where-Object { $_ -is [System.Collections.IDictionary] })
+ foreach ($item in $toolchainOutput) {
+  if ($item -isnot [System.Collections.IDictionary]) { $item | Out-Host }
+ }
+ if ($toolchainMaps.Count -ne 1) { throw 'Expected exactly one provisioned pgrx environment map' }
+ $toolchainMap=$toolchainMaps[0]
+ $expectedKeys=@('CARGO_HOME','RUSTUP_HOME','LIBCLANG_PATH','RUSTUP_TOOLCHAIN')
+ if ($toolchainMap.Count -ne $expectedKeys.Count -or @($toolchainMap.Keys | Where-Object { $_ -cnotin $expectedKeys }).Count -ne 0) { throw 'Provisioned pgrx environment fields differ' }
+ $extra=[ordered]@{}
+ foreach ($key in $expectedKeys) {
+  if ($toolchainMap[$key] -isnot [string] -or [string]::IsNullOrWhiteSpace($toolchainMap[$key])) { throw 'Provisioned pgrx environment value missing' }
+  $extra[$key]=$toolchainMap[$key]
+ }
+ if ($extra['RUSTUP_TOOLCHAIN'] -cne $c.tools.rust) { throw 'Provisioned Rust version differs' }
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli','--force')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny,'--force')
  $extraPath=Join-Path $root 'adapter-extra-env.json'
- $extra | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $extraPath -Encoding utf8NoBOM
+ ConvertTo-Json -InputObject $extra -Depth 4 | Set-Content -LiteralPath $extraPath -Encoding utf8NoBOM
  $buildOutput=Join-Path $ext 'build'
  if (Test-Path -LiteralPath $buildOutput) { throw 'owned extension build output already exists' }
  New-Item -ItemType Directory -Path $buildOutput | Out-Null

@@ -120,6 +120,30 @@ class Tests(unittest.TestCase):
                 self.assertEqual((after/rel).read_bytes(),raw)
                 self.assertEqual(blob((after/rel).read_bytes()),blob(raw))
                 self.assertEqual(git(after,"show","HEAD:"+rel.as_posix()),raw)
+    def test_provisioned_toolchain_map_boundary(self):
+        # Actual existing boundary reproduces Run52431690297 if native
+        # stdout and the returned map are serialized into a JSON list.
+        central=load("fixed_central_package_map",B/"scripts/central-package.py")
+        caller=load("candidate_boundary",ROOT/"invoke-boundary.py")
+        fixed={"CARGO_HOME":r"C:\fixture\cargo","RUSTUP_HOME":r"C:\fixture\rustup",
+               "LIBCLANG_PATH":r"C:\fixture\llvm","RUSTUP_TOOLCHAIN":I["tools"]["rust"]}
+        bad=["native tool diagnostic",fixed]
+        with self.assertRaises(AttributeError):
+            central.build_adapter_environment({},bad)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"extra.json"
+            path.write_text(json.dumps(bad),encoding="utf-8")
+            with self.assertRaises(ValueError):
+                caller.load_extra_values(path)
+            path.write_text(json.dumps(fixed),encoding="utf-8")
+            actual=caller.load_extra_values(path)
+            self.assertEqual(actual,fixed)
+            self.assertEqual(central.build_adapter_environment({},actual),fixed)
+        self.assertIsNone(caller.load_extra_values("-"))
+        self.assertIn("$toolchainMaps=@($toolchainOutput | Where-Object { $_ -is [System.Collections.IDictionary] })",D)
+        self.assertIn("if ($toolchainMaps.Count -ne 1)",D)
+        self.assertIn("ConvertTo-Json -InputObject $extra -Depth 4",D)
+
     def test_manual_receipt_only(self):
         w=(ROOT.parents[1]/".github/workflows/wrappers-win32-probe.yml").read_text()
         for v in ("workflow_dispatch:","expected_commit:","probe_feature:","persist-credentials: false","contents: read","/wrappers-central-receipt.json"):
