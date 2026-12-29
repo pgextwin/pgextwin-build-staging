@@ -1,0 +1,62 @@
+import json
+import os
+import re
+import unittest
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+JSON_PATH = os.path.join(BASE_DIR, "empty-error-states-41-en-ja-v1.json")
+MD_PATH = os.path.join(BASE_DIR, "EMPTY-ERROR-STATES-41-EN-JA-V1.md")
+
+FORBIDDEN_PATTERNS = [
+    r"HOLD-LIVE-01",
+    r"095ebfc6",
+    r"私的マスタ",
+    r"internal\s+memo",
+    r"BEGIN\s+PRIVATE\s+KEY",
+    r"ghp_[A-Za-z0-9]{20,}",
+]
+
+
+class TestEmptyErrorStates41EnJaV1(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(JSON_PATH, "r", encoding="utf-8") as f:
+            cls.data = json.load(f)
+        with open(MD_PATH, "r", encoding="utf-8") as f:
+            cls.md = f.read()
+
+    def test_guards_counts_and_placeholders(self):
+        self.assertEqual(self.data["status"], "PRE_PUBLICATION_DRAFT")
+        self.assertTrue(self.data["unpublished"])
+        self.assertFalse(self.data["published"])
+        for k, v in self.data["guards"].items():
+            self.assertFalse(v, f"guard {k} must be False")
+        c = self.data["counts"]
+        self.assertEqual(c["totalEntities"], 41)
+        self.assertEqual(c["readyUnitsTotal"], 82)
+        self.assertEqual(c["readyUnitsEn"], 41)
+        self.assertEqual(c["readyUnitsJa"], 41)
+        self.assertEqual(c["remainingPlaceholderTypes"], 1)
+        self.assertEqual(c["remainingPlaceholderUnits"], 18)
+
+    def test_all_82_units_complete(self):
+        entries = self.data["entries"]
+        self.assertEqual(len(entries), 41)
+        self.assertEqual(len({e["unitId"] for e in entries}), 41)
+        for e in entries:
+            for lang in ("en", "ja"):
+                b = e[lang]
+                for f in ("displayName", "noSearchResults", "loadFailure", "noTargetVersion", "retryActionLabel", "clearFiltersLabel"):
+                    self.assertTrue(b[f].strip(), f"{e['unitId']} {lang}.{f} empty")
+            for p in e["remainingPlaceholders"]:
+                self.assertIn(p, e["en"]["noTargetVersion"])
+                self.assertIn(p, e["ja"]["noTargetVersion"])
+
+    def test_public_copy_safety(self):
+        combined = json.dumps(self.data, ensure_ascii=False) + "\n" + self.md
+        for pat in FORBIDDEN_PATTERNS:
+            self.assertIsNone(re.search(pat, combined, re.IGNORECASE), f"forbidden pattern matched: {pat}")
+
+
+if __name__ == "__main__":
+    unittest.main()
