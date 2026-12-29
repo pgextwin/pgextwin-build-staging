@@ -113,7 +113,7 @@ jobs:
           $receipt.nativeBuild=Get-Content -LiteralPath 'extensions/mysql_fdw/build/mysql-build.json' -Raw | ConvertFrom-Json -AsHashtable
           if (!$receipt.nativeBuild.schannelDynamic -or !$receipt.nativeBuild.runtimeLoadedMariaDb -or $receipt.nativeBuild.zstdFound -or $receipt.nativeBuild.bundledZlib -cne '1.3.1') {throw 'MariaDB build receipt differs'}
           $manifest=Get-Content -LiteralPath 'extensions/mysql_fdw/extension.json' -Raw | ConvertFrom-Json
-          $zip=Join-Path $buildRoot 'dist/mysql_fdw-v2.10.0-pg18-windows-x64.zip'
+          $zip=Join-Path $buildRoot 'dist/mysql_fdw-REL-2_10_0-pg18-windows-x64.zip'
           $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
           $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
           $archive=[IO.Compression.ZipFile]::OpenRead($zip)
@@ -155,7 +155,7 @@ jobs:
           $ErrorActionPreference='Stop'
           $rp="$env:RUNNER_TEMP\mysql-central-receipt.json"
           $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
-          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/mysql_fdw-v2.10.0-pg18-windows-x64.zip'
+          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/mysql_fdw-REL-2_10_0-pg18-windows-x64.zip'
           $native=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/mysql_fdw/build/mysql-functional.json'
           $buildReceipt=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/mysql_fdw/build/mysql-build.json'
           foreach ($path in @($zip,$native,$buildReceipt)) {if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}}
