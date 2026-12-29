@@ -84,9 +84,25 @@ Copy-PackageFiles $plan $PgRoot install
 foreach ($entry in $install) {
     if ((Digest (Join-Path $Payload $entry.destination)) -cne (Digest (Join-Path $PgRoot $entry.destination))) { throw "Install placement changed bytes: $($entry.destination)" }
 }
+# The actual driver calls Write-WindowsPackageStage (including PACKAGE-INFO
+# and the verified-license list), not merely Copy-PackageFiles. Keep the
+# historical 17-member candidate ZIP unchanged and inspect this separate scratch stage.
+$driverStage=Join-Path $OwnedRoot 'central-driver-stage'
+$driverLicenseList=Join-Path $OwnedRoot 'central-driver-license-list.json'
+Write-WindowsPackageStage $plan $driverStage $driverLicenseList
+foreach ($entry in $zip) {
+    if ((Digest (Join-Path $driverStage $entry.destination)) -cne (Digest (Join-Path $zipStage $entry.destination))) { throw 'Central driver stage changed mapped bytes' }
+}
+$driverMembers=@(Get-ChildItem -LiteralPath $driverStage -Recurse -File)
+$driverLicenses=Get-Content -Raw -LiteralPath $driverLicenseList | ConvertFrom-Json
+if ($driverMembers.Count -ne ($zip.Count+1) -or
+    -not (Test-Path -LiteralPath (Join-Path $driverStage 'PACKAGE-INFO.txt') -PathType Leaf) -or
+    @($driverLicenses.licenses).Count -ne $entries.Count) { throw 'Actual driver stage layout differs' }
 return [ordered]@{
     zipStage=$zipStage
     observations=[ordered]@{verifiedLicenseReferences=$entries.Count;namedCrateNoticeReferences=$entries.Count-2;
         installMembers=$install.Count;zipMembers=$zip.Count;exactZipPlacements=$zip.Count;exactInstallPlacements=$install.Count;
-        existingK4=$true;existingCentralMap=$true;candidateLicensePolicyOnly=$true;formalPackageReady=$false}
+        existingK4=$true;existingCentralMap=$true;candidateLicensePolicyOnly=$true;formalPackageReady=$false;
+        actualDriverStageMembers=$driverMembers.Count;actualDriverStageVerifiedLicenses=@($driverLicenses.licenses).Count;
+        actualDriverStagePackageInfo=$true;actualFinalizerExecuted=$false}
 }

@@ -3,9 +3,13 @@ $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
 $central=(Resolve-Path (Join-Path $PSScriptRoot '../pg_graphql-central-win32')).Path
 $centralCfg=Get-Content -Raw -LiteralPath (Join-Path $central 'central-input.json') | ConvertFrom-Json
-$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
+$r=[ordered]@{candidateOnly=$true;candidateCommit=$env:GITHUB_SHA;extension=$c.extension;pgMajor=18;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
 $receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
 $root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
+$ownedRoot=$false
+$ownedBuild=$false
+$payload=$null
+$src=$null
 function N([string]$Exe,[string[]]$Argv) {
  & $Exe @Argv | Out-Host
  if ($LASTEXITCODE -ne 0) { throw "$Exe exit $LASTEXITCODE" }
@@ -19,6 +23,7 @@ function Download($u,$p,$sha) {
 try {
  if ($c.pgMajor -ne 18 -or $c.architecture -ne 'x64' -or -not $c.candidateOnly) { throw 'wrong frame' }
  New-Item -ItemType Directory -Path $root | Out-Null
+ $ownedRoot=$true
  $r.stage='postgresql'
  $pgZip=Join-Path $root 'postgresql.zip';$pgExtract=Join-Path $root 'pg'
  Download $c.postgresql.url $pgZip $c.postgresql.sha256
@@ -62,46 +67,43 @@ try {
  N cargo @('install','--locked','cargo-about','--version',$c.tools.cargoAbout,'--features','cli')
  N cargo @('install','--locked','cargo-deny','--version',$c.tools.cargoDeny)
  N python.exe @('-B',(Join-Path $central 'test_central_input.py'),'--source',$src)
+ $r.stage='actual-central-entry'
+ $entryCfg=Get-Content -Raw -LiteralPath (Join-Path $central 'central-entry-input.json') | ConvertFrom-Json
+ $infra=Join-Path $root 'actual-build-infra'
+ New-Item -ItemType Directory -Path $infra | Out-Null
+ N git @('-C',$infra,'init','-q')
+ N git @('-C',$infra,'config','core.autocrlf','false')
+ N git @('-C',$infra,'fetch','--depth','1','https://github.com/pgextwin/build.git',$entryCfg.actualBuildHead)
+ N git @('-C',$infra,'checkout','--detach','FETCH_HEAD')
+ N python.exe @('-B',(Join-Path $central 'test-central-entry.py'),'--source',$src,'--build',$infra)
+ . (Join-Path $central 'central-entry.ps1')
+ $entry=Start-GraphqlCentralEntry -BuildInfraDir $infra -UpstreamDir $src -OwnedRoot $root
+ # Same tool versions just provisioned by this historical probe; pass only the
+ # explicit common driver toolchain values across the credential-free boundary.
+ $rustupHome=if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+ $extra=[ordered]@{CARGO_HOME=$env:CARGO_HOME;RUSTUP_HOME=$rustupHome;LIBCLANG_PATH=$env:LIBCLANG_PATH;RUSTUP_TOOLCHAIN=$env:RUSTUP_TOOLCHAIN}
+ $extraPath=Join-Path $root 'adapter-extra-env.json'
+ $extra | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $extraPath -Encoding utf8NoBOM
+ $runner=Join-Path $central 'invoke-boundary.py'
  $r.stage='central-adapter'
- $payload=Join-Path $root 'candidate'
- & (Join-Path $central 'adapter.ps1') -PgRoot $pgHome -UpstreamDir $src -BuildOutputDir $payload -PostgreSqlMajor 18
+ $payload=Join-Path $central 'build'
+ if (Test-Path -LiteralPath $payload) { throw 'Owned candidate build output already exists' }
+ New-Item -ItemType Directory -Path $payload | Out-Null
+ $ownedBuild=$true
+ N python.exe @('-B',$runner,$entry.infraScripts,$extraPath,(Join-Path $central 'adapter.ps1'),$central,
+    '-PgRoot',$pgHome,'-UpstreamDir',$src,'-BuildOutputDir',$payload,'-PostgreSqlMajor','18')
  $lock=Get-ProbeSha256 (Join-Path $src 'Cargo.lock')
  $count=@(Select-String -LiteralPath Cargo.lock -Pattern '^\[\[package\]\]$').Count
  if ($lock -cne $centralCfg.lockSha256 -or $count -ne $centralCfg.lockPackages) { throw 'Fixed Cargo.lock mismatch after central adapter' }
  $r.lock=@{sha256=$lock;packages=$count;mode=$c.lockMode}
- $env:CARGO_NET_OFFLINE='true'
- New-Item -ItemType Directory -Path (Join-Path $payload 'licenses') | Out-Null
- $r.stage='licenses'
- Copy-Item -LiteralPath $c.licensePath -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
- foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
- $accept=@('MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','Unicode-3.0','Unicode-DFS-2016','BSL-1.0','CC0-1.0','Unlicense','0BSD','MPL-2.0','PostgreSQL','OpenSSL','NCSA')
- $quoted=($accept | ForEach-Object { '"'+$_+'"' }) -join ', '
- $aboutCfg=Join-Path $root 'about.toml'
- ('accepted = ['+$quoted+"]") | Set-Content -LiteralPath $aboutCfg -Encoding utf8
- $denyCfg=Join-Path $root 'deny.toml'
- ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
- $aboutJson=Join-Path $root 'about.json'
- N cargo @('about','generate','--locked','--offline','--fail','--manifest-path',$c.manifestPath,'--config',$aboutCfg,'--target',$c.target,'--no-default-features','--features','pg18','--format','json','--output-file',$aboutJson)
- N cargo @('deny','--manifest-path',$c.manifestPath,'--target',$c.target,'--no-default-features','--features','pg18','--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
- $about=Get-Content -Raw -LiteralPath $aboutJson | ConvertFrom-Json
- if (@($about.licenses).Count -lt 1) { throw 'license text missing' }
- $notice=Join-Path $payload 'licenses\THIRD_PARTY_NOTICES.txt'
- foreach ($lic in $about.licenses) {
-  if (-not $lic.text) { throw 'empty dependency license text' }
-  ($lic.id+" "+($lic.used_by | ConvertTo-Json -Depth 10 -Compress)+[Environment]::NewLine+$lic.text+[Environment]::NewLine) | Add-Content -LiteralPath $notice -Encoding utf8
- }
- $r.notices=@{licenseTexts=@($about.licenses).Count;licenseJsonSha256=(Get-ProbeSha256 $aboutJson);noticeSha256=(Get-ProbeSha256 $notice);candidatePolicyOnly=$true}
- $metaText=(& cargo metadata --locked --offline --format-version 1 --manifest-path $c.manifestPath --no-default-features --features pg18 --filter-platform $c.target | Out-String)
- if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
- $meta=$metaText | ConvertFrom-Json
- $ids=@($meta.resolve.nodes | ForEach-Object id)
- foreach ($pkg in @($meta.packages | Where-Object { $_.id -in $ids })) {
-  $dir=Split-Path -Parent $pkg.manifest_path
-  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) {
-   Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload ('licenses\'+$pkg.name+'-'+$pkg.version+'-'+$f.Name))
-  }
- }
- if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
+ $aboutJson=Join-Path $payload 'notice-observation/about.json'
+ $notice=Join-Path $payload 'licenses/THIRD_PARTY_NOTICES.txt'
+ $r.notices=Get-Content -Raw -LiteralPath (Join-Path $payload 'notice-observation/receipt.json') | ConvertFrom-Json
+ $r.centralEntry=Test-GraphqlCentralEntryPlacement $entry $src $payload
+ $r.centralEntry['adapterBoundaryUsed']=$true
+ $r.centralEntry['buildOutputPrecreated']=$true
+ $r.centralEntry['sdkScope']='fixed EDB PG18.7 candidate, not measured Chocolatey production SDK'
+ $r.centralEntry['productionSdkMeasured']=$false
  $r.stage='central-k4-placement'
  if ($null -ne $c.vectorDependency) { throw 'pg_graphql central candidate has no vector prerequisite' }
  $mapped=& (Join-Path $central 'central-placement.ps1') -Payload $payload -UpstreamDir $src -PgRoot $pgHome -PgMajor 18 -OwnedRoot $root -AboutJson $aboutJson
@@ -135,7 +137,8 @@ try {
   if ($r.Contains('staticLicenseSupply')) { $r.staticLicenseSupply.scratchRemoved=-not (Test-Path -LiteralPath $staticRoot) }
  }
  $r.stage='central-smoke'
- & (Join-Path $central 'tests/smoke-test.ps1') -PgRoot $pgHome -PgPort 55439 -PostgreSqlMajor 18
+ N python.exe @('-B',$runner,$entry.infraScripts,'-',(Join-Path $central 'tests/smoke-test.ps1'),$central,'-PgRoot',$pgHome,'-PgPort',[string]$entry.testPort,'-PostgreSqlMajor','18')
+ $r.centralEntry['smokeBoundaryUsed']=$true
  $r.centralContract['functionalScenarios']=3
  $r.centralContract['smokePassed']=$true
  $r.stage='zip';$zip=Join-Path $root 'candidate.zip'
@@ -152,6 +155,14 @@ try {
  $r.stage='complete';$r.success=$true
 } catch { $r.failure=$_.Exception.Message;throw }
 finally {
- $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $receipt -Encoding utf8
  if ($src -and (Get-Location).Path -eq $src) { Pop-Location }
+ $r.cleanup=$false
+ try {
+  if ($ownedBuild -and (Test-Path -LiteralPath $payload)) { Remove-Item -LiteralPath $payload -Recurse -Force }
+  if ($ownedRoot -and (Test-Path -LiteralPath $root)) { Remove-Item -LiteralPath $root -Recurse -Force }
+  $r.cleanup=$ownedRoot -and -not (Test-Path -LiteralPath $root) -and (-not $ownedBuild -or -not (Test-Path -LiteralPath $payload))
+ } catch { $r.cleanup=$false }
+ if (-not $r.cleanup) { $r.success=$false }
+ $r | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $receipt -Encoding utf8
+ if (-not $r.cleanup) { throw 'Owned candidate scratch cleanup failed' }
 }

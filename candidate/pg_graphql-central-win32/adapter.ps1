@@ -30,13 +30,8 @@ $rust=(& rustc --version).Trim()
 if ($LASTEXITCODE -ne 0 -or $rust -notmatch ('^rustc '+[regex]::Escape($c.rust)+'\b')) { throw 'Wrong Rust toolchain' }
 $pgrx=(& cargo pgrx --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $pgrx -notmatch ('\b'+[regex]::Escape($c.pgrx)+'\b')) { throw 'Wrong cargo-pgrx version' }
-if (-not (Get-Command dumpbin -ErrorAction SilentlyContinue)) {
-    $vswhere=Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $vs=(& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
-    if (-not $vs) { throw 'MSVC unavailable' }
-    Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
-    Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-}
+. (Join-Path $PSScriptRoot '../../scripts/msvc-direct-build.ps1')
+Initialize-MsvcEnvironment -RequiredTools @('dumpbin.exe') | Out-Host
 if (-not $env:LIBCLANG_PATH) { $env:LIBCLANG_PATH=Join-Path $env:ProgramFiles 'LLVM\bin' }
 if (-not (Test-Path -LiteralPath (Join-Path $env:LIBCLANG_PATH 'libclang.dll'))) { throw 'libclang missing' }
 $env:Path="$(Join-Path $PgRoot 'bin');$env:Path"
@@ -51,6 +46,23 @@ New-Item -ItemType Directory -Path $env:PGRX_HOME,$out | Out-Null
 $feature="pg$PostgreSqlMajor"
 Push-Location -LiteralPath $UpstreamDir
 try {
+    # The real central host provisions pgrx; candidate-specific license tools
+    # must also be exact when this adapter is entered through that host.
+    foreach ($tool in @(
+        @{name='cargo-about';sub='about';version=$c.cargoAbout;extra=@('--features','cli')},
+        @{name='cargo-deny';sub='deny';version=$c.cargoDeny;extra=@()}
+    )) {
+        $available=$false
+        if (Get-Command ($tool.name+'.exe') -ErrorAction SilentlyContinue) {
+            $outVersion=(& cargo $tool.sub --version | Out-String).Trim()
+            $available=($LASTEXITCODE -eq 0 -and $outVersion -match ('\b'+[regex]::Escape($tool.version)+'\b'))
+        }
+        if (-not $available) {
+            N cargo (@('install','--locked',$tool.name,'--version',$tool.version,'--force')+$tool.extra)
+        }
+        $outVersion=(& cargo $tool.sub --version | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $outVersion -notmatch ('\b'+[regex]::Escape($tool.version)+'\b')) { throw 'Wrong fixed license tool version' }
+    }
     N cargo @('pgrx','init',"--$feature",$pgConfig,'--no-run')
     N cargo @('fetch','--locked')
     if ((Digest $lockPath) -cne $c.lockSha256) { throw 'Lock changed after fetch' }
@@ -69,6 +81,47 @@ try {
     Copy-Item -LiteralPath $dlls[0].FullName -Destination (Join-Path $BuildOutputDir 'lib')
     Copy-Item -LiteralPath $ctls[0].FullName -Destination (Join-Path $BuildOutputDir 'share\extension')
     Copy-Item -LiteralPath $sqls[0].FullName -Destination (Join-Path $BuildOutputDir 'share\extension')
+    # Generated K4 build-origin references must be adapter outputs.
+    # Same exact successful candidate generator; never persist/export the aggregate.
+    $env:CARGO_TARGET_DIR=$oldTarget
+    $env:PGRX_HOME=$oldPgrx
+    $payload=$BuildOutputDir
+    $src=$UpstreamDir
+    $noticeWork=Join-Path $BuildOutputDir 'notice-observation'
+    New-Item -ItemType Directory -Path $noticeWork | Out-Null
+ $env:CARGO_NET_OFFLINE='true'
+ New-Item -ItemType Directory -Path (Join-Path $payload 'licenses') | Out-Null
+ Copy-Item -LiteralPath 'LICENSE' -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
+ foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
+ $accept=@('MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','Unicode-3.0','Unicode-DFS-2016','BSL-1.0','CC0-1.0','Unlicense','0BSD','MPL-2.0','PostgreSQL','OpenSSL','NCSA')
+ $quoted=($accept | ForEach-Object { '"'+$_+'"' }) -join ', '
+ $aboutCfg=Join-Path $noticeWork 'about.toml'
+ ('accepted = ['+$quoted+"]") | Set-Content -LiteralPath $aboutCfg -Encoding utf8
+ $denyCfg=Join-Path $noticeWork 'deny.toml'
+ ("[licenses]"+[Environment]::NewLine+'allow = ['+$quoted+"]") | Set-Content -LiteralPath $denyCfg -Encoding utf8
+ $aboutJson=Join-Path $noticeWork 'about.json'
+ N cargo @('about','generate','--locked','--offline','--fail','--manifest-path','Cargo.toml','--config',$aboutCfg,'--target',$c.target,'--no-default-features','--features',$feature,'--format','json','--output-file',$aboutJson)
+ N cargo @('deny','--manifest-path','Cargo.toml','--target',$c.target,'--no-default-features','--features',$feature,'--exclude-dev','--locked','--offline','--config',$denyCfg,'check','licenses')
+ $about=Get-Content -Raw -LiteralPath $aboutJson | ConvertFrom-Json
+ if (@($about.licenses).Count -lt 1) { throw 'license text missing' }
+ $notice=Join-Path $payload 'licenses\THIRD_PARTY_NOTICES.txt'
+ foreach ($lic in $about.licenses) {
+  if (-not $lic.text) { throw 'empty dependency license text' }
+  ($lic.id+" "+($lic.used_by | ConvertTo-Json -Depth 10 -Compress)+[Environment]::NewLine+$lic.text+[Environment]::NewLine) | Add-Content -LiteralPath $notice -Encoding utf8
+ }
+ $notices=@{licenseTexts=@($about.licenses).Count;licenseJsonSha256=(Digest $aboutJson);noticeSha256=(Digest $notice);candidatePolicyOnly=$true}
+ $metaText=(& cargo metadata --locked --offline --format-version 1 --manifest-path 'Cargo.toml' --no-default-features --features $feature --filter-platform $c.target | Out-String)
+ if ($LASTEXITCODE -ne 0) { throw 'cargo metadata failed' }
+ $meta=$metaText | ConvertFrom-Json
+ $ids=@($meta.resolve.nodes | ForEach-Object id)
+ foreach ($pkg in @($meta.packages | Where-Object { $_.id -in $ids })) {
+  $dir=Split-Path -Parent $pkg.manifest_path
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) {
+   Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload ('licenses\'+$pkg.name+'-'+$pkg.version+'-'+$f.Name))
+  }
+ }
+ if ((Digest (Join-Path $src 'Cargo.lock')) -cne $c.lockSha256) { throw 'lock changed after license inspection' }
+    $notices | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $noticeWork 'receipt.json') -Encoding utf8NoBOM
 } finally {
     Pop-Location
     $env:PGRX_HOME=$oldPgrx
