@@ -1,0 +1,110 @@
+{
+  "contractVersion": 2,
+  "extension": "pg_clickhouse",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "none",
+    "backgroundWorker": false,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "none",
+    "backgroundWorker": false,
+    "settings": []
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-applicable",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-applicable",
+    "upgrade": "not-covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "load-version",
+      "description": "LOAD and CREATE EXTENSION; exact SQL version 0.11 and native code version 0.11.1",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "remote-execute-public-revoked",
+      "description": "Both arbitrary remote SQL entry points lack PUBLIC EXECUTE",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "http-server-table-mapping",
+      "description": "Create local HTTP FDW catalog objects with secure=on; verify options without connecting",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "invalid-option",
+      "description": "Wrong-context option rejected with HV00D",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "invalid-secure",
+      "description": "Invalid secure value rejected with HV00A",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "invalid-encoding",
+      "description": "Invalid encoding_check value rejected with HV00A",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "local-pushdown-error",
+      "description": "A local ClickHouse cast stub refuses non-pushed-down execution with HV000",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "ddl-rollback",
+      "description": "Rollback isolated DDL and verify absence of fixture catalog objects",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    }
+  ]
+}

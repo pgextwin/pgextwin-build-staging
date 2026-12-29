@@ -1,0 +1,190 @@
+name: pg_clickhouse PG18 central functional candidate (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['18']
+      expected_commit:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Verify the exact single frame and initialize receipt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/pg-clickhouse-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') {throw 'Candidate identity mismatch'}
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;head=$env:GITHUB_SHA;pgMajor=18;buildBase='0ebbc9fe457fad6b37597a4c4fe38538906c2db8';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;k4LicenseCount=0;nativeBuild=$null;formalRedistribution=$false;historicalAggregateOriginalSupplied=$false;rawPackageUploaded=$false;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\click-central-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Checkout exact existing Build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '0ebbc9fe457fad6b37597a4c4fe38538906c2db8'
+          path: build-overlay
+          persist-credentials: false
+      - name: Prepare only this extension in scratch Build checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '0ebbc9fe457fad6b37597a4c4fe38538906c2db8') {throw 'Build base mismatch'}
+          $src=(Resolve-Path -LiteralPath 'candidate/pg_clickhouse-central-win32').Path
+          $dst=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_clickhouse'
+          if (Test-Path -LiteralPath $dst) {throw 'Unexpected existing extension'}
+          Copy-Item -LiteralPath $src -Destination $dst -Recurse
+          foreach ($member in @(Get-ChildItem -LiteralPath $src -Recurse -File -Force)) {
+            $path=Join-Path $dst ([IO.Path]::GetRelativePath($src,$member.FullName))
+            if ((Get-FileHash -LiteralPath $member.FullName).Hash -cne (Get-FileHash -LiteralPath $path).Hash) {throw 'Overlay byte mismatch'}
+          }
+          git -C build-overlay add -- extensions/pg_clickhouse
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch git add failed'}
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary PG18 pg_clickhouse fixture overlay'
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch Git commit failed'}
+          "CLICK_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+          python -B candidate/pg_clickhouse-central-win32/tests/test_candidate_inputs.py
+          if ($LASTEXITCODE -ne 0) {throw 'Candidate input tests failed'}
+      - name: Checkout exact upstream pg_clickhouse source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ClickHouse/pg_clickhouse
+          ref: '36c797a8a07af7656dbaef2c57677072f63ed23c'
+          path: upstream-clickhouse
+          submodules: recursive
+          persist-credentials: false
+      - name: Checkout exact existing static LZ4 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: lz4/lz4
+          ref: '36f36d0f3e59668936da3d2b3a48e85cd1613062'
+          path: build-overlay/extensions/pg_clickhouse/build/lz4-source
+          persist-credentials: false
+      - name: Checkout exact existing static Zstandard source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: facebook/zstd
+          ref: '916e8e70b33317d469a41ee837e47317807815c8'
+          path: build-overlay/extensions/pg_clickhouse/build/zstd-source
+          persist-credentials: false
+      - name: Stage already pinned curl source archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $archive=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_clickhouse/build/curl-8.24.0.tar.gz'
+          Invoke-WebRequest -Uri 'https://github.com/curl/curl/releases/download/curl-8_24_0/curl-8.24.0.tar.gz' -OutFile $archive -TimeoutSec 300
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -cne '879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4') {throw 'Pinned curl archive differs'}
+      - name: Resolve existing central matrix and Test Contract v2
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) {throw 'Existing schema validator setup failed'}
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/pg_clickhouse/tests/test-contract.json --extension-config extensions/pg_clickhouse/extension.json --repository-root extensions/pg_clickhouse
+          if ($LASTEXITCODE -ne 0) {throw 'Test Contract v2 failed'}
+          $oldOutput=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'click-central-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_clickhouse/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+          } finally {$env:GITHUB_OUTPUT=$oldOutput}
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) {throw 'Matrix output differs'}
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 18 -or $rows[0].minor -cne '18.7' -or $rows[0].chocolateyVersion -cne '18.7.1' -or $rows[0].upstreamCommit -cne '36c797a8a07af7656dbaef2c57677072f63ed23c') {throw 'PG18 matrix differs'}
+          $row=$rows[0]
+          "CLICK_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing central build, K4, functional smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\click-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-clickhouse'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/pg_clickhouse' -ExtensionConfigPath 'extensions/pg_clickhouse/extension.json' -ExtensionName pg_clickhouse -UpstreamRepository ClickHouse/pg_clickhouse -MatrixJson $env:CLICK_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:CLICK_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/pg_clickhouse-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit '36c797a8a07af7656dbaef2c57677072f63ed23c' -ValidateMetadata
+          $native=Join-Path $buildRoot 'extensions/pg_clickhouse/build/click-functional.json'
+          $receipt.nativeSmoke=Get-Content -LiteralPath $native -Raw | ConvertFrom-Json -AsHashtable
+          if ($receipt.nativeSmoke.status -cne 'pass' -or $receipt.nativeSmoke.functionalAssertions.Count -ne 8 -or !$receipt.nativeSmoke.pgScratchRemoved -or $receipt.nativeSmoke.liveClickHouseConnectionTested -or $receipt.nativeSmoke.nativeDriverTlsSupported -or $receipt.nativeSmoke.nativeTlsFallback -or $receipt.nativeSmoke.httpTlsHandshakeTested) {throw 'Native functional receipt differs'}
+          $receipt.nativeBuild=Get-Content -LiteralPath 'extensions/pg_clickhouse/build/click-build.json' -Raw | ConvertFrom-Json -AsHashtable
+          if (!$receipt.nativeBuild.staticNoOpenSsl -or !$receipt.nativeBuild.httpSchannelProfile -or $receipt.nativeBuild.nativeDriverTlsSupported -or $receipt.nativeBuild.nativeTlsFallback) {throw 'Static dependency/TLS receipt differs'}
+          $manifest=Get-Content -LiteralPath 'extensions/pg_clickhouse/extension.json' -Raw | ConvertFrom-Json
+          $zip=Join-Path $buildRoot 'dist/pg_clickhouse-v0.11.1-pg18-windows-x64.zip'
+          $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
+          $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
+          $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $names=@($archive.Entries | Where-Object {!$_.FullName.EndsWith('/')} | ForEach-Object FullName)
+            if ($names.Count -ne 17 -or $expected.Count -ne 17 -or (Compare-Object $expected $names -CaseSensitive)) {throw 'ZIP roster differs'}
+            $install=@($names | Where-Object {$_ -match '^(?:lib/|share/extension/)'})
+            if ($install.Count -ne 8 -or (Compare-Object $expectedInstall $install -CaseSensitive)) {throw 'Install roster differs'}
+            $digests=@()
+            foreach ($item in @(
+              @{name='licenses/pg_clickhouse-LICENSE.md';sha='38d73d44809e6e7fa54b74ea607d2ef5887033c65d1ed6dd8afcc4a7c7cd1b12'},
+              @{name='licenses/pg-clickhouse-c-LICENSE';sha='1e42a89ab5fbbf8a6ad63f1575f2634b4307b4f8d360f03db44187ea8fa69515'},
+              @{name='licenses/clickhouse-c-LICENSE';sha='1e42a89ab5fbbf8a6ad63f1575f2634b4307b4f8d360f03db44187ea8fa69515'},
+              @{name='licenses/curl-COPYING';sha='82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681'},
+              @{name='licenses/LZ4-LICENSE';sha='8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c'},
+              @{name='licenses/Zstandard-LICENSE';sha='7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8'},
+              @{name='THIRD-PARTY-NOTICES.txt';sha='a8e020caf9ade9115efbbc90262f6ad13a65ac434598ec667648962e6d02f692'},
+              @{name='lib/pg_clickhouse.dll';sha=$receipt.nativeBuild.dllSha256}
+            )) {
+              $stream=$archive.GetEntry($item.name).Open()
+              try {
+                $actual=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actual -cne $item.sha) {throw 'Pinned license or native DLL byte mismatch'}
+                if ($item.name -notmatch '^lib/') {$digests+=@{name=$item.name;sha256=$actual}}
+              } finally {$stream.Dispose()}
+            }
+            $receipt.k4Licenses=$digests
+            $receipt.k4LicenseCount=$digests.Count
+            $receipt.installCount=$install.Count
+            $receipt.zipCount=$names.Count
+          } finally {$archive.Dispose()}
+          $receipt.zipBytes=(Get-Item -LiteralPath $zip).Length
+          $receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.status='PASS'
+          $receipt.phase='complete'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Remove exact candidate ZIP and native receipts
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\click-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/pg_clickhouse-v0.11.1-pg18-windows-x64.zip'
+          $native=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_clickhouse/build/click-functional.json'
+          $buildReceipt=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_clickhouse/build/click-build.json'
+          $curlArchive=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/pg_clickhouse/build/curl-8.24.0.tar.gz'
+          foreach ($path in @($zip,$native,$buildReceipt,$curlArchive)) {if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}}
+          $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $native) -and !(Test-Path -LiteralPath $buildReceipt) -and !(Test-Path -LiteralPath $curlArchive)
+          if (!$receipt.cleanup) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) {throw 'Scratch ZIP cleanup incomplete'}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg-clickhouse-pg18-central-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/click-central-receipt.json
+          if-no-files-found: error
+          retention-days: 7

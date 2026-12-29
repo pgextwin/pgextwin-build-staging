@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "name": "pg_clickhouse",
+  "upstream": {
+    "repository": "ClickHouse/pg_clickhouse",
+    "ref": "v0.11.1",
+    "version": "0.11.1",
+    "commit": "36c797a8a07af7656dbaef2c57677072f63ed23c"
+  },
+  "postgresql": {
+    "majors": [
+      18
+    ]
+  },
+  "windows": {
+    "architecture": "x64"
+  },
+  "build": {
+    "distribution": "dll-sql"
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "packaging": {
+    "sqlVersion": "0.11",
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "pg_clickhouse.dll",
+        "destination": "lib/pg_clickhouse.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "pg_clickhouse.control",
+        "destination": "share/extension/pg_clickhouse.control",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "pg_clickhouse--0.11.sql",
+        "destination": "share/extension/pg_clickhouse--0.11.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "pg_clickhouse--0.1--0.2.sql",
+        "destination": "share/extension/pg_clickhouse--0.1--0.2.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "pg_clickhouse--0.10--0.11.sql",
+        "destination": "share/extension/pg_clickhouse--0.10--0.11.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "pg_clickhouse--0.11--0.12.sql",
+        "destination": "share/extension/pg_clickhouse--0.11--0.12.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "pg_clickhouse--0.2--0.3.sql",
+        "destination": "share/extension/pg_clickhouse--0.2--0.3.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "pg_clickhouse--0.3--0.10.sql",
+        "destination": "share/extension/pg_clickhouse--0.3--0.10.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/pg_clickhouse-LICENSE.md",
+        "destination": "licenses/pg_clickhouse-LICENSE.md",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/pg-clickhouse-c-LICENSE",
+        "destination": "licenses/pg-clickhouse-c-LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/clickhouse-c-LICENSE",
+        "destination": "licenses/clickhouse-c-LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/curl-COPYING",
+        "destination": "licenses/curl-COPYING",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/LZ4-LICENSE",
+        "destination": "licenses/LZ4-LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/Zstandard-LICENSE",
+        "destination": "licenses/Zstandard-LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.txt",
+        "destination": "THIRD-PARTY-NOTICES.txt",
+        "targets": [
+          "zip"
+        ]
+      }
+    ],
+    "packageInfo": [
+      "pg_clickhouse Windows x64 (candidate-only pgextwin package)",
+      "Upstream repository: {upstreamRepository}",
+      "Upstream ref: {upstreamRef}",
+      "Upstream commit: {upstreamCommit}",
+      "Version: {version}",
+      "PostgreSQL major: {pgMajor}",
+      "PostgreSQL tested: {pgTested}",
+      "Architecture: {architecture}",
+      "Compiler: MSVC x64",
+      "License: Apache-2.0; static curl 8.24.0, LZ4 1.12.0 and Zstandard 1.6.0 (see THIRD-PARTY-NOTICES.txt)",
+      "Native (binary) driver TLS unsupported; HTTP driver TLS uses Windows Schannel. Candidate-only; no formal redistribution or adoption."
+    ]
+  },
+  "tests": {
+    "contract": "tests/test-contract.json",
+    "smokeTest": "tests/smoke-test.ps1"
+  },
+  "license": {
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/pg_clickhouse-LICENSE.md",
+        "upstreamPath": "LICENSE.md"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/pg-clickhouse-c-LICENSE",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/pg-clickhouse-c-LICENSE",
+        "sha256": "1e42a89ab5fbbf8a6ad63f1575f2634b4307b4f8d360f03db44187ea8fa69515"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/clickhouse-c-LICENSE",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/clickhouse-c-LICENSE",
+        "sha256": "1e42a89ab5fbbf8a6ad63f1575f2634b4307b4f8d360f03db44187ea8fa69515"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/curl-COPYING",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/curl-COPYING",
+        "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/LZ4-LICENSE",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/LZ4-LICENSE",
+        "sha256": "8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/Zstandard-LICENSE",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/Zstandard-LICENSE",
+        "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.txt",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/THIRD-PARTY-NOTICES.txt",
+        "sha256": "a8e020caf9ade9115efbbc90262f6ad13a65ac434598ec667648962e6d02f692"
+      }
+    ]
+  },
+  "watch": {
+    "strategy": "tags",
+    "prereleases": false,
+    "stableTagPattern": "^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
+  }
+}
