@@ -50,6 +50,12 @@ class InputTests(unittest.TestCase):
         self.assertEqual(src["comparison"],"word-identical; original line wrapping differs")
         self.assertEqual(M["license"]["files"][1]["sha256"],next(x["sha256"] for x in P["priorTextMembers"] if x["name"]==src["packagePath"]))
         self.assertNotEqual(src["sha256"],M["license"]["files"][1]["sha256"])
+    def test_existing_finalizer_compatibility_fields(self):
+        values={"version":M["upstream"]["version"],"upstreamRepository":M["upstream"]["repository"],"upstreamRef":P["upstreamRef"],"upstreamCommit":P["sourceCommit"],"pgMajor":P["pgMajor"],"pgTested":P["postgresql"],"architecture":"Windows x64"}
+        text="\n".join(x.format_map(values) for x in M["packaging"]["packageInfo"])
+        for label,token in {"Upstream repository":"upstreamRepository","Upstream ref":"upstreamRef","Upstream commit":"upstreamCommit","PostgreSQL major":"pgMajor","PostgreSQL tested":"pgTested","Architecture":"architecture"}.items():
+            self.assertEqual(re.findall(r"(?m)^"+re.escape(label)+r":\s*(.+?)\s*$",text),[str(values[token])])
+
     def test_existing_build_only_patch_and_single_frame(self):
         patch=(HERE/"build-only.patch").read_text()
         self.assertIn("CentralBuildOnly",patch)
