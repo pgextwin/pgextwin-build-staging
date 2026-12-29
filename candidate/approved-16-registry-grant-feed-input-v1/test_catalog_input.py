@@ -90,8 +90,8 @@ class CandidateTable(unittest.TestCase):
 
     def test_staging_zip_not_a_release_asset(self):
         measured=[r for r in DATA["rows"] if r["verifiedStagingZip"] is not None]
-        self.assertEqual({(r["extension"],r["pgMajor"]) for r in measured},{("pg_statsinfo",18),("pg_parquet",18),("pg_graphql",16)})
-        self.assertEqual(len(measured),3)
+        self.assertEqual({(r["extension"],r["pgMajor"]) for r in measured},{("pg_statsinfo",18),("pg_parquet",18),("pg_graphql",15),("pg_graphql",16)})
+        self.assertEqual(len(measured),4)
         for r in measured:
             s=r["verifiedStagingZip"]
             self.assertIsNone(r["releaseAsset"]);self.assertIsNone(r["verifiedCiZip"]);self.assertIsNone(r["licenseLabel"])
@@ -104,12 +104,13 @@ class CandidateTable(unittest.TestCase):
         self.assertTrue(valid_hash(parquet["receiptArtifactSha256"]))
         self.assertTrue(parquet["candidateOnly"] and parquet["rawPackageUploaded"])
         self.assertEqual(parquet["notice"]["crateClosure"],parquet["notice"]["crateClosureMatched"])
-        graphql=next(r["verifiedStagingZip"] for r in measured if r["extension"]=="pg_graphql")
-        self.assertEqual((graphql["artifactId"],graphql["receiptArtifactId"],graphql["zipMembers"],graphql["installMembers"],graphql["licenseReferences"],graphql["packageInfoFields"]),(18130782054,18130802069,19,3,14,6))
-        self.assertTrue(graphql["candidateOnly"] and graphql["rawPackageUploaded"] and graphql["cleanup"])
-        self.assertEqual(graphql["notice"]["sha256"],"c346b34347c6ea832c908c9e081222f2f5cf24614b32b409b5d60c4be992c3cc")
-        self.assertEqual((graphql["fixedLicenseOriginalMatches"],graphql["manifestMemberMatches"],graphql["receiptMemberMatches"]),(14,19,19))
-        self.assertTrue(graphql["peX64"])
+        for major,package_id,receipt_id in ((15,18131035045,18130266531),(16,18130782054,18130802069)):
+            graphql=next(r["verifiedStagingZip"] for r in measured if r["extension"]=="pg_graphql" and r["pgMajor"]==major)
+            self.assertEqual((graphql["artifactId"],graphql["receiptArtifactId"],graphql["zipMembers"],graphql["installMembers"],graphql["licenseReferences"],graphql["packageInfoFields"]),(package_id,receipt_id,19,3,14,6))
+            self.assertTrue(graphql["candidateOnly"] and graphql["rawPackageUploaded"] and graphql["cleanup"])
+            self.assertEqual(graphql["notice"]["sha256"],"c346b34347c6ea832c908c9e081222f2f5cf24614b32b409b5d60c4be992c3cc")
+            self.assertEqual((graphql["fixedLicenseOriginalMatches"],graphql["manifestMemberMatches"],graphql["receiptMemberMatches"]),(14,19,19))
+            self.assertTrue(graphql["peX64"])
 
     def test_no_unsupported_production_inputs(self):
         for r in DATA["rows"]:
@@ -121,7 +122,7 @@ class CandidateTable(unittest.TestCase):
           "verifiedDraftZipBytesAndShaRows":sum(r["releaseAsset"] is not None for r in DATA["rows"]),
           "draftAssetNameDirectReadbacks":0,"verifiedStagingZipRows":sum(r["verifiedStagingZip"] is not None for r in DATA["rows"]),
           "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
-        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],24)
+        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],23)
         by_key={(r["extension"],r["pgMajor"]):r for r in DATA["rows"]}
         for evidence in DATA["receiptOnlyNotPromoted"]:
             row=by_key[(evidence["extension"],evidence["pgMajor"])]
@@ -132,10 +133,7 @@ class CandidateTable(unittest.TestCase):
             self.assertFalse(receipt["rawZipUploaded"] or receipt["independentZipInspection"] or receipt["packageInfoMemberHashesReported"])
             self.assertEqual(receipt["pinnedPayloadTextsMatched"],4)
             self.assertTrue(valid_hash(receipt["receiptInnerSha256"]))
-        gql15=next(x for x in DATA["receiptOnlyNotPromoted"] if x["extension"]=="pg_graphql" and x["pgMajor"]==15)
-        self.assertEqual(gql15["conclusionObserved"],"success")
-        self.assertFalse(gql15["zipIndependentlyInspected"])
-        self.assertTrue(valid_blob(gql15["head"]))
+        self.assertFalse(any(x["extension"]=="pg_graphql" and x["pgMajor"]==15 for x in DATA["receiptOnlyNotPromoted"]))
         for pending in DATA["pendingRunBindings"]:
             self.assertTrue(valid_blob(pending["head"]))
             self.assertFalse(pending["zipVerificationPromoted"])
