@@ -1,4 +1,4 @@
-name: pg_jieba Windows single-PG follow-on candidate
+name: pg_jieba Windows PG18 functional contract candidate
 run-name: "pg_jieba PG${{ inputs.pg_major }} / ${{ github.ref_name }}"
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
       pg_major:
         type: choice
         required: true
-        options: ['15', '16', '17', '19']
+        options: ['18']
       expected_commit:
         description: Exact candidate commit (40 hexadecimal characters)
         required: true
@@ -27,6 +27,15 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Validate existing Test Contract v2 input
+        shell: pwsh
+        run: |
+          python -m pip install "jsonschema>=4,<5"
+          if ($LASTEXITCODE -ne 0) { throw 'Test Contract dependency setup failed' }
+          python -B scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract candidate/pg_jieba-central-win32/tests/test-contract.json --extension-config extensions/pg_jieba/extension.json --repository-root candidate/pg_jieba-central-win32
+          if ($LASTEXITCODE -ne 0) { throw 'Test Contract validation failed' }
+          python -B candidate/pg_jieba-cross-pg/test_probe_contract.py
+          if ($LASTEXITCODE -ne 0) { throw 'Single-frame contract verification failed' }
       - name: Candidate build, smoke, scratch package
         shell: pwsh
         env:
