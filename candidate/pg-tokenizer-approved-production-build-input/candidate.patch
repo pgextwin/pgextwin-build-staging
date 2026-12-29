@@ -1,0 +1,1454 @@
+diff --git a/THIRD-PARTY-NOTICES.md b/THIRD-PARTY-NOTICES.md
+--- a/THIRD-PARTY-NOTICES.md
++++ b/THIRD-PARTY-NOTICES.md
+@@ -34,6 +34,7 @@
+ | pg_store_plans | [LICENSE](extensions/pg_store_plans/licenses/LICENSE) |
+ | pg_textsearch | [LICENSE](extensions/pg_textsearch/licenses/LICENSE), [NOTICE](extensions/pg_textsearch/licenses/NOTICE) |
+ | pg_tle | [LICENSE](extensions/pg_tle/licenses/LICENSE), [NOTICE](extensions/pg_tle/licenses/NOTICE) |
++| pg_tokenizer | [LICENSE](extensions/pg_tokenizer/licenses/LICENSE), [THIRD-PARTY-NOTICES.md](extensions/pg_tokenizer/licenses/THIRD-PARTY-NOTICES.md), [THIRD_PARTY_RUST_NOTICES.txt](extensions/pg_tokenizer/licenses/THIRD_PARTY_RUST_NOTICES.txt) |
+ | pg_track_settings | [LICENSE](extensions/pg_track_settings/licenses/LICENSE) |
+ | pg_variables | [LICENSE](extensions/pg_variables/licenses/LICENSE) |
+ | pg_wait_sampling | [LICENSE](extensions/pg_wait_sampling/licenses/LICENSE) |
+diff --git a/extensions/pg_tokenizer/adapter.ps1 b/extensions/pg_tokenizer/adapter.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/adapter.ps1
+@@ -0,0 +1,285 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)][string]$PgRoot,
++    [Parameter(Mandatory = $true)][string]$UpstreamDir,
++    [Parameter(Mandatory = $true)][string]$BuildOutputDir,
++    [Parameter(Mandatory = $true)][ValidateSet(15,16,17,18)][int]$PostgreSqlMajor
++)
++
++Set-StrictMode -Version Latest
++$ErrorActionPreference = 'Stop'
++
++$PgMajor = $PostgreSqlMajor
++$Name           = 'pg_tokenizer'
++$ExpectedCommit = '2a3afc523353eff623b56aa8f911637476eabaf9'
++$ExpectedTree   = '239a33dba4b77d432d29a61d8c8ad6dc78989fb4'
++$Version        = '0.1.1'
++$ControlVersion = '0.1.1'
++$UpstreamRepo   = 'supervc-stack/pg_tokenizer.rs'
++$LicenseSpdx    = 'Apache-2.0'
++$PgrxVersion    = '0.16.1'
++$PgFeature      = "pg$PgMajor"
++
++function Assert-LastExit([string]$What) {
++    if ($LASTEXITCODE -ne 0) { throw "$What failed with exit code $LASTEXITCODE" }
++}
++
++function Get-NormalizedTextHash([string]$Path) {
++    $text = [IO.File]::ReadAllText($Path) -replace "`r`n", "`n"
++    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($text)
++    $sha = [Security.Cryptography.SHA256]::Create()
++    try { return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '') }
++    finally { $sha.Dispose() }
++}
++
++function Copy-NormalizedText([string]$Source, [string]$Destination) {
++    $text = [IO.File]::ReadAllText($Source) -replace "`r`n", "`n"
++    [IO.File]::WriteAllText($Destination, $text, [Text.UTF8Encoding]::new($false))
++}
++
++# ---- pinned upstream identity -------------------------------------------
++$head = (& git -C $UpstreamDir rev-parse HEAD).Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD'
++$tree = (& git -C $UpstreamDir rev-parse 'HEAD^{tree}').Trim().ToLowerInvariant()
++Assert-LastExit 'git rev-parse HEAD^{tree}'
++if ($head -cne $ExpectedCommit) { throw "Upstream commit mismatch: $head" }
++if ($tree -cne $ExpectedTree)   { throw "Upstream tree mismatch: $tree" }
++$dirty = @(& git -C $UpstreamDir status --porcelain)
++Assert-LastExit 'git status'
++if ($dirty.Count -ne 0) { throw "Upstream tree is dirty: $($dirty -join '; ')" }
++
++$expectedBlobs = [ordered]@{
++    'LICENSE'                                     = 'f49a4e16e68b128803cc2dcea614603632b04eac'
++    'Cargo.toml'                                  = '113d556e9863cf502ea62a8e1c36052c6ee422b4'
++    'pg_tokenizer.control'                        = '33dfe9333f5c7333b0904731e2d53af7ab759ee5'
++    'sql/install/pg_tokenizer--0.1.1.sql'         = 'b23ceee4f01849b9b15462d742d46f2873732e28'
++    'sql/upgrade/pg_tokenizer--0.1.0--0.1.1.sql'  = 'cd98890ba8d419f40c1e14f1ad2e4905133a2bb5'
++    'src/lib.rs'                                  = 'd8a7ed315d27fecd412dc40b877ebd5ef6e61733'
++    'src/model/builtin.rs'                        = '3879c5306a01fda11d6fd970f25357ea8bfd9923'
++}
++foreach ($rel in $expectedBlobs.Keys) {
++    $blob = (& git -C $UpstreamDir hash-object -- $rel).Trim().ToLowerInvariant()
++    Assert-LastExit "git hash-object $rel"
++    if ($blob -cne $expectedBlobs[$rel]) {
++        throw "Upstream file is not byte-exact: $rel blob=$blob expected=$($expectedBlobs[$rel])"
++    }
++}
++Write-Host "Upstream LICENSE/Cargo.toml/control/SQL/src blobs byte-exact ($($expectedBlobs.Count)/$($expectedBlobs.Count))"
++
++$repoLicenseHash = Get-NormalizedTextHash (Join-Path $PSScriptRoot 'licenses\LICENSE')
++$upstreamLicenseHash = Get-NormalizedTextHash (Join-Path $UpstreamDir 'LICENSE')
++if ($repoLicenseHash -cne $upstreamLicenseHash) { throw 'licenses/LICENSE differs from upstream LICENSE' }
++
++$controlTemplate = [IO.File]::ReadAllText((Join-Path $UpstreamDir 'pg_tokenizer.control')) -replace "`r`n", "`n"
++if ($controlTemplate -cnotmatch "(?m)^default_version\s*=\s*'@CARGO_VERSION@'\s*$") {
++    throw 'Upstream pg_tokenizer.control does not contain expected @CARGO_VERSION@ placeholder'
++}
++
++# ---- PostgreSQL identity --------------------------------------------------
++$pgConfig = Join-Path $PgRoot 'bin\pg_config.exe'
++if (-not (Test-Path -LiteralPath $pgConfig)) { throw "pg_config not found: $pgConfig" }
++$pgVersion = (& $pgConfig --version).Trim()
++Assert-LastExit 'pg_config --version'
++if ($pgVersion -notmatch "^PostgreSQL $PgMajor\.") { throw "Expected PostgreSQL $PgMajor, got: $pgVersion" }
++$libdir    = (& $pgConfig --libdir).Trim()
++$pkglibdir = (& $pgConfig --pkglibdir).Trim()
++$sharedir  = (& $pgConfig --sharedir).Trim()
++$bindir    = (& $pgConfig --bindir).Trim()
++Write-Host "PostgreSQL: $pgVersion"
++Write-Host "pkglibdir=$pkglibdir sharedir=$sharedir libdir=$libdir"
++
++# ---- Initialize MSVC + libclang + isolated work dir -----------------------
++. (Join-Path $PSScriptRoot '..\..\scripts\msvc-direct-build.ps1')
++. (Join-Path $PSScriptRoot '..\..\scripts\pgrx-build.ps1')
++Initialize-MsvcEnvironment -RequiredTools @('cl.exe', 'link.exe', 'dumpbin.exe') | Out-Null
++
++if ([string]::IsNullOrWhiteSpace($env:LIBCLANG_PATH)) {
++    $env:LIBCLANG_PATH = Resolve-LibclangPath
++}
++if (-not (Test-Path -LiteralPath (Join-Path $env:LIBCLANG_PATH 'libclang.dll'))) {
++    throw "libclang.dll missing under LIBCLANG_PATH='$env:LIBCLANG_PATH'"
++}
++Write-Host "LIBCLANG_PATH=$($env:LIBCLANG_PATH)"
++
++$rustcVer = (& rustc --version).Trim()
++Assert-LastExit 'rustc --version'
++if ($rustcVer -cne 'rustc 1.100.1 (20ddd0171 2026-11-25)') {throw "Unexpected Rust compiler: $rustcVer"}
++$pgrxVer = (& cargo pgrx --version).Trim()
++Assert-LastExit 'cargo pgrx --version'
++if ($pgrxVer -notmatch ('cargo-pgrx\s+' + [regex]::Escape($PgrxVersion) + '\b')) {
++    throw "Expected cargo-pgrx $PgrxVersion, got: $pgrxVer"
++}
++Write-Host "Toolchain: $rustcVer ; $pgrxVer"
++
++$work = [IO.Directory]::CreateTempSubdirectory('pgextwin-pg-tokenizer-adapter-').FullName
++$priorBuildFlags = $env:PGRX_BUILD_FLAGS
++try {
++# Copy verified unmodified upstream tree into work\src, apply separate Windows
++# compatibility patch(es) there, and remove .git so Cargo.lock generation never
++# mutates the verified upstream checkout.
++$buildSrc = Join-Path $work 'src'
++Copy-Item -LiteralPath $UpstreamDir -Destination $buildSrc -Recurse -Force
++
++$appliedPatches = @('patches/win32-exec-backend-pg-init.patch', 'patches/drop-gemma2b-wiki-tocken-models.patch')
++foreach ($patchRel in $appliedPatches) {
++    $patchPath = Join-Path $PSScriptRoot ($patchRel -replace '/', '\')
++    if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) {
++        throw "Required patch missing: $patchPath"
++    }
++    Write-Host "Applying CI patch to build copy: $patchRel"
++    & git -C $buildSrc apply --ignore-space-change $patchPath
++    Assert-LastExit "git apply $patchRel"
++}
++
++# Licence-driven model removal: delete the gemma2b / wiki_tocken asset files
++# from the build copy so any include_bytes!/include_str! regression fails the
++# build, and verify the patched builtin registry no longer names them.
++foreach ($removedAsset in @('assets\model\gemma2b.json', 'assets\model\wiki_tocken.json')) {
++    $assetPath = Join-Path $buildSrc $removedAsset
++    if (-not (Test-Path -LiteralPath $assetPath -PathType Leaf)) {
++        throw "Expected upstream asset missing before removal: $removedAsset"
++    }
++    Remove-Item -LiteralPath $assetPath -Force
++    Write-Host "Removed non-redistributable model asset from build copy: $removedAsset"
++}
++$builtinRs = [IO.File]::ReadAllText((Join-Path $buildSrc 'src\model\builtin.rs'))
++foreach ($removedName in @('gemma2b', 'wiki_tocken')) {
++    if ($builtinRs -match [regex]::Escape($removedName)) {
++        throw "Patched src/model/builtin.rs still references removed model: $removedName"
++    }
++}
++Write-Host 'Patched builtin registry contains no gemma2b/wiki_tocken references'
++
++$buildSrcGit = Join-Path $buildSrc '.git'
++if (Test-Path -LiteralPath $buildSrcGit) {
++    Remove-Item -LiteralPath $buildSrcGit -Recurse -Force
++}
++
++$fixedLock = Join-Path $PSScriptRoot 'Cargo.lock'
++$expectedLock = '24357ee0ba37ebbc6161f159dc21bebec31237c081a0352cdba23cf6f1ac116a'
++if (!(Test-Path -LiteralPath $fixedLock -PathType Leaf) -or (Get-FileHash -LiteralPath $fixedLock -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) {throw 'Pinned historical Cargo.lock differs'}
++Copy-Item -LiteralPath $fixedLock -Destination (Join-Path $buildSrc 'Cargo.lock') -Force
++$env:PGRX_BUILD_FLAGS = '--locked'
++$env:PGRX_HOME = Join-Path $work 'pgrx-home'
++$env:CARGO_TARGET_DIR = Join-Path $work 'target'
++$pkgRoot = Join-Path $work 'pgrx-package'
++[void][IO.Directory]::CreateDirectory($env:PGRX_HOME)
++
++# ---- Build unmodified upstream with cargo-pgrx (NO lindera-* features) ----
++Push-Location -LiteralPath $buildSrc
++try {
++    & cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc --no-default-features --features $PgFeature | Out-Null
++    Assert-LastExit 'cargo metadata --locked'
++    & cargo pgrx init "--$PgFeature=$pgConfig"
++    Assert-LastExit "cargo pgrx init --$PgFeature"
++
++    Write-Host "Building pg_tokenizer with --no-default-features --features $PgFeature (no embedded Lindera dictionaries)..."
++    & cargo pgrx package --pg-config $pgConfig --no-default-features --features $PgFeature --out-dir $pkgRoot
++    Assert-LastExit "cargo pgrx package ($PgFeature)"
++} finally {
++    Pop-Location
++}
++
++$dllItem = Get-ChildItem -LiteralPath $pkgRoot -Recurse -Filter 'pg_tokenizer.dll' -File | Select-Object -First 1
++if (-not $dllItem) { throw "pg_tokenizer.dll not found under $pkgRoot" }
++$dll = $dllItem.FullName
++
++$generatedSqlItem = Get-ChildItem -LiteralPath $pkgRoot -Recurse -Filter 'pg_tokenizer--*.sql' -File | Select-Object -First 1
++if (-not $generatedSqlItem) { throw "Generated SQL file not found under $pkgRoot" }
++Write-Host "Generated SQL: $($generatedSqlItem.FullName) ($($generatedSqlItem.Length) bytes)"
++
++# Verify active compiled dependency graph (Cargo.lock lists optional deps even when disabled;
++# cargo tree --no-default-features --features pg18 shows the actual compiled crates).
++$lockPath = Join-Path $buildSrc 'Cargo.lock'
++if (!(Test-Path -LiteralPath $lockPath -PathType Leaf)) {throw 'Locked build did not retain Cargo.lock'}
++$lockSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $lockPath).Hash.ToLowerInvariant()
++if ($lockSha256 -cne $expectedLock) {throw 'cargo pgrx changed the fixed dependency graph'}
++$resolvedKeyCrates = [ordered]@{}
++Push-Location -LiteralPath $buildSrc
++try {
++    $treeLines = @(& cargo tree --locked --target x86_64-pc-windows-msvc --no-default-features --features $PgFeature --edges normal --prefix none --format '{p}' 2>&1)
++    Assert-LastExit 'cargo tree'
++} finally {
++    Pop-Location
++}
++$treeText = $treeLines -join "`n"
++foreach ($excluded in @('lindera-ipadic', 'lindera-ipadic-neologd', 'lindera-unidic', 'lindera-ko-dic', 'lindera-cc-cedict')) {
++    if ($treeText -match ('(?m)^' + [regex]::Escape($excluded) + '\s+v')) {
++        throw "Excluded Lindera dictionary crate compiled into build: $excluded"
++    }
++}
++$keyNames = @('pgrx', 'lindera', 'lindera-dictionary', 'jieba-rs', 'tokenizers', 'tocken', 'rust-stemmers', 'onig', 'onig_sys', 'esaxx-rs', 'regex', 'unicode-normalization', 'unicode-segmentation')
++foreach ($kn in $keyNames) {
++    $m = [regex]::Match($treeText, '(?m)^' + [regex]::Escape($kn) + '\s+v([^\s]+)')
++    if ($m.Success) {
++        $resolvedKeyCrates[$kn] = $m.Groups[1].Value
++    }
++}
++Write-Host ("Compiled key crates: " + (($resolvedKeyCrates.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', '))
++
++# Verify DLL exports and dependents
++$exportsOut = @(& dumpbin /nologo /exports $dll 2>&1)
++Assert-LastExit 'dumpbin /exports'
++$exportsText = $exportsOut -join "`n"
++$requiredExports = @(
++    'Pg_magic_func',
++    '_PG_init',
++    'create_tokenizer_wrapper',
++    'tokenize_wrapper',
++    'create_text_analyzer_wrapper',
++    'apply_text_analyzer_wrapper',
++    'create_custom_model_wrapper',
++    'create_huggingface_model_wrapper'
++)
++foreach ($sym in $requiredExports) {
++    if ($exportsText -notmatch ('(?m)\s' + [regex]::Escape($sym) + '\s*$')) {
++        throw "Required DLL export missing: $sym"
++    }
++}
++$depsOut = @(& dumpbin /nologo /dependents $dll 2>&1)
++Assert-LastExit 'dumpbin /dependents'
++$depsOut | ForEach-Object { Write-Host $_ }
++
++# The removed model names must not appear anywhere in the DLL bytes
++# (guards against the assets being embedded via any other path).
++$dllBytes = [IO.File]::ReadAllBytes($dll)
++$dllAscii = [Text.Encoding]::ASCII.GetString($dllBytes)
++foreach ($removedName in @('gemma2b', 'wiki_tocken')) {
++    if ($dllAscii.IndexOf($removedName, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
++        throw "Removed model name found in DLL bytes: $removedName"
++    }
++}
++Write-Host 'DLL byte scan: no gemma2b/wiki_tocken strings present'
++
++$dllHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dll).Hash.ToLowerInvariant()
++$dllSize = (Get-Item -LiteralPath $dll).Length
++Write-Host "DLL built: $dllSize bytes sha256=$dllHash; $($requiredExports.Count) required exports verified"
++
++# ---- Stage control + SQL files (matching upstream tools/package.sh) --------
++$shareStage = Join-Path $work 'share-extension'
++[void][IO.Directory]::CreateDirectory($shareStage)
++
++$renderedControl = $controlTemplate.Replace('@CARGO_VERSION@', $ControlVersion)
++[IO.File]::WriteAllText((Join-Path $shareStage 'pg_tokenizer.control'), $renderedControl, [Text.UTF8Encoding]::new($false))
++
++$installSqlName = "pg_tokenizer--$Version.sql"
++$upgradeSqlName = "pg_tokenizer--0.1.0--$Version.sql"
++Copy-NormalizedText $generatedSqlItem.FullName (Join-Path $shareStage $installSqlName)
++Copy-Item -LiteralPath (Join-Path $UpstreamDir "sql\upgrade\$upgradeSqlName") -Destination (Join-Path $shareStage $upgradeSqlName) -Force
++
++$installSqlText = [IO.File]::ReadAllText((Join-Path $shareStage $installSqlName))
++foreach ($needle in @('CREATE TABLE tokenizer_catalog.tokenizer', 'CREATE TABLE tokenizer_catalog.model', 'tokenize_wrapper', '_pg_tokenizer_stopwords_init')) {
++    if ($installSqlText -notmatch [regex]::Escape($needle)) {
++        throw "Generated $installSqlName missing expected SQL fragment: $needle"
++    }
++}
++
++$output = Join-Path $BuildOutputDir 'Release'
++[void][IO.Directory]::CreateDirectory($output)
++Copy-Item -LiteralPath $dll -Destination (Join-Path $output 'pg_tokenizer.dll') -Force
++Get-ChildItem -LiteralPath $shareStage -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $output $_.Name) -Force }
++if ((Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expectedLock) {throw 'Historical Cargo.lock drifted after dependency verification'}
++} finally {
++    $env:PGRX_BUILD_FLAGS = $priorBuildFlags
++    if (Test-Path -LiteralPath $work) {Remove-Item -LiteralPath $work -Recurse -Force}
++}
+diff --git a/extensions/pg_tokenizer/tests/smoke-test.ps1 b/extensions/pg_tokenizer/tests/smoke-test.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/tests/smoke-test.ps1
+@@ -0,0 +1,80 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory=$true)][string]$PgRoot,
++    [Parameter(Mandatory=$true)][int]$PgPort,
++    [Parameter(Mandatory=$true)][ValidateSet(15,16,17,18)][int]$PostgreSqlMajor
++)
++Set-StrictMode -Version Latest
++$ErrorActionPreference='Stop'
++$root=[IO.Directory]::CreateTempSubdirectory('pgextwin-pg_tokenizer-').FullName
++$data=Join-Path $root 'data'
++$log=Join-Path $root 'postgres.log'
++$bin=Join-Path $PgRoot 'bin'
++$pgCtl=Join-Path $bin 'pg_ctl.exe'
++$psql=Join-Path $bin 'psql.exe'
++$env:PGUSER='postgres'
++$env:PGCLIENTENCODING='UTF8'
++function Run-Bounded([string]$Exe,[string[]]$ArgsList,[int]$Seconds,[string]$Label) {
++ if (@($ArgsList | Where-Object { $_.Contains('"') }).Count) { throw 'Unexpected quoted process argument' }
++ $quoted=($ArgsList | ForEach-Object { '"' + $_ + '"' }) -join ' '
++ $stdout=Join-Path $root "$Label.stdout"
++ $stderr=Join-Path $root "$Label.stderr"
++ $proc=Start-Process -FilePath $Exe -ArgumentList $quoted -NoNewWindow -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
++ try {
++  if (-not $proc.WaitForExit($Seconds*1000)) {
++   $proc.Kill($true)
++   $null=$proc.WaitForExit(30000)
++   throw "$Label timed out"
++  }
++  if ($proc.ExitCode -ne 0) {
++   Get-Content -LiteralPath $stdout -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   Get-Content -LiteralPath $stderr -Tail 35 -ErrorAction SilentlyContinue | Out-Host
++   throw "$Label failed ($($proc.ExitCode))"
++  }
++ } finally { $proc.Dispose() }
++}
++
++try {
++    $version=(& (Join-Path $bin 'pg_config.exe') --version).Trim()
++    if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL '+$PostgreSqlMajor+'\.')) {throw 'Unexpected PostgreSQL distribution'}
++    Run-Bounded (Join-Path $bin 'initdb.exe') @('-D',$data,'-U','postgres','--auth=trust','-E','UTF8','--locale=C','--no-instructions') 120 'initdb'
++    Run-Bounded $pgCtl @('-D',$data,'-l',$log,'-o',"-p $PgPort -c listen_addresses=127.0.0.1 -c shared_preload_libraries=pg_tokenizer",'-w','-t','45','start') 65 'baseline-start'
++    $baseline=Join-Path $root 'baseline-raw.txt'
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At','-f',(Join-Path $PSScriptRoot 'baseline-smoke.sql'),'-o',$baseline) 120 'baseline-smoke'
++    $smokeText=([IO.File]::ReadAllText($baseline,[Text.UTF8Encoding]::new($false)) -replace "`r`n","`n").TrimEnd("`n")
++$smokeChecks = @(
++    'extversion=0.1.1',
++    'analyzer_en={postgresql,power,open,sourc,object,relat,databas,system,15,year,activ,develop}',
++    'bert_tokens={2695,17603,2015,4160,2140,2003,1037,3928,1010,2330,1011,3120,4874,1011,28771,7809,2291,1012,2009,2038,2058,2321,2086,1997,3161,2458,1012}',
++    'llmlingua2_tokens={2795,7134,158897,83,10,113138,4,9803,9,60427,36746,9,25653,43315,63399,5426,5,1650,1556,645,423,5369,111,36457,34754,5}',
++    'jieba_full={我们,中,出,了,一个,叛徒}',
++    'ngram_tokens={Qu,Qui,ui,uic,ic,ick,ck,Quick,fo,fox,ox}',
++    'custom_stopwords={apple}',
++    'custom_synonym={pgsql,index}',
++    'custom_model_roundtrip=true',
++    'removed_gemma2b=true',
++    'removed_wiki_tocken=true',
++    'hf_model_tokens={0,1,2}'
++)
++foreach ($check in $smokeChecks) {
++    if ($smokeText -notmatch [regex]::Escape($check)) { throw "Smoke check missing/false: $check" }
++}
++Write-Host "Smoke: all $($smokeChecks.Count) checks passed"
++
++    Run-Bounded $psql @('-X','-w','-h','127.0.0.1','-p',([string]$PgPort),'-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-c','CREATE DATABASE pg_tokenizer_contract') 45 'functional-db'
++    Run-Bounded (Join-Path $PSHOME 'pwsh.exe') @('-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'functional-smoke.ps1'),'-PgRoot',$PgRoot,'-Port',([string]$PgPort),'-Database','pg_tokenizer_contract') 120 'functional-smoke'
++    $result=Get-Content -LiteralPath (Join-Path $root 'functional-smoke.stdout') -Raw
++    if ($result -notmatch [regex]::Escape('[pg_tokenizer] All 9 functional guarantee assertions passed.')) {throw 'Existing functional result differs'}
++    Write-Host $result
++} finally {
++    try {
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {
++            Run-Bounded $pgCtl @('-D',$data,'-m','fast','-w','-t','30','stop') 45 'stop'
++        }
++        if (Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) {throw 'Owned smoke PostgreSQL server did not stop'}
++    } finally {
++        if (!(Test-Path -LiteralPath (Join-Path $data 'postmaster.pid')) -and (Test-Path -LiteralPath $root)) {
++            Remove-Item -LiteralPath $root -Recurse -Force
++        }
++    }
++}
+diff --git a/extensions/pg_tokenizer/licenses/LICENSE b/extensions/pg_tokenizer/licenses/LICENSE
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/licenses/LICENSE
+@@ -0,0 +1,201 @@
++                                 Apache License
++                           Version 2.0, January 2004
++                        http://www.apache.org/licenses/
++
++   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
++
++   1. Definitions.
++
++      "License" shall mean the terms and conditions for use, reproduction,
++      and distribution as defined by Sections 1 through 9 of this document.
++
++      "Licensor" shall mean the copyright owner or entity authorized by
++      the copyright owner that is granting the License.
++
++      "Legal Entity" shall mean the union of the acting entity and all
++      other entities that control, are controlled by, or are under common
++      control with that entity. For the purposes of this definition,
++      "control" means (i) the power, direct or indirect, to cause the
++      direction or management of such entity, whether by contract or
++      otherwise, or (ii) ownership of fifty percent (50%) or more of the
++      outstanding shares, or (iii) beneficial ownership of such entity.
++
++      "You" (or "Your") shall mean an individual or Legal Entity
++      exercising permissions granted by this License.
++
++      "Source" form shall mean the preferred form for making modifications,
++      including but not limited to software source code, documentation
++      source, and configuration files.
++
++      "Object" form shall mean any form resulting from mechanical
++      transformation or translation of a Source form, including but
++      not limited to compiled object code, generated documentation,
++      and conversions to other media types.
++
++      "Work" shall mean the work of authorship, whether in Source or
++      Object form, made available under the License, as indicated by a
++      copyright notice that is included in or attached to the work
++      (an example is provided in the Appendix below).
++
++      "Derivative Works" shall mean any work, whether in Source or Object
++      form, that is based on (or derived from) the Work and for which the
++      editorial revisions, annotations, elaborations, or other modifications
++      represent, as a whole, an original work of authorship. For the purposes
++      of this License, Derivative Works shall not include works that remain
++      separable from, or merely link (or bind by name) to the interfaces of,
++      the Work and Derivative Works thereof.
++
++      "Contribution" shall mean any work of authorship, including
++      the original version of the Work and any modifications or additions
++      to that Work or Derivative Works thereof, that is intentionally
++      submitted to Licensor for inclusion in the Work by the copyright owner
++      or by an individual or Legal Entity authorized to submit on behalf of
++      the copyright owner. For the purposes of this definition, "submitted"
++      means any form of electronic, verbal, or written communication sent
++      to the Licensor or its representatives, including but not limited to
++      communication on electronic mailing lists, source code control systems,
++      and issue tracking systems that are managed by, or on behalf of, the
++      Licensor for the purpose of discussing and improving the Work, but
++      excluding communication that is conspicuously marked or otherwise
++      designated in writing by the copyright owner as "Not a Contribution."
++
++      "Contributor" shall mean Licensor and any individual or Legal Entity
++      on behalf of whom a Contribution has been received by Licensor and
++      subsequently incorporated within the Work.
++
++   2. Grant of Copyright License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      copyright license to reproduce, prepare Derivative Works of,
++      publicly display, publicly perform, sublicense, and distribute the
++      Work and such Derivative Works in Source or Object form.
++
++   3. Grant of Patent License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      (except as stated in this section) patent license to make, have made,
++      use, offer to sell, sell, import, and otherwise transfer the Work,
++      where such license applies only to those patent claims licensable
++      by such Contributor that are necessarily infringed by their
++      Contribution(s) alone or by combination of their Contribution(s)
++      with the Work to which such Contribution(s) was submitted. If You
++      institute patent litigation against any entity (including a
++      cross-claim or counterclaim in a lawsuit) alleging that the Work
++      or a Contribution incorporated within the Work constitutes direct
++      or contributory patent infringement, then any patent licenses
++      granted to You under this License for that Work shall terminate
++      as of the date such litigation is filed.
++
++   4. Redistribution. You may reproduce and distribute copies of the
++      Work or Derivative Works thereof in any medium, with or without
++      modifications, and in Source or Object form, provided that You
++      meet the following conditions:
++
++      (a) You must give any other recipients of the Work or
++          Derivative Works a copy of this License; and
++
++      (b) You must cause any modified files to carry prominent notices
++          stating that You changed the files; and
++
++      (c) You must retain, in the Source form of any Derivative Works
++          that You distribute, all copyright, patent, trademark, and
++          attribution notices from the Source form of the Work,
++          excluding those notices that do not pertain to any part of
++          the Derivative Works; and
++
++      (d) If the Work includes a "NOTICE" text file as part of its
++          distribution, then any Derivative Works that You distribute must
++          include a readable copy of the attribution notices contained
++          within such NOTICE file, excluding those notices that do not
++          pertain to any part of the Derivative Works, in at least one
++          of the following places: within a NOTICE text file distributed
++          as part of the Derivative Works; within the Source form or
++          documentation, if provided along with the Derivative Works; or,
++          within a display generated by the Derivative Works, if and
++          wherever such third-party notices normally appear. The contents
++          of the NOTICE file are for informational purposes only and
++          do not modify the License. You may add Your own attribution
++          notices within Derivative Works that You distribute, alongside
++          or as an addendum to the NOTICE text from the Work, provided
++          that such additional attribution notices cannot be construed
++          as modifying the License.
++
++      You may add Your own copyright statement to Your modifications and
++      may provide additional or different license terms and conditions
++      for use, reproduction, or distribution of Your modifications, or
++      for any such Derivative Works as a whole, provided Your use,
++      reproduction, and distribution of the Work otherwise complies with
++      the conditions stated in this License.
++
++   5. Submission of Contributions. Unless You explicitly state otherwise,
++      any Contribution intentionally submitted for inclusion in the Work
++      by You to the Licensor shall be under the terms and conditions of
++      this License, without any additional terms or conditions.
++      Notwithstanding the above, nothing herein shall supersede or modify
++      the terms of any separate license agreement you may have executed
++      with Licensor regarding such Contributions.
++
++   6. Trademarks. This License does not grant permission to use the trade
++      names, trademarks, service marks, or product names of the Licensor,
++      except as required for reasonable and customary use in describing the
++      origin of the Work and reproducing the content of the NOTICE file.
++
++   7. Disclaimer of Warranty. Unless required by applicable law or
++      agreed to in writing, Licensor provides the Work (and each
++      Contributor provides its Contributions) on an "AS IS" BASIS,
++      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++      implied, including, without limitation, any warranties or conditions
++      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
++      PARTICULAR PURPOSE. You are solely responsible for determining the
++      appropriateness of using or redistributing the Work and assume any
++      risks associated with Your exercise of permissions under this License.
++
++   8. Limitation of Liability. In no event and under no legal theory,
++      whether in tort (including negligence), contract, or otherwise,
++      unless required by applicable law (such as deliberate and grossly
++      negligent acts) or agreed to in writing, shall any Contributor be
++      liable to You for damages, including any direct, indirect, special,
++      incidental, or consequential damages of any character arising as a
++      result of this License or out of the use or inability to use the
++      Work (including but not limited to damages for loss of goodwill,
++      work stoppage, computer failure or malfunction, or any and all
++      other commercial damages or losses), even if such Contributor
++      has been advised of the possibility of such damages.
++
++   9. Accepting Warranty or Additional Liability. While redistributing
++      the Work or Derivative Works thereof, You may choose to offer,
++      and charge a fee for, acceptance of support, warranty, indemnity,
++      or other liability obligations and/or rights consistent with this
++      License. However, in accepting such obligations, You may act only
++      on Your own behalf and on Your sole responsibility, not on behalf
++      of any other Contributor, and only if You agree to indemnify,
++      defend, and hold each Contributor harmless for any liability
++      incurred by, or claims asserted against, such Contributor by reason
++      of your accepting any such warranty or additional liability.
++
++   END OF TERMS AND CONDITIONS
++
++   APPENDIX: How to apply the Apache License to your work.
++
++      To apply the Apache License to your work, attach the following
++      boilerplate notice, with the fields enclosed by brackets "[]"
++      replaced with your own identifying information. (Don't include
++      the brackets!)  The text should be enclosed in the appropriate
++      comment syntax for the file format. We also recommend that a
++      file or class name and description of purpose be included on the
++      same "printed page" as the copyright notice for easier
++      identification within third-party archives.
++
++   Copyright [yyyy] [name of copyright owner]
++
++   Licensed under the Apache License, Version 2.0 (the "License");
++   you may not use this file except in compliance with the License.
++   You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++   Unless required by applicable law or agreed to in writing, software
++   distributed under the License is distributed on an "AS IS" BASIS,
++   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++   See the License for the specific language governing permissions and
++   limitations under the License.
+\ No newline at end of file
+diff --git a/extensions/pg_tokenizer/licenses/THIRD-PARTY-NOTICES.md b/extensions/pg_tokenizer/licenses/THIRD-PARTY-NOTICES.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/licenses/THIRD-PARTY-NOTICES.md
+@@ -0,0 +1,154 @@
++# Third-party notices: pg_tokenizer candidate
++
++This candidate ZIP is an unofficial pgextwin Windows x64 staging build. It is
++not an official upstream release, and not a formal pgextwin inclusion. The
++`gemma2b` and `wiki_tocken` builtin models are removed from this build
++(Section 3.1); remaining redistribution work is the transitive Rust crate
++notice pack (Section 4 note).
++
++---
++
++## 1. pg_tokenizer 0.1.1
++
++- **Upstream**: `supervc-stack/pg_tokenizer.rs` (formerly
++  `tensorchord/pg_tokenizer.rs`), tag `0.1.1`, commit
++  `2a3afc523353eff623b56aa8f911637476eabaf9`, tree
++  `239a33dba4b77d432d29a61d8c8ad6dc78989fb4`.
++- **License**: Apache License, Version 2.0 (`Apache-2.0`). The full license text
++  is reproduced byte-identically in `LICENSE` at the root of this ZIP and in
++  `extensions/pg_tokenizer/licenses/LICENSE` in the staging repository (upstream
++  blob `f49a4e16e68b128803cc2dcea614603632b04eac`).
++- **Source modifications**: The pinned upstream checkout is kept unmodified;
++  two patches are applied in CI to the temporary build copy: a minimal
++  Windows compatibility patch (`patches/win32-exec-backend-pg-init.patch`;
++  `src/lib.rs`: check `!process_shared_preload_libraries_in_progress` instead
++  of `IsUnderPostmaster` for Windows `EXEC_BACKEND` compatibility) and
++  `patches/drop-gemma2b-wiki-tocken-models.patch` (`src/model/builtin.rs`:
++  remove the `gemma2b` and `wiki_tocken` builtin models; the build also
++  deletes both asset files from the build copy and byte-scans the DLL for
++  the model names). In addition, `@CARGO_VERSION@` in
++  `pg_tokenizer.control` is substituted with `0.1.1` during packaging (matching
++  upstream `tools/package.sh`).
++
++---
++
++## 2. Dictionary Data Decision (Lindera vs. Jieba)
++
++### Lindera (`lindera` 0.42.4, Cargo.toml `0.42.2`) — Built WITHOUT embedded dictionaries
++- **Crate**: `lindera` 0.42.4 / `lindera-dictionary` 0.42.4 (`https://github.com/lindera/lindera`), License:
++  MIT (`Copyright (c) 2019 by the project authors`).
++- **Decision**: This candidate is built with `--no-default-features --features pg<major>` (15-18),
++  **excluding** `lindera-ipadic`, `lindera-ipadic-neologd`, `lindera-unidic`,
++  `lindera-ko-dic`, and `lindera-cc-cedict` (matching upstream `tools/package.sh`
++  and `release.yml`).
++- **Rationale**: Enabling `lindera-ipadic` causes `lindera-ipadic` 0.42.2's
++  `build.rs` to download `mecab-ipadic-2.7.0-20070801.tar.gz` at build time over
++  the network (verified only by MD5) and embeds IPADIC binary data into the DLL.
++  Per `lindera-ipadic/NOTICE.txt`, `mecab-ipadic` is governed by the custom
++  **NAIST + ICOT Free Software** license (non-OSI, requires verbatim attachment
++  of Section 3 "NO WARRANTY" and compliance with export/local-jurisdiction
++  distribution terms). Excluding `lindera-*` keeps dictionary licensing clean
++  and avoids network-fetched binary dictionary blobs at compile time.
++- **Limitation**: Builtin Lindera models (`kind = "ipadic"`, etc.) are not
++  available in this build; external Lindera dictionary paths remain supported by
++  `lindera`.
++
++### Jieba (`jieba-rs` 0.7.4, Cargo.toml `0.7.2`) — Embedded MIT dictionary
++- **Crate**: `jieba-rs` 0.7.4 (`https://github.com/messense/jieba-rs`), License:
++  MIT.
++  - `Copyright (c) 2018 - 2019 messense`
++  - `Copyright (c) 2019 Paul Meng`
++  - Derived from `fxsjy/jieba` (MIT, `Copyright (c) 2012 - 2013 Sun Junyi`).
++- **Embedded data**: `jieba-rs` enables feature `default = ["default-dict"]` by
++  default and embeds `src/data/dict.txt` (5.07 MB raw, compressed via
++  `include-flate`) into `pg_tokenizer.dll`. (`src/data/idf.txt` is gated behind
++  the `tfidf` feature, which `pg_tokenizer` does not enable.)
++
++---
++
++## 3. Embedded Assets in Upstream `assets/` (IMPORTANT LICENSING AUDIT)
++
++Upstream `src/model/builtin.rs` and `src/token_filter/stopwords.rs` embed
++files from `assets/` into `pg_tokenizer.dll` via `include_bytes!` /
++`include_str!`. In this candidate build the `gemma2b` and `wiki_tocken`
++models are removed by patch (items 3-4 below are **not** in the DLL):
++
++### 3.1 Pretrained models (`assets/model/`)
++1. **`assets/model/bert_base_uncased.json`** (456 KB)
++   - Origin (per upstream `docs/06-model.md`):
++     `https://huggingface.co/google-bert/bert-base-uncased`
++   - License: `Apache-2.0`.
++2. **`assets/model/llmlingua2.json`** (8.7 MB, default preloaded model)
++   - Origin (per upstream `docs/06-model.md`):
++     `https://huggingface.co/microsoft/llmlingua-2-xlm-roberta-large-meetingbank`
++   - License: `MIT`.
++3. **`assets/model/wiki_tocken.json`** (1.4 MB) - **REMOVED from this build**
++   - Origin (per upstream `docs/06-model.md`): vocabulary trained on
++     `https://huggingface.co/datasets/iohadrubin/wikitext-103-raw-v1`
++     (WikiText-103, derived from Wikipedia); provenance/licence unconfirmed
++     (WikiText-103 is ordinarily `CC-BY-SA-3.0`; the dataset card omits a
++     `license` field). Removed by
++     `patches/drop-gemma2b-wiki-tocken-models.patch`; not embedded in the DLL.
++4. **`assets/model/gemma2b.json`** (11 MB) - **REMOVED from this build**
++   - Origin (per upstream `docs/06-model.md`):
++     `https://huggingface.co/google/gemma-2b` (`gated: manual`, `license: gemma`),
++     governed by the non-OSI **Gemma Terms of Use**
++     (`https://ai.google.dev/gemma/terms`) with a Prohibited Use Policy and
++     mandatory downstream flow-down, which upstream does not reproduce.
++     Removed by `patches/drop-gemma2b-wiki-tocken-models.patch`; not embedded
++     in the DLL. Users who obtain a Gemma tokenizer themselves and register
++     it via `create_huggingface_model` are bound by the Gemma Terms of Use
++     directly (see `LIMITATIONS.md`).
++
++### 3.2 Stopword lists (`assets/stopwords/`)
++- `assets/stopwords/lucene_english` (33 words): Apache Lucene English stopwords
++  (`Apache-2.0`).
++- `assets/stopwords/nltk_english` (179 words): NLTK English stopwords
++  (`Apache-2.0`).
++- `assets/stopwords/iso_english` (1298 words): `stopwords-iso/stopwords-en`
++  (`MIT`).
++
++---
++
++## 4. Bundled Direct & Notable Rust Dependencies
++
++Upstream `Cargo.toml` does not commit a `Cargo.lock`; the exact resolved
++versions for this CI run are recorded in `build-info.json`. Direct and notable
++compiled components include:
++
++- **`pgrx` =0.16.1** (`pgcentralfoundation/pgrx`) — License: `MIT`
++  (Portions Copyright 2019-2021 ZomboDB, LLC; Portions Copyright 2021-2023
++  Technology Concepts & Design, Inc.; Portions Copyright 2023-2025 PgCentral
++  Foundation, Inc.).
++- **`rust-stemmers` 1.2.0** (pinned git rev
++  `51696378e352688b7ffd4fface615370ff5e8768` at
++  `https://github.com/tensorchord/rust-stemmers.git`, fork of
++  `CurrySoftware/rust-stemmers`) — License: `MIT` / `BSD-3-Clause`
++  (`Copyright (c) 2017 Jakob Demler`; embeds generated Snowball stemming
++  algorithms under `BSD-3-Clause`, `Copyright (c) 2001, Dr Martin Porter` and
++  contributors).
++- **`tokenizers` 0.21.4** (Cargo.toml `0.21.0`, `huggingface/tokenizers`) — License: `Apache-2.0`.
++  Default features compile:
++  - `onig` 6.5.3 / `onig_sys` 69.9.3 (Oniguruma C library) — License: `MIT` (Rust bindings) /
++    `BSD-2-Clause` (Oniguruma, Copyright (c) 2002-2023 K.Kosako).
++  - `esaxx-rs` 0.1.10 (with `cpp` feature, derived from `esaxx` C++ suffix array
++    library) — License: `MIT OR Apache-2.0` (`esaxx` by Daisuke Okanohara,
++    MIT).
++  - `spm_precompiled` — License: `Apache-2.0`.
++- **`tocken` 0.1.0** (`kemingy/tocken`) — License: `Apache-2.0`.
++- **`regex` 1.13.2** (Cargo.toml `1.11.1`, `rust-lang/regex`) — License: `MIT OR Apache-2.0`
++  (embeds Unicode character property tables under `Unicode-3.0`).
++- **`unicode-normalization` 0.1.26** (Cargo.toml `0.1.24`, `unicode-rs/unicode-normalization`) —
++  License: `MIT OR Apache-2.0` (embeds Unicode normalization tables under
++  `Unicode-3.0`).
++- **`unicode-segmentation` 1.14.0** (Cargo.toml `1.12.0`, `unicode-rs/unicode-segmentation`) —
++  License: `MIT OR Apache-2.0` (embeds Unicode UAX #29 tables under
++  `Unicode-3.0`).
++- **`dashmap` 6.1.x** — License: `MIT`.
++- **`validator` 0.20.x** — License: `MIT`.
++- **`anyhow` 1.0.x**, **`serde` 1.0.x**, **`serde_json` 1.0.x**, **`toml` 0.8.x**
++  — License: `MIT OR Apache-2.0`.
++
++> **Note**: Because upstream does not commit `Cargo.lock`, a full transitive
++> crate license/notice inventory (plus lockfile pinning) must be completed prior
++> to any public redistribution or formal pgextwin inclusion.
+diff --git a/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch b/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/patches/win32-exec-backend-pg-init.patch
+@@ -0,0 +1,32 @@
++From: pgextwin candidate build (Windows EXEC_BACKEND compatibility)
++Subject: [PATCH] Use process_shared_preload_libraries_in_progress in _PG_init
++
++On Windows (EXEC_BACKEND), PostgreSQL spawns each child backend/auxiliary
++process via SubPostmasterMain() rather than Unix fork(), setting
++IsUnderPostmaster = true before calling process_shared_preload_libraries().
++Checking IsUnderPostmaster in _PG_init() therefore causes every child
++process (starting with the startup process) to fail with:
++  FATAL: pg_tokenizer must be loaded via shared_preload_libraries.
++
++Checking !process_shared_preload_libraries_in_progress is the standard
++PostgreSQL guard that works identically on both Unix and Windows
++EXEC_BACKEND builds while still rejecting dynamic loads outside
++shared_preload_libraries.
++
++---
++ src/lib.rs | 2 +-
++ 1 file changed, 1 insertion(+), 1 deletion(-)
++
++diff --git a/src/lib.rs b/src/lib.rs
++index d8a7ed3..88e25b3 100644
++--- a/src/lib.rs
+++++ b/src/lib.rs
++@@ -23,7 +23,7 @@ compile_error!("PostgreSQL version must be selected.");
++ 
++ #[pgrx::pg_guard]
++ extern "C-unwind" fn _PG_init() {
++-    if unsafe { pgrx::pg_sys::IsUnderPostmaster } {
+++    if unsafe { !pgrx::pg_sys::process_shared_preload_libraries_in_progress } {
++         pgrx::error!("pg_tokenizer must be loaded via shared_preload_libraries.");
++     }
++ 
+diff --git a/extensions/pg_tokenizer/patches/drop-gemma2b-wiki-tocken-models.patch b/extensions/pg_tokenizer/patches/drop-gemma2b-wiki-tocken-models.patch
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/patches/drop-gemma2b-wiki-tocken-models.patch
+@@ -0,0 +1,57 @@
++From: pgextwin candidate build (licence-driven model removal)
++Subject: [PATCH] Drop builtin gemma2b and wiki_tocken models
++
++Upstream src/model/builtin.rs unconditionally embeds two pretrained
++tokenizer models whose redistribution terms are not acceptable for
++pgextwin distribution:
++
++- assets/model/gemma2b.json (from google/gemma-2b) is governed by the
++  Gemma Terms of Use (non-OSI, Prohibited Use Policy, mandatory
++  downstream flow-down of the terms), which upstream does not include.
++- assets/model/wiki_tocken.json was trained on WikiText-103
++  (iohadrubin/wikitext-103-raw-v1); its provenance/licence
++  (typically CC BY-SA 3.0) is unconfirmed.
++
++Remove both models from the builtin registry so they are not embedded
++in the DLL. The remaining builtin models are bert_base_uncased
++(Apache-2.0) and llmlingua2 (MIT). Users who need another tokenizer
++can register their own via
++tokenizer_catalog.create_huggingface_model(name, config), passing the
++tokenizer.json contents themselves and complying with that model's
++terms directly. The build script also deletes the two asset files
++from the temporary build copy and scans the DLL for the model names,
++so any regression that re-embeds them fails the build.
++
++---
++--- a/src/model/builtin.rs
+++++ b/src/model/builtin.rs
++@@ -12,12 +12,6 @@
++     include_bytes!(concat!(MODEL_DIR!(), "/bert_base_uncased.json"));
++ static BERT_BASE_UNCASED: LazyLock<Arc<tokenizers::Tokenizer>> =
++     LazyLock::new(|| Arc::new(tokenizers::Tokenizer::from_bytes(BERT_BASE_UNCASED_BYTES).unwrap()));
++-static WIKI_TOCKEN_STR: &str = include_str!(concat!(MODEL_DIR!(), "/wiki_tocken.json"));
++-static WIKI_TOCKEN: LazyLock<Arc<tocken::tokenizer::Tokenizer>> =
++-    LazyLock::new(|| Arc::new(tocken::tokenizer::Tokenizer::loads(WIKI_TOCKEN_STR)));
++-static GEMMA2B_BYTES: &[u8] = include_bytes!(concat!(MODEL_DIR!(), "/gemma2b.json"));
++-static GEMMA2B: LazyLock<Arc<tokenizers::Tokenizer>> =
++-    LazyLock::new(|| Arc::new(tokenizers::Tokenizer::from_bytes(GEMMA2B_BYTES).unwrap()));
++ static LLMLINGUA2_BYTES: &[u8] = include_bytes!(concat!(MODEL_DIR!(), "/llmlingua2.json"));
++ static LLMLINGUA2: LazyLock<Arc<tokenizers::Tokenizer>> =
++     LazyLock::new(|| Arc::new(tokenizers::Tokenizer::from_bytes(LLMLINGUA2_BYTES).unwrap()));
++@@ -27,15 +21,13 @@
++ pub fn is_builtin_model(name: &str) -> bool {
++     matches!(
++         name,
++-        "bert_base_uncased" | "wiki_tocken" | "gemma2b" | "llmlingua2"
+++        "bert_base_uncased" | "llmlingua2"
++     )
++ }
++ 
++ pub fn get_builtin_model(name: &str) -> Option<TokenizerModelPtr> {
++     match name {
++         "bert_base_uncased" => Some(BERT_BASE_UNCASED.clone()),
++-        "wiki_tocken" => Some(WIKI_TOCKEN.clone()),
++-        "gemma2b" => Some(GEMMA2B.clone()),
++         "llmlingua2" => Some(LLMLINGUA2.clone()),
++         _ => None,
++     }
+diff --git a/extensions/pg_tokenizer/tests/baseline-smoke.sql b/extensions/pg_tokenizer/tests/baseline-smoke.sql
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/tests/baseline-smoke.sql
+@@ -0,0 +1,154 @@
++\encoding UTF8
++CREATE EXTENSION pg_tokenizer;
++SELECT 'extversion=' || extversion FROM pg_extension WHERE extname = 'pg_tokenizer';
++
++-- 1. Text analyzer: Unicode segmentation + lowercase + NFKD + skip_non_alphanumeric + NLTK stopwords + Snowball Porter2 stemmer
++SELECT tokenizer_catalog.create_text_analyzer('smoke_en_analyzer', $$
++pre_tokenizer = "unicode_segmentation"
++[[character_filters]]
++to_lowercase = {}
++[[character_filters]]
++unicode_normalization = "nfkd"
++[[token_filters]]
++skip_non_alphanumeric = {}
++[[token_filters]]
++stopwords = "nltk_english"
++[[token_filters]]
++stemmer = "english_porter2"
++$$);
++
++SELECT 'analyzer_en=' || tokenizer_catalog.apply_text_analyzer(
++    'PostgreSQL is a powerful, open-source object-relational database system. It has over 15 years of active development.',
++    'smoke_en_analyzer'
++)::text;
++
++-- 2. Builtin pretrained tokenizers (Apache-2.0 bert_base_uncased, MIT llmlingua2; no Lindera dictionary needed)
++SELECT tokenizer_catalog.create_tokenizer('smoke_bert', $$
++model = "bert_base_uncased"
++$$);
++SELECT 'bert_tokens=' || tokenizer_catalog.tokenize(
++    'PostgreSQL is a powerful, open-source object-relational database system. It has over 15 years of active development.',
++    'smoke_bert'
++)::text;
++
++SELECT tokenizer_catalog.create_tokenizer('smoke_llmlingua2', $$
++model = "llmlingua2"
++$$);
++SELECT 'llmlingua2_tokens=' || tokenizer_catalog.tokenize(
++    'PostgreSQL is a powerful, open-source object-relational database system. It has over 15 years of active development.',
++    'smoke_llmlingua2'
++)::text;
++
++-- 3. Jieba Chinese segmentation (embedded MIT dictionary from jieba-rs)
++SELECT tokenizer_catalog.create_text_analyzer('smoke_jieba_full', $$
++[pre_tokenizer.jieba]
++mode = "full"
++enable_hmm = false
++$$);
++SELECT 'jieba_full=' || tokenizer_catalog.apply_text_analyzer('我们中出了一个叛徒', 'smoke_jieba_full')::text;
++
++-- 4. N-gram token filter
++SELECT tokenizer_catalog.create_text_analyzer('smoke_ngram', $$
++pre_tokenizer = "unicode_segmentation"
++[[token_filters]]
++[token_filters.ngram]
++max_gram = 3
++min_gram = 2
++preserve_original = true
++$$);
++SELECT 'ngram_tokens=' || tokenizer_catalog.apply_text_analyzer('Quick fox', 'smoke_ngram')::text;
++
++-- 5. Custom stopwords and synonym filters
++SELECT tokenizer_catalog.create_stopwords('smoke_stop', $$
++it
++is
++an
++$$);
++SELECT tokenizer_catalog.create_text_analyzer('smoke_stop_analyzer', $$
++pre_tokenizer = "unicode_segmentation"
++[[character_filters]]
++to_lowercase = {}
++[[token_filters]]
++skip_non_alphanumeric = {}
++[[token_filters]]
++stopwords = "smoke_stop"
++$$);
++SELECT 'custom_stopwords=' || tokenizer_catalog.apply_text_analyzer('It is an apple.', 'smoke_stop_analyzer')::text;
++
++SELECT tokenizer_catalog.create_synonym('smoke_syn', $$
++pgsql postgres postgresql
++index indices
++$$);
++SELECT tokenizer_catalog.create_text_analyzer('smoke_syn_analyzer', $$
++pre_tokenizer = "unicode_segmentation"
++[[token_filters]]
++skip_non_alphanumeric = {}
++[[token_filters]]
++synonym = "smoke_syn"
++$$);
++SELECT 'custom_synonym=' || tokenizer_catalog.apply_text_analyzer('postgresql indices', 'smoke_syn_analyzer')::text;
++
++-- 6. Custom corpus model (no pretrained model, no Lindera dictionary)
++CREATE TABLE smoke_docs (
++    id SERIAL PRIMARY KEY,
++    passage TEXT
++);
++INSERT INTO smoke_docs (passage) VALUES
++    ('PostgreSQL is a powerful, open-source object-relational database system.'),
++    ('Full-text search indexes documents to allow fast text queries.');
++
++SELECT tokenizer_catalog.create_custom_model('smoke_custom_model', $$
++table = 'smoke_docs'
++column = 'passage'
++text_analyzer = 'smoke_en_analyzer'
++$$);
++SELECT tokenizer_catalog.create_tokenizer('smoke_custom_tok', $$
++text_analyzer = 'smoke_en_analyzer'
++model = 'smoke_custom_model'
++$$);
++SELECT 'custom_model_roundtrip=' || (
++    array_length(tokenizer_catalog.tokenize('PostgreSQL database search', 'smoke_custom_tok'), 1) = 3
++)::text;
++
++-- 7. Removed builtin models must not be available (gemma2b: Gemma Terms of
++-- Use flow-down; wiki_tocken: WikiText-103 provenance unconfirmed). Both are
++-- stripped from the DLL by patches/drop-gemma2b-wiki-tocken-models.patch.
++DO $do$
++BEGIN
++    BEGIN
++        PERFORM tokenizer_catalog.create_tokenizer('smoke_gemma2b', $cfg$
++model = "gemma2b"
++$cfg$);
++        RAISE EXCEPTION 'gemma2b unexpectedly available';
++    EXCEPTION WHEN OTHERS THEN
++        IF SQLERRM NOT LIKE '%Model not found: gemma2b%' THEN RAISE; END IF;
++    END;
++END
++$do$;
++SELECT 'removed_gemma2b=true';
++
++DO $do$
++BEGIN
++    BEGIN
++        PERFORM tokenizer_catalog.create_tokenizer('smoke_wiki_tocken', $cfg$
++model = "wiki_tocken"
++$cfg$);
++        RAISE EXCEPTION 'wiki_tocken unexpectedly available';
++    EXCEPTION WHEN OTHERS THEN
++        IF SQLERRM NOT LIKE '%Model not found: wiki_tocken%' THEN RAISE; END IF;
++    END;
++END
++$do$;
++SELECT 'removed_wiki_tocken=true';
++
++-- 8. User-supplied Hugging Face model: create_huggingface_model takes the
++-- tokenizer.json CONTENTS as text (no network download in the function);
++-- the user obtains the file and complies with its licence themselves.
++-- Minimal WordLevel tokenizer.json supplied inline as the user would.
++SELECT tokenizer_catalog.create_huggingface_model('smoke_hf_model', $json$
++{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","unk_token":"[UNK]","vocab":{"hello":0,"world":1,"[UNK]":2}}}
++$json$);
++SELECT tokenizer_catalog.create_tokenizer('smoke_hf_tok', $$
++model = "smoke_hf_model"
++$$);
++SELECT 'hf_model_tokens=' || tokenizer_catalog.tokenize('hello world unknownword', 'smoke_hf_tok')::text;
+diff --git a/extensions/pg_tokenizer/tests/functional-smoke.ps1 b/extensions/pg_tokenizer/tests/functional-smoke.ps1
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/tests/functional-smoke.ps1
+@@ -0,0 +1,46 @@
++[CmdletBinding()]
++param(
++    [Parameter(Mandatory = $true)]
++    [string]$PgRoot,
++
++    [Parameter(Mandatory = $false)]
++    [int]$Port = 55432,
++
++    [Parameter(Mandatory = $false)]
++    [string]$Database = "postgres"
++)
++
++Set-StrictMode -Version Latest
++$ErrorActionPreference = "Stop"
++
++$psql = Join-Path $PgRoot "bin\psql.exe"
++if (-not (Test-Path -LiteralPath $psql)) {
++    throw "psql.exe not found under $PgRoot"
++}
++
++$smokeSql = Join-Path $PSScriptRoot "smoke.sql"
++$output = & $psql -h 127.0.0.1 -p $Port -U postgres -d $Database -v ON_ERROR_STOP=1 -At -f $smokeSql
++if ($LASTEXITCODE -ne 0) {
++    throw "pg_tokenizer smoke.sql failed with exit code $LASTEXITCODE"
++}
++
++$requiredTokens = @(
++    "extversion=0.1.1",
++    "preload_confirmed=true",
++    "bert_nonempty=true",
++    "llmlingua2_nonempty=true",
++    "custom_model_roundtrip=true",
++    "removed_gemma2b=true",
++    "removed_wiki_tocken=true",
++    "hf_model_tokens={0,1,2}",
++    "dropped_clean=true"
++)
++
++$joined = ($output -join "`n")
++foreach ($token in $requiredTokens) {
++    if ($joined -notmatch [regex]::Escape($token)) {
++        throw "pg_tokenizer functional guarantee assertion missing: $token"
++    }
++}
++
++Write-Host "[pg_tokenizer] All $($requiredTokens.Count) functional guarantee assertions passed."
+diff --git a/extensions/pg_tokenizer/tests/smoke.sql b/extensions/pg_tokenizer/tests/smoke.sql
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/tests/smoke.sql
+@@ -0,0 +1,157 @@
++\encoding UTF8
++CREATE EXTENSION pg_tokenizer;
++SELECT 'extversion=' || extversion FROM pg_extension WHERE extname = 'pg_tokenizer';
++SELECT 'preload_confirmed=' || (current_setting('shared_preload_libraries') LIKE '%pg_tokenizer%')::text;
++
++-- 1. Text analyzer: Unicode segmentation + lowercase + NFKD + skip_non_alphanumeric + NLTK stopwords + Snowball Porter2 stemmer
++SELECT tokenizer_catalog.create_text_analyzer('smoke_en_analyzer', $$
++pre_tokenizer = "unicode_segmentation"
++[[character_filters]]
++to_lowercase = {}
++[[character_filters]]
++unicode_normalization = "nfkd"
++[[token_filters]]
++skip_non_alphanumeric = {}
++[[token_filters]]
++stopwords = "nltk_english"
++[[token_filters]]
++stemmer = "english_porter2"
++$$);
++
++SELECT 'analyzer_en=' || tokenizer_catalog.apply_text_analyzer(
++    'PostgreSQL is a powerful, open-source object-relational database system. It has over 15 years of active development.',
++    'smoke_en_analyzer'
++)::text;
++
++-- 2. Builtin pretrained tokenizers (Apache-2.0 bert_base_uncased, MIT llmlingua2; no Lindera dictionary needed)
++SELECT tokenizer_catalog.create_tokenizer('smoke_bert', $$
++model = "bert_base_uncased"
++$$);
++SELECT 'bert_nonempty=' || (
++    array_length(tokenizer_catalog.tokenize(
++        'PostgreSQL is a powerful, open-source object-relational database system.',
++        'smoke_bert'
++    ), 1) > 0
++)::text;
++
++SELECT tokenizer_catalog.create_tokenizer('smoke_llmlingua2', $$
++model = "llmlingua2"
++$$);
++SELECT 'llmlingua2_nonempty=' || (
++    array_length(tokenizer_catalog.tokenize(
++        'PostgreSQL is a powerful, open-source object-relational database system.',
++        'smoke_llmlingua2'
++    ), 1) > 0
++)::text;
++
++-- 3. Jieba Chinese segmentation (embedded MIT dictionary from jieba-rs)
++SELECT tokenizer_catalog.create_text_analyzer('smoke_jieba_full', $$
++[pre_tokenizer.jieba]
++mode = "full"
++enable_hmm = false
++$$);
++SELECT 'jieba_full=' || tokenizer_catalog.apply_text_analyzer('我们中出了一个叛徒', 'smoke_jieba_full')::text;
++
++-- 4. N-gram token filter
++SELECT tokenizer_catalog.create_text_analyzer('smoke_ngram', $$
++pre_tokenizer = "unicode_segmentation"
++[[token_filters]]
++[token_filters.ngram]
++max_gram = 3
++min_gram = 2
++preserve_original = true
++$$);
++SELECT 'ngram_tokens=' || tokenizer_catalog.apply_text_analyzer('Quick fox', 'smoke_ngram')::text;
++
++-- 5. Custom stopwords and synonym filters
++SELECT tokenizer_catalog.create_stopwords('smoke_stop', $$
++it
++is
++an
++$$);
++SELECT tokenizer_catalog.create_text_analyzer('smoke_stop_analyzer', $$
++pre_tokenizer = "unicode_segmentation"
++[[character_filters]]
++to_lowercase = {}
++[[token_filters]]
++skip_non_alphanumeric = {}
++[[token_filters]]
++stopwords = "smoke_stop"
++$$);
++SELECT 'custom_stopwords=' || tokenizer_catalog.apply_text_analyzer('It is an apple.', 'smoke_stop_analyzer')::text;
++
++SELECT tokenizer_catalog.create_synonym('smoke_syn', $$
++pgsql postgres postgresql
++index indices
++$$);
++SELECT tokenizer_catalog.create_text_analyzer('smoke_syn_analyzer', $$
++pre_tokenizer = "unicode_segmentation"
++[[token_filters]]
++skip_non_alphanumeric = {}
++[[token_filters]]
++synonym = "smoke_syn"
++$$);
++SELECT 'custom_synonym=' || tokenizer_catalog.apply_text_analyzer('postgresql indices', 'smoke_syn_analyzer')::text;
++
++-- 6. Custom corpus model (no pretrained model, no Lindera dictionary)
++CREATE TABLE smoke_docs (
++    id SERIAL PRIMARY KEY,
++    passage TEXT
++);
++INSERT INTO smoke_docs (passage) VALUES
++    ('PostgreSQL is a powerful, open-source object-relational database system.'),
++    ('Full-text search indexes documents to allow fast text queries.');
++
++SELECT tokenizer_catalog.create_custom_model('smoke_custom_model', $$
++table = 'smoke_docs'
++column = 'passage'
++text_analyzer = 'smoke_en_analyzer'
++$$);
++SELECT tokenizer_catalog.create_tokenizer('smoke_custom_tok', $$
++text_analyzer = 'smoke_en_analyzer'
++model = 'smoke_custom_model'
++$$);
++SELECT 'custom_model_roundtrip=' || (
++    array_length(tokenizer_catalog.tokenize('PostgreSQL database search', 'smoke_custom_tok'), 1) = 3
++)::text;
++
++-- 7. Owner-approved removed builtin models must not be available (gemma2b / wiki_tocken)
++DO $do$
++BEGIN
++    BEGIN
++        PERFORM tokenizer_catalog.create_tokenizer('smoke_gemma2b', $cfg$
++model = "gemma2b"
++$cfg$);
++        RAISE EXCEPTION 'gemma2b unexpectedly available';
++    EXCEPTION WHEN OTHERS THEN
++        IF SQLERRM NOT LIKE '%Model not found: gemma2b%' THEN RAISE; END IF;
++    END;
++END
++$do$;
++SELECT 'removed_gemma2b=true';
++
++DO $do$
++BEGIN
++    BEGIN
++        PERFORM tokenizer_catalog.create_tokenizer('smoke_wiki_tocken', $cfg$
++model = "wiki_tocken"
++$cfg$);
++        RAISE EXCEPTION 'wiki_tocken unexpectedly available';
++    EXCEPTION WHEN OTHERS THEN
++        IF SQLERRM NOT LIKE '%Model not found: wiki_tocken%' THEN RAISE; END IF;
++    END;
++END
++$do$;
++SELECT 'removed_wiki_tocken=true';
++
++-- 8. User-supplied inline Hugging Face tokenizer.json (no network access)
++SELECT tokenizer_catalog.create_huggingface_model('smoke_hf_model', $json$
++{"version":"1.0","truncation":null,"padding":null,"added_tokens":[],"normalizer":null,"pre_tokenizer":{"type":"Whitespace"},"post_processor":null,"decoder":null,"model":{"type":"WordLevel","unk_token":"[UNK]","vocab":{"hello":0,"world":1,"[UNK]":2}}}
++$json$);
++SELECT tokenizer_catalog.create_tokenizer('smoke_hf_tok', $$
++model = "smoke_hf_model"
++$$);
++SELECT 'hf_model_tokens=' || tokenizer_catalog.tokenize('hello world unknownword', 'smoke_hf_tok')::text;
++
++DROP EXTENSION pg_tokenizer CASCADE;
++SELECT 'dropped_clean=' || (NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_tokenizer'))::text;
+diff --git a/extensions/pg_tokenizer/tests/test-contract.json b/extensions/pg_tokenizer/tests/test-contract.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/tests/test-contract.json
+@@ -0,0 +1,51 @@
++{
++  "contractVersion": 2,
++  "extension": "pg_tokenizer",
++  "smokeTest": {
++    "script": "tests/smoke-test.ps1"
++  },
++  "runtimeRequirements": {
++    "extensionCreation": "required",
++    "preload": "shared",
++    "backgroundWorker": false,
++    "clientExecutable": {
++      "required": false,
++      "packagePaths": []
++    }
++  },
++  "testSetup": {
++    "preload": "shared",
++    "backgroundWorker": false,
++    "settings": []
++  },
++  "coverage": {
++    "createExtension": "covered",
++    "backgroundWorker": "not-applicable",
++    "clientExecutable": "not-applicable",
++    "serverLogAssertions": "not-applicable",
++    "upgrade": "not-covered"
++  },
++  "functionalScenarios": [
++    {
++      "id": "pg-tokenizer-preload-and-builtin-models",
++      "description": "shared_preload_libraries='pg_tokenizer' under Windows EXEC_BACKEND, CREATE EXTENSION pg_tokenizer, text analyzer, bert_base_uncased, llmlingua2, jieba_full, ngram, stopwords, synonym, and custom corpus model",
++      "evidence": [
++        "sql-result"
++      ]
++    },
++    {
++      "id": "pg-tokenizer-excluded-models-guard",
++      "description": "Verify owner-approved exclusion of gemma2b and wiki_tocken builtin models raises Model not found",
++      "evidence": [
++        "sql-result"
++      ]
++    },
++    {
++      "id": "pg-tokenizer-user-huggingface-model-and-drop",
++      "description": "Register local inline Hugging Face tokenizer.json via create_huggingface_model without network access, tokenize, and clean DROP EXTENSION",
++      "evidence": [
++        "sql-result"
++      ]
++    }
++  ]
++}
+diff --git a/extensions/pg_tokenizer/LIMITATIONS.md b/extensions/pg_tokenizer/LIMITATIONS.md
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/LIMITATIONS.md
+@@ -0,0 +1,19 @@
++# pg_tokenizer 0.1.1 Candidate Build Limitations / 候補ビルドの制限事項
++
++## Limitations (English)
++
++- **PostgreSQL versions:** This candidate-only Windows x64 build of `pg_tokenizer` 0.1.1 supports PostgreSQL 15–18. PostgreSQL 19 is not supported because upstream pins `pgrx =0.16.1` and defines no `pg19` Cargo feature.
++- **Removed built-in models (`gemma2b`, `wiki_tocken`):** Upstream embeds four built-in models, but this build removes `gemma2b` (from `google/gemma-2b`, under the Gemma Terms of Use requiring downstream flow-down) and `wiki_tocken` (trained on WikiText-103, with unconfirmed provenance and license). These names are no longer reserved built-in names: you may register your own models under them, and referencing `model = "gemma2b"` or `model = "wiki_tocken"` fails with `"Model not found"` unless you do so.
++- **Remaining built-in models and features:** `bert_base_uncased` (Apache-2.0) and `llmlingua2` (MIT, preloaded by default) remain built in. The English text analyzer, Jieba Chinese segmentation, ngram filter, custom stopwords/synonyms, and custom corpus models remain available.
++- **Custom Hugging Face models:** `tokenizer_catalog.create_huggingface_model(name, config)` accepts the contents of `tokenizer.json` as text in `config` and performs no network downloads. You must obtain the file yourself and comply with its license and terms (for example, the Gemma Terms of Use apply to you directly if you obtain a Gemma tokenizer).
++- **Lindera dictionaries:** Built-in Lindera dictionaries (e.g., `ipadic`) are not embedded; external Lindera dictionary paths remain supported.
++- **Preloading and Windows behavior:** `shared_preload_libraries = 'pg_tokenizer'` is required. On Windows, preloaded models and Jieba load per backend process.
++
++## 制限事項（日本語）
++
++- **対応 PostgreSQL バージョン:** 本 `pg_tokenizer` 0.1.1 の Windows x64 向け候補ビルドは PostgreSQL 15〜18 に対応します。上流が `pgrx =0.16.1` に固定しており `pg19` Cargo feature を定義していないため、PostgreSQL 19 は非対応です。
++- **除外された組み込みモデル（`gemma2b`・`wiki_tocken`）:** 上流は 4 つの組み込みモデルを内蔵していますが、本ビルドでは `gemma2b`（`google/gemma-2b` 由来。下流への条件引き継ぎを求める Gemma Terms of Use の対象）および `wiki_tocken`（WikiText-103 で学習。来歴・ライセンス未確認）を除外しています。これらの名前は組み込み予約名ではなくなっているため、同じ名前で独自モデルを登録できます。独自にモデルを登録しない限り、`model = "gemma2b"` または `model = "wiki_tocken"` の参照は `"Model not found"` で失敗します。
++- **引き続き利用可能な組み込みモデルと機能:** 組み込みモデルとして `bert_base_uncased`（Apache-2.0）および `llmlingua2`（MIT、既定でプリロード）が残ります。英語テキストアナライザー、Jieba 中国語分かち書き、ngram フィルター、カスタムストップワード／同義語、カスタムコーパスモデルも引き続き利用できます。
++- **独自 Hugging Face モデル:** `tokenizer_catalog.create_huggingface_model(name, config)` は、`config` に `tokenizer.json` の内容をテキストとして受け取り、ネットワークからのダウンロードは行いません。ファイルは利用者自身で入手し、そのライセンスおよび利用規約を遵守する必要があります（例: Gemma トークナイザーを自身で入手した場合、Gemma Terms of Use が直接適用されます）。
++- **Lindera 辞書:** Lindera の組み込み辞書（`ipadic` など）は内蔵していません。外部の Lindera 辞書パスの指定は引き続きサポートされます。
++- **プリロードと Windows での動作:** `shared_preload_libraries = 'pg_tokenizer'` が必須です。Windows では、プリロードされたモデルと Jieba はバックエンドプロセスごとに読み込まれます。
+diff --git a/extensions/pg_tokenizer/extension.json b/extensions/pg_tokenizer/extension.json
+new file mode 100644
+--- /dev/null
++++ b/extensions/pg_tokenizer/extension.json
+@@ -0,0 +1,146 @@
++{
++  "schemaVersion": 1,
++  "name": "pg_tokenizer",
++  "upstream": {
++    "repository": "supervc-stack/pg_tokenizer.rs",
++    "ref": "0.1.1",
++    "version": "0.1.1",
++    "commit": "2a3afc523353eff623b56aa8f911637476eabaf9"
++  },
++  "postgresql": {
++    "majors": [
++      15,
++      16,
++      17,
++      18
++    ]
++  },
++  "windows": {
++    "architecture": "x64"
++  },
++  "build": {
++    "distribution": "dll-sql",
++    "toolchain": {
++      "kind": "pgrx",
++      "pgrxVersion": "0.16.1",
++      "rustToolchain": "1.100.1"
++    }
++  },
++  "adapter": {
++    "path": "adapter.ps1"
++  },
++  "packaging": {
++    "files": [
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer.dll",
++        "destination": "lib/pg_tokenizer.dll",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer.control",
++        "destination": "share/extension/pg_tokenizer.control",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer--0.1.1.sql",
++        "destination": "share/extension/pg_tokenizer--0.1.1.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/LICENSE",
++        "destination": "LICENSE",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/THIRD-PARTY-NOTICES.md",
++        "destination": "THIRD-PARTY-NOTICES.md",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "buildOutput",
++        "path": "Release/pg_tokenizer--0.1.0--0.1.1.sql",
++        "destination": "share/extension/pg_tokenizer--0.1.0--0.1.1.sql",
++        "targets": [
++          "install",
++          "zip"
++        ]
++      },
++      {
++        "source": "packaging",
++        "path": "LIMITATIONS.md",
++        "destination": "LIMITATIONS.md",
++        "targets": [
++          "zip"
++        ]
++      },
++      {
++        "source": "license",
++        "path": "licenses/THIRD_PARTY_RUST_NOTICES.txt",
++        "destination": "THIRD_PARTY_RUST_NOTICES.txt",
++        "targets": [
++          "zip"
++        ]
++      }
++    ],
++    "sqlExtensionName": "pg_tokenizer",
++    "sqlVersion": "0.1.1",
++    "packageInfo": [
++      "pg_tokenizer {version} Windows x64 (unofficial pgextwin build)",
++      "Upstream repository: {upstreamRepository}",
++      "Upstream ref: {upstreamRef}",
++      "Upstream commit: {upstreamCommit}",
++      "PostgreSQL major: {pgMajor}",
++      "PostgreSQL tested: {pgTested}",
++      "Architecture: {architecture}",
++      "Rust: 1.100.1; cargo-pgrx: 0.16.1",
++      "Cargo.lock SHA-256: 24357ee0ba37ebbc6161f159dc21bebec31237c081a0352cdba23cf6f1ac116a",
++      "Runtime: shared_preload_libraries = 'pg_tokenizer'"
++    ]
++  },
++  "tests": {
++    "contract": "tests/test-contract.json",
++    "smokeTest": "tests/smoke-test.ps1"
++  },
++  "license": {
++    "verifyAgainstUpstream": true,
++    "files": [
++      {
++        "repositoryPath": "licenses/LICENSE",
++        "upstreamPath": "LICENSE"
++      },
++      {
++        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
++        "origin": "packaging",
++        "sha256": "ae7cddd8c1e438b1a5a314a2eabb2e3f5c818465f67bb24156ae28ed4647e182"
++      },
++      {
++        "repositoryPath": "licenses/THIRD_PARTY_RUST_NOTICES.txt",
++        "origin": "packaging",
++        "sha256": "9096705b9a4a0549d5032567417b60c086947bf5f383893614d0b35af655172e"
++      }
++    ]
++  },
++  "watch": {
++    "strategy": "releases",
++    "prereleases": false,
++    "stableTagPattern": "^(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$"
++  }
++}
