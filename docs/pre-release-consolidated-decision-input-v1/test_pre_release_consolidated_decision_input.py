@@ -6,6 +6,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOC_DIR = REPO_ROOT / "docs" / "pre-release-consolidated-decision-input-v1"
 MD_PATH = DOC_DIR / "PRE-RELEASE-CONSOLIDATED-DECISION-INPUT.md"
 JSON_PATH = DOC_DIR / "pre-release-consolidated-decision-input.json"
+OWNER_SUMMARY_PATH = DOC_DIR / "OWNER-DECISION-SUMMARY.md"
 
 FORBIDDEN_TOKENS = [
     "hold" + "48",
@@ -24,6 +25,7 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         cls.md_text = MD_PATH.read_text(encoding="utf-8")
         cls.json_text = JSON_PATH.read_text(encoding="utf-8")
         cls.data = json.loads(cls.json_text)
+        cls.owner_summary_text = OWNER_SUMMARY_PATH.read_text(encoding="utf-8")
 
     def test_final_completeness_audit_all_seven_categories(self):
         audit = self.data["finalCompletenessAudit"]
@@ -214,8 +216,56 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
             {"zombodb", "pg_mooncake", "citus", "documentdb", "pg_net"},
         )
 
+    def test_owner_decision_summary_ready_and_consistent(self):
+        summary_meta = self.data["ownerDecisionSummary"]
+        self.assertEqual(summary_meta["status"], "1/1")
+        self.assertEqual(summary_meta["statusDelta"], "0/1->1/1")
+        self.assertEqual(summary_meta["file"], "OWNER-DECISION-SUMMARY.md")
+        self.assertEqual(summary_meta["decisionIds"], ["D1", "D2", "D3", "D4", "D5", "D6", "D7"])
+        self.assertFalse(summary_meta["newDenominatorsOrGatesAdded"])
+
+        text = self.owner_summary_text
+        for did in ("## D1.", "## D2.", "## D3.", "## D4.", "## D5.", "## D6.", "## D7."):
+            self.assertIn(did, text)
+
+        # Each of the 7 sections must explicitly cover all 5 required elements
+        for label in (
+            "**何を決めるのか**",
+            "**選択肢**",
+            "**根拠となる実測・証跡**",
+            "**推奨とその理由**",
+            "**判断を保留した場合の影響**",
+        ):
+            self.assertEqual(text.count(label), 7, f"Expected 7 occurrences of {label}")
+
+        # Cross-consistency with remaining technical incomplete breakdown and key measured evidence
+        for required_token in (
+            "据え置き判断のみではない",
+            "#1879",
+            "7d592bdbb0c44a96b8d8c19f7fc7add241ae567c",
+            "Run 0 件",
+            "#1876",
+            "52418443528",
+            "formalFeatureScopeSelected: false",
+            "52419530924",
+            "18104311785",
+            "parquet_fdw",
+            "parquet_s3_fdw",
+            "zombodb",
+            "pg_mooncake",
+            "citus",
+            "documentdb",
+            "pg_net",
+            "pg_stat_kcache",
+            "pg_uuidv7",
+            "pg_similarity",
+            "odbc_fdw",
+            "52308418807",
+        ):
+            self.assertIn(required_token, text, f"Missing token in OWNER-DECISION-SUMMARY.md: {required_token}")
+
     def test_public_safety_and_no_mojibake(self):
-        for path in (MD_PATH, JSON_PATH):
+        for path in (MD_PATH, JSON_PATH, OWNER_SUMMARY_PATH):
             content = path.read_text(encoding="utf-8")
             for token in FORBIDDEN_TOKENS:
                 self.assertNotIn(token, content, f"Forbidden token {token!r} found in {path}")
