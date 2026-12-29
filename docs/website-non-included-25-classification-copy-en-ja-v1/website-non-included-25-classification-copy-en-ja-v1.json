@@ -1,0 +1,698 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "website-non-included-25-classification-copy-en-ja-v1",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "humanFacingCopyOwner": "Gemini App Task",
+  "guards": {
+    "formalInclusionApplied": false,
+    "publishedToCatalog": false,
+    "signed": false,
+    "merged": false,
+    "upstreamSent": false,
+    "externalRegistrationDone": false,
+    "workflowDispatched": false
+  },
+  "dedupCheck": {
+    "checkedRange": "open PRs #1967-#1995 (+ #1952, #1971, #1923)",
+    "overlapFound": false,
+    "distinctFrom": [
+      {
+        "pr": 1952,
+        "head": "1e8aed0727fd520337af406f4b13093e4107cb58",
+        "scope": "per-item display copy & page headers (does not define misread-prevention category explanations & transition swap slots)"
+      },
+      {
+        "pr": 1971,
+        "head": "d48d4960f4b7e3ebfef123bb7ca981c33fede70f",
+        "scope": "search keywords, tags & taxonomy"
+      }
+    ]
+  },
+  "counts": {
+    "totalEntries": 25,
+    "byGroupEntries": {
+      "not_included_23": 23,
+      "in_progress_2": 2
+    },
+    "byGroupUnits": {
+      "not_included_23": 46,
+      "in_progress_2": 4
+    },
+    "categoryDefinitionCount": 4,
+    "categoryDefinitionUnits": 8,
+    "readyUnitsTotal": 50,
+    "readyUnitsEn": 25,
+    "readyUnitsJa": 25,
+    "remainingPlaceholderTypes": 2,
+    "remainingPlaceholderUnits": 58,
+    "remainingPlaceholderBreakdown": {
+      "{{LAST_CONFIRMED_DATE_UTC}}": 50,
+      "{{PUBLICATION_DATE_UTC}}": 8
+    }
+  },
+  "categoryDefinitions": {
+    "in-progress": {
+      "count": 2,
+      "en": {
+        "label": "In Progress",
+        "misreadPrevention": "Listed under Not Included because packaging/verification is still underway — this does NOT mean the extension is permanently rejected.",
+        "reasonExplanation": "Active work is ongoing toward Windows packaging and catalog inclusion checks, but no pgextwin package is published yet.",
+        "swapOnTransition": "Move out of Not Included and In Progress lists once formal inclusion completes, replacing status label, download link, version tag, and SHA-256 checksum on {{PUBLICATION_DATE_UTC}}."
+      },
+      "ja": {
+        "label": "対応中",
+        "misreadPrevention": "パッケージ化・検証作業中のため非収録ページに掲載していますが、恒久的に除外・却下されたという意味ではありません。",
+        "reasonExplanation": "Windows パッケージ化とカタログ収録確認を進めている段階であり、現時点で pgextwin パッケージは未公開です。",
+        "swapOnTransition": "正式収録完了後は非収録・対応中一覧から外し、{{PUBLICATION_DATE_UTC}} 時点でステータス表示・ダウンロード導線・バージョンタグ・SHA-256 チェックサムを差し替えます。"
+      }
+    },
+    "planned": {
+      "count": 7,
+      "en": {
+        "label": "Planned",
+        "misreadPrevention": "Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "reasonExplanation": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items.",
+        "swapOnTransition": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "label": "対応予定",
+        "misreadPrevention": "「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "reasonExplanation": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。",
+        "swapOnTransition": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    "ineligible-by-terms": {
+      "count": 5,
+      "en": {
+        "label": "Ineligible by Terms",
+        "misreadPrevention": "Excluded due to current licensing or redistribution conditions — this is NOT a technical rejection of the upstream software.",
+        "reasonExplanation": "Cannot be redistributed as a pgextwin binary under current terms. Users should verify licensing directly with the official upstream provider.",
+        "swapOnTransition": "Only re-evaluate if upstream licensing/redistribution terms formally change; then replace exclusion rationale, legal review status, and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "label": "条件により収録不可",
+        "misreadPrevention": "現行のライセンス・再配布条件による除外であり、上流ソフトウェアの技術的評価が低いという意味ではありません。",
+        "reasonExplanation": "現行条件のもとでは pgextwin バイナリとして再配布できません。利用条件は公式上流提供元で直接確認してください。",
+        "swapOnTransition": "上流ライセンス・再配布条件が正式変更された場合のみ再評価し、除外理由・条件確認結果・最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    "out-of-scope": {
+      "count": 9,
+      "en": {
+        "label": "Out of Scope",
+        "misreadPrevention": "Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "reasonExplanation": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly.",
+        "swapOnTransition": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "label": "対象外",
+        "misreadPrevention": "現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "reasonExplanation": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。",
+        "swapOnTransition": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    }
+  },
+  "entries": [
+    {
+      "unitId": "not_included_23:pgsodium",
+      "group": "not_included_23",
+      "entityId": "pgsodium",
+      "category": "in-progress",
+      "officialUrl": "https://github.com/michelp/pgsodium",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}",
+        "{{PUBLICATION_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pgsodium",
+        "classificationDisplay": "pgsodium — Not Included (In Progress)",
+        "reasonSummary": "Active work is ongoing toward Windows packaging and catalog inclusion checks, but no pgextwin package is published yet. Listed under Not Included because packaging/verification is still underway — this does NOT mean the extension is permanently rejected.",
+        "transitionSwapFields": "Move out of Not Included and In Progress lists once formal inclusion completes, replacing status label, download link, version tag, and SHA-256 checksum on {{PUBLICATION_DATE_UTC}}."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "classificationDisplay": "pgsodium — 非収録（対応中）",
+        "reasonSummary": "Windows パッケージ化とカタログ収録確認を進めている段階であり、現時点で pgextwin パッケージは未公開です。 パッケージ化・検証作業中のため非収録ページに掲載していますが、恒久的に除外・却下されたという意味ではありません。",
+        "transitionSwapFields": "正式収録完了後は非収録・対応中一覧から外し、{{PUBLICATION_DATE_UTC}} 時点でステータス表示・ダウンロード導線・バージョンタグ・SHA-256 チェックサムを差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:wrappers",
+      "group": "not_included_23",
+      "entityId": "wrappers",
+      "category": "in-progress",
+      "officialUrl": "https://github.com/supabase/wrappers",
+      "lastReviewedOn": "2026-12-29",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}",
+        "{{PUBLICATION_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "classificationDisplay": "Supabase Wrappers (wrappers) — Not Included (In Progress)",
+        "reasonSummary": "Active work is ongoing toward Windows packaging and catalog inclusion checks, but no pgextwin package is published yet. Listed under Not Included because packaging/verification is still underway — this does NOT mean the extension is permanently rejected.",
+        "transitionSwapFields": "Move out of Not Included and In Progress lists once formal inclusion completes, replacing status label, download link, version tag, and SHA-256 checksum on {{PUBLICATION_DATE_UTC}}."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "classificationDisplay": "Supabase Wrappers（wrappers） — 非収録（対応中）",
+        "reasonSummary": "Windows パッケージ化とカタログ収録確認を進めている段階であり、現時点で pgextwin パッケージは未公開です。 パッケージ化・検証作業中のため非収録ページに掲載していますが、恒久的に除外・却下されたという意味ではありません。",
+        "transitionSwapFields": "正式収録完了後は非収録・対応中一覧から外し、{{PUBLICATION_DATE_UTC}} 時点でステータス表示・ダウンロード導線・バージョンタグ・SHA-256 チェックサムを差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:file_textarray_fdw",
+      "group": "not_included_23",
+      "entityId": "file_textarray_fdw",
+      "category": "planned",
+      "officialUrl": "https://github.com/adunstan/file_text_array_fdw",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "file_textarray_fdw",
+        "classificationDisplay": "file_textarray_fdw — Not Included (Planned)",
+        "reasonSummary": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items. Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "transitionSwapFields": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "displayName": "file_textarray_fdw",
+        "classificationDisplay": "file_textarray_fdw — 非収録（対応予定）",
+        "reasonSummary": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。 「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "transitionSwapFields": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_lockout",
+      "group": "not_included_23",
+      "entityId": "pg_lockout",
+      "category": "planned",
+      "officialUrl": "https://www.cybertec-postgresql.com/",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pg_lockout",
+        "classificationDisplay": "pg_lockout — Not Included (Planned)",
+        "reasonSummary": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items. Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "transitionSwapFields": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "displayName": "pg_lockout",
+        "classificationDisplay": "pg_lockout — 非収録（対応予定）",
+        "reasonSummary": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。 「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "transitionSwapFields": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_prohibit_commands",
+      "group": "not_included_23",
+      "entityId": "pg_prohibit_commands",
+      "category": "planned",
+      "officialUrl": "https://www.cybertec-postgresql.com/",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pg_prohibit_commands",
+        "classificationDisplay": "pg_prohibit_commands — Not Included (Planned)",
+        "reasonSummary": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items. Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "transitionSwapFields": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "displayName": "pg_prohibit_commands",
+        "classificationDisplay": "pg_prohibit_commands — 非収録（対応予定）",
+        "reasonSummary": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。 「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "transitionSwapFields": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgroonga",
+      "group": "not_included_23",
+      "entityId": "pgroonga",
+      "category": "planned",
+      "officialUrl": "https://pgroonga.github.io/",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "PGroonga",
+        "classificationDisplay": "PGroonga — Not Included (Planned)",
+        "reasonSummary": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items. Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "transitionSwapFields": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "displayName": "PGroonga",
+        "classificationDisplay": "PGroonga — 非収録（対応予定）",
+        "reasonSummary": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。 「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "transitionSwapFields": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pldotnet",
+      "group": "not_included_23",
+      "entityId": "pldotnet",
+      "category": "planned",
+      "officialUrl": "https://github.com/Brick-Abode/pldotnet",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "PL/.NET",
+        "classificationDisplay": "PL/.NET — Not Included (Planned)",
+        "reasonSummary": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items. Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "transitionSwapFields": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "displayName": "PL/.NET",
+        "classificationDisplay": "PL/.NET — 非収録（対応予定）",
+        "reasonSummary": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。 「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "transitionSwapFields": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    {
+      "unitId": "not_included_23:semver",
+      "group": "not_included_23",
+      "entityId": "semver",
+      "category": "planned",
+      "officialUrl": "https://github.com/theory/pg-semver",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "semver",
+        "classificationDisplay": "semver — Not Included (Planned)",
+        "reasonSummary": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items. Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "transitionSwapFields": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "displayName": "semver",
+        "classificationDisplay": "semver — 非収録（対応予定）",
+        "reasonSummary": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。 「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "transitionSwapFields": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    {
+      "unitId": "not_included_23:sslutils",
+      "group": "not_included_23",
+      "entityId": "sslutils",
+      "category": "planned",
+      "officialUrl": "https://github.com/EnterpriseDB/sslutils",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "sslutils",
+        "classificationDisplay": "sslutils — Not Included (Planned)",
+        "reasonSummary": "Not currently packaged or published in pgextwin. Kept visible so users can distinguish future candidates from out-of-scope items. Planned means future evaluation is intended — it does NOT guarantee a release date or active build work today.",
+        "transitionSwapFields": "First move to In Progress when active packaging begins, updating lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}}) and status rationale."
+      },
+      "ja": {
+        "displayName": "sslutils",
+        "classificationDisplay": "sslutils — 非収録（対応予定）",
+        "reasonSummary": "現在は pgextwin で未パッケージ・未公開です。対象外項目と区別できるよう明示しています。 「対応予定」は今後の評価候補であることを示し、現時点でのビルド着手や公開時期を保証するものではありません。",
+        "transitionSwapFields": "実作業に着手した時点で「対応中」へ移行し、最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）とステータス説明文を更新します。"
+      }
+    },
+    {
+      "unitId": "not_included_23:asp_bluefin",
+      "group": "not_included_23",
+      "entityId": "asp_bluefin",
+      "category": "ineligible-by-terms",
+      "officialUrl": "https://www.enterprisedb.com/docs/pg_extensions/advanced_storage_pack/",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "ASP Bluefin",
+        "classificationDisplay": "ASP Bluefin — Not Included (Ineligible by Terms)",
+        "reasonSummary": "Cannot be redistributed as a pgextwin binary under current terms. Users should verify licensing directly with the official upstream provider. Excluded due to current licensing or redistribution conditions — this is NOT a technical rejection of the upstream software.",
+        "transitionSwapFields": "Only re-evaluate if upstream licensing/redistribution terms formally change; then replace exclusion rationale, legal review status, and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "ASP Bluefin",
+        "classificationDisplay": "ASP Bluefin — 非収録（条件により収録不可）",
+        "reasonSummary": "現行条件のもとでは pgextwin バイナリとして再配布できません。利用条件は公式上流提供元で直接確認してください。 現行のライセンス・再配布条件による除外であり、上流ソフトウェアの技術的評価が低いという意味ではありません。",
+        "transitionSwapFields": "上流ライセンス・再配布条件が正式変更された場合のみ再評価し、除外理由・条件確認結果・最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:citus",
+      "group": "not_included_23",
+      "entityId": "citus",
+      "category": "ineligible-by-terms",
+      "officialUrl": "https://github.com/citusdata/citus",
+      "lastReviewedOn": "2026-12-28",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "Citus",
+        "classificationDisplay": "Citus — Not Included (Ineligible by Terms)",
+        "reasonSummary": "Cannot be redistributed as a pgextwin binary under current terms. Users should verify licensing directly with the official upstream provider. Excluded due to current licensing or redistribution conditions — this is NOT a technical rejection of the upstream software.",
+        "transitionSwapFields": "Only re-evaluate if upstream licensing/redistribution terms formally change; then replace exclusion rationale, legal review status, and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "Citus（Microsoft）",
+        "classificationDisplay": "Citus（Microsoft） — 非収録（条件により収録不可）",
+        "reasonSummary": "現行条件のもとでは pgextwin バイナリとして再配布できません。利用条件は公式上流提供元で直接確認してください。 現行のライセンス・再配布条件による除外であり、上流ソフトウェアの技術的評価が低いという意味ではありません。",
+        "transitionSwapFields": "上流ライセンス・再配布条件が正式変更された場合のみ再評価し、除外理由・条件確認結果・最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_language_pack",
+      "group": "not_included_23",
+      "entityId": "edb_language_pack",
+      "category": "ineligible-by-terms",
+      "officialUrl": "https://www.enterprisedb.com/docs/language_pack/latest/",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "EDB Language Pack",
+        "classificationDisplay": "EDB Language Pack — Not Included (Ineligible by Terms)",
+        "reasonSummary": "Cannot be redistributed as a pgextwin binary under current terms. Users should verify licensing directly with the official upstream provider. Excluded due to current licensing or redistribution conditions — this is NOT a technical rejection of the upstream software.",
+        "transitionSwapFields": "Only re-evaluate if upstream licensing/redistribution terms formally change; then replace exclusion rationale, legal review status, and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "EDB Language Pack",
+        "classificationDisplay": "EDB Language Pack — 非収録（条件により収録不可）",
+        "reasonSummary": "現行条件のもとでは pgextwin バイナリとして再配布できません。利用条件は公式上流提供元で直接確認してください。 現行のライセンス・再配布条件による除外であり、上流ソフトウェアの技術的評価が低いという意味ではありません。",
+        "transitionSwapFields": "上流ライセンス・再配布条件が正式変更された場合のみ再評価し、除外理由・条件確認結果・最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:plpgsql_sec",
+      "group": "not_included_23",
+      "entityId": "plpgsql_sec",
+      "category": "ineligible-by-terms",
+      "officialUrl": "https://www.cybertec-postgresql.com/en/products/plpgsql_sec-encrypt-source-code/",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "plpgsql_sec",
+        "classificationDisplay": "plpgsql_sec — Not Included (Ineligible by Terms)",
+        "reasonSummary": "Cannot be redistributed as a pgextwin binary under current terms. Users should verify licensing directly with the official upstream provider. Excluded due to current licensing or redistribution conditions — this is NOT a technical rejection of the upstream software.",
+        "transitionSwapFields": "Only re-evaluate if upstream licensing/redistribution terms formally change; then replace exclusion rationale, legal review status, and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "plpgsql_sec",
+        "classificationDisplay": "plpgsql_sec — 非収録（条件により収録不可）",
+        "reasonSummary": "現行条件のもとでは pgextwin バイナリとして再配布できません。利用条件は公式上流提供元で直接確認してください。 現行のライセンス・再配布条件による除外であり、上流ソフトウェアの技術的評価が低いという意味ではありません。",
+        "transitionSwapFields": "上流ライセンス・再配布条件が正式変更された場合のみ再評価し、除外理由・条件確認結果・最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:timescaledb_toolkit",
+      "group": "not_included_23",
+      "entityId": "timescaledb_toolkit",
+      "category": "ineligible-by-terms",
+      "officialUrl": "https://github.com/timescale/timescaledb-toolkit",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "TimescaleDB Toolkit",
+        "classificationDisplay": "TimescaleDB Toolkit — Not Included (Ineligible by Terms)",
+        "reasonSummary": "Cannot be redistributed as a pgextwin binary under current terms. Users should verify licensing directly with the official upstream provider. Excluded due to current licensing or redistribution conditions — this is NOT a technical rejection of the upstream software.",
+        "transitionSwapFields": "Only re-evaluate if upstream licensing/redistribution terms formally change; then replace exclusion rationale, legal review status, and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "TimescaleDB Toolkit",
+        "classificationDisplay": "TimescaleDB Toolkit — 非収録（条件により収録不可）",
+        "reasonSummary": "現行条件のもとでは pgextwin バイナリとして再配布できません。利用条件は公式上流提供元で直接確認してください。 現行のライセンス・再配布条件による除外であり、上流ソフトウェアの技術的評価が低いという意味ではありません。",
+        "transitionSwapFields": "上流ライセンス・再配布条件が正式変更された場合のみ再評価し、除外理由・条件確認結果・最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:documentdb",
+      "group": "not_included_23",
+      "entityId": "documentdb",
+      "category": "out-of-scope",
+      "officialUrl": "https://github.com/documentdb/documentdb",
+      "lastReviewedOn": "2026-12-28",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "DocumentDB",
+        "classificationDisplay": "DocumentDB — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "DocumentDB",
+        "classificationDisplay": "DocumentDB — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_commercial_tools",
+      "group": "not_included_23",
+      "entityId": "edb_commercial_tools",
+      "category": "out-of-scope",
+      "officialUrl": "https://www.enterprisedb.com/docs/pem/latest/",
+      "lastReviewedOn": "2026-12-28",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "EDB commercial tools",
+        "classificationDisplay": "EDB commercial tools — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "EDB 商用ツール",
+        "classificationDisplay": "EDB 商用ツール — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:periods",
+      "group": "not_included_23",
+      "entityId": "periods",
+      "category": "out-of-scope",
+      "officialUrl": "https://github.com/xocolatl/periods",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "periods",
+        "classificationDisplay": "periods — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "periods",
+        "classificationDisplay": "periods — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_mooncake",
+      "group": "not_included_23",
+      "entityId": "pg_mooncake",
+      "category": "out-of-scope",
+      "officialUrl": "https://github.com/Mooncake-Labs/pg_mooncake",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pg_mooncake",
+        "classificationDisplay": "pg_mooncake — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "pg_mooncake",
+        "classificationDisplay": "pg_mooncake — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_net",
+      "group": "not_included_23",
+      "entityId": "pg_net",
+      "category": "out-of-scope",
+      "officialUrl": "https://github.com/supabase/pg_net",
+      "lastReviewedOn": "2026-12-28",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pg_net",
+        "classificationDisplay": "pg_net — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "pg_net",
+        "classificationDisplay": "pg_net — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgagent",
+      "group": "not_included_23",
+      "entityId": "pgagent",
+      "category": "out-of-scope",
+      "officialUrl": "https://github.com/pgadmin-org/pgagent",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pgAgent",
+        "classificationDisplay": "pgAgent — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "pgAgent",
+        "classificationDisplay": "pgAgent — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:postgresql_minor_updates",
+      "group": "not_included_23",
+      "entityId": "postgresql_minor_updates",
+      "category": "out-of-scope",
+      "officialUrl": "https://www.postgresql.org/support/versioning/",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "PostgreSQL server installers and minor updates",
+        "classificationDisplay": "PostgreSQL server installers and minor updates — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "PostgreSQL 本体・マイナー更新用インストーラー",
+        "classificationDisplay": "PostgreSQL 本体・マイナー更新用インストーラー — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:vectors",
+      "group": "not_included_23",
+      "entityId": "vectors",
+      "category": "out-of-scope",
+      "officialUrl": "https://github.com/tensorchord/pgvecto.rs",
+      "lastReviewedOn": "2026-12-28",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pgvecto.rs (vectors)",
+        "classificationDisplay": "pgvecto.rs (vectors) — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "pgvecto.rs（vectors）",
+        "classificationDisplay": "pgvecto.rs（vectors） — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "not_included_23:zombodb",
+      "group": "not_included_23",
+      "entityId": "zombodb",
+      "category": "out-of-scope",
+      "officialUrl": "https://github.com/zombodb/zombodb",
+      "lastReviewedOn": "2026-12-28",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "ZomboDB",
+        "classificationDisplay": "ZomboDB — Not Included (Out of Scope)",
+        "reasonSummary": "Not packaged or maintained by pgextwin under current project boundaries. Consult official upstream documentation directly. Outside the current pgextwin catalog scope — do NOT treat this item as a temporarily delayed approved package.",
+        "transitionSwapFields": "If catalog scope changes in the future, move to Planned and update scope decision reference and lastReviewedOn ({{LAST_CONFIRMED_DATE_UTC}})."
+      },
+      "ja": {
+        "displayName": "ZomboDB",
+        "classificationDisplay": "ZomboDB — 非収録（対象外）",
+        "reasonSummary": "現行方針のもとで pgextwin によるパッケージ化・更新提供を行っていません。公式上流ドキュメントを直接参照してください。 現行の pgextwin カタログ範囲外であり、一時的に公開遅延している承認済み拡張として扱わないでください。",
+        "transitionSwapFields": "将来カタログ対象範囲が変更された場合のみ「対応予定」へ移行し、スコープ判断記録および最終確認日（{{LAST_CONFIRMED_DATE_UTC}}）を差し替えます。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:wrappers",
+      "group": "in_progress_2",
+      "entityId": "wrappers",
+      "category": "in-progress",
+      "officialUrl": "https://github.com/supabase/wrappers",
+      "lastReviewedOn": "2026-12-29",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}",
+        "{{PUBLICATION_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "classificationDisplay": "Supabase Wrappers (wrappers) — In Progress List (Not Yet Included)",
+        "reasonSummary": "Shown on the In Progress tracker while packaging/verification continues. Listed under Not Included because packaging/verification is still underway — this does NOT mean the extension is permanently rejected.",
+        "transitionSwapFields": "Move out of Not Included and In Progress lists once formal inclusion completes, replacing status label, download link, version tag, and SHA-256 checksum on {{PUBLICATION_DATE_UTC}}."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "classificationDisplay": "Supabase Wrappers（wrappers） — 対応中一覧（未収録）",
+        "reasonSummary": "パッケージ化・検証作業の継続中として対応中一覧に表示しています。パッケージ化・検証作業中のため非収録ページに掲載していますが、恒久的に除外・却下されたという意味ではありません。",
+        "transitionSwapFields": "正式収録完了後は非収録・対応中一覧から外し、{{PUBLICATION_DATE_UTC}} 時点でステータス表示・ダウンロード導線・バージョンタグ・SHA-256 チェックサムを差し替えます。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:pgsodium",
+      "group": "in_progress_2",
+      "entityId": "pgsodium",
+      "category": "in-progress",
+      "officialUrl": "https://github.com/michelp/pgsodium",
+      "lastReviewedOn": "2026-12-21",
+      "remainingPlaceholders": [
+        "{{LAST_CONFIRMED_DATE_UTC}}",
+        "{{PUBLICATION_DATE_UTC}}"
+      ],
+      "en": {
+        "displayName": "pgsodium",
+        "classificationDisplay": "pgsodium — In Progress List (Not Yet Included)",
+        "reasonSummary": "Shown on the In Progress tracker while packaging/verification continues. Listed under Not Included because packaging/verification is still underway — this does NOT mean the extension is permanently rejected.",
+        "transitionSwapFields": "Move out of Not Included and In Progress lists once formal inclusion completes, replacing status label, download link, version tag, and SHA-256 checksum on {{PUBLICATION_DATE_UTC}}."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "classificationDisplay": "pgsodium — 対応中一覧（未収録）",
+        "reasonSummary": "パッケージ化・検証作業の継続中として対応中一覧に表示しています。パッケージ化・検証作業中のため非収録ページに掲載していますが、恒久的に除外・却下されたという意味ではありません。",
+        "transitionSwapFields": "正式収録完了後は非収録・対応中一覧から外し、{{PUBLICATION_DATE_UTC}} 時点でステータス表示・ダウンロード導線・バージョンタグ・SHA-256 チェックサムを差し替えます。"
+      }
+    }
+  ]
+}
