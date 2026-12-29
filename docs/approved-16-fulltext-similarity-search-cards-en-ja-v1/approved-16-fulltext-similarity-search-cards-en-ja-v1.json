@@ -1,0 +1,508 @@
+{
+  "schemaVersion": "1.0.0",
+  "artifactId": "approved-16-fulltext-similarity-search-cards-en-ja-v1",
+  "status": "pre-publication-staging-draft",
+  "authorRole": "Gemini App Task",
+  "authorNotationJa": "GeminiアプリTask担当",
+  "overlapCheck": {
+    "range": "#1945-#2042",
+    "overlappingPrs": [],
+    "pivoted": false,
+    "note": "PRs #1946, #1967, #1971 cover catalog website search taxonomy and SEO meta copy, not PostgreSQL full-text/similarity search operations (non-overlapping)."
+  },
+  "theme": {
+    "en": "Full-Text & Similarity Search Confirmation Cards",
+    "ja": "全文検索・類似検索確認カード"
+  },
+  "counts": {
+    "extensions": 16,
+    "languages": 2,
+    "totalUnits": 32,
+    "readyEn": 16,
+    "readyJa": 16,
+    "placeholders": 0
+  },
+  "guards": {
+    "formalInclusion": false,
+    "publicPublication": false,
+    "signing": false,
+    "merge": false,
+    "tag": false,
+    "upstreamSend": false,
+    "externalRegistration": false,
+    "visibilityChange": false,
+    "deletion": false,
+    "billing": false,
+    "workflowDispatch": false
+  },
+  "extensions": [
+    {
+      "id": "hll",
+      "version": "2.21",
+      "pgMajors": [
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Use HLL only for distinct-count estimation over search logs or matched document sets—not for ranking or exact keyword retrieval.",
+          "Normalize search terms consistently before hashing them into HLL sketches for query-analytics dashboards.",
+          "Keep language/casing rules aligned between full-text query logging and HLL cardinality reporting."
+        ],
+        "searchComparisonImpact": "HLL sketches cannot return matching documents; inconsistent query normalization splits identical searches into separate counted terms.",
+        "preChangeVerification": "Verify staging search-analytics queries aggregate normalized terms into HLL sketches consistently alongside exact sample counts.",
+        "troubleshootingSteps": "If unique-query estimates diverge from expectations, check term normalization, stopword removal, and casing rules before hashing."
+      },
+      "ja": {
+        "searchChecks": [
+          "HLL は検索ログやヒット集合のユニーク件数推定専用とし、ランキングや厳密検索の代替に使わない。",
+          "検索分析ダッシュボード向け HLL 投入前に、検索語の正規化規則を統一する。",
+          "全文検索クエリのログ記録と HLL 集計間で言語・大小文字ルールを揃える。"
+        ],
+        "searchComparisonImpact": "HLL スケッチから該当文書は取得できず、検索語正規化の不統一は同一検索を別語として重複計上させる。",
+        "preChangeVerification": "検証環境で正規化済み検索語が HLL 集計へ一貫投入されるか、サンプル厳密件数と併せて確認する。",
+        "troubleshootingSteps": "ユニーク検索数推定がずれた場合は、ハッシュ化前の正規化・ストップワード除去・大小文字統一を確認する。"
+      }
+    },
+    {
+      "id": "icu_ext",
+      "version": "1.11.0",
+      "pgMajors": [
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Apply consistent ICU Unicode normalization and case-folding before indexing or comparing multilingual search text on PG18.",
+          "Align database text-search language configurations with the ICU locales expected by users.",
+          "Define deterministic secondary sort keys when multiple matched documents share equal relevance ranks."
+        ],
+        "searchComparisonImpact": "Mismatched locale or normalization rules cause missed accent/case variants and unstable tie-breaking in ranked search displays.",
+        "preChangeVerification": "Run staging multilingual search tests covering accented Latin, CJK, mixed case, and punctuation variants under the target ICU locale.",
+        "troubleshootingSteps": "If relevant multilingual documents are missing or misordered, inspect active collation/locale, normalization parity, and tie-break ordering."
+      },
+      "ja": {
+        "searchChecks": [
+          "PG18 の多言語検索テキストに対し、索引化前と比較時で ICU Unicode 正規化・大小文字畳み込みを統一する。",
+          "利用者の想定 ICU ロケールと DB のテキスト検索言語設定を整合させる。",
+          "関連度スコアが同点の文書間で決定論的な第2ソートキーを定義する。"
+        ],
+        "searchComparisonImpact": "ロケールや正規化の不一致はアクセント／大小文字差異の検索漏れや、同点ランキング表示の揺らぎを生む。",
+        "preChangeVerification": "検証環境でアクセント付き文字・CJK・大小文字混在・記号差異を含む多言語検索テストを確認する。",
+        "troubleshootingSteps": "関連文書が漏れる／順位が不自然な場合は、適用ロケール／照合順序、正規化一致、同点ソートキーを確認する。"
+      }
+    },
+    {
+      "id": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "en": {
+        "searchChecks": [
+          "Verify whether full-text or similarity predicates run locally in PostgreSQL or push down to a remote ODBC engine with different tokenization.",
+          "Confirm text columns fetched from remote sources preserve clean UTF-8 encoding before local indexing or scoring.",
+          "Avoid assuming remote ORDER BY or ranking scores match PostgreSQL text-search ranking semantics."
+        ],
+        "searchComparisonImpact": "Remote engine dialect differences alter match counts and relevance ordering unexpectedly across foreign tables.",
+        "preChangeVerification": "Execute staging foreign-table search queries against representative multilingual phrases and compare matches directly with the remote source.",
+        "troubleshootingSteps": "If expected remote rows are missing or out of order, inspect pushdown behavior, encoding conversion, and local vs remote language rules."
+      },
+      "ja": {
+        "searchChecks": [
+          "全文検索・類似度条件が PostgreSQL ローカル評価か、語分割規則が異なるリモート ODBC 側プッシュダウンか確認する。",
+          "リモートから取得する文字列列がローカル索引・スコア計算前に UTF-8 を正しく維持しているか確認する。",
+          "リモート側の ORDER BY やスコア意味論が PostgreSQL 全文検索と一致するとは仮定しない。"
+        ],
+        "searchComparisonImpact": "リモートエンジン方言の差は、外部テーブル検索におけるヒット件数や関連度順位の不整合を招く。",
+        "preChangeVerification": "検証用外部テーブルで代表的な多言語フレーズ検索を実行し、リモート直接参照結果と比較する。",
+        "troubleshootingSteps": "期待行の欠落や順位ズレが出た場合は、プッシュダウン有無、文字コード変換、ローカル／リモート言語規則を確認する。"
+      }
+    },
+    {
+      "id": "pg_graphql",
+      "version": "1.6.3",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Clarify which GraphQL filters expose exact matching vs substring or full-text/similarity search backed by SQL functions.",
+          "Keep input normalization (whitespace trimming, casing) consistent between API search parameters and indexed columns.",
+          "Define deterministic tie-break ordering (for example rank plus primary key) for paginated GraphQL search results."
+        ],
+        "searchComparisonImpact": "Missing tie-break keys cause duplicated or skipped items across cursor-paginated search screens.",
+        "preChangeVerification": "Run staging GraphQL search queries with multi-word phrases, special characters, mixed case, and paginated boundary pages.",
+        "troubleshootingSteps": "If API search results omit expected items or repeat rows across pages, compare API arguments against raw SQL ranking and pagination keys."
+      },
+      "ja": {
+        "searchChecks": [
+          "GraphQL フィルタが完全一致・部分一致・SQL 関数裏付けの全文／類似検索のどれを提供するか明示する。",
+          "API 検索引数と索引列の間で空白トリムや大小文字などの正規化を統一する。",
+          "ページング付き GraphQL 検索結果には決定論的な同点ソートキー（スコア＋主キー等）を設定する。"
+        ],
+        "searchComparisonImpact": "同点ソートキー欠落はカーソルページング画面での行重複やスキップを引き起こす。",
+        "preChangeVerification": "検証環境で複数語句・特殊文字・大小文字混在・境界ページを含む GraphQL 検索クエリを確認する。",
+        "troubleshootingSteps": "API 検索で取りこぼしやページ間重複が出た場合は、API 引数と下位 SQL のランキング／ページングキーを比較する。"
+      }
+    },
+    {
+      "id": "pg_hashids",
+      "version": "1.2.1",
+      "pgMajors": [
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Treat hashid tokens strictly as exact-match opaque identifiers—never apply full-text tokenization or fuzzy similarity matching to them.",
+          "Keep lookup indexes case-sensitive to avoid colliding distinct encoded tokens on PG18.",
+          "Perform full-text or similarity searches on source text columns first, then expose hashids in returned results."
+        ],
+        "searchComparisonImpact": "Applying fuzzy matching or case-insensitive searches to hashid tokens returns wrong records or misses exact IDs.",
+        "preChangeVerification": "Confirm staging lookup queries match hashids via exact case-sensitive equality while text search targets dedicated content columns.",
+        "troubleshootingSteps": "If hashid lookups return wrong or empty rows, verify exact case-sensitive equality, trim whitespace, and confirm salt parity."
+      },
+      "ja": {
+        "searchChecks": [
+          "hashid トークンは完全一致専用の不透明識別子として扱い、全文検索トークナイズやあいまい類似検索を適用しない。",
+          "PG18 上で別トークン同士が衝突しないよう検索インデックスを大小文字区別設定にする。",
+          "全文／類似検索は本文列に対して実行し、返却結果として hashid を付与する。"
+        ],
+        "searchComparisonImpact": "hashid トークンへのあいまい検索や大小文字無視比較は、誤レコード取得や検索漏れの原因になる。",
+        "preChangeVerification": "検証環境で hashid 検索が大小文字区別の完全一致であり、本文検索列と分離されていることを確認する。",
+        "troubleshootingSteps": "hashid 検索が誤行／0件になった場合は、大小文字区別の完全一致・前後空白除去・ソルト一致を確認する。"
+      }
+    },
+    {
+      "id": "pg_jieba",
+      "version": "2.0.1",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "en": {
+        "searchChecks": [
+          "Use the same text-search configuration and custom dictionary for both document indexing (tsvector) and query parsing (tsquery).",
+          "Verify Chinese word segmentation, stopword lists, and mixed Chinese/ASCII terms on domain-specific phrases.",
+          "Define deterministic ranking and secondary sort keys so tied relevance scores display consistently."
+        ],
+        "searchComparisonImpact": "Mismatched index vs query dictionaries split domain terms differently, dropping valid hits and distorting relevance ranking.",
+        "preChangeVerification": "Inspect parsed tokens and ranked search results on staging domain phrases before updating dictionaries or text-search configs.",
+        "troubleshootingSteps": "If expected Chinese documents are missing or misranked, compare index tsvector tokens with query tsquery tokens and verify custom dictionary loading."
+      },
+      "ja": {
+        "searchChecks": [
+          "文書索引化（tsvector）と検索クエリ解析（tsquery）で同一のテキスト検索設定およびカスタム辞書を使用する。",
+          "業務固有名詞・ストップワード・中国語／ASCII 混在語の分かち書き結果を確認する。",
+          "関連度スコア同点時の表示揺れを防ぐため、決定論的な第2ソートキーを設定する。"
+        ],
+        "searchComparisonImpact": "索引時と検索時の辞書不一致は語句の分割ズレを生み、ヒット漏れや関連度順位の崩れを招く。",
+        "preChangeVerification": "辞書や検索設定の更新前に、検証用業務フレーズで解析トークンとランキング順位を確認する。",
+        "troubleshootingSteps": "期待する中国語文書が漏れる／順位が違う場合は、索引 tsvector とクエリ tsquery のトークン比較および辞書読み込みを確認する。"
+      }
+    },
+    {
+      "id": "pg_jsonschema",
+      "version": "0.3.4",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Validate searchable text attributes inside JSON payloads (required fields, types, max/min lengths) before indexing them for search.",
+          "Distinguish missing JSON keys and null values from meaningful empty/text values in search-indexed schemas.",
+          "Keep schema constraints aligned with downstream full-text or similarity extraction paths."
+        ],
+        "searchComparisonImpact": "Invalid JSON shapes or unexpected types prevent text extraction pipelines from indexing documents cleanly.",
+        "preChangeVerification": "Test staging JSON payloads with valid, missing-field, null, and wrong-type text properties before enabling search-indexing jobs.",
+        "troubleshootingSteps": "If documents fail to appear in search indexes, check whether schema validation rejected payloads or extraction paths missed renamed keys."
+      },
+      "ja": {
+        "searchChecks": [
+          "検索索引へ投入する前に、JSON ペイロード内の検索対象項目（必須・型・長さ）をスキーマ検証する。",
+          "検索索引向けスキーマで、キー欠落・JSON null・有効文字列を明確に区別する。",
+          "スキーマ制約と後段の全文／類似検索用抽出パスを整合させる。"
+        ],
+        "searchComparisonImpact": "不正な JSON 構造や型違いは、検索インデックスへのテキスト抽出パイプライン停止や取りこぼしを招く。",
+        "preChangeVerification": "検索索引ジョブ有効化前に、正常・欠落・null・型違いを含む検証 JSON ペイロードを確認する。",
+        "troubleshootingSteps": "文書が検索索引に反映されない場合は、スキーマ検証による拒否有無と抽出パスのキー名不一致を確認する。"
+      }
+    },
+    {
+      "id": "pg_parquet",
+      "version": "0.6.2",
+      "pgMajors": [
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Keep Parquet exports focused on source document text and metadata rather than assuming PostgreSQL tsvector/ranking indexes transfer directly.",
+          "Verify UTF-8 integrity and consistent normalization across round-tripped documents before rebuilding search indexes on PG18.",
+          "Ensure exported document IDs align cleanly so search results map back to canonical records."
+        ],
+        "searchComparisonImpact": "Text normalization drift during Parquet transfer changes tokenization and similarity scoring after re-import.",
+        "preChangeVerification": "Round-trip staging document text through Parquet, rebuild sample search indexes, and verify expected hits and ordering match source data.",
+        "troubleshootingSteps": "If search hits differ after Parquet re-import, compare raw document text encoding/whitespace before and after transfer."
+      },
+      "ja": {
+        "searchChecks": [
+          "PostgreSQL の tsvector や検索索引がそのまま移送されるとは仮定せず、Parquet は元本文とメタデータ保持に使う。",
+          "PG18 での再取り込み後に検索索引を再構築する前に、UTF-8 整合と正規化一致を確認する。",
+          "検索結果から正本レコードへ戻せるよう文書 ID の対応を維持する。"
+        ],
+        "searchComparisonImpact": "Parquet 転送中の正規化・文字コード変化は、再取り込み後のトークナイズや類似度スコアを変化させる。",
+        "preChangeVerification": "検証用文書を Parquet 往復させてサンプル索引を再構築し、元データと検索ヒット・順位が一致するか確認する。",
+        "troubleshootingSteps": "再取り込み後に検索結果が変わった場合は、転送前後の本文文字コード・空白・改行を比較する。"
+      }
+    },
+    {
+      "id": "pg_similarity",
+      "version": "1.0",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "en": {
+        "searchChecks": [
+          "Select the similarity metric (and matching threshold GUC) deliberately for your domain text characteristics.",
+          "Keep runtime threshold overrides strictly transaction-local (SET LOCAL) under pooled connections.",
+          "Normalize whitespace, casing, and Unicode forms consistently before comparing candidate strings."
+        ],
+        "searchComparisonImpact": "Inappropriate thresholds either miss true matches or flood top results with noisy false positives; leaked session GUCs shift results randomly.",
+        "preChangeVerification": "Evaluate curated positive, near-match, and negative staging pairs to observe score separation and ranking behavior before setting thresholds.",
+        "troubleshootingSteps": "If expected matches drop out or rankings shift unexpectedly, inspect active threshold GUCs, raw similarity scores, and input normalization."
+      },
+      "ja": {
+        "searchChecks": [
+          "対象データの性質に応じて、採用する類似度指標およびしきい値 GUC を意図的に選定する。",
+          "プール接続下では、実行時のしきい値上書きを必ずトランザクションローカル（SET LOCAL）に限定する。",
+          "候補文字列の比較前に、空白・大小文字・Unicode 正規化を一貫して適用する。"
+        ],
+        "searchComparisonImpact": "不適切なしきい値は一致漏れやノイズ増大を招き、セッション GUC 漏れはリクエストごとに結果を揺らがせる。",
+        "preChangeVerification": "しきい値決定前に、検証用の正解・近似・無関係ペアでスコア分布と順位付けを確認する。",
+        "troubleshootingSteps": "期待候補の脱落や順位変動が起きた場合は、適用中のしきい値 GUC、生スコア、入力正規化を確認する。"
+      }
+    },
+    {
+      "id": "pg_stat_kcache",
+      "version": "2.3.2",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "en": {
+        "searchChecks": [
+          "Use kcache resource metrics to observe CPU/I/O footprint of full-text and similarity search workloads—not to alter search ranking.",
+          "Compare resource profiles before and after dictionary, index, or threshold adjustments in staging.",
+          "Sanitize query strings captured in statistics before sharing search-tuning findings."
+        ],
+        "searchComparisonImpact": "Unindexed full-text or overly broad similarity scans elevate CPU/I/O usage and degrade concurrent query responsiveness.",
+        "preChangeVerification": "Collect a staging baseline of representative search queries using kcache before modifying text-search configs or similarity thresholds.",
+        "troubleshootingSteps": "If search latency spikes without ranking errors, check kcache CPU/I/O deltas to distinguish resource contention from query logic."
+      },
+      "ja": {
+        "searchChecks": [
+          "kcache 指標は全文／類似検索ワークロードの CPU・I/O 負荷観測に用い、検索順位ロジック自体には使わない。",
+          "検証環境での辞書・インデックス・しきい値変更前後でリソース傾向を比較する。",
+          "チューニング知見を共有する前に、捕捉されたクエリ文字列をサニタイズする。"
+        ],
+        "searchComparisonImpact": "インデックス未活用の全文検索や広すぎる類似スキャンは CPU／I/O 負荷を押し上げ、同時検索応答を悪化させる。",
+        "preChangeVerification": "テキスト検索設定や類似度しきい値の変更前に、検証環境で代表検索クエリの kcache ベースラインを確認する。",
+        "troubleshootingSteps": "順位は正しいのに検索が遅くなった場合は、kcache の CPU／I/O 差分を見て負荷競合とロジック問題を切り分ける。"
+      }
+    },
+    {
+      "id": "pg_statsinfo",
+      "version": "18.0",
+      "pgMajors": [
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Track PG18 snapshot diagnostics over time to spot regressions after full-text index or search-configuration updates.",
+          "Keep diagnostic repository log searches scoped to authorized operations staff.",
+          "Verify multi-line search SQL snippets remain readable inside diagnostic reports."
+        ],
+        "searchComparisonImpact": "Diagnostic visibility helps distinguish slow search regressions from unrelated database background activity.",
+        "preChangeVerification": "Capture before/after staging snapshots when introducing new text-search or vector/similarity indexes.",
+        "troubleshootingSteps": "If search degradation appears after deployment, compare snapshot intervals for lock waits, I/O shifts, or unexpected query plans."
+      },
+      "ja": {
+        "searchChecks": [
+          "全文検索インデックスや検索設定更新後の変化を追うため、PG18 スナップショット診断を時系列で比較する。",
+          "リポジトリ内のログ検索権限は認可された運用担当者に限定する。",
+          "診断レポート内で複数行の検索 SQL 抜粋が読める状態を保つ。"
+        ],
+        "searchComparisonImpact": "診断履歴により、検索クエリ劣化と他バックグラウンド負荷を切り分けやすくなる。",
+        "preChangeVerification": "新規テキスト検索や類似検索インデックス導入時に、検証環境で変更前後のスナップショットを比較する。",
+        "troubleshootingSteps": "展開後に検索性能が劣化した場合は、スナップショット区間でロック待ち・I/O 変動・実行計画変化を確認する。"
+      }
+    },
+    {
+      "id": "pg_tokenizer",
+      "version": "0.1.1",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Use the exact same tokenizer configuration for both document ingestion and search-query tokenization.",
+          "Verify language handling, punctuation stripping, and Unicode normalization rules on multilingual samples.",
+          "Preserve deterministic token ordering whenever downstream phrase or positional search depends on it."
+        ],
+        "searchComparisonImpact": "Configuration drift between indexing and query tokenization silently breaks term matches and lowers search recall.",
+        "preChangeVerification": "Tokenize representative staging documents and queries together before deploying tokenizer config updates.",
+        "troubleshootingSteps": "If queries miss indexed documents, compare document tokens vs query tokens side-by-side and confirm config parity."
+      },
+      "ja": {
+        "searchChecks": [
+          "文書投入時と検索クエリ時で、完全に同一のトークナイザ設定を使用する。",
+          "多言語サンプルで言語処理・記号除去・Unicode 正規化ルールを確認する。",
+          "フレーズ／位置検索が前提となる場合はトークン順序の決定論性を維持する。"
+        ],
+        "searchComparisonImpact": "投入時と検索時の設定ドリフトは、語句一致の破損や検索再現率低下を静かに引き起こす。",
+        "preChangeVerification": "トークナイザ設定更新前に、検証環境で代表文書と検索クエリの双方をトークナイズ確認する。",
+        "troubleshootingSteps": "索引済み文書が検索に出ない場合は、文書トークンとクエリトークンを並べて比較し設定一致を確認する。"
+      }
+    },
+    {
+      "id": "pg_uuidv7",
+      "version": "1.8.0",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "en": {
+        "searchChecks": [
+          "Use UUIDv7 as a deterministic secondary tie-break key (after relevance score) when ranking search results.",
+          "Keep UUIDv7 lookups exact on native uuid columns—never run fuzzy similarity or full-text matching against UUIDs.",
+          "Confirm time-based UUIDv7 ordering aligns with newest-first display expectations when scores tie."
+        ],
+        "searchComparisonImpact": "Pairing relevance rank with UUIDv7 prevents pagination jitter and ensures newest-first consistency on equal scores.",
+        "preChangeVerification": "Test staging search queries containing tied relevance scores to verify stable pagination order using UUIDv7.",
+        "troubleshootingSteps": "If search pages reorder or repeat rows, check whether a deterministic tie-break key (such as UUIDv7) is included in ORDER BY."
+      },
+      "ja": {
+        "searchChecks": [
+          "検索結果の関連度スコアが同点の際の決定論的な第2ソートキーとして UUIDv7 を活用する。",
+          "UUIDv7 検索はネイティブ uuid 型の完全一致で行い、全文／あいまい類似検索をかけない。",
+          "スコア同点時の新着順表示期待と UUIDv7 の時刻順が合致しているか確認する。"
+        ],
+        "searchComparisonImpact": "関連度順位＋UUIDv7 の組み合わせにより、ページング時の揺れや同点行の重複を防げる。",
+        "preChangeVerification": "検証環境で同点スコアが発生する検索クエリを実行し、UUIDv7 による安定したページング順を確認する。",
+        "troubleshootingSteps": "ページ間で順位変動や行重複が出た場合は、ORDER BY に決定論的タイブレーク（UUIDv7 等）が入っているか確認する。"
+      }
+    },
+    {
+      "id": "sqlite_fdw",
+      "version": "2.5.0",
+      "pgMajors": [
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Verify whether text searches execute via PostgreSQL local indexing/scoring or pushed-down SQLite LIKE/FTS predicates.",
+          "Confirm UTF-8 encoding and whitespace handling on SQLite source text before local tokenization or similarity checks.",
+          "Avoid assuming remote SQLite matching or ranking matches PostgreSQL text-search semantics."
+        ],
+        "searchComparisonImpact": "SQLite case-insensitivity defaults for ASCII and missing local FTS indexes produce divergent hits and ordering.",
+        "preChangeVerification": "Compare staging foreign-table search hits and ranking against direct SQLite queries on multilingual and mixed-case samples.",
+        "troubleshootingSteps": "If matches differ from SQLite directly, check pushdown behavior, case-sensitivity rules, and local vs remote tokenization."
+      },
+      "ja": {
+        "searchChecks": [
+          "文字列検索が PostgreSQL ローカル索引／評価か、SQLite 側の LIKE／FTS プッシュダウンか確認する。",
+          "ローカルでのトークナイズや類似計算前に、SQLite 元データの UTF-8 整合と空白扱いを確認する。",
+          "SQLite 側の一致／順位意味論が PostgreSQL 全文検索と同一とは仮定しない。"
+        ],
+        "searchComparisonImpact": "SQLite の ASCII 大小文字無視既定や索引差は、ヒット件数や並び順の食い違いを生む。",
+        "preChangeVerification": "多言語・大小文字混在サンプルで、検証用外部テーブル検索と SQLite 直接参照の結果を比較する。",
+        "troubleshootingSteps": "SQLite 直接結果と異なる場合は、プッシュダウン有無、大小文字規則、ローカル／リモート分割差を確認する。"
+      }
+    },
+    {
+      "id": "vectorscale",
+      "version": "0.9.1",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18"
+      ],
+      "en": {
+        "searchChecks": [
+          "Keep embedding models and text preprocessing identical between indexed documents and search queries.",
+          "Verify approximate nearest-neighbor recall against exact search on a bounded sample when tuning search parameters.",
+          "Combine vector similarity with explicit metadata filters and deterministic tie-break ordering cleanly."
+        ],
+        "searchComparisonImpact": "Embedding model drift invalidates similarity rankings completely; aggressive ANN tuning trades recall for speed.",
+        "preChangeVerification": "Compare top-k approximate results against exact distance search on a staging sample before updating index or query parameters.",
+        "troubleshootingSteps": "If relevant documents vanish from top-k results, inspect embedding model parity, metadata filters, and query-time search GUCs."
+      },
+      "ja": {
+        "searchChecks": [
+          "索引化する文書と検索クエリで、埋め込みモデルおよびテキスト前処理を完全に一致させる。",
+          "検索パラメータ調整時は、範囲を限定したサンプルで厳密距離検索と近似近傍検索の再現率を比較する。",
+          "ベクトル類似度と明示的メタデータフィルタ・決定論的タイブレークを適切に組み合わせる。"
+        ],
+        "searchComparisonImpact": "埋め込みモデルの不一致は類似順位を完全に崩し、過度な近似高速化は再現率低下を招く。",
+        "preChangeVerification": "インデックス／検索パラメータ変更前に、検証サンプルで近似 top-k と厳密距離検索を比較確認する。",
+        "troubleshootingSteps": "関連文書が top-k から消えた場合は、埋め込みモデル一致、メタデータフィルタ、検索時 GUC 設定を確認する。"
+      }
+    },
+    {
+      "id": "zhparser",
+      "version": "2.3",
+      "pgMajors": [
+        "PG15",
+        "PG16",
+        "PG17",
+        "PG18",
+        "PG19"
+      ],
+      "en": {
+        "searchChecks": [
+          "Use consistent Chinese text-search configuration and custom dictionaries across both indexing and query parsing.",
+          "Verify parser option GUCs are scoped with SET LOCAL under pooled connections.",
+          "Add deterministic secondary ordering so tied Chinese full-text ranks render stably."
+        ],
+        "searchComparisonImpact": "Dictionary mismatches or leaked parser GUCs split Chinese queries differently, lowering recall and shifting rankings.",
+        "preChangeVerification": "Test staging Chinese phrases, mixed-language queries, and dictionary updates by inspecting parsed tokens and ranked hits.",
+        "troubleshootingSteps": "If expected Chinese documents are missing or misranked, compare index vs query tokens, check dictionary encoding/loading, and verify parser GUCs."
+      },
+      "ja": {
+        "searchChecks": [
+          "索引化とクエリ解析の双方で、同一の中国語テキスト検索設定とカスタム辞書を使用する。",
+          "プール接続下ではパーサー設定 GUC を SET LOCAL に限定する。",
+          "関連度スコア同点時の表示安定のため、決定論的な第2ソートキーを設定する。"
+        ],
+        "searchComparisonImpact": "辞書不一致やパーサー GUC 漏れは中国語クエリの分割ズレを招き、再現率低下や順位変動を起こす。",
+        "preChangeVerification": "検証環境で中国語フレーズ・多言語混在クエリ・辞書更新の解析トークンとランキング結果を確認する。",
+        "troubleshootingSteps": "期待文書が漏れる／順位が違う場合は、索引／クエリ双方のトークン比較、辞書文字コード・読み込み、パーサー GUC を確認する。"
+      }
+    }
+  ]
+}
