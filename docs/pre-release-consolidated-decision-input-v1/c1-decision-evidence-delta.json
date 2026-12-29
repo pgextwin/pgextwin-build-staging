@@ -1,0 +1,611 @@
+{
+  "schemaVersion": 1,
+  "kind": "pre-release-c1-decision-evidence-delta",
+  "candidateOnly": true,
+  "readbackJst": "2026-12-29 11:20 JST",
+  "baseDecisionInput": {
+    "pr": 1889,
+    "head": "47f1f1ce76094223921249d1d9b96a09872d09e4",
+    "jsonBlob": "43231ab12d84fb2de8309b995721bcc1a89d552b",
+    "companionDeltaPr": 1895,
+    "companionDeltaHead": "370d7986fbbdab83d2cf9e26deeda5edd76f0e99",
+    "appliesOnlyTo": [
+      "pg_jieba",
+      "pg_tokenizer",
+      "zhparser"
+    ],
+    "outsideDeltaUnchanged": true
+  },
+  "progress": {
+    "c1EvidenceDeltaBefore": "0/1",
+    "c1EvidenceDeltaAfter": "1/1",
+    "parentC1NumeratorUnchanged": "0/3",
+    "formalDecisionUnchanged": "0/3"
+  },
+  "existingFormalNumeratorsUnchanged": {
+    "groupBCandidates": "14/26",
+    "groupB4": "0/5",
+    "groupC1": "0/3",
+    "pgStatsinfo": "0/1",
+    "upstreamApproved": "24/79",
+    "upstreamSent": "24/79",
+    "newDenominatorsOrGatesAdded": false
+  },
+  "summaryCounts": {
+    "probeSuccess": "3/3",
+    "functionalGuaranteeMeasured": "3/3",
+    "centralContractReady": "3/3",
+    "centralContractReadyDisplayNote": "3/3 完了済みのため残工程図では非表示・証拠としてのみ記録",
+    "formalInclusionDecision": "0/3"
+  },
+  "discrepanciesWithPr1889AndOwnerSummary": [
+    {
+      "id": "pr1889_missing_followup_static_k4_runs",
+      "detail": "既存 #1889 本文および OWNER-DECISION-SUMMARY.md は機能保証初回 Run（#1880 Run 52416175467 / #1882 Run 52416187266 / #1881 Run 52420854177）までの記録だった。後続の #1892（Run 52424621310 / 52427035054）・#1890（Run 52424611795）・#1891（Run 52424616553 / 52427030368）の検証済み receipt（#1895 収録）と、PG15-19 / PG15-18 実測 Run 番号を今回追補した。"
+    },
+    {
+      "id": "pg_tokenizer_central_zip_and_closure_distinction",
+      "detail": "OWNER-DECISION-SUMMARY.md では C1 3件を「技術未完は 0 件」と総括しているが、#1895 実測に基づき pg_tokenizer は centralCandidatePackageMeasured=null・fullTransitiveNoticeClosure=false（pg_jieba #1892 / zhparser #1891 のような中央 ZIP メンバー実測までは未実施）、および上流 pgrx=0.16.1 固定による PG19 現状不可を判断材料として明示した。"
+    }
+  ],
+  "targets": [
+    {
+      "id": "pg_jieba",
+      "group": "C1",
+      "version": "2.0.1",
+      "license": "BSD-3-Clause",
+      "pgCoverage": {
+        "supportedMajors": [
+          15,
+          16,
+          17,
+          18,
+          19
+        ],
+        "probeRunsByMajor": {
+          "pg15": {
+            "pr": 1792,
+            "head": "f1108a008600a6c5353761414a4fd072eec8b53c",
+            "runId": 52336549909,
+            "conclusion": "success"
+          },
+          "pg16": {
+            "pr": 1792,
+            "head": "f1108a008600a6c5353761414a4fd072eec8b53c",
+            "runId": 52337383733,
+            "conclusion": "success"
+          },
+          "pg17": {
+            "pr": 1792,
+            "head": "f1108a008600a6c5353761414a4fd072eec8b53c",
+            "runId": 52338113759,
+            "conclusion": "success"
+          },
+          "pg18": {
+            "pr": 1780,
+            "head": "d39473055534863176cbf9ebbf4b31ad9d625166",
+            "runId": 52316716307,
+            "conclusion": "success"
+          },
+          "pg19": {
+            "pr": 1792,
+            "head": "f1108a008600a6c5353761414a4fd072eec8b53c",
+            "runId": 52338420411,
+            "conclusion": "success"
+          }
+        }
+      },
+      "status": {
+        "probeSuccess": true,
+        "functionalGuaranteeMeasured": true,
+        "centralContractReady": true,
+        "formalInclusionDecision": "awaiting-owner-decision"
+      },
+      "prs": [
+        {
+          "pr": 1877,
+          "role": "central-contract-v2",
+          "head": "841a928bec8c6b9e29b6ba10d09eb9283d6910cf"
+        },
+        {
+          "pr": 1880,
+          "role": "functional-pg18",
+          "head": "caf8c4fd74eab55f657698fd409f054481f4509e"
+        },
+        {
+          "pr": 1892,
+          "role": "central-static-k4-pg18",
+          "head": "1c916e7a4bc6df0d72effe9222878f5abfdf3043"
+        }
+      ],
+      "functionalRuns": [
+        52416175467,
+        52424621310,
+        52427035054
+      ],
+      "technical": {
+        "functionalMeasured": true,
+        "staticReferencesMeasured": 5,
+        "centralCandidatePackageMeasured": true,
+        "centralInstall": 8,
+        "centralZipMembers": 14,
+        "approvedExactPaths": [
+          "share/tsearch_data/jieba.dict.utf8",
+          "share/tsearch_data/jieba.hmm_model.utf8",
+          "share/tsearch_data/jieba.user.dict.utf8",
+          "share/tsearch_data/jieba.stop",
+          "share/tsearch_data/jieba.idf.utf8"
+        ],
+        "productionApplied": false
+      },
+      "unprovided": [
+        {
+          "id": "dictionary-model-training-corpus-provenance",
+          "source": "fixed candidate NOTICE; original corpus provenance not established"
+        }
+      ],
+      "disposition": "include-ready-awaiting-owner-decision"
+    },
+    {
+      "id": "pg_tokenizer",
+      "group": "C1",
+      "version": "0.1.1",
+      "license": "Apache-2.0",
+      "pgCoverage": {
+        "supportedMajors": [
+          15,
+          16,
+          17,
+          18
+        ],
+        "unsupportedMajors": [
+          19
+        ],
+        "pg19IncompatibleBasis": "上流 pgrx =0.16.1 固定により PG19 は現状ビルド不可（正式収録判断材料として PG15-18 対象・PG19 非対応注記付きで提示）",
+        "probeRunsByMajor": {
+          "pg15_to_pg18_matrix": {
+            "pr": 1781,
+            "head": "2cba8f3f7c89061f61befcccb439d75f03ae6907",
+            "runId": 52327763873,
+            "conclusion": "success"
+          },
+          "pg18_single": {
+            "pr": 1781,
+            "head": "b9a1a91acc2077d62e1c025e88f88a7076adf8eb",
+            "runId": 52318186039,
+            "conclusion": "success"
+          }
+        }
+      },
+      "status": {
+        "probeSuccess": true,
+        "functionalGuaranteeMeasured": true,
+        "centralContractReady": true,
+        "formalInclusionDecision": "awaiting-owner-decision"
+      },
+      "prs": [
+        {
+          "pr": 1878,
+          "role": "central-contract-v2",
+          "head": "eea8dcdf49221acfc6ed37c10197fe3e4d862239"
+        },
+        {
+          "pr": 1882,
+          "role": "central-contract-pg18",
+          "head": "6ddcbc8da13beda8de0b9125cd1762f547f58a81"
+        },
+        {
+          "pr": 1890,
+          "role": "static-license-pg18",
+          "head": "50fbc88adc14e6d56971e663917cdbcff9310f7b"
+        }
+      ],
+      "functionalRuns": [
+        52416187266,
+        52424611795
+      ],
+      "technical": {
+        "functionalMeasured": true,
+        "staticReferencesMeasured": 2,
+        "zipReferenceMatches": 2,
+        "centralCandidatePackageMeasured": null,
+        "fullTransitiveNoticeClosure": false,
+        "excludedModels": [
+          "gemma2b",
+          "wiki_tocken"
+        ],
+        "productionApplied": false
+      },
+      "unprovided": [
+        {
+          "id": "full_transitive_distributed_notice_closure",
+          "source": "Run 52424611795 fullTransitiveNoticeClosure=false"
+        }
+      ],
+      "disposition": "include-ready-pg15-18-awaiting-owner-decision"
+    },
+    {
+      "id": "zhparser",
+      "group": "C1",
+      "version": "2.3",
+      "license": "PostgreSQL + SCWS 1.2.3 static",
+      "pgCoverage": {
+        "supportedMajors": [
+          15,
+          16,
+          17,
+          18,
+          19
+        ],
+        "probeRunsByMajor": {
+          "pg15": {
+            "pr": 1791,
+            "head": "c6aa5f8aac5f0e20dd15dafa90020cebed4b331d",
+            "runId": 52335680827,
+            "conclusion": "success"
+          },
+          "pg16": {
+            "pr": 1791,
+            "head": "c6aa5f8aac5f0e20dd15dafa90020cebed4b331d",
+            "runId": 52336542555,
+            "conclusion": "success"
+          },
+          "pg17": {
+            "pr": 1791,
+            "head": "c6aa5f8aac5f0e20dd15dafa90020cebed4b331d",
+            "runId": 52337376566,
+            "conclusion": "success"
+          },
+          "pg18": {
+            "pr": 1782,
+            "head": "2c026c66df22a2687802425042375a70486238a9",
+            "runId": 52310653249,
+            "conclusion": "success"
+          },
+          "pg19": {
+            "pr": 1791,
+            "head": "c6aa5f8aac5f0e20dd15dafa90020cebed4b331d",
+            "runId": 52338106660,
+            "conclusion": "success"
+          }
+        }
+      },
+      "status": {
+        "probeSuccess": true,
+        "functionalGuaranteeMeasured": true,
+        "centralContractReady": true,
+        "formalInclusionDecision": "awaiting-owner-decision"
+      },
+      "prs": [
+        {
+          "pr": 1877,
+          "role": "central-contract-v2",
+          "head": "841a928bec8c6b9e29b6ba10d09eb9283d6910cf"
+        },
+        {
+          "pr": 1881,
+          "role": "central-contract-pg18",
+          "head": "8c8cbc2a0dc98a5d8ca6d02bbdf7b6ad2de9aed0"
+        },
+        {
+          "pr": 1891,
+          "role": "central-static-k4-pg18",
+          "head": "84122ddb70b6004013c4830b8955de7b27312020"
+        }
+      ],
+      "functionalRuns": [
+        52420854177,
+        52424616553,
+        52427030368
+      ],
+      "technical": {
+        "functionalMeasured": true,
+        "staticReferencesMeasured": 3,
+        "centralCandidatePackageMeasured": true,
+        "centralInstall": 13,
+        "centralZipMembers": 17,
+        "approvedExactPaths": [
+          "share/tsearch_data/dict.utf8.xdb",
+          "share/tsearch_data/rules.utf8.ini"
+        ],
+        "productionApplied": false
+      },
+      "unprovided": [
+        {
+          "id": "dict_utf8_xdb_per_file_license_or_data_notice",
+          "source": "#1891 fixed THIRD-PARTY-NOTICES.md identifies no explicit per-file license/data notice and separate upstream tarball",
+          "observedDictSha256": "fd76a689f996c4e68ce53325a6a24dc652a678b1e7f676e4c5ca76265609a3e2"
+        }
+      ],
+      "disposition": "include-ready-awaiting-owner-decision"
+    }
+  ],
+  "evidence": {
+    "52416175467": {
+      "pr": 1880,
+      "head": "caf8c4fd74eab55f657698fd409f054481f4509e",
+      "conclusion": "success",
+      "artifactId": 18099364830,
+      "artifactName": "pg-jieba-pg18-probe-receipt",
+      "artifactBytes": 636,
+      "artifactSha256": "e1829724f6a70351ce489d8ecede5ea6126d16264f5d508e0e2513903b877c3b",
+      "inner": {
+        "name": "pg-jieba-cross-pg-receipt.json",
+        "bytes": 814,
+        "sha256": "4b6cf8bda9a770da578ee0e6e18d7f70903dc7ac4c65e8440401e2bb42e0d7de",
+        "crc32": "6da486bc"
+      },
+      "observed": {
+        "status": "pass",
+        "phase": "complete",
+        "candidateOnly": true,
+        "candidateCommit": "caf8c4fd74eab55f657698fd409f054481f4509e",
+        "functionalChecksPassed": 9,
+        "functionalScenarioCount": 3,
+        "smokeChecksPassed": 11,
+        "exportsVerified": 13,
+        "cleanup": true,
+        "originalUpload": false,
+        "formalRedistribution": false
+      }
+    },
+    "52424621310": {
+      "pr": 1892,
+      "head": "f05ed3a7b2f9fc8acea43ae6c9a98d4285f11171",
+      "conclusion": "success",
+      "artifactId": 18103048818,
+      "artifactName": "pg-jieba-pg18-probe-receipt",
+      "artifactBytes": 845,
+      "artifactSha256": "f3ea137c489b43b67b305ec96a2892eb42c44a7541db10dd7365255eed480e49",
+      "inner": {
+        "name": "pg-jieba-cross-pg-receipt.json",
+        "bytes": 1397,
+        "sha256": "94e316e923b269bb5cade4084335647b18b017ec47f510545a79e6de25366ddd",
+        "crc32": "2bf77ca4"
+      },
+      "observed": {
+        "status": "pass",
+        "phase": "complete",
+        "candidateOnly": true,
+        "candidateCommit": "f05ed3a7b2f9fc8acea43ae6c9a98d4285f11171",
+        "centralStatic.staticLicenseReferences": 5,
+        "centralStatic.exactZipLicenseBytes": 5,
+        "centralStatic.originalCandidateInstallPositions": 8,
+        "centralStatic.expectedCentralZipPayloadMembers": 13,
+        "centralStatic.existingMapBlocked": true,
+        "centralStatic.blockedDestinations": [
+          "share/tsearch_data/jieba.dict.utf8",
+          "share/tsearch_data/jieba.hmm_model.utf8",
+          "share/tsearch_data/jieba.user.dict.utf8",
+          "share/tsearch_data/jieba.stop",
+          "share/tsearch_data/jieba.idf.utf8"
+        ],
+        "centralStatic.formalCentralReady": false,
+        "cleanup": true,
+        "originalUpload": false
+      }
+    },
+    "52427035054": {
+      "pr": 1892,
+      "head": "1c916e7a4bc6df0d72effe9222878f5abfdf3043",
+      "conclusion": "success",
+      "artifactId": 18105845585,
+      "artifactName": "pg-jieba-pg18-probe-receipt",
+      "artifactBytes": 1000,
+      "artifactSha256": "6732441688c9a9ce059c1706ff0266e10de9ff93f5cff650af7416a85340c620",
+      "inner": {
+        "name": "pg-jieba-cross-pg-receipt.json",
+        "bytes": 1917,
+        "sha256": "0c5624c6395e0c9fcec154ca55f089542d18831816c292875874e40fad16fc0f",
+        "crc32": "7c2d38eb"
+      },
+      "observed": {
+        "status": "pass",
+        "phase": "complete",
+        "candidateOnly": true,
+        "candidateCommit": "1c916e7a4bc6df0d72effe9222878f5abfdf3043",
+        "functionalChecksPassed": 9,
+        "functionalScenarioCount": 3,
+        "smokeChecksPassed": 11,
+        "exportsVerified": 13,
+        "centralStatic.staticLicenseReferences": 5,
+        "centralStatic.exactZipLicenseBytes": 5,
+        "centralStatic.candidateExactPaths": [
+          "share/tsearch_data/jieba.dict.utf8",
+          "share/tsearch_data/jieba.hmm_model.utf8",
+          "share/tsearch_data/jieba.user.dict.utf8",
+          "share/tsearch_data/jieba.stop",
+          "share/tsearch_data/jieba.idf.utf8"
+        ],
+        "centralStatic.approvedPairDefinitionCount": 7,
+        "centralStatic.rejectedOutOfScopePairs": 9,
+        "centralStatic.centralInstallPositions": 8,
+        "centralStatic.centralZipMembers": 14,
+        "centralStatic.centralZipSha256": "faf2fd1c5efbb80d7f6dd6fe44ac6f6c35146c56429455cbeb5ec8ca46c56802",
+        "centralStatic.centralZipBytes": 4434760,
+        "centralStatic.centralZipCrcPassed": true,
+        "centralStatic.centralPackageGenerated": true,
+        "centralStatic.centralZipUploaded": false,
+        "centralStatic.productionBuildChanged": false,
+        "centralStatic.productionGrantChanged": false,
+        "centralStatic.productionCliChanged": false,
+        "centralStatic.formalCentralReady": false,
+        "centralStatic.formalRedistribution": false,
+        "cleanup": true,
+        "originalUpload": false,
+        "formalRedistribution": false
+      }
+    },
+    "52416187266": {
+      "pr": 1882,
+      "head": "6ddcbc8da13beda8de0b9125cd1762f547f58a81",
+      "conclusion": "success",
+      "artifactId": 18100058862,
+      "artifactName": "pg_tokenizer-pg18-contract-receipt",
+      "artifactBytes": 472,
+      "artifactSha256": "f189bff34015cafd6c4a9d301f1eea10c6f8652fc0238203b1f1e11a31861dd5",
+      "inner": {
+        "name": "pg_tokenizer-pg18-contract-receipt.json",
+        "bytes": 427,
+        "sha256": "68c059059f1cc0c3fb2945e746e74871fe9e1f6fa1af6e3c11c3ef594a6275d8",
+        "crc32": "b165de8f"
+      },
+      "observed": {
+        "status": "pass",
+        "candidateOnly": true,
+        "head": "6ddcbc8da13beda8de0b9125cd1762f547f58a81",
+        "baselineChecks": 12,
+        "contractAssertions": 9,
+        "scenarios": 3,
+        "originalUpload": false,
+        "formalRedistribution": false
+      }
+    },
+    "52424611795": {
+      "pr": 1890,
+      "head": "50fbc88adc14e6d56971e663917cdbcff9310f7b",
+      "conclusion": "success",
+      "artifactId": 18105216490,
+      "artifactName": "pg_tokenizer-pg18-contract-receipt",
+      "artifactBytes": 519,
+      "artifactSha256": "0b29cc1e54515af3918c87f75556928c17e2206f1e907172e135235aaee6014c",
+      "inner": {
+        "name": "pg_tokenizer-pg18-contract-receipt.json",
+        "bytes": 541,
+        "sha256": "bc37778fd7778fc6f2e79d7040ba09af5dff664760de7b2c13e66248853ead0b",
+        "crc32": "63160a8a"
+      },
+      "observed": {
+        "status": "pass",
+        "candidateOnly": true,
+        "head": "50fbc88adc14e6d56971e663917cdbcff9310f7b",
+        "baselineChecks": 12,
+        "contractAssertions": 9,
+        "scenarios": 3,
+        "staticLicenseReferenceChecks": 2,
+        "zipLicenseReferenceChecks": 2,
+        "fullTransitiveNoticeClosure": false,
+        "originalUpload": false,
+        "formalRedistribution": false,
+        "zipSha256": "2b7a2a9c9c1d8fbfc9b87aa296b756137488cc51607c11e801e3e138d92c5af9"
+      }
+    },
+    "52420854177": {
+      "pr": 1881,
+      "head": "8c8cbc2a0dc98a5d8ca6d02bbdf7b6ad2de9aed0",
+      "conclusion": "success",
+      "artifactId": 18103420013,
+      "artifactName": "zhparser-pg18-functional-receipt-52420854177-a1",
+      "artifactBytes": 961,
+      "artifactSha256": "b686e8ab8f0c3d1779ab9d1955d762ad42b10e7612abc65372ecae4cbed64ada",
+      "inner": {
+        "name": "zhparser-pg18-functional-receipt.json",
+        "bytes": 1390,
+        "sha256": "30131f691c57e557e010e3e3f626f7cb9d518a2171bba08d28df79cbbeaff386",
+        "crc32": "bd64411c"
+      },
+      "observed": {
+        "status": "PASS",
+        "phase": "complete",
+        "candidateOnly": true,
+        "head": "8c8cbc2a0dc98a5d8ca6d02bbdf7b6ad2de9aed0",
+        "scenarios": [
+          "zhparser-create-and-tokentypes",
+          "zhparser-scws-dict-and-rules-fts",
+          "zhparser-guc-toggles-and-clean-drop"
+        ],
+        "baselineSmokeChecks": 8,
+        "functionalSmokePassed": true,
+        "placedFiles": 13,
+        "zipEntries": 17,
+        "cleanup": true,
+        "originalUpload": false,
+        "formalRedistribution": false
+      }
+    },
+    "52424616553": {
+      "pr": 1891,
+      "head": "976c95f94e4bd6dd83919d087dc5e43c213d362d",
+      "conclusion": "success",
+      "artifactId": 18103864124,
+      "artifactName": "zhparser-pg18-functional-receipt-52424616553-a1",
+      "artifactBytes": 1262,
+      "artifactSha256": "51ad4d8c0e92ccbcf211c9bc34cb6fa7fe6b4851f6eb8a1a3751776150c381f5",
+      "inner": {
+        "name": "zhparser-pg18-functional-receipt.json",
+        "bytes": 2208,
+        "sha256": "26dbb3b622d9bf3dc4a71e6d871aeca596a2d9486f7c54510c548ae6ca951bb9",
+        "crc32": "d55edb4b"
+      },
+      "observed": {
+        "status": "PASS",
+        "phase": "complete",
+        "candidateOnly": true,
+        "head": "976c95f94e4bd6dd83919d087dc5e43c213d362d",
+        "k4PackagedLicenses": 3,
+        "k4VerifiedLicenses": 3,
+        "dictSha256": "fd76a689f996c4e68ce53325a6a24dc652a678b1e7f676e4c5ca76265609a3e2",
+        "rulesSha256": "45395f794226581fb1cc02b44ae1481804152511fc59fa677e2f7b755440479c",
+        "placedFiles": 13,
+        "zipEntries": 17,
+        "cleanup": true,
+        "originalUpload": false,
+        "formalRedistribution": false
+      }
+    },
+    "52427030368": {
+      "pr": 1891,
+      "head": "84122ddb70b6004013c4830b8955de7b27312020",
+      "conclusion": "success",
+      "artifactId": 18105103846,
+      "artifactName": "zhparser-pg18-functional-receipt-52427030368-a1",
+      "artifactBytes": 2069,
+      "artifactSha256": "02f35944810af0586a43908d5fa8318475c783104b1ebb6c8d5b11fea789648a",
+      "inner": {
+        "name": "zhparser-pg18-functional-receipt.json",
+        "bytes": 4595,
+        "sha256": "22726674ca611ee09b36f594786b1f4415275d31f1e275afac0587097a5960c8",
+        "crc32": "e98e898a"
+      },
+      "observed": {
+        "status": "PASS",
+        "phase": "complete",
+        "candidateOnly": true,
+        "head": "84122ddb70b6004013c4830b8955de7b27312020",
+        "scenarios": [
+          "zhparser-create-and-tokentypes",
+          "zhparser-scws-dict-and-rules-fts",
+          "zhparser-guc-toggles-and-clean-drop"
+        ],
+        "baselineSmokeChecks": 8,
+        "functionalSmokePassed": true,
+        "centralResolverUsed": true,
+        "centralProductionApplied": false,
+        "centralRejectedCases": [
+          "unknown-path",
+          "nested-path",
+          "case-variant",
+          "other-extension-path",
+          "other-extension"
+        ],
+        "centralPackage.entries": 17,
+        "centralPackage.k4PackagedLicenses": 3,
+        "centralPackage.sha256": "78f08d2175d500508674e2d343f1b173f32fcc384a8856e40a80dce4c525c855",
+        "centralPackage.size": 6065218,
+        "placedFiles": 13,
+        "k4PackagedLicenses": 3,
+        "k4VerifiedLicenses": 3,
+        "cleanup": true,
+        "originalUpload": false,
+        "formalRedistribution": false
+      }
+    }
+  },
+  "limitations": {
+    "formalDecisionsMade": false,
+    "noNewDenominatorsOrGates": true,
+    "noDuplicateDotLaneWork": true,
+    "noDispatchExecuted": true,
+    "publicSafeOnly": true
+  }
+}
