@@ -1,0 +1,308 @@
+{
+  "schemaVersion": "1.0",
+  "documentId": "group-a-odbc-fdw-formal-inclusion-decision-input-v1",
+  "generatedAtDateJst": "2026-12-29",
+  "status": "draft-decision-input-only",
+  "progress": {
+    "internalDecisionInput": {
+      "before": "0/1",
+      "after": "1/1",
+      "delta": "+1"
+    },
+    "parentNumeratorsUnchanged": {
+      "group_a_formal_inclusion": "0/3",
+      "odbc_fdw_formal_update": "0/1"
+    },
+    "newTechnicalPrepPerformed": false,
+    "newDenominatorsOrGatesAdded": false
+  },
+  "referencedUpstreamDraftPrs": {
+    "buildPr8": {
+      "repo": "pgextwin/build",
+      "pr": 8,
+      "state": "open",
+      "draft": true,
+      "headRef": "feat/odbc-fdw-fork-source",
+      "headSha": "aa66f61f317ef48188881d60a72516d572be0f1d",
+      "changedFiles": [
+        "extensions/odbc_fdw/adapter.ps1",
+        "extensions/odbc_fdw/extension.json",
+        "extensions/odbc_fdw/patches/pg18-compat.patch",
+        "scripts/notice-receipt/schema.json"
+      ],
+      "summary": "Switch odbc_fdw build source from CartoDB/odbc_fdw (dfb157dbf75c41381687608caf8fd35e2f973493) to ShutenOishi/odbc_fdw (626e73e9fa01b502ab18effa345309e89fd1217f) for PG15-19, removing pg18-compat.patch."
+    },
+    "catalogPr29": {
+      "repo": "pgextwin/catalog",
+      "pr": 29,
+      "state": "open",
+      "draft": true,
+      "headRef": "feat/grant-current-slsa",
+      "headSha": "c6035a437fe7316b12c7d37e86566eb76a8513f1",
+      "changedFiles": [
+        "tools/registry-v1/build_install_grant.py",
+        "tools/registry-v1/test_build_install_grant.py"
+      ],
+      "summary": "Classify legacy-slsa vs current-slsa provenance in install grant builder so updated pgextwin/build release-tag builds (including odbc_fdw fork rebuild) pass install verification without changing the 250+46=296 slot partition."
+    }
+  },
+  "sharedReferences": {
+    "releaseCopyPr": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "pr": 1824,
+      "headSha": "4d16a5dcc3e6756c61b272e5132fe4ce3706aed9",
+      "scope": "EN/JA Website/catalog summaries and GitHub Discussions announcements for Group A 3 extensions + odbc_fdw update"
+    },
+    "consolidatedDecisionPackPr": {
+      "repo": "pgextwin/pgextwin-build-staging",
+      "pr": 1889,
+      "headSha": "24034b6ae70f57b1dbdb30b10213b7300038d98d"
+    },
+    "catalogNonIncludedPr": {
+      "repo": "pgextwin/catalog",
+      "pr": 33,
+      "headSha": "030f20ae684f092b06c08577edd87559c50dc949"
+    },
+    "groupACombinedPatchOrder": [
+      1843,
+      1848,
+      1845
+    ],
+    "groupATargetBuildBase": "93f49fe5102a19fe524049d520467feab73571eb"
+  },
+  "items": [
+    {
+      "id": "pg_stat_kcache",
+      "track": "group_a_formal_inclusion",
+      "actionType": "new_formal_inclusion",
+      "version": "2.3.2",
+      "upstreamRef": "REL2_3_2",
+      "expectedCentralZipPattern": "pg_stat_kcache-REL2_3_2-pg{major}-windows-x64.zip",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "license": "PostgreSQL License",
+      "evidence": {
+        "originalProbePr": 1746,
+        "originalProbeHead": "ea797e33b518b0cf78815da75eec4a4671960a93",
+        "originalProbeRunId": 52308630295,
+        "originalProbeRunRepo": "pgextwin/pgextwin-build-staging",
+        "originalProbeConclusion": "success",
+        "originalArtifacts": {
+          "pg15": 18055957731,
+          "pg16": 18055149018,
+          "pg17": 18055638526,
+          "pg18": 18056972408,
+          "pg19": 18054169803
+        },
+        "centralBuildInputPr": 1848,
+        "centralBuildInputHead": "1ce2eae75b43d888da3d6c3f78e7bab9db4ebfb5",
+        "patchSha256": "40eec8715f2cb9ac7833c31ce3af22b1fe81867f22ffb6ba5983f89fafcc02af",
+        "noticeSha256": "7b15113f2c5cdae8b2c4be76ecba17e645ce7ba27668e39c90736e45b3f1debd",
+        "releaseCopyPr": 1824,
+        "verificationSummary": "PG15-19 5/5 probe PASS (LocalService + positive read/write I/O counters, 130/130 inner member Git-blob matches); 9-file central patch K4 + verify-license-bytes.py 10/10 PASS; combined #1843->#1848->#1845 apply/reverse PASS & THIRD-PARTY-NOTICES 66/66."
+      },
+      "constraintsAndNotes": [
+        "Central pgextwin/build Windows native run (build-extension.yml, extension=pg_stat_kcache) has not yet been dispatched; central smoke-test.ps1 is transferred byte-exact from #1746.",
+        "Not listed in catalog#33 site/data/not-included.json, so no removal from non-included/in-progress pages is required upon formal inclusion.",
+        "Candidate filenames and hashes remain evidence only until formal release build and signing."
+      ],
+      "decisionOptions": {
+        "include": "正式収録を承認（本番 pgextwin/build 適用・PG15-19 正式ビルド/署名/NOTICE確定後に catalog 登録）",
+        "defer": "次バッチへ据え置き",
+        "skip": "今回公開バッチから見送り"
+      },
+      "recommendation": "include",
+      "recommendationLabelJa": "収録（本番 build 正式実行・署名後適用）",
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1848 の candidate.patch を適用（Group A 3件同時適用時は #1843 -> #1848 -> #1845 順）。",
+        "build-extension.yml で extension=pg_stat_kcache（PG15-19）を正式ビルド・署名し、正式アセット SHA-256 と NOTICE を確定する。",
+        "pgextwin/catalog レジストリへ登録し、#1824 の EN/JA 公開文案を確定値へ差し替えて反映する。",
+        "pgextwin/catalog の検証（build_site.py --check 含む）を通過後に公開する。"
+      ]
+    },
+    {
+      "id": "pg_uuidv7",
+      "track": "group_a_formal_inclusion",
+      "actionType": "new_formal_inclusion",
+      "version": "1.8.0",
+      "upstreamRef": "v1.8.0",
+      "expectedCentralZipPattern": "pg_uuidv7-v1.8.0-pg{major}-windows-x64.zip",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "license": "MPL-2.0",
+      "evidence": {
+        "originalProbePr": 1747,
+        "originalProbeHead": "b209ebd29ca7a767d9ab522fbb9c03f96489a9f6",
+        "originalProbeRunId": 52316684777,
+        "originalProbeRunRepo": "pgextwin/pgextwin-build-staging",
+        "originalProbeConclusion": "success",
+        "originalArtifacts": {
+          "pg15": 18058529429,
+          "pg16": 18059521801,
+          "pg17": 18059376981,
+          "pg18": 18060700634,
+          "pg19": 18058369053
+        },
+        "centralBuildInputPr": 1843,
+        "centralBuildInputHead": "0eebac24dd4bbe3d4146b8ddbc67014a0198f275",
+        "releaseCopyPr": 1824,
+        "verificationSummary": "PG15-19 5/5 probe PASS (smoke 9/9 & 11 DLL exports each, 40/40 upstream Git blobs matched, 49/49 corresponding-source files deterministic); 11-file central patch K4 3/3 PASS; combined #1843->#1848->#1845 apply/reverse PASS."
+      },
+      "constraintsAndNotes": [
+        "MPL-2.0 corresponding-source ZIP placement must be verified at formal release time.",
+        "Central pgextwin/build Windows native run (build-extension.yml, extension=pg_uuidv7) has not yet been dispatched.",
+        "Listed in catalog#33 site/data/not-included.json (in-progress) and site/data/in-progress-candidate.json; must be removed simultaneously upon formal inclusion."
+      ],
+      "decisionOptions": {
+        "include": "正式収録を承認（本番 pgextwin/build 適用・PG15-19 正式ビルド/署名・MPL-2.0 対応ソース配置確認後に catalog 登録）",
+        "defer": "次バッチへ据え置き（非収録・対応中維持）",
+        "skip": "今回公開バッチから見送り"
+      },
+      "recommendation": "include",
+      "recommendationLabelJa": "収録（MPL-2.0 対応ソース配置確認・正式ビルド後適用）",
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1843 の candidate.patch を適用（Group A 3件同時適用時は #1843 -> #1848 -> #1845 順）。",
+        "build-extension.yml で extension=pg_uuidv7（PG15-19）を正式ビルド・署名し、MPL-2.0 対応ソース ZIP 配置と正式アセット SHA-256 を確定する。",
+        "pgextwin/catalog レジストリへ登録し、#1824 の EN/JA 公開文案を反映すると同時に site/data/not-included.json と site/data/in-progress-candidate.json から pg_uuidv7 を控除する。",
+        "pgextwin/catalog の検証（build_site.py --check 含む）を通過後に公開する。"
+      ]
+    },
+    {
+      "id": "pg_similarity",
+      "track": "group_a_formal_inclusion",
+      "actionType": "new_formal_inclusion",
+      "version": "1.0",
+      "upstreamRef": "master",
+      "expectedCentralZipPattern": "pg_similarity-master-pg{major}-windows-x64.zip",
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "license": "Upstream COPYRIGHT (BSD-like) + per-major canonical NOTICE.md",
+      "evidence": {
+        "originalProbePr": 1749,
+        "originalProbeHead": "3bdb6810e2b3ae4d945832b6720817ec72dc8ab9",
+        "originalProbeRunId": 52312086517,
+        "originalProbeRunRepo": "pgextwin/pgextwin-build-staging",
+        "originalProbeConclusion": "success",
+        "originalArtifacts": {
+          "pg15": 18057187840,
+          "pg16": 18056309499,
+          "pg17": 18058586035,
+          "pg18": 18058316056,
+          "pg19": 18057372514
+        },
+        "centralBuildInputPr": 1845,
+        "centralBuildInputHead": "c624e387da0041494845b90a42db12fe492758cd",
+        "patchSha256": "2001f3c2f4438564d46cc441140902a1d7f1faf6e0cc1aa89aeb305493975fcf",
+        "releaseCopyPr": 1824,
+        "verificationSummary": "PG15-19 5/5 probe PASS (83 DLL exports, 13 smoke checks, qgram empty/short fix + GIN consistency, PG19 C11 condition retained); 13-file central patch K4 + verify-license-bytes.py 10/10 PASS; combined #1843->#1848->#1845 apply/reverse PASS & THIRD-PARTY-NOTICES 66/66."
+      },
+      "constraintsAndNotes": [
+        "Central pgextwin/build Windows native run (build-extension.yml, extension=pg_similarity) has not yet been dispatched.",
+        "Listed in catalog#33 site/data/not-included.json (in-progress) and site/data/in-progress-candidate.json; must be removed simultaneously upon formal inclusion.",
+        "Upstream control/version 1.0 and master ref naming retained; formal release naming/selection confirmed at release time."
+      ],
+      "decisionOptions": {
+        "include": "正式収録を承認（本番 pgextwin/build 適用・PG15-19 正式ビルド/署名/NOTICE確定後に catalog 登録）",
+        "defer": "次バッチへ据え置き（非収録・対応中維持）",
+        "skip": "今回公開バッチから見送り"
+      },
+      "recommendation": "include",
+      "recommendationLabelJa": "収録（本番 build 正式実行・署名後適用）",
+      "postApprovalApplySteps": [
+        "pgextwin/build へ #1845 の candidate.patch を適用（Group A 3件同時適用時は #1843 -> #1848 -> #1845 順）。",
+        "build-extension.yml で extension=pg_similarity（PG15-19）を正式ビルド・署名し、正式アセット SHA-256 と NOTICE を確定する。",
+        "pgextwin/catalog レジストリへ登録し、#1824 の EN/JA 公開文案を反映すると同時に site/data/not-included.json と site/data/in-progress-candidate.json から pg_similarity を控除する。",
+        "pgextwin/catalog の検証（build_site.py --check 含む）を通過後に公開する。"
+      ]
+    },
+    {
+      "id": "odbc_fdw",
+      "track": "odbc_fdw_formal_update",
+      "actionType": "formal_inclusion_update_existing_63",
+      "version": "0.5.2.3",
+      "sqlDefaultVersion": "0.5.2",
+      "upstreamSwitch": {
+        "fromRepo": "CartoDB/odbc_fdw",
+        "fromCommit": "dfb157dbf75c41381687608caf8fd35e2f973493",
+        "toRepo": "ShutenOishi/odbc_fdw",
+        "toCommit": "626e73e9fa01b502ab18effa345309e89fd1217f"
+      },
+      "pgMajors": [
+        15,
+        16,
+        17,
+        18,
+        19
+      ],
+      "license": "MIT/BSD-style upstream LICENSE unchanged (SHA-256 faf8bd06943733f181eb43eed094b3717470c8a6b2fb8c378628e26a7ef2a2c4)",
+      "evidence": {
+        "buildDraftPr": 8,
+        "buildDraftHead": "aa66f61f317ef48188881d60a72516d572be0f1d",
+        "catalogPrerequisiteDraftPr": 29,
+        "catalogPrerequisiteHead": "c6035a437fe7316b12c7d37e86566eb76a8513f1",
+        "buildCandidateRunId": 52308418807,
+        "buildCandidateRunRepo": "pgextwin/build",
+        "buildCandidateConclusion": "success",
+        "packageArtifacts": {
+          "pg15": 18055586891,
+          "pg16": 18054044559,
+          "pg17": 18056635414,
+          "pg18": 18054783138,
+          "pg19": 18054319324
+        },
+        "noticeReceiptArtifacts": {
+          "pg15": 18055162504,
+          "pg16": 18056515450,
+          "pg17": 18055962408,
+          "pg18": 18054839872,
+          "pg19": 18055392584
+        },
+        "stagingVerificationPr": 1841,
+        "stagingVerificationHead": "a29e0e10ec1ea66c58ca6efac2909aa9858aea98",
+        "earlierStagingDocPr": 1751,
+        "earlierStagingDocHead": "fa27cf587a6fb91be8987f00fc2df06f76ad6204",
+        "releaseCopyPr": 1824,
+        "verificationSummary": "PG15-19 5 package ZIPs + 5 NOTICE receipt ZIPs (10 outer ZIPs, 183,812 B, 75 inner members, 5 SPDX digests, 5 candidate SLSA branch statements) verified in #1841 with regression 11/11 PASS (releaseAsset=null, formalBindingCount=0)."
+      },
+      "constraintsAndNotes": [
+        "Run 52308418807 SLSA statements are candidate branch-level checks, not formal release-tag provenance or independent cryptographic signatures.",
+        "pgextwin/catalog#29 (current-slsa provenance classification in build_install_grant.py) is a prerequisite so install verification accepts updated slots built at a pgextwin/build release tag.",
+        "Already included in central-preview.json (existing 63 extensions); no not-included.json removal needed."
+      ],
+      "decisionOptions": {
+        "include": "正式収録更新を承認（build#8 マージ・リリースタグビルド/署名 → catalog#29 適用 → レジストリ/grant/signed feed 更新）",
+        "defer": "現行 CartoDB/odbc_fdw 版維持のまま次バッチへ据え置き",
+        "skip": "今回更新を見送り"
+      },
+      "recommendation": "include",
+      "recommendationLabelJa": "収録（正式収録更新を承認、build#8・catalog#29 連携適用）",
+      "postApprovalApplySteps": [
+        "pgextwin/build#8（feat/odbc-fdw-fork-source）をマージし、リリースタグから PG15-19 の 5 パッケージおよび 5 NOTICE ZIP を正式ビルド・署名・current-slsa provenance 付きで確定する。",
+        "pgextwin/catalog#29（feat/grant-current-slsa）を先行または同時適用し、current-slsa provenance 分類を有効化する。",
+        "pgextwin/catalog レジストリ・install grant・署名付き feed の odbc_fdw 5スロットを新 SHA-256・新 provenance へ更新し、#1824 の EN/JA 更新案内を反映する。",
+        "pgextwin/catalog の検証（test_build_install_grant.py・build_site.py --check 含む）を通過後に公開する。"
+      ]
+    }
+  ],
+  "prohibitedActionsNotPerformed": [
+    "No formal inclusion, publication, signing, merge, or upstream outreach performed.",
+    "No edits to pgextwin/catalog or pgextwin/build (build#8 and catalog#29 referenced read-only).",
+    "No new technical probe, rebuild, or workflow dispatch performed.",
+    "No rework of pg_statsinfo Catalog/CLI verification (already completed) and no parquet re-probe."
+  ]
+}
