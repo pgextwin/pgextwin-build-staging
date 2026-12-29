@@ -1,0 +1,1469 @@
+diff --git a/.github/workflows/build-extension.yml b/.github/workflows/build-extension.yml
+index 19697a471070370170d01e965ce109479e32a16a..ebba74283d844ecad95f16fe2438a5410a7f3e0f 100644
+--- a/.github/workflows/build-extension.yml
++++ b/.github/workflows/build-extension.yml
+@@ -67,6 +67,11 @@ jobs:
+             --extension-config "extensions/$EXTENSION/extension.json" \
+             --repository-root "extensions/$EXTENSION"
+ 
++      - name: Read-only PostgreSQL update warning
++        continue-on-error: true
++        shell: bash
++        run: python3 scripts/check_postgresql_update.py --metadata metadata/postgresql.json
++
+       - name: Resolve maintained PostgreSQL versions
+         id: meta
+         shell: pwsh
+@@ -170,8 +175,9 @@ jobs:
+         run: |
+           & "./scripts/install-postgresql.ps1" `
+             -Major ([int]"${{ matrix.major }}") `
+-            -ChocolateyPackage "${{ matrix.chocolateyPackage }}" `
+-            -ChocolateyVersion "${{ matrix.chocolateyVersion }}" `
++            -EdbZipVersion "${{ matrix.edbZipVersion }}" `
++            -EdbZipUrl "${{ matrix.edbZipUrl }}" `
++            -EdbZipSha256 "${{ matrix.edbZipSha256 }}" `
+             -TestPort ([int]"${{ matrix.testPort }}")
+ 
+       - name: Select reviewed pg_tle SDK revision
+diff --git a/metadata/postgresql.json b/metadata/postgresql.json
+index 062ef4d2fea0e0641e89a36cfaa8ef438b66242d..8eb73ab9b22d48317f55fc1bfa7914697c3f39af 100644
+--- a/metadata/postgresql.json
++++ b/metadata/postgresql.json
+@@ -4,42 +4,52 @@
+     {
+       "major": 15,
+       "minor": "15.20",
+-      "chocolateyPackage": "postgresql15",
+-      "chocolateyVersion": "15.20.1",
+       "eol": "2027-11-11",
+-      "testPort": 15432
++      "testPort": 15432,
++      "edbZipVersion": "15.20-4",
++      "edbZipUrl": "https://get.enterprisedb.com/postgresql/postgresql-15.20-4-windows-x64-binaries.zip",
++      "edbZipSha256": "7a46d3448bc08273fad5006a66d3ec1d93ceaf3690ab6a2cf5a3b1de937ec911",
++      "supported": true
+     },
+     {
+       "major": 16,
+       "minor": "16.16",
+-      "chocolateyPackage": "postgresql16",
+-      "chocolateyVersion": "16.16.1",
+       "eol": "2028-11-09",
+-      "testPort": 15432
++      "testPort": 15432,
++      "edbZipVersion": "16.16-4",
++      "edbZipUrl": "https://get.enterprisedb.com/postgresql/postgresql-16.16-4-windows-x64-binaries.zip",
++      "edbZipSha256": "0e826c1a89861d42ebd2cbbb39a98a6ee500e5a4777851b28649351813a9dd96",
++      "supported": true
+     },
+     {
+       "major": 17,
+       "minor": "17.12",
+-      "chocolateyPackage": "postgresql17",
+-      "chocolateyVersion": "17.12.4",
+       "eol": "2029-11-08",
+-      "testPort": 15432
++      "testPort": 15432,
++      "edbZipVersion": "17.12-4",
++      "edbZipUrl": "https://get.enterprisedb.com/postgresql/postgresql-17.12-4-windows-x64-binaries.zip",
++      "edbZipSha256": "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08",
++      "supported": true
+     },
+     {
+       "major": 18,
+       "minor": "18.7",
+-      "chocolateyPackage": "postgresql18",
+-      "chocolateyVersion": "18.7.1",
+       "eol": "2030-11-14",
+-      "testPort": 15432
++      "testPort": 15432,
++      "edbZipVersion": "18.7-4",
++      "edbZipUrl": "https://get.enterprisedb.com/postgresql/postgresql-18.7-4-windows-x64-binaries.zip",
++      "edbZipSha256": "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347",
++      "supported": true
+     },
+     {
+       "major": 19,
+       "minor": "19.0",
+-      "chocolateyPackage": "postgresql19",
+-      "chocolateyVersion": "19.0.1",
+       "eol": "2031-11-19",
+-      "testPort": 15432
++      "testPort": 15432,
++      "edbZipVersion": "19.0-4",
++      "edbZipUrl": "https://get.enterprisedb.com/postgresql/postgresql-19.0-4-windows-x64-binaries.zip",
++      "edbZipSha256": "f46b3a4e94a932a3627e0ebc88935a13ed61cee9f6c476b6860635a76eb37e80",
++      "supported": true
+     }
+   ]
+ }
+diff --git a/schema/package-info.schema.json b/schema/package-info.schema.json
+index 4037e41cb0fe660b1ba9b2d8bfdbdb7ddb9a1e06..3e264122364db46b93ea4f3892a686fc420435af 100644
+--- a/schema/package-info.schema.json
++++ b/schema/package-info.schema.json
+@@ -147,7 +147,7 @@
+           ],
+           "properties": {
+             "packageManager": {
+-              "const": "chocolatey"
++              "enum": ["chocolatey", "edb-zip"]
+             },
+             "package": {
+               "type": "string",
+diff --git a/scripts/check_postgresql_update.py b/scripts/check_postgresql_update.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a704893982a651a1951912920dd3824579e704b0
+--- /dev/null
++++ b/scripts/check_postgresql_update.py
+@@ -0,0 +1,126 @@
++#!/usr/bin/env python3
++"""Warn-only PostgreSQL update check for staging CI.
++
++Owner decision 2026-12-29: the pre-batch PostgreSQL update check runs
++in CI as a warning instead of a manual check. This reuses the existing
++read-only diff (scripts/resolve_postgresql.py, versions.json +
++versions.rss cross-check) against metadata/postgresql.json pins for
++PG15-19. It never updates pins and never fails the build: differences
++minor-version differences are emitted as GitHub Actions warnings plus a
++step-summary section; EDB revision-only differences (same minor, e.g.
++pinned 18.7.1 vs latest 18.7-4) are step-summary information only, with
++no warning, so they do not become constant noise. Any check failure is
++also only a warning (exit 0).
++"""
++
++from __future__ import annotations
++
++import argparse
++import json
++import os
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++try:
++    import resolve_postgresql
++except Exception:  # pragma: no cover - import failure must not fail CI
++    resolve_postgresql = None
++
++MAJORS = {15, 16, 17, 18, 19}
++WARNING_STATUSES = {"new-minor-available"}
++INFO_STATUSES = {"new-edb-revision-available"}
++
++
++def _lines(report: dict, statuses: set[str]) -> list[str]:
++    lines = []
++    for row in report.get("rows", []):
++        try:
++            major = int(row.get("major"))
++        except (TypeError, ValueError):
++            continue
++        if major not in MAJORS or row.get("status") not in statuses:
++            continue
++        lines.append(
++            f"PostgreSQL {major}: pinned {row.get('pinned')} -> "
++            f"latest {row.get('latest')} ({row['status']})"
++        )
++    return lines
++
++
++def warning_lines(report: dict) -> list[str]:
++    """'pinned -> latest' lines only when the minor version differs."""
++    return _lines(report, WARNING_STATUSES)
++
++
++def info_lines(report: dict) -> list[str]:
++    """EDB revision-only differences: summary information, no warning."""
++    return _lines(report, INFO_STATUSES)
++
++
++def _write_summary(summary_path: str | None, heading: str, lines: list[str]) -> None:
++    if not summary_path:
++        return
++    with open(summary_path, "a", encoding="utf-8") as fh:
++        fh.write(f"\n### {heading}\n\n")
++        for line in lines:
++            fh.write(f"- {line}\n")
++
++
++def main(argv=None, diff_fn=None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("--metadata", default="metadata/postgresql.json")
++    parser.add_argument(
++        "--summary", default=os.environ.get("GITHUB_STEP_SUMMARY") or None
++    )
++    args = parser.parse_args(argv)
++    try:
++        if diff_fn is not None:
++            report = diff_fn()
++        else:
++            if resolve_postgresql is None:
++                raise RuntimeError("resolve_postgresql module unavailable")
++            metadata = json.loads(Path(args.metadata).read_text(encoding="utf-8"))
++            report = resolve_postgresql.diff_report(
++                resolve_postgresql.UrllibFetcher(), metadata
++            )
++        lines = warning_lines(report)
++        infos = info_lines(report)
++    except Exception as exc:  # warn-only: never fail the build
++        message = f"PostgreSQL update check could not complete: {exc}"
++        print(f"::warning title=PostgreSQL update check failed::{message}")
++        _write_summary(args.summary, "PostgreSQL update check", [message])
++        return 0
++    failed = [f"PostgreSQL {row.get('major')}: {row.get('status')}" for row in report.get("rows", []) if row.get("status") in {"resolve-failed", "major-not-in-feed", "pin-unparseable"}]
++    if failed:
++        for line in failed:
++            print(f"::warning title=PostgreSQL update check incomplete::{line}")
++        _write_summary(args.summary, "PostgreSQL update check incomplete", failed)
++    if lines:
++        for line in lines:
++            print(f"::warning title=PostgreSQL update available::{line}")
++        _write_summary(
++            args.summary,
++            "PostgreSQL update available (pinned -> latest)",
++            lines,
++        )
++    elif not failed:
++        print("PostgreSQL PG15-19 pins are up to date with the latest minors.")
++        _write_summary(
++            args.summary,
++            "PostgreSQL update check",
++            ["PG15-19 pins are up to date with the latest minors."],
++        )
++    if infos:
++        for line in infos:
++            print(f"PostgreSQL EDB revision differs (information only): {line}")
++        _write_summary(
++            args.summary,
++            "PostgreSQL EDB revision differs (information only)",
++            infos,
++        )
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/scripts/finalize-package.ps1 b/scripts/finalize-package.ps1
+index c08899aa7f58a752ebd697f050130d7a87ea7768..1361ea9f288a97a02b1e922874a6fdcb62f76d4a 100644
+--- a/scripts/finalize-package.ps1
++++ b/scripts/finalize-package.ps1
+@@ -22,10 +22,10 @@ param(
+     [string]$PostgreSqlTestedVersion,
+ 
+     [Parameter(Mandatory = $true)]
+-    [string]$ChocolateyPackage,
++    [string]$EdbZipPackage,
+ 
+     [Parameter(Mandatory = $true)]
+-    [string]$ChocolateyPackageVersion,
++    [string]$EdbZipPackageVersion,
+ 
+     [Parameter(Mandatory = $true)]
+     [string]$PackagingRepository,
+@@ -308,9 +308,9 @@ $metadata = [ordered]@{
+         major = $PostgreSqlMajor
+         testedVersion = $PostgreSqlTestedVersion
+         installation = [ordered]@{
+-            packageManager = "chocolatey"
+-            package = $ChocolateyPackage
+-            packageVersion = $ChocolateyPackageVersion
++            packageManager = "edb-zip"
++            package = $EdbZipPackage
++            packageVersion = $EdbZipPackageVersion
+         }
+     }
+     toolchain = [ordered]@{
+diff --git a/scripts/install-postgresql.ps1 b/scripts/install-postgresql.ps1
+index 24cb5d9ce58f733d8cc79879cc8c86debe140653..7d2c99c64b3d99557d85a41af781648b184c0308 100644
+--- a/scripts/install-postgresql.ps1
++++ b/scripts/install-postgresql.ps1
+@@ -3,11 +3,9 @@ param(
+     [Parameter(Mandatory = $true)]
+     [int]$Major,
+ 
+-    [Parameter(Mandatory = $true)]
+-    [string]$ChocolateyPackage,
+-
+-    [Parameter(Mandatory = $true)]
+-    [string]$ChocolateyVersion,
++    [Parameter(Mandatory = $true)][string]$EdbZipVersion,
++    [Parameter(Mandatory = $true)][string]$EdbZipUrl,
++    [Parameter(Mandatory = $true)][string]$EdbZipSha256,
+ 
+     [Parameter(Mandatory = $true)]
+     [int]$TestPort
+@@ -15,165 +13,75 @@ param(
+ 
+ Set-StrictMode -Version Latest
+ $ErrorActionPreference = "Stop"
+-
+-# Reject dynamic-range and invalid ports; the declared caller port is immutable.
+-if ($TestPort -lt 1024 -or $TestPort -ge 49152) { throw 'PGPORT outside the admitted static test range; no fallback' }
+-
+-# Bounded retry for transient Chocolatey community feed failures.
+-# HTTP 406 from this exact V2 feed is also a documented operational failure
+-# in the actual Issue #311 fleet Windows jobs; it is NOT a package-version
+-# acceptance and can only unlock independently fixed-size/SHA256 EDB bytes.
+-# The final status and PostgreSQL server installation remain hard gates.
+-# PowerShell 7.4+ can promote a nonzero native choco exit into a terminating
+-# NativeCommandExitException when ErrorActionPreference=Stop, *before* we
+-# inspect $LASTEXITCODE. That bypasses bounded retry and the existing
+-# independently SHA256-verified EDB installer fallback for real HTTP 503.
+-# Only suppress this automatic native-exit exception in this script scope.
+-# Every nonzero exit remains explicitly checked and DENIED unless all three
+-# attempts independently show the already-approved Chocolatey V2 outage.
+ $PSNativeCommandUseErrorActionPreference = $false
+-$successCodes = @(0, 1641, 3010)
+-$maxAttempts = 3
+-$code = -1
+-$feedOutageCount = 0
+-$installStartedUtc = [DateTime]::UtcNow
+-# Narrow explicit checksum override for the audited current PG17.12-4 package only.
+-$pg17Recovery = $Major -eq 17 -and $ChocolateyPackage -ceq 'postgresql17' -and $ChocolateyVersion -ceq '17.12.4'
+-$chocoLogging = @()
+-if ($pg17Recovery) {
+-    $chocoLogging = @('--source=https://community.chocolatey.org/api/v2/', '--require-checksums', '--checksumtype64=sha256', '--checksum64=26f260324a9e78330f8d7b2d5cac2e2aab32c6662cf38a9f11bb78f1e20315e2')
++
++# Production: fixed, reviewed EDB ZIP and independently pinned SHA.
++# Reuse existing resolver's exact override-version and mandatory sidecar.
++if ($TestPort -lt 1024 -or $TestPort -ge 49152) { throw 'PGPORT outside admitted static test range' }
++if ($EdbZipVersion -cnotmatch ('^' + $Major + '\.[0-9]+-[1-9][0-9]*$') -or $EdbZipSha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid EDB pin' }
++$expectedName = "postgresql-$EdbZipVersion-windows-x64-binaries.zip"
++if ($EdbZipUrl -cne "https://get.enterprisedb.com/postgresql/$expectedName") { throw 'EDB URL differs from fixed version' }
++$minor = $EdbZipVersion.Split('-')[0]
++$metadata = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\metadata\postgresql.json') -Raw | ConvertFrom-Json
++$pin = @($metadata.postgresql | Where-Object { [int]$_.major -eq $Major })
++if ($pin.Count -ne 1 -or $pin[0].supported -ne $true -or $pin[0].edbZipVersion -cne $EdbZipVersion -or $pin[0].edbZipUrl -cne $EdbZipUrl -or $pin[0].edbZipSha256 -cne $EdbZipSha256 -or $pin[0].minor -cne $minor) { throw 'PostgreSQL pin missing, unsupported, or differs from admitted metadata' }
++$resolver = Join-Path $PSScriptRoot 'resolve-postgresql.ps1'
++if (-not (Test-Path -LiteralPath $resolver -PathType Leaf)) {
++    throw "resolve-postgresql.ps1 not found next to install-postgresql.ps1."
+ }
+-if ($Major -eq 19) { $chocoLogging = @('--verbose') }
+-# Explicitly allow only the already tested server + CLI components;
+-# preserve the proven pgAdmin/StackBuilder exclusions (PR #110).
+-# The hosted Windows image already supplies VC++ runtimes; the real
+-# PG14-18 trial proved complete server, MSVC build and SQL smoke.
+-# PG19 removed pgAdmin from the installer component list (it is now a
+-# separate download gated by the install_pgadmin boolean, default 0).
+-# Naming pgAdmin in --disable-components makes the PG19 installer exit
+-# 1 immediately, before it writes any log detail: in the A/B/C
+-# experiment (Build PR #600, byte-pinned EDB EXE on windows-2025) the
+-# PG14-18 argument set exited 1, the PG19 set below exited 0 and
+-# installed PostgreSQL 19.0, and no component arguments also exited 0.
+-$installerArgs = "--enable-components server,commandlinetools --disable-components pgAdmin,stackbuilder --create_shortcuts 0 --install_runtimes 0"
+-if ($Major -eq 19) {
+-    $installerArgs = "--enable-components server,commandlinetools --disable-components stackbuilder --install-pgadmin 0 --create_shortcuts 0 --install_runtimes 0"
++
++$baseTemp = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
++$dest = Join-Path $baseTemp ("pg-auto-$Major-" + [Guid]::NewGuid().ToString('N'))
++New-Item -ItemType Directory -Path $dest -Force | Out-Null
++$receiptPath = Join-Path $dest 'receipt.json'
++
++& $resolver download --override-version $EdbZipVersion --override-sha256 $EdbZipSha256 --dest-dir $dest --receipt $receiptPath
++if ($LASTEXITCODE -ne 0) {
++    throw "PostgreSQL PG$Major auto-resolution/download failed with exit code $LASTEXITCODE."
+ }
+-for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+-    Write-Host "Installing $ChocolateyPackage version $ChocolateyVersion (attempt $attempt/$maxAttempts)."
+-    $attemptOutput = @(& choco install $ChocolateyPackage "--version=$ChocolateyVersion" --yes --no-progress --params "/Password:postgres" --ia $installerArgs @chocoLogging 2>&1)
+-    $code = $LASTEXITCODE
+-    $attemptOutput | ForEach-Object { Write-Host ([string]$_ -creplace '\bpostgres\b', '[redacted]') }
+-    if ($successCodes -contains $code) { break }
+-    if ($pg17Recovery -and ($attemptOutput -join [Environment]::NewLine) -match '(?i)(\b403\b.*Forbidden|Forbidden.*\b403\b)') {
+-        throw 'Audited EDB PG17.12-4 path returned HTTP 403 Forbidden; no alternate endpoint or installer fallback was tried.'
+-    }
+-    # A failed checksum, mismatching version, or non-gateway-outage error must DENY.
+-    $failureText = $attemptOutput -join [Environment]::NewLine
+-    if ($failureText.Contains('https://community.chocolatey.org/api/v2/') -and
+-        ($failureText -match '(406 \(Not Acceptable\)|502 \(Bad Gateway\)|503 \(Service Unavailable\)|504 \(Gateway Timeout\))')) {
+-        $feedOutageCount++
+-    }
+-    if ($attempt -lt $maxAttempts) {
+-        Write-Warning "Chocolatey exited with $code; retrying after a bounded cooldown."
+-        Start-Sleep -Seconds (10 * $attempt)
+-    }
++if (-not (Test-Path -LiteralPath $receiptPath -PathType Leaf)) {
++    throw "Expected resolution receipt not found: $receiptPath"
+ }
+-if ($successCodes -notcontains $code) {
+-    if ($feedOutageCount -ne $maxAttempts) {
+-        if ($Major -eq 19) {
+-            # Chocolatey can run EDB with TEMP redirected to its own temp directory.
+-            $tempDir = [IO.Path]::GetTempPath()
+-            $logDirs = @($tempDir, $env:TEMP) | Where-Object { $_ } | ForEach-Object {
+-                $directory = [IO.Path]::TrimEndingDirectorySeparator($_)
+-                $directory
+-                Join-Path $directory 'chocolatey'
+-            } | Select-Object -Unique
+-            $logs = @(Get-ChildItem -LiteralPath $logDirs -File -ErrorAction SilentlyContinue |
+-                Where-Object {
+-                    $_.LastWriteTimeUtc -ge $installStartedUtc -and
+-                    $_.Name -match '^(install-postgresql|(?:bitrock|installbuilder)_installer(?:_[^.]*)?)\.log$'
+-                } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 3)
+-            if ($logs.Count -eq 0) { Write-Warning 'No PostgreSQL 19 installer log was created in the runner or Chocolatey temp directory.' }
+-            foreach ($log in $logs) {
+-                Write-Host "EDB installer log (last 100 lines): $($log.FullName)"
+-                Get-Content -LiteralPath $log.FullName -Tail 100 -ErrorAction Continue | ForEach-Object {
+-                    Write-Host "EDB | $($_ -creplace '\bpostgres\b', '[redacted]')"
+-                }
+-            }
+-        }
+-        throw "Chocolatey failed after $maxAttempts attempts, without verified V2 HTTP 406/502/503/504 in every attempt; EDB fallback DENY."
+-    }
+-    # Only the exact EDB installer bytes independently retrieved and SHA256
+-    # verified in successful Issue #75 Runs 39038000517 + 39038162434 may be
+-    # used when the Chocolatey V2 registry itself is unavailable.
+-    # These are fixed executable-byte pins, NOT a Release authorization.
+-    $edb = @{
+-        '14' = @{ Version = '14.24.0'; File = 'postgresql-14.24-1-windows-x64.exe'; Sha256 = '52a51ec49c38a68a9f93f677b23e975ba709354ddab8283ef2558f3e7cb7f998'; Bytes = 360966784 }
+-        '15' = @{ Version = '15.19.0'; File = 'postgresql-15.19-1-windows-x64.exe'; Sha256 = '09dc76dc45332e031074df8e5d19d9eac64b2b98b51e279099b7461a5c12a92a'; Bytes = 362808024 }
+-        '16' = @{ Version = '16.15.5'; File = 'postgresql-16.15-5-windows-x64.exe'; Sha256 = '4065dbc5ffb52010e7357dfd6a74934878f1c6faf7a75cad1411a22e11b7b929'; Bytes = 404741880 }
+-        '17' = @{ Version = '17.11.4'; File = 'postgresql-17.11-4-windows-x64.exe'; Sha256 = 'c9828fd3a4daebbeeace19bec2de5f38d73c047fce47278148b525cfbe28a5e4'; Bytes = 410984080 }
+-        '18' = @{ Version = '18.6.5'; File = 'postgresql-18.6-5-windows-x64.exe'; Sha256 = '227e2bc08091b4c2b8338c7d61b11d057f895711480b006f90bfcfcd2410a58a'; Bytes = 414966472 }
+-    }
+-    $majorKey = [string]$Major
+-    if (-not $edb.ContainsKey($majorKey) -or
+-        $ChocolateyPackage -cne "postgresql$Major" -or
+-        $ChocolateyVersion -cne $edb[$majorKey].Version) {
+-        throw "Chocolatey failure; direct installer fallback DENY for unknown package/version"
+-    }
+-    $pin = $edb[$majorKey]
+-    $uri = "https://get.enterprisedb.com/postgresql/$($pin.File)"
+-    $installer = Join-Path ([IO.Path]::GetTempPath()) ("pgextwin-edb-$Major-" + [Guid]::NewGuid().ToString('N') + '.exe')
+-    try {
+-        Write-Warning "Chocolatey unavailable; downloading only the independently byte-verified EDB PG$Major installer."
+-        Invoke-WebRequest -Uri $uri -OutFile $installer -MaximumRedirection 3 -ErrorAction Stop
+-        if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "EDB installer missing" }
+-        $length = (Get-Item -LiteralPath $installer).Length
+-        if ($length -ne $pin.Bytes) { throw "EDB installer byte size mismatch: $length" }
+-        $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+-        if ($actual -cne $pin.Sha256) { throw "EDB installer SHA256 mismatch; execution DENY" }
+-        Write-Host "PASS: PG$Major EDB original EXE exact bytes and SHA256 verified"
+-        # Same server+CLI component subset as the successful Chocolatey path.
+-        # This runs only in an ephemeral GitHub Windows CI environment.
+-        $arguments = @('--mode','unattended','--unattendedmodeui','none',
+-                       '--superpassword','postgres','--enable_acledit','1') + ($installerArgs -split ' ')
+-        $process = Start-Process -FilePath $installer -ArgumentList $arguments -Wait -PassThru
+-        if ($successCodes -notcontains $process.ExitCode) {
+-            throw "SHA256-verified EDB installer failed: exit $($process.ExitCode)"
+-        }
+-    } finally {
+-        if (Test-Path -LiteralPath $installer) {
+-            Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
+-        }
+-    }
++
++Write-Host "=== PostgreSQL PG$Major resolution receipt ==="
++Get-Content -LiteralPath $receiptPath | ForEach-Object { Write-Host $_ }
++
++$zips = @(Get-ChildItem -LiteralPath $dest -Filter '*.zip' -File)
++if ($zips.Count -ne 1) {
++    throw "Expected exactly one verified EDB ZIP in $dest, found $($zips.Count)."
+ }
+ 
+-$pgRoot = Join-Path $env:ProgramFiles "PostgreSQL\$Major"
++$sdkDir = Join-Path $dest 'sdk'
++if ($zips[0].Name -cne $expectedName -or (Get-FileHash -LiteralPath $zips[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $EdbZipSha256) { throw 'Verified ZIP differs from fixed pin' }
++Write-Host "EDB ZIP $EdbZipVersion sha256=$EdbZipSha256"
++Expand-Archive -LiteralPath $zips[0].FullName -DestinationPath $sdkDir -Force
++$pgRoot = Join-Path $sdkDir 'pgsql'
+ 
+-if (-not (Test-Path "$pgRoot\include\server\postgres.h")) {
++if (-not (Test-Path -LiteralPath (Join-Path $pgRoot 'include\server\postgres.h') -PathType Leaf)) {
+     throw "PostgreSQL server headers were not found: $pgRoot\include\server\postgres.h"
+ }
+-
+-if (-not (Test-Path "$pgRoot\lib\postgres.lib")) {
++if (-not (Test-Path -LiteralPath (Join-Path $pgRoot 'lib\postgres.lib') -PathType Leaf)) {
+     throw "PostgreSQL import library was not found: $pgRoot\lib\postgres.lib"
+ }
+-# Component allowlisting must never silently omit the server/CLI/extension
+-# runtime needed for the actual Windows DLL and CREATE EXTENSION smoke.
+ foreach ($relative in @('bin\postgres.exe', 'bin\pg_config.exe', 'bin\initdb.exe',
+                         'bin\pg_ctl.exe', 'bin\pg_isready.exe', 'bin\psql.exe',
+                         'share\extension\plpgsql.control')) {
+     if (-not (Test-Path -LiteralPath (Join-Path $pgRoot $relative) -PathType Leaf)) {
+-        throw "Required PostgreSQL component missing after Chocolatey: $relative"
++        throw "Required PostgreSQL component missing after EDB ZIP extraction: $relative"
+     }
+ }
+-$version = (& (Join-Path $pgRoot 'bin\pg_config.exe') --version).Trim()
+-if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL\s+' + $Major + '(?:\.|\s)')) {
+-    throw "Unexpected PostgreSQL major after component-only install: $version"
++
++$postgresVer = (& (Join-Path $pgRoot 'bin\postgres.exe') -V).Trim()
++if ($LASTEXITCODE -ne 0 -or $postgresVer -notmatch ('^postgres \(PostgreSQL\)\s+' + [regex]::Escape($minor) + '(?:\s|$)')) {
++    throw "Unexpected postgres.exe -V output for PG$Major: $postgresVer"
+ }
++Write-Host "Verified binary: $postgresVer"
+ 
+-if ($pg17Recovery -and $version -cnotmatch '^PostgreSQL\s+17\.12(?:\s|$)') {
+-    throw "Wrong runtime version for audited PG17.12-4 installer: $version"
++$version = (& (Join-Path $pgRoot 'bin\pg_config.exe') --version).Trim()
++if ($LASTEXITCODE -ne 0 -or $version -notmatch ('^PostgreSQL\s+' + [regex]::Escape($minor) + '(?:\s|$)')) {
++    throw "Unexpected pg_config.exe --version output for PG$Major: $version"
+ }
++Write-Host "Verified pg_config: $version"
+ 
+ "PGROOT=$pgRoot" >> $env:GITHUB_ENV
+ "PGPORT=$TestPort" >> $env:GITHUB_ENV
+diff --git a/scripts/resolve-matrix.ps1 b/scripts/resolve-matrix.ps1
+index 01a9f635cd4959dd1e7cfbd1a639521fda626be3..df8d1f4079d05b10a60bf79d2fdf45a4679608f9 100644
+--- a/scripts/resolve-matrix.ps1
++++ b/scripts/resolve-matrix.ps1
+@@ -116,7 +116,7 @@ $supported = @(
+             [Globalization.CultureInfo]::InvariantCulture
+         ).Date
+ 
+-        $allowedMajors -contains $major -and $eol -ge $currentDate
++        $allowedMajors -contains $major -and $eol -ge $currentDate -and $_.supported -eq $true
+     }
+ )
+ 
+@@ -174,6 +174,11 @@ $matrixEntries = @(
+             $upstreamCommit = if ($mapping.PSObject.Properties.Name.Contains("commit")) { [string]$mapping.commit } else { "" }
+         }
+ 
++        if ([string]$entry.edbZipVersion -cnotmatch ('^' + [regex]::Escape([string]$entry.minor) + '-[1-9][0-9]*$') -or
++            [string]$entry.edbZipUrl -cne "https://get.enterprisedb.com/postgresql/postgresql-$($entry.edbZipVersion)-windows-x64-binaries.zip" -or
++            [string]$entry.edbZipSha256 -cnotmatch '^[a-f0-9]{64}$') {
++            throw "Invalid EDB ZIP pin for PostgreSQL $majorKey."
++        }
+         $resolved = [ordered]@{}
+ 
+         foreach ($property in $entry.PSObject.Properties) {
+diff --git a/scripts/resolve-postgresql.ps1 b/scripts/resolve-postgresql.ps1
+new file mode 100644
+index 0000000000000000000000000000000000000000..ec14ee4509a320926bcd0cd784fa6873aa543f0d
+--- /dev/null
++++ b/scripts/resolve-postgresql.ps1
+@@ -0,0 +1,29 @@
++[CmdletBinding()]
++param(
++    [Parameter(ValueFromRemainingArguments = $true)]
++    [string[]]$ResolverArgs
++)
++
++Set-StrictMode -Version Latest
++$ErrorActionPreference = "Stop"
++$PSNativeCommandUseErrorActionPreference = $false
++
++# Thin Windows-CI wrapper around resolve_postgresql.py (single source of
++# truth, stdlib only). Owner-approved 2026-12-29 1A/3A/4A: auto-resolution
++# for staging candidate/probe CI and local tests; formal production stays
++# fixed-pin (2A deferred). Examples:
++#   ./scripts/resolve-postgresql.ps1 resolve --major 18
++#   ./scripts/resolve-postgresql.ps1 download --major 18 --dest-dir $env:RUNNER_TEMP\pg
++#   ./scripts/resolve-postgresql.ps1 diff --metadata metadata/postgresql.json
++$script = Join-Path $PSScriptRoot 'resolve_postgresql.py'
++if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
++    throw "resolve_postgresql.py not found next to this wrapper."
++}
++$python = $null
++foreach ($candidate in @('python', 'python3', 'py')) {
++    $cmd = Get-Command $candidate -ErrorAction SilentlyContinue
++    if ($cmd) { $python = $cmd.Source; break }
++}
++if (-not $python) { throw 'Python 3 is required for resolve_postgresql.py.' }
++& $python $script @ResolverArgs
++exit $LASTEXITCODE
+diff --git a/scripts/resolve_postgresql.py b/scripts/resolve_postgresql.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ac42916405a3531268208bea41033377d028d241
+--- /dev/null
++++ b/scripts/resolve_postgresql.py
+@@ -0,0 +1,531 @@
++#!/usr/bin/env python3
++"""Resolve/download the latest PostgreSQL minor for Windows x64 from EDB.
++
++Owner-approved design 2026-12-29 (1A/2A/3A/4A):
++- Auto-resolution (postgresql.org versions.json + EDB ZIP) is for staging
++  candidate/probe CI, local tests, and catalog cli-install-e2e only.
++  Formal production (pgextwin/build) stays fixed-pin; unifying it to an
++  EDB ZIP + pre-pinned SHA256 is deferred (2A) and not done here.
++- Read-only diff mode reports new minors/revisions/current changes and the
++  next-pin SHA256. It never updates anything (3A).
++- Minimal robust set (4A): versions.json + versions.rss cross-check
++  (trailing-zero drop defence, e.g. 15.20 reported as latestMinor "2"),
++  EDB revision HEAD probe -8..1, fallback at most 2 minors back with a
++  warning, mandatory .sha256 sidecar verification for auto-resolved
++  downloads, supported:false rejected by default, resolved version and
++  SHA256 always logged. Beta/RC are out of scope; use an explicit
++  override (full version, or URL + SHA256).
++- `current` is only for update detection and the local default; it never
++  drives a CI matrix or supportedPgMajors.
++
++Stdlib only. Network access goes through a small fetcher object so unit
++tests can mock it; live checks use HEAD / ~100-byte sidecar GETs only.
++"""
++
++from __future__ import annotations
++
++import argparse
++import hashlib
++import json
++import re
++import sys
++import time
++import urllib.error
++import urllib.request
++import xml.etree.ElementTree as ET
++from dataclasses import asdict, dataclass, field
++from datetime import datetime, timezone
++from pathlib import Path
++
++VERSIONS_JSON_URL = "https://www.postgresql.org/versions.json"
++VERSIONS_RSS_URL = "https://www.postgresql.org/versions.rss"
++EDB_BASE = "https://get.enterprisedb.com/postgresql"
++MAX_REVISION = 8
++MAX_MINOR_FALLBACK = 2
++MAX_ATTEMPTS = 3
++USER_AGENT = "pgextwin-resolve-postgresql/1"
++
++
++class ResolveError(Exception):
++    pass
++
++
++@dataclass
++class Response:
++    status: int
++    body: bytes = b""
++    headers: dict = field(default_factory=dict)
++
++
++class UrllibFetcher:
++    """Real fetcher. HEAD/GET only; never downloads a ZIP implicitly."""
++
++    def _request(self, method: str, url: str) -> Response:
++        req = urllib.request.Request(url, method=method, headers={"User-Agent": USER_AGENT})
++        try:
++            with urllib.request.urlopen(req, timeout=30) as resp:
++                body = resp.read() if method == "GET" else b""
++                return Response(resp.status, body, dict(resp.headers.items()))
++        except urllib.error.HTTPError as e:
++            return Response(e.code, b"", dict(e.headers.items()) if e.headers else {})
++        except (urllib.error.URLError, TimeoutError, OSError) as e:
++            raise ResolveError(f"network error for {url}: {e}") from e
++
++    def head(self, url: str) -> Response:
++        return self._request("HEAD", url)
++
++    def get(self, url: str) -> Response:
++        return self._request("GET", url)
++
++    def download(self, url: str, dest: Path) -> None:
++        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
++        try:
++            with urllib.request.urlopen(req, timeout=300) as resp, open(dest, "wb") as fh:
++                while True:
++                    chunk = resp.read(1024 * 1024)
++                    if not chunk:
++                        break
++                    fh.write(chunk)
++        except (urllib.error.URLError, TimeoutError, OSError) as e:
++            raise ResolveError(f"download failed for {url}: {e}") from e
++
++
++def _with_retry(fn, url: str, sleep=time.sleep):
++    """429/5xx: finite retry (max 3 attempts). 403/404 pass through as
++    'nonexistent'. Network errors (ResolveError) are retried too."""
++    last = None
++    for attempt in range(1, MAX_ATTEMPTS + 1):
++        try:
++            resp = fn(url)
++        except ResolveError as e:
++            last = e
++            if attempt < MAX_ATTEMPTS:
++                sleep(2 ** (attempt - 1))
++                continue
++            raise
++        if resp.status == 429 or resp.status >= 500:
++            last = ResolveError(f"HTTP {resp.status} for {url}")
++            if attempt < MAX_ATTEMPTS:
++                sleep(2 ** (attempt - 1))
++                continue
++            raise last
++        return resp
++    raise last  # pragma: no cover
++
++
++@dataclass
++class MajorInfo:
++    major: str
++    latest_minor: int
++    current: bool
++    supported: bool
++    rel_date: str = ""
++    eol_date: str = ""
++
++
++def parse_versions_json(body: bytes) -> dict[str, MajorInfo]:
++    try:
++        rows = json.loads(body.decode("utf-8"))
++    except (ValueError, UnicodeDecodeError) as e:
++        raise ResolveError(f"versions.json is not valid JSON: {e}") from e
++    if not isinstance(rows, list) or not rows:
++        raise ResolveError("versions.json schema error: expected non-empty array")
++    out: dict[str, MajorInfo] = {}
++    currents = 0
++    for row in rows:
++        try:
++            major = str(row["major"])
++            minor = int(str(row["latestMinor"]))
++            current = bool(row["current"])
++            supported = bool(row["supported"])
++        except (KeyError, TypeError, ValueError) as e:
++            raise ResolveError(f"versions.json schema error in row {row!r}: {e}") from e
++        if major in out:
++            raise ResolveError(f"versions.json schema error: duplicate major {major}")
++        currents += 1 if current else 0
++        out[major] = MajorInfo(major, minor, current, supported,
++                               str(row.get("relDate", "")), str(row.get("eolDate", "")))
++    if currents > 1:
++        raise ResolveError("versions.json schema error: more than one current major")
++    return out
++
++
++def parse_versions_rss(body: bytes) -> dict[str, MajorInfo]:
++    """RSS titles are full 'MAJOR.MINOR' strings (no trailing-zero drop)."""
++    try:
++        root = ET.fromstring(body)
++    except ET.ParseError as e:
++        raise ResolveError(f"versions.rss is not valid XML: {e}") from e
++    out: dict[str, MajorInfo] = {}
++    for item in root.iter("item"):
++        title = (item.findtext("title") or "").strip()
++        desc = item.findtext("description") or ""
++        m = re.fullmatch(r"(\d+)\.(\d+)", title)
++        if not m:
++            continue
++        major, minor = m.group(1), int(m.group(2))
++        supported = "unsupported" not in desc.lower()
++        out[major] = MajorInfo(major, minor, False, supported)
++    if not out:
++        raise ResolveError("versions.rss contained no version items")
++    # RSS has no current flag; infer current as the highest supported major.
++    supported_majors = [int(m) for m, i in out.items() if i.supported]
++    if supported_majors:
++        out[str(max(supported_majors))].current = True
++    return out
++
++
++def cross_check_minor(major: str, json_minor: int, rss: dict[str, MajorInfo],
++                      warnings: list[str]) -> int:
++    """Defend against the versions.json trailing-zero drop (15.20 -> "2")."""
++    info = rss.get(major)
++    if info is None:
++        return json_minor
++    rss_minor = info.latest_minor
++    if rss_minor == json_minor:
++        return json_minor
++    if rss_minor == json_minor * 10 or json_minor == rss_minor * 10:
++        fixed = max(rss_minor, json_minor)
++        warnings.append(
++            f"versions.json latestMinor {json_minor} for PG{major} disagrees with "
++            f"versions.rss {rss_minor} by a trailing zero; using {fixed}")
++        return fixed
++    raise ResolveError(
++        f"versions.json latestMinor {json_minor} for PG{major} disagrees with "
++        f"versions.rss {rss_minor}; refusing to guess")
++
++
++def fetch_major_table(fetcher, warnings: list[str], sleep=time.sleep):
++    """versions.json primary; one fallback to versions.rss; both fail = error.
++    Returns (table, rss_table_or_None, source)."""
++    rss_table = None
++    try:
++        resp = _with_retry(fetcher.get, VERSIONS_JSON_URL, sleep)
++        if resp.status != 200:
++            raise ResolveError(f"versions.json HTTP {resp.status}")
++        table = parse_versions_json(resp.body)
++    except ResolveError as json_err:
++        try:
++            resp = _with_retry(fetcher.get, VERSIONS_RSS_URL, sleep)
++            if resp.status != 200:
++                raise ResolveError(f"versions.rss HTTP {resp.status}")
++            rss_table = parse_versions_rss(resp.body)
++        except ResolveError as rss_err:
++            raise ResolveError(
++                f"versions.json failed ({json_err}) and versions.rss fallback "
++                f"failed ({rss_err}); explicit failure, no silent pin fallback")
++        warnings.append(f"versions.json unavailable ({json_err}); used versions.rss")
++        return rss_table, rss_table, "versions.rss"
++    # Cross-check source; RSS failure alone is not fatal but is logged.
++    try:
++        resp = _with_retry(fetcher.get, VERSIONS_RSS_URL, sleep)
++        if resp.status == 200:
++            rss_table = parse_versions_rss(resp.body)
++        else:
++            warnings.append(f"versions.rss cross-check unavailable: HTTP {resp.status}")
++    except ResolveError as e:
++        warnings.append(f"versions.rss cross-check unavailable: {e}")
++    return table, rss_table, "versions.json"
++
++
++def zip_name(major: str, minor: int, revision: int) -> str:
++    return f"postgresql-{major}.{minor}-{revision}-windows-x64-binaries.zip"
++
++
++def probe_revision(fetcher, major: str, minor: int, sleep=time.sleep):
++    """HEAD probe revisions -8..1 on the .sha256 sidecar; on the first hit,
++    GET the ~100-byte sidecar to obtain the expected SHA256.
++    Returns (revision, sha256) or None if every revision is 403/404."""
++    for revision in range(MAX_REVISION, 0, -1):
++        name = zip_name(major, minor, revision)
++        sidecar_url = f"{EDB_BASE}/{name}.sha256"
++        resp = _with_retry(fetcher.head, sidecar_url, sleep)
++        if resp.status in (403, 404):
++            continue
++        if resp.status != 200:
++            raise ResolveError(f"HEAD {sidecar_url} -> HTTP {resp.status}")
++        got = _with_retry(fetcher.get, sidecar_url, sleep)
++        if got.status != 200:
++            raise ResolveError(f"GET {sidecar_url} -> HTTP {got.status}")
++        sha = parse_sidecar(got.body, name)
++        if revision == MAX_REVISION:
++            print(f"WARNING: PG{major}.{minor} resolved at revision -{MAX_REVISION}, "
++                  f"the probe ceiling; a newer EDB revision may exist", file=sys.stderr)
++        return revision, sha
++    return None
++
++
++def parse_sidecar(body: bytes, expected_name: str) -> str:
++    text = body.decode("utf-8", "replace").strip()
++    m = re.fullmatch(r"([0-9a-fA-F]{64})\s+\*?(\S+)", text)
++    if not m:
++        raise ResolveError(f"malformed .sha256 sidecar for {expected_name}: {text[:120]!r}")
++    if m.group(2) != expected_name:
++        raise ResolveError(
++            f".sha256 sidecar names {m.group(2)!r}, expected {expected_name!r}")
++    return m.group(1).lower()
++
++
++@dataclass
++class Resolved:
++    major: str
++    minor: int
++    revision: int
++    version: str            # e.g. 18.7-4
++    zip_name: str
++    url: str
++    sha256: str
++    source: str             # versions.json / versions.rss / override
++    current: bool = False
++    supported: bool = True
++    fallback_minors_back: int = 0
++    warnings: list = field(default_factory=list)
++    resolved_at_utc: str = ""
++
++    def receipt(self) -> dict:
++        return {"schema": "pgextwin.postgresql-resolution/v1", **asdict(self)}
++
++
++def resolve_major(fetcher, major: str, *, allow_eol: bool = False,
++                  floor_minor: int | None = None, sleep=time.sleep,
++                  table=None, rss_table=None, source=None) -> Resolved:
++    warnings: list[str] = []
++    if table is None:
++        table, rss_table, source = fetch_major_table(fetcher, warnings, sleep)
++    info = table.get(str(major))
++    if info is None:
++        raise ResolveError(f"major {major} not present in {source}")
++    if not info.supported and not allow_eol:
++        raise ResolveError(
++            f"PG{major} is supported:false (EOL {info.eol_date or 'unknown'}); "
++            f"pass --allow-eol only for past verification")
++    minor = info.latest_minor
++    if rss_table is not None and source == "versions.json":
++        minor = cross_check_minor(str(major), minor, rss_table, warnings)
++    if floor_minor is not None and minor < floor_minor:
++        raise ResolveError(
++            f"resolved minor {minor} for PG{major} is below floor {floor_minor}; "
++            f"treating as feed anomaly")
++    for back in range(0, MAX_MINOR_FALLBACK + 1):
++        candidate = minor - back
++        if candidate < 0:
++            break
++        hit = probe_revision(fetcher, str(major), candidate, sleep)
++        if hit is None:
++            continue
++        revision, sha = hit
++        if back:
++            warnings.append(
++                f"EDB has not published PG{major}.{minor} yet; fell back "
++                f"{back} minor(s) to {major}.{candidate}-{revision}")
++        name = zip_name(str(major), candidate, revision)
++        resolved = Resolved(
++            major=str(major), minor=candidate, revision=revision,
++            version=f"{major}.{candidate}-{revision}", zip_name=name,
++            url=f"{EDB_BASE}/{name}", sha256=sha, source=source,
++            current=info.current, supported=info.supported,
++            fallback_minors_back=back, warnings=warnings,
++            resolved_at_utc=datetime.now(timezone.utc).isoformat())
++        print(f"resolved PostgreSQL {resolved.version} sha256={sha} "
++              f"source={source}", file=sys.stderr)
++        for w in warnings:
++            print(f"WARNING: {w}", file=sys.stderr)
++        return resolved
++    raise ResolveError(
++        f"no EDB Windows ZIP found for PG{major}.{minor} or "
++        f"{MAX_MINOR_FALLBACK} minors back (all revisions 403/404)")
++
++
++def resolve_override(fetcher, override_version: str | None,
++                     override_url: str | None, override_sha256: str | None,
++                     sleep=time.sleep) -> Resolved:
++    """Beta/RC / pinned path. Exactly one form must be given."""
++    if override_version:
++        m = re.fullmatch(r"(\d+)\.(\d+)-(\d+)", override_version)
++        if not m:
++            raise ResolveError(
++                f"--override-version must look like 18.7-4, got {override_version!r}")
++        major, minor, revision = m.group(1), int(m.group(2)), int(m.group(3))
++        name = zip_name(major, minor, revision)
++        sidecar_url = f"{EDB_BASE}/{name}.sha256"
++        got = _with_retry(fetcher.get, sidecar_url, sleep)
++        if got.status != 200:
++            raise ResolveError(
++                f"override {override_version}: .sha256 sidecar HTTP {got.status}; "
++                f"sidecar verification is mandatory, use --override-url + "
++                f"--override-sha256 for builds without a sidecar")
++        sha = parse_sidecar(got.body, name)
++        if override_sha256 and override_sha256.lower() != sha:
++            raise ResolveError("override SHA256 does not match .sha256 sidecar")
++        return Resolved(major, minor, revision, override_version, name,
++                        f"{EDB_BASE}/{name}", sha, "override",
++                        resolved_at_utc=datetime.now(timezone.utc).isoformat())
++    if override_url or override_sha256:
++        if not (override_url and override_sha256):
++            raise ResolveError("--override-url and --override-sha256 must be given together")
++        if not re.fullmatch(r"[0-9a-fA-F]{64}", override_sha256):
++            raise ResolveError("--override-sha256 must be 64 hex characters")
++        name = override_url.rstrip("/").rsplit("/", 1)[-1]
++        return Resolved("", -1, -1, name, name, override_url,
++                        override_sha256.lower(), "override",
++                        resolved_at_utc=datetime.now(timezone.utc).isoformat())
++    raise ResolveError("no override given")
++
++
++def download_and_verify(fetcher, resolved: Resolved, dest_dir: Path) -> Path:
++    dest_dir.mkdir(parents=True, exist_ok=True)
++    dest = dest_dir / resolved.zip_name
++    fetcher.download(resolved.url, dest)
++    digest = hashlib.sha256()
++    with open(dest, "rb") as fh:
++        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
++            digest.update(chunk)
++    actual = digest.hexdigest()
++    if actual != resolved.sha256:
++        dest.unlink(missing_ok=True)
++        raise ResolveError(
++            f"SHA256 mismatch for {resolved.zip_name}: expected "
++            f"{resolved.sha256}, got {actual}; file deleted")
++    print(f"verified {resolved.zip_name} sha256={actual}", file=sys.stderr)
++    return dest
++
++
++def diff_report(fetcher, metadata: dict, sleep=time.sleep) -> dict:
++    """Read-only (3A): compare pinned metadata against latest resolution.
++    Pins are chocolateyVersion 'MAJOR.MINOR.REV' or minor 'MAJOR.MINOR'."""
++    warnings: list[str] = []
++    table, rss_table, source = fetch_major_table(fetcher, warnings, sleep)
++    rows = []
++    pinned_majors = []
++    for entry in metadata.get("postgresql", []):
++        major = str(entry["major"])
++        pinned_majors.append(major)
++        pin = str(entry.get("edbZipVersion") or entry.get("chocolateyVersion") or entry.get("minor") or "")
++        pin_minor = pin_revision = None
++        m = re.fullmatch(r"(\d+)\.(\d+)(?:[.-](\d+))?", pin)
++        if m:
++            pin_minor = int(m.group(2))
++            pin_revision = int(m.group(3)) if m.group(3) else None
++        row = {"major": major, "pinned": pin, "pinnedMinor": pin_minor,
++               "pinnedRevision": pin_revision}
++        info = table.get(major)
++        if info is None:
++            row["status"] = "major-not-in-feed"
++            rows.append(row)
++            continue
++        row["supported"] = info.supported
++        row["current"] = info.current
++        try:
++            resolved = resolve_major(fetcher, major, allow_eol=True, sleep=sleep,
++                                     table=table, rss_table=rss_table, source=source)
++        except ResolveError as e:
++            row["status"] = "resolve-failed"
++            row["error"] = str(e)
++            rows.append(row)
++            continue
++        row.update({"latest": resolved.version, "latestMinor": resolved.minor,
++                    "latestRevision": resolved.revision,
++                    "nextPinSha256": resolved.sha256,
++                    "fallbackMinorsBack": resolved.fallback_minors_back})
++        if pin_minor is None:
++            row["status"] = "pin-unparseable"
++        elif resolved.minor > pin_minor:
++            row["status"] = "new-minor-available"
++        elif resolved.minor < pin_minor:
++            row["status"] = "pin-ahead-of-feed"
++        elif pin_revision is not None and resolved.revision > pin_revision:
++            row["status"] = "new-edb-revision-available"
++        elif pin_revision is not None and resolved.revision < pin_revision:
++            row["status"] = "pin-revision-ahead"
++        else:
++            row["status"] = "up-to-date"
++        rows.append(row)
++    current_major = next((m for m, i in table.items() if i.current), None)
++    return {
++        "schema": "pgextwin.postgresql-diff/v1",
++        "readOnly": True,
++        "source": source,
++        "checkedAtUtc": datetime.now(timezone.utc).isoformat(),
++        "currentMajor": current_major,
++        "currentMajorPinned": current_major in pinned_majors if current_major else None,
++        "supportedMajors": sorted((m for m, i in table.items() if i.supported),
++                                  key=lambda x: int(x) if x.isdigit() else 0),
++        "warnings": warnings,
++        "rows": rows,
++    }
++
++
++def _emit(obj: dict, receipt_path: str | None) -> None:
++    text = json.dumps(obj, indent=2, ensure_ascii=False)
++    print(text)
++    if receipt_path:
++        Path(receipt_path).write_text(text + "\n", encoding="utf-8")
++
++
++def main(argv=None, fetcher=None) -> int:
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    sub = parser.add_subparsers(dest="command", required=True)
++
++    def add_selection(p):
++        g = p.add_mutually_exclusive_group()
++        g.add_argument("--major", help="PostgreSQL major, e.g. 18")
++        g.add_argument("--current", action="store_true",
++                       help="current major (local default / detection only)")
++        g.add_argument("--supported", action="store_true",
++                       help="all supported majors")
++        p.add_argument("--allow-eol", action="store_true")
++        p.add_argument("--floor-minor", type=int)
++        p.add_argument("--override-version", help="full version, e.g. 18.7-4 (beta/RC/pin)")
++        p.add_argument("--override-url")
++        p.add_argument("--override-sha256")
++        p.add_argument("--receipt", help="also write JSON receipt to this path")
++
++    p_resolve = sub.add_parser("resolve", help="resolve only (HEAD + sidecar, no ZIP)")
++    add_selection(p_resolve)
++    p_dl = sub.add_parser("download", help="resolve, download ZIP, verify SHA256")
++    add_selection(p_dl)
++    p_dl.add_argument("--dest-dir", required=True)
++    p_diff = sub.add_parser("diff", help="read-only diff vs pinned metadata")
++    p_diff.add_argument("--metadata", required=True, help="metadata/postgresql.json path")
++    p_diff.add_argument("--receipt")
++
++    args = parser.parse_args(argv)
++    fetcher = fetcher or UrllibFetcher()
++    try:
++        if args.command == "diff":
++            metadata = json.loads(Path(args.metadata).read_text(encoding="utf-8"))
++            _emit(diff_report(fetcher, metadata), args.receipt)
++            return 0
++        if args.override_version or args.override_url or args.override_sha256:
++            resolved = [resolve_override(fetcher, args.override_version,
++                                         args.override_url, args.override_sha256)]
++        else:
++            warnings: list[str] = []
++            table, rss_table, source = fetch_major_table(fetcher, warnings)
++            if args.supported:
++                majors = sorted((m for m, i in table.items() if i.supported),
++                                key=lambda x: int(x) if x.isdigit() else 0)
++            elif args.current or not args.major:
++                majors = [m for m, i in table.items() if i.current]
++                if not majors:
++                    raise ResolveError("no current major in feed")
++            else:
++                majors = [str(args.major)]
++            resolved = [resolve_major(fetcher, m, allow_eol=args.allow_eol,
++                                      floor_minor=args.floor_minor, table=table,
++                                      rss_table=rss_table, source=source)
++                        for m in majors]
++        if args.command == "download":
++            for r in resolved:
++                path = download_and_verify(fetcher, r, Path(args.dest_dir))
++                print(f"downloaded {path}", file=sys.stderr)
++        _emit({"schema": "pgextwin.postgresql-resolution/v1",
++               "resolved": [r.receipt() for r in resolved]}, args.receipt)
++        return 0
++    except ResolveError as e:
++        print(f"ERROR: {e}", file=sys.stderr)
++        return 1
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/scripts/windows-package.ps1 b/scripts/windows-package.ps1
+index c1c6e3420e37ea87f3efb80ad84e9b944e1bd498..60ddc202f9636984bfb2e91fcbb0ff1e02eefb37 100644
+--- a/scripts/windows-package.ps1
++++ b/scripts/windows-package.ps1
+@@ -553,7 +553,7 @@ function Get-PackageTokens {
+     return @{
+         extensionName = $ExtensionName; upstreamRepository = $UpstreamRepository; upstreamCommit = $commit
+         upstreamRef = $Matrix.upstreamRef; version = $Matrix.upstreamVersion; pgMajor = $Matrix.major
+-        pgTested = $Matrix.minor; pgPackage = $Matrix.chocolateyPackage; pgPackageVersion = $Matrix.chocolateyVersion
++        pgTested = $Matrix.minor; pgPackage = "postgresql-$($Matrix.edbZipVersion)-windows-x64-binaries.zip"; pgPackageVersion = $Matrix.edbZipVersion
+         architecture = 'Windows x64'
+     }
+ }
+@@ -585,7 +585,7 @@ function Get-PackageFinalizerInputs {
+         ExtensionName = $Tokens.extensionName; UpstreamDir = $UpstreamDir; UpstreamRepository = $Tokens.upstreamRepository
+         UpstreamRef = $Tokens.upstreamRef; UpstreamVersion = $Tokens.version; UpstreamCommit = $Tokens.upstreamCommit
+         PostgreSqlMajor = $Tokens.pgMajor; PostgreSqlTestedVersion = $Tokens.pgTested
+-        ChocolateyPackage = $Tokens.pgPackage; ChocolateyPackageVersion = $Tokens.pgPackageVersion
++        EdbZipPackage = $Tokens.pgPackage; EdbZipPackageVersion = $Tokens.pgPackageVersion
+         PackagingDir = $PackagingDir; PackagingRepository = $PackagingRepository; PackagingCommit = (Get-PackageCommit $PackagingDir)
+         BuildInfrastructureDir = (Split-Path -Parent $PSScriptRoot); BuildRepository = $BuildRepository
+         BuildCommit = $BuildCommit; ReusableWorkflow = $ReusableWorkflow; BuildMode = $BuildMode
+diff --git a/tests/test_check_postgresql_update.py b/tests/test_check_postgresql_update.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..809f728de5cd9f68910cc585354b88935ba06d37
+--- /dev/null
++++ b/tests/test_check_postgresql_update.py
+@@ -0,0 +1,92 @@
++"""Unit tests for the warn-only PostgreSQL update check (network-free)."""
++
++import io
++import sys
++import tempfile
++import unittest
++from contextlib import redirect_stdout
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
++
++import check_postgresql_update as check
++
++
++def report(rows):
++    return {"rows": rows}
++
++
++class WarningLinesTest(unittest.TestCase):
++    def test_new_minor_warns_revision_only_does_not(self):
++        rows = report([
++            {"major": "15", "pinned": "15.20.1", "latest": "15.21-1",
++             "status": "new-minor-available"},
++            {"major": "18", "pinned": "18.7.1", "latest": "18.7-4",
++             "status": "new-edb-revision-available"},
++        ])
++        lines = check.warning_lines(rows)
++        self.assertEqual(len(lines), 1)
++        self.assertIn("pinned 15.20.1 -> latest 15.21-1", lines[0])
++        infos = check.info_lines(rows)
++        self.assertEqual(len(infos), 1)
++        self.assertIn("pinned 18.7.1 -> latest 18.7-4", infos[0])
++
++    def test_up_to_date_and_out_of_scope_do_not_warn(self):
++        lines = check.warning_lines(report([
++            {"major": "16", "pinned": "16.16.1", "latest": "16.16-1",
++             "status": "up-to-date"},
++            {"major": "14", "pinned": "14.24.0", "latest": "14.25-1",
++             "status": "new-minor-available"},
++            {"major": "17", "pinned": "17.12.1", "status": "resolve-failed"},
++        ]))
++        self.assertEqual(lines, [])
++
++
++class MainTest(unittest.TestCase):
++    def run_main(self, diff_fn):
++        with tempfile.TemporaryDirectory() as tmp:
++            summary = Path(tmp) / "summary.md"
++            out = io.StringIO()
++            with redirect_stdout(out):
++                code = check.main(["--summary", str(summary)], diff_fn=diff_fn)
++            text = summary.read_text(encoding="utf-8") if summary.exists() else ""
++            return code, out.getvalue(), text
++
++    def test_diff_warns_and_exits_zero(self):
++        code, out, summary = self.run_main(lambda: report([
++            {"major": "19", "pinned": "19.0.1", "latest": "19.1-1",
++             "status": "new-minor-available"},
++        ]))
++        self.assertEqual(code, 0)
++        self.assertIn("::warning title=PostgreSQL update available::", out)
++        self.assertIn("pinned 19.0.1 -> latest 19.1-1", summary)
++
++    def test_revision_only_no_warning_summary_info_exits_zero(self):
++        code, out, summary = self.run_main(lambda: report([
++            {"major": "18", "pinned": "18.7.1", "latest": "18.7-4",
++             "status": "new-edb-revision-available"},
++        ]))
++        self.assertEqual(code, 0)
++        self.assertNotIn("::warning", out)
++        self.assertIn("pinned 18.7.1 -> latest 18.7-4", summary)
++        self.assertIn("information only", summary)
++
++    def test_partial_failure_warns_not_up_to_date(self):
++        code, out, summary = self.run_main(lambda: report([{"major": "18", "status": "resolve-failed"}]))
++        self.assertEqual(code, 0)
++        self.assertIn("::warning", out)
++        self.assertNotIn("up to date", out)
++        self.assertIn("resolve-failed", summary)
++
++    def test_check_failure_warns_and_exits_zero(self):
++        def boom():
++            raise RuntimeError("network down")
++
++        code, out, summary = self.run_main(boom)
++        self.assertEqual(code, 0)
++        self.assertIn("::warning title=PostgreSQL update check failed::", out)
++        self.assertIn("network down", summary)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/test_resolve_postgresql.py b/tests/test_resolve_postgresql.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5012aa290a3c720fdb5237489d3c611856f60b07
+--- /dev/null
++++ b/tests/test_resolve_postgresql.py
+@@ -0,0 +1,237 @@
++#!/usr/bin/env python3
++"""Unit tests for scripts/resolve_postgresql.py (network fully mocked)."""
++import hashlib
++import json
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
++import resolve_postgresql as rp
++
++SHA = "a" * 64
++
++
++def versions_json(rows):
++    return json.dumps(rows).encode()
++
++
++BASE_ROWS = [
++    {"major": "14", "latestMinor": "25", "current": False, "supported": False,
++     "relDate": "2026-11-12", "eolDate": "2026-11-12", "firstRelDate": "2021-09-30"},
++    {"major": "15", "latestMinor": "20", "current": False, "supported": True,
++     "relDate": "2026-11-12", "eolDate": "2027-11-11", "firstRelDate": "2022-10-13"},
++    {"major": "18", "latestMinor": "7", "current": False, "supported": True,
++     "relDate": "2026-11-12", "eolDate": "2030-11-14", "firstRelDate": "2025-09-25"},
++    {"major": "19", "latestMinor": "0", "current": True, "supported": True,
++     "relDate": "2026-11-19", "eolDate": "2031-11-19", "firstRelDate": "2026-11-19"},
++]
++
++
++def rss(items):
++    body = "".join(
++        f"<item><title>{v}\n</title><description>{v} is the latest release"
++        f"{' This version is unsupported!' if unsup else ''}</description></item>"
++        for v, unsup in items)
++    return f'<?xml version="1.0"?><rss version="2.0"><channel>{body}</channel></rss>'.encode()
++
++
++BASE_RSS = rss([("19.0", False), ("18.7", False), ("15.20", False), ("14.25", True)])
++
++
++class FakeFetcher:
++    """existing: set of (major, minor, revision) whose sidecar exists."""
++
++    def __init__(self, existing=(), json_body=None, rss_body=None,
++                 json_status=200, rss_status=200, flaky=None, zip_bytes=b"zip-bytes"):
++        self.existing = set(existing)
++        self.json_body = versions_json(BASE_ROWS) if json_body is None else json_body
++        self.rss_body = BASE_RSS if rss_body is None else rss_body
++        self.json_status, self.rss_status = json_status, rss_status
++        self.flaky = dict(flaky or {})  # url-substring -> remaining 503s
++        self.zip_bytes = zip_bytes
++        self.calls = []
++
++    def _flaky(self, url):
++        for key, count in list(self.flaky.items()):
++            if key in url and count > 0:
++                self.flaky[key] = count - 1
++                return rp.Response(503)
++        return None
++
++    def _sidecar(self, url):
++        name = url.rsplit("/", 1)[-1].removesuffix(".sha256")
++        for major, minor, rev in self.existing:
++            if rp.zip_name(major, minor, rev) == name:
++                return name
++        return None
++
++    def head(self, url):
++        self.calls.append(("HEAD", url))
++        return self._flaky(url) or rp.Response(200 if self._sidecar(url) else 403)
++
++    def get(self, url):
++        self.calls.append(("GET", url))
++        flaky = self._flaky(url)
++        if flaky:
++            return flaky
++        if url == rp.VERSIONS_JSON_URL:
++            return rp.Response(self.json_status, self.json_body)
++        if url == rp.VERSIONS_RSS_URL:
++            return rp.Response(self.rss_status, self.rss_body)
++        name = self._sidecar(url)
++        if name:
++            return rp.Response(200, f"{SHA}  {name}\n".encode())
++        return rp.Response(403)
++
++    def download(self, url, dest):
++        self.calls.append(("DOWNLOAD", url))
++        Path(dest).write_bytes(self.zip_bytes)
++
++
++NO_SLEEP = lambda *_: None
++
++
++class ResolveTests(unittest.TestCase):
++    def resolve(self, fetcher, major="18", **kw):
++        return rp.resolve_major(fetcher, major, sleep=NO_SLEEP, **kw)
++
++    def test_basic_resolution_probes_down_from_8(self):
++        f = FakeFetcher(existing={("18", 7, 4)})
++        r = self.resolve(f)
++        self.assertEqual(r.version, "18.7-4")
++        self.assertEqual(r.sha256, SHA)
++        heads = [u for m, u in f.calls if m == "HEAD"]
++        self.assertEqual(len(heads), 5)  # -8,-7,-6,-5 miss, -4 hit
++        self.assertTrue(heads[0].endswith("-8-windows-x64-binaries.zip.sha256"))
++
++    def test_trailing_zero_drop_corrected_by_rss(self):
++        rows = [dict(r, latestMinor="2") if r["major"] == "15" else r for r in BASE_ROWS]
++        f = FakeFetcher(existing={("15", 20, 4)}, json_body=versions_json(rows))
++        r = self.resolve(f, "15")
++        self.assertEqual(r.version, "15.20-4")
++        self.assertTrue(any("trailing zero" in w for w in r.warnings))
++
++    def test_rss_mismatch_other_than_trailing_zero_is_error(self):
++        f = FakeFetcher(existing={("18", 7, 4)},
++                        rss_body=rss([("19.0", False), ("18.9", False)]))
++        with self.assertRaises(rp.ResolveError):
++            self.resolve(f)
++
++    def test_fallback_two_minors_back_with_warning(self):
++        f = FakeFetcher(existing={("18", 5, 2)})
++        r = self.resolve(f)
++        self.assertEqual(r.version, "18.5-2")
++        self.assertEqual(r.fallback_minors_back, 2)
++        self.assertTrue(any("fell back" in w for w in r.warnings))
++
++    def test_fallback_beyond_two_minors_fails(self):
++        f = FakeFetcher(existing={("18", 4, 1)})
++        with self.assertRaises(rp.ResolveError):
++            self.resolve(f)
++
++    def test_eol_rejected_by_default_allowed_with_flag(self):
++        f = FakeFetcher(existing={("14", 25, 2)})
++        with self.assertRaises(rp.ResolveError):
++            self.resolve(f, "14")
++        self.assertEqual(self.resolve(f, "14", allow_eol=True).version, "14.25-2")
++
++    def test_503_retried_then_succeeds(self):
++        f = FakeFetcher(existing={("18", 7, 4)}, flaky={"18.7-4": 2})
++        self.assertEqual(self.resolve(f).version, "18.7-4")
++
++    def test_503_exhaustion_is_explicit_error(self):
++        f = FakeFetcher(existing={("18", 7, 4)}, flaky={"versions.json": 99})
++        # json exhausts -> rss fallback still resolves
++        r = self.resolve(f)
++        self.assertEqual(r.source, "versions.rss")
++        f2 = FakeFetcher(existing={("18", 7, 4)},
++                         flaky={"versions.json": 99, "versions.rss": 99})
++        with self.assertRaises(rp.ResolveError):
++            self.resolve(f2)
++
++    def test_versions_json_failure_falls_back_to_rss_once(self):
++        f = FakeFetcher(existing={("18", 7, 4)}, json_status=403)
++        r = self.resolve(f)
++        self.assertEqual((r.version, r.source), ("18.7-4", "versions.rss"))
++
++    def test_floor_minor_anomaly(self):
++        f = FakeFetcher(existing={("18", 7, 4)})
++        with self.assertRaises(rp.ResolveError):
++            self.resolve(f, floor_minor=8)
++
++    def test_sidecar_name_mismatch_rejected(self):
++        with self.assertRaises(rp.ResolveError):
++            rp.parse_sidecar(f"{SHA}  other.zip\n".encode(), "expected.zip")
++
++    def test_override_version_requires_sidecar(self):
++        f = FakeFetcher(existing={("18", 7, 4)})
++        r = rp.resolve_override(f, "18.7-4", None, None, sleep=NO_SLEEP)
++        self.assertEqual(r.sha256, SHA)
++        with self.assertRaises(rp.ResolveError):
++            rp.resolve_override(f, "20.0-1", None, None, sleep=NO_SLEEP)
++        with self.assertRaises(rp.ResolveError):
++            rp.resolve_override(f, "18.7", None, None, sleep=NO_SLEEP)
++
++    def test_override_url_requires_sha_pair(self):
++        f = FakeFetcher()
++        with self.assertRaises(rp.ResolveError):
++            rp.resolve_override(f, None, "https://example.invalid/pg.zip", None)
++        r = rp.resolve_override(f, None, "https://example.invalid/pg.zip", SHA)
++        self.assertEqual(r.zip_name, "pg.zip")
++
++    def test_download_verifies_sha_and_deletes_on_mismatch(self):
++        payload = b"real-zip"
++        good_sha = hashlib.sha256(payload).hexdigest()
++        f = FakeFetcher(zip_bytes=payload)
++        r = rp.Resolved("18", 7, 4, "18.7-4", "pg.zip", "https://x/pg.zip",
++                        good_sha, "override")
++        with tempfile.TemporaryDirectory() as td:
++            path = rp.download_and_verify(f, r, Path(td))
++            self.assertEqual(path.read_bytes(), payload)
++            r.sha256 = SHA
++            with self.assertRaises(rp.ResolveError):
++                rp.download_and_verify(f, r, Path(td))
++            self.assertFalse((Path(td) / "pg.zip").exists())
++
++    def test_diff_report_read_only_statuses(self):
++        f = FakeFetcher(existing={("15", 20, 4), ("18", 7, 4), ("19", 0, 4)})
++        metadata = {"postgresql": [
++            {"major": 15, "chocolateyVersion": "15.20.1"},
++            {"major": 18, "chocolateyVersion": "18.7.4"},
++            {"major": 19, "chocolateyVersion": "19.0.1"},
++        ]}
++        report = rp.diff_report(f, metadata, sleep=NO_SLEEP)
++        self.assertTrue(report["readOnly"])
++        self.assertEqual(report["currentMajor"], "19")
++        self.assertTrue(report["currentMajorPinned"])
++        statuses = {r["major"]: r["status"] for r in report["rows"]}
++        self.assertEqual(statuses["15"], "new-edb-revision-available")
++        self.assertEqual(statuses["18"], "up-to-date")
++        self.assertEqual(statuses["19"], "new-edb-revision-available")
++        self.assertEqual(report["rows"][0]["nextPinSha256"], SHA)
++        self.assertFalse(any(m == "DOWNLOAD" for m, _ in f.calls))
++
++    def test_diff_new_minor_and_current_not_pinned(self):
++        f = FakeFetcher(existing={("18", 7, 4)})
++        metadata = {"postgresql": [{"major": 18, "chocolateyVersion": "18.6.5"}]}
++        report = rp.diff_report(f, metadata, sleep=NO_SLEEP)
++        self.assertEqual(report["rows"][0]["status"], "new-minor-available")
++        self.assertFalse(report["currentMajorPinned"])
++
++    def test_production_pin_edb_revision(self):
++        f = FakeFetcher(existing={("18", 7, 4)})
++        row = rp.diff_report(f, {"postgresql": [{"major": 18, "edbZipVersion": "18.7-4"}]}, sleep=NO_SLEEP)["rows"][0]
++        self.assertEqual(row["status"], "up-to-date")
++        self.assertEqual(row["pinnedRevision"], 4)
++
++    def test_main_current_and_supported(self):
++        f = FakeFetcher(existing={("15", 20, 4), ("18", 7, 4), ("19", 0, 4)})
++        self.assertEqual(rp.main(["resolve", "--current"], fetcher=f), 0)
++        self.assertEqual(rp.main(["resolve", "--supported"], fetcher=f), 0)
++        self.assertEqual(rp.main(["resolve", "--major", "14"], fetcher=f), 1)
++
++
++if __name__ == "__main__":
++    unittest.main(verbosity=2)
