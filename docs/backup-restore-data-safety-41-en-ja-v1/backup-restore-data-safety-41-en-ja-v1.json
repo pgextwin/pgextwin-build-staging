@@ -1,0 +1,1324 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "backup-restore-data-safety-41-en-ja-v1",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "humanFacingCopyOwner": "Gemini App Task",
+  "guards": {
+    "formalInclusionApplied": false,
+    "publishedToCatalog": false,
+    "signed": false,
+    "merged": false,
+    "upstreamSent": false,
+    "externalRegistrationDone": false,
+    "workflowDispatched": false
+  },
+  "dedupCheck": {
+    "checkedRange": "open PRs #1967-#1992",
+    "overlapFound": false,
+    "distinctFrom": [
+      {
+        "pr": 1977,
+        "head": "81656343e94eea2b533c41fe0b52afc48cbcc90f",
+        "scope": "comparison & selection guide"
+      },
+      {
+        "pr": 1979,
+        "head": "21573c71a7e9c2fc5dc5ad990af2b8d55aeb9d41",
+        "scope": "troubleshooting & support-routing"
+      },
+      {
+        "pr": 1981,
+        "head": "9fdd3cf5fb48485e67c8f679797ac3f8814f330f",
+        "scope": "uninstall & rollback guide"
+      },
+      {
+        "pr": 1982,
+        "head": "02b20ce65470de3350f66b71ed41dfa25c701d14",
+        "scope": "security & provenance verification"
+      },
+      {
+        "pr": 1986,
+        "head": "8199708c8a0911e6c90e0201736102131ba44b9d",
+        "scope": "quickstart & evaluation cards"
+      },
+      {
+        "pr": 1988,
+        "head": "219cc63e8cb95ae5b382611094df83ec50eb9128",
+        "scope": "PostgreSQL major matrix reading guide"
+      }
+    ]
+  },
+  "counts": {
+    "totalEntities": 41,
+    "byGroupEntities": {
+      "approved_16": 16,
+      "not_included_23": 23,
+      "in_progress_2": 2
+    },
+    "byGroupUnits": {
+      "approved_16": 32,
+      "not_included_23": 46,
+      "in_progress_2": 4
+    },
+    "readyUnitsTotal": 82,
+    "readyUnitsEn": 41,
+    "readyUnitsJa": 41,
+    "remainingPlaceholderTypes": 1,
+    "remainingPlaceholderUnits": 18,
+    "remainingPlaceholderBreakdown": {
+      "{{CONFIRMED_PG_MAJORS}}": 18
+    }
+  },
+  "entries": [
+    {
+      "unitId": "approved_16:pg_stat_kcache",
+      "group": "approved_16",
+      "entityId": "pg_stat_kcache",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_stat_kcache",
+        "pgDumpRestoreBehavior": "Confirm `pg_stat_kcache` is listed in `shared_preload_libraries` on the restore server before restoring databases that depend on its views or snapshots.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_stat_kcache` or PostgreSQL.",
+          "Record the installed `pg_stat_kcache` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_stat_kcache",
+        "pgDumpRestoreBehavior": "`pg_stat_kcache` のビューやスナップショットに依存する DB を復元する前に、復元先サーバの `shared_preload_libraries` に `pg_stat_kcache` が含まれていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_stat_kcache` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_stat_kcache` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_uuidv7",
+      "group": "approved_16",
+      "entityId": "pg_uuidv7",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_uuidv7",
+        "pgDumpRestoreBehavior": "`pg_dump` exports `CREATE EXTENSION pg_uuidv7` and any dependent constraints/defaults/views. Install `pg_uuidv7` on the restore server before running `pg_restore`.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_uuidv7` or PostgreSQL.",
+          "Record the installed `pg_uuidv7` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify the exact PostgreSQL major version matches on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_uuidv7",
+        "pgDumpRestoreBehavior": "`pg_dump` は `CREATE EXTENSION pg_uuidv7` および依存制約・デフォルト・ビューを出力します。`pg_restore` 前に復元先へ `pg_uuidv7` を導入してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_uuidv7` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_uuidv7` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の PostgreSQL メジャーバージョンが完全に一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_similarity",
+      "group": "approved_16",
+      "entityId": "pg_similarity",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_similarity",
+        "pgDumpRestoreBehavior": "`pg_dump` exports `CREATE EXTENSION pg_similarity` and any dependent constraints/defaults/views. Install `pg_similarity` on the restore server before running `pg_restore`.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_similarity` or PostgreSQL.",
+          "Record the installed `pg_similarity` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_similarity",
+        "pgDumpRestoreBehavior": "`pg_dump` は `CREATE EXTENSION pg_similarity` および依存制約・デフォルト・ビューを出力します。`pg_restore` 前に復元先へ `pg_similarity` を導入してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_similarity` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_similarity` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jieba",
+      "group": "approved_16",
+      "entityId": "pg_jieba",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_jieba",
+        "pgDumpRestoreBehavior": "`pg_dump` records extension and index/dictionary metadata for `pg_jieba`. Ensure matching extension binaries and dictionary/index dependencies exist on the restore target.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_jieba` or PostgreSQL.",
+          "Record the installed `pg_jieba` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_jieba",
+        "pgDumpRestoreBehavior": "`pg_dump` は `pg_jieba` の拡張・インデックス・辞書メタデータを記録します。復元先に同一拡張バイナリおよび依存辞書／インデックス前提が揃っていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_jieba` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_jieba` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:zhparser",
+      "group": "approved_16",
+      "entityId": "zhparser",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "zhparser",
+        "pgDumpRestoreBehavior": "`pg_dump` records extension and index/dictionary metadata for `zhparser`. Ensure matching extension binaries and dictionary/index dependencies exist on the restore target.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `zhparser` or PostgreSQL.",
+          "Record the installed `zhparser` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "zhparser",
+        "pgDumpRestoreBehavior": "`pg_dump` は `zhparser` の拡張・インデックス・辞書メタデータを記録します。復元先に同一拡張バイナリおよび依存辞書／インデックス前提が揃っていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`zhparser` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `zhparser` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:vectorscale",
+      "group": "approved_16",
+      "entityId": "vectorscale",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "vectorscale",
+        "pgDumpRestoreBehavior": "`pg_dump` records extension and index/dictionary metadata for `vectorscale`. Ensure matching extension binaries and dictionary/index dependencies exist on the restore target.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `vectorscale` or PostgreSQL.",
+          "Record the installed `vectorscale` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "vectorscale",
+        "pgDumpRestoreBehavior": "`pg_dump` は `vectorscale` の拡張・インデックス・辞書メタデータを記録します。復元先に同一拡張バイナリおよび依存辞書／インデックス前提が揃っていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`vectorscale` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `vectorscale` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:icu_ext",
+      "group": "approved_16",
+      "entityId": "icu_ext",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "icu_ext",
+        "pgDumpRestoreBehavior": "`pg_dump` records extension and index/dictionary metadata for `icu_ext`. Ensure matching extension binaries and dictionary/index dependencies exist on the restore target.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `icu_ext` or PostgreSQL.",
+          "Record the installed `icu_ext` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify the exact PostgreSQL major version matches on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "icu_ext",
+        "pgDumpRestoreBehavior": "`pg_dump` は `icu_ext` の拡張・インデックス・辞書メタデータを記録します。復元先に同一拡張バイナリおよび依存辞書／インデックス前提が揃っていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`icu_ext` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `icu_ext` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の PostgreSQL メジャーバージョンが完全に一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:hll",
+      "group": "approved_16",
+      "entityId": "hll",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "hll",
+        "pgDumpRestoreBehavior": "`pg_dump` preserves `hll` column values and extension metadata. Ensure the exact compatible `hll` extension version is installed on the restore target before restoring.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `hll` or PostgreSQL.",
+          "Record the installed `hll` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify the exact PostgreSQL major version matches on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "hll",
+        "pgDumpRestoreBehavior": "`pg_dump` は `hll` 列の値と拡張メタデータを保持します。復元先に互換性のある `hll` 拡張が事前に導入されていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`hll` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `hll` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の PostgreSQL メジャーバージョンが完全に一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_hashids",
+      "group": "approved_16",
+      "entityId": "pg_hashids",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_hashids",
+        "pgDumpRestoreBehavior": "`pg_dump` exports `CREATE EXTENSION pg_hashids` and any dependent constraints/defaults/views. Install `pg_hashids` on the restore server before running `pg_restore`.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_hashids` or PostgreSQL.",
+          "Record the installed `pg_hashids` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify the exact PostgreSQL major version matches on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_hashids",
+        "pgDumpRestoreBehavior": "`pg_dump` は `CREATE EXTENSION pg_hashids` および依存制約・デフォルト・ビューを出力します。`pg_restore` 前に復元先へ `pg_hashids` を導入してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_hashids` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_hashids` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の PostgreSQL メジャーバージョンが完全に一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:sqlite_fdw",
+      "group": "approved_16",
+      "entityId": "sqlite_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sqlite_fdw",
+        "pgDumpRestoreBehavior": "`pg_dump` captures foreign table/server definitions for `sqlite_fdw`, NOT the external data files themselves. Back up external data files separately.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `sqlite_fdw` or PostgreSQL.",
+          "Record the installed `sqlite_fdw` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify the exact PostgreSQL major version matches on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "sqlite_fdw",
+        "pgDumpRestoreBehavior": "`pg_dump` は `sqlite_fdw` の外部テーブル／サーバ定義のみを出力し、外部データファイル本体は含みません。外部ファイルは別途バックアップしてください。",
+        "preUpgradeBackupChecklist": [
+          "`sqlite_fdw` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `sqlite_fdw` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の PostgreSQL メジャーバージョンが完全に一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_graphql",
+      "group": "approved_16",
+      "entityId": "pg_graphql",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_graphql",
+        "pgDumpRestoreBehavior": "`pg_dump` exports `CREATE EXTENSION pg_graphql` and any dependent constraints/defaults/views. Install `pg_graphql` on the restore server before running `pg_restore`.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_graphql` or PostgreSQL.",
+          "Record the installed `pg_graphql` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_graphql",
+        "pgDumpRestoreBehavior": "`pg_dump` は `CREATE EXTENSION pg_graphql` および依存制約・デフォルト・ビューを出力します。`pg_restore` 前に復元先へ `pg_graphql` を導入してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_graphql` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_graphql` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jsonschema",
+      "group": "approved_16",
+      "entityId": "pg_jsonschema",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_jsonschema",
+        "pgDumpRestoreBehavior": "`pg_dump` exports `CREATE EXTENSION pg_jsonschema` and any dependent constraints/defaults/views. Install `pg_jsonschema` on the restore server before running `pg_restore`.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_jsonschema` or PostgreSQL.",
+          "Record the installed `pg_jsonschema` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_jsonschema",
+        "pgDumpRestoreBehavior": "`pg_dump` は `CREATE EXTENSION pg_jsonschema` および依存制約・デフォルト・ビューを出力します。`pg_restore` 前に復元先へ `pg_jsonschema` を導入してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_jsonschema` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_jsonschema` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_statsinfo",
+      "group": "approved_16",
+      "entityId": "pg_statsinfo",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_statsinfo",
+        "pgDumpRestoreBehavior": "Confirm `pg_statsinfo` is listed in `shared_preload_libraries` on the restore server before restoring databases that depend on its views or snapshots.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_statsinfo` or PostgreSQL.",
+          "Record the installed `pg_statsinfo` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify the exact PostgreSQL major version matches on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_statsinfo",
+        "pgDumpRestoreBehavior": "`pg_statsinfo` のビューやスナップショットに依存する DB を復元する前に、復元先サーバの `shared_preload_libraries` に `pg_statsinfo` が含まれていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_statsinfo` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_statsinfo` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の PostgreSQL メジャーバージョンが完全に一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_tokenizer",
+      "group": "approved_16",
+      "entityId": "pg_tokenizer",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_tokenizer",
+        "pgDumpRestoreBehavior": "`pg_dump` records extension and index/dictionary metadata for `pg_tokenizer`. Ensure matching extension binaries and dictionary/index dependencies exist on the restore target.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_tokenizer` or PostgreSQL.",
+          "Record the installed `pg_tokenizer` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify the exact PostgreSQL major version matches on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_tokenizer",
+        "pgDumpRestoreBehavior": "`pg_dump` は `pg_tokenizer` の拡張・インデックス・辞書メタデータを記録します。復元先に同一拡張バイナリおよび依存辞書／インデックス前提が揃っていることを確認してください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_tokenizer` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_tokenizer` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の PostgreSQL メジャーバージョンが完全に一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_parquet",
+      "group": "approved_16",
+      "entityId": "pg_parquet",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_parquet",
+        "pgDumpRestoreBehavior": "`pg_dump` captures foreign table/server definitions for `pg_parquet`, NOT the external data files themselves. Back up external data files separately.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `pg_parquet` or PostgreSQL.",
+          "Record the installed `pg_parquet` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "pg_parquet",
+        "pgDumpRestoreBehavior": "`pg_dump` は `pg_parquet` の外部テーブル／サーバ定義のみを出力し、外部データファイル本体は含みません。外部ファイルは別途バックアップしてください。",
+        "preUpgradeBackupChecklist": [
+          "`pg_parquet` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `pg_parquet` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:odbc_fdw",
+      "group": "approved_16",
+      "entityId": "odbc_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "odbc_fdw",
+        "pgDumpRestoreBehavior": "`pg_dump` captures FDW definitions for `odbc_fdw`, NOT remote ODBC databases or Windows DSN settings. Back up DSN configs and remote sources separately.",
+        "preUpgradeBackupChecklist": [
+          "Capture a verified full backup (`pg_dump` / `pg_basebackup`) before upgrading `odbc_fdw` or PostgreSQL.",
+          "Record the installed `odbc_fdw` extension version and database objects referencing it.",
+          "Test restore into an isolated staging Windows PostgreSQL instance before touching production."
+        ],
+        "dataSafetyNotes": "Always verify restored objects, row counts, and extension queries after recovery. Verify target PostgreSQL majors ({{CONFIRMED_PG_MAJORS}}) match on the restore target before running `pg_restore`."
+      },
+      "ja": {
+        "displayName": "odbc_fdw",
+        "pgDumpRestoreBehavior": "`pg_dump` は `odbc_fdw` の FDW 定義のみを出力し、リモート ODBC データベース本体や Windows DSN 設定は含みません。DSN 設定と外部 DB は別途保護してください。",
+        "preUpgradeBackupChecklist": [
+          "`odbc_fdw` または PostgreSQL の更新前に、検証済みのフルバックアップ（`pg_dump` / `pg_basebackup`）を取得してください。",
+          "導入済みの `odbc_fdw` バージョンおよび参照しているデータベースオブジェクトを記録してください。",
+          "本番環境へ適用する前に、隔離された検証用 Windows PostgreSQL インスタンスでリストア試験を行ってください。"
+        ],
+        "dataSafetyNotes": "復旧後は必ず復元オブジェクト・件数・拡張クエリを検証してください。`pg_restore` 実行前に、復元先の対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）が一致することを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgsodium",
+      "group": "not_included_23",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "pgDumpRestoreBehavior": "pgsodium is currently In Progress and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pgsodium is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pgsodium is In Progress, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "pgDumpRestoreBehavior": "pgsodium は現在「対応中」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pgsodium が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応中」の間、pgextwin は pgsodium の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:wrappers",
+      "group": "not_included_23",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "pgDumpRestoreBehavior": "Supabase Wrappers (wrappers) is currently In Progress and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether Supabase Wrappers (wrappers) is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because Supabase Wrappers (wrappers) is In Progress, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "pgDumpRestoreBehavior": "Supabase Wrappers（wrappers） は現在「対応中」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で Supabase Wrappers（wrappers） が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応中」の間、pgextwin は Supabase Wrappers（wrappers） の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:file_textarray_fdw",
+      "group": "not_included_23",
+      "entityId": "file_textarray_fdw",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "file_textarray_fdw",
+        "pgDumpRestoreBehavior": "file_textarray_fdw is currently Planned and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether file_textarray_fdw is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because file_textarray_fdw is Planned, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "file_textarray_fdw",
+        "pgDumpRestoreBehavior": "file_textarray_fdw は現在「対応予定」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で file_textarray_fdw が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応予定」の間、pgextwin は file_textarray_fdw の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_lockout",
+      "group": "not_included_23",
+      "entityId": "pg_lockout",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_lockout",
+        "pgDumpRestoreBehavior": "pg_lockout is currently Planned and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pg_lockout is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pg_lockout is Planned, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pg_lockout",
+        "pgDumpRestoreBehavior": "pg_lockout は現在「対応予定」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pg_lockout が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応予定」の間、pgextwin は pg_lockout の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_prohibit_commands",
+      "group": "not_included_23",
+      "entityId": "pg_prohibit_commands",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_prohibit_commands",
+        "pgDumpRestoreBehavior": "pg_prohibit_commands is currently Planned and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pg_prohibit_commands is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pg_prohibit_commands is Planned, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pg_prohibit_commands",
+        "pgDumpRestoreBehavior": "pg_prohibit_commands は現在「対応予定」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pg_prohibit_commands が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応予定」の間、pgextwin は pg_prohibit_commands の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgroonga",
+      "group": "not_included_23",
+      "entityId": "pgroonga",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PGroonga",
+        "pgDumpRestoreBehavior": "PGroonga is currently Planned and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether PGroonga is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because PGroonga is Planned, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "PGroonga",
+        "pgDumpRestoreBehavior": "PGroonga は現在「対応予定」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で PGroonga が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応予定」の間、pgextwin は PGroonga の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pldotnet",
+      "group": "not_included_23",
+      "entityId": "pldotnet",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PL/.NET",
+        "pgDumpRestoreBehavior": "PL/.NET is currently Planned and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether PL/.NET is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because PL/.NET is Planned, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "PL/.NET",
+        "pgDumpRestoreBehavior": "PL/.NET は現在「対応予定」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で PL/.NET が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応予定」の間、pgextwin は PL/.NET の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:semver",
+      "group": "not_included_23",
+      "entityId": "semver",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "semver",
+        "pgDumpRestoreBehavior": "semver is currently Planned and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether semver is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because semver is Planned, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "semver",
+        "pgDumpRestoreBehavior": "semver は現在「対応予定」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で semver が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応予定」の間、pgextwin は semver の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:sslutils",
+      "group": "not_included_23",
+      "entityId": "sslutils",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sslutils",
+        "pgDumpRestoreBehavior": "sslutils is currently Planned and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether sslutils is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because sslutils is Planned, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "sslutils",
+        "pgDumpRestoreBehavior": "sslutils は現在「対応予定」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で sslutils が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応予定」の間、pgextwin は sslutils の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:asp_bluefin",
+      "group": "not_included_23",
+      "entityId": "asp_bluefin",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ASP Bluefin",
+        "pgDumpRestoreBehavior": "ASP Bluefin is currently Ineligible by Terms and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether ASP Bluefin is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because ASP Bluefin is Ineligible by Terms, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "ASP Bluefin",
+        "pgDumpRestoreBehavior": "ASP Bluefin は現在「条件により収録不可」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で ASP Bluefin が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「条件により収録不可」の間、pgextwin は ASP Bluefin の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:citus",
+      "group": "not_included_23",
+      "entityId": "citus",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Citus",
+        "pgDumpRestoreBehavior": "Citus is currently Ineligible by Terms and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether Citus is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because Citus is Ineligible by Terms, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "Citus（Microsoft）",
+        "pgDumpRestoreBehavior": "Citus（Microsoft） は現在「条件により収録不可」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で Citus（Microsoft） が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「条件により収録不可」の間、pgextwin は Citus（Microsoft） の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_language_pack",
+      "group": "not_included_23",
+      "entityId": "edb_language_pack",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB Language Pack",
+        "pgDumpRestoreBehavior": "EDB Language Pack is currently Ineligible by Terms and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether EDB Language Pack is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because EDB Language Pack is Ineligible by Terms, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "EDB Language Pack",
+        "pgDumpRestoreBehavior": "EDB Language Pack は現在「条件により収録不可」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で EDB Language Pack が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「条件により収録不可」の間、pgextwin は EDB Language Pack の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:plpgsql_sec",
+      "group": "not_included_23",
+      "entityId": "plpgsql_sec",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "plpgsql_sec",
+        "pgDumpRestoreBehavior": "plpgsql_sec is currently Ineligible by Terms and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether plpgsql_sec is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because plpgsql_sec is Ineligible by Terms, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "plpgsql_sec",
+        "pgDumpRestoreBehavior": "plpgsql_sec は現在「条件により収録不可」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で plpgsql_sec が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「条件により収録不可」の間、pgextwin は plpgsql_sec の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:timescaledb_toolkit",
+      "group": "not_included_23",
+      "entityId": "timescaledb_toolkit",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "TimescaleDB Toolkit",
+        "pgDumpRestoreBehavior": "TimescaleDB Toolkit is currently Ineligible by Terms and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether TimescaleDB Toolkit is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because TimescaleDB Toolkit is Ineligible by Terms, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "TimescaleDB Toolkit",
+        "pgDumpRestoreBehavior": "TimescaleDB Toolkit は現在「条件により収録不可」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で TimescaleDB Toolkit が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「条件により収録不可」の間、pgextwin は TimescaleDB Toolkit の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:documentdb",
+      "group": "not_included_23",
+      "entityId": "documentdb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "DocumentDB",
+        "pgDumpRestoreBehavior": "DocumentDB is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether DocumentDB is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because DocumentDB is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "DocumentDB",
+        "pgDumpRestoreBehavior": "DocumentDB は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で DocumentDB が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は DocumentDB の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_commercial_tools",
+      "group": "not_included_23",
+      "entityId": "edb_commercial_tools",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB commercial tools",
+        "pgDumpRestoreBehavior": "EDB commercial tools is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether EDB commercial tools is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because EDB commercial tools is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "EDB 商用ツール",
+        "pgDumpRestoreBehavior": "EDB 商用ツール は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で EDB 商用ツール が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は EDB 商用ツール の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:periods",
+      "group": "not_included_23",
+      "entityId": "periods",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "periods",
+        "pgDumpRestoreBehavior": "periods is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether periods is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because periods is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "periods",
+        "pgDumpRestoreBehavior": "periods は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で periods が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は periods の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_mooncake",
+      "group": "not_included_23",
+      "entityId": "pg_mooncake",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_mooncake",
+        "pgDumpRestoreBehavior": "pg_mooncake is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pg_mooncake is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pg_mooncake is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pg_mooncake",
+        "pgDumpRestoreBehavior": "pg_mooncake は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pg_mooncake が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は pg_mooncake の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_net",
+      "group": "not_included_23",
+      "entityId": "pg_net",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_net",
+        "pgDumpRestoreBehavior": "pg_net is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pg_net is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pg_net is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pg_net",
+        "pgDumpRestoreBehavior": "pg_net は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pg_net が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は pg_net の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgagent",
+      "group": "not_included_23",
+      "entityId": "pgagent",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgAgent",
+        "pgDumpRestoreBehavior": "pgAgent is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pgAgent is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pgAgent is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pgAgent",
+        "pgDumpRestoreBehavior": "pgAgent は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pgAgent が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は pgAgent の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:postgresql_minor_updates",
+      "group": "not_included_23",
+      "entityId": "postgresql_minor_updates",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PostgreSQL server installers and minor updates",
+        "pgDumpRestoreBehavior": "PostgreSQL server installers and minor updates is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether PostgreSQL server installers and minor updates is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because PostgreSQL server installers and minor updates is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "PostgreSQL 本体・マイナー更新用インストーラー",
+        "pgDumpRestoreBehavior": "PostgreSQL 本体・マイナー更新用インストーラー は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で PostgreSQL 本体・マイナー更新用インストーラー が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は PostgreSQL 本体・マイナー更新用インストーラー の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:vectors",
+      "group": "not_included_23",
+      "entityId": "vectors",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgvecto.rs (vectors)",
+        "pgDumpRestoreBehavior": "pgvecto.rs (vectors) is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pgvecto.rs (vectors) is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pgvecto.rs (vectors) is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pgvecto.rs（vectors）",
+        "pgDumpRestoreBehavior": "pgvecto.rs（vectors） は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pgvecto.rs（vectors） が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は pgvecto.rs（vectors） の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "not_included_23:zombodb",
+      "group": "not_included_23",
+      "entityId": "zombodb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ZomboDB",
+        "pgDumpRestoreBehavior": "ZomboDB is currently Out of Scope and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether ZomboDB is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because ZomboDB is Out of Scope, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "ZomboDB",
+        "pgDumpRestoreBehavior": "ZomboDB は現在「対象外」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で ZomboDB が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対象外」の間、pgextwin は ZomboDB の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:wrappers",
+      "group": "in_progress_2",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "pgDumpRestoreBehavior": "Supabase Wrappers (wrappers) is currently In Progress and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether Supabase Wrappers (wrappers) is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because Supabase Wrappers (wrappers) is In Progress, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "pgDumpRestoreBehavior": "Supabase Wrappers（wrappers） は現在「対応中」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で Supabase Wrappers（wrappers） が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応中」の間、pgextwin は Supabase Wrappers（wrappers） の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:pgsodium",
+      "group": "in_progress_2",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "pgDumpRestoreBehavior": "pgsodium is currently In Progress and not distributed by pgextwin. Confirm backup/restore behavior directly against the official upstream documentation.",
+        "preUpgradeBackupChecklist": [
+          "Confirm whether pgsodium is actually installed outside pgextwin in your environment.",
+          "Back up affected databases and external configuration files using upstream-recommended procedures before upgrades.",
+          "Do not assume pgextwin packages will be available to satisfy `CREATE EXTENSION` during restore."
+        ],
+        "dataSafetyNotes": "Because pgsodium is In Progress, pgextwin does not provide recovery packaging or backup/restore guarantees for it."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "pgDumpRestoreBehavior": "pgsodium は現在「対応中」であり pgextwin から配布されていません。バックアップ・リストア時の挙動は公式上流ドキュメントで直接確認してください。",
+        "preUpgradeBackupChecklist": [
+          "利用環境に pgextwin 外で pgsodium が導入されていないか確認してください。",
+          "更新前に対象データベースと外部設定ファイルを上流推奨手順でバックアップしてください。",
+          "復元時の `CREATE EXTENSION` を pgextwin パッケージで満たせる前提にしないでください。"
+        ],
+        "dataSafetyNotes": "「対応中」の間、pgextwin は pgsodium の復旧用パッケージやバックアップ・リストア保証を提供しません。"
+      }
+    }
+  ]
+}
