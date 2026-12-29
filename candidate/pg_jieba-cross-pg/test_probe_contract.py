@@ -8,9 +8,9 @@ def suite(pins_text, workflow, probe, baseline_build):
     pins = json.loads(pins_text)
     class Contract(unittest.TestCase):
         def test_major_choices(self):
-            self.assertEqual(set(pins["sdk"]), {"15", "16", "17", "19"})
-            self.assertIn("options: ['15', '16', '17', '19']", workflow)
-            self.assertIn("ValidateSet('15','16','17','19')", probe)
+            self.assertEqual(set(pins["sdk"]), {"15", "16", "17", "18", "19"})
+            self.assertIn("options: ['18']", workflow)
+            self.assertIn("ValidateSet('18')", probe)
             self.assertNotIn("matrix:", workflow)
             self.assertNotIn("pull_request:", workflow)
             self.assertNotIn("push:", workflow)
@@ -35,6 +35,7 @@ def suite(pins_text, workflow, probe, baseline_build):
                 "15": ("15.20", "1", "6fbe06a1c3d63494baa7a76ad6426968fa5b6cfdd37fbfd5c2febd3be748eb09", 1788, 52323973985),
                 "16": ("16.16", "1", "5c0d06f3d26a929ecb36dd931409f1e51a4181355794a259b90aae8bffc57a9f", 1787, 52323516529),
                 "17": ("17.12", "4", "a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08", 1783, 52321614021),
+                "18": ("18.7", "4", "c9bf7cec5fc3943bd89a3212db22d23394b1b14fa021432395bd1cbd05e77347", 1785, 52322250222),
                 "19": ("19.0", "1", "bc397f1e58f018e364262074c2e9d960f6169e7436892dbe6e73313d1bb201ff", 1786, 52323062198),
             }
             for major, (ver, rev, digest, pr, run) in expect.items():
@@ -67,6 +68,17 @@ def suite(pins_text, workflow, probe, baseline_build):
             self.assertIn("$hash -cne $info.zipSha256", probe)
             self.assertIn("Compress-Archive", baseline_build)
             self.assertIn("psql.exe", baseline_build)
+
+        def test_existing_functional_contract_connection(self):
+            self.assertEqual(pins["functionalSource"]["pr"], 1877)
+            self.assertEqual(len(pins["functionalSource"]["files"]), 3)
+            self.assertIn("functional-contract", probe)
+            self.assertIn("CREATE DATABASE pg_jieba_contract", probe)
+            self.assertIn("functional-smoke", probe)
+            self.assertIn("functionalChecksPassed = 9", probe)
+            self.assertIn("functional-stop", probe)
+            self.assertIn("validate-test-contract.py", workflow)
+            self.assertFalse(pins["functionalSource"]["centralFormalReady"])
 
         def test_cleanup_and_unapproved_scope(self):
             self.assertIn("[Guid]::NewGuid()", probe)
