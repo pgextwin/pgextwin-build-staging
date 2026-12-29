@@ -1,0 +1,64 @@
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory=$true)][string]$PgRoot,
+ [Parameter(Mandatory=$true)][string]$UpstreamDir,
+ [Parameter(Mandatory=$true)][string]$BuildOutputDir,
+ [Parameter(Mandatory=$true)][int]$PostgreSqlMajor
+)
+Set-StrictMode -Version Latest
+$ErrorActionPreference='Stop'
+$c=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'central-input.json') -Raw | ConvertFrom-Json
+function N([string]$Exe,[string[]]$Argv) { & $Exe @Argv | Out-Host; if ($LASTEXITCODE -ne 0) { throw "$Exe exit $LASTEXITCODE" } }
+function Digest($p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Blob($p,$expected) { if ((git hash-object -- $p).Trim() -cne $expected -or $LASTEXITCODE -ne 0) { throw "source blob mismatch: $p" } }
+if ($PostgreSqlMajor -ne 18 -or -not $c.candidateOnly -or $c.formalPackageReady) { throw 'wrong fixed PG18 candidate scope' }
+$pgConfig=Join-Path $PgRoot 'bin/pg_config.exe'
+if ((& $pgConfig --version).Trim() -cne $c.pgVersion -or $LASTEXITCODE -ne 0) { throw 'wrong pinned PG18' }
+if ((& rustc --version | Out-String).Trim() -notmatch ('^rustc '+[regex]::Escape($c.rust)+'\b') -or $LASTEXITCODE -ne 0) { throw 'wrong Rust toolchain' }
+$tools=@{pgrx=$c.pgrx;about=$c.cargoAbout;deny=$c.cargoDeny}
+foreach ($tool in $tools.Keys) {
+ $v=(& cargo $tool --version | Out-String).Trim()
+ if ($LASTEXITCODE -ne 0 -or $v -notmatch ('\b'+[regex]::Escape($tools[$tool])+'\b')) { throw "wrong cargo tool: $tool" }
+}
+if (-not $env:CARGO_HOME -or -not $env:PGRX_HOME -or -not (Get-Command dumpbin -ErrorAction SilentlyContinue)) { throw 'candidate tool context not supplied' }
+if (Test-Path -LiteralPath (Join-Path $BuildOutputDir 'Release')) { throw 'candidate Release output must be new' }
+$work=[IO.Directory]::CreateTempSubdirectory('pgextwin-jsonschema-central-').FullName
+$oldOffline=$env:CARGO_NET_OFFLINE
+Push-Location -LiteralPath $UpstreamDir
+try {
+ if ((git rev-parse HEAD).Trim() -cne $c.sourceCommit -or $LASTEXITCODE -ne 0) { throw 'source commit mismatch' }
+ Blob 'Cargo.toml' $c.manifestBlob
+ Blob 'pg_jsonschema.control' $c.controlBlob
+ Blob 'LICENSE' $c.rootLicenseBlob
+ Blob 'Cargo.lock' $c.lockBlob
+ $lock=Digest 'Cargo.lock'
+ $count=@(Select-String -LiteralPath 'Cargo.lock' -Pattern '^\[\[package\]\]$').Count
+ if ($lock -cne $c.lockSha256 -or $count -ne $c.lockPackages -or (Get-Item -LiteralPath 'Cargo.lock').Length -ne $c.lockBytes) { throw 'fixed lock SHA/count/bytes mismatch' }
+ N cargo @('pgrx','init','--pg18',$pgConfig,'--no-run')
+ N cargo @('fetch','--locked')
+ if ((Digest 'Cargo.lock') -cne $lock) { throw 'lock changed after fetch' }
+ $env:CARGO_NET_OFFLINE='true'
+ $out=Join-Path $work 'packages'
+ New-Item -ItemType Directory -Path $out | Out-Null
+ # pgrx 0.16.1 package has no direct --locked switch; retain the proven locked fetch, offline build and byte-identical postcheck.
+ N cargo @('pgrx','package','--manifest-path','Cargo.toml','--package','pg_jsonschema','--pg-config',$pgConfig,'--out-dir',$out,'--target','x86_64-pc-windows-msvc','--no-default-features','--features','pg18')
+ if ((Digest 'Cargo.lock') -cne $lock) { throw 'lock changed after package' }
+ $dlls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter 'pg_jsonschema.dll')
+ $ctls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter 'pg_jsonschema.control')
+ $sqls=@(Get-ChildItem -LiteralPath $out -Recurse -File -Filter 'pg_jsonschema--*.sql')
+ if ($dlls.Count -ne 1 -or $ctls.Count -ne 1 -or $sqls.Count -ne 1 -or $sqls[0].Name -cne 'pg_jsonschema--0.3.4.sql') { throw 'fixed three-file release payload missing/ambiguous' }
+ $image=(& dumpbin /headers $dlls[0].FullName | Out-String)
+ if ($LASTEXITCODE -ne 0 -or $image -notmatch '8664 machine [(]x64[)]') { throw 'DLL not x64' }
+ $releaseDir=Join-Path $BuildOutputDir 'Release'
+ New-Item -ItemType Directory -Path $releaseDir | Out-Null
+ foreach ($f in @($dlls[0],$ctls[0],$sqls[0])) {
+  $destination=Join-Path $releaseDir $f.Name
+  Copy-Item -LiteralPath $f.FullName -Destination $destination
+  if ((Digest $destination) -cne (Digest $f.FullName)) { throw 'adapter output byte mismatch' }
+ }
+ return [ordered]@{lock=@{sha256=$lock;packages=$count;bytes=$c.lockBytes;mode='upstream-lock'};adapterOutputMembers=3;adapterOutputExact=3;adapterDllX64=$true}
+} finally {
+ Pop-Location
+ $env:CARGO_NET_OFFLINE=$oldOffline
+ Remove-Item -LiteralPath $work -Recurse -Force
+}
