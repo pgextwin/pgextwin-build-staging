@@ -1,0 +1,135 @@
+name: zhparser PG19 hang isolation candidate (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        options: ['19']
+        required: true
+      expected_commit:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Bind exact diagnostic frame
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/rehearsal/zhparser-pg19-hang-fix-v1' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:PG_MAJOR -cne '19' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') { throw 'single-frame identity mismatch' }
+          git config --global core.autocrlf false
+          git config --global core.symlinks false
+          [ordered]@{candidateOnly=$true;officialInclusion=$false;publication=$false;signature=$false;rawPackageUploaded=$false;status='HOLD';phase='prepare';pgMajor=19;head=$env:GITHUB_SHA;runId=$env:GITHUB_RUN_ID;sourceBase='c6cfdf6f76233d0cc980f05728dcc772ff32b076';patchSha256='3a5762459cb50a93e8764836741d3e6227a6563abd32ede163d489900d588887';cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\zhparser-pg19-hang-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check out exact unsuccessful public Build preimage
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: c6cfdf6f76233d0cc980f05728dcc772ff32b076
+          path: build-overlay
+          persist-credentials: false
+      - name: Apply diagnostic overlay
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $patch = (Resolve-Path -LiteralPath 'candidate/zhparser-pg19-hang-fix/candidate.patch').Path
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne '3a5762459cb50a93e8764836741d3e6227a6563abd32ede163d489900d588887') { throw 'candidate patch bytes differ' }
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'c6cfdf6f76233d0cc980f05728dcc772ff32b076') { throw 'Build preimage differs' }
+          git -C build-overlay apply --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Build patch preimage differs' }
+          git -C build-overlay apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Build patch failed' }
+          git -C build-overlay apply --reverse --check $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Build patch reverse check failed' }
+          git -C build-overlay add -- scripts/central-package.py extensions/zhparser/tests/smoke-test.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'scratch git add failed' }
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary PG19 zhparser diagnostic overlay'
+          if ($LASTEXITCODE -ne 0) { throw 'scratch git commit failed' }
+          $overlay = (git -C build-overlay rev-parse HEAD).Trim()
+          "ZHPARSER_OVERLAY_COMMIT=$overlay" >> $env:GITHUB_ENV
+      - name: Check out exact upstream zhparser source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: amutu/zhparser
+          ref: dd292fd591edbcb7ebee79d3c3cdc969e9cddced
+          path: build-overlay/upstream
+          persist-credentials: false
+      - name: Check out exact upstream SCWS source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: hightman/scws
+          ref: a04ef5e655213eb6b07fb57761d0eac72c281ad4
+          path: build-overlay/upstream-scws
+          persist-credentials: false
+      - name: Resolve existing PG19 matrix and install central SDK
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) { throw 'schema validator setup failed' }
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/zhparser/tests/test-contract.json --extension-config extensions/zhparser/extension.json --repository-root extensions/zhparser
+          if ($LASTEXITCODE -ne 0) { throw 'Test Contract v2 failed' }
+          $oldOutput = $env:GITHUB_OUTPUT
+          $resolveFile = Join-Path $env:RUNNER_TEMP 'zhparser-pg19-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT = $resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/zhparser/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '19'
+          } finally { $env:GITHUB_OUTPUT = $oldOutput }
+          $line = @(Get-Content -LiteralPath $resolveFile | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'matrix output differs' }
+          $rows = @((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 19 -or $rows[0].upstreamCommit -cne 'dd292fd591edbcb7ebee79d3c3cdc969e9cddced') { throw 'PG19 matrix differs' }
+          $row = $rows[0]
+          "ZHPARSER_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing central adapter, smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $receiptPath = "$env:RUNNER_TEMP\zhparser-pg19-hang-receipt.json"
+          $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase = 'build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+          $buildRoot = $PWD.Path
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir (Join-Path $buildRoot 'upstream') -ExtensionPath 'extensions/zhparser' -ExtensionConfigPath 'extensions/zhparser/extension.json' -ExtensionName zhparser -UpstreamRepository amutu/zhparser -MatrixJson $env:ZHPARSER_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:ZHPARSER_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/zhparser-pg19-hang-probe.yml' -VerifyLicense $true -ValidateMetadata
+          if ($LASTEXITCODE -ne 0) { throw 'central build failed' }
+          $zip = Join-Path $buildRoot 'dist/zhparser-v2.3-pg19-windows-x64.zip'
+          $item = Get-Item -LiteralPath $zip
+          $receipt.packageBytes = $item.Length
+          $receipt.packageSha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.phase = 'complete'
+          $receipt.status = 'PASS'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+      - name: Remove exact unsigned scratch package
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $receiptPath = "$env:RUNNER_TEMP\zhparser-pg19-hang-receipt.json"
+          $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -AsHashtable
+          $zip = Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/zhparser-v2.3-pg19-windows-x64.zip'
+          if (Test-Path -LiteralPath $zip -PathType Leaf) { Remove-Item -LiteralPath $zip -Force }
+          $receipt.cleanup = !(Test-Path -LiteralPath $zip)
+          if (!$receipt.cleanup) { $receipt.status='HOLD' }
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding utf8NoBOM
+          if (!$receipt.cleanup) { throw 'scratch package cleanup incomplete' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: zhparser-pg19-hang-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/zhparser-pg19-hang-receipt.json
+          retention-days: 7
+          if-no-files-found: error
