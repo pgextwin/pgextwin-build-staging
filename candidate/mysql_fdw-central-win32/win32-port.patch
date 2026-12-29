@@ -1,0 +1,88 @@
+diff --git a/mysql_fdw.c b/mysql_fdw.c
+index 59e2c43..f652897 100644
+--- a/mysql_fdw.c
++++ b/mysql_fdw.c
+@@ -19,12 +19,46 @@
+  */
+ #include "mysql_fdw.h"
+ 
++#ifdef _WIN32
++#include <windows.h>
++/* Windows: load libmariadb.dll (LGPL-2.1, separate DLL) at runtime,
++ * mirroring the POSIX dlopen design.  Try the normal search path first,
++ * then the directory containing this extension DLL. */
++static void *
++mysql_win32_load_library(const char *name)
++{
++	HMODULE handle = LoadLibraryA(name);
++	char path[MAX_PATH];
++	HMODULE self = NULL;
++	char *slash;
++
++	if (handle != NULL)
++		return handle;
++	if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
++							GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
++							(LPCSTR) mysql_win32_load_library, &self))
++		return NULL;
++	if (GetModuleFileNameA(self, path, sizeof(path)) == 0)
++		return NULL;
++	slash = strrchr(path, '\\');
++	if (slash == NULL)
++		return NULL;
++	strcpy(slash + 1, name);
++	return LoadLibraryExA(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
++}
++#define dlopen(name, flags) mysql_win32_load_library(name)
++#define dlsym(handle, name) ((void *) GetProcAddress((HMODULE) (handle), (name)))
++#define dlerror() "LoadLibrary/GetProcAddress failed for libmariadb.dll"
++#define RTLD_LAZY 0
++#define RTLD_DEEPBIND 0
++#else
+ #include <dlfcn.h>
++#include <unistd.h>
++#endif
+ #include <errmsg.h>
+ #include <mysql.h>
+ #include <stdio.h>
+ #include <sys/stat.h>
+-#include <unistd.h>
+ 
+ #include "access/htup_details.h"
+ #include "access/sysattr.h"
+@@ -179,7 +213,7 @@ enum FdwPathPrivateIndex
+ };
+ 
+ extern PGDLLEXPORT void _PG_init(void);
+-extern Datum mysql_fdw_handler(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum mysql_fdw_handler(PG_FUNCTION_ARGS);
+ 
+ PG_FUNCTION_INFO_V1(mysql_fdw_handler);
+ PG_FUNCTION_INFO_V1(mysql_fdw_version);
+diff --git a/mysql_query.c b/mysql_query.c
+index 77aab17..3c89db8 100644
+--- a/mysql_query.c
++++ b/mysql_query.c
+@@ -23,7 +23,9 @@
+ #include <math.h>
+ #include <stdio.h>
+ #include <sys/stat.h>
++#ifndef _WIN32
+ #include <unistd.h>
++#endif
+ 
+ #include "access/htup_details.h"
+ #include "catalog/pg_type.h"
+diff --git a/option.c b/option.c
+index 4a4a6af..2ab77a9 100644
+--- a/option.c
++++ b/option.c
+@@ -71,7 +71,7 @@ static struct MySQLFdwOption valid_options[] =
+ 	{NULL, InvalidOid}
+ };
+ 
+-extern Datum mysql_fdw_validator(PG_FUNCTION_ARGS);
++extern PGDLLEXPORT Datum mysql_fdw_validator(PG_FUNCTION_ARGS);
+ 
+ PG_FUNCTION_INFO_V1(mysql_fdw_validator);
+ 

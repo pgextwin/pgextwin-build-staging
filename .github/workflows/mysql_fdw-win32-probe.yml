@@ -1,0 +1,172 @@
+name: mysql_fdw PG18 central functional candidate (unsigned)
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        type: choice
+        required: true
+        options: ['18']
+      expected_commit:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Verify the exact single frame and initialize receipt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/mysql-fdw-pg18-central-contract' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:PG_MAJOR -cne '18' -or $env:EXPECTED_COMMIT -cnotmatch '^[a-f0-9]{40}$') {throw 'Candidate identity mismatch'}
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+          [ordered]@{status='HOLD';phase='prepare';candidateOnly=$true;head=$env:GITHUB_SHA;pgMajor=18;buildBase='0ebbc9fe457fad6b37597a4c4fe38538906c2db8';runId=$env:GITHUB_RUN_ID;installCount=0;zipCount=0;nativeSmoke=$null;k4LicenseCount=0;nativeBuild=$null;formalRedistribution=$false;historicalAggregateOriginalSupplied=$false;rawPackageUploaded=$false;signature=$false;formalInclusion=$false;cleanup=$false} | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\mysql-central-receipt.json" -Encoding utf8NoBOM
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Checkout exact existing Build source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: '0ebbc9fe457fad6b37597a4c4fe38538906c2db8'
+          path: build-overlay
+          persist-credentials: false
+      - name: Prepare only this extension in scratch Build checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne '0ebbc9fe457fad6b37597a4c4fe38538906c2db8') {throw 'Build base mismatch'}
+          $src=(Resolve-Path -LiteralPath 'candidate/mysql_fdw-central-win32').Path
+          $dst=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/mysql_fdw'
+          if (Test-Path -LiteralPath $dst) {throw 'Unexpected existing extension'}
+          Copy-Item -LiteralPath $src -Destination $dst -Recurse
+          foreach ($member in @(Get-ChildItem -LiteralPath $src -Recurse -File -Force)) {
+            $path=Join-Path $dst ([IO.Path]::GetRelativePath($src,$member.FullName))
+            if ((Get-FileHash -LiteralPath $member.FullName).Hash -cne (Get-FileHash -LiteralPath $path).Hash) {throw 'Overlay byte mismatch'}
+          }
+          git -C build-overlay add -- extensions/mysql_fdw
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch git add failed'}
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary PG18 mysql_fdw fixture overlay'
+          if ($LASTEXITCODE -ne 0) {throw 'Scratch Git commit failed'}
+          "MYSQL_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+          python -B candidate/mysql_fdw-central-win32/tests/test_candidate_inputs.py
+          if ($LASTEXITCODE -ne 0) {throw 'Candidate input tests failed'}
+      - name: Checkout exact upstream mysql_fdw source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: EnterpriseDB/mysql_fdw
+          ref: 'de822edd6c1229677d9a9174d2d3b10082d59d24'
+          path: upstream-mysql
+          persist-credentials: false
+      - name: Checkout only pinned dynamic Schannel MariaDB Connector/C source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: mariadb-corporation/mariadb-connector-c
+          ref: '660ebb9518d6aad20d2aa09386909880a3d6ae06'
+          path: build-overlay/extensions/mysql_fdw/build/mariadb-source
+          persist-credentials: false
+      - name: Resolve existing central matrix and Test Contract v2
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) {throw 'Existing schema validator setup failed'}
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/mysql_fdw/tests/test-contract.json --extension-config extensions/mysql_fdw/extension.json --repository-root extensions/mysql_fdw
+          if ($LASTEXITCODE -ne 0) {throw 'Test Contract v2 failed'}
+          $oldOutput=$env:GITHUB_OUTPUT
+          $resolveFile=Join-Path $env:RUNNER_TEMP 'mysql-central-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT=$resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/mysql_fdw/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors '18'
+          } finally {$env:GITHUB_OUTPUT=$oldOutput}
+          $line=@(Get-Content -LiteralPath $resolveFile | Where-Object {$_.StartsWith('matrix=')})
+          if ($line.Count -ne 1) {throw 'Matrix output differs'}
+          $rows=@((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne 18 -or $rows[0].minor -cne '18.7' -or $rows[0].chocolateyVersion -cne '18.7.1' -or $rows[0].upstreamCommit -cne 'de822edd6c1229677d9a9174d2d3b10082d59d24') {throw 'PG18 matrix differs'}
+          $row=$rows[0]
+          "MYSQL_MATRIX=$($row | ConvertTo-Json -Depth 10 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
+          & ./scripts/install-postgresql.ps1 -Major $row.major -ChocolateyPackage $row.chocolateyPackage -ChocolateyVersion $row.chocolateyVersion -TestPort $row.testPort
+      - name: Run existing central build, K4, functional smoke and unsigned finalizer
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\mysql-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.phase='build-smoke-finalize'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          $buildRoot=$PWD.Path
+          $upstream=Join-Path $env:GITHUB_WORKSPACE 'upstream-mysql'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/mysql_fdw' -ExtensionConfigPath 'extensions/mysql_fdw/extension.json' -ExtensionName mysql_fdw -UpstreamRepository EnterpriseDB/mysql_fdw -MatrixJson $env:MYSQL_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:MYSQL_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/mysql_fdw-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit 'de822edd6c1229677d9a9174d2d3b10082d59d24' -ValidateMetadata
+          $native=Join-Path $buildRoot 'extensions/mysql_fdw/build/mysql-functional.json'
+          $receipt.nativeSmoke=Get-Content -LiteralPath $native -Raw | ConvertFrom-Json -AsHashtable
+          if ($receipt.nativeSmoke.status -cne 'pass' -or $receipt.nativeSmoke.functionalAssertions.Count -ne 8 -or !$receipt.nativeSmoke.pgScratchRemoved -or $receipt.nativeSmoke.liveMySqlConnectionTested -or $receipt.nativeSmoke.authPluginsTested -or $receipt.nativeSmoke.tlsHandshakeTested) {throw 'Native functional receipt differs'}
+          $receipt.nativeBuild=Get-Content -LiteralPath 'extensions/mysql_fdw/build/mysql-build.json' -Raw | ConvertFrom-Json -AsHashtable
+          if (!$receipt.nativeBuild.schannelDynamic -or !$receipt.nativeBuild.runtimeLoadedMariaDb -or $receipt.nativeBuild.zstdFound -or $receipt.nativeBuild.bundledZlib -cne '1.3.1') {throw 'MariaDB build receipt differs'}
+          $manifest=Get-Content -LiteralPath 'extensions/mysql_fdw/extension.json' -Raw | ConvertFrom-Json
+          $zip=Join-Path $buildRoot 'dist/mysql_fdw-v2.10.0-pg18-windows-x64.zip'
+          $expected=@($manifest.packaging.files | Where-Object {'zip' -cin $_.targets} | ForEach-Object destination)+@('PACKAGE-INFO.txt','PACKAGE-INFO.json')
+          $expectedInstall=@($manifest.packaging.files | Where-Object {'install' -cin $_.targets} | ForEach-Object destination)
+          $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $names=@($archive.Entries | Where-Object {!$_.FullName.EndsWith('/')} | ForEach-Object FullName)
+            if ($names.Count -ne 15 -or $expected.Count -ne 15 -or (Compare-Object $expected $names -CaseSensitive)) {throw 'ZIP roster differs'}
+            $install=@($names | Where-Object {$_ -match '^(?:lib/|share/extension/)'})
+            if ($install.Count -ne 9 -or (Compare-Object $expectedInstall $install -CaseSensitive)) {throw 'Install roster differs'}
+            $digests=@()
+            foreach ($item in @(
+              @{name='licenses/mysql_fdw-LICENSE';sha='cb956eb026d2b940af22028d5f81894964cd9f150556d2ec16b75f829b2f3227'},
+              @{name='licenses/MariaDB-COPYING.LIB';sha='dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551'},
+              @{name='licenses/zlib-LICENSE';sha='845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243'},
+              @{name='THIRD-PARTY-NOTICES.txt';sha='3fb609764938b6beb237e598e7907aed3df7efa639282377483bab084003f443'},
+              @{name='lib/mysql_fdw.dll';sha=$receipt.nativeBuild.mysqlFdW},
+              @{name='lib/libmariadb.dll';sha=$receipt.nativeBuild.mariaDb}
+            )) {
+              $stream=$archive.GetEntry($item.name).Open()
+              try {
+                $actual=(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($actual -cne $item.sha) {throw 'Pinned license or native DLL byte mismatch'}
+                if ($item.name -notmatch '^lib/') {$digests+=@{name=$item.name;sha256=$actual}}
+              } finally {$stream.Dispose()}
+            }
+            $receipt.k4Licenses=$digests
+            $receipt.k4LicenseCount=$digests.Count
+            $receipt.installCount=$install.Count
+            $receipt.zipCount=$names.Count
+          } finally {$archive.Dispose()}
+          $receipt.zipBytes=(Get-Item -LiteralPath $zip).Length
+          $receipt.zipSha256=(Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.status='PASS'
+          $receipt.phase='complete'
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+      - name: Remove exact candidate ZIP and native receipts
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $rp="$env:RUNNER_TEMP\mysql-central-receipt.json"
+          $receipt=Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $zip=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/dist/mysql_fdw-v2.10.0-pg18-windows-x64.zip'
+          $native=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/mysql_fdw/build/mysql-functional.json'
+          $buildReceipt=Join-Path $env:GITHUB_WORKSPACE 'build-overlay/extensions/mysql_fdw/build/mysql-build.json'
+          foreach ($path in @($zip,$native,$buildReceipt)) {if (Test-Path -LiteralPath $path -PathType Leaf) {Remove-Item -LiteralPath $path -Force}}
+          $receipt.cleanup=!(Test-Path -LiteralPath $zip) -and !(Test-Path -LiteralPath $native) -and !(Test-Path -LiteralPath $buildReceipt)
+          if (!$receipt.cleanup) {$receipt.status='HOLD'}
+          $receipt | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          if (!$receipt.cleanup) {throw 'Scratch ZIP cleanup incomplete'}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: mysql-fdw-pg18-central-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/mysql-central-receipt.json
+          if-no-files-found: error
+          retention-days: 7

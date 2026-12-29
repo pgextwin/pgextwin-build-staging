@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "name": "mysql_fdw",
+  "upstream": {
+    "repository": "EnterpriseDB/mysql_fdw",
+    "ref": "REL-2_10_0",
+    "version": "2.10.0",
+    "commit": "de822edd6c1229677d9a9174d2d3b10082d59d24"
+  },
+  "postgresql": {
+    "majors": [
+      18
+    ]
+  },
+  "windows": {
+    "architecture": "x64"
+  },
+  "build": {
+    "distribution": "dll-sql"
+  },
+  "adapter": {
+    "path": "adapter.ps1"
+  },
+  "packaging": {
+    "sqlVersion": "1.2",
+    "files": [
+      {
+        "source": "buildOutput",
+        "path": "mysql_fdw.dll",
+        "destination": "lib/mysql_fdw.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "buildOutput",
+        "path": "libmariadb.dll",
+        "destination": "lib/libmariadb.dll",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "mysql_fdw.control",
+        "destination": "share/extension/mysql_fdw.control",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "mysql_fdw--1.2.sql",
+        "destination": "share/extension/mysql_fdw--1.2.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "mysql_fdw--1.1.sql",
+        "destination": "share/extension/mysql_fdw--1.1.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "mysql_fdw--1.0.sql",
+        "destination": "share/extension/mysql_fdw--1.0.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "mysql_fdw--1.1--1.2.sql",
+        "destination": "share/extension/mysql_fdw--1.1--1.2.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "mysql_fdw--1.0--1.1.sql",
+        "destination": "share/extension/mysql_fdw--1.0--1.1.sql",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "upstream",
+        "path": "mysql_fdw_pushdown.config",
+        "destination": "share/extension/mysql_fdw_pushdown.config",
+        "targets": [
+          "install",
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/mysql_fdw-LICENSE",
+        "destination": "licenses/mysql_fdw-LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/MariaDB-COPYING.LIB",
+        "destination": "licenses/MariaDB-COPYING.LIB",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/zlib-LICENSE",
+        "destination": "licenses/zlib-LICENSE",
+        "targets": [
+          "zip"
+        ]
+      },
+      {
+        "source": "license",
+        "path": "licenses/THIRD-PARTY-NOTICES.txt",
+        "destination": "THIRD-PARTY-NOTICES.txt",
+        "targets": [
+          "zip"
+        ]
+      }
+    ],
+    "packageInfo": [
+      "mysql_fdw Windows x64 (candidate-only pgextwin package)",
+      "Upstream repository: {upstreamRepository}",
+      "Upstream ref: {upstreamRef}",
+      "Upstream commit: {upstreamCommit}",
+      "Version: {version}",
+      "PostgreSQL major: {pgMajor}",
+      "PostgreSQL tested: {pgTested}",
+      "Architecture: {architecture}",
+      "Compiler: MSVC x64",
+      "License: PostgreSQL License; separate dynamically loaded MariaDB Connector/C 3.4.12 LGPL-2.1, bundled zlib 1.3.1 (see THIRD-PARTY-NOTICES.txt)",
+      "Candidate-only; no formal redistribution or adoption."
+    ]
+  },
+  "tests": {
+    "contract": "tests/test-contract.json",
+    "smokeTest": "tests/smoke-test.ps1"
+  },
+  "license": {
+    "verifyAgainstUpstream": true,
+    "files": [
+      {
+        "repositoryPath": "licenses/mysql_fdw-LICENSE",
+        "upstreamPath": "LICENSE"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/MariaDB-COPYING.LIB",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/MariaDB-COPYING.LIB",
+        "sha256": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/zlib-LICENSE",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/zlib-LICENSE",
+        "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+      },
+      {
+        "origin": "build",
+        "repositoryPath": "licenses/THIRD-PARTY-NOTICES.txt",
+        "generatedSource": "buildOutput",
+        "generatedPath": "licenses/THIRD-PARTY-NOTICES.txt",
+        "sha256": "3fb609764938b6beb237e598e7907aed3df7efa639282377483bab084003f443"
+      }
+    ]
+  },
+  "watch": {
+    "strategy": "tags",
+    "prereleases": false,
+    "stableTagPattern": "^REL-(?P<version>[0-9]+_[0-9]+_[0-9]+)$"
+  }
+}

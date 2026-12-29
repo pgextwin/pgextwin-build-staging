@@ -1,0 +1,111 @@
+{
+  "contractVersion": 2,
+  "extension": "mysql_fdw",
+  "smokeTest": {
+    "script": "tests/smoke-test.ps1"
+  },
+  "runtimeRequirements": {
+    "extensionCreation": "required",
+    "preload": "none",
+    "backgroundWorker": false,
+    "clientExecutable": {
+      "required": false,
+      "packagePaths": []
+    }
+  },
+  "testSetup": {
+    "preload": "none",
+    "backgroundWorker": false,
+    "settings": []
+  },
+  "coverage": {
+    "createExtension": "covered",
+    "backgroundWorker": "not-applicable",
+    "clientExecutable": "not-applicable",
+    "serverLogAssertions": "not-applicable",
+    "upgrade": "covered"
+  },
+  "functionalScenarios": [
+    {
+      "id": "load-version",
+      "description": "LOAD and CREATE EXTENSION version 1.2; native code reports 21000",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "server-table-mapping",
+      "description": "Create a local FDW catalog server, mapping and foreign table; verify the options stored by PostgreSQL without connecting",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "invalid-option",
+      "description": "Wrong-context FDW option rejected with HV00D",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "invalid-fetch-size",
+      "description": "Invalid zero fetch_size rejected with syntax_error",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "pushdown-list",
+      "description": "Read exact installed upstream pushdown configuration via native SQL function",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "pushdown-reload",
+      "description": "Reload pushdown configuration and compare both returned object sets",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "ddl-rollback",
+      "description": "Rollback isolated DDL and verify absence of the fixture server/table",
+      "evidence": [
+        "sql-result"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    },
+    {
+      "id": "upgrade-1-0-to-1-2",
+      "description": "Fresh CREATE EXTENSION version 1.0 followed by exact upstream upgrade scripts to 1.2",
+      "evidence": [
+        "sql-result",
+        "extension-upgrade"
+      ],
+      "postgresqlMajors": [
+        18
+      ]
+    }
+  ]
+}
