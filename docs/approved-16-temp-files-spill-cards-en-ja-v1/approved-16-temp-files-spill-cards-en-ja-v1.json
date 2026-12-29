@@ -1,0 +1,570 @@
+{
+  "meta": {
+    "documentId": "approved-16-temp-files-spill-cards-en-ja-v1",
+    "titleEn": "Approved 16 Temporary Files, work_mem & Disk Spill Check Cards (EN/JA, 32 Units)",
+    "titleJa": "正式収録16拡張 一時ファイル・work_mem・ディスクスピル確認カード（EN/JA 32単位）",
+    "status": "PRE_PUBLICATION_DRAFT",
+    "authorRole": "Gemini App Task",
+    "authorNotationJa": "GeminiアプリTask担当",
+    "branch": "rehearsal/approved-16-temp-files-spill-cards-en-ja-v1",
+    "requestedTheme": "タイムゾーン・日付時刻処理確認カード",
+    "pivotedFrom": {
+      "prNumber": 2034,
+      "headSha": "f27c0c1da199a9ed2c87b7c8a121002566bbc30f",
+      "branch": "rehearsal/approved-16-timezone-datetime-cards-en-ja-v1"
+    },
+    "overlapCheckRange": "#1945-#2063",
+    "overlapFound": false,
+    "readyEn": 16,
+    "readyJa": 16,
+    "totalUnits": 32,
+    "placeholderCount": 0,
+    "notes": "Operational check cards covering temporary file spill triggers, work_mem/maintenance_work_mem/temp_file_limit controls, observability, mitigation steps, and verification items. No unverified versions, dates, URLs, contacts, or fixed numeric thresholds are included."
+  },
+  "units": [
+    {
+      "unitId": "hll-en-temp-files-spill-v1",
+      "extension": "hll",
+      "version": "2.21",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Large GROUP BY or DISTINCT aggregations combining many hll sketches can spill hash/sort state to temp files when group cardinality exceeds work_mem.",
+      "memoryControl": "Size work_mem per active aggregation path and guard runaway queries with temp_file_limit; remember multiple parallel or concurrent sorts each draw memory independently.",
+      "observability": "Inspect EXPLAIN (ANALYZE, BUFFERS) for external merge/hash batches and monitor temp_bytes/temp_files in pg_stat_database.",
+      "mitigation": "Pre-aggregate sketches into coarser time or tenant buckets and verify grouping keys before raising session work_mem.",
+      "verificationItems": [
+        "Capture EXPLAIN (ANALYZE, BUFFERS) for a representative hll_union_agg query.",
+        "Verify temp_file_limit cancels oversized ad-hoc sketch merges cleanly.",
+        "Confirm concurrent batch jobs do not exhaust available temp disk space."
+      ]
+    },
+    {
+      "unitId": "hll-ja-temp-files-spill-v1",
+      "extension": "hll",
+      "version": "2.21",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "多数のhllスケッチを統合する大規模なGROUP BY／DISTINCT集計では、グループ数がwork_memを超えるとハッシュ／ソート領域が一時ファイルへスピルします。",
+      "memoryControl": "集計経路ごとにwork_memを見積もり、temp_file_limitで暴走クエリを抑止します。並列・同時実行されるソートごとにメモリを個別消費する点に留意します。",
+      "observability": "EXPLAIN (ANALYZE, BUFFERS) のexternal merge／hash batchesやpg_stat_databaseのtemp_bytes／temp_filesを確認します。",
+      "mitigation": "時間単位やテナント単位で事前集計し、セッションのwork_memを上げる前にグループ化キーの妥当性を確認します。",
+      "verificationItems": [
+        "代表的なhll_union_aggクエリでEXPLAIN (ANALYZE, BUFFERS)を取得する。",
+        "temp_file_limitで過大なアドホック結合が安全に停止することを確認する。",
+        "同時バッチ実行時に一時ディスク領域が枯渇しないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "icu_ext-en-temp-files-spill-v1",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Sorting or grouping large text columns under ICU collations generates larger sort keys than C collation, increasing the likelihood of external merge sorts on disk.",
+      "memoryControl": "Tune session-scoped work_mem for batch sorts and maintenance_work_mem for index builds rather than raising global defaults unnecessarily.",
+      "observability": "Compare EXPLAIN (ANALYZE, BUFFERS) Sort Method (quicksort vs external merge) and track log_temp_files output.",
+      "mitigation": "Use covering or collation-matched indexes to avoid repeated sorts, and project only required columns before ORDER BY.",
+      "verificationItems": [
+        "Measure whether key ICU-collated ORDER BY queries stay in memory or spill.",
+        "Confirm index rebuilds fit within maintenance_work_mem expectations.",
+        "Check temp directory free space before scheduled collation-heavy batch jobs."
+      ]
+    },
+    {
+      "unitId": "icu_ext-ja-temp-files-spill-v1",
+      "extension": "icu_ext",
+      "version": "1.11.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "ICU照合順序で大規模テキスト列をソート／グループ化するとC照合よりソートキーが大きくなり、ディスクへのexternal merge sortが発生しやすくなります。",
+      "memoryControl": "グローバル既定値を不用意に上げず、バッチソートにはセッション単位のwork_mem、インデックス構築にはmaintenance_work_memを調整します。",
+      "observability": "EXPLAIN (ANALYZE, BUFFERS) のSort Method（quicksort／external merge）とlog_temp_files出力を比較確認します。",
+      "mitigation": "照合順序を一致させたインデックスで反復ソートを回避し、ORDER BY前に必要列のみ射影します。",
+      "verificationItems": [
+        "主要なICU照合ORDER BYクエリがメモリ内で完結するかスピルするか計測する。",
+        "インデックス再構築が想定maintenance_work_mem内で動作することを確認する。",
+        "照合負荷の高いバッチ前に一時領域の空き容量を確認する。"
+      ]
+    },
+    {
+      "unitId": "odbc_fdw-en-temp-files-spill-v1",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "When remote predicates or joins cannot be pushed down, PostgreSQL materializes fetched ODBC rows locally and may spill sorts or hash joins to temp files.",
+      "memoryControl": "Keep work_mem conservative for concurrent FDW queries and bound worst-case materialization with temp_file_limit.",
+      "observability": "Check EXPLAIN (ANALYZE, BUFFERS) for Foreign Scan row counts feeding local Hash/Sort nodes and review pg_stat_database temp metrics.",
+      "mitigation": "Push filtering and sorting to the remote source whenever supported, and restrict wide unindexed pulls from external tables.",
+      "verificationItems": [
+        "Verify key odbc_fdw queries avoid unexpected full-table local materialization.",
+        "Check temp_files growth during peak external sync jobs.",
+        "Confirm remote errors or cancels clean up local temp files promptly."
+      ]
+    },
+    {
+      "unitId": "odbc_fdw-ja-temp-files-spill-v1",
+      "extension": "odbc_fdw",
+      "version": "0.5.2.3 (rev 2)",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "外部への述語や結合がプッシュダウンできない場合、PostgreSQLが取得行をローカルで実体化し、ソートやハッシュ結合が一時ファイルへスピルします。",
+      "memoryControl": "同時実行されるFDWクエリ向けにwork_memを控えめに設定し、temp_file_limitで最悪時の実体化量を抑えます。",
+      "observability": "EXPLAIN (ANALYZE, BUFFERS) でForeign Scanの出力行数がローカルHash／Sortへ流れていないか確認し、pg_stat_databaseの一時ファイル統計を監視します。",
+      "mitigation": "対応している場合はフィルタやソートを外部DB側へプッシュダウンし、インデックスなしの大規模全件取得を制限します。",
+      "verificationItems": [
+        "主要なodbc_fdwクエリで意図しない全件ローカル実体化が起きないことを確認する。",
+        "ピーク時の外部同期ジョブでtemp_files増加傾向を確認する。",
+        "外部エラーやキャンセル時にローカル一時ファイルが速やかに解放されることを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_graphql-en-temp-files-spill-v1",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Broad GraphQL list queries, deep nested connections, or large JSON aggregations can spill intermediate sort/hash buffers into temp files.",
+      "memoryControl": "Apply pagination limits at the API layer and keep per-request work_mem bounded so concurrent GraphQL calls cannot multiply temp usage.",
+      "observability": "Track log_temp_files alongside slow GraphQL resolvers and inspect underlying SQL plans for large Sort or Aggregate nodes.",
+      "mitigation": "Enforce cursor pagination, index sort/filter columns, and cap maximum nested result counts in the GraphQL schema/gateway.",
+      "verificationItems": [
+        "Verify unpaginated large list requests are rejected or bounded before spilling.",
+        "Confirm representative nested GraphQL queries do not generate unexpected temp files.",
+        "Validate temp_file_limit produces clean, non-corrupting query errors."
+      ]
+    },
+    {
+      "unitId": "pg_graphql-ja-temp-files-spill-v1",
+      "extension": "pg_graphql",
+      "version": "1.6.3",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "広範なGraphQLリスト取得・深いネスト接続・大規模JSON集計は、中間ソート／ハッシュバッファが一時ファイルへスピルする原因になります。",
+      "memoryControl": "API層でページネーション上限を設け、同時実行時に一時領域消費が増幅しないようリクエストあたりのwork_memを抑えます。",
+      "observability": "遅いGraphQLリゾルバと併せてlog_temp_filesを追跡し、背後のSQL実行計画で大規模なSort／Aggregateノードを確認します。",
+      "mitigation": "カーソルページネーションを強制し、ソート／フィルタ列へインデックスを付与し、ゲートウェイでネスト件数上限を設定します。",
+      "verificationItems": [
+        "ページネーションなしの大量取得がスピル前に制限されることを確認する。",
+        "代表的なネストGraphQLクエリで不要な一時ファイルが発生しないことを確認する。",
+        "temp_file_limit超過時に整合性を損なわずクリーンなエラーとなることを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_hashids-en-temp-files-spill-v1",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Encoding or decoding Hashids is lightweight per row, so spills occur only when queries sort, deduplicate, or join large sets of generated text IDs.",
+      "memoryControl": "Standard work_mem guidance applies; avoid computing id_encode on unindexed full tables solely to ORDER BY the encoded string.",
+      "observability": "Review EXPLAIN (ANALYZE, BUFFERS) for Sort/HashAggregate nodes following id_encode or id_decode projections.",
+      "mitigation": "Sort and filter on the underlying numeric key before applying id_encode to the final paginated output.",
+      "verificationItems": [
+        "Confirm pagination sorts use numeric keys rather than encoded Hashids strings.",
+        "Verify bulk backfill queries do not trigger excessive temp file writes.",
+        "Check log_temp_files remains quiet under typical Hashids workloads."
+      ]
+    },
+    {
+      "unitId": "pg_hashids-ja-temp-files-spill-v1",
+      "extension": "pg_hashids",
+      "version": "1.2.1",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "Hashidsのエンコード／デコード自体は軽量なため、生成された文字列IDの大量ソート・重複排除・結合時にのみスピルが発生します。",
+      "memoryControl": "通常のwork_mem指針を適用し、エンコード済み文字列でORDER BYするためだけの全表走査を避けます。",
+      "observability": "id_encode／id_decode射影の後ろにあるSort／HashAggregateノードをEXPLAIN (ANALYZE, BUFFERS)で確認します。",
+      "mitigation": "ページングやソートは元の数値キーで行い、最終結果にのみid_encodeを適用します。",
+      "verificationItems": [
+        "ページネーションのソートが文字列Hashidsではなく数値キーで行われていることを確認する。",
+        "一括バックフィルクエリで過度な一時ファイル書込が起きないことを確認する。",
+        "通常のHashidsワークロードでlog_temp_filesが増加しないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_jieba-en-temp-files-spill-v1",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Bulk tokenization, GIN index creation, and ranking/sorting large full-text result sets can spill sort buffers and pending index entries to disk.",
+      "memoryControl": "Plan maintenance_work_mem for bulk GIN index builds and keep session work_mem calibrated for concurrent ranked text searches.",
+      "observability": "Monitor temp_files/temp_bytes during batch reindexing and inspect EXPLAIN (ANALYZE, BUFFERS) on top-N ranked search queries.",
+      "mitigation": "Limit candidate rows via selective filters before ranking (ts_rank), and schedule bulk dictionary-driven reindexing during low-traffic windows.",
+      "verificationItems": [
+        "Measure temp usage during a representative pg_jieba GIN index build.",
+        "Confirm ranked search queries with LIMIT avoid full-corpus disk sorts.",
+        "Verify available temp disk space accommodates peak concurrent searches."
+      ]
+    },
+    {
+      "unitId": "pg_jieba-ja-temp-files-spill-v1",
+      "extension": "pg_jieba",
+      "version": "2.0.1",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "一括形態素解析・GINインデックス構築・大規模全文検索結果のランキングソートでは、ソートバッファや未反映エントリがディスクへスピルします。",
+      "memoryControl": "一括GIN構築向けにmaintenance_work_memを計画し、同時実行されるランキング検索向けにセッションwork_memを適切に保ちます。",
+      "observability": "一括再インデックス時のtemp_files／temp_bytesを監視し、上位N件ランキング検索のEXPLAIN (ANALYZE, BUFFERS)を確認します。",
+      "mitigation": "ts_rank算出前に選択性の高い条件で候補行を絞り、辞書更新に伴う大規模再構築は低負荷時間帯に実施します。",
+      "verificationItems": [
+        "代表的なpg_jieba GINインデックス構築時の一時領域使用量を計測する。",
+        "LIMIT付きランキング検索が全件ディスクソートにならないことを確認する。",
+        "ピーク時の同時検索に十分な一時ディスク空き容量があることを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_jsonschema-en-temp-files-spill-v1",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "pg_jsonschema validation operates per row; temp file spills arise mainly when large JSON documents are sorted, grouped, or joined alongside validation batches.",
+      "memoryControl": "Guard batch ingestion queries carrying wide JSON payloads with conservative work_mem and explicit temp_file_limit policies.",
+      "observability": "Check log_temp_files during bulk JSON imports and inspect EXPLAIN plans for wide-row Sort or Materialize nodes.",
+      "mitigation": "Validate and ingest in bounded batches, and avoid sorting full JSON payloads when sorting by extracted scalar keys suffices.",
+      "verificationItems": [
+        "Confirm bulk JSON validation imports run in bounded batches without runaway temp growth.",
+        "Check wide-row queries avoid sorting full jsonb columns unnecessarily.",
+        "Verify aborted batch transactions clean up temp space."
+      ]
+    },
+    {
+      "unitId": "pg_jsonschema-ja-temp-files-spill-v1",
+      "extension": "pg_jsonschema",
+      "version": "0.3.4",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "pg_jsonschema検証は行単位で動作するため、一時ファイルスピルは主に大きなJSON文書のソート・集計・結合を伴うバッチ処理で発生します。",
+      "memoryControl": "大きなJSONペイロードを含む一括投入では控えめなwork_memと明示的なtemp_file_limitで保護します。",
+      "observability": "JSON一括インポート中のlog_temp_filesを確認し、ワイド行のSort／Materializeノードを実行計画で点検します。",
+      "mitigation": "検証・投入を適切なバッチサイズに分割し、抽出スカラーキーで足りる場合にJSON本体をソートしないようにします。",
+      "verificationItems": [
+        "JSON一括検証投入が分割バッチで暴走スピルなく完了することを確認する。",
+        "ワイド行クエリで不要なjsonb列ソートが発生しないことを確認する。",
+        "中断されたバッチトランザクションの一時領域が解放されることを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_parquet-en-temp-files-spill-v1",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Large Parquet exports/imports and intermediate aggregations before writing Parquet files can consume substantial staging disk and temp sort space.",
+      "memoryControl": "Coordinate work_mem, temp_file_limit, and OS temp directory capacity before running full-table Parquet exports or multi-file loads.",
+      "observability": "Monitor OS disk utilization on both PostgreSQL temp directories and Parquet staging paths, alongside pg_stat_database temp_bytes.",
+      "mitigation": "Partition exports by date or tenant chunk, avoid unnecessary ORDER BY during COPY-out, and clean completed staging files promptly.",
+      "verificationItems": [
+        "Measure peak temp and staging disk usage for a representative Parquet export.",
+        "Verify temp_file_limit and disk alerts trigger before volume exhaustion.",
+        "Confirm failed export/import runs leave no orphaned staging files."
+      ]
+    },
+    {
+      "unitId": "pg_parquet-ja-temp-files-spill-v1",
+      "extension": "pg_parquet",
+      "version": "0.6.2",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "大規模なParquetエクスポート／インポートや出力前の中間集計では、ステージング領域と一時ソート領域の双方を大きく消費します。",
+      "memoryControl": "全表Parquet出力や複数ファイル読込の前に、work_mem・temp_file_limit・OS一時ディレクトリ容量を協調させて見積もります。",
+      "observability": "pg_stat_databaseのtemp_bytesに加え、PostgreSQL一時ディレクトリとParquetステージング領域のディスク使用率を監視します。",
+      "mitigation": "日付やテナント単位で出力を分割し、エクスポート時の不要なORDER BYを避け、完了済みステージングファイルを速やかに削除します。",
+      "verificationItems": [
+        "代表的なParquet出力での一時領域・ステージング領域ピーク使用量を計測する。",
+        "ディスク枯渇前にtemp_file_limitおよび容量アラートが機能することを確認する。",
+        "失敗した入出力ジョブが孤立ステージングファイルを残さないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_similarity-en-temp-files-spill-v1",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Cross-joins or broad candidate comparisons computing pairwise similarity scores can generate large intermediate sets that spill to disk.",
+      "memoryControl": "Apply strict candidate pre-filtering before invoking similarity sorting and keep work_mem bounded against ad-hoc Cartesian queries.",
+      "observability": "Inspect EXPLAIN (ANALYZE, BUFFERS) for Nested Loop/Hash/Sort nodes with inflated row counts and review log_temp_files.",
+      "mitigation": "Pre-filter candidates with selective predicates or trigram/token indexes before ranking with pg_similarity functions.",
+      "verificationItems": [
+        "Confirm similarity queries include selective candidate filters before sorting.",
+        "Verify ad-hoc wide comparisons are bounded by statement timeout and temp_file_limit.",
+        "Measure temp usage on representative deduplication batch jobs."
+      ]
+    },
+    {
+      "unitId": "pg_similarity-ja-temp-files-spill-v1",
+      "extension": "pg_similarity",
+      "version": "1.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "ペアワイズ類似度スコアを算出するクロス結合や広範な候補比較では、巨大な中間結果集合がディスクへスピルしやすくなります。",
+      "memoryControl": "類似度ソート前に選択性の高い事前フィルタを必ず適用し、アドホックな直積クエリに対してwork_memとtemp_file_limitで保護します。",
+      "observability": "EXPLAIN (ANALYZE, BUFFERS) で行数の膨らんだNested Loop／Hash／Sortノードとlog_temp_filesを確認します。",
+      "mitigation": "pg_similarity関数でのランキング前に、選択的条件やトークン／トライグラム系インデックスで候補行を絞り込みます。",
+      "verificationItems": [
+        "類似度クエリのソート前に選択的な候補絞り込みがあることを確認する。",
+        "広範なアドホック比較がタイムアウトとtemp_file_limitで制限されることを確認する。",
+        "代表的な重複検出バッチの一時領域使用量を計測する。"
+      ]
+    },
+    {
+      "unitId": "pg_stat_kcache-en-temp-files-spill-v1",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "pg_stat_kcache itself is lightweight, though it directly helps detect CPU and physical read/write spikes caused by temp file spills from other workloads.",
+      "memoryControl": "No special work_mem setting is required for pg_stat_kcache views; keep scraping queries simple and indexed by queryid.",
+      "observability": "Correlate pg_stat_kcache user/system time and physical writes with pg_stat_statements temp_blks_written and log_temp_files to pinpoint spill-heavy queries.",
+      "mitigation": "Use telemetry snapshots to prioritize tuning the highest temp-writing queries rather than raising global work_mem blindly.",
+      "verificationItems": [
+        "Verify monitoring queries against pg_stat_kcache views execute without spilling.",
+        "Confirm spill-heavy test queries show expected I/O deltas in telemetry.",
+        "Ensure stats reset procedures preserve baseline spill comparisons."
+      ]
+    },
+    {
+      "unitId": "pg_stat_kcache-ja-temp-files-spill-v1",
+      "extension": "pg_stat_kcache",
+      "version": "2.3.2",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "pg_stat_kcache自体は軽量ですが、他ワークロードの一時ファイルスピルに伴うCPU負荷や物理読み書きスパイクを検出するのに役立ちます。",
+      "memoryControl": "pg_stat_kcacheビュー参照に特別なwork_mem設定は不要です。スクレイプクエリはシンプルかつqueryidベースに保ちます。",
+      "observability": "pg_stat_kcacheのCPU時間・物理書込量とpg_stat_statementsのtemp_blks_writtenやlog_temp_filesを突き合わせ、スピル多発クエリを特定します。",
+      "mitigation": "グローバルなwork_memを一律に上げるのではなく、観測データから一時書込量の大きいクエリを優先的に改善します。",
+      "verificationItems": [
+        "pg_stat_kcacheビューへの監視クエリ自体がスピルしないことを確認する。",
+        "スピル誘発テストクエリで想定どおりI/O差分が観測されることを確認する。",
+        "統計リセット手順でスピル比較用の基準値が失われないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_statsinfo-en-temp-files-spill-v1",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Reporting queries aggregating long-retention snapshots or sorting large alert/log histories can spill to temp files in the statsinfo repository.",
+      "memoryControl": "Scope work_mem for analytical repository reports separately from OLTP traffic and enforce temp_file_limit on ad-hoc history queries.",
+      "observability": "Monitor snapshot repository temp_bytes/temp_files alongside disk free space and snapshot retention growth.",
+      "mitigation": "Filter historical reports by narrow time ranges and prune expired snapshot partitions on schedule.",
+      "verificationItems": [
+        "Verify routine snapshot capture runs without generating temp spills.",
+        "Confirm historical trend reports use time-bounded predicates.",
+        "Check repository temp disk headroom covers peak reporting periods."
+      ]
+    },
+    {
+      "unitId": "pg_statsinfo-ja-temp-files-spill-v1",
+      "extension": "pg_statsinfo",
+      "version": "18.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "長期保持スナップショットを集計するレポートクエリや大規模ログ履歴ソートは、statsinfoリポジトリ側で一時ファイルへスピルしえます。",
+      "memoryControl": "分析レポート用のwork_memはOLTP処理と分けて設定し、アドホック履歴クエリにはtemp_file_limitを適用します。",
+      "observability": "スナップショットリポジトリのtemp_bytes／temp_files、ディスク空き容量、保持期間による増加傾向を監視します。",
+      "mitigation": "履歴レポートに狭い期間条件を指定し、期限切れスナップショットを計画的に削除します。",
+      "verificationItems": [
+        "定常スナップショット収集が一時ファイルスピルなしで動作することを確認する。",
+        "履歴トレンドレポートが期間限定述語を使用していることを確認する。",
+        "ピーク時のレポート実行に十分なリポジトリ一時領域があることを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_tokenizer-en-temp-files-spill-v1",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Bulk document tokenization followed by sorting, grouping, or building inverted indexes over token arrays can spill sort/hash state to temp files.",
+      "memoryControl": "Size maintenance_work_mem for bulk index builds and keep batch tokenization chunked so concurrent work_mem stays predictable.",
+      "observability": "Track EXPLAIN (ANALYZE, BUFFERS) temp read/written blocks during batch tokenization and monitor log_temp_files.",
+      "mitigation": "Process corpus ingestion in bounded batches and defer non-essential sorting until after token filtering.",
+      "verificationItems": [
+        "Measure temp file usage for a representative batch tokenization job.",
+        "Confirm index build memory usage aligns with maintenance_work_mem limits.",
+        "Verify concurrent tokenization jobs do not crowd temp disk space."
+      ]
+    },
+    {
+      "unitId": "pg_tokenizer-ja-temp-files-spill-v1",
+      "extension": "pg_tokenizer",
+      "version": "0.1.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "一括文書トークン化に続くソート・集計・トークン配列への転置インデックス構築は、ソート／ハッシュ状態を一時ファイルへスピルさせます。",
+      "memoryControl": "一括インデックス構築向けにmaintenance_work_memを見積もり、同時実行時のwork_mem消費を安定させるためバッチ処理を分割します。",
+      "observability": "一括トークン化時のEXPLAIN (ANALYZE, BUFFERS) のtemp read／writtenブロックとlog_temp_filesを追跡します。",
+      "mitigation": "コーパス投入を適切なバッチサイズに分割し、不要なソートはトークン絞り込み後に回します。",
+      "verificationItems": [
+        "代表的な一括トークン化ジョブの一時ファイル使用量を計測する。",
+        "インデックス構築時のメモリ消費がmaintenance_work_mem上限内に収まることを確認する。",
+        "同時トークン化ジョブで一時ディスク領域が逼迫しないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "pg_uuidv7-en-temp-files-spill-v1",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Generating UUIDv7 values creates negligible memory overhead; spills happen only during large sorts, joins, or DISTINCT scans over wide UUID-keyed tables.",
+      "memoryControl": "Standard work_mem sizing applies; leveraging UUIDv7 time-ordering indexes reduces external sort frequency for recent-window queries.",
+      "observability": "Verify EXPLAIN (ANALYZE, BUFFERS) uses B-tree index scans rather than external merge sorts for ORDER BY id DESC LIMIT queries.",
+      "mitigation": "Keep indexes compact with routine maintenance and avoid unnecessary full-table sorts when time-ordered UUIDv7 scans suffice.",
+      "verificationItems": [
+        "Confirm recent-row UUIDv7 ORDER BY queries use index scans without spilling.",
+        "Verify bulk backfills sorting UUIDv7 rows stay within temp_file_limit.",
+        "Check temp_files remains steady during normal insert-heavy workloads."
+      ]
+    },
+    {
+      "unitId": "pg_uuidv7-ja-temp-files-spill-v1",
+      "extension": "pg_uuidv7",
+      "version": "1.8.0",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "UUIDv7生成自体のメモリ負荷はごく小さく、大規模テーブルに対するソート・結合・DISTINCT走査時にのみスピルが発生します。",
+      "memoryControl": "通常のwork_mem指針を適用します。UUIDv7の時系列順序インデックスを活用すると直近データ取得の外部ソートを減らせます。",
+      "observability": "ORDER BY id DESC LIMITクエリが外部マージソートではなくB-treeインデックススキャンを使っているかEXPLAIN (ANALYZE, BUFFERS)で確認します。",
+      "mitigation": "定期保守でインデックスを健全に保ち、時系列順スキャンで足りる場合に不要な全表ソートを避けます。",
+      "verificationItems": [
+        "直近行のUUIDv7 ORDER BYクエリがスピルなしインデックススキャンとなることを確認する。",
+        "UUIDv7行ソートを伴う一括バックフィルがtemp_file_limit内に収まることを確認する。",
+        "通常のINSERT中心負荷でtemp_filesが増加しないことを確認する。"
+      ]
+    },
+    {
+      "unitId": "sqlite_fdw-en-temp-files-spill-v1",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "pgMajorRange": "PG18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Joins or sorts combining large foreign SQLite tables with local tables may materialize remote rows locally and spill hash/sort state to temp files.",
+      "memoryControl": "Bound concurrent FDW sessions with conservative work_mem and enforce temp_file_limit to protect the host volume shared with SQLite files.",
+      "observability": "Check EXPLAIN (ANALYZE, BUFFERS) for large materialized Foreign Scan inputs and monitor OS disk free space on shared temp/SQLite volumes.",
+      "mitigation": "Keep SQLite foreign tables scoped to appropriate sizes, filter early, and separate PostgreSQL temp directories from SQLite files when feasible.",
+      "verificationItems": [
+        "Verify representative sqlite_fdw joins do not trigger unexpected temp spikes.",
+        "Confirm PostgreSQL temp growth cannot exhaust disk space needed by SQLite WAL files.",
+        "Check failed or canceled FDW scans release temp files cleanly."
+      ]
+    },
+    {
+      "unitId": "sqlite_fdw-ja-temp-files-spill-v1",
+      "extension": "sqlite_fdw",
+      "version": "2.5.0",
+      "pgMajorRange": "PG18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "大きなSQLite外部テーブルとローカルテーブルの結合・ソートでは、取得行のローカル実体化によりハッシュ／ソート状態が一時ファイルへスピルします。",
+      "memoryControl": "同時実行FDWセッション向けにwork_memを控えめにし、SQLiteファイルと共有するホストボリューム保護のためtemp_file_limitを設定します。",
+      "observability": "EXPLAIN (ANALYZE, BUFFERS) で大きなForeign Scan入力が実体化されていないか確認し、共有ボリュームの空き容量を監視します。",
+      "mitigation": "SQLite外部テーブルは適切な規模に保ち、早期フィルタを適用し、可能であればPostgreSQL一時領域とSQLite配置領域を分離します。",
+      "verificationItems": [
+        "代表的なsqlite_fdw結合で想定外の一時ファイル急増がないことを確認する。",
+        "PostgreSQL一時領域の膨張がSQLite WALファイルの空き容量を圧迫しないことを確認する。",
+        "失敗／キャンセルされたFDW走査の一時ファイルが確実に解放されることを確認する。"
+      ]
+    },
+    {
+      "unitId": "vectorscale-en-temp-files-spill-v1",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "DiskANN index builds, large vector re-ranking sorts, and wide hybrid joins combining embeddings with metadata can consume significant memory and spill to disk.",
+      "memoryControl": "Size maintenance_work_mem carefully for DiskANN builds and keep concurrent query work_mem balanced against OS cache and vector index needs.",
+      "observability": "Monitor temp_bytes/temp_files during index creation and capture EXPLAIN (ANALYZE, BUFFERS) on hybrid vector+metadata queries.",
+      "mitigation": "Use DiskANN index scans with appropriate LIMIT clauses, batch large vector ingestions, and separate heavy index rebuilds from peak query traffic.",
+      "verificationItems": [
+        "Measure peak temp and memory usage during a staging DiskANN index build.",
+        "Confirm hybrid vector+metadata queries avoid unexpected disk sorts.",
+        "Verify temp_file_limit prevents runaway ad-hoc vector sorts from filling disk."
+      ]
+    },
+    {
+      "unitId": "vectorscale-ja-temp-files-spill-v1",
+      "extension": "vectorscale",
+      "version": "0.9.1",
+      "pgMajorRange": "PG15–18",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "DiskANNインデックス構築・大規模ベクトル再ランキングソート・埋め込みとメタデータのハイブリッド結合は、大量メモリ消費とディスクスピルを起こしえます。",
+      "memoryControl": "DiskANN構築向けにmaintenance_work_memを慎重に設定し、同時クエリwork_memとOSキャッシュ／ベクトルインデックス領域の均衡を保ちます。",
+      "observability": "インデックス作成中のtemp_bytes／temp_filesを監視し、ハイブリッド検索クエリのEXPLAIN (ANALYZE, BUFFERS)を取得します。",
+      "mitigation": "適切なLIMIT付きでDiskANNインデックス検索を活用し、大規模ベクトル投入をバッチ分割し、再構築はピーク時間帯を避けます。",
+      "verificationItems": [
+        "ステージングでのDiskANN構築時のピーク一時領域・メモリ使用量を計測する。",
+        "ハイブリッド検索クエリで不要なディスクソートが起きないことを確認する。",
+        "temp_file_limitが過大なアドホックベクトルソートのディスク枯渇を防ぐことを確認する。"
+      ]
+    },
+    {
+      "unitId": "zhparser-en-temp-files-spill-v1",
+      "extension": "zhparser",
+      "version": "2.3",
+      "pgMajorRange": "PG15–19",
+      "lang": "en",
+      "status": "ready",
+      "spillTriggers": "Large Chinese corpus indexing, batch tsvector updates, and unindexed full-text ranking sorts can spill sort buffers and index build data to temp files.",
+      "memoryControl": "Allocate maintenance_work_mem for planned GIN builds and keep session work_mem bounded for concurrent full-text search traffic.",
+      "observability": "Review temp_files/temp_bytes during batch reindexing and inspect EXPLAIN (ANALYZE, BUFFERS) for Sort nodes on top-N ranked queries.",
+      "mitigation": "Filter candidate documents before ranking, batch large dictionary-driven backfills, and run full reindexing off-peak.",
+      "verificationItems": [
+        "Measure temp usage during a representative zhparser GIN index build.",
+        "Confirm top-N full-text queries avoid unnecessary external merge sorts.",
+        "Verify temp disk headroom covers concurrent search and batch indexing."
+      ]
+    },
+    {
+      "unitId": "zhparser-ja-temp-files-spill-v1",
+      "extension": "zhparser",
+      "version": "2.3",
+      "pgMajorRange": "PG15–19",
+      "lang": "ja",
+      "status": "ready",
+      "spillTriggers": "大規模中国語コーパスのインデックス構築・tsvector一括更新・インデックスなしのランキングソートは、ソートバッファや構築データを一時ファイルへスピルさせます。",
+      "memoryControl": "計画的なGIN構築向けにmaintenance_work_memを割り当て、同時全文検索向けにセッションwork_memを抑えます。",
+      "observability": "一括再インデックス時のtemp_files／temp_bytesを確認し、上位N件ランキング検索のEXPLAIN (ANALYZE, BUFFERS)でSortノードを点検します。",
+      "mitigation": "ランキング前に候補文書を絞り込み、辞書更新に伴う大規模バックフィルを分割し、全再構築はオフピークに実施します。",
+      "verificationItems": [
+        "代表的なzhparser GINインデックス構築時の一時領域使用量を計測する。",
+        "上位N件全文検索で不要な外部マージソートが起きないことを確認する。",
+        "同時検索とバッチ構築が重なっても一時ディスク余力が確保されることを確認する。"
+      ]
+    }
+  ]
+}
