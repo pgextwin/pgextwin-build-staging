@@ -45,7 +45,7 @@ class TestIntegratedOwnerPresentation(unittest.TestCase):
 
         required_tokens = [
             "staging#1917", "staging#1919", "staging#1920",
-            "52399060195", "52392486265", "52454301327", "queued",
+            "52399060195", "52392486265", "52454301327", "failure", "18119117578", "52452008897", "in_progress",
             "52308418807", "pgextwin/build#8", "pgextwin/catalog#29",
             "MPL-2.0", "current-slsa", "オーナー決定 2A",
             "14/26", "0/5", "0/3", "0/1",

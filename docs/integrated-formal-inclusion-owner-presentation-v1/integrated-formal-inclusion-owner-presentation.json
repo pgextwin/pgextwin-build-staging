@@ -224,14 +224,14 @@
       "track": "group_b_central_4",
       "sourceInputPr": 1919,
       "targetPgMajors": "PG15-19",
-      "recommendation": "conditional_include",
-      "recommendationJa": "条件付き収録（Run 52454301327 PASS 確認後）",
-      "evidence": "PR #1913 Run 52454301327 queued（#1919 記録時点・PASS扱いしない）; #1829 公開文案あり",
-      "constraintsOrDeferralReason": "Run 52454301327 完了・PASS 確認が前提。確定時は catalog#33 not-included.json 同時控除。",
+      "recommendation": "defer_pending_fix",
+      "recommendationJa": "保留・修正後再検証待ち（Run 52454301327 failure のため現時点で収録不可）",
+      "evidence": "PR #1913 (f901bc39e1) Run 52454301327 completed/failure (Artifact 18119117578, 2026-12-29 14:56 JST 照合); #1829 公開文案あり",
+      "constraintsOrDeferralReason": "Run 52454301327 が failure で完了したため現時点で収録不可。原因修正・再検証 PASS 後に再判断（確定時は catalog#33 not-included.json 同時控除）。",
       "notIncludedRemovalRequired": true,
       "postApprovalApplySteps": [
-        "Run 52454301327 の PASS 完了を確認後、pgextwin/build で正式ビルド・署名",
-        "pgextwin/catalog レジストリ登録＋not-included.json 同時控除"
+        "Run 52454301327 (Artifact 18119117578) の失敗原因を修正し、再検証 PASS 確認後に収録可否を再判断",
+        "再判断で収録確定した場合のみ pgextwin/build 正式ビルド・署名および pgextwin/catalog 登録＋not-included.json 同時控除を実施"
       ]
     },
     {
@@ -429,5 +429,49 @@
     "3. Catalog 側（pgextwin/catalog）: catalog#29（current-slsa 分類）を適用し、承認済み拡張のレジストリ・install grant・signed feed と #1824/#1829 の EN/JA 文案を反映する。",
     "4. 非収録・対応中一覧反映（#1912 リハーサル手順・catalog#33 基準）: 正式収録が確定した項目（pg_statsinfo / pg_jsonschema / icu_ext / hll / pg_hashids / sqlite_fdw / pg_uuidv7 / pg_similarity のうち確定分）を site/data/not-included.json と site/data/in-progress-candidate.json から同時控除し、wrappers（決定2A）および据え置き7件を維持して build_site.py --check を全件通過後に公開する。",
     "5. 上流連絡再統合（#1915 基準）: 確定した正式収録結果に基づき、残り宛先（defer 0/1・watch 0/6・hold 0/48）の送信可否・文面差し替え・保留継続を機械的に反映し、承認後にのみ実施する。"
-  ]
+  ],
+  "freshnessVerification": {
+    "checkedAtJst": "2026-12-29 14:56 JST",
+    "internalFreshnessCheck": {
+      "before": "0/1",
+      "after": "1/1"
+    },
+    "sourcePrsMatched": {
+      "1917": "3c470c3d29c5a1c9c00746694757c2f92d278f9b",
+      "1919": "37627d7792cd24240d5b57b966519d8268b05fa8",
+      "1920": "feb9baf01f9949d337d56d21a205dca777604e35"
+    },
+    "upstreamDraftPrsMatched": {
+      "build#8": "aa66f61f317ef48188881d60a72516d572be0f1d",
+      "catalog#29": "c6035a437fe7316b12c7d37e86566eb76a8513f1",
+      "catalog#33": "030f20ae684f092b06c08577edd87559c50dc949"
+    },
+    "discrepanciesFoundAndUpdated": [
+      {
+        "id": "pg_hashids",
+        "pr": 1913,
+        "head": "f901bc39e1d1ae051817fa0ad76231d98291c35f",
+        "runId": 52454301327,
+        "previousStatus": "queued",
+        "verifiedStatus": "completed/failure",
+        "artifactId": 18119117578,
+        "updatedAtUtc": "2026-12-29T05:56:44Z",
+        "action": "Updated recommendation from conditional_include (queued) to defer_pending_fix (failure; not eligible for immediate inclusion)."
+      },
+      {
+        "id": "plv8",
+        "pr": 1910,
+        "head": "90fbc5a3ff6e7307d447c435e3300c81e728a206",
+        "runId": 52452008897,
+        "verifiedStatus": "in_progress",
+        "conclusion": null,
+        "updatedAtUtc": "2026-12-29T04:52:33Z",
+        "action": "Added live in_progress note (not counted as PASS)."
+      }
+    ],
+    "nonBlockingHeadNotes": {
+      "icu_ext_pr1914_latestHead": "0e4971d1b346772bb3577cab25ebe3e27e799aa7",
+      "sqlite_fdw_pr1916_latestHead": "9456db345ccf345615de77f85f9a1e59d535d99e"
+    }
+  }
 }
