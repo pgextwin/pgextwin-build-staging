@@ -46,7 +46,8 @@ class TestProdBuildPgEdbZipUnificationInput(unittest.TestCase):
     def test_overlap_audit_and_prod_anchor(self) -> None:
         ov = self.data["stagingOverlapAudit"]
         self.assertEqual(ov["pr1905"]["head"], "01332c021f2d13310cda96aa32d45104995f415d")
-        self.assertEqual(ov["pr1906"]["head"], "1d06792225b3722efe8069aaf8f1f2201b405eef")
+        self.assertEqual(ov["pr1906"]["head"], "86cb9eb84374ac1ce425bf1e7ead0f4d60fb2939")
+        self.assertEqual(ov["pr1906"]["dispatchedVerificationRun"], 52455052526)
         self.assertIn(".github/workflows/fleet-rehearsal.yml", ov["overlappingFiles"])
         self.assertIn(".github/workflows/pg_tokenizer-candidate.yml", ov["overlappingFiles"])
         self.assertIn("check_postgresql_update.py", ov["productionConsolidationRule"])
@@ -88,6 +89,19 @@ class TestProdBuildPgEdbZipUnificationInput(unittest.TestCase):
             lowered = text.lower()
             for token in FORBIDDEN_TOKENS:
                 self.assertNotIn(token.lower(), lowered, f"{label} contains forbidden token {token}")
+
+
+
+    def test_patch_blueprint_present_and_no_fabricated_sha256(self) -> None:
+        bp_path = BASE_DIR / "PROD-BUILD-PATCH-BLUEPRINT.md"
+        self.assertTrue(bp_path.is_file())
+        bp = bp_path.read_text(encoding="utf-8")
+        self.assertIn("scripts/check_postgresql_update.py", bp)
+        self.assertIn("Get-FileHash -LiteralPath $zipPath -Algorithm SHA256", bp)
+        self.assertIn("--prior $env:PGROOT", bp)
+        self.assertNotIn("\ufffd", bp)
+        self.assertIsNone(re.search(r"\b[0-9a-fA-F]{64}\b", bp), "Blueprint must not fabricate 64-hex SHA256")
+        self.assertIsNone(re.search(r"\b[0-9a-fA-F]{64}\b", self.json_text), "JSON must not fabricate 64-hex SHA256")
 
 
 if __name__ == "__main__":

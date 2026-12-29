@@ -36,25 +36,29 @@
     "pr1906": {
       "pr": 1906,
       "branch": "candidate/staging-wf-pg-auto-resolution-switch-v1",
-      "head": "1d06792225b3722efe8069aaf8f1f2201b405eef",
+      "head": "86cb9eb84374ac1ce425bf1e7ead0f4d60fb2939",
       "state": "OPEN",
       "draft": true,
       "files": [
         ".github/workflows/fleet-rehearsal.yml",
         ".github/workflows/pg_tokenizer-candidate.yml",
-        "docs/postgresql-auto-resolution-wf-switch-apply-v1/POSTGRESQL-AUTO-RESOLUTION-WF-SWITCH-APPLY.md",
+        ".github/workflows/postgresql-auto-resolution.yml",
         "scripts/install-postgresql.ps1",
-        "scripts/warn_postgresql_pin_diff.py",
-        "tests/test_staging_wf_pg_auto_resolution_switch.py"
+        "scripts/check_postgresql_update.py",
+        "tests/test_check_postgresql_update.py",
+        "tests/test_staging_wf_pg_auto_resolution_switch.py",
+        "docs/postgresql-auto-resolution-wf-switch-apply-v1/POSTGRESQL-AUTO-RESOLUTION-WF-SWITCH-APPLY.md",
+        "docs/postgresql-auto-resolution-wf-switch-apply-v1/staging-wf-pg-auto-resolution-dispatch-input.json"
       ],
-      "role": "staging 対象 2 WF を versions.json＋EDB ZIP 自動解決へ切替し、解決 receipt ベースの warn_postgresql_pin_diff.py を追加。"
+      "role": "staging 対象 2 WF を versions.json＋EDB ZIP 自動解決へ切替済み。#1905 の scripts/check_postgresql_update.py へ一本化済み（旧 warn_postgresql_pin_diff.py は削除済み）、adapter 不在ガード＋PG18 クラスタースモーク付きで Run 52455052526 dispatch 済み。",
+      "dispatchedVerificationRun": 52455052526
     },
     "overlappingFiles": [
       ".github/workflows/fleet-rehearsal.yml",
       ".github/workflows/pg_tokenizer-candidate.yml"
     ],
-    "overlappingCapability": "CI 警告ヘルパーが #1905（scripts/check_postgresql_update.py、フィード直接照合型）と #1906（scripts/warn_postgresql_pin_diff.py、ダウンロード receipt 照合型）で重複。",
-    "productionConsolidationRule": "正式生産 pgextwin/build は自動解決ダウンロードを行わず『事前 SHA-256 ピン付き EDB ZIP 直取得』を採用するため、CI 警告はダウンロード非依存かつ revision ノイズを抑制できる #1905 の scripts/check_postgresql_update.py に一本化する（#1906 の receipt 依存ヘルパーは正式生産へ持ち込まない）。"
+    "overlappingCapability": "#1906 HEAD 86cb9eb8 にて重複していた warn_postgresql_pin_diff.py を撤去し、#1905 の scripts/check_postgresql_update.py へ一本化済み（重複解消）。",
+    "productionConsolidationRule": "正式生産 pgextwin/build は自動解決ダウンロードを行わず『事前 SHA-256 ピン付き EDB ZIP 直取得』を採用し、CI 警告は staging #1905/#1906 で一本化・実証済みの scripts/check_postgresql_update.py と scripts/resolve_postgresql.py（read-only diff_report 専用）を重複実装せずそのまま移植・再利用する。"
   },
   "productionRepoAnchor": {
     "repository": "pgextwin/build",
@@ -171,6 +175,8 @@
   "unconfirmedItems": [
     "未確認: 適用時点での PG 15–19 各 EDB ZIP の最新バージョン文字列・URL・64桁 SHA-256 値（次バッチ公開後の適用直前に resolve_postgresql.py resolve --supported で実測取得する）",
     "未確認: pgextwin/build 側の --prior $env:PGROOT 処理および既存拡張ビルドスクリプトにおけるポータブル EDB ZIP 展開パスでの PG 15–19 実測結果（次バッチ公開後の初回検証で実測）",
-    "未確認: staging #1905 と #1906 の統合完了 HEAD（Muse による staging 側適用・dispatch 検証後に確定）"
-  ]
+    "未確認: staging #1906 Run 52455052526（HEAD 86cb9eb84374ac1ce425bf1e7ead0f4d60fb2939）の最終完了結果（PASS 確認で親 3/5→4/5）"
+  ],
+  "patchBlueprintFile": "docs/prod-build-pg-edb-zip-unification-input-v1/PROD-BUILD-PATCH-BLUEPRINT.md",
+  "fabricatedShaValues": false
 }

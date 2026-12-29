@@ -1,8 +1,9 @@
-# 正式生産ビルド（pgextwin/build）PostgreSQL 取得方式一本化 直接入力（ドラフト）
+# 正式生産ビルド（`pgextwin/build`）PostgreSQL 取得方式一本化 直接入力（ドラフト）
 
-- **ステータス**: staging ドラフト直接入力（**正式生産未適用・未マージ・未 dispatch・公開/署名/上流送信なし**）
-- **進捗管理**: 内部「正式生産 build 一本化 直接入力」`0/1 → 1/1`（親「PostgreSQL 取得方式」は `3/5` 不変。staging 実適用＋dispatch 検証後に `4/5`、次バッチ公開後の正式生産適用後に `5/5`）
+- **ステータス**: staging ドラフト直接入力（**`pgextwin/build`・`pgextwin/catalog` 無変更・未マージ・未 dispatch・公開/署名/上流送信なし**）
+- **進捗管理**: 内部「正式生産 build 一本化 直接入力」**`0/1 → 1/1`**（親「PostgreSQL 取得方式」は正式適用まで不変。staging Run `52455052526` PASS で `3/5 → 4/5`、次バッチ公開後の正式生産適用完了で `4/5 → 5/5`）
 - **正式生産リポジトリ基準**: `pgextwin/build` `main`（実測 HEAD `0ebbc9fe457fad6b37597a4c4fe38538906c2db8`）
+- **差分パッチ入力**: [`PROD-BUILD-PATCH-BLUEPRINT.md`](./PROD-BUILD-PATCH-BLUEPRINT.md)（Chocolatey・陳腐化フォールバック表撤去、事前 SHA-256 ピン直取得、`check_postgresql_update.py` 再利用の具体パッチ）
 
 ## 1. 概要・方針（JA / EN）
 
@@ -15,13 +16,12 @@
 - **Summary**: This direct input defines the post-batch migration plan for pgextwin/build to replace Chocolatey installers with pre-pinned EDB official ZIP direct downloads verified by SHA-256, paired with a non-blocking build-start CI update warning.
 - **Security & Update Policy**: Formal production builds never auto-download unpinned archives; they strictly verify each pre-pinned EDB ZIP URL and SHA-256 from metadata/postgresql.json. Update detection emits only a GitHub Actions ::warning and step summary at build start without auto-updating pins or blocking builds.
 
-## 2. staging `#1905` と `#1906` の重複整理結果
+## 2. staging `#1905`・`#1906` 統合結果と再利用方針
 
 - **`#1905`** (`candidate/postgresql-update-ci-warning-v1` @ `01332c021f2d13310cda96aa32d45104995f415d`, OPEN Draft): resolve_postgresql.py の diff_report を再利用し、ビルド開始時に versions.json+versions.rss と metadata/postgresql.json を比較（new-minor-available のみ ::warning＋GITHUB_STEP_SUMMARY、revision 差はサマリー情報のみ、エラー時も exit 0）。
-- **`#1906`** (`candidate/staging-wf-pg-auto-resolution-switch-v1` @ `1d06792225b3722efe8069aaf8f1f2201b405eef`, OPEN Draft): staging 対象 2 WF を versions.json＋EDB ZIP 自動解決へ切替し、解決 receipt ベースの warn_postgresql_pin_diff.py を追加。
-- **重複ファイル**: `.github/workflows/fleet-rehearsal.yml`, `.github/workflows/pg_tokenizer-candidate.yml`
-- **重複機能**: CI 警告ヘルパーが #1905（scripts/check_postgresql_update.py、フィード直接照合型）と #1906（scripts/warn_postgresql_pin_diff.py、ダウンロード receipt 照合型）で重複。
-- **正式生産への一本化方針**: 正式生産 pgextwin/build は自動解決ダウンロードを行わず『事前 SHA-256 ピン付き EDB ZIP 直取得』を採用するため、CI 警告はダウンロード非依存かつ revision ノイズを抑制できる #1905 の scripts/check_postgresql_update.py に一本化する（#1906 の receipt 依存ヘルパーは正式生産へ持ち込まない）。
+- **`#1906`** (`candidate/staging-wf-pg-auto-resolution-switch-v1` @ `86cb9eb84374ac1ce425bf1e7ead0f4d60fb2939`, OPEN Draft, Run `52455052526`): staging 対象 2 WF を versions.json＋EDB ZIP 自動解決へ切替済み。#1905 の scripts/check_postgresql_update.py へ一本化済み（旧 warn_postgresql_pin_diff.py は削除済み）、adapter 不在ガード＋PG18 クラスタースモーク付きで Run 52455052526 dispatch 済み。
+- **重複解消状態**: #1906 HEAD 86cb9eb8 にて重複していた warn_postgresql_pin_diff.py を撤去し、#1905 の scripts/check_postgresql_update.py へ一本化済み（重複解消）。
+- **正式生産への一本化方針**: 正式生産 pgextwin/build は自動解決ダウンロードを行わず『事前 SHA-256 ピン付き EDB ZIP 直取得』を採用し、CI 警告は staging #1905/#1906 で一本化・実証済みの scripts/check_postgresql_update.py と scripts/resolve_postgresql.py（read-only diff_report 専用）を重複実装せずそのまま移植・再利用する。
 
 ## 3. `pgextwin/build` 反映先ファイル・具体差分案
 
@@ -56,4 +56,4 @@
 
 1. 未確認: 適用時点での PG 15–19 各 EDB ZIP の最新バージョン文字列・URL・64桁 SHA-256 値（次バッチ公開後の適用直前に resolve_postgresql.py resolve --supported で実測取得する）
 2. 未確認: pgextwin/build 側の --prior $env:PGROOT 処理および既存拡張ビルドスクリプトにおけるポータブル EDB ZIP 展開パスでの PG 15–19 実測結果（次バッチ公開後の初回検証で実測）
-3. 未確認: staging #1905 と #1906 の統合完了 HEAD（Muse による staging 側適用・dispatch 検証後に確定）
+3. 未確認: staging #1906 Run 52455052526（HEAD 86cb9eb84374ac1ce425bf1e7ead0f4d60fb2939）の最終完了結果（PASS 確認で親 3/5→4/5）
