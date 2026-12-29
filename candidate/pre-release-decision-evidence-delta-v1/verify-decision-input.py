@@ -169,6 +169,7 @@ def validate_pending(data):
     """Keep accepted, failed-history, not-yet-dispatched and pending observations separate."""
     section = data["pendingCentralAdapterRuns"]
     pending = section["entries"]
+    followups = section.get("followupPendingEntries", [])
     verified = section.get("verifiedEntries", [])
     awaiting = section.get("awaitingDispatch", [])
     failed = section.get("failedRunHistory", [])
@@ -178,7 +179,7 @@ def validate_pending(data):
     need(len(active) == len(expected) and {p["id"] for p in active} == expected,
          "central candidate target scope changed")
     need(section["oldAcceptedEvidenceUnchanged"], "old accepted evidence changed")
-    known_run_ids = [p["runId"] for p in pending + verified + failed]
+    known_run_ids = [p["runId"] for p in pending + followups + verified + failed]
     need(all(isinstance(i, int) for i in known_run_ids) and len(set(known_run_ids)) == len(known_run_ids),
          "central candidate run identity drift")
 
@@ -217,6 +218,9 @@ def validate_pending(data):
 
     for p in verified:
         t = identity(p)
+        if "previousFailedRunId" in p:
+            need(any(x["runId"] == p["previousFailedRunId"] and x["id"] == p["id"] and
+                     x["retryHead"] == p["head"] for x in failed), "verified retry history not bound")
         need(p["observedRun"]["status"] == "completed" and p["observedRun"]["conclusion"] == "success",
              "verified candidate Run state drift")
         b = p["receipt"]
@@ -245,6 +249,64 @@ def validate_pending(data):
                  t["technical"]["staticValidation"]["conclusion"] == "success",
                  "static validation observation drift")
 
+        if p["id"] == "pg_graphql":
+            o = e["observed"]
+            need(o["centralEntry.adapterBoundaryUsed"] and o["centralEntry.smokeBoundaryUsed"] and
+                 o["centralContract.smokePassed"] and o["centralEntry.productionApplied"] is False and
+                 o["centralEntry.fullCentralDriverExecuted"] is False and
+                 o["centralEntry.productionSdkMeasured"] is False and
+                 o["centralContract.actualFinalizerExecuted"] is False and
+                 o["staticLicenseSupply.persistentAggregateSupplied"] is False and
+                 o["staticLicenseSupply.formalPackageReady"] is False and not t["technical"]["formalReady"],
+                 "pg_graphql native candidate/formal distinction drift")
+            need(t["technical"]["centralInstall"] == o["centralContract.exactInstallPlacements"] and
+                 t["technical"]["centralZipMembers"] == o["centralContract.exactZipPlacements"] and
+                 t["technical"]["centralDriverStageMembers"] == o["centralContract.actualDriverStageMembers"] and
+                 t["technical"]["centralDriverStagePackageInfo"] == o["centralContract.actualDriverStagePackageInfo"] and
+                 t["technical"]["persistentExactLicenseReferences"] == o["centralEntry.persistentK4References"] and
+                 t["technical"]["sameRunnerExactLicenseReferences"] == o["staticLicenseSupply.exactPayloadReferences"] and
+                 t["technical"]["functionalScenarios"] == o["centralContract.functionalScenarios"],
+                 "pg_graphql native placement projection drift")
+            need(t["technical"]["staticValidation"] == p["verifiedReadback"]["staticValidation"] and
+                 t["technical"]["staticValidation"]["conclusion"] == "success",
+                 "pg_graphql static observation drift")
+        if p["id"] == "wrappers":
+            o = e["observed"]
+            need(o["adapterConnectionPassed"] and o["completeCentralPackageVerified"] is False and
+                 o["zipUploaded"] is False and o["aggregateNoticeOriginalSupplied"] is False and
+                 not t["technical"]["formalReady"] and t["technical"]["centralCandidatePackageMeasured"] is False and
+                 t["technical"]["centralZipMembers"] is None, "Auth0-only evidence overstated")
+            need(t["technical"]["centralInstall"] == o["installFiles"] and
+                 t["technical"]["sameRunnerSourceK4References"] == o["k4SourceLicenses"] and
+                 t["technical"]["functionalAssertionsPassed"] == o["functional.passed"] == o["functional.count"] and
+                 o["functional.tlsPositiveVerified"] is False, "wrappers placement/functional projection drift")
+            latest = next(x for x in t["unprovided"] if x["id"] == "aggregate_notice_bytes")
+            m = latest["latestCandidateObservation"]
+            n = o["adapter"]["notices"]
+            need(m["runId"] == p["runId"] and m["observedSha256"] == n["noticeSha256"] and
+                 m["licenseTexts"] == n["licenseTexts"] and
+                 m["nonDevDependencyClosure"] == o["adapter"]["dependencyGraph"]["nonDevClosureCount"] and
+                 m["matchesHistoricalObservation"] == n["matchesPriorObservation"] is False and
+                 m["observedSha256"] != latest["observedSha256"] and m["persistentBytesSupplied"] is False,
+                 "wrappers distinct historical/current notice observation drift")
+            need(t["technical"]["staticValidation"] == p["verifiedReadback"]["staticValidation"] and
+                 t["technical"]["staticValidation"]["conclusion"] == "success",
+                 "wrappers static observation drift")
+
+    # A later candidate Run does not erase or supersede an earlier verified receipt
+    # until its own result is independently read back.
+    for p in followups:
+        t = identity(p)
+        need(p["id"] in {x["id"] for x in verified} and
+             any(x["id"] == p["id"] and x["runId"] == p["previousVerifiedRunId"] for x in verified),
+             "follow-up prior verified identity drift")
+        need(str(p["runId"]) not in data["evidence"] and p["runId"] not in t["runs"],
+             "follow-up Run counted as accepted receipt")
+        need(t["technical"]["pendingFollowupRunId"] == p["runId"] and
+             t["technical"]["pendingFollowupNativeMeasured"] is None,
+             "follow-up observation promoted")
+        unverified_receipt(p)
+
     for p in failed:
         need(p["observedRun"]["status"] == "completed" and p["observedRun"]["conclusion"] == "failure",
              "historical failed run status drift")
@@ -263,7 +325,7 @@ def validate_pending(data):
             need(any(x["runId"] == p["previousFailedRunId"] and x["id"] == p["id"] and
                      x["retryHead"] == p["head"] for x in failed), "retry history not bound")
         unverified_receipt(p)
-    return pending
+    return pending + followups
 
 def check_pending_run(p, run):
     """Validate the genuine run readback, never change the saved decision data."""
@@ -373,8 +435,10 @@ def verify_pending_dir(entries, folder):
 
 def pending_self_test(data):
     """Negative structure/identity tests only, no invented successful receipt."""
-    entries = validate_pending(data)
+    validate_pending(data)
     section = data["pendingCentralAdapterRuns"]
+    entries = section["entries"]
+    followups = section.get("followupPendingEntries", [])
     mutations = []
     if entries:
         ident = entries[0]["id"]
@@ -382,6 +446,13 @@ def pending_self_test(data):
             lambda a: a["pendingCentralAdapterRuns"]["entries"][0]["receipt"].update(receiptVerified=True),
             lambda a: a["pendingCentralAdapterRuns"]["entries"][0].update(persistentAggregateSupplied=True),
             lambda a: next(t for t in a["targets"] if t["id"] == ident)["technical"].update(centralAdapterNativeMeasured=True),
+        ])
+    if followups:
+        ident = followups[0]["id"]
+        mutations.extend([
+            lambda a: a["pendingCentralAdapterRuns"]["followupPendingEntries"][0]["receipt"].update(receiptVerified=True),
+            lambda a: next(t for t in a["targets"] if t["id"] == ident)["technical"].update(pendingFollowupNativeMeasured=True),
+            lambda a: a["pendingCentralAdapterRuns"]["followupPendingEntries"][0].update(previousVerifiedRunId=-1),
         ])
     wrappers_pending = next((r for r in entries if r["id"] == "wrappers"), None)
     if wrappers_pending:
@@ -402,7 +473,7 @@ def pending_self_test(data):
         except ValueError:
             continue
         raise AssertionError("central candidate state alteration accepted")
-    candidates = entries + verified
+    candidates = entries + followups + verified
     if not candidates:
         return len(mutations)
     p = candidates[0]
