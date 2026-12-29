@@ -127,7 +127,7 @@ class CandidateTable(unittest.TestCase):
         for evidence in DATA["receiptOnlyNotPromoted"]:
             row=by_key[(evidence["extension"],evidence["pgMajor"])]
             self.assertIsNone(row["releaseAsset"]);self.assertIsNone(row["verifiedCiZip"]);self.assertIsNone(row["verifiedStagingZip"])
-        for major in (15,16):
+        for major in (15,16,17):
             receipt=next(x for x in DATA["receiptOnlyNotPromoted"] if x["extension"]=="pg_tokenizer" and x["pgMajor"]==major)
             self.assertTrue(receipt["receiptVerified"] and receipt["reportedMemberNamesMatchManifest"])
             self.assertFalse(receipt["rawZipUploaded"] or receipt["independentZipInspection"] or receipt["packageInfoMemberHashesReported"])
