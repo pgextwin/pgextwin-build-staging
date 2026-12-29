@@ -112,8 +112,8 @@ class CandidateTable(unittest.TestCase):
 
     def test_staging_zip_not_a_release_asset(self):
         measured=[r for r in DATA["rows"] if r["verifiedStagingZip"] is not None]
-        self.assertEqual({(r["extension"],r["pgMajor"]) for r in measured},{("pg_statsinfo",18),("pg_parquet",18),("pg_graphql",15),("pg_graphql",16),("pg_graphql",17),("pg_graphql",18),("pg_jsonschema",18)})
-        self.assertEqual(len(measured),7)
+        self.assertEqual({(r["extension"],r["pgMajor"]) for r in measured},{("pg_statsinfo",18),("pg_parquet",18),("pg_graphql",15),("pg_graphql",16),("pg_graphql",17),("pg_graphql",18),("pg_jsonschema",15),("pg_jsonschema",18)})
+        self.assertEqual(len(measured),8)
         for r in measured:
             s=r["verifiedStagingZip"]
             self.assertIsNone(r["releaseAsset"]);self.assertIsNone(r["verifiedCiZip"]);self.assertIsNone(r["licenseLabel"])
@@ -133,15 +133,17 @@ class CandidateTable(unittest.TestCase):
             self.assertEqual(graphql["notice"]["sha256"],"c346b34347c6ea832c908c9e081222f2f5cf24614b32b409b5d60c4be992c3cc")
             self.assertEqual((graphql["fixedLicenseOriginalMatches"],graphql["manifestMemberMatches"],graphql["receiptMemberMatches"]),(14,19,19))
             self.assertTrue(graphql["peX64"])
-        schema=next(r["verifiedStagingZip"] for r in measured if r["extension"]=="pg_jsonschema")
-        self.assertEqual((schema["artifactId"],schema["receiptArtifactId"],schema["zipMembers"],schema["installMembers"],schema["licenseReferences"],schema["packageInfoFields"]),(18134295129,18133233265,19,3,14,6))
-        self.assertTrue(schema["candidateOnly"] and schema["rawPackageUploaded"] and schema["cleanup"] and schema["peX64"])
-        self.assertEqual((schema["manifestMemberMatches"],schema["receiptLicenseMemberMatches"],schema["fixedLicenseOriginalMatches"],schema["functionalChecks"]),(19,14,14,30))
-        self.assertTrue(schema["receiptZipShaMatched"])
-        self.assertIsNone(schema["receiptMemberMatches"])
-        self.assertIsNone(schema["materializerPostimagesMatched"])
-        self.assertEqual(schema["priorReceiptOnlyEvidence"]["runId"],52485178375)
-        self.assertFalse(schema["priorReceiptOnlyEvidence"]["rawZipUploaded"])
+        for major,pkg,receipt in ((15,18134627470,18134334466),(18,18134295129,18133233265)):
+            schema=next(r["verifiedStagingZip"] for r in measured if r["extension"]=="pg_jsonschema" and r["pgMajor"]==major)
+            self.assertEqual((schema["artifactId"],schema["receiptArtifactId"],schema["zipMembers"],schema["installMembers"],schema["licenseReferences"],schema["packageInfoFields"]),(pkg,receipt,19,3,14,6))
+            self.assertTrue(schema["candidateOnly"] and schema["rawPackageUploaded"] and schema["cleanup"] and schema["peX64"])
+            self.assertEqual((schema["manifestMemberMatches"],schema["receiptLicenseMemberMatches"],schema["fixedLicenseOriginalMatches"],schema["functionalChecks"]),(19,14,14,30))
+            self.assertTrue(schema["receiptZipShaMatched"])
+            self.assertIsNone(schema["receiptMemberMatches"])
+            self.assertIsNone(schema["materializerPostimagesMatched"])
+            if major==18:
+                self.assertEqual(schema["priorReceiptOnlyEvidence"]["runId"],52485178375)
+                self.assertFalse(schema["priorReceiptOnlyEvidence"]["rawZipUploaded"])
 
     def test_no_unsupported_production_inputs(self):
         for r in DATA["rows"]:
@@ -153,7 +155,7 @@ class CandidateTable(unittest.TestCase):
           "verifiedDraftZipBytesAndShaRows":sum(r["releaseAsset"] is not None for r in DATA["rows"]),
           "draftAssetNameDirectReadbacks":0,"verifiedStagingZipRows":sum(r["verifiedStagingZip"] is not None for r in DATA["rows"]),
           "rowsWithoutVerifiedZipEvidence":sum(r["releaseAsset"] is None and r["verifiedCiZip"] is None and r["verifiedStagingZip"] is None for r in DATA["rows"])})
-        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],15)
+        self.assertEqual(DATA["observationCounts"]["rowsWithoutVerifiedZipEvidence"],14)
         by_key={(r["extension"],r["pgMajor"]):r for r in DATA["rows"]}
         for evidence in DATA["receiptOnlyNotPromoted"]:
             row=by_key[(evidence["extension"],evidence["pgMajor"])]
