@@ -1,0 +1,231 @@
+{
+  "schemaVersion": "pgextwin.upstream-patch-notification-duplicate-observation/v1",
+  "draftOnly": true,
+  "scope": {
+    "itemNumber": 9,
+    "extension": "duckdb_fdw",
+    "patch": "extensions/duckdb_fdw/patches/pg19-compat.patch",
+    "operation": "duplicate-confirmation-only",
+    "otherItemsUntouched": true,
+    "existingDecisionVariablesUnchanged": true
+  },
+  "source": {
+    "build": {
+      "repository": "pgextwin/build",
+      "mainHeadAtObservation": "312e7f5df6d5fd7190fed81023b3a63ab86aec5b",
+      "mainHeadAtReadback": "9653ca3eee20aeb711ef8992d75981d7984a6852",
+      "patchBlobSha": "655d9363a1e2dbedc5d08d8d6ceebc18e6d0880d",
+      "patchUrl": "https://github.com/pgextwin/build/blob/9653ca3eee20aeb711ef8992d75981d7984a6852/extensions/duckdb_fdw/patches/pg19-compat.patch",
+      "previousObservationReused": true,
+      "patchBlobUnchanged": true,
+      "pinnedUpstream": {
+        "repository": "alitrack/duckdb_fdw",
+        "ref": "v2.0.2",
+        "version": "2.0.2",
+        "commit": "4c444d19f80eace50bc09fa3ec766e8ca2cf667d"
+      },
+      "manifest": {
+        "path": "extensions/duckdb_fdw/extension.json",
+        "blob": "5515c7dbe026e6b8e1c291b4411e948b0d2b4dd4"
+      }
+    },
+    "upstream": {
+      "repository": "alitrack/duckdb_fdw",
+      "defaultBranch": "main",
+      "currentMainHead": "868b992c20b37075ced54ad86d6fb4e78651de92",
+      "connectionBlobSha": "a7fb542c335e4adb48e082a65f711694fb9475ac",
+      "connectionUrl": "https://github.com/alitrack/duckdb_fdw/blob/868b992c20b37075ced54ad86d6fb4e78651de92/connection.c#L1-L7",
+      "getStructUrl": "https://github.com/alitrack/duckdb_fdw/blob/868b992c20b37075ced54ad86d6fb4e78651de92/connection.c#L53"
+    }
+  },
+  "patchFact": {
+    "file": "connection.c",
+    "oldStartLine": 1,
+    "newStartLine": 1,
+    "oldLineCount": 6,
+    "newLineCount": 7,
+    "hunks": 1,
+    "addedLines": 1,
+    "deletedLines": 0,
+    "addedText": "#include \"access/htup_details.h\"",
+    "unifiedDiffHunk": "@@ -1,6 +1,7 @@\n #include \"postgres.h\"\n #include \"duckdb_fdw.h\"\n #include \"miscadmin.h\"\n+#include \"access/htup_details.h\"\n #include \"access/xact.h\"\n #include \"utils/hsearch.h\"\n #include \"utils/memutils.h\"",
+    "patchIndexPreimage": "1d44b05",
+    "patchIndexPostimage": "6f97bb3"
+  },
+  "comparisons": [
+    {
+      "pr": 99,
+      "url": "https://github.com/alitrack/duckdb_fdw/pull/99",
+      "merged": true,
+      "mergedAt": "2026-12-29T07:43:43Z",
+      "commit": "36ea03001efcd4218acaf06d67d9175772c66b08",
+      "commitUrl": "https://github.com/alitrack/duckdb_fdw/commit/36ea03001efcd4218acaf06d67d9175772c66b08",
+      "files": [
+        {
+          "path": "CMakeLists.txt",
+          "added": 1,
+          "deleted": 1
+        }
+      ],
+      "specificChange": {
+        "kind": "C_STANDARD",
+        "before": 99,
+        "after": 11
+      },
+      "targetHunkMatch": false,
+      "classification": "SEPARATE_CHANGE",
+      "currentMainVerified": true
+    },
+    {
+      "pr": 100,
+      "url": "https://github.com/alitrack/duckdb_fdw/pull/100",
+      "merged": true,
+      "mergedAt": "2026-12-29T08:45:42Z",
+      "commit": "868b992c20b37075ced54ad86d6fb4e78651de92",
+      "commitUrl": "https://github.com/alitrack/duckdb_fdw/commit/868b992c20b37075ced54ad86d6fb4e78651de92",
+      "files": [
+        {
+          "path": "CMakeLists.txt",
+          "added": 7,
+          "deleted": 0
+        },
+        {
+          "path": "duckdb_fdw.c",
+          "added": 62,
+          "deleted": 0
+        }
+      ],
+      "specificChange": {
+        "kind": "WINDOWS_DLL_DELAY_LOAD",
+        "target": "duckdb.dll",
+        "linkFlags": [
+          "/DELAYLOAD:duckdb.dll",
+          "delayimp.lib"
+        ],
+        "preloadFunction": "duckdb_fdw_preload_windows_lib",
+        "initHook": "_PG_init"
+      },
+      "targetHunkMatch": false,
+      "classification": "SEPARATE_CHANGE",
+      "currentMainVerified": true
+    },
+    {
+      "pr": 94,
+      "url": "https://github.com/alitrack/duckdb_fdw/pull/94",
+      "merged": true,
+      "mergedAt": "2026-11-27T07:13:30Z",
+      "commit": "26a535303c72bf0d9391674396bfa50b9c56a217",
+      "commitUrl": "https://github.com/alitrack/duckdb_fdw/commit/26a535303c72bf0d9391674396bfa50b9c56a217",
+      "files": [
+        {
+          "path": "connection.c",
+          "added": 1,
+          "deleted": 0,
+          "postimageBlobSha": "a7fb542c335e4adb48e082a65f711694fb9475ac"
+        }
+      ],
+      "targetHunkMatch": true,
+      "classification": "EXACT_HUNK_MATCH",
+      "sameContextAndAddedLine": true,
+      "wholePatchIndexMetadataIdentical": false,
+      "ancestorComparison": {
+        "base": "26a535303c72bf0d9391674396bfa50b9c56a217",
+        "head": "868b992c20b37075ced54ad86d6fb4e78651de92",
+        "mergeBase": "26a535303c72bf0d9391674396bfa50b9c56a217",
+        "aheadBy": 4,
+        "behindBy": 0
+      },
+      "postimageBlobMatchesCurrentMain": true,
+      "currentMainVerified": true
+    }
+  ],
+  "decision": {
+    "conclusion": "DUPLICATE_NOTIFICATION_NOT_NEEDED",
+    "notificationDraftNeeded": false,
+    "matchedHunks": 1,
+    "observedHunks": 1,
+    "residualHunks": 0,
+    "residualDiff": [],
+    "basis": "UPSTREAM_PR_94_EXACT_HUNK_PRESENT_IN_DEFAULT_MAIN",
+    "currentMainIncludeOccurrenceCount": 1,
+    "semanticPurpose": "GETSTRUCT definition provided by access/htup_details.h for PostgreSQL 19",
+    "fullOriginalFileIdentityClaim": false,
+    "localPatchRemovalDecision": null,
+    "localPinnedSource": {
+      "ref": "v2.0.2",
+      "commit": "4c444d19f80eace50bc09fa3ec766e8ca2cf667d",
+      "sourceHeadContainsInclude": false,
+      "sourceBlob": "347b9cf522822aa83ba0d1d4fdf062e054cf9381",
+      "url": "https://github.com/alitrack/duckdb_fdw/blob/4c444d19f80eace50bc09fa3ec766e8ca2cf667d/connection.c#L1-L7"
+    },
+    "formalCountersChanged": false,
+    "newGateCreated": false
+  },
+  "duplicateRecordCheck": {
+    "openStagingPullRequestsAtReadback": 16,
+    "sameItemOpenDraftMatches": [],
+    "sameItemCompatibleOpenMachineLedgerMatches": [],
+    "mainTreeMatchingNoticePaths": [],
+    "exactSearchQueries": [
+      {
+        "query": "repo:pgextwin/pgextwin-build-staging is:pr \"pg19-compat.patch\"",
+        "total": 2,
+        "complete": true,
+        "candidatePRs": [
+          {
+            "number": 550,
+            "state": "closed"
+          },
+          {
+            "number": 529,
+            "state": "closed"
+          }
+        ]
+      },
+      {
+        "query": "repo:pgextwin/pgextwin-build-staging is:pr \"duckdb_fdw\" \"patch notice\"",
+        "total": 1,
+        "complete": true,
+        "candidatePRs": [
+          {
+            "number": 402,
+            "state": "closed"
+          }
+        ]
+      }
+    ],
+    "newDraftOnlyForThisRequestedItem": true
+  },
+  "staticObservations": {
+    "passed": 15,
+    "total": 15,
+    "checks": {
+      "currentBuildPatchBlobSameAsObserved": true,
+      "currentUpstreamMainSameAsObserved": true,
+      "localPatchHasOneHunk": true,
+      "localPatchPlusOneMinusZero": true,
+      "upstream94ExactFullContextHunk": true,
+      "upstream94Merged": true,
+      "upstream94ContainedInMain": true,
+      "upstream94ConnectionBlobUnchangedOnCurrentMain": true,
+      "mainPostimageMatchesPatchContext": true,
+      "mainIncludeExactlyOnce": true,
+      "pr99MergedDifferentFile": true,
+      "pr100MergedDifferentFiles": true,
+      "pr99CStandardMain": true,
+      "pr100DelayLoadMain": true,
+      "localPinnedSourceNotCurrentMain": true
+    }
+  },
+  "actions": {
+    "upstreamSend": false,
+    "comment": false,
+    "buildOrCatalogChange": false,
+    "localPatchChange": false,
+    "merge": false,
+    "release": false,
+    "publish": false,
+    "sign": false,
+    "formalInclusion": false
+  }
+}
