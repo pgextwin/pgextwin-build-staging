@@ -3,8 +3,8 @@
 - **対象**: 第 6 手の公開文面直接入力 2 件（① 非収録ページ 4 分類 30 件 `9/7/5/9`、② 対応中一覧ページ 9 件 Website 反映 — `pgagent` 対象外移動確定後）
 - **ステータス**: ドラフト（**未公開・未正式収録・未マージ・未署名・上流未送信**）
 - **公開可能項目限定**: 各エントリは公開可能な 5 項目（`id`・表示名・理由・最終確認日・公式リンク）のみを記載し、私的マスタの転記や非公開情報は一切含めていません。
-- **照合元**: `pgextwin/catalog` PR `#32`（HEAD `cbfd729ddde26f28519a395092b076c4dea29903`）・PR `#33`（HEAD `5343284d8fe2379ce7a172a24da6fd3e92e2069f`）、`staging` `#1853`・`#1855`・`#1889`（HEAD `ca83944534a0c748090188b0233af1f36aed4414`）
-- **最新確定状態の反映**: C1 機能保証 `3/3` 完了・B4 対象 4 機能保証 `4/4` 完了・B3 `pg_parquet` 中央接続 Run `52419530924` 実行中・据え置き 5 件（`citus` は `ineligible-by-terms`、`zombodb`・`pg_mooncake`・`documentdb`・`pg_net` は `out-of-scope` で不変）・**`pgagent` は廃止告知による正式収録見送り確定のため `in-progress` → `out-of-scope` へ分類確定**。
+- **照合元**: `pgextwin/catalog` PR `#32`（HEAD `cbfd729ddde26f28519a395092b076c4dea29903`）・PR `#33`（HEAD `5343284d8fe2379ce7a172a24da6fd3e92e2069f`）、`staging` `#1853`・`#1855`・`#1889`（HEAD `8f8ded772ae8f0aaf30c29e12b25c02afbedde15`）
+- **最新確定状態の反映**: C1 機能保証 `3/3` 完了・B4 対象 4 機能保証 `4/4` 完了・B3 `pg_parquet` 中央接続 Run `52419530924` PASS（Artifact `18104311785` 検収済・B3機能保証 `2/3`・B3中央接続ready `2/3`）・据え置き 5 件（`citus` は `ineligible-by-terms`、`zombodb`・`pg_mooncake`・`documentdb`・`pg_net` は `out-of-scope` で不変）・**`pgagent` は廃止告知による正式収録見送り確定のため `in-progress` → `out-of-scope` へ分類確定**。
 
 ## Part 0. 正式収録判断連動の件数差替表（判断確定後に数値を差し替えるだけで即適用）
 
@@ -28,7 +28,7 @@
 | **S1**: pg_statsinfo以外8件を正式収録・pg_statsinfoのみ据え置き（k=8） | 8 | **1** | 7 | 5 | 9 | **22** | **1** |
 | **S2**: 対応中9件すべて正式収録確定（k=9） | 9 | **0** | 7 | 5 | 9 | **21** | **0** |
 
-- **30 件ベースライン外の項目（自動加算しない）**: C1 3件（`pg_jieba`・`pg_tokenizer`・`zhparser`）、B4 残り3件（`vectorscale`・`pg_graphql`・`wrappers`）、B3 `pg_parquet`（中央接続 Run `52419530924` 実行中）、B3 据え置き退避（`parquet_fdw`・`parquet_s3_fdw`）、グループA 残り1件（`pg_stat_kcache`）、`odbc_fdw` は現行 `not-included.json`（30件）に未登録のため、正式収録確定時は上記件数へ影響しません（据え置き時に新規で非収録へ載せる場合のみオーナー指定で個別追加）。
+- **30 件ベースライン外の項目（自動加算しない）**: C1 3件（`pg_jieba`・`pg_tokenizer`・`zhparser`）、B4 残り3件（`vectorscale`・`pg_graphql`・`wrappers`）、B3 `pg_parquet`（中央接続 Run `52419530924` PASS・Artifact `18104311785` 検収済）、B3 据え置き退避（`parquet_fdw`・`parquet_s3_fdw`）、グループA 残り1件（`pg_stat_kcache`）、`odbc_fdw` は現行 `not-included.json`（30件）に未登録のため、正式収録確定時は上記件数へ影響しません（据え置き時に新規で非収録へ載せる場合のみオーナー指定で個別追加）。
 
 ## Part A. 非収録ページ 4 分類（30 件: 9 / 7 / 5 / 9、`pgagent` 対象外移動確定後）公開文面（EN / JA）
 

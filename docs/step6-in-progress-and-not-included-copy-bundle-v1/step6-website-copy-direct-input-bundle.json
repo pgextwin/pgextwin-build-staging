@@ -22,9 +22,9 @@
     ],
     "catalogPr32": 32,
     "catalogPr32Head": "cbfd729ddde26f28519a395092b076c4dea29903",
-    "refreshedAtJst": "2026-12-29 10:15 JST",
+    "refreshedAtJst": "2026-12-29 10:48 JST",
     "consolidatedDecisionInputPr": 1889,
-    "consolidatedDecisionInputHead": "ca83944534a0c748090188b0233af1f36aed4414"
+    "consolidatedDecisionInputHead": "8f8ded772ae8f0aaf30c29e12b25c02afbedde15"
   },
   "notIncludedSection": {
     "pageCopy": {
@@ -701,9 +701,13 @@
     "b4Target4FunctionalGuarantee": "4/4",
     "b3PgParquetCentralRun": {
       "pr": 1886,
+      "head": "a4f3872f4d6723936f8a16aadb85acd92b4b93f9",
       "runId": 52419530924,
-      "status": "in_progress",
-      "inNotIncluded30Baseline": false
+      "status": "completed",
+      "conclusion": "success",
+      "artifactId": 18104311785,
+      "b3FunctionalGuarantee": "2/3",
+      "b3CentralReady": "2/3"
     },
     "deferredFiveInNotIncluded30": {
       "ineligible-by-terms": [
@@ -878,9 +882,6 @@
         "pg_graphql",
         "wrappers"
       ],
-      "b3PgParquetCentralRunInProgress": [
-        "pg_parquet"
-      ],
       "b3ParquetDeferredPerAgyPolicy": [
         "parquet_fdw",
         "parquet_s3_fdw"
@@ -890,7 +891,60 @@
       ],
       "odbcFdw1": [
         "odbc_fdw"
+      ],
+      "b3PgParquetAccepted": [
+        "pg_parquet"
       ]
     }
+  },
+  "step6ReadyToApplyFinalCheck": {
+    "status": "1/1",
+    "statusDelta": "0/1->1/1",
+    "file": "STEP6-READY-TO-APPLY-FINAL-CHECK.md",
+    "parentNumeratorsUnchanged": {
+      "notIncludedPageClassification": "0/1",
+      "inProgressListWebsiteReflection": "0/1"
+    },
+    "newDenominatorsOrGatesAdded": false,
+    "catalogPr32": {
+      "pr": 32,
+      "head": "cbfd729ddde26f28519a395092b076c4dea29903",
+      "mergeable": "MERGEABLE"
+    },
+    "catalogPr33": {
+      "pr": 33,
+      "head": "5343284d8fe2379ce7a172a24da6fd3e92e2069f",
+      "mergeable": "MERGEABLE",
+      "observedCounts": {
+        "in-progress": 10,
+        "planned": 7,
+        "ineligible-by-terms": 5,
+        "out-of-scope": 8
+      },
+      "observedInProgressCount": 10,
+      "mismatchSummary": "pgagent remains in in-progress (10/7/5/8); must move pgagent to out-of-scope (9/7/5/9) and remove k formally included items on apply"
+    },
+    "conflictCheckMeasured": {
+      "overlappingFiles": [
+        "tools/site/build_site.py"
+      ],
+      "mergeTreePr32Pr33ExitCode": 0,
+      "mergeTreePr32Pr34ExitCode": 0,
+      "mergeTreePr33Pr34ExitCode": 0
+    },
+    "applyOrder": [
+      "catalog#32",
+      "catalog#33",
+      "not-included-4-category-classification",
+      "in-progress-list-website-reflection"
+    ],
+    "postApplyVerificationCommands": [
+      "python3 tools/site/build_site.py --check",
+      "python3 tools/site/test_catalog_summaries_v2.py",
+      "python3 tools/site/test_not_included_classification.py",
+      "python3 tools/site/test_in_progress_candidate.py",
+      "python3 tools/registry-v1/test_contract.py",
+      "python3 tools/registry-v1/test_inventory_consistency.py --root ."
+    ]
   }
 }

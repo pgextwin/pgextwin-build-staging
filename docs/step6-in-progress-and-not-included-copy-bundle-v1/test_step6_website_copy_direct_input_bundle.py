@@ -11,6 +11,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 JSON_PATH = BASE_DIR / "step6-website-copy-direct-input-bundle.json"
 MD_PATH = BASE_DIR / "STEP6-WEBSITE-COPY-DIRECT-INPUT-BUNDLE.md"
+FINAL_CHECK_MD_PATH = BASE_DIR / "STEP6-READY-TO-APPLY-FINAL-CHECK.md"
 
 ALLOWED_PUBLIC_ITEM_KEYS = {
     "id",
@@ -48,6 +49,7 @@ class TestStep6WebsiteCopyDirectInputBundle(unittest.TestCase):
         cls.md_text = MD_PATH.read_text(encoding="utf-8")
         cls.json_text = JSON_PATH.read_text(encoding="utf-8")
         cls.data = json.loads(cls.json_text)
+        cls.final_check_md_text = FINAL_CHECK_MD_PATH.read_text(encoding="utf-8")
 
     def test_safety_flags_and_structure(self) -> None:
         self.assertEqual(
@@ -118,7 +120,9 @@ class TestStep6WebsiteCopyDirectInputBundle(unittest.TestCase):
         self.assertEqual(st["c1FunctionalGuarantee"], "3/3")
         self.assertEqual(st["b4Target4FunctionalGuarantee"], "4/4")
         self.assertEqual(st["b3PgParquetCentralRun"]["runId"], 52419530924)
-        self.assertEqual(st["b3PgParquetCentralRun"]["status"], "in_progress")
+        self.assertEqual(st["b3PgParquetCentralRun"]["status"], "completed")
+        self.assertEqual(st["b3PgParquetCentralRun"]["conclusion"], "success")
+        self.assertEqual(st["b3PgParquetCentralRun"]["artifactId"], 18104311785)
 
         mx = self.data["decisionSyncMatrix"]
         switch_ids = []
@@ -142,9 +146,39 @@ class TestStep6WebsiteCopyDirectInputBundle(unittest.TestCase):
             self.assertEqual(sc["inProgressListCount"], 9 - exp_k)
             self.assertEqual(len(sc["remainingInProgressIds"]), 9 - exp_k)
 
+    def test_step6_ready_to_apply_final_check(self) -> None:
+        fc = self.data["step6ReadyToApplyFinalCheck"]
+        self.assertEqual(fc["status"], "1/1")
+        self.assertEqual(fc["statusDelta"], "0/1->1/1")
+        self.assertEqual(fc["file"], "STEP6-READY-TO-APPLY-FINAL-CHECK.md")
+        self.assertFalse(fc["newDenominatorsOrGatesAdded"])
+        self.assertEqual(
+            fc["parentNumeratorsUnchanged"],
+            {"notIncludedPageClassification": "0/1", "inProgressListWebsiteReflection": "0/1"},
+        )
+        self.assertEqual(fc["catalogPr33"]["observedCounts"], {"in-progress": 10, "planned": 7, "ineligible-by-terms": 5, "out-of-scope": 8})
+        self.assertEqual(fc["conflictCheckMeasured"]["overlappingFiles"], ["tools/site/build_site.py"])
+        self.assertEqual(fc["conflictCheckMeasured"]["mergeTreePr32Pr33ExitCode"], 0)
+        self.assertEqual(
+            fc["applyOrder"],
+            ["catalog#32", "catalog#33", "not-included-4-category-classification", "in-progress-list-website-reflection"],
+        )
+        self.assertGreaterEqual(len(fc["postApplyVerificationCommands"]), 6)
+        for token in (
+            "10 / 7 / 5 / 8",
+            "9 / 7 / 5 / 9",
+            "pgagent",
+            "tools/site/build_site.py",
+            "git merge-tree --write-tree pr-32 pr-33",
+            "18104311785",
+            "8f8ded772ae8f0aaf30c29e12b25c02afbedde15",
+            "python3 tools/site/build_site.py --check",
+        ):
+            self.assertIn(token, self.final_check_md_text, f"Missing token: {token}")
+
     def test_unverified_items_and_hygiene(self) -> None:
         self.assertGreaterEqual(len(self.data["unverifiedItems"]), 6)
-        for label, text in (("markdown", self.md_text), ("json", self.json_text)):
+        for label, text in (("markdown", self.md_text), ("json", self.json_text), ("final_check_md", self.final_check_md_text)):
             self.assertNotIn("\ufffd", text, f"{label} contains U+FFFD")
             lowered = text.lower()
             for token in FORBIDDEN_TOKENS:
