@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Offline consistency/readback and unittest suite for integrated OWNER-DECISION-SUMMARY."""
+import copy
+import json
+import pathlib
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+JSON_PATH = HERE / "owner-decision-summary-integrated.json"
+MD_PATH = HERE / "OWNER-DECISION-SUMMARY.md"
+
+FORBIDDEN_TOKENS = [
+    "hold" + "48",
+    "private" + "-prep",
+    "private" + "_prep",
+    "/working" + "_dir/",
+    "T" + "BD",
+    "[In" + "sert",
+    "\ufffd",
+]
+
+
+def need(ok, detail):
+    if not ok:
+        raise ValueError(detail)
+
+
+def readback(data, md_text):
+    need(data["candidateOnly"] is True, "must be candidateOnly")
+    need(data["progress"]["integratedSummaryUpdateBefore"] == "0/1", "before drift")
+    need(data["progress"]["integratedSummaryUpdateAfter"] == "1/1", "after drift")
+
+    parent = data["parentNumeratorsUnchanged"]
+    expected_parent = {
+        "pgStatsinfo": "0/1",
+        "groupC1": "0/3",
+        "groupB": "14/26",
+        "groupB4": "0/5",
+        "groupA": "0/3",
+        "odbcFdw": "0/1",
+        "upstreamApproved": "24/79",
+        "upstreamSent": "24/79",
+        "newDenominatorsOrGatesAdded": False,
+    }
+    need(parent == expected_parent, "parent numerators changed")
+
+    sec = data["reconciledSections"]
+    b3 = sec["b3"]
+    need(b3["targetMembers"] == ["pg_parquet", "parquet_fdw", "parquet_s3_fdw"], "B3 members drift")
+    need(b3["pgGraphqlExcludedAsB4"] is True, "pg_graphql must be excluded from B3")
+    need(b3["probeSuccess"] == "1/3", "B3 probe drift")
+    need(b3["functionalGuaranteeMeasured"] == "1/3", "B3 functional drift")
+    need(b3["centralContractReady"] == "2/3", "B3 central ready drift")
+    need(b3["pgMooncakeDeferralDecision"] == "0/1", "pg_mooncake drift")
+
+    st = sec["pgStatsinfo"]
+    need(st["summaryTwoSnapshotPassed"] is True, "pg_statsinfo summary drift")
+    need(st["pg18PrimaryRunId"] == 52392486265, "pg18 primary run drift")
+    need(st["pg19ExperimentalRunId"] == 52352963762, "pg19 exp run drift")
+    need(st["pg19ExperimentalSeparated"] is True, "pg19 not separated")
+    need(st["catalogCliMeasured"] == "0/1", "catalog/cli overstated")
+
+    c1 = sec["c1"]
+    need(c1["probeSuccess"] == "3/3", "C1 probe drift")
+    need(c1["functionalGuaranteeMeasured"] == "3/3", "C1 functional drift")
+    need(c1["centralContractReady"] == "3/3", "C1 central ready drift")
+    need(c1["formalInclusionDecision"] == "0/3", "C1 decision drift")
+    cav = c1["pgTokenizerCaveatsExplicit"]
+    need(cav["centralCandidatePackageMeasured"] is None, "pg_tokenizer central package overstated")
+    need(cav["fullTransitiveNoticeClosure"] is False, "pg_tokenizer closure overstated")
+    need(cav["pg19IncompatiblePgrx0161"] is True, "pg_tokenizer PG19 constraint missing")
+    need(c1["zeroTechnicalIncompleteClaimRemoved"] is True, "zero technical incomplete not removed")
+
+    b4 = sec["b4"]
+    need(b4["status"] == "awaiting-dot-probes", "B4 status drift")
+    need(b4["finalized"] is False, "B4 must not be finalized while dot probes run")
+    need(b4["duplicateWorkAvoided"] is True, "B4 duplicate work violation")
+    obs = b4["observedSnapshotOnly"]
+    need(obs["pg_jsonschema"]["runId"] == 52429655004, "pg_jsonschema run drift")
+    need(obs["wrappers"]["runId"] == 52429660963, "wrappers run drift")
+    need(obs["vectorscale"]["runId"] == 52429666400, "vectorscale run drift")
+
+    lim = data["limitations"]
+    need(lim["formalDecisionsMade"] is False, "decision invented")
+    need(lim["noNewDenominatorsOrGates"] is True, "new gate added")
+    need(lim["noDuplicateDotLaneWork"] is True, "duplicate dot work")
+    need(lim["noDispatchExecuted"] is True, "dispatch executed")
+
+    # Markdown guardrails
+    need("技術未完は 0 件" not in md_text and "技術未完 0 件" not in md_text, "forbidden C1 overstatement in MD")
+    need("Run 0 件" not in md_text, "stale pg_statsinfo Run 0 claim still in MD")
+    return True
+
+
+class TestOwnerDecisionSummaryIntegrated(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads(JSON_PATH.read_text(encoding="utf-8"))
+        cls.md_text = MD_PATH.read_text(encoding="utf-8")
+
+    def test_readback_passes(self):
+        self.assertTrue(readback(self.data, self.md_text))
+
+    def test_negative_mutations_rejected(self):
+        mutations = [
+            lambda a, m: (a["reconciledSections"]["b3"].update(functionalGuaranteeMeasured="2/3"), m),
+            lambda a, m: (a["reconciledSections"]["b4"].update(finalized=True), m),
+            lambda a, m: (a["reconciledSections"]["pgStatsinfo"].update(catalogCliMeasured="1/1"), m),
+            lambda a, m: (a["limitations"].update(formalDecisionsMade=True), m),
+            lambda a, m: (a, m + "\n技術未完は 0 件"),
+        ]
+        for mutate in mutations:
+            altered = copy.deepcopy(self.data)
+            _, altered_md = mutate(altered, self.md_text)
+            with self.assertRaises(ValueError):
+                readback(altered, altered_md)
+
+    def test_public_safety_and_no_mojibake(self):
+        for path in (JSON_PATH, MD_PATH):
+            content = path.read_text(encoding="utf-8")
+            for token in FORBIDDEN_TOKENS:
+                self.assertNotIn(token, content, f"Forbidden token {token!r} in {path}")
+
+
+if __name__ == "__main__":
+    unittest.main()

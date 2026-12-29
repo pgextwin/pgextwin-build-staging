@@ -238,12 +238,17 @@ class TestPreReleaseConsolidatedDecisionInput(unittest.TestCase):
         ):
             self.assertEqual(text.count(label), 7, f"Expected 7 occurrences of {label}")
 
-        # Cross-consistency with remaining technical incomplete breakdown and key measured evidence
+        # Cross-consistency with integrated delta reconciliation and key measured evidence
         for required_token in (
             "据え置き判断のみではない",
             "#1879",
-            "7d592bdbb0c44a96b8d8c19f7fc7add241ae567c",
-            "Run 0 件",
+            "db353003fd45e8a15b736cf6a04c9e7aa1cc768a",
+            "52392486265",
+            "52352963762",
+            "dot 実測待ち",
+            "52429655004",
+            "52429660963",
+            "52429666400",
             "#1876",
             "52418443528",
             "formalFeatureScopeSelected: false",
