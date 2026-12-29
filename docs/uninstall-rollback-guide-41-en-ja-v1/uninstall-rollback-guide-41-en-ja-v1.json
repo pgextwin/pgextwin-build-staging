@@ -1,0 +1,1493 @@
+{
+  "schemaVersion": "1.0.0",
+  "documentType": "uninstall-rollback-guide-41-en-ja-v1",
+  "status": "PRE_PUBLICATION_DRAFT",
+  "unpublished": true,
+  "published": false,
+  "humanFacingCopyOwner": "Gemini App Task",
+  "guards": {
+    "formalInclusionApplied": false,
+    "publishedToCatalog": false,
+    "signed": false,
+    "merged": false,
+    "upstreamSent": false,
+    "externalRegistrationDone": false,
+    "workflowDispatched": false
+  },
+  "dedupCheck": {
+    "requestedTask": "41-entity pre-install checklist / prerequisite & compatibility guide EN/JA (82 units)",
+    "duplicateFound": true,
+    "duplicatePr": 1948,
+    "duplicateHead": "3f29b6801cc27b90ec7e1c3d99697602b30447d5",
+    "duplicateScope": "docs/approved-16-cli-usage-create-extension-checks-en-ja-v1/ already covers all 16 approved extensions' CLI usage & CREATE EXTENSION pre/post checks EN/JA",
+    "checkedRange": "open PRs #1967-#1980 (+ #1948)",
+    "pivotedTo": "41-entity uninstall & rollback guide EN/JA (82 units)"
+  },
+  "counts": {
+    "totalEntities": 41,
+    "byGroupEntities": {
+      "approved_16": 16,
+      "not_included_23": 23,
+      "in_progress_2": 2
+    },
+    "byGroupUnits": {
+      "approved_16": 32,
+      "not_included_23": 46,
+      "in_progress_2": 4
+    },
+    "readyUnitsTotal": 82,
+    "readyUnitsEn": 41,
+    "readyUnitsJa": 41,
+    "remainingPlaceholderTypes": 1,
+    "remainingPlaceholderUnits": 18,
+    "remainingPlaceholderBreakdown": {
+      "{{CONFIRMED_PG_MAJORS}}": 18
+    }
+  },
+  "entries": [
+    {
+      "unitId": "approved_16:pg_stat_kcache",
+      "group": "approved_16",
+      "entityId": "pg_stat_kcache",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_stat_kcache",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_stat_kcache`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_stat_kcache;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_stat_kcache;` in each database where `pg_stat_kcache` is enabled.",
+          "Remove `pg_stat_kcache` from `shared_preload_libraries` in `postgresql.conf` and restart PostgreSQL after dropping the extension.",
+          "Remove the `pg_stat_kcache` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_stat_kcache",
+        "beforeUninstall": [
+          "`pg_stat_kcache` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_stat_kcache;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_stat_kcache` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_stat_kcache;` を実行してください。",
+          "拡張削除後に `postgresql.conf` の `shared_preload_libraries` から `pg_stat_kcache` を除外し、PostgreSQL を再起動してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_stat_kcache` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_uuidv7",
+      "group": "approved_16",
+      "entityId": "pg_uuidv7",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_uuidv7",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_uuidv7`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_uuidv7;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_uuidv7;` in each database where `pg_uuidv7` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_uuidv7` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm the installed PostgreSQL major and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_uuidv7",
+        "beforeUninstall": [
+          "`pg_uuidv7` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_uuidv7;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_uuidv7` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_uuidv7;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_uuidv7` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に導入済みの PostgreSQL メジャーとパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_similarity",
+      "group": "approved_16",
+      "entityId": "pg_similarity",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_similarity",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_similarity`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_similarity;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_similarity;` in each database where `pg_similarity` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_similarity` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_similarity",
+        "beforeUninstall": [
+          "`pg_similarity` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_similarity;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_similarity` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_similarity;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_similarity` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jieba",
+      "group": "approved_16",
+      "entityId": "pg_jieba",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_jieba",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_jieba`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_jieba;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_jieba;` in each database where `pg_jieba` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_jieba` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_jieba",
+        "beforeUninstall": [
+          "`pg_jieba` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_jieba;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_jieba` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_jieba;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_jieba` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:zhparser",
+      "group": "approved_16",
+      "entityId": "zhparser",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "zhparser",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `zhparser`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION zhparser;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS zhparser;` in each database where `zhparser` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `zhparser` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "zhparser",
+        "beforeUninstall": [
+          "`zhparser` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION zhparser;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`zhparser` が有効な各データベースで `DROP EXTENSION IF EXISTS zhparser;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `zhparser` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:vectorscale",
+      "group": "approved_16",
+      "entityId": "vectorscale",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "vectorscale",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `vectorscale`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION vectorscale;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS vectorscale;` in each database where `vectorscale` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `vectorscale` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "vectorscale",
+        "beforeUninstall": [
+          "`vectorscale` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION vectorscale;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`vectorscale` が有効な各データベースで `DROP EXTENSION IF EXISTS vectorscale;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `vectorscale` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:icu_ext",
+      "group": "approved_16",
+      "entityId": "icu_ext",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "icu_ext",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `icu_ext`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION icu_ext;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS icu_ext;` in each database where `icu_ext` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `icu_ext` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm the installed PostgreSQL major and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "icu_ext",
+        "beforeUninstall": [
+          "`icu_ext` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION icu_ext;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`icu_ext` が有効な各データベースで `DROP EXTENSION IF EXISTS icu_ext;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `icu_ext` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に導入済みの PostgreSQL メジャーとパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:hll",
+      "group": "approved_16",
+      "entityId": "hll",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "hll",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `hll`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION hll;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS hll;` in each database where `hll` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `hll` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm the installed PostgreSQL major and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "hll",
+        "beforeUninstall": [
+          "`hll` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION hll;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`hll` が有効な各データベースで `DROP EXTENSION IF EXISTS hll;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `hll` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に導入済みの PostgreSQL メジャーとパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_hashids",
+      "group": "approved_16",
+      "entityId": "pg_hashids",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_hashids",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_hashids`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_hashids;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_hashids;` in each database where `pg_hashids` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_hashids` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm the installed PostgreSQL major and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_hashids",
+        "beforeUninstall": [
+          "`pg_hashids` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_hashids;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_hashids` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_hashids;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_hashids` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に導入済みの PostgreSQL メジャーとパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:sqlite_fdw",
+      "group": "approved_16",
+      "entityId": "sqlite_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sqlite_fdw",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `sqlite_fdw`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION sqlite_fdw;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS sqlite_fdw;` in each database where `sqlite_fdw` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `sqlite_fdw` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm the installed PostgreSQL major and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "sqlite_fdw",
+        "beforeUninstall": [
+          "`sqlite_fdw` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION sqlite_fdw;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`sqlite_fdw` が有効な各データベースで `DROP EXTENSION IF EXISTS sqlite_fdw;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `sqlite_fdw` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に導入済みの PostgreSQL メジャーとパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_graphql",
+      "group": "approved_16",
+      "entityId": "pg_graphql",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_graphql",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_graphql`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_graphql;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_graphql;` in each database where `pg_graphql` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_graphql` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_graphql",
+        "beforeUninstall": [
+          "`pg_graphql` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_graphql;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_graphql` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_graphql;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_graphql` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_jsonschema",
+      "group": "approved_16",
+      "entityId": "pg_jsonschema",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_jsonschema",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_jsonschema`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_jsonschema;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_jsonschema;` in each database where `pg_jsonschema` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_jsonschema` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_jsonschema",
+        "beforeUninstall": [
+          "`pg_jsonschema` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_jsonschema;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_jsonschema` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_jsonschema;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_jsonschema` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_statsinfo",
+      "group": "approved_16",
+      "entityId": "pg_statsinfo",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_statsinfo",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_statsinfo`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_statsinfo;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_statsinfo;` in each database where `pg_statsinfo` is enabled.",
+          "Remove `pg_statsinfo` from `shared_preload_libraries` in `postgresql.conf` and restart PostgreSQL after dropping the extension.",
+          "Remove the `pg_statsinfo` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm the installed PostgreSQL major and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_statsinfo",
+        "beforeUninstall": [
+          "`pg_statsinfo` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_statsinfo;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_statsinfo` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_statsinfo;` を実行してください。",
+          "拡張削除後に `postgresql.conf` の `shared_preload_libraries` から `pg_statsinfo` を除外し、PostgreSQL を再起動してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_statsinfo` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に導入済みの PostgreSQL メジャーとパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_tokenizer",
+      "group": "approved_16",
+      "entityId": "pg_tokenizer",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_tokenizer",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_tokenizer`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_tokenizer;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_tokenizer;` in each database where `pg_tokenizer` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_tokenizer` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm the installed PostgreSQL major and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_tokenizer",
+        "beforeUninstall": [
+          "`pg_tokenizer` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_tokenizer;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_tokenizer` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_tokenizer;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_tokenizer` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に導入済みの PostgreSQL メジャーとパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:pg_parquet",
+      "group": "approved_16",
+      "entityId": "pg_parquet",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "pg_parquet",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `pg_parquet`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION pg_parquet;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS pg_parquet;` in each database where `pg_parquet` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `pg_parquet` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "pg_parquet",
+        "beforeUninstall": [
+          "`pg_parquet` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION pg_parquet;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`pg_parquet` が有効な各データベースで `DROP EXTENSION IF EXISTS pg_parquet;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `pg_parquet` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "approved_16:odbc_fdw",
+      "group": "approved_16",
+      "entityId": "odbc_fdw",
+      "statusLabel": {
+        "en": "Approved (Pre-Publication)",
+        "ja": "承認済み（公開前）"
+      },
+      "remainingPlaceholders": [
+        "{{CONFIRMED_PG_MAJORS}}"
+      ],
+      "en": {
+        "displayName": "odbc_fdw",
+        "beforeUninstall": [
+          "Back up affected databases and record objects/indexes/functions depending on `odbc_fdw`.",
+          "Check dependent views, tables, or extensions before running `DROP EXTENSION odbc_fdw;` (avoid `CASCADE` without review)."
+        ],
+        "uninstallSteps": [
+          "Run `DROP EXTENSION IF EXISTS odbc_fdw;` in each database where `odbc_fdw` is enabled.",
+          "No `shared_preload_libraries` change is expected unless added manually in your environment; verify `postgresql.conf` before restarting.",
+          "Remove the `odbc_fdw` package files via the pgextwin CLI or your approved deployment process once no database references it."
+        ],
+        "rollbackNotes": "To roll back after an issue, restore the verified backup or revert to the previously installed package version. Confirm target PostgreSQL major ({{CONFIRMED_PG_MAJORS}}) and package tag before rolling back."
+      },
+      "ja": {
+        "displayName": "odbc_fdw",
+        "beforeUninstall": [
+          "`odbc_fdw` に依存するオブジェクト・インデックス・関数を記録し、対象データベースのバックアップを取得してください。",
+          "`DROP EXTENSION odbc_fdw;` 実行前に依存ビュー・テーブル・他拡張を確認してください（未確認の `CASCADE` は避けてください）。"
+        ],
+        "uninstallSteps": [
+          "`odbc_fdw` が有効な各データベースで `DROP EXTENSION IF EXISTS odbc_fdw;` を実行してください。",
+          "環境で手動追加していない限り `shared_preload_libraries` の変更は通常不要ですが、再起動前に `postgresql.conf` を確認してください。",
+          "どのデータベースからも参照されていないことを確認したうえで、pgextwin CLI または承認済み展開手順で `odbc_fdw` のパッケージファイルを削除してください。"
+        ],
+        "rollbackNotes": "問題発生時の切り戻しは、検証済みバックアップの復元または直前の導入済みパッケージ版への戻しで行ってください。切り戻し前に対象 PostgreSQL メジャー（{{CONFIRMED_PG_MAJORS}}）とパッケージタグを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgsodium",
+      "group": "not_included_23",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "beforeUninstall": [
+          "pgsodium is currently In Progress and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pgsodium was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "beforeUninstall": [
+          "pgsodium は現在「対応中」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pgsodium の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:wrappers",
+      "group": "not_included_23",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "beforeUninstall": [
+          "Supabase Wrappers (wrappers) is currently In Progress and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how Supabase Wrappers (wrappers) was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "beforeUninstall": [
+          "Supabase Wrappers（wrappers） は現在「対応中」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "Supabase Wrappers（wrappers） の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:file_textarray_fdw",
+      "group": "not_included_23",
+      "entityId": "file_textarray_fdw",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "file_textarray_fdw",
+        "beforeUninstall": [
+          "file_textarray_fdw is currently Planned and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how file_textarray_fdw was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "file_textarray_fdw",
+        "beforeUninstall": [
+          "file_textarray_fdw は現在「対応予定」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "file_textarray_fdw の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_lockout",
+      "group": "not_included_23",
+      "entityId": "pg_lockout",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_lockout",
+        "beforeUninstall": [
+          "pg_lockout is currently Planned and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pg_lockout was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pg_lockout",
+        "beforeUninstall": [
+          "pg_lockout は現在「対応予定」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pg_lockout の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_prohibit_commands",
+      "group": "not_included_23",
+      "entityId": "pg_prohibit_commands",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_prohibit_commands",
+        "beforeUninstall": [
+          "pg_prohibit_commands is currently Planned and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pg_prohibit_commands was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pg_prohibit_commands",
+        "beforeUninstall": [
+          "pg_prohibit_commands は現在「対応予定」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pg_prohibit_commands の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgroonga",
+      "group": "not_included_23",
+      "entityId": "pgroonga",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PGroonga",
+        "beforeUninstall": [
+          "PGroonga is currently Planned and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how PGroonga was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "PGroonga",
+        "beforeUninstall": [
+          "PGroonga は現在「対応予定」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "PGroonga の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pldotnet",
+      "group": "not_included_23",
+      "entityId": "pldotnet",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PL/.NET",
+        "beforeUninstall": [
+          "PL/.NET is currently Planned and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how PL/.NET was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "PL/.NET",
+        "beforeUninstall": [
+          "PL/.NET は現在「対応予定」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "PL/.NET の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:semver",
+      "group": "not_included_23",
+      "entityId": "semver",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "semver",
+        "beforeUninstall": [
+          "semver is currently Planned and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how semver was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "semver",
+        "beforeUninstall": [
+          "semver は現在「対応予定」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "semver の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:sslutils",
+      "group": "not_included_23",
+      "entityId": "sslutils",
+      "statusLabel": {
+        "en": "Planned",
+        "ja": "対応予定"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "sslutils",
+        "beforeUninstall": [
+          "sslutils is currently Planned and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how sslutils was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "sslutils",
+        "beforeUninstall": [
+          "sslutils は現在「対応予定」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "sslutils の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:asp_bluefin",
+      "group": "not_included_23",
+      "entityId": "asp_bluefin",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ASP Bluefin",
+        "beforeUninstall": [
+          "ASP Bluefin is currently Ineligible by Terms and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how ASP Bluefin was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "ASP Bluefin",
+        "beforeUninstall": [
+          "ASP Bluefin は現在「条件により収録不可」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "ASP Bluefin の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:citus",
+      "group": "not_included_23",
+      "entityId": "citus",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Citus",
+        "beforeUninstall": [
+          "Citus is currently Ineligible by Terms and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how Citus was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "Citus（Microsoft）",
+        "beforeUninstall": [
+          "Citus（Microsoft） は現在「条件により収録不可」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "Citus（Microsoft） の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_language_pack",
+      "group": "not_included_23",
+      "entityId": "edb_language_pack",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB Language Pack",
+        "beforeUninstall": [
+          "EDB Language Pack is currently Ineligible by Terms and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how EDB Language Pack was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "EDB Language Pack",
+        "beforeUninstall": [
+          "EDB Language Pack は現在「条件により収録不可」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "EDB Language Pack の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:plpgsql_sec",
+      "group": "not_included_23",
+      "entityId": "plpgsql_sec",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "plpgsql_sec",
+        "beforeUninstall": [
+          "plpgsql_sec is currently Ineligible by Terms and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how plpgsql_sec was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "plpgsql_sec",
+        "beforeUninstall": [
+          "plpgsql_sec は現在「条件により収録不可」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "plpgsql_sec の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:timescaledb_toolkit",
+      "group": "not_included_23",
+      "entityId": "timescaledb_toolkit",
+      "statusLabel": {
+        "en": "Ineligible by Terms",
+        "ja": "条件により収録不可"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "TimescaleDB Toolkit",
+        "beforeUninstall": [
+          "TimescaleDB Toolkit is currently Ineligible by Terms and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how TimescaleDB Toolkit was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "TimescaleDB Toolkit",
+        "beforeUninstall": [
+          "TimescaleDB Toolkit は現在「条件により収録不可」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "TimescaleDB Toolkit の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:documentdb",
+      "group": "not_included_23",
+      "entityId": "documentdb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "DocumentDB",
+        "beforeUninstall": [
+          "DocumentDB is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how DocumentDB was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "DocumentDB",
+        "beforeUninstall": [
+          "DocumentDB は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "DocumentDB の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:edb_commercial_tools",
+      "group": "not_included_23",
+      "entityId": "edb_commercial_tools",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "EDB commercial tools",
+        "beforeUninstall": [
+          "EDB commercial tools is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how EDB commercial tools was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "EDB 商用ツール",
+        "beforeUninstall": [
+          "EDB 商用ツール は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "EDB 商用ツール の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:periods",
+      "group": "not_included_23",
+      "entityId": "periods",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "periods",
+        "beforeUninstall": [
+          "periods is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how periods was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "periods",
+        "beforeUninstall": [
+          "periods は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "periods の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_mooncake",
+      "group": "not_included_23",
+      "entityId": "pg_mooncake",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_mooncake",
+        "beforeUninstall": [
+          "pg_mooncake is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pg_mooncake was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pg_mooncake",
+        "beforeUninstall": [
+          "pg_mooncake は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pg_mooncake の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pg_net",
+      "group": "not_included_23",
+      "entityId": "pg_net",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pg_net",
+        "beforeUninstall": [
+          "pg_net is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pg_net was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pg_net",
+        "beforeUninstall": [
+          "pg_net は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pg_net の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:pgagent",
+      "group": "not_included_23",
+      "entityId": "pgagent",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgAgent",
+        "beforeUninstall": [
+          "pgAgent is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pgAgent was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pgAgent",
+        "beforeUninstall": [
+          "pgAgent は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pgAgent の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:postgresql_minor_updates",
+      "group": "not_included_23",
+      "entityId": "postgresql_minor_updates",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "PostgreSQL server installers and minor updates",
+        "beforeUninstall": [
+          "PostgreSQL server installers and minor updates is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how PostgreSQL server installers and minor updates was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "PostgreSQL 本体・マイナー更新用インストーラー",
+        "beforeUninstall": [
+          "PostgreSQL 本体・マイナー更新用インストーラー は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "PostgreSQL 本体・マイナー更新用インストーラー の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:vectors",
+      "group": "not_included_23",
+      "entityId": "vectors",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgvecto.rs (vectors)",
+        "beforeUninstall": [
+          "pgvecto.rs (vectors) is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pgvecto.rs (vectors) was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pgvecto.rs（vectors）",
+        "beforeUninstall": [
+          "pgvecto.rs（vectors） は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pgvecto.rs（vectors） の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "not_included_23:zombodb",
+      "group": "not_included_23",
+      "entityId": "zombodb",
+      "statusLabel": {
+        "en": "Out of Scope",
+        "ja": "対象外"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "ZomboDB",
+        "beforeUninstall": [
+          "ZomboDB is currently Out of Scope and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how ZomboDB was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "ZomboDB",
+        "beforeUninstall": [
+          "ZomboDB は現在「対象外」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "ZomboDB の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:wrappers",
+      "group": "in_progress_2",
+      "entityId": "wrappers",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "Supabase Wrappers (wrappers)",
+        "beforeUninstall": [
+          "Supabase Wrappers (wrappers) is currently In Progress and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how Supabase Wrappers (wrappers) was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "Supabase Wrappers（wrappers）",
+        "beforeUninstall": [
+          "Supabase Wrappers（wrappers） は現在「対応中」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "Supabase Wrappers（wrappers） の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    },
+    {
+      "unitId": "in_progress_2:pgsodium",
+      "group": "in_progress_2",
+      "entityId": "pgsodium",
+      "statusLabel": {
+        "en": "In Progress",
+        "ja": "対応中"
+      },
+      "remainingPlaceholders": [],
+      "en": {
+        "displayName": "pgsodium",
+        "beforeUninstall": [
+          "pgsodium is currently In Progress and not installed via pgextwin.",
+          "If installed separately outside pgextwin, follow the upstream vendor's uninstall checklist and back up affected databases first."
+        ],
+        "uninstallSteps": [
+          "No pgextwin uninstall action is required because pgextwin does not distribute this item.",
+          "For manually installed copies, verify dependent database objects and remove using the original upstream installation method."
+        ],
+        "rollbackNotes": "Rollback steps depend on how pgsodium was originally obtained outside pgextwin. Refer to the official upstream documentation."
+      },
+      "ja": {
+        "displayName": "pgsodium",
+        "beforeUninstall": [
+          "pgsodium は現在「対応中」のため、pgextwin からはインストールされません。",
+          "pgextwin 外で個別導入している場合は、上流提供元のアンインストール手順に従い事前バックアップを取得してください。"
+        ],
+        "uninstallSteps": [
+          "pgextwin では配布していないため、pgextwin 側でのアンインストール操作は不要です。",
+          "手動導入済みの環境では依存オブジェクトを確認のうえ、元の公式導入手順に沿って削除してください。"
+        ],
+        "rollbackNotes": "pgsodium の切り戻し手順は pgextwin 外での入手・導入方法に依存します。公式上流ドキュメントを確認してください。"
+      }
+    }
+  ]
+}
