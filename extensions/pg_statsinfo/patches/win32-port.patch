@@ -143,7 +143,7 @@ index 0c4f775..64c0efa 100644
  bool
  readControlFile(ControlFileData *ctrl, const char *pgdata)
 diff --git a/agent/bin/pg_statsinfod.c b/agent/bin/pg_statsinfod.c
-index 7f30894..c420b4f 100644
+index 7f30894..ff3e730 100644
 --- a/agent/bin/pg_statsinfod.c
 +++ b/agent/bin/pg_statsinfod.c
 @@ -251,6 +251,10 @@ main(int argc, char *argv[])
@@ -157,7 +157,44 @@ index 7f30894..c420b4f 100644
  
  	/* stdin must be pipe from server */
  	if (isTTY(fileno(stdin)))
-@@ -1026,7 +1030,13 @@ getlocaltime_ms(void)
+@@ -547,8 +551,14 @@ do_wait_sampling_connect(PGconn **conn, const char *info, const char *schema)
+ }
+ 
+ /*
+- * requires $PGDATA/contrib/pg_{schema}.sql
++ * Windows staging packages install bootstrap scripts alongside extension SQL.
+  */
++#ifdef WIN32
++#define STATSINFO_SQL_DIR "extension"
++#else
++#define STATSINFO_SQL_DIR "contrib"
++#endif
++
+ bool
+ ensure_schema(PGconn *conn, const char *schema)
+ {
+@@ -596,16 +606,16 @@ ensure_schema(PGconn *conn, const char *schema)
+ 		}
+ 	}
+ 
+-	/* execute script $PGSHARE/contrib/pg_{schema}.sql */
+-	snprintf(path, MAXPGPATH, "%s/contrib/pg_%s.sql", share_path, schema);
++	/* execute script pg_{schema}.sql */
++	snprintf(path, MAXPGPATH, "%s/" STATSINFO_SQL_DIR "/pg_%s.sql", share_path, schema);
+ 	elog(LOG, "installing schema: %s", schema);
+ 	if (!execute_script(conn, path))
+ 		return false;
+ 
+-	/* execute script $PGSHARE/contrib/pg_statsrepo.alert.sql */
++	/* execute script pg_statsrepo_alert.sql */
+ 	if (strstr(schema, "statsrepo") != NULL)
+ 	{
+-		snprintf(path, MAXPGPATH, "%s/contrib/pg_statsrepo_alert.sql", share_path);
++		snprintf(path, MAXPGPATH, "%s/" STATSINFO_SQL_DIR "/pg_statsrepo_alert.sql", share_path);
+ 		if (!execute_script(conn, path))
+ 			return false;
+ 	}
+@@ -1026,7 +1036,13 @@ getlocaltime_ms(void)
  
  	SystemTimeToFileTime(&stTime, &fTime);
  
@@ -172,7 +209,7 @@ index 7f30894..c420b4f 100644
  	q.msec = stTime.wMilliseconds;
  
  #endif   /* WIN32 */
-@@ -1154,7 +1164,7 @@ create_lock_file(void)
+@@ -1154,7 +1170,7 @@ create_lock_file(void)
  	my_pid = getpid();
  
  	sprintf(buffer, "%s.pid", postmaster_port);
@@ -181,7 +218,7 @@ index 7f30894..c420b4f 100644
  
  	/* create the lock file */
  	fd = open(lockfile, O_WRONLY | O_CREAT | O_EXCL, 0600);
-@@ -1235,7 +1245,7 @@ unlink_lock_file(void)
+@@ -1235,7 +1251,7 @@ unlink_lock_file(void)
  	char	buffer[64];
  
  	sprintf(buffer, "%s.pid", postmaster_port);
