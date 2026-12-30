@@ -13,7 +13,11 @@ from contextlib import contextmanager
 import time
 from decimal import Decimal
 
+# Separate statements guarantee the backend has sampled before reading its diagnostic.
 METRICS_SQL = """
+CREATE TEMP TABLE probe_devices AS SELECT * FROM statsinfo.devicestats();
+CREATE FUNCTION pg_temp.device_diag() RETURNS text
+AS '$libdir/pg_statsinfo', 'statsinfo_device_diag' LANGUAGE C VOLATILE;
 SELECT json_build_object(
   'totalKB', statsinfo.meminfo()/1024,
   'memory', json_build_array(memfree,buffers,cached,swap,dirty),
@@ -28,10 +32,24 @@ SELECT json_build_object(
              device_readsector,device_readtime,device_writesector,device_writetime,
              device_ioqueue,device_iototaltime,device_rsps_max,device_wsps_max,
              overflow_drs,overflow_drt,overflow_dws,overflow_dwt,overflow_dit))
-             FROM statsinfo.devicestats()))
+             FROM pg_temp.probe_devices),
+  'deviceDiag', pg_temp.device_diag()::json)
 FROM statsinfo.memory() CROSS JOIN statsinfo.loadavg()
 CROSS JOIN statsinfo.cpuinfo() c CROSS JOIN statsinfo.cpustats()
 """
+
+PDH_STAGES = frozenset("""
+    idle open wildcard discover size allocate array match format add collect
+    raw data type negative timebase scale ok
+""".split())
+
+def verify_device_diag(raw):
+    if (type(raw) is not list or len(raw) != 5 or type(raw[1]) is not str
+            or raw[1] not in PDH_STAGES
+            or any(type(raw[i]) is not int or not 0 <= raw[i] <= 0xffffffff
+                   for i in (0, 2, 3, 4)) or raw[4] > 7):
+        raise ValueError("invalid device diagnostic")
+    return dict(zip(("ioctlOk", "pdhStage", "pdhStatus", "instances", "counter"), raw))
 
 def verify_metrics(m, wal):
     def nonnegative(x):
@@ -70,6 +88,7 @@ def verify_metrics(m, wal):
         if space != "pg_default" and not Path(target).samefile(wal):
             raise ValueError("WAL junction resolved to unexpected directory")
     return {"memoryKB": dict(zip(("free", "buffers", "cached", "swap", "dirty"), m["memory"])),
+            "deviceDiag": verify_device_diag(m.get("deviceDiag")),
             "initialQueue": load, "cpu": cpu, "measuredDevices": measured,
             "unavailableDevices": len(m["devices"])-measured, "walResolved": True,
             "iowait": m["wait"], "maintenanceEmpty": True}
