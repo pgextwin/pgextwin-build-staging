@@ -87,6 +87,14 @@ BEGIN
         RAISE EXCEPTION 'Unexpected credcheck.lastlog GUC: %', current_setting('credcheck.lastlog');
     END IF;
 
+    -- 0. v6.1 new GUCs are registered by the preloaded library
+    IF current_setting('credcheck.login_denied_days', true) IS NULL
+       OR current_setting('credcheck.login_denied_hours', true) IS NULL
+       OR current_setting('credcheck.whitelist_login_time', true) IS NULL
+       OR current_setting('credcheck.whitelist_password_valid', true) IS NULL THEN
+        RAISE EXCEPTION 'Missing v6.1 credcheck GUC (login time restrictions / whitelist_password_valid)';
+    END IF;
+
     -- 1. Password policy check via pg_check_password() and CREATE USER
     PERFORM set_config('credcheck.password_min_length', '8', true);
     PERFORM set_config('credcheck.password_min_upper', '1', true);
