@@ -16,7 +16,7 @@ jobs:
         run: |
           git clone -q https://github.com/Cybertec-PostgreSQL/pg_squeeze.git /tmp/upstream
           git -C /tmp/upstream checkout -q 778d170749988bdb00c1170d2dc5954540368e8b
-          for p in pg_squeeze-win32.patch pg_squeeze-version-string.patch; do
+          for p in pg_squeeze-win32.patch pg_squeeze-msvc-declarations.patch pg_squeeze-version-string.patch; do
             git -C /tmp/upstream apply --check "$GITHUB_WORKSPACE/extensions/pg_squeeze/patches/$p"
             git -C /tmp/upstream apply "$GITHUB_WORKSPACE/extensions/pg_squeeze/patches/$p"
             git -C /tmp/upstream apply --reverse --check "$GITHUB_WORKSPACE/extensions/pg_squeeze/patches/$p"

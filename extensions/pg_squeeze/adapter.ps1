@@ -66,7 +66,7 @@ foreach ($requiredSource in @('pg_squeeze.c', 'concurrent.c', 'worker.c', $pgsta
 
 # The win32 patch edits the pgstatapprox templates (.in.c/.in.old.c), so apply
 # patches first and generate pgstatapprox.c from the patched template after.
-foreach ($patchName in @('pg_squeeze-win32.patch', 'pg_squeeze-version-string.patch')) {
+foreach ($patchName in @('pg_squeeze-win32.patch', 'pg_squeeze-msvc-declarations.patch', 'pg_squeeze-version-string.patch')) {
     $patchPath = Join-Path $PSScriptRoot "patches\$patchName"
     if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) {
         throw "Patch missing: $patchPath"
