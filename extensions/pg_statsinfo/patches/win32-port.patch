@@ -348,7 +348,7 @@ index 69a6132..3539bbd 100644
  		for (beid = 0 ; beid < max_backends ; beid++)
  			init_entry(beid, 0);
 diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
-index 212c063..49fc0da 100644
+index 212c063..1f7f9b6 100644
 --- a/agent/lib/libstatsinfo.c
 +++ b/agent/lib/libstatsinfo.c
 @@ -7,11 +7,13 @@
@@ -376,6 +376,15 @@ index 212c063..49fc0da 100644
  #endif
  
  #define TAKE_HOOK(func, replace) \
+@@ -138,7 +140,7 @@
+ 	"sync files=%d, longest=%ld.%03d s, average=%ld.%03d s; " \
+ 	"distance=%d kB, estimate=%d kB; lsn=%X/%X, redo lsn=%X/%X"
+ 
+-PG_MODULE_MAGIC;
++PG_MODULE_MAGIC_EXT(.name = "pg_statsinfo", .version = "18.0");
+ 
+ static const char *
+ default_log_maintenance_command(void)
 @@ -358,6 +360,9 @@ extern PGUT_EXPORT void	_PG_init(void);
  extern PGUT_EXPORT void	_PG_fini(void);
  extern PGUT_EXPORT void	request_last_xact_activity(void);
