@@ -15,12 +15,26 @@ from decimal import Decimal
 
 # Separate statements guarantee the backend has sampled before reading its diagnostic.
 METRICS_SQL = """
+CREATE FUNCTION pg_temp.load_ticks() RETURNS integer
+AS '$libdir/pg_statsinfo', 'statsinfo_load_ticks' LANGUAGE C VOLATILE;
+CREATE TEMP TABLE first_load AS SELECT json_build_array(loadavg1,loadavg5,loadavg15) AS sample
+FROM statsinfo.loadavg();
+CREATE TEMP TABLE first_tick AS SELECT pg_temp.load_ticks() AS ticks;
+DO $$ BEGIN
+  FOR i IN 1..16 LOOP
+    EXIT WHEN pg_temp.load_ticks() IS DISTINCT FROM 0;
+    PERFORM pg_sleep(0.5);
+  END LOOP;
+END $$;
 CREATE TEMP TABLE probe_devices AS SELECT * FROM statsinfo.devicestats();
 CREATE FUNCTION pg_temp.device_diag() RETURNS text
 AS '$libdir/pg_statsinfo', 'statsinfo_device_diag' LANGUAGE C VOLATILE;
 SELECT json_build_object(
   'totalKB', statsinfo.meminfo()/1024,
   'memory', json_build_array(memfree,buffers,cached,swap,dirty),
+  'initialQueue', (SELECT sample FROM first_load),
+  'started', (SELECT ticks IS NOT NULL FROM first_tick),
+  'loadTicks', pg_temp.load_ticks(),
   'load', json_build_array(loadavg1,loadavg5,loadavg15),
   'cpu', row_to_json(c),
   'wait', json_build_array(cpu_iowait,overflow_iowait),
@@ -44,15 +58,17 @@ PDH_STAGES = frozenset("""
 """.split())
 
 def verify_device_diag(raw):
-    if (type(raw) is not list or len(raw) != 8 or type(raw[1]) is not str
+    if (type(raw) is not list or len(raw) != 13 or type(raw[1]) is not str
             or raw[1] not in PDH_STAGES
             or any(type(raw[i]) is not int or not 0 <= raw[i] <= 0xffffffff
-                   for i in (0, 2, 3, 4, 5, 6, 7))
+                   for i in range(len(raw)) if i != 1)
             or raw[4] > 7 or not raw[7] <= raw[6] <= 1024 * 1024
             or (raw[5] and raw[6])):
         raise ValueError("invalid device diagnostic")
     return dict(zip(("ioctlOk", "pdhStage", "pdhStatus", "instances", "counter",
-                     "dosDeviceError", "deviceNames", "physicalDrives"), raw))
+                     "dosDeviceError", "deviceNames", "physicalDrives",
+                     "accessDenied", "invalidFunction", "notSupported", "missing",
+                     "otherError"), raw))
 
 def verify_metrics(m, wal):
     def nonnegative(x):
@@ -64,8 +80,12 @@ def verify_metrics(m, wal):
             and all(x is None or x <= m["totalKB"] for x in (cached, dirty))):
         raise ValueError("invalid memory gauges")
     load = m["load"]
-    if len(load) != 3 or len(set(load)) != 1 or (load[0] is not None and not nonnegative(load[0])):
-        raise ValueError("expected a single initial queue sample or three NULLs")
+    ticks = m["loadTicks"]
+    if (m["initialQueue"] != [None]*3 or type(m["started"]) is not bool
+            or (m["started"] and (type(ticks) is not int or ticks <= 0))
+            or (not m["started"] and (ticks not in (None, 0) or load != [None]*3))
+            or (load != [None]*3 and (len(load) != 3 or not all(map(nonnegative, load))))):
+        raise ValueError("invalid initial queue, timer progress or load averages")
     cpu = m["cpu"]
     topology = [cpu[k] for k in ("sockets", "cores_per_socket", "threads_per_core")]
     if (not cpu["vendor_id"] or cpu["processors"] <= 0 or cpu["model_name"] == ""
@@ -92,7 +112,8 @@ def verify_metrics(m, wal):
             raise ValueError("WAL junction resolved to unexpected directory")
     return {"memoryKB": dict(zip(("free", "buffers", "cached", "swap", "dirty"), m["memory"])),
             "deviceDiag": verify_device_diag(m.get("deviceDiag")),
-            "initialQueue": load, "cpu": cpu, "measuredDevices": measured,
+            "initialQueue": m["initialQueue"], "loadStarted": m["started"],
+            "loadTicks": ticks, "load": load, "cpu": cpu, "measuredDevices": measured,
             "unavailableDevices": len(m["devices"])-measured, "walResolved": True,
             "iowait": m["wait"], "maintenanceEmpty": True}
 

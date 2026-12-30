@@ -2,9 +2,19 @@
 
 対象は staging の PG 18.7、上流 add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7。以下の「実装」はコード上の判定であり、Windows 実機での合格を意味しない。プローブは使い捨てクラスタの postgres ロールで実行する。OS のアクセス権は PostgreSQL 実行アカウントに依存し、昇格やカウンターの有効化は行わない。
 
+## Windows 実装の比較
+
+参照元は EnterpriseDB/system_stats v4.1 のローカルソース（windows/ 以下）。以下は設計上の比較で、過去の Run は連続採取・探索範囲拡大前の結果である。
+
+- load_avg.c は初回に PdhCollectQueryDataEx と RegisterWaitForSingleObject を設定する。ここでは同じ周期でタイマーから PDH を同期収集する。通知の有無に依存せず収集失敗を各回で判定できる。参照元の初期値 0 や失敗時の値の据え置きは採用しない。
+- io_analysis.c は 0～32 を直接探索する。要求アクセス 0、FILE_SHARE_READ | FILE_SHARE_WRITE は既存コードと一致する。参照元の時間の除数 10,000,000 は秒換算なので、ms 列には 10,000 を維持する。
+- memory_info.c の GlobalMemoryStatusEx による物理容量・利用可能量は共通。ullTotalPageFile / ullAvailPageFile はコミット上限・余力を表し、物理 RAM も関係するため差分をページファイル使用量にできない。参照元でも swap は NULL。standby と modified は本試作独自の実測で、buffers 相当の取得例はない。
+- cpu_usage_info.c の WMI プロセッサ時間率でも I/O 待ちは分離されない。Windows 用ログ保守コマンドの実装例も見当たらず、iowait は NULL、保守の既定値は空を維持する。
+- cpu_info.c の Win32_Processor と disk_info.c の Win32_Volume を比較した。ベンダー、モデル、周波数、構成、容量は既存 API で取得済み。MaxClockSpeed とレジストリの MHz は意味が異なり、ボリューム容量から物理ディスクの対応も得られないため WMI 依存は追加しない。
+
 ## 1. デバイス I/O — 試作
 
-QueryDosDeviceW で PhysicalDriveN を列挙する。バッファは 65,536 WCHAR から ERROR_INSUFFICIENT_BUFFER 時のみ倍増し、最大 1,048,576 WCHAR とする。列挙失敗または物理ドライブ 0 件なら PhysicalDrive0～7 を同じ IOCTL → PDH の順で試す。測定に成功した場合のみ登録する。IOCTL では要求アクセス 0 で開いて IOCTL_DISK_PERFORMANCE を取得する。ボリュームの IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS が単一の範囲を返す場合、表領域の device を N:0 とする。上流はコロンで分割して整数キーを検索するため、同じディスク上の複数ボリュームは一つの行にまとまる。測定範囲はディスク全体である。
+QueryDosDeviceW で PhysicalDriveN を列挙する。バッファは 65,536 WCHAR から ERROR_INSUFFICIENT_BUFFER 時のみ倍増し、最大 1,048,576 WCHAR とする。列挙失敗または物理ドライブ 0 件なら PhysicalDrive0～32 を同じ IOCTL → PDH の順で試す。列挙成功で 1 件以上なら列挙分のみを対象とし、32 超の番号も維持する。部分的に見えない番号は補完しない。測定に成功した場合のみ登録する。IOCTL では要求アクセス 0 で開いて IOCTL_DISK_PERFORMANCE を取得する。ボリュームの IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS が単一の範囲を返す場合、表領域の device を N:0 とする。上流はコロンで分割して整数キーを検索するため、同じディスク上の複数ボリュームは一つの行にまとまる。測定範囲はディスク全体である。
 
 BytesRead / BytesWritten は 512 バイト単位、ReadTime / WriteTime は 100 ns から ms に変換する。ReadCount / WriteCount は内部に保持し、QueueDepth は瞬時値。SQL の iototaltime は上流の rq_ticks（重み付き時間）なので読み書きの累積時間の和で近似する。IdleTime を時刻から引いても要求の重なりは表せないため使用しない。上流の 2^32 補正に合わせて下位 32 ビットを使い、前回より小さいときは桁あふれを加算する。ピークは正の経過秒と非減少のセクタ数から計算し、出力後に上流どおりリセットする。初回のピーク・桁あふれは集計初期値 0。多重周回、カウンターのリセット、ディスク番号の再利用は区別できない。
 
@@ -19,6 +29,8 @@ BytesRead / BytesWritten は 512 バイト単位、ReadTime / WriteTime は 100 
 
 [Microsoft の計算式](https://learn.microsoft.com/en-us/windows/win32/perfctrs/calculating-counter-values)と[時間基準の仕様](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetcountertimebase)に従い、整形済みの毎秒速や平均値は使わない。iototaltime は両方式とも読み書きの累積時間を合算してから ms にする。測定元をディスクごとに記録し、切り替わった標本を新しい基準値としてピークと桁あふれを 0 に戻す。
 
+IOCTL の出力は DISK_PERFORMANCE のサイズから ERROR_INSUFFICIENT_BUFFER 時のみ倍増し、64 KiB で打ち切る。deviceDiag はオープンと取得を通じた accessDenied、invalidFunction、notSupported、missing（ファイルまたはパスなし）の件数と、その他の最後のエラーコード otherError（該当なしは 0）を記録する。diskperf の有効化が必要な環境もあるが、無効とドライバー非対応をエラーだけで断定できない。設定変更・昇格は行わない。
+
 IOCTL はデバイス ACL やドライバーによって管理者権限を要する場合がある。PDH には PhysicalDisk カウンターの有効化と実行アカウントの読み取り権限（環境によって Performance Monitor Users 等）が必要。両方式で取得できない場合（型・時間基準の不一致や一部欠測を含む）は前回値を再掲せず測定列をすべて NULL にする。
 
 Run 52746779417（windows-2022、PDH 追加前）は PASS だが、`windowsMetrics` は `measuredDevices=0`、`unavailableDevices=1` で、対象の測定列はすべて NULL。IOCTL の失敗原因は未確定。CPU は AuthenticAMD、論理 4、コア当たり 2 スレッド、ソケット当たり 2 コア、1 ソケット、2596 MHz。初回負荷は [0,0,0]、iowait は [null,null]。メモリ（kB）は free 13823960、cached 3370152、dirty 167236、swap 0、buffers null。walResolved と maintenanceEmpty はともに true。CI はキー対応、名称、非負値一式または全 NULL を検査し、制限環境も考慮して取得件数の下限は設けない。
@@ -29,13 +41,17 @@ Run 52747784262（windows-2022、PDH 追加後）も PASS だが、`measuredDevi
 
 Run 52749164151 は PASS だが、`measuredDevices=0`、`deviceDiag={"ioctlOk":0,"pdhStage":"idle","pdhStatus":0,"instances":0,"counter":0}`。同一バックエンドで採取直後に確認しており、IOCTL 成功も PDH 試行もない。旧診断では列挙失敗と列挙成功時の物理ドライブ 0 件を区別できなかった。
 
-今回追加した dosDeviceError は QueryDosDeviceW の最終結果（成功時 0、失敗時 GetLastError）、deviceNames は列挙した名前の総数、physicalDrives はそのうち有効な PhysicalDriveN の数。失敗時は両件数とも 0 とし、補助探索の結果は件数に含めない。
+dosDeviceError は QueryDosDeviceW の最終結果（成功時 0、失敗時 GetLastError）、deviceNames は列挙した名前の総数、physicalDrives はそのうち有効な PhysicalDriveN の数。失敗時は両件数とも 0 とし、補助探索の結果は件数に含めない。
 
 staging の Summary は同一セッションで採取直後に一時関数を呼び、`windowsMetrics.deviceDiag` に補助探索を含む IOCTL 成功数 ioctlOk、最後の PDH 失敗（失敗なしなら最後の成功）の pdhStage、pdhStatus（符号なし、data では CStatus）、instances（_Total を含む配列件数）、counter（表の順に読み書きを分けて 1～7、対象外は 0）と上記 3 項目を残す。idle は PDH 未試行、wildcard は登録、discover は初回収集、match は番号照合、collect は個別カウンター登録後の収集、ok は成功。登録・収集時のエラーと照合・型・換算の失敗を区別できるが、アクセス制限と無効化の判別には環境確認が必要な場合がある。パスやインスタンス名は記録しない。
 
 ## 2. 負荷 — 試作
 
-PdhAddEnglishCounterW で System の Processor Queue Length を読む。実行待ちスレッド数であり、実行中や割り込み不能待ちを含む Linux の負荷とは異なる。初回成功時の 3 列は同じ実測値。以後は GetTickCount64 の経過時間と時定数 1・5・15 分で指数移動平均を更新する。前回値の重みは exp(-経過時間/時定数)。バックエンドごとの状態で、再接続で消える。スナップショット間の変動は観測できず、長い間隔では直近の標本に偏る。性能カウンターの読み取り権限（環境によって Performance Monitor Users 等）が必要。失敗時は 3 列 NULL で状態を更新しない。CI は新規接続の初期値一致と保存時の非負値または一括欠測を検査する。
+PdhAddEnglishCounterW で System の Processor Queue Length を読む。実行待ちスレッド数であり、実行中や割り込み不能待ちを含む Linux の負荷とは異なる。バックエンドの初回呼び出しでクエリと Windows スレッドプールタイマーを各 1 個作り、初回と最初の有効標本までは 3 列 NULL。初期化失敗時は次回呼び出しで再試行する。PDH の読み取り権限が必要。5 秒後から 5 秒ごとに取得し、初標本を 3 列の初期値にする。以後は前回値の重み exp(-5/60)、exp(-5/300)、exp(-5/900) で更新する。失敗時と最終成功から 15 秒以上経過時は一括 NULL、復帰時は再初期化する。実測 0 は有効。呼び出し時の代替測定は行わない。
+
+コールバックは PostgreSQL API を呼ばず、InterlockedExchange で重複採取を避け、SRWLOCK で結果を共有する。通常終了時は on_proc_exit でタイマーを止め、実行中の処理を待ってからタイマーとクエリを解放する。PDH が停止すると終了待ちも延び得る。強制終了時は OS のプロセス回収に依存する。再接続すると履歴は消え、短命の接続では全欠測になり得る。
+
+CI は同一接続で initialQueue の一括 NULL を検査し、loadStarted が真なら最大約 8 秒で loadTicks（失敗を含む完了回数）が正になることを確認する。load は非負 3 値または一括 NULL。初期化できない場合も区別して記録する。長時間の収束精度は未検証。
 
 ## 3. iowait — NULL 化を実装
 
