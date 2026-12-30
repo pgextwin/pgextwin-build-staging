@@ -8,11 +8,45 @@ import time
 import tempfile
 from unittest.mock import patch
 from pathlib import Path
-from summary_probe import LABELS,verify_summary,verify_list,runner_scratch,file_capture,daemon_failure_logs,fixture_connection_settings
+from summary_probe import verify_metrics,LABELS,verify_summary,verify_list,runner_scratch,file_capture,daemon_failure_logs,fixture_connection_settings
 VALUES=["123456","fixture-host","55433","18.7","2026-12-28 00:00:00","2026-12-28 00:00:05","00:00:05","16 MiB","12","1"]
 def report(values=VALUES):
     return "STATSINFO Report (host: fixture-host, port: 55433)\n/* Summary */\n"+"\n".join(f"{k:<22}: {v}" for k,v in zip(LABELS,values))+"\n"
 class SummaryTests(unittest.TestCase):
+    def metrics(self):
+        return dict(totalKB=100, memory=[70, None, 10, 0, 1], load=[2]*3,
+                    cpu=dict(vendor_id="GenuineIntel", processors=8, model_name=None,
+                             cpu_mhz=None, sockets=1, threads_per_core=2, cores_per_socket=4),
+                    wait=[None, None], maintenanceEmpty=True,
+                    spaces={"pg_default": ["2:0", 10, 20, None],
+                            "<WAL directory>": ["2:0", 10, 20, "."]},
+                    devices=[["2", "0", "PhysicalDrive2", *range(13)]])
+
+    def test_measured_and_unavailable(self):
+        m = self.metrics()
+        self.assertEqual(verify_metrics(m, ".")["measuredDevices"], 1)
+        m.update(load=[None]*3, memory=[0]+[None]*4, devices=[["2", "0"]+[None]*14])
+        m["cpu"].update(threads_per_core=None, cores_per_socket=None)
+        result = verify_metrics(m, ".")
+        self.assertEqual(result["unavailableDevices"], 1)
+        self.assertIsNone(result["memoryKB"]["swap"])
+
+    def test_invalid_windows_metrics(self):
+        for field, value in (("load", [1, 2, 3]), ("load", [1, None, 1]),
+                             ("memory", [70, 0, None, None, None]),
+                             ("memory", [101]+[None]*4), ("memory", [70, None, -1, 0, 0]),
+                             ("wait", [0, 0]), ("maintenanceEmpty", False),
+                             ("devices", [["2", "0", None, 0]+[None]*12]),
+                             ("devices", [["0", "0"]+[None]*14])):
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                verify_metrics({**self.metrics(), field: value}, ".")
+        m = self.metrics()
+        m["cpu"]["sockets"] = 2
+        with self.assertRaises(ValueError):
+            verify_metrics(m, ".")
+        with self.assertRaises(ValueError):
+            verify_metrics(self.metrics(), "..")
+
     def test_daemon_connections_use_owned_pg_role_and_port(self):
         for port in (15432,55433):
             self.assertEqual(fixture_connection_settings(port),

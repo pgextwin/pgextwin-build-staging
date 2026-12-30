@@ -13,6 +13,68 @@ from contextlib import contextmanager
 import time
 from decimal import Decimal
 
+METRICS_SQL = """
+SELECT json_build_object(
+  'totalKB', statsinfo.meminfo()/1024,
+  'memory', json_build_array(memfree,buffers,cached,swap,dirty),
+  'load', json_build_array(loadavg1,loadavg5,loadavg15),
+  'cpu', row_to_json(c),
+  'wait', json_build_array(cpu_iowait,overflow_iowait),
+  'maintenanceEmpty', current_setting('pg_statsinfo.log_maintenance_command') = '',
+  'spaces', (SELECT json_object_agg(name,json_build_array(device,avail,total,
+             CASE WHEN name='<WAL directory>' THEN location END))
+             FROM statsinfo.tablespaces WHERE name IN ('pg_default','<WAL directory>')),
+  'devices', (SELECT json_agg(json_build_array(device_major,device_minor,device_name,
+             device_readsector,device_readtime,device_writesector,device_writetime,
+             device_ioqueue,device_iototaltime,device_rsps_max,device_wsps_max,
+             overflow_drs,overflow_drt,overflow_dws,overflow_dwt,overflow_dit))
+             FROM statsinfo.devicestats()))
+FROM statsinfo.memory() CROSS JOIN statsinfo.loadavg()
+CROSS JOIN statsinfo.cpuinfo() c CROSS JOIN statsinfo.cpustats()
+"""
+
+def verify_metrics(m, wal):
+    def nonnegative(x):
+        return type(x) in (int, float) and 0 <= x < float("inf")
+
+    free, buffers, cached, swap, dirty = m["memory"]
+    if not (m["totalKB"] > 0 and nonnegative(free) and free <= m["totalKB"]
+            and buffers is None and all(x is None or nonnegative(x) for x in (cached, swap, dirty))
+            and all(x is None or x <= m["totalKB"] for x in (cached, dirty))):
+        raise ValueError("invalid memory gauges")
+    load = m["load"]
+    if len(load) != 3 or len(set(load)) != 1 or (load[0] is not None and not nonnegative(load[0])):
+        raise ValueError("expected a single initial queue sample or three NULLs")
+    cpu = m["cpu"]
+    topology = [cpu[k] for k in ("sockets", "cores_per_socket", "threads_per_core")]
+    if (not cpu["vendor_id"] or cpu["processors"] <= 0 or cpu["model_name"] == ""
+            or any(x is not None and x <= 0 for x in [*topology, cpu["cpu_mhz"]])
+            or (None not in topology and topology[0]*topology[1]*topology[2] != cpu["processors"])):
+        raise ValueError("invalid CPU information")
+    if m["wait"] != [None, None] or not m["maintenanceEmpty"]:
+        raise ValueError("unexpected iowait or maintenance default")
+    measured = 0
+    keys = set()
+    for major, minor, name, *values in m["devices"] or []:
+        keys.add((major, minor))
+        if name is None and values == [None]*13:
+            continue
+        if (minor != "0" or not major.isdigit() or name != "PhysicalDrive"+major
+                or len(values) != 13 or not all(map(nonnegative, values))):
+            raise ValueError("invalid or partial device counters")
+        measured += 1
+    for space in ("pg_default", "<WAL directory>"):
+        device, avail, total, target = m["spaces"][space]
+        if not device or tuple(device.partition(":")[::2]) not in keys or not (0 <= avail <= total and total > 0):
+            raise ValueError("invalid volume or unmatched device")
+        if space != "pg_default" and not Path(target).samefile(wal):
+            raise ValueError("WAL junction resolved to unexpected directory")
+    return {"memoryKB": dict(zip(("free", "buffers", "cached", "swap", "dirty"), m["memory"])),
+            "initialQueue": load, "cpu": cpu, "measuredDevices": measured,
+            "unavailableDevices": len(m["devices"])-measured, "walResolved": True,
+            "iowait": m["wait"], "maintenanceEmpty": True}
+
+
 LABELS = (
     "Database System ID", "Host", "Port", "PostgreSQL Version",
     "Snapshot Begin", "Snapshot End", "Snapshot Duration",
@@ -116,7 +178,7 @@ def run(args):
              "pgMajor":args.major,"phase":"initialize","status":"HOLD","snapshotIds":None,
              "sameInstance":False,"summarySQLRows":0,"summaryFieldsMatched":0,
              "reporterListRowsMatched":0,"reporterExit":None,"summaryBytes":None,"summarySHA256":None,
-             "daemonSpawn":False,"cleanup":False}
+             "windowsMetrics":None,"daemonSpawn":False,"cleanup":False}
     receipt_path=Path(args.receipt)
     evidence=Path(args.build_observation)
     if not evidence.is_file():raise RuntimeError("build input observation missing")
@@ -183,7 +245,7 @@ def run(args):
             raise RuntimeError("pre-existing daemon matches installed executable; no process was stopped")
         try:
             receipt["phase"]="initdb";save()
-            checked("initdb",bin/"initdb.exe",["-D",data,"-U","postgres","--auth=trust","-E","UTF8"],90)
+            checked("initdb",bin/"initdb.exe",["-D",data,"--waldir",root/"wal","-U","postgres","--auth=trust","-E","UTF8"],90)
             with (data/"postgresql.conf").open("a",encoding="ascii") as f:
                 f.write(
                     f"\nport = {args.port}\nlisten_addresses = '127.0.0.1'\n"
@@ -215,12 +277,7 @@ def run(args):
             if sql(membership) != oid: raise ValueError("duplicate installation")
             receipt["extensionOid"] = oid
             receipt["phase"]="memory";save()
-            if sql("""SELECT memfree BETWEEN 0 AND statsinfo.meminfo()/1024
-                      AND statsinfo.meminfo() > 0 AND buffers IS NULL AND cached IS NULL
-                      AND swap IS NULL AND dirty IS NULL AND loadavg1 IS NULL
-                      AND loadavg5 IS NULL AND loadavg15 IS NULL
-                      FROM statsinfo.memory() CROSS JOIN statsinfo.loadavg()""") != "t":
-                raise ValueError("unexpected Windows physical memory or unavailable metrics")
+            receipt["windowsMetrics"] = verify_metrics(json.loads(sql(METRICS_SQL)), root/"wal")
             save()
             receipt["phase"]="snapshot-begin";save()
             b,i=snapshot("pgextwin-summary-begin")
@@ -233,10 +290,19 @@ def run(args):
             receipt["phase"]="snapshot-end";save()
             e,j=snapshot("pgextwin-summary-end")
             if e<=b or i!=j:raise ValueError("snapshot IDs not strictly increasing in same instance")
-            if sql(f"""SELECT count(*) FROM statsrepo.memory WHERE snapid IN ({b},{e})
-                       AND memfree IS NOT NULL AND swap IS NULL AND buffers IS NULL
-                       AND cached IS NULL AND dirty IS NULL""") != "2":
-                raise ValueError("snapshot memory NULLs not preserved")
+            if sql(f"""SELECT count(*) FROM statsrepo.memory JOIN statsrepo.cpu USING (snapid)
+                       JOIN statsrepo.loadavg USING (snapid)
+                       WHERE snapid IN ({b},{e}) AND memfree >= 0 AND buffers IS NULL
+                       AND (swap IS NULL OR swap >= 0) AND (cached IS NULL OR cached >= 0)
+                       AND (dirty IS NULL OR dirty >= 0)
+                       AND cpu_iowait IS NULL AND overflow_iowait IS NULL
+                       AND (num_nonnulls(loadavg1,loadavg5,loadavg15)=0 OR
+                            (loadavg1>=0 AND loadavg5>=0 AND loadavg15>=0))""") != "2":
+                raise ValueError("snapshot metric contract failed")
+            if sql(f"""SELECT bool_and(iowait IS NULL AND "user" IS NOT NULL
+                       AND system IS NOT NULL AND idle IS NOT NULL)
+                       FROM statsrepo.get_cpu_usage_tendency({b},{e})""") != "t":
+                raise ValueError("CPU tendency lost measured fields or fabricated iowait")
             receipt["memoryVerified"]=True
             elapsed=sql(f"SELECT extract(epoch FROM (e.time-b.time))::text FROM statsrepo.snapshot b JOIN statsrepo.snapshot e ON e.instid=b.instid WHERE b.snapid={b} AND e.snapid={e}")
             if Decimal(elapsed)<=0:raise ValueError("snapshot duration not positive")

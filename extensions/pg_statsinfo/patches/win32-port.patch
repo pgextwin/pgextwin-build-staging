@@ -1,3 +1,32 @@
+diff --git a/agent/bin/collector.c b/agent/bin/collector.c
+index 49c5559..67f741f 100644
+--- a/agent/bin/collector.c
++++ b/agent/bin/collector.c
+@@ -166,7 +166,11 @@ collector_main(void *arg)
+ 				maintenance_repolog(repolog_keep_period);
+ 			}
+ 
+-			if (MaintenanceModeIsLog(enable_maintenance))
++			if (MaintenanceModeIsLog(enable_maintenance)
++#ifdef WIN32
++				&& log_maintenance_command && *log_maintenance_command
++#endif
++				)
+ 			{
+ 				if (log_maintenance_pid <= 0)
+ 				{
+@@ -372,6 +376,11 @@ Update_HardwareInfo_exec(HardWareInfo *hwinfo, PGconn *conn, const char *instid)
+ 		params[5] = PQgetvalue(hwinfo->cpuinfo, 0, 4); /* threads_per_core */
+ 		params[6] = PQgetvalue(hwinfo->cpuinfo, 0, 5); /* cores_per_socket */
+ 		params[7] = PQgetvalue(hwinfo->cpuinfo, 0, 6); /* sockets */
++#ifdef WIN32
++		for (int col = 0; col < 7; col++)
++			if (PQgetisnull(hwinfo->cpuinfo, 0, col))
++				params[col + 1] = NULL;
++#endif
+ 
+ 		sql = 
+ 			"WITH "
 diff --git a/agent/bin/logger_common.c b/agent/bin/logger_common.c
 index 2672df3..745d20c 100644
 --- a/agent/bin/logger_common.c
@@ -322,6 +351,40 @@ index 92c3be5..6dc40c2 100644
  extern int appendStringInfoFile(StringInfo str, FILE *fp);
  extern int appendStringInfoFd(StringInfo str, int fd);
  
+diff --git a/agent/bin/snapshot.c b/agent/bin/snapshot.c
+index ae43a80..305fb7f 100644
+--- a/agent/bin/snapshot.c
++++ b/agent/bin/snapshot.c
+@@ -148,7 +148,9 @@ get_snapshot(char *comment)
+ 	int64		 cpu_user;
+ 	int64		 cpu_system;
+ 	int64		 cpu_idle;
++#ifndef WIN32
+ 	int64		 cpu_iowait;
++#endif
+ 	int			 r;
+ 	int			 rows;
+ 	int			 retry;
+@@ -215,7 +217,9 @@ get_snapshot(char *comment)
+ 			parse_int64(PQgetvalue(cpuinfo, 0, 1), &cpu_user);
+ 			parse_int64(PQgetvalue(cpuinfo, 0, 2), &cpu_system);
+ 			parse_int64(PQgetvalue(cpuinfo, 0, 3), &cpu_idle);
++#ifndef WIN32
+ 			parse_int64(PQgetvalue(cpuinfo, 0, 4), &cpu_iowait);
++#endif
+ 		}
+ 
+ 		/* enum databases */
+@@ -404,7 +408,9 @@ get_snapshot(char *comment)
+ 	prev_cpustats.user = cpu_user;
+ 	prev_cpustats.system = cpu_system;
+ 	prev_cpustats.idle = cpu_idle;
++#ifndef WIN32
+ 	prev_cpustats.iowait = cpu_iowait;
++#endif
+ 
+ 	return (QueueItem *) snap;
+ }
 diff --git a/agent/common.h b/agent/common.h
 index 4d21018..fe2c963 100644
 --- a/agent/common.h
@@ -449,13 +512,21 @@ index 69a6132..3539bbd 100644
  		for (beid = 0 ; beid < max_backends ; beid++)
  			init_entry(beid, 0);
 diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
-index 212c063..49fc0da 100644
+index 212c063..48abbac 100644
 --- a/agent/lib/libstatsinfo.c
 +++ b/agent/lib/libstatsinfo.c
-@@ -7,11 +7,13 @@
+@@ -7,11 +7,21 @@
  #include "libstatsinfo.h"
  
  #include <fcntl.h>
++#ifdef WIN32
++#include <intrin.h>
++#include <math.h>
++#include <winioctl.h>
++#include <pdh.h>
++#include <pdhmsg.h>
++#include <psapi.h>
++#endif
 +#ifndef WIN32
  #include <unistd.h>
 -#include <sys/stat.h>
@@ -468,7 +539,7 @@ index 212c063..49fc0da 100644
  #include <time.h>
  #include <float.h>
  
-@@ -64,7 +66,7 @@
+@@ -64,7 +74,7 @@
  #ifndef WIN32
  #define PROGRAM_NAME		"pg_statsinfod"
  #else
@@ -477,7 +548,8 @@ index 212c063..49fc0da 100644
  #endif
  
  #define TAKE_HOOK(func, replace) \
-@@ -138,6 +140,6 @@
+@@ -138,11 +148,15 @@
+ 	"sync files=%d, longest=%ld.%03d s, average=%ld.%03d s; " \
  	"distance=%d kB, estimate=%d kB; lsn=%X/%X, redo lsn=%X/%X"
  
 -PG_MODULE_MAGIC;
@@ -485,7 +557,23 @@ index 212c063..49fc0da 100644
  
  static const char *
  default_log_maintenance_command(void)
-@@ -358,6 +360,9 @@ extern PGUT_EXPORT void	_PG_init(void);
+ {
++#ifdef WIN32
++	/* %l is interpolated into cmd.exe /c without shell escaping. */
++	return "";
++#else
+ 	char	bin_path[MAXPGPATH];
+ 	char	command[MAXPGPATH];
+ 
+@@ -153,6 +167,7 @@ default_log_maintenance_command(void)
+ 	snprintf(command, sizeof(command),
+ 		"%s/%s %%l", bin_path, "archive_pglog.sh");
+ 	return pstrdup(command);
++#endif
+ }
+ 
+ /*---- GUC variables ----*/
+@@ -358,6 +373,9 @@ extern PGUT_EXPORT void	_PG_init(void);
  extern PGUT_EXPORT void	_PG_fini(void);
  extern PGUT_EXPORT void	request_last_xact_activity(void);
  extern PGUT_EXPORT void	init_last_xact_activity(void);
@@ -495,7 +583,7 @@ index 212c063..49fc0da 100644
  extern PGUT_EXPORT void	fini_last_xact_activity(void);
  extern PGUT_EXPORT void	init_wait_sampling(void);
  extern PGUT_EXPORT void	fini_wait_sampling(void);
-@@ -517,6 +522,9 @@ HTAB				*wait_sampling_hash = NULL;
+@@ -517,6 +535,9 @@ HTAB				*wait_sampling_hash = NULL;
  
  
  /* variables for pg_statsinfo launcher */
@@ -505,19 +593,101 @@ index 212c063..49fc0da 100644
  static volatile bool	 got_SIGCHLD = false;
  static volatile bool	 got_SIGUSR1 = false;
  static volatile bool	 got_SIGUSR2 = false;
-@@ -820,6 +828,11 @@ check_io_overflow(DiskStatsEntry *entry, unsigned long rd_sec,
+@@ -817,9 +838,93 @@ check_io_overflow(DiskStatsEntry *entry, unsigned long rd_sec,
+ #define NUM_DISKSTATS_FIELDS			14
+ #define NUM_DISKSTATS_PARTITION_FIELDS	7
+ 
++#ifdef WIN32
++static void
++sample_drive(HTAB *htab, unsigned int number)
++{
++	WCHAR path[64];
++	DISK_PERFORMANCE perf;
++	DWORD bytes;
++	HANDLE handle;
++	DiskStatsHashKey key = {number, 0};
++	DiskStatsEntry *entry;
++	DiskStats stats = {0};
++	bool found;
++	time_t now = time(NULL);
++
++	swprintf(path, lengthof(path), L"\\\\.\\PhysicalDrive%u", number);
++	handle = CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE,
++						 NULL, OPEN_EXISTING, 0, NULL);
++	if (handle == INVALID_HANDLE_VALUE)
++		return;
++	if (!DeviceIoControl(handle, IOCTL_DISK_PERFORMANCE, NULL, 0,
++						 &perf, sizeof(perf), &bytes, NULL) || bytes < sizeof(perf))
++	{
++		CloseHandle(handle);
++		return;
++	}
++	CloseHandle(handle);
++	if (perf.BytesRead.QuadPart < 0 || perf.BytesWritten.QuadPart < 0 ||
++		perf.ReadTime.QuadPart < 0 || perf.WriteTime.QuadPart < 0)
++		return;
++
++	stats.dev_major = number;
++	snprintf(stats.dev_name, sizeof(stats.dev_name), "PhysicalDrive%u", number);
++	stats.rd_ios = perf.ReadCount;
++	stats.wr_ios = perf.WriteCount;
++	/* Match statsrepo's modulo 2^32 overflow correction on Win64 (LLP64). */
++	stats.rd_sectors = (unsigned long) (perf.BytesRead.QuadPart / 512);
++	stats.wr_sectors = (unsigned long) (perf.BytesWritten.QuadPart / 512);
++	stats.rd_ticks = (unsigned int) (perf.ReadTime.QuadPart / 10000);
++	stats.wr_ticks = (unsigned int) (perf.WriteTime.QuadPart / 10000);
++	stats.ios_pgr = perf.QueueDepth;
++	/* SQL exposes weighted request time, not wall time minus IdleTime. */
++	stats.rq_ticks = (unsigned int) (((uint64) perf.ReadTime.QuadPart +
++									 perf.WriteTime.QuadPart) / 10000);
++	entry = hash_search(htab, &key, HASH_ENTER, &found);
++	if (found)
++	{
++		check_io_peak(entry, stats.rd_sectors, stats.wr_sectors, now - entry->timestamp);
++		check_io_overflow(entry, stats.rd_sectors, stats.wr_sectors,
++						  stats.rd_ticks, stats.wr_ticks, stats.rq_ticks);
++	}
++	else
++		memset((char *) entry + sizeof(key), 0, sizeof(*entry) - sizeof(key));
++	entry->timestamp = now;
++	entry->field_num = NUM_DISKSTATS_FIELDS;
++	entry->stats = stats;
++}
++#endif
++
  static void
  parse_diskstats(HTAB *htab)
  {
 +#ifdef WIN32
-+	/* No /proc/diskstats on Windows; device I/O sampling is unavailable. */
-+	(void) htab;
-+	return;
++	HASH_SEQ_STATUS scan;
++	DiskStatsEntry *entry;
++	WCHAR *names = palloc(65536 * sizeof(WCHAR));
++	WCHAR *name;
++
++	/* Never return stale measurements after access loss or removal. */
++	hash_seq_init(&scan, htab);
++	while ((entry = hash_seq_search(&scan)) != NULL)
++		entry->field_num = 0;
++	if (QueryDosDeviceW(NULL, names, 65536))
++	{
++		for (name = names; *name; name += wcslen(name) + 1)
++		{
++			WCHAR *end;
++			unsigned long number;
++
++			if (_wcsnicmp(name, L"PhysicalDrive", 13) != 0 || !name[13])
++				continue;
++			number = wcstoul(name + 13, &end, 10);
++			if (!*end && number <= INT_MAX)
++				sample_drive(htab, number);
++		}
++	}
++	pfree(names);
 +#else
  	FILE			*fp;
  	char			 line[256];
  	char			 dev_name[128];
-@@ -930,6 +943,7 @@ parse_diskstats(HTAB *htab)
+@@ -930,6 +1035,7 @@ parse_diskstats(HTAB *htab)
  	}
  
  	fclose(fp);
@@ -525,7 +695,7 @@ index 212c063..49fc0da 100644
  }
  
  #define NUM_ACTIVITY_COLS		5
-@@ -1753,7 +1767,18 @@ _PG_init(void)
+@@ -1753,7 +1859,18 @@ _PG_init(void)
  	MarkGUCPrefixReserved("pg_statsinfo");
  
  	if (IsUnderPostmaster)
@@ -544,7 +714,7 @@ index 212c063..49fc0da 100644
  
  	/*
  	 * Check supported parameters combinations.
-@@ -1868,7 +1893,7 @@ statsinfo_start(PG_FUNCTION_ARGS)
+@@ -1868,7 +1985,7 @@ statsinfo_start(PG_FUNCTION_ARGS)
  	Assert(sil_state && sil_state->pid != INVALID_PID);
  
  	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
@@ -553,7 +723,7 @@ index 212c063..49fc0da 100644
  
  	if ((pid = get_statsinfo_pid(pid_file)) != 0)	/* pid file exists */
  	{
-@@ -1952,7 +1977,7 @@ statsinfo_stop(PG_FUNCTION_ARGS)
+@@ -1952,7 +2069,7 @@ statsinfo_stop(PG_FUNCTION_ARGS)
  	Assert(sil_state && sil_state->pid != INVALID_PID);
  
  	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
@@ -562,7 +732,7 @@ index 212c063..49fc0da 100644
  
  	if ((pid = get_statsinfo_pid(pid_file)) == 0)	/* no pid file */
  	{
-@@ -1999,7 +2024,7 @@ done:
+@@ -1999,7 +2116,7 @@ done:
  #define NUM_STAT_FIELDS_MIN		6
  
  /* not support a kernel that does not have the required fields at "/proc/stat" */
@@ -571,7 +741,7 @@ index 212c063..49fc0da 100644
  #error kernel version 2.5.41 or later is required
  #endif
  
-@@ -2068,6 +2093,42 @@ get_cpustats(FunctionCallInfo fcinfo,
+@@ -2068,6 +2185,41 @@ get_cpustats(FunctionCallInfo fcinfo,
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract cpu information */
@@ -595,18 +765,17 @@ index 212c063..49fc0da 100644
 +		cpu_idle = (int64) (idle_u.QuadPart / 100000);
 +		cpu_system = (int64) ((kernel_u.QuadPart - idle_u.QuadPart) / 100000);
 +		cpu_user = (int64) (user_u.QuadPart / 100000);
-+		cpu_iowait = 0;
 +		memset(nulls, 0, sizeof(nulls));
 +		memset(values, 0, sizeof(values));
 +		values[0] = CStringGetTextDatum("cpu");
 +		values[1] = Int64GetDatum(cpu_user);
 +		values[2] = Int64GetDatum(cpu_system);
 +		values[3] = Int64GetDatum(cpu_idle);
-+		values[4] = Int64GetDatum(cpu_iowait);
++		nulls[4] = true; /* no separate Windows iowait */
 +		values[5] = Int16GetDatum(cpu_user < prev_cpu_user ? 1 : 0);
 +		values[6] = Int16GetDatum(cpu_system < prev_cpu_system ? 1 : 0);
 +		values[7] = Int16GetDatum(cpu_idle < prev_cpu_idle ? 1 : 0);
-+		values[8] = Int16GetDatum(cpu_iowait < prev_cpu_iowait ? 1 : 0);
++		nulls[8] = true;
 +		tuple = heap_form_tuple(tupdesc, values, nulls);
 +		return HeapTupleGetDatum(tuple);
 +	}
@@ -614,7 +783,7 @@ index 212c063..49fc0da 100644
  	if (exec_grep(FILE_CPUSTAT, "^cpu\\s+", &records) <= 0)
  		ereport(ERROR,
  			(errcode(ERRCODE_DATA_EXCEPTION),
-@@ -2123,6 +2184,7 @@ get_cpustats(FunctionCallInfo fcinfo,
+@@ -2123,6 +2275,7 @@ get_cpustats(FunctionCallInfo fcinfo,
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -622,21 +791,122 @@ index 212c063..49fc0da 100644
  }
  
  #define NUM_DEVICESTATS_COLS			17
-@@ -2318,6 +2380,13 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
+@@ -2208,9 +2361,22 @@ statsinfo_devicestats(PG_FUNCTION_ARGS)
+ 		values[1] = CStringGetTextDatum(dev_minor);			/* device_minor */
+ 		values[16] = SPI_getbinval(tup, desc, 4, &isnull);	/* device_tblspaces */
+ 
++#ifdef WIN32
++		/* A volume root (including UNC) is not a physical drive number. */
++		entry = NULL;
++		if (strcmp(dev_minor, "0") == 0)
++		{
++			key.dev_major = atoi(dev_major);
++			key.dev_minor = 0;
++			entry = hash_search(diskstats, &key, HASH_FIND, NULL);
++			if (entry && !entry->field_num)
++				entry = NULL;
++		}
++#else
+ 		key.dev_major = atoi(dev_major);
+ 		key.dev_minor = atoi(dev_minor);
+ 		entry = hash_search(diskstats, &key, HASH_FIND, NULL);
++#endif
+ 
+ 		if (!entry)
+ 		{
+@@ -2288,6 +2454,49 @@ statsinfo_devicestats(PG_FUNCTION_ARGS)
+ 	return (Datum) 0;
+ }
+ 
++#ifdef WIN32
++/* Single collection for instantaneous gauges. -1 is internal only. */
++static void
++read_gauges(const WCHAR *const paths[], int count, int64 result[])
++{
++	PDH_HQUERY query;
++	PDH_HCOUNTER counters[4] = {0};
++	int i;
++
++	Assert(count <= lengthof(counters));
++	for (i = 0; i < count; i++)
++		result[i] = -1;
++	if (PdhOpenQueryW(NULL, 0, &query) != ERROR_SUCCESS)
++		return;
++	for (i = 0; i < count; i++)
++		if (PdhAddEnglishCounterW(query, paths[i], 0, &counters[i]) != ERROR_SUCCESS)
++			counters[i] = NULL;
++	if (PdhCollectQueryData(query) == ERROR_SUCCESS)
++	{
++		for (i = 0; i < count; i++)
++		{
++			PDH_RAW_COUNTER raw;
++
++			if (counters[i] &&
++				PdhGetRawCounterValue(counters[i], NULL, &raw) == ERROR_SUCCESS &&
++				(raw.CStatus == PDH_CSTATUS_VALID_DATA || raw.CStatus == PDH_CSTATUS_NEW_DATA) &&
++				raw.FirstValue >= 0)
++				result[i] = raw.FirstValue;
++		}
++	}
++	PdhCloseQuery(query);
++}
++
++static BOOL CALLBACK
++count_pagefile(LPVOID context, PENUM_PAGE_FILE_INFORMATION info, LPCWSTR filename)
++{
++	uint64 *pages = context;
++
++	*pages += info->TotalInUse;
++	return TRUE;
++}
++#endif
++
+ #define FILE_LOADAVG			"/proc/loadavg"
+ #define NUM_LOADAVG_COLS		3
+ #define NUM_LOADAVG_FIELDS_MIN	3
+@@ -2318,6 +2527,41 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract loadavg information */
 +#ifdef WIN32
-+	/* Windows has no load average; return NULLs. */
-+	memset(values, 0, sizeof(values));
-+	nulls[0] = nulls[1] = nulls[2] = true;
++	{
++		static const WCHAR *const paths[] = {L"\\System\\Processor Queue Length"};
++		static const double tau[] = {60000, 300000, 900000};
++		static double average[3];
++		static ULONGLONG last;
++		static bool seeded;
++		int64 queue;
++		ULONGLONG now;
++		int i;
++
++		read_gauges(paths, 1, &queue);
++		now = GetTickCount64();
++		memset(values, 0, sizeof(values));
++		for (i = 0; i < 3; i++)
++		{
++			nulls[i] = queue < 0;
++			if (!nulls[i])
++			{
++				/* Per-backend, call-sampled ready queue, not Unix load. */
++				double weight = seeded ? exp(-(double) (now - last) / tau[i]) : 0;
++
++				average[i] = weight * average[i] + (1 - weight) * queue;
++				values[i] = Float4GetDatum((float4) average[i]);
++			}
++		}
++		if (queue >= 0)
++		{
++			last = now;
++			seeded = true;
++		}
++	}
 +	tuple = heap_form_tuple(tupdesc, values, nulls);
 +	return HeapTupleGetDatum(tuple);
 +#else
  	if ((fd = open(FILE_LOADAVG, O_RDONLY)) < 0)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2356,6 +2425,7 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
+@@ -2356,6 +2600,7 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -644,7 +914,7 @@ index 212c063..49fc0da 100644
  }
  
  #define FILE_MEMINFO		"/proc/meminfo"
-@@ -2417,6 +2487,26 @@ statsinfo_memory(PG_FUNCTION_ARGS)
+@@ -2417,6 +2662,54 @@ statsinfo_memory(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract memory information */
@@ -659,11 +929,39 @@ index 212c063..49fc0da 100644
 +				 errmsg("could not get memory status")));
 +		/* values are in kB, matching /proc/meminfo units */
 +		main_free = (int64) (ms.ullAvailPhys / 1024);
-+		/* Commit charge is not swap usage. Only physical availability is known. */
 +		memset(nulls, true, sizeof(nulls));
 +		memset(values, 0, sizeof(values));
 +		nulls[0] = false;
 +		values[0] = Int64GetDatum(main_free);
++		{
++			static const WCHAR *const paths[] = {
++				L"\\Memory\\Standby Cache Normal Priority Bytes",
++				L"\\Memory\\Standby Cache Reserve Bytes",
++				L"\\Memory\\Standby Cache Core Bytes",
++				L"\\Memory\\Modified Page List Bytes"
++			};
++			int64 gauges[4];
++			uint64 pages = 0;
++			SYSTEM_INFO si;
++
++			read_gauges(paths, lengthof(paths), gauges);
++			if (gauges[0] >= 0 && gauges[1] >= 0 && gauges[2] >= 0)
++			{
++				nulls[2] = false;
++				values[2] = Int64GetDatum((gauges[0] + gauges[1] + gauges[2]) / 1024);
++			}
++			if (gauges[3] >= 0)
++			{
++				nulls[4] = false;
++				values[4] = Int64GetDatum(gauges[3] / 1024);
++			}
++			GetSystemInfo(&si);
++			if (EnumPageFilesW(count_pagefile, &pages))
++			{
++				nulls[3] = false;
++				values[3] = Int64GetDatum(pages * si.dwPageSize / 1024);
++			}
++		}
 +		tuple = heap_form_tuple(tupdesc, values, nulls);
 +		return HeapTupleGetDatum(tuple);
 +	}
@@ -671,7 +969,7 @@ index 212c063..49fc0da 100644
  	if ((fd = open(FILE_MEMINFO, O_RDONLY)) < 0)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2480,6 +2570,7 @@ nextline:
+@@ -2480,6 +2773,7 @@ nextline:
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -679,41 +977,151 @@ index 212c063..49fc0da 100644
  }
  
  #define FILE_PROFILE		"/proc/systemtap/statsinfo_prof/profile"
-@@ -2657,6 +2748,41 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
+@@ -2624,6 +2918,92 @@ str_trim( char *str )
+ 
+ #define FILE_CPUINFO		"/proc/cpuinfo"
+ #define NUM_CPUINFO_COLS	7
++#ifdef WIN32
++static void
++win_topology(Datum values[], bool nulls[])
++{
++	DWORD size = 0, offset = 0;
++	char *buffer;
++	int threads = 0, width = 0, packages = 0;
++	int logical = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
++	int core_total = 0, package_total = 0;
++
++	if (logical <= 0)
++		return;
++	values[3] = Int32GetDatum(logical);
++	nulls[3] = false;
++	GetLogicalProcessorInformationEx(RelationAll, NULL, &size);
++	if (!size)
++		return;
++	buffer = palloc(size);
++	if (!GetLogicalProcessorInformationEx(RelationAll,
++			(PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) buffer, &size))
++		return;
++	while (offset < size)
++	{
++		PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX record =
++			(PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX) (buffer + offset);
++		int count = 0, i;
++		int *uniform;
++
++		if (!record->Size || record->Size > size - offset)
++			return;
++		offset += record->Size;
++		if (record->Relationship != RelationProcessorCore &&
++			record->Relationship != RelationProcessorPackage)
++			continue;
++		for (i = 0; i < record->Processor.GroupCount; i++)
++		{
++			KAFFINITY mask = record->Processor.GroupMask[i].Mask;
++
++			for (; mask; mask &= mask - 1)
++				count++;
++		}
++		if (record->Relationship == RelationProcessorPackage)
++		{
++			packages++;
++			package_total += count;
++			uniform = &width;
++		}
++		else
++		{
++			core_total += count;
++			uniform = &threads;
++		}
++		/* Mixed widths cannot be represented by one scalar. */
++		*uniform = (*uniform == 0 || *uniform == count) ? count : -1;
++	}
++	if (packages && package_total == logical)
++	{
++		values[6] = Int32GetDatum(packages);
++		nulls[6] = false;
++	}
++	if (threads > 0 && core_total == logical)
++	{
++		values[4] = Int32GetDatum(threads);
++		nulls[4] = false;
++		if (!nulls[6] && width > 0 && width % threads == 0)
++		{
++			values[5] = Int32GetDatum(width / threads);
++			nulls[5] = false;
++		}
++	}
++}
++
++static bool
++win_text(const WCHAR *src, char *dest, int capacity)
++{
++	int i;
++
++	if (GetDatabaseEncoding() != PG_UTF8)
++		for (i = 0; src[i]; i++)
++			if (src[i] > 127)
++				return false;
++	return WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, src, -1,
++							   dest, capacity, NULL, NULL) > 0;
++}
++#endif
++
+ #define VALUE_LEN			255
+ 
+ /*
+@@ -2657,6 +3037,58 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* cpuinfo open */
 +#ifdef WIN32
 +	{
-+		SYSTEM_INFO si;
++		int regs[4], i;
 +		HKEY hkey;
-+		char model[VALUE_LEN + 1];
-+		DWORD model_len = sizeof(model);
-+		DWORD mhz = 0;
-+		DWORD mhz_len = sizeof(mhz);
++		WCHAR model[VALUE_LEN + 1];
++		DWORD len = sizeof(model), type, mhz;
++		bool have_model = false, have_mhz = false;
 +
-+		GetSystemInfo(&si);
-+		processors = (int) si.dwNumberOfProcessors;
-+		model[0] = '\0';
-+		if (RegOpenKeyExA(HKEY_LOCAL_MACHINE,
-+						  "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
-+						  0, KEY_READ, &hkey) == ERROR_SUCCESS)
++		memset(nulls, true, sizeof(nulls));
++		memset(values, 0, sizeof(values));
++		__cpuid(regs, 0);
++		memcpy(vendor_id, &regs[1], 4);
++		memcpy(vendor_id + 4, &regs[3], 4);
++		memcpy(vendor_id + 8, &regs[2], 4);
++		vendor_id[12] = '\0';
++		for (i = 0; i < 12 && vendor_id[i] >= 32 && vendor_id[i] <= 126; i++)
++			;
++		if (i == 12)
 +		{
-+			RegQueryValueExA(hkey, "ProcessorNameString", NULL, NULL,
-+							 (LPBYTE) model, &model_len);
-+			RegQueryValueExA(hkey, "~MHz", NULL, NULL,
-+							 (LPBYTE) &mhz, &mhz_len);
++			values[0] = CStringGetTextDatum(vendor_id);
++			nulls[0] = false;
++		}
++		if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
++						  L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
++						  0, KEY_QUERY_VALUE, &hkey) == ERROR_SUCCESS)
++		{
++			have_model = RegQueryValueExW(hkey, L"ProcessorNameString", NULL, &type,
++										 (LPBYTE) model, &len) == ERROR_SUCCESS &&
++				type == REG_SZ && len >= 2 * sizeof(WCHAR) && len <= sizeof(model) &&
++				len % sizeof(WCHAR) == 0 && model[len / sizeof(WCHAR) - 1] == 0 &&
++				wcslen(model) + 1 == len / sizeof(WCHAR);
++			len = sizeof(mhz);
++			have_mhz = RegQueryValueExW(hkey, L"~MHz", NULL, &type,
++									   (LPBYTE) &mhz, &len) == ERROR_SUCCESS &&
++				type == REG_DWORD && len == sizeof(mhz) && mhz > 0;
 +			RegCloseKey(hkey);
 +		}
-+		memset(nulls, 0, sizeof(nulls));
-+		memset(values, 0, sizeof(values));
-+		values[0] = CStringGetTextDatum("");
-+		values[1] = CStringGetTextDatum(model);
-+		values[2] = Float4GetDatum((float4) mhz);
-+		values[3] = Int32GetDatum(processors);
-+		values[4] = Int32GetDatum(0);	/* threads_per_core unknown */
-+		values[5] = Int32GetDatum(0);	/* cores_per_socket unknown */
-+		values[6] = Int32GetDatum(1);	/* sockets */
++		if (have_model && win_text(model, model_name, sizeof(model_name)))
++		{
++			values[1] = CStringGetTextDatum(model_name);
++			nulls[1] = false;
++		}
++		if (have_mhz)
++		{
++			values[2] = Float4GetDatum((float4) mhz);
++			nulls[2] = false;
++		}
++		win_topology(values, nulls);
 +		tuple = heap_form_tuple(tupdesc, values, nulls);
 +		PG_RETURN_DATUM(HeapTupleGetDatum(tuple));
 +	}
@@ -721,7 +1129,7 @@ index 212c063..49fc0da 100644
  	if ((fp = fopen(FILE_CPUINFO, "r")) == NULL)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2741,6 +2867,7 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
+@@ -2741,6 +3173,7 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	PG_RETURN_DATUM(HeapTupleGetDatum(tuple));
@@ -729,7 +1137,7 @@ index 212c063..49fc0da 100644
  }
  
  #define FILE_MEMINFO		"/proc/meminfo"
-@@ -2761,6 +2888,18 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
+@@ -2761,6 +3194,18 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
  	char			*unit;
  
  	/* meminfo open */
@@ -748,7 +1156,7 @@ index 212c063..49fc0da 100644
  	if ((fp = fopen(FILE_MEMINFO, "r")) == NULL)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2796,6 +2935,7 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
+@@ -2796,6 +3241,7 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
  	fclose(fp);
  
  	PG_RETURN_INT64(mem_total);
@@ -756,7 +1164,7 @@ index 212c063..49fc0da 100644
  }
  
  static bool
-@@ -2928,6 +3068,9 @@ StatsinfoLauncherMain(Datum main_arg)
+@@ -2928,6 +3374,9 @@ StatsinfoLauncherMain(Datum main_arg)
  	pqsignal(SIGHUP, sil_sighup_handler);
  
  	/* setup the pg_statsinfo launcher state */
@@ -766,7 +1174,7 @@ index 212c063..49fc0da 100644
  	LWLockAcquire(sil_state->lockid, LW_EXCLUSIVE);
  	sil_state = ShmemInitStruct("pg_statsinfo",
  								silShmemSize(),
-@@ -3056,19 +3199,44 @@ StatsinfoLauncherMainLoop(void)
+@@ -3056,19 +3505,44 @@ StatsinfoLauncherMainLoop(void)
  			}
  		}
  
@@ -815,7 +1223,7 @@ index 212c063..49fc0da 100644
  				StatsinfoPID = 0;
  
  				if (WIFEXITED(status))
-@@ -3091,13 +3259,24 @@ StatsinfoLauncherMainLoop(void)
+@@ -3091,13 +3565,24 @@ StatsinfoLauncherMainLoop(void)
  				}
  
  				/* pg_statsinfod is abnormally end */
@@ -841,7 +1249,7 @@ index 212c063..49fc0da 100644
  	/* Normal exit from the pg_statsinfo launcher is here */
  	ereport(LOG,
  		(errmsg("pg_statsinfo launcher shutting down")));
-@@ -3142,14 +3321,18 @@ exec_background_process(char cmd[], int *outStdin)
+@@ -3142,14 +3627,18 @@ exec_background_process(char cmd[], int *outStdin)
  		elog(ERROR,  LOG_PREFIX "could not read control file: %m");
  
  	/* Make command line. Add postmaster pid only for ps display */
@@ -862,24 +1270,155 @@ index 212c063..49fc0da 100644
  	}
  
  	/* send GUC variables to background process. */
-@@ -3332,6 +3515,7 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
+@@ -3240,6 +3729,73 @@ must_be_superuser(void)
+  * statsinfo_statfs - get filesystem information
+  *	OUT : SETOF oid, name, location, device, total, avail
+  */
++#ifdef WIN32
++static bool
++win_path(const char *path, WCHAR *wide)
++{
++	int i;
++
++	if (GetDatabaseEncoding() != PG_UTF8)
++		for (i = 0; path[i]; i++)
++			if ((unsigned char) path[i] > 127)
++				return false;
++	if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, MAXPGPATH))
++		return false;
++	for (i = 0; wide[i]; i++)
++		if (wide[i] == L'/')
++			wide[i] = L'\\';
++	return true;
++}
++
++static bool
++wal_target(const char *path, char *location)
++{
++	WCHAR wide[MAXPGPATH], target[MAXPGPATH];
++	DWORD attr, len;
++	HANDLE h;
++
++	if (!win_path(path, wide))
++		return false;
++	attr = GetFileAttributesW(wide);
++	if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_REPARSE_POINT))
++		return false;
++	h = CreateFileW(wide, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++					NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
++	if (h == INVALID_HANDLE_VALUE)
++		return false;
++	len = GetFinalPathNameByHandleW(h, target, lengthof(target), VOLUME_NAME_DOS);
++	if (!len)
++		len = GetFinalPathNameByHandleW(h, target, lengthof(target), VOLUME_NAME_GUID);
++	CloseHandle(h);
++	return len && len < lengthof(target) && win_text(target, location, MAXPGPATH);
++}
++
++static int
++volume_disk(WCHAR *root)
++{
++	WCHAR volume[MAXPGPATH];
++	VOLUME_DISK_EXTENTS extents;
++	DWORD bytes;
++	HANDLE h;
++	BOOL ok;
++
++	if (!GetVolumeNameForVolumeMountPointW(root, volume, lengthof(volume)))
++		return -1;
++	volume[wcslen(volume) - 1] = 0;
++	h = CreateFileW(volume, 0, FILE_SHARE_READ | FILE_SHARE_WRITE,
++					NULL, OPEN_EXISTING, 0, NULL);
++	if (h == INVALID_HANDLE_VALUE)
++		return -1;
++	ok = DeviceIoControl(h, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, NULL, 0,
++						 &extents, sizeof(extents), &bytes, NULL);
++	CloseHandle(h);
++	if (!ok || bytes < sizeof(extents) || extents.NumberOfDiskExtents != 1 ||
++		extents.Extents[0].DiskNumber > INT_MAX)
++		return -1;
++	return (int) extents.Extents[0].DiskNumber;
++}
++#endif
++
+ Datum
+ statsinfo_tablespaces(PG_FUNCTION_ARGS)
+ {
+@@ -3332,9 +3888,14 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
  	/* append pg_xlog if symlink */
  	join_path_components(pg_xlog, DataDir, "pg_wal");
  
-+#ifndef WIN32
++#ifdef WIN32
++	if (wal_target(pg_xlog, location))
++	{
++#else
  	if ((len = readlink(pg_xlog, location, lengthof(location))) > 0)
  	{
  		location[len] = '\0';
-@@ -3349,6 +3533,8 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
- 		tuplestore_putvalues(tupstore, tupdesc, values, nulls);
++#endif
+ 		memset(values, 0, sizeof(values));
+ 		memset(nulls, 0, sizeof(nulls));
+ 		i = 0;
+@@ -3372,21 +3933,17 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
+ static int
+ get_devinfo(const char *path, Datum values[], bool nulls[])
+ {
+-	int		i = 0;
+ 	char	devname[32];
++#ifndef WIN32
++	int		i = 0;
+ 	int64	total;
+ 	int64	avail;
+-
+-#ifndef WIN32
+ 	struct stat		st;
+ 
+ 	if (stat(path, &st) == 0)
+ 		snprintf(devname, lengthof(devname), "%d:%d", major(st.st_dev), minor(st.st_dev));
+ 	else
+ 		devname[0] = '\0';
+-#else
+-	snprintf(devname, lengthof(devname), "%c:\\", path[0]);
+-#endif
+ 
+ 	if (devname[0])
+ 		values[i++] = CStringGetTextDatum(devname);
+@@ -3405,6 +3962,34 @@ get_devinfo(const char *path, Datum values[], bool nulls[])
  	}
  
-+#endif
+ 	return i;
++#else
++	WCHAR wide[MAXPGPATH], root[MAXPGPATH];
++	ULARGE_INTEGER available, capacity;
++	bool have_root = win_path(path, wide) &&
++		GetVolumePathNameW(wide, root, lengthof(root));
++	int disk = have_root ? volume_disk(root) : -1;
++	char label[MAXPGPATH];
 +
- 	/* archive_command */
- 	if ((path = get_archive_path()) != NULL)
- 	{
-@@ -4342,6 +4528,8 @@ lookup_sil_state(void)
++	memset(nulls, true, 3 * sizeof(bool));
++	if (disk >= 0)
++	{
++		snprintf(devname, sizeof(devname), "%d:0", disk);
++		values[0] = CStringGetTextDatum(devname);
++		nulls[0] = false;
++	}
++	else if (have_root && win_text(root, label, sizeof(label)))
++	{
++		values[0] = CStringGetTextDatum(label);
++		nulls[0] = false;
++	}
++	if (have_root && GetDiskFreeSpaceExW(root, &available, &capacity, NULL))
++	{
++		values[1] = Int64GetDatum(available.QuadPart);
++		values[2] = Int64GetDatum(capacity.QuadPart);
++		nulls[1] = nulls[2] = false;
++	}
++	return 3;
++#endif
+ }
+ 
+ static char *
+@@ -4342,6 +4927,8 @@ lookup_sil_state(void)
  	bool	found;
  
  	/* lookup the pg_statsinfo launcher state with shared lock */
