@@ -15,11 +15,11 @@ permissions:
 jobs:
   probe:
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        pg: [15, 18]
+        pg: [15, 16, 17, 18, 19]
     env:
       PG_MAJOR: ${{ matrix.pg }}
       EXPECTED_COMMIT: ${{ inputs.expected_commit }}
@@ -27,10 +27,13 @@ jobs:
       - name: Bind staging candidate
         shell: pwsh
         run: |
-          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/ip4r-def' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT) { throw 'Candidate identity mismatch' }
+          $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/ip4r-def' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT -or $env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$') { throw 'Candidate identity mismatch' }
           git config --global core.autocrlf false
+          [ordered]@{status='HOLD';candidateOnly=$true;extension='ip4r';pgMajor=[int]$env:PG_MAJOR;headSha=$env:GITHUB_SHA;runId=[int64]$env:GITHUB_RUN_ID;buildBase='ebb57653b344f0e85a3fcaef673239605cdef7a6';upstreamCommit='261341b1a4119226d22c2758f38bf63ac9e3a446';smoke=$null;zipName=$null;zipBytes=$null;zipSha256=$null;zipEntries=@();formalInclusion=$false;signature=$false;publication=$false} | ConvertTo-Json -Depth 5 | Set-Content "$env:RUNNER_TEMP\ip4r-receipt-pg$env:PG_MAJOR.json" -Encoding utf8NoBOM
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -44,22 +47,112 @@ jobs:
           ref: 261341b1a4119226d22c2758f38bf63ac9e3a446
           path: upstream
           persist-credentials: false
-      - name: Resolve pinned EDB ZIP
+      - name: Overlay candidate definition onto exact Build base
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne 'ebb57653b344f0e85a3fcaef673239605cdef7a6') { throw 'Build base differs' }
+          $src = (Resolve-Path -LiteralPath 'extensions/ip4r').Path
+          $dst = Join-Path $PWD 'build-overlay/extensions/ip4r'
+          if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force }
+          Copy-Item -LiteralPath $src -Destination $dst -Recurse
+          Copy-Item -LiteralPath 'scripts/ip4r-coff-def.py' -Destination 'build-overlay/scripts/ip4r-coff-def.py' -Force
+          foreach ($f in @(Get-ChildItem -LiteralPath $src -Recurse -File -Force)) {
+            $target = Join-Path $dst ([IO.Path]::GetRelativePath($src, $f.FullName))
+            if ((Get-FileHash -LiteralPath $f.FullName).Hash -cne (Get-FileHash -LiteralPath $target).Hash) { throw "Overlay byte mismatch: $($f.Name)" }
+          }
+          if ((Get-FileHash -LiteralPath 'scripts/ip4r-coff-def.py').Hash -cne (Get-FileHash -LiteralPath 'build-overlay/scripts/ip4r-coff-def.py').Hash) { throw 'COFF DEF script overlay mismatch' }
+          git -C build-overlay add -- extensions/ip4r scripts/ip4r-coff-def.py
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch git add failed' }
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary ip4r DEF candidate overlay'
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch commit failed' }
+          "IP4R_OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+      - name: Resolve pinned EDB ZIP, validate test contract, install PostgreSQL
         working-directory: build-overlay
         shell: pwsh
         run: |
-          & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath ../extensions/ip4r/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
-        id: resolve
-      - name: Install verified EDB ZIP
-        working-directory: build-overlay
-        shell: pwsh
-        env:
-          MATRIX_JSON: ${{ steps.resolve.outputs.matrix }}
-        run: |
-          $row = ($env:MATRIX_JSON | ConvertFrom-Json).include[0]
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) { throw 'Schema validator setup failed' }
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/ip4r/tests/test-contract.json --extension-config extensions/ip4r/extension.json --repository-root extensions/ip4r
+          if ($LASTEXITCODE -ne 0) { throw 'Test Contract v2 failed' }
+          $oldOutput = $env:GITHUB_OUTPUT
+          $resolveFile = Join-Path $env:RUNNER_TEMP 'ip4r-matrix.txt'
+          try {
+            $env:GITHUB_OUTPUT = $resolveFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/ip4r/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
+          } finally { $env:GITHUB_OUTPUT = $oldOutput }
+          $line = @(Get-Content -LiteralPath $resolveFile | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'Matrix output differs' }
+          $rows = @((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or $rows[0].major -ne [int]$env:PG_MAJOR -or $rows[0].upstreamCommit -cne '261341b1a4119226d22c2758f38bf63ac9e3a446') { throw 'Matrix row differs' }
+          $row = $rows[0]
+          "IP4R_MATRIX=$($row | ConvertTo-Json -Depth 12 -Compress)" >> $env:GITHUB_ENV
+          Remove-Item -LiteralPath $resolveFile -Force
           & ./scripts/install-postgresql.ps1 -Major $row.major -EdbZipVersion $row.edbZipVersion -EdbZipUrl $row.edbZipUrl -EdbZipSha256 $row.edbZipSha256 -TestPort $row.testPort
-      - name: Compile, link with DEF and verify all 565 exports with dumpbin
+      - name: Central build with DEF, install, SQL smoke and unsigned ZIP finalizer
+        working-directory: build-overlay
         shell: pwsh
         run: |
-          Copy-Item build-overlay/scripts/msvc-direct-build.ps1 scripts/ -Force
-          & ./extensions/ip4r/adapter.ps1 -PgRoot $env:PGROOT -UpstreamDir "$PWD/upstream" -BuildOutputDir "$PWD/out" -PostgreSqlMajor $env:PG_MAJOR
+          $ErrorActionPreference = 'Stop'
+          $buildRoot = $PWD.Path
+          $upstream = Join-Path $env:GITHUB_WORKSPACE 'upstream'
+          & ./scripts/invoke-central-build.ps1 -BuildInfraDir $buildRoot -SourceDir $buildRoot -UpstreamDir $upstream -ExtensionPath 'extensions/ip4r' -ExtensionConfigPath 'extensions/ip4r/extension.json' -ExtensionName ip4r -UpstreamRepository RhodiumToad/ip4r -MatrixJson $env:IP4R_MATRIX -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY -BuildCommit $env:IP4R_OVERLAY_COMMIT -BuildMode normal -ReusableWorkflow '.github/workflows/ip4r-win32-probe.yml' -VerifyLicense $true -ExpectedUpstreamCommit '261341b1a4119226d22c2758f38bf63ac9e3a446' -ValidateMetadata
+          if ($LASTEXITCODE -ne 0) { throw 'Central build failed' }
+      - name: Inspect ZIP contents against staging criteria
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zips = @(Get-ChildItem -LiteralPath 'build-overlay/dist' -Filter '*.zip' -File)
+          if ($zips.Count -ne 1) { throw "ZIP roster differs: $($zips.Count)" }
+          $zip = $zips[0]
+          python -B -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; z.close()' $zip.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP CRC failed' }
+          $expected = @('lib/ip4r.dll','share/extension/ip4r.control','share/extension/ip4r--2.4.sql','share/extension/ip4r--2.2--2.4.sql','share/extension/ip4r--2.1--2.2.sql','share/extension/ip4r--2.0--2.1.sql','LICENSE','UPSTREAM-README.ip4r','PACKAGE-INFO.txt','PACKAGE-INFO.json')
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            $names = @($archive.Entries | Where-Object { !$_.FullName.EndsWith('/') } | ForEach-Object FullName)
+            if (Compare-Object $expected $names -CaseSensitive) { throw "ZIP entries differ: $($names -join ',')" }
+            foreach ($entry in $archive.Entries) {
+              if (!$entry.FullName.EndsWith('/') -and $entry.Length -le 0) { throw "Empty ZIP entry: $($entry.FullName)" }
+            }
+            function Read-Entry([string]$Name) {
+              $stream = $archive.GetEntry($Name).Open()
+              try { return [IO.StreamReader]::new($stream, [Text.Encoding]::UTF8).ReadToEnd() } finally { $stream.Dispose() }
+            }
+            $info = Read-Entry 'PACKAGE-INFO.txt'
+            $infoJson = Read-Entry 'PACKAGE-INFO.json' | ConvertFrom-Json
+            $control = Read-Entry 'share/extension/ip4r.control'
+            $license = Read-Entry 'LICENSE'
+            if ($info -match '\{[A-Za-z][A-Za-z0-9]*\}' -or $info -match '(?i)\b(TODO|TBD|placeholder)\b') { throw 'Placeholder remains in PACKAGE-INFO.txt' }
+            foreach ($field in @("PostgreSQL major: $env:PG_MAJOR", 'Source version: 2.4.3', 'SQL default version: 2.4', 'Upstream commit: 261341b1a4119226d22c2758f38bf63ac9e3a446', 'Architecture: Windows x64')) {
+              if (!$info.Contains($field)) { throw "PACKAGE-INFO.txt missing field: $field" }
+            }
+            if ($control -cnotmatch "(?m)^default_version = '2\.4'\r?$") { throw 'Control default_version differs' }
+            if ($license.Length -lt 100) { throw 'LICENSE notice too short' }
+            Write-Host "IP4R_ZIP_OK pg=$env:PG_MAJOR entries=$($names.Count) installEntries=6 licenseNotice=LICENSE packageInfo=txt+json"
+            Write-Host $info
+          } finally { $archive.Dispose() }
+          $rp = "$env:RUNNER_TEMP\ip4r-receipt-pg$env:PG_MAJOR.json"
+          $receipt = Get-Content -LiteralPath $rp -Raw | ConvertFrom-Json -AsHashtable
+          $receipt.status = 'PASS'
+          $receipt.smoke = 'central install + smoke-test.ps1 PASS (GiST assertions=7, ffs assertions=8, exports=565)'
+          $receipt.zipName = $zip.Name
+          $receipt.zipBytes = $zip.Length
+          $receipt.zipSha256 = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $receipt.zipEntries = $expected
+          $receipt | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $rp -Encoding utf8NoBOM
+          Write-Host "IP4R_RECEIPT pg=$env:PG_MAJOR zip=$($zip.Name) bytes=$($zip.Length) sha256=$($receipt.zipSha256)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ip4r-pg${{ matrix.pg }}-zip-${{ github.run_id }}
+          path: build-overlay/dist/*.zip
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ip4r-pg${{ matrix.pg }}-receipt-${{ github.run_id }}
+          path: ${{ runner.temp }}/ip4r-receipt-pg${{ matrix.pg }}.json
+          if-no-files-found: error
+          retention-days: 7
