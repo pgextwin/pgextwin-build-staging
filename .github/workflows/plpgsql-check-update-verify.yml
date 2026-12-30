@@ -1,6 +1,8 @@
 name: plpgsql_check 2.12.2 update candidate verify (staging only)
 
 on:
+  push:
+    branches: [candidate/plpgsql-check-2.12.2-update]
   workflow_dispatch:
     inputs:
       expected_commit:
@@ -23,7 +25,7 @@ jobs:
         major: [15, 16, 17, 18, 19]
     env:
       PG_MAJOR: ${{ matrix.major }}
-      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit || github.sha }}
       BUILD_BASE: 02b688a8c64b94d58eca2098c2177d96538fa758
       UPSTREAM_COMMIT: fe945c992c945635c12f31920771ff27fcc39cae
     steps:
