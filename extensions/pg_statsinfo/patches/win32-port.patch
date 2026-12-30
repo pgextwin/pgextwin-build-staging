@@ -1,3 +1,67 @@
+diff --git a/agent/bin/logger_common.c b/agent/bin/logger_common.c
+index 2672df3..745d20c 100644
+--- a/agent/bin/logger_common.c
++++ b/agent/bin/logger_common.c
+@@ -434,7 +434,7 @@ WriteControlFile(int fd)
+ 		(char *) &cf_img, offsetof(ControlFile, crc));
+ 	FIN_CRC32(cf_img.crc);
+ 
+-	if (pwrite(fd, &cf_img, sizeof(cf_img), 0) != sizeof(cf_img))
++	if (pg_pwrite(fd, &cf_img, sizeof(cf_img), 0) != sizeof(cf_img))
+ 	{
+ 		/* if write didn't set errno, assume problem is no disk space */
+ 		if (errno == 0)
+diff --git a/agent/bin/logger_send.c b/agent/bin/logger_send.c
+index 81c692b..a40d8f7 100644
+--- a/agent/bin/logger_send.c
++++ b/agent/bin/logger_send.c
+@@ -10,6 +10,8 @@
+ #include <dirent.h>
+ #include <sys/stat.h>
+ 
++extern int statsinfo_log_date(const char *s);
++
+ #define LOGGER_EXIT_DELAY	2
+ 
+ typedef enum LogStoreState
+@@ -489,10 +491,7 @@ static bool
+ LogStore_exec(LogStore *log_store, PGconn *conn, const char *instid)
+ {
+ 	ListCell	*cell;
+-	struct tm	 tm;
+-	int			 prev_year = -1;
+-	int			 prev_mon = -1;
+-	int			 prev_mday = -1;
++	int			 prev_date = 0;
+ 
+ 	log_store->state = LOG_STORE_RUNNING;
+ 
+@@ -503,20 +502,16 @@ LogStore_exec(LogStore *log_store, PGconn *conn, const char *instid)
+ 	{
+ 		LogData		*log = (LogData *) lfirst(cell);
+ 		const char	*timestamp = GET_FIELD(log, 0);
++		int			 date = statsinfo_log_date(timestamp);
+ 
+-		memset(&tm, 0, sizeof(tm));
+-		strptime(timestamp, "%Y-%m-%d", &tm);
+-
+-		if (prev_year < tm.tm_year ||
+-			prev_mon < tm.tm_mon ||
+-			prev_mday < tm.tm_mday)
++		if (!date)
++			goto error;
++		if (date != prev_date)
+ 		{
+ 			if (pgut_command(conn,
+ 				SQL_CREATE_REPOLOG_PARTITION, 1, &timestamp) != PGRES_TUPLES_OK)
+ 				goto error;
+-			prev_year = tm.tm_year;
+-			prev_mon = tm.tm_mon;
+-			prev_mday = tm.tm_mday;
++			prev_date = date;
+ 		}
+ 	}
+ 
 diff --git a/agent/bin/maintenance.c b/agent/bin/maintenance.c
 index 2258811..6599c57 100644
 --- a/agent/bin/maintenance.c
@@ -385,7 +449,7 @@ index 69a6132..3539bbd 100644
  		for (beid = 0 ; beid < max_backends ; beid++)
  			init_entry(beid, 0);
 diff --git a/agent/lib/libstatsinfo.c b/agent/lib/libstatsinfo.c
-index 212c063..1f7f9b6 100644
+index 212c063..49fc0da 100644
 --- a/agent/lib/libstatsinfo.c
 +++ b/agent/lib/libstatsinfo.c
 @@ -7,11 +7,13 @@
@@ -413,15 +477,6 @@ index 212c063..1f7f9b6 100644
  #endif
  
  #define TAKE_HOOK(func, replace) \
-@@ -138,7 +140,7 @@
- 	"sync files=%d, longest=%ld.%03d s, average=%ld.%03d s; " \
- 	"distance=%d kB, estimate=%d kB; lsn=%X/%X, redo lsn=%X/%X"
- 
--PG_MODULE_MAGIC;
-+PG_MODULE_MAGIC_EXT(.name = "pg_statsinfo", .version = "18.0");
- 
- static const char *
- default_log_maintenance_command(void)
 @@ -358,6 +360,9 @@ extern PGUT_EXPORT void	_PG_init(void);
  extern PGUT_EXPORT void	_PG_fini(void);
  extern PGUT_EXPORT void	request_last_xact_activity(void);
