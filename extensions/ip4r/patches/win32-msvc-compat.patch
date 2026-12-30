@@ -146,6 +146,26 @@ index 45ef6aa..c48e3b6 100644
  
  static inline
  int ip_unpack(IP_P in, IP *out)
+diff --git a/src/ipr_internal.h b/src/ipr_internal.h
+index 46da1a5..6b32138 100644
+--- a/src/ipr_internal.h
++++ b/src/ipr_internal.h
+@@ -4,6 +4,15 @@
+ 
+ #include "ipr.h"
+ 
++/* Keep the public helpers in ipr.h exported. Later PG_FUNCTION_INFO_V1
++ * and module magic expansions use the COFF-derived ip4r.def instead, so
++ * PG16+ SQL declarations match the plain Datum prototypes on MSVC.
++ */
++#ifdef _MSC_VER
++#undef PGDLLEXPORT
++#define PGDLLEXPORT
++#endif
++
+ #define IP4R_VERSION_STR "2.4.3"
+ #define IP4R_VERSION_NUM 20403
+ 
 diff --git a/src/iprange.c b/src/iprange.c
 index 8f3e279..6a45519 100644
 --- a/src/iprange.c
