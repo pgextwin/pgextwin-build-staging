@@ -8,7 +8,20 @@ QueryDosDeviceW で PhysicalDriveN を列挙し、要求アクセス 0 で開い
 
 BytesRead / BytesWritten は 512 バイト単位、ReadTime / WriteTime は 100 ns から ms に変換する。ReadCount / WriteCount は内部に保持し、QueueDepth は瞬時値。SQL の iototaltime は上流の rq_ticks（重み付き時間）なので読み書きの累積時間の和で近似する。IdleTime を時刻から引いても要求の重なりは表せないため使用しない。上流の 2^32 補正に合わせて下位 32 ビットを使い、前回より小さいときは桁あふれを加算する。ピークは正の経過秒と非減少のセクタ数から計算し、出力後に上流どおりリセットする。初回のピーク・桁あふれは集計初期値 0。多重周回、カウンターのリセット、ディスク番号の再利用は区別できない。
 
-デバイス ACL、ドライバー、性能計測設定により管理者権限が必要な場合がある。失敗時は前回値を再掲せず測定列をすべて NULL にする。PDH PhysicalDisk の英語カウンターも検討したが、ボリュームとの対応が取れない場合は解決せず、インスタンス名の照合や途中の測定元変更による偽の差分も生じ得る。今回は IOCTL に限定した。CI はキー対応、名称、非負値一式または全 NULL を検査し、取得件数と欠測件数を記録する。桁あふれと高負荷時の精度は未検証。
+ディスクごとに毎回 IOCTL を優先し、オープン失敗・取得失敗・不正値の場合に PDH に切り替える。PdhAddEnglishCounterW で PhysicalDisk(*) を指定し、PdhGetRawCounterArrayW で得た名前の先頭の十進数（例 `0 C:` の 0）を N と照合する。数字の直後は空白または末尾に限り、_Total は除外する。一意に対応したインスタンスについて同じクエリで以下を採取し、PdhGetRawCounterValue の型と状態を確認する。
+
+| 英語カウンター | 生の FirstValue と変換 |
+| --- | --- |
+| Disk Read Bytes/sec、Disk Write Bytes/sec | PERF_COUNTER_BULK_COUNT の累積バイト数を 512 で割る |
+| Disk Reads/sec、Disk Writes/sec | PERF_COUNTER_COUNTER の累積要求数を内部に保持する |
+| Avg. Disk sec/Read、Avg. Disk sec/Write | PERF_AVERAGE_TIMER の要求数で割る前の累積時間。PdhGetCounterTimeBase で毎秒 10,000,000 tick（1 tick = 100 ns）と確認できた場合のみ 10,000 で割って ms にする |
+| Current Disk Queue Length | PERF_COUNTER_RAWCOUNT の瞬時値を ioqueue に使う |
+
+[Microsoft の計算式](https://learn.microsoft.com/en-us/windows/win32/perfctrs/calculating-counter-values)と[時間基準の仕様](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetcountertimebase)に従い、整形済みの毎秒速や平均値は使わない。iototaltime は両方式とも読み書きの累積時間を合算してから ms にする。測定元をディスクごとに記録し、切り替わった標本を新しい基準値としてピークと桁あふれを 0 に戻す。
+
+IOCTL はデバイス ACL やドライバーによって管理者権限を要する場合がある。PDH には PhysicalDisk カウンターの有効化と実行アカウントの読み取り権限（環境によって Performance Monitor Users 等）が必要。両方式で取得できない場合（型・時間基準の不一致や一部欠測を含む）は前回値を再掲せず測定列をすべて NULL にする。
+
+Run 52746779417（windows-2022、PDH 追加前）は PASS だが、`windowsMetrics` は `measuredDevices=0`、`unavailableDevices=1` で、対象の測定列はすべて NULL。IOCTL の失敗原因は未確定。CPU は AuthenticAMD、論理 4、コア当たり 2 スレッド、ソケット当たり 2 コア、1 ソケット、2596 MHz。初回負荷は [0,0,0]、iowait は [null,null]。メモリ（kB）は free 13823960、cached 3370152、dirty 167236、swap 0、buffers null。walResolved と maintenanceEmpty はともに true。CI はキー対応、名称、非負値一式または全 NULL を検査し、制限環境も考慮して取得件数の下限は設けない。PDH 追加後の取得件数、桁あふれ、高負荷時の精度は未検証。
 
 ## 2. 負荷 — 試作
 
