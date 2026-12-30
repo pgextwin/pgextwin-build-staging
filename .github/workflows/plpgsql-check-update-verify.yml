@@ -65,6 +65,14 @@ jobs:
           Copy-Item -LiteralPath 'extensions/plpgsql_check' -Destination $dst -Recurse
           $cfg = Get-Content -LiteralPath "$dst/extension.json" -Raw | ConvertFrom-Json
           if ($cfg.upstream.ref -cne 'v2.12.2' -or $cfg.upstream.version -cne '2.12.2' -or $cfg.upstream.commit -cne $env:UPSTREAM_COMMIT -or [string]$cfg.packaging.sqlVersion -cne '2.12') { throw 'Candidate pin mismatch' }
+          # The production finalizer requires BuildCommit == checked-out build
+          # infrastructure HEAD, so record the candidate overlay as a scratch
+          # commit on top of the exact production base (never pushed).
+          git -C build-overlay add -- extensions/plpgsql_check
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch git add failed' }
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary plpgsql_check 2.12.2 candidate overlay'
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch commit failed' }
+          "OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
       - name: Validate test contract and resolve matrix row
         shell: pwsh
         working-directory: build-overlay
@@ -111,7 +119,7 @@ jobs:
             -MatrixJson $env:MATRIX_ROW `
             -PackagingRepository $env:GITHUB_REPOSITORY `
             -BuildRepository $env:GITHUB_REPOSITORY `
-            -BuildCommit $env:GITHUB_SHA `
+            -BuildCommit $env:OVERLAY_COMMIT `
             -BuildMode normal `
             -ReusableWorkflow '.github/workflows/plpgsql-check-update-verify.yml' `
             -VerifyLicense $true `
