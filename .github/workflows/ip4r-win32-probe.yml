@@ -58,7 +58,7 @@ jobs:
         run: |
           $row = ($env:MATRIX_JSON | ConvertFrom-Json).include[0]
           & ./scripts/install-postgresql.ps1 -Major $row.major -EdbZipVersion $row.edbZipVersion -EdbZipUrl $row.edbZipUrl -EdbZipSha256 $row.edbZipSha256 -TestPort $row.testPort
-      - name: Compile, link with DEF and verify 565 DEF / 570 DLL exports with dumpbin
+      - name: Compile, link with DEF and verify 565 DEF / 572 DLL exports with dumpbin
         shell: pwsh
         run: |
           Copy-Item build-overlay/scripts/msvc-direct-build.ps1 scripts/ -Force
