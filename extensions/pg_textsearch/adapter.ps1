@@ -85,7 +85,19 @@ $workDir = Join-Path $tempBase ("pg_textsearch-pg$PostgreSqlMajor-" + [Guid]::Ne
 [void][IO.Directory]::CreateDirectory($workDir)
 
 try {
-    & $upstreamBuildScript -PgRoot $PgRoot -WorkDir $workDir -ExpectedMajor "$PostgreSqlMajor"
+    # VS 18 MSVC (14.52) emits C4815 for the intentional flexible-array
+    # dictionary structs, which upstream's /WX turns into a build failure;
+    # upstream's script predates that warning. Suppress only C4815 through
+    # the CL environment variable so /WX still gates every other warning.
+    $previousCl = $env:CL
+    try {
+        $env:CL = if ([string]::IsNullOrWhiteSpace($previousCl)) { '/wd4815' } else { "$previousCl /wd4815" }
+        & $upstreamBuildScript -PgRoot $PgRoot -WorkDir $workDir -ExpectedMajor "$PostgreSqlMajor"
+    }
+    finally {
+        if ($null -eq $previousCl) { Remove-Item Env:CL -ErrorAction SilentlyContinue }
+        else { $env:CL = $previousCl }
+    }
     $builtDll = Join-Path $workDir 'pg_textsearch.dll'
     if (-not (Test-Path -LiteralPath $builtDll -PathType Leaf)) {
         throw "Upstream MSVC build did not produce $builtDll"
