@@ -76,3 +76,9 @@ pg_wal が再解析ポイントなら CreateFileW と GetFinalPathNameByHandleW 
 ## 7. ログ保守 — 現行方式では安全な既定コマンドを提供できない
 
 上流の既定値は archive_pglog.sh を指す。Windows では空にし、空なら起動を省く。maintenance.c は %l を固定長バッファに直接展開して cmd.exe /c に渡す。空白や & に加え、二重引用符の中でも %変数名% が展開される。切り詰めで引用符が欠ける懸念もある。PowerShell スクリプト側で検査する前にシェルが解釈するため同梱しない。安全な実装にはシェルを介さない専用起動経路、引数境界の保証、実行アカウントのログ読み取り・移動先書き込み権限の検証が必要。手動設定のコマンドには同じリスクが残る。CI は既定値が空であることのみ確認する。
+
+## 8. system_stats 先例適用後の実測（2026-12-30）
+
+EnterpriseDB/system_stats v4.1 の Windows 実装を先例として、load average の 5 秒周期常時サンプリング（失敗・初回は 0 で偽装せず NULL）と PhysicalDrive0～32 の直接探索・IOCTL バッファ拡張・エラー分類を取り込んだ。メモリは先例が GlobalMemoryStatusEx のみで cached/dirty/buffers の先例はなく、現行の実測対応付けと buffers NULL を維持。iowait とログ保守も先例がなく NULL・空を維持。
+
+Run 52754716733（windows-2022、HEAD c7c5f5b2）は PASS。`measuredDevices=1`、`unavailableDevices=0`、`deviceDiag.ioctlOk=2` で、デバイス I/O が初めて実測できた（QueryDosDevice は dosDeviceError=5 で失敗し、直接探索が効いた）。load は initialQueue が一括 NULL、loadStarted=true、loadTicks=1、load=[0,0,0]（実測 0）。メモリ（kB）は free 13991644、cached 4028292、dirty 185476、swap 0、buffers null。iowait は [null,null]、walResolved と maintenanceEmpty は true、snapshot 2 件・reporter 一致・cleanup 成功。
