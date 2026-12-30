@@ -254,7 +254,33 @@ def run(args):
             receipt["reporterExit"]=0;receipt["summaryBytes"]=len(report);receipt["summarySHA256"]=digest(report)
             receipt["summaryFieldsMatched"]=verify_summary(report.decode("utf-8"),values)
             print(f"SUMMARY_FIELDS_MATCHED {receipt['summaryFieldsMatched']} SNAPSHOTS {b},{e}",flush=True)
-            if not daemon_pids():raise RuntimeError("daemon disappeared during Summary")
+            receipt["phase"]="daemon-restart";save()
+            # A signaled process may legitimately have exit code STILL_ACTIVE.
+            # Hold its handle while checking both the executable and this cluster.
+            import _winapi
+            lock=data/f"{args.port}.pid"
+            postmaster=int((data/"postmaster.pid").read_text().splitlines()[0])
+            old, parent=map(int,lock.read_text().splitlines()[:2])
+            if old < 1 or parent != postmaster or daemon_pids() != [old]:
+                raise RuntimeError("daemon identity mismatch")
+            handle=_winapi.OpenProcess(0x00100001, False, old)  # SYNCHRONIZE | PROCESS_TERMINATE
+            try:
+                if daemon_pids() != [old] or _winapi.WaitForSingleObject(handle,0) != 258:
+                    raise RuntimeError("daemon changed before exit test")
+                _winapi.TerminateProcess(handle,259)
+                if _winapi.WaitForSingleObject(handle,10000) != 0:
+                    raise RuntimeError("daemon did not exit")
+                def replacement():
+                    ids=daemon_pids()
+                    return ids[0] if len(ids)==1 and old not in ids else None
+                new=until(replacement,30)
+            finally:
+                _winapi.CloseHandle(handle)
+            time.sleep(3)
+            if daemon_pids() != [new] or int(lock.read_text().splitlines()[0]) != new:
+                raise RuntimeError("replacement daemon did not retain lock")
+            receipt["restartPids"]=[old,new]
+            print(f"DAEMON_RESTART exit=259 old={old} new={new}",flush=True)
             receipt["phase"]="complete";receipt["status"]="PASS"
         except Exception as exc:
             receipt["errorType"]=type(exc).__name__
