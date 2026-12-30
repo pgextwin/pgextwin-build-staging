@@ -4,7 +4,7 @@
 
 ## 1. デバイス I/O — 試作
 
-QueryDosDeviceW で PhysicalDriveN を列挙し、要求アクセス 0 で開いて IOCTL_DISK_PERFORMANCE を取得する。ボリュームの IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS が単一の範囲を返す場合、表領域の device を N:0 とする。上流はコロンで分割して整数キーを検索するため、同じディスク上の複数ボリュームは一つの行にまとまる。測定範囲はディスク全体である。
+QueryDosDeviceW で PhysicalDriveN を列挙する。バッファは 65,536 WCHAR から ERROR_INSUFFICIENT_BUFFER 時のみ倍増し、最大 1,048,576 WCHAR とする。列挙失敗または物理ドライブ 0 件なら PhysicalDrive0～7 を同じ IOCTL → PDH の順で試す。測定に成功した場合のみ登録する。IOCTL では要求アクセス 0 で開いて IOCTL_DISK_PERFORMANCE を取得する。ボリュームの IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS が単一の範囲を返す場合、表領域の device を N:0 とする。上流はコロンで分割して整数キーを検索するため、同じディスク上の複数ボリュームは一つの行にまとまる。測定範囲はディスク全体である。
 
 BytesRead / BytesWritten は 512 バイト単位、ReadTime / WriteTime は 100 ns から ms に変換する。ReadCount / WriteCount は内部に保持し、QueueDepth は瞬時値。SQL の iototaltime は上流の rq_ticks（重み付き時間）なので読み書きの累積時間の和で近似する。IdleTime を時刻から引いても要求の重なりは表せないため使用しない。上流の 2^32 補正に合わせて下位 32 ビットを使い、前回より小さいときは桁あふれを加算する。ピークは正の経過秒と非減少のセクタ数から計算し、出力後に上流どおりリセットする。初回のピーク・桁あふれは集計初期値 0。多重周回、カウンターのリセット、ディスク番号の再利用は区別できない。
 
@@ -27,7 +27,11 @@ Run 52747784262（windows-2022、PDH 追加後）も PASS だが、`measuredDevi
 
 [PhysicalDisk の型](https://learn.microsoft.com/en-us/previous-versions/aa394308(v=vs.85))と [PdhGetRawCounterArrayW の仕様](https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhgetrawcounterarrayw)を再確認した。初回はサイズ 0、バッファ NULL で PDH_MORE_DATA を期待し、返されたバイト数を確保する。
 
-staging の Summary は同一セッションで採取直後に一時関数を呼び、`windowsMetrics.deviceDiag` に列挙全体の IOCTL 成功数 ioctlOk、最後の PDH 失敗（失敗なしなら最後の成功）の pdhStage、pdhStatus（符号なし、data では CStatus）、instances（_Total を含む配列件数）、counter（表の順に読み書きを分けて 1～7、対象外は 0）だけを残す。idle は PDH 未試行、wildcard は登録、discover は初回収集、match は番号照合、collect は個別カウンター登録後の収集、ok は成功。登録・収集時のエラーと照合・型・換算の失敗を区別できるが、アクセス制限と無効化の判別には環境確認が必要な場合がある。パスやインスタンス名は記録しない。
+Run 52749164151 は PASS だが、`measuredDevices=0`、`deviceDiag={"ioctlOk":0,"pdhStage":"idle","pdhStatus":0,"instances":0,"counter":0}`。同一バックエンドで採取直後に確認しており、IOCTL 成功も PDH 試行もない。旧診断では列挙失敗と列挙成功時の物理ドライブ 0 件を区別できなかった。
+
+今回追加した dosDeviceError は QueryDosDeviceW の最終結果（成功時 0、失敗時 GetLastError）、deviceNames は列挙した名前の総数、physicalDrives はそのうち有効な PhysicalDriveN の数。失敗時は両件数とも 0 とし、補助探索の結果は件数に含めない。
+
+staging の Summary は同一セッションで採取直後に一時関数を呼び、`windowsMetrics.deviceDiag` に補助探索を含む IOCTL 成功数 ioctlOk、最後の PDH 失敗（失敗なしなら最後の成功）の pdhStage、pdhStatus（符号なし、data では CStatus）、instances（_Total を含む配列件数）、counter（表の順に読み書きを分けて 1～7、対象外は 0）と上記 3 項目を残す。idle は PDH 未試行、wildcard は登録、discover は初回収集、match は番号照合、collect は個別カウンター登録後の収集、ok は成功。登録・収集時のエラーと照合・型・換算の失敗を区別できるが、アクセス制限と無効化の判別には環境確認が必要な場合がある。パスやインスタンス名は記録しない。
 
 ## 2. 負荷 — 試作
 

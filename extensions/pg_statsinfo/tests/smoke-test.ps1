@@ -20,7 +20,7 @@ try {
         $metrics = $result.windowsMetrics
         if ($null -ne $metrics) {
             $metrics = $metrics | Select-Object memoryKB,initialQueue,cpu,measuredDevices,unavailableDevices,walResolved,iowait,maintenanceEmpty,deviceDiag
-            $metrics.deviceDiag = $metrics.deviceDiag | Select-Object ioctlOk,pdhStage,pdhStatus,instances,counter
+            $metrics.deviceDiag = $metrics.deviceDiag | Select-Object ioctlOk,pdhStage,pdhStatus,instances,counter,dosDeviceError,deviceNames,physicalDrives
         }
         $bounded = [ordered]@{status=$result.status;phase=$result.phase;pgMajor=$result.pgMajor;restartPids=$result.restartPids;daemonSpawn=$result.daemonSpawn;extensionOid=$result.extensionOid;memoryVerified=$result.memoryVerified;windowsMetrics=$metrics;snapshotIds=$result.snapshotIds;sameInstance=$result.sameInstance;summarySQLRows=$result.summarySQLRows;summaryFieldsMatched=$result.summaryFieldsMatched;reporterListRowsMatched=$result.reporterListRowsMatched;reporterExit=$result.reporterExit;cleanup=$result.cleanup}
         $summaryJson = $bounded | ConvertTo-Json -Depth 5 -Compress

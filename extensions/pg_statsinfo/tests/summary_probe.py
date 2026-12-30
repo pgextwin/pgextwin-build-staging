@@ -44,12 +44,15 @@ PDH_STAGES = frozenset("""
 """.split())
 
 def verify_device_diag(raw):
-    if (type(raw) is not list or len(raw) != 5 or type(raw[1]) is not str
+    if (type(raw) is not list or len(raw) != 8 or type(raw[1]) is not str
             or raw[1] not in PDH_STAGES
             or any(type(raw[i]) is not int or not 0 <= raw[i] <= 0xffffffff
-                   for i in (0, 2, 3, 4)) or raw[4] > 7):
+                   for i in (0, 2, 3, 4, 5, 6, 7))
+            or raw[4] > 7 or not raw[7] <= raw[6] <= 1024 * 1024
+            or (raw[5] and raw[6])):
         raise ValueError("invalid device diagnostic")
-    return dict(zip(("ioctlOk", "pdhStage", "pdhStatus", "instances", "counter"), raw))
+    return dict(zip(("ioctlOk", "pdhStage", "pdhStatus", "instances", "counter",
+                     "dosDeviceError", "deviceNames", "physicalDrives"), raw))
 
 def verify_metrics(m, wal):
     def nonnegative(x):

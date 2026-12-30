@@ -605,7 +605,7 @@ index 212c063..0ba7ae8 100644
  static volatile bool	 got_SIGCHLD = false;
  static volatile bool	 got_SIGUSR1 = false;
  static volatile bool	 got_SIGUSR2 = false;
-@@ -817,9 +843,273 @@ check_io_overflow(DiskStatsEntry *entry, unsigned long rd_sec,
+@@ -817,9 +843,305 @@ check_io_overflow(DiskStatsEntry *entry, unsigned long rd_sec,
  #define NUM_DISKSTATS_FIELDS			14
  #define NUM_DISKSTATS_PARTITION_FIELDS	7
  
@@ -621,15 +621,19 @@ index 212c063..0ba7ae8 100644
 +
 +static PdhDiag device_diag;
 +static unsigned int ioctl_ok;
++static DWORD dos_device_error;
++static unsigned int device_names;
++static unsigned int physical_drives;
 +
 +PG_FUNCTION_INFO_V1(statsinfo_device_diag);
 +Datum
 +statsinfo_device_diag(PG_FUNCTION_ARGS)
 +{
-+	PG_RETURN_TEXT_P(cstring_to_text(psprintf("[%u,\"%s\",%u,%u,%d]",
++	PG_RETURN_TEXT_P(cstring_to_text(psprintf("[%u,\"%s\",%u,%u,%d,%u,%u,%u]",
 +		ioctl_ok, device_diag.stage ? device_diag.stage : "idle",
 +		(unsigned int) device_diag.status, (unsigned int) device_diag.instances,
-+		device_diag.counter)));
++		device_diag.counter, (unsigned int) dos_device_error,
++		device_names, physical_drives)));
 +}
 +
 +/* x64: guard the divide against quotient overflow, then check signed range. */
@@ -851,35 +855,63 @@ index 212c063..0ba7ae8 100644
 +#ifdef WIN32
 +	HASH_SEQ_STATUS scan;
 +	DiskStatsEntry *entry;
-+	WCHAR *names = palloc(65536 * sizeof(WCHAR));
++	DWORD capacity = 65536;
++	WCHAR *names = palloc(capacity * sizeof(WCHAR));
 +	WCHAR *name;
 +
++	dos_device_error = ERROR_SUCCESS;
++	device_names = physical_drives = 0;
 +	ioctl_ok = 0;
 +	memset(&device_diag, 0, sizeof(device_diag));
 +	/* Never return stale measurements after access loss or removal. */
 +	hash_seq_init(&scan, htab);
 +	while ((entry = hash_seq_search(&scan)) != NULL)
 +		entry->field_num = 0;
-+	if (QueryDosDeviceW(NULL, names, 65536))
++	while (!QueryDosDeviceW(NULL, names, capacity))
++	{
++		DWORD error = GetLastError();
++
++		if (error != ERROR_INSUFFICIENT_BUFFER || capacity >= 1024 * 1024)
++		{
++			dos_device_error = error;
++			break;
++		}
++		capacity *= 2;
++		names = repalloc(names, capacity * sizeof(WCHAR));
++	}
++	if (dos_device_error == ERROR_SUCCESS)
 +	{
 +		for (name = names; *name; name += wcslen(name) + 1)
 +		{
 +			WCHAR *end;
 +			unsigned long number;
 +
++			device_names++;
 +			if (_wcsnicmp(name, L"PhysicalDrive", 13) != 0 || !name[13])
 +				continue;
 +			number = wcstoul(name + 13, &end, 10);
 +			if (!*end && number <= INT_MAX)
++			{
++				physical_drives++;
 +				sample_drive(htab, number);
++			}
 +		}
 +	}
 +	pfree(names);
++
++	/* A restricted DOS namespace may omit all physical drive aliases. */
++	if (!physical_drives)
++	{
++		unsigned int number;
++
++		for (number = 0; number < 8; number++)
++			sample_drive(htab, number);
++	}
 +#else
  	FILE			*fp;
  	char			 line[256];
  	char			 dev_name[128];
-@@ -930,6 +1220,7 @@ parse_diskstats(HTAB *htab)
+@@ -930,6 +1252,7 @@ parse_diskstats(HTAB *htab)
  	}
  
  	fclose(fp);
@@ -887,7 +919,7 @@ index 212c063..0ba7ae8 100644
  }
  
  #define NUM_ACTIVITY_COLS		5
-@@ -1753,7 +2044,18 @@ _PG_init(void)
+@@ -1753,7 +2076,18 @@ _PG_init(void)
  	MarkGUCPrefixReserved("pg_statsinfo");
  
  	if (IsUnderPostmaster)
@@ -906,7 +938,7 @@ index 212c063..0ba7ae8 100644
  
  	/*
  	 * Check supported parameters combinations.
-@@ -1868,7 +2170,7 @@ statsinfo_start(PG_FUNCTION_ARGS)
+@@ -1868,7 +2202,7 @@ statsinfo_start(PG_FUNCTION_ARGS)
  	Assert(sil_state && sil_state->pid != INVALID_PID);
  
  	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
@@ -915,7 +947,7 @@ index 212c063..0ba7ae8 100644
  
  	if ((pid = get_statsinfo_pid(pid_file)) != 0)	/* pid file exists */
  	{
-@@ -1952,7 +2254,7 @@ statsinfo_stop(PG_FUNCTION_ARGS)
+@@ -1952,7 +2286,7 @@ statsinfo_stop(PG_FUNCTION_ARGS)
  	Assert(sil_state && sil_state->pid != INVALID_PID);
  
  	sprintf(buffer, "%s.pid", GetConfigOption("port", false));
@@ -924,7 +956,7 @@ index 212c063..0ba7ae8 100644
  
  	if ((pid = get_statsinfo_pid(pid_file)) == 0)	/* no pid file */
  	{
-@@ -1999,7 +2301,7 @@ done:
+@@ -1999,7 +2333,7 @@ done:
  #define NUM_STAT_FIELDS_MIN		6
  
  /* not support a kernel that does not have the required fields at "/proc/stat" */
@@ -933,7 +965,7 @@ index 212c063..0ba7ae8 100644
  #error kernel version 2.5.41 or later is required
  #endif
  
-@@ -2068,6 +2370,41 @@ get_cpustats(FunctionCallInfo fcinfo,
+@@ -2068,6 +2402,41 @@ get_cpustats(FunctionCallInfo fcinfo,
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract cpu information */
@@ -975,7 +1007,7 @@ index 212c063..0ba7ae8 100644
  	if (exec_grep(FILE_CPUSTAT, "^cpu\\s+", &records) <= 0)
  		ereport(ERROR,
  			(errcode(ERRCODE_DATA_EXCEPTION),
-@@ -2123,6 +2460,7 @@ get_cpustats(FunctionCallInfo fcinfo,
+@@ -2123,6 +2492,7 @@ get_cpustats(FunctionCallInfo fcinfo,
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -983,7 +1015,7 @@ index 212c063..0ba7ae8 100644
  }
  
  #define NUM_DEVICESTATS_COLS			17
-@@ -2208,9 +2546,22 @@ statsinfo_devicestats(PG_FUNCTION_ARGS)
+@@ -2208,9 +2578,22 @@ statsinfo_devicestats(PG_FUNCTION_ARGS)
  		values[1] = CStringGetTextDatum(dev_minor);			/* device_minor */
  		values[16] = SPI_getbinval(tup, desc, 4, &isnull);	/* device_tblspaces */
  
@@ -1006,7 +1038,7 @@ index 212c063..0ba7ae8 100644
  
  		if (!entry)
  		{
-@@ -2288,6 +2639,49 @@ statsinfo_devicestats(PG_FUNCTION_ARGS)
+@@ -2288,6 +2671,49 @@ statsinfo_devicestats(PG_FUNCTION_ARGS)
  	return (Datum) 0;
  }
  
@@ -1056,7 +1088,7 @@ index 212c063..0ba7ae8 100644
  #define FILE_LOADAVG			"/proc/loadavg"
  #define NUM_LOADAVG_COLS		3
  #define NUM_LOADAVG_FIELDS_MIN	3
-@@ -2318,6 +2712,41 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
+@@ -2318,6 +2744,41 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract loadavg information */
@@ -1098,7 +1130,7 @@ index 212c063..0ba7ae8 100644
  	if ((fd = open(FILE_LOADAVG, O_RDONLY)) < 0)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2356,6 +2785,7 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
+@@ -2356,6 +2817,7 @@ statsinfo_loadavg(PG_FUNCTION_ARGS)
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -1106,7 +1138,7 @@ index 212c063..0ba7ae8 100644
  }
  
  #define FILE_MEMINFO		"/proc/meminfo"
-@@ -2417,6 +2847,54 @@ statsinfo_memory(PG_FUNCTION_ARGS)
+@@ -2417,6 +2879,54 @@ statsinfo_memory(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* extract memory information */
@@ -1161,7 +1193,7 @@ index 212c063..0ba7ae8 100644
  	if ((fd = open(FILE_MEMINFO, O_RDONLY)) < 0)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2480,6 +2958,7 @@ nextline:
+@@ -2480,6 +2990,7 @@ nextline:
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	return HeapTupleGetDatum(tuple);
@@ -1169,7 +1201,7 @@ index 212c063..0ba7ae8 100644
  }
  
  #define FILE_PROFILE		"/proc/systemtap/statsinfo_prof/profile"
-@@ -2624,6 +3103,92 @@ str_trim( char *str )
+@@ -2624,6 +3135,92 @@ str_trim( char *str )
  
  #define FILE_CPUINFO		"/proc/cpuinfo"
  #define NUM_CPUINFO_COLS	7
@@ -1262,7 +1294,7 @@ index 212c063..0ba7ae8 100644
  #define VALUE_LEN			255
  
  /*
-@@ -2657,6 +3222,58 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
+@@ -2657,6 +3254,58 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
  	Assert(tupdesc->natts == lengthof(values));
  
  	/* cpuinfo open */
@@ -1321,7 +1353,7 @@ index 212c063..0ba7ae8 100644
  	if ((fp = fopen(FILE_CPUINFO, "r")) == NULL)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2741,6 +3358,7 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
+@@ -2741,6 +3390,7 @@ statsinfo_cpuinfo(PG_FUNCTION_ARGS)
  	tuple = heap_form_tuple(tupdesc, values, nulls);
  
  	PG_RETURN_DATUM(HeapTupleGetDatum(tuple));
@@ -1329,7 +1361,7 @@ index 212c063..0ba7ae8 100644
  }
  
  #define FILE_MEMINFO		"/proc/meminfo"
-@@ -2761,6 +3379,18 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
+@@ -2761,6 +3411,18 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
  	char			*unit;
  
  	/* meminfo open */
@@ -1348,7 +1380,7 @@ index 212c063..0ba7ae8 100644
  	if ((fp = fopen(FILE_MEMINFO, "r")) == NULL)
  		ereport(ERROR,
  			(errcode_for_file_access(),
-@@ -2796,6 +3426,7 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
+@@ -2796,6 +3458,7 @@ statsinfo_meminfo(PG_FUNCTION_ARGS)
  	fclose(fp);
  
  	PG_RETURN_INT64(mem_total);
@@ -1356,7 +1388,7 @@ index 212c063..0ba7ae8 100644
  }
  
  static bool
-@@ -2928,6 +3559,9 @@ StatsinfoLauncherMain(Datum main_arg)
+@@ -2928,6 +3591,9 @@ StatsinfoLauncherMain(Datum main_arg)
  	pqsignal(SIGHUP, sil_sighup_handler);
  
  	/* setup the pg_statsinfo launcher state */
@@ -1366,7 +1398,7 @@ index 212c063..0ba7ae8 100644
  	LWLockAcquire(sil_state->lockid, LW_EXCLUSIVE);
  	sil_state = ShmemInitStruct("pg_statsinfo",
  								silShmemSize(),
-@@ -3056,19 +3690,44 @@ StatsinfoLauncherMainLoop(void)
+@@ -3056,19 +3722,44 @@ StatsinfoLauncherMainLoop(void)
  			}
  		}
  
@@ -1415,7 +1447,7 @@ index 212c063..0ba7ae8 100644
  				StatsinfoPID = 0;
  
  				if (WIFEXITED(status))
-@@ -3091,13 +3750,24 @@ StatsinfoLauncherMainLoop(void)
+@@ -3091,13 +3782,24 @@ StatsinfoLauncherMainLoop(void)
  				}
  
  				/* pg_statsinfod is abnormally end */
@@ -1441,7 +1473,7 @@ index 212c063..0ba7ae8 100644
  	/* Normal exit from the pg_statsinfo launcher is here */
  	ereport(LOG,
  		(errmsg("pg_statsinfo launcher shutting down")));
-@@ -3142,14 +3812,18 @@ exec_background_process(char cmd[], int *outStdin)
+@@ -3142,14 +3844,18 @@ exec_background_process(char cmd[], int *outStdin)
  		elog(ERROR,  LOG_PREFIX "could not read control file: %m");
  
  	/* Make command line. Add postmaster pid only for ps display */
@@ -1462,7 +1494,7 @@ index 212c063..0ba7ae8 100644
  	}
  
  	/* send GUC variables to background process. */
-@@ -3240,6 +3914,73 @@ must_be_superuser(void)
+@@ -3240,6 +3946,73 @@ must_be_superuser(void)
   * statsinfo_statfs - get filesystem information
   *	OUT : SETOF oid, name, location, device, total, avail
   */
@@ -1536,7 +1568,7 @@ index 212c063..0ba7ae8 100644
  Datum
  statsinfo_tablespaces(PG_FUNCTION_ARGS)
  {
-@@ -3332,9 +4073,14 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
+@@ -3332,9 +4105,14 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
  	/* append pg_xlog if symlink */
  	join_path_components(pg_xlog, DataDir, "pg_wal");
  
@@ -1551,7 +1583,7 @@ index 212c063..0ba7ae8 100644
  		memset(values, 0, sizeof(values));
  		memset(nulls, 0, sizeof(nulls));
  		i = 0;
-@@ -3372,21 +4118,17 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
+@@ -3372,21 +4150,17 @@ statsinfo_tablespaces(PG_FUNCTION_ARGS)
  static int
  get_devinfo(const char *path, Datum values[], bool nulls[])
  {
@@ -1575,7 +1607,7 @@ index 212c063..0ba7ae8 100644
  
  	if (devname[0])
  		values[i++] = CStringGetTextDatum(devname);
-@@ -3405,6 +4147,34 @@ get_devinfo(const char *path, Datum values[], bool nulls[])
+@@ -3405,6 +4179,34 @@ get_devinfo(const char *path, Datum values[], bool nulls[])
  	}
  
  	return i;
@@ -1610,7 +1642,7 @@ index 212c063..0ba7ae8 100644
  }
  
  static char *
-@@ -4342,6 +5112,8 @@ lookup_sil_state(void)
+@@ -4342,6 +5144,8 @@ lookup_sil_state(void)
  	bool	found;
  
  	/* lookup the pg_statsinfo launcher state with shared lock */

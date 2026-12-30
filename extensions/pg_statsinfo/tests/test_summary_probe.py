@@ -20,7 +20,7 @@ class SummaryTests(unittest.TestCase):
                     wait=[None, None], maintenanceEmpty=True,
                     spaces={"pg_default": ["2:0", 10, 20, None],
                             "<WAL directory>": ["2:0", 10, 20, "."]},
-                    deviceDiag=[1, "idle", 0, 0, 0],
+                    deviceDiag=[1, "idle", 0, 0, 0, 0, 42, 1],
                     devices=[["2", "0", "PhysicalDrive2", *range(13)]])
 
     def test_measured_and_unavailable(self):
@@ -28,18 +28,29 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(verify_metrics(m, ".")["measuredDevices"], 1)
         m.update(load=[None]*3, memory=[0]+[None]*4, devices=[["2", "0"]+[None]*14])
         m["cpu"].update(threads_per_core=None, cores_per_socket=None)
-        m["deviceDiag"] = [0, "discover", 0x800007D5, 0, 0]
+        m["deviceDiag"] = [0, "discover", 0x800007D5, 0, 0, 122, 0, 0]
         result = verify_metrics(m, ".")
         self.assertEqual(result["deviceDiag"], dict(ioctlOk=0, pdhStage="discover",
-                         pdhStatus=0x800007D5, instances=0, counter=0))
+                         pdhStatus=0x800007D5, instances=0, counter=0,
+                         dosDeviceError=122, deviceNames=0, physicalDrives=0))
         self.assertEqual(result["unavailableDevices"], 1)
         self.assertIsNone(result["memoryKB"]["swap"])
 
+    def test_empty_enumeration_with_successful_fallback(self):
+        m = self.metrics()
+        m["deviceDiag"] = [1, "idle", 0, 0, 0, 0, 42, 0]
+        result = verify_metrics(m, ".")
+        self.assertEqual(result["measuredDevices"], 1)
+        self.assertEqual(result["deviceDiag"]["physicalDrives"], 0)
+        self.assertEqual(result["deviceDiag"]["deviceNames"], 42)
+
     def test_device_diag_bounds(self):
         m = self.metrics()
-        m["deviceDiag"] = [0, "ok", 0, 3, 0]
+        m["deviceDiag"] = [0, "ok", 0, 3, 0, 0, 42, 1]
         self.assertEqual(verify_metrics(m, ".")["deviceDiag"]["instances"], 3)
-        for index, bad in ((0, True), (1, "C:/private"), (2, 2**32), (3, -1), (4, 8)):
+        for index, bad in ((0, True), (1, "C:/private"), (2, 2**32), (3, -1), (4, 8),
+                           (5, 2**32), (5, 122), (6, "private"), (6, 2**20 + 1),
+                           (7, -1), (7, 43), (7, True)):
             diag = m["deviceDiag"].copy()
             diag[index] = bad
             with self.subTest(index=index), self.assertRaises(ValueError):
