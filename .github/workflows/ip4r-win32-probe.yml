@@ -1,0 +1,65 @@
+name: ip4r MSVC DEF probe
+on:
+  workflow_call:
+    inputs:
+      expected_commit:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [15, 18]
+    env:
+      PG_MAJOR: ${{ matrix.pg }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+    steps:
+      - name: Bind staging candidate
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REPOSITORY -cne 'pgextwin/pgextwin-build-staging' -or $env:GITHUB_REPOSITORY_ID -cne '1504524330' -or $env:GITHUB_REF -cne 'refs/heads/candidate/ip4r-def' -or $env:GITHUB_SHA -cne $env:EXPECTED_COMMIT) { throw 'Candidate identity mismatch' }
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: ebb57653b344f0e85a3fcaef673239605cdef7a6
+          path: build-overlay
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: RhodiumToad/ip4r
+          ref: 261341b1a4119226d22c2758f38bf63ac9e3a446
+          path: upstream
+          persist-credentials: false
+      - name: Resolve pinned EDB ZIP
+        working-directory: build-overlay
+        shell: pwsh
+        run: |
+          & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath ../extensions/ip4r/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
+        id: resolve
+      - name: Install verified EDB ZIP
+        working-directory: build-overlay
+        shell: pwsh
+        env:
+          MATRIX_JSON: ${{ steps.resolve.outputs.matrix }}
+        run: |
+          $row = ($env:MATRIX_JSON | ConvertFrom-Json).include[0]
+          & ./scripts/install-postgresql.ps1 -Major $row.major -EdbZipVersion $row.edbZipVersion -EdbZipUrl $row.edbZipUrl -EdbZipSha256 $row.edbZipSha256 -TestPort $row.testPort
+      - name: Compile, link with DEF and verify all 565 exports with dumpbin
+        shell: pwsh
+        run: |
+          Copy-Item build-overlay/scripts/msvc-direct-build.ps1 scripts/ -Force
+          & ./extensions/ip4r/adapter.ps1 -PgRoot $env:PGROOT -UpstreamDir "$PWD/upstream" -BuildOutputDir "$PWD/out" -PostgreSqlMajor $env:PG_MAJOR
