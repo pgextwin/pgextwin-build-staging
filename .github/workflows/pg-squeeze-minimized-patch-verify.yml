@@ -1,0 +1,58 @@
+name: pg_squeeze minimized win32 patch verify
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "extensions/pg_squeeze/**"
+      - ".github/workflows/pg-squeeze-minimized-patch-verify.yml"
+permissions:
+  contents: read
+jobs:
+  apply-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Patches apply to pinned upstream
+        run: |
+          git clone -q https://github.com/Cybertec-PostgreSQL/pg_squeeze.git /tmp/upstream
+          git -C /tmp/upstream checkout -q 778d170749988bdb00c1170d2dc5954540368e8b
+          for p in pg_squeeze-win32.patch pg_squeeze-version-string.patch; do
+            git -C /tmp/upstream apply --check "$GITHUB_WORKSPACE/extensions/pg_squeeze/patches/$p"
+            git -C /tmp/upstream apply "$GITHUB_WORKSPACE/extensions/pg_squeeze/patches/$p"
+            git -C /tmp/upstream apply --reverse --check "$GITHUB_WORKSPACE/extensions/pg_squeeze/patches/$p"
+          done
+          echo "apply/reverse-check OK"
+          git -C /tmp/upstream diff --stat
+  msvc-build:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - major: 18
+            zip: postgresql-18.7-4-windows-x64-binaries.zip
+          - major: 19
+            zip: postgresql-19.0-4-windows-x64-binaries.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout pinned upstream
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Cybertec-PostgreSQL/pg_squeeze
+          ref: 778d170749988bdb00c1170d2dc5954540368e8b
+          path: upstream-pg_squeeze
+          persist-credentials: false
+      - name: Download EDB PostgreSQL binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -Uri "https://get.enterprisedb.com/postgresql/${{ matrix.zip }}" -OutFile "$env:RUNNER_TEMP\pg.zip"
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP\pg.zip" -DestinationPath "$env:RUNNER_TEMP\pg" -Force
+          & "$env:RUNNER_TEMP\pg\pgsql\bin\pg_config.exe" --version
+      - name: Build with minimized patch via adapter
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git config --global core.autocrlf false
+          & ./extensions/pg_squeeze/adapter.ps1 -PgRoot "$env:RUNNER_TEMP\pg\pgsql" -UpstreamDir "$PWD\upstream-pg_squeeze" -BuildOutputDir "$env:RUNNER_TEMP\build-out" -PostgreSqlMajor ${{ matrix.major }}
+          Get-Item "$env:RUNNER_TEMP\build-out\pg_squeeze.dll" | Select-Object Name, Length
