@@ -1,0 +1,101 @@
+diff --git a/tools/site/build_site.py b/tools/site/build_site.py
+index 2c14189..80f8172 100644
+--- a/tools/site/build_site.py
++++ b/tools/site/build_site.py
+@@ -118,7 +118,11 @@ JS = """document.addEventListener('DOMContentLoaded',function(){
+  if(!q)return;
+  function apply(){var s=q.value.toLowerCase(),ov=o.value,pv=p.value,cv=cat?cat.value:'',shown=0;
+   document.querySelectorAll('.pkg').forEach(function(el){
+-   var ok=(!s||el.dataset.search.indexOf(s)>=0)&&(!ov||el.dataset.origin===ov)&&(!pv||(' '+el.dataset.pg+' ').indexOf(' '+pv+' ')>=0)&&(!cv||(' '+el.dataset.categories+' ').indexOf(' '+cv+' ')>=0);
++   var origins=el.dataset.origins||el.dataset.origin||'';
++   var originOk=!ov||(' '+origins+' ').indexOf(' '+ov+' ')>=0;
++   var pgPool=ov==='central'?(el.dataset.pgCentral||''):ov==='external'?(el.dataset.pgExternal||''):(el.dataset.pg||'');
++   var pgOk=!pv||(' '+pgPool+' ').indexOf(' '+pv+' ')>=0;
++   var ok=(!s||el.dataset.search.indexOf(s)>=0)&&originOk&&pgOk&&(!cv||(' '+el.dataset.categories+' ').indexOf(' '+cv+' ')>=0);
+    el.style.display=ok?'':'none';if(ok)shown++;});
+   if(cnt&&cnt.dataset.template){cnt.textContent=cnt.dataset.template.replace('{count}',String(shown));}
+   if(emp){emp.style.display=shown===0?'':'none';}}
+@@ -193,7 +197,7 @@ def chrome(lang,depth,body,hero=""):
+ </html>
+ """
+ 
+-def pkg_block(lang,p,origin,ja_summaries=None,meta=None,categories=None,cat_labels=None,limitations=None,summaries_v2=None):
++def pkg_block(lang,p,origin,ja_summaries=None,meta=None,categories=None,cat_labels=None,limitations=None,summaries_v2=None,providers=None):
+     c=COPY[lang]
+     majors=sorted({m for r in p["routes"] for m in (r["pgMajors"] or [])})
+     versions=sorted({(r.get("release") or {}).get("version","") for r in p["routes"]})
+@@ -238,13 +242,29 @@ def pkg_block(lang,p,origin,ja_summaries=None,meta=None,categories=None,cat_labe
+ <span title="{esc(c['reviewed_title'])}">{c['last_reviewed']}: {esc(reviewed)}</span>
+ <a href="{esc(m['officialUrl'])}">{c['official']}</a></div>"""
+     limit_note=f'<p>{esc(limit[lang])}</p>' if limit else ""
+-    pg=majors[-1] if majors else 17
+-    route=max(p["routes"],key=lambda r:len(r["pgMajors"] or []))
++    route_origins=set(); central_majors=set(); external_majors=set()
++    for r in p["routes"]:
++        ro=(providers or {}).get(r["providerId"],{}).get("origin",origin)
++        bucket="central" if ro=="central" else "external"
++        route_origins.add(bucket)
++        for m_pg in (r["pgMajors"] or []):
++            if bucket=="central": central_majors.add(m_pg)
++            else: external_majors.add(m_pg)
++    if not route_origins:
++        route_origins.add(origin)
++    origins_attr=" ".join(sorted(route_origins))
++    central_majors_sorted=sorted(central_majors)
++    external_majors_sorted=sorted(external_majors)
++    matching_routes=[r for r in p["routes"] if ("central" if (providers or {}).get(r["providerId"],{}).get("origin",origin)=="central" else "external")==origin] or p["routes"]
++    matching_majors=sorted({m_pg for r in matching_routes for m_pg in (r["pgMajors"] or [])})
++    pg=matching_majors[-1] if matching_majors else (majors[-1] if majors else 17)
++    pg_routes=[r for r in sorted(matching_routes, key=lambda r: r["priority"]) if pg in (r["pgMajors"] or [])]
++    route=pg_routes[0] if pg_routes else sorted(matching_routes, key=lambda r: r["priority"])[0]
+     ver=route["release"]["version"]; rev=route["release"].get("packagingRevision",1)
+     if origin=="central":
+         cmds=(f"pgextwin download {p['name']} --origin central --pg {pg} --arch x64 --output {p['name']}_pg{pg}\n"
+               f"pgextwin verify {p['name']}_pg{pg}\n"
+-              f'pgextwin install {p["name"]} --version {ver} --revision {rev} --pg-config "C:\\Program Files\\PostgreSQL\\{pg}\\bin\\pg_config.exe" --proof-dir C:\\pgextwin-proofs\\{p["name"]}-pg{pg}')
++              f'pgextwin install {p["name"]} --version {ver} --revision {rev} --pg-config "C:\\Program Files\\PostgreSQL\\{pg}\\bin\\pg_config.exe"')
+         cmd_label=c["cmd_central"]
+     else:
+         standalone=any(r["providerId"] in ("pgbouncer-pgbouncer","postgresql-interfaces-psqlodbc") for r in p["routes"])
+@@ -255,7 +275,7 @@ def pkg_block(lang,p,origin,ja_summaries=None,meta=None,categories=None,cat_labe
+             cmds=(f"pgextwin download {p['name']} --origin external --pg {pg} --arch x64 --output {p['name']}_pg{pg}\n"
+                   f"pgextwin verify {p['name']}_pg{pg}")
+         cmd_label=c["cmd_external"]
+-    return f"""<details class="pkg" id="pkg-{esc(p['name'])}" data-name="{esc(p['name'])}" data-origin="{origin}" data-pg="{' '.join(map(str,majors))}" data-categories="{' '.join(cats)}" data-search="{search}">
++    return f"""<details class="pkg" id="pkg-{esc(p['name'])}" data-name="{esc(p['name'])}" data-origin="{origin}" data-origins="{origins_attr}" data-pg="{' '.join(map(str,majors))}" data-pg-central="{' '.join(map(str,central_majors_sorted))}" data-pg-external="{' '.join(map(str,external_majors_sorted))}" data-categories="{' '.join(cats)}" data-search="{search}">
+ <summary>{esc(p.get('displayName',p['name']))} <span class="meta">{esc(p['name'])} · {c['version']} {esc(', '.join(versions))} · {c['pg']} {', '.join(map(str,majors))} · {esc(', '.join(licenses))}</span></summary>
+ {meta_line}
+ <p>{esc(summary)}</p>{limit_note}
+@@ -332,7 +352,7 @@ def build():
+ pgextwin list --origin central --pg 17 --arch x64
+ pgextwin download vector --origin central --pg 17 --arch x64 --output vector_pg17
+ pgextwin verify vector_pg17
+-pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe" --proof-dir C:\\pgextwin-proofs\\vector-pg17</pre>
++pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe"</pre>
+ <p>{c['sha']}: <code class="sha">{sha}</code></p></section>
+ <section><h2>{c['central']}</h2><p>{esc(c['central_intro'])}</p>
+ <p>{esc(c['dates_note'])}</p>
+@@ -342,10 +362,10 @@ pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Fi
+ <select id="pkg-pg" aria-label="{c['all_pg']}"><option value="">{c['all_pg']}</option>{''.join(f'<option value="{m}">PostgreSQL {m}</option>' for m in reg['supportedPgMajors'])}</select></div>
+ <p id="pkg-count" class="meta" data-template="{esc(f_count_tpl)}">{esc(f_count_tpl.replace('{count}',str(len(central)+len(external))))}</p>
+ <p id="pkg-empty" style="display:none">{esc(f_empty)}</p>
+-{''.join(pkg_block(lang,p,'central',ja_summaries,pkg_meta,categories,cat_labels,limitations,summaries_v2) for p in central)}
++{''.join(pkg_block(lang,p,'central',ja_summaries,pkg_meta,categories,cat_labels,limitations,summaries_v2,providers) for p in central)}
+ </section>
+ <section><h2>{c['external']}</h2><p>{esc(c['external_intro'])}</p>
+-{''.join(pkg_block(lang,p,'external',ja_summaries,pkg_meta,categories,cat_labels,limitations,summaries_v2) for p in external)}
++{''.join(pkg_block(lang,p,'external',ja_summaries,pkg_meta,categories,cat_labels,limitations,summaries_v2,providers) for p in external)}
+ </section>
+ <section><h2>{c['noninc']}</h2><p>{esc(c['noninc_intro'])} <a href="not-included.html">{c['noninc']} (23)</a></p></section>
+ """
+@@ -359,8 +379,8 @@ pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Fi
+ pgextwin list --origin central --pg 17 --arch x64
+ pgextwin download vector --origin central --pg 17 --arch x64 --output vector_pg17
+ pgextwin verify vector_pg17
+-pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe" --proof-dir C:\\pgextwin-proofs\\vector-pg17
+-pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe" --proof-dir C:\\pgextwin-proofs\\vector-pg17 --apply</pre>
++pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe"
++pgextwin install vector --version 1.0.0 --revision 1 --pg-config "C:\\Program Files\\PostgreSQL\\17\\bin\\pg_config.exe" --apply</pre>
+ <p><a href="docs/quickstart.html">{c['quick']}</a> · <a href="docs/install.html">install</a> · <a href="docs/cli-reference.html">CLI reference</a> · <a href="docs/index.html">{c['docs']}</a></p></section>"""
+         out[f"site/{lang}/cli.html"]=head(lang,f"pgextwin CLI {ver}",c["desc"],f"{lang}/cli.html",1)+chrome(lang,1,body)
+         urls.append(f"{lang}/cli.html")
