@@ -88,8 +88,16 @@ $pgLog=Join-Path $root 'postgres.log'
 $started=$false
 $serverRootKeyLoadedLogObserved=$false
 try {
- $started=$true
- Run-Bounded $pgctl @('-D',$data,'-l',$pgLog,'-w','-t','30','start') 45 'pg-start'
+ try {
+  Run-Bounded $pgctl @('-D',$data,'-l',$pgLog,'-w','-t','30','start') 45 'pg-start'
+  $started=$true
+ } catch {
+  if (Test-Path -LiteralPath $pgLog) {
+   Write-Host '=== postgres.log (tail 80) ==='
+   Get-Content -LiteralPath $pgLog -Tail 80 | Out-Host
+  }
+  throw
+ }
  $logText=Get-Content -Raw -LiteralPath $pgLog
  if ($logText -notmatch 'pgsodium primary server secret key loaded') { throw 'pgsodium primary server secret key loaded log not observed' }
  $serverRootKeyLoadedLogObserved=$true

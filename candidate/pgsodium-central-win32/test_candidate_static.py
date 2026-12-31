@@ -65,6 +65,8 @@ class PgsodiumKeyMgmtTceStaticTest(unittest.TestCase):
         self.assertIn("RandomNumberGenerator", text)
         self.assertIn("pgsodium_root.key", text)
         self.assertIn("<nul set /p", text)
+        self.assertIn("goto :emit", text)
+        self.assertNotIn("if not exist \"%PGSODIUM_KEY_FILE%\" (", text)
 
     def test_run_central_wires_preload_getkey_and_receipt(self):
         ps1 = (CANDIDATE_DIR / "run-central.ps1").read_text(encoding="utf-8")
