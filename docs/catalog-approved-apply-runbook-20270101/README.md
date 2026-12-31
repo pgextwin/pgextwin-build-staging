@@ -1,6 +1,6 @@
 # pgextwin/catalog 承認後適用手順書（#2105 → #2106 → #2110 → #2107 → サイト再生成）
 
-本手順書は、**オーナーの適用承認取得後**に `pgextwin/catalog`（基準 `main`: `ea8a8715b4ecfb2584d6df335e077994287a4fce`）へ候補5件を反映するための実行手順です。根拠は最終統合リハーサル `#2111`（HEAD `864863468a46606f09f3321f5827e9ccc1c54694`）および各既存候補PRの実測結果に限定しており、新規の条件・ゲート・分母は追加していません。
+本手順書は、**オーナーの適用承認取得後**に `pgextwin/catalog`（基準 `main`: `ea8a8715b4ecfb2584d6df335e077994287a4fce`）へ候補5件を反映するための実行手順です。根拠は最終統合リハーサル `#2111`（HEAD `864863468a46606f09f3321f5827e9ccc1c54694`）、Windows Native AOT 候補ビルド Run `53044230610`、および各既存候補PRの実測結果に限定しており、新規の条件・ゲート・分母は追加していません。
 
 > **実行前提**: オーナー承認前に `pgextwin/catalog` へのプッシュ・マージ・Release差し替え・ワークフロー起動を行わないこと。
 
@@ -9,10 +9,11 @@
 | 適用順 | staging PR | HEAD | パッチパス | SHA-256 |
 | --- | --- | --- | --- | --- |
 | 1 | `#2105`（週次feed/grant同時配信） | `3f7751cb235c259470e19fb6489c0931fc92d0d0` | `candidates/weekly-grant-feed-pair/candidate.patch` | `251fe0f1d16f5744efa2d09025ca5bee6d89020321385fe4a5028bd06532c1d6` |
-| 2 | `#2106`（CLI指定版取得共通化） | `bd84ca277657f667312198d76888ef3c213b03dc` | `candidates/cli-public-exact-receipts/candidate.patch` | `312a5be9e0fbb0023a487de8c6d722a47b6fdb13159004c4ca969da62c798f6f` |
+| 2 | `#2106`（CLI指定版取得共通化） | `1ed2bb8b863560cacba4bbbb32f20261e3b47ced` | `candidates/cli-public-exact-receipts/candidate.patch` | `312a5be9e0fbb0023a487de8c6d722a47b6fdb13159004c4ca969da62c798f6f` |
 | 3 | `#2110`（`#2104`+`#2108` 競合解消統合） | `f557310892b297b95f30a2900e434ee7ae6466ba` | `docs/site-2104-2108-merge-rehearsal-20270101/combined-2104-2108.patch` | `c1327ca9ecfe6f195bd338526dd83bfd611c395a7b7d2a1d11d5faa40941e1f1` |
 | 4 | `#2107`（production E2E 369資産整合） | `cb9d76a5d119eda25b56eb12f2e57e18f1fb3c21` | `docs/cli-production-e2e-fix-candidate-20270101/cli-production-e2e.yml.patch` | `32b5bd438cf630005f3bbb88210293d0d5ac55891a7dabfcf69ff09836bd29f4` |
 
+※ `#2106` の `candidate.patch` SHA-256（`312a5be9...`）は旧 HEAD `bd84ca277657f667312198d76888ef3c213b03dc` から最新 HEAD `1ed2bb8b863560cacba4bbbb32f20261e3b47ced` までバイト不変です。  
 ※ `#2104` と `#2108` を個別に当てると `tools/site/build_site.py` の2箇所で競合するため、必ず `#2110` の `combined-2104-2108.patch` を使用する。
 
 ---
@@ -31,7 +32,7 @@ git checkout -b apply/catalog-2105-2106-2110-2107
 
 mkdir -p ../apply-patches
 gh api "repos/pgextwin/pgextwin-build-staging/contents/candidates/weekly-grant-feed-pair/candidate.patch?ref=3f7751cb235c259470e19fb6489c0931fc92d0d0" --jq '.content' | base64 -d > ../apply-patches/p2105.patch
-gh api "repos/pgextwin/pgextwin-build-staging/contents/candidates/cli-public-exact-receipts/candidate.patch?ref=bd84ca277657f667312198d76888ef3c213b03dc" --jq '.content' | base64 -d > ../apply-patches/p2106.patch
+gh api "repos/pgextwin/pgextwin-build-staging/contents/candidates/cli-public-exact-receipts/candidate.patch?ref=1ed2bb8b863560cacba4bbbb32f20261e3b47ced" --jq '.content' | base64 -d > ../apply-patches/p2106.patch
 gh api "repos/pgextwin/pgextwin-build-staging/contents/docs/site-2104-2108-merge-rehearsal-20270101/combined-2104-2108.patch?ref=f557310892b297b95f30a2900e434ee7ae6466ba" --jq '.content' | base64 -d > ../apply-patches/p2110.patch
 gh api "repos/pgextwin/pgextwin-build-staging/contents/docs/cli-production-e2e-fix-candidate-20270101/cli-production-e2e.yml.patch?ref=cb9d76a5d119eda25b56eb12f2e57e18f1fb3c21" --jq '.content' | base64 -d > ../apply-patches/p2107.patch
 sha256sum ../apply-patches/p2105.patch ../apply-patches/p2106.patch ../apply-patches/p2110.patch ../apply-patches/p2107.patch
@@ -117,16 +118,33 @@ git diff --check
 
 `#2106` のソース適用のみでは公開済み `cli-v1.0.0/pgextwin.exe` は更新されないため、指定版取得（`--version` / `--revision`）を有効化した `pgextwin.exe` を `cli-v1.0.0` のまま配信する場合は、`.github/workflows/cli-release.yml` を使用する。
 
+### 2.0 事前確認済みの Windows 候補ビルド実測（staging）
+
+`pgextwin/pgextwin-build-staging` 上で Windows Native AOT 候補ビルドおよびプローブが先行成功済み:
+
+- **Workflow**: `.github/workflows/cli-exact-release-candidate-windows.yml`（`CLI exact-release candidate Windows build`）
+- **Run**: `53044230610`（`completed / success`、ジョブ `build-and-probe` `success`、完了 `2026-12-31T21:55:17Z`）
+- **head_branch / head_sha**: `candidate/cli-public-exact-receipts` / `1ed2bb8b863560cacba4bbbb32f20261e3b47ced`
+- **Artifact**: `cli-exact-release-windows-candidate-53044230610`（ID `18362472959`、size `4,925,159` bytes、zip アーカイブ digest `sha256:1072122b981164cb56adff24f0d2219d95e634ede69eb4e979639e90a68630a4`）
+
+※ 上記 `sha256:1072122b...` は staging 候補 artifact（zip）のダイジェストであり、本番 `cli-v1.0.0` の `pgextwin.exe` 本体の SHA-256 ではない。本番差し替えでは下記 2.1 の `pgextwin/catalog` `cli-release.yml` が生成・出力する `pgextwin.exe` の実測 `SHA256=<NEW_SHA256>` を 2.2 へ反映する。
+
 ### 2.1 ビルド・差し替え手順（`pgextwin/catalog` `main` 反映後）
 
-1. **先行確認ビルド（公開なし・安全確認）**:
+1. **旧 `cli-v1.0.0` アセットのローカル退避（切り戻し用バックアップ）**:
+   ```bash
+   mkdir -p ../backup-cli-v1.0.0
+   gh release download cli-v1.0.0 --repo pgextwin/catalog --dir ../backup-cli-v1.0.0
+   ```
+   - 合格条件: 旧 `pgextwin.exe`（SHA-256 `bdef87b82d668cbb14696a26a7af1b03e27113c10eb478e080a8f3f09a8d72e9`）および `SHA256SUMS.txt` 等が退避済みであること。
+2. **先行確認ビルド（公開なし・安全確認）**:
    ```bash
    gh workflow run cli-release.yml --repo pgextwin/catalog --ref main \
      -f build_only=true -f replace_existing=false
    ```
    - 合格条件: ジョブ成功、ログに `CLI_CANDIDATE_BUILD=PASS VERSION=1.0.0 BYTES=... SHA256=<NEW_SHA256>` が出力され、`smoke_cli.py` および Windows 上の `PgExtWin.Contract.Tests`（`false`/`true` 両構成）が全 PASS すること。
    - 任意で `cli-install-e2e.yml` に `build_only` の run ID を渡して先行 E2E 確認も可能。
-2. **本番 `cli-v1.0.0` 差し替え（オーナー承認後のみ）**:
+3. **本番 `cli-v1.0.0` 差し替え（オーナー承認後のみ）**:
    ```bash
    gh workflow run cli-release.yml --repo pgextwin/catalog --ref main \
      -f build_only=false -f replace_existing=true
@@ -219,6 +237,6 @@ gh workflow run cli-production-e2e.yml --repo pgextwin/catalog --ref main \
    - 履歴破壊（force-push）は行わず、マージコミットを `git revert -m 1 <MERGE_SHA>` で打ち消す新コミットを `main` へ反映し、`python3 tools/site/build_site.py` の整合を確認する。
    - `pages-deploy.yml` が `main` プッシュで自動再実行され、旧サイトへ戻る。
 4. **`cli-v1.0.0` の EXE 差し替え後に問題が判明した場合**:
-   - 差し替え前に退避しておいた旧 `cli-v1.0.0` アセット一式（旧 `pgextwin.exe` SHA-256 `bdef87b82d668cbb14696a26a7af1b03e27113c10eb478e080a8f3f09a8d72e9`・`SHA256SUMS.txt`・`spdx.json`・`NOTICES`）を `gh release upload cli-v1.0.0 --repo pgextwin/catalog --clobber` で再登録し、タグ `cli-v1.0.0` を旧タグ先コミット（`246e4e08f4a61a69b58d497a9fb383ca078e9cfe`）へ戻したうえで、2.2 の 16 ファイルを旧 SHA へ戻すコミットを反映する。
+   - 2.1 手順1で退避しておいた旧 `cli-v1.0.0` アセット一式（旧 `pgextwin.exe` SHA-256 `bdef87b82d668cbb14696a26a7af1b03e27113c10eb478e080a8f3f09a8d72e9`・`SHA256SUMS.txt`・`spdx.json`・`NOTICES`）を `gh release upload cli-v1.0.0 --repo pgextwin/catalog --clobber` で再登録し、タグ `cli-v1.0.0` を旧タグ先コミット（`246e4e08f4a61a69b58d497a9fb383ca078e9cfe`）へ戻したうえで、2.2 の 16 ファイルを旧 SHA へ戻すコミットを反映する。
 5. **`feed/grant` 同時配信で途中失敗した場合**:
    - `pair_delivery.py` の設計上、対応する公開 `grant` と `feed` のペアが揃わない限り `pages-deploy.yml` は公開ペアを進めないため、直前の整合済みペアが維持される。失敗ワークフローのログを確認し、原因修正後に `cli-signed-catalog-feed.yml`（または `cli-install-grant.yml`）を再実行する。
