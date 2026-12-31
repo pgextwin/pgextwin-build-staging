@@ -1,0 +1,206 @@
+{
+  "generatedAtJst": "2027-01-01T06:49:49+09:00",
+  "catalogBase": {
+    "repository": "pgextwin/catalog",
+    "branch": "main",
+    "commit": "ea8a8715b4ecfb2584d6df335e077994287a4fce"
+  },
+  "applicationSequence": [
+    {
+      "step": 1,
+      "pr": 2105,
+      "head": "3f7751cb235c259470e19fb6489c0931fc92d0d0",
+      "patch": "candidates/weekly-grant-feed-pair/candidate.patch",
+      "sha256": "251fe0f1d16f5744efa2d09025ca5bee6d89020321385fe4a5028bd06532c1d6",
+      "applyResult": "CLEAN_OK",
+      "conflicts": 0
+    },
+    {
+      "step": 2,
+      "pr": 2106,
+      "head": "bd84ca277657f667312198d76888ef3c213b03dc",
+      "patch": "candidates/cli-public-exact-receipts/candidate.patch",
+      "sha256": "312a5be9e0fbb0023a487de8c6d722a47b6fdb13159004c4ca969da62c798f6f",
+      "applyResult": "CLEAN_OK",
+      "conflicts": 0
+    },
+    {
+      "step": 3,
+      "pr": 2110,
+      "head": "f557310892b297b95f30a2900e434ee7ae6466ba",
+      "patch": "docs/site-2104-2108-merge-rehearsal-20270101/combined-2104-2108.patch",
+      "sha256": "c1327ca9ecfe6f195bd338526dd83bfd611c395a7b7d2a1d11d5faa40941e1f1",
+      "applyResult": "CLEAN_OK",
+      "conflicts": 0,
+      "note": "Replaces #2104 + #2108 with pre-resolved combined patch; .github/workflows/pages-deploy.yml also applies cleanly after #2105."
+    },
+    {
+      "step": 4,
+      "pr": 2107,
+      "head": "cb9d76a5d119eda25b56eb12f2e57e18f1fb3c21",
+      "patch": "docs/cli-production-e2e-fix-candidate-20270101/cli-production-e2e.yml.patch",
+      "sha256": "32b5bd438cf630005f3bbb88210293d0d5ac55891a7dabfcf69ff09836bd29f4",
+      "applyResult": "CLEAN_OK",
+      "conflicts": 0
+    },
+    {
+      "step": 5,
+      "action": "python3 tools/site/build_site.py && python3 tools/site/build_site.py --check",
+      "generatedFiles": 56,
+      "checkResult": "PASS"
+    }
+  ],
+  "totalConflicts": 0,
+  "resolutionRequired": false,
+  "pr2109Comparison": {
+    "pr2109Head": "2516e2cb228d25757a51ef5b1504d9ae22f00913",
+    "pr2109IncludedSources": [
+      2105,
+      2106,
+      2104,
+      2107
+    ],
+    "pr2109Plus2108ConflictCause": "PR #2109 embedded #2104 (tools/site/build_site.py), causing 2 conflict hunks (filter.js apply() and cli.html block) when #2108 was applied alongside it.",
+    "resolvedByUsingPr2110": true,
+    "evidence": "Replacing #2104 + #2108 with #2110 (combined-2104-2108.patch) in the #2105 -> #2106 -> #2110 -> #2107 sequence yielded 0 conflicts across all 14 source files including tools/site/build_site.py and .github/workflows/pages-deploy.yml."
+  },
+  "testResults": {
+    "workflowYamlValidation": {
+      ".github/workflows/cli-install-grant.yml": true,
+      ".github/workflows/cli-production-e2e.yml": true,
+      ".github/workflows/cli-signed-catalog-feed.yml": true,
+      ".github/workflows/pages-deploy.yml": true
+    },
+    "pythonRegistryV1Tests": {
+      "modules": [
+        "test_pair_delivery",
+        "test_build_install_grant",
+        "test_build_registry_candidate",
+        "test_materialize_current_registry",
+        "test_optional_parity_candidate"
+      ],
+      "passed": 41,
+      "failed": 0,
+      "pairDeliveryPassed": 7
+    },
+    "unsignedFeedCompile": {
+      "items": 369,
+      "sha256": "8f142629d4662b35f2adc973a79188236c260fe11ab05981efd96a4e61a09d0d"
+    },
+    "dotnetCliTests": {
+      "sdk": "11.0.100",
+      "installPlanFalse": {
+        "exactFixturePassed": 36,
+        "exactRosterSlots": 369,
+        "exactRosterAliasSlots": 10,
+        "contractChecksPassed": 1127
+      },
+      "installPlanTrue": {
+        "exactFixturePassed": 36,
+        "exactRosterSlots": 369,
+        "exactRosterAliasSlots": 10,
+        "contractChecksPassed": 274,
+        "windowsOnlySkippedOnLinux": 2
+      }
+    },
+    "siteVerification": {
+      "en": {
+        "pkg_cards": 85,
+        "index_install_total": 79,
+        "install_mismatches": [],
+        "pg_hint_plan_pg19": {
+          "pg": "19",
+          "version": "1.9.0",
+          "revision": "1"
+        },
+        "pgaudit_pg19": {
+          "pg": "19",
+          "version": "19.0",
+          "revision": "1"
+        },
+        "index_proof_dir_count": 0,
+        "cli_proof_dir_count": 0,
+        "external_by_pg": {
+          "15": 5,
+          "16": 5,
+          "17": 5,
+          "18": 6,
+          "19": 2
+        },
+        "default_counts": {
+          "shown": 85,
+          "central": 78,
+          "external": 7
+        },
+        "count_initial_text": "85 packages shown (78 included by pgextwin · 7 external / standalone)",
+        "official_first_links_present": 369,
+        "official_first_links_missing": 0,
+        "watch_heading": "Official builds under observation (5)"
+      },
+      "ja": {
+        "pkg_cards": 85,
+        "index_install_total": 79,
+        "install_mismatches": [],
+        "pg_hint_plan_pg19": {
+          "pg": "19",
+          "version": "1.9.0",
+          "revision": "1"
+        },
+        "pgaudit_pg19": {
+          "pg": "19",
+          "version": "19.0",
+          "revision": "1"
+        },
+        "index_proof_dir_count": 0,
+        "cli_proof_dir_count": 0,
+        "external_by_pg": {
+          "15": 5,
+          "16": 5,
+          "17": 5,
+          "18": 6,
+          "19": 2
+        },
+        "default_counts": {
+          "shown": 85,
+          "central": 78,
+          "external": 7
+        },
+        "count_initial_text": "85 件表示（収録 78 件・外部/スタンドアロン 7 件）",
+        "official_first_links_present": 369,
+        "official_first_links_missing": 0,
+        "watch_heading": "公式ビルド監視中 (5)"
+      },
+      "languageSwitcher": {
+        "enPages": 26,
+        "jaPages": 26,
+        "totalPages": 52,
+        "mismatches": []
+      },
+      "jaUnlocalizedLinks": [],
+      "rootIndexStyled": true,
+      "pagesDeployOverwritesRoot": false,
+      "nonIncludedCount": 23,
+      "officialWatchCount": 5
+    }
+  },
+  "assertions": {
+    "all_4_patches_applied_cleanly_zero_conflicts": true,
+    "pr2109_plus_pr2108_build_site_filter_conflict_resolved_by_pr2110": true,
+    "all_4_modified_workflows_valid_yaml": true,
+    "site_build_and_check_pass_56_files": true,
+    "python_registry_v1_5_modules_41_of_41_pass": true,
+    "unsigned_feed_369_items_sha256_match": true,
+    "dotnet_install_plan_false_exact_36_roster_369_contract_1127_pass": true,
+    "dotnet_install_plan_true_exact_36_roster_369_contract_274_pass": true,
+    "official_first_369_links_preserved_en_and_ja": true,
+    "language_switcher_52_of_52_zero_mismatches": true,
+    "install_examples_79_zero_mismatches_pg19_exact_en_and_ja": true,
+    "proof_dir_zero_on_index_and_cli_en_and_ja": true,
+    "external_filter_pg15_to_19_counts_5_5_5_6_2_en_and_ja": true,
+    "count_breakdown_85_equals_78_plus_7_en_and_ja": true,
+    "ja_dev_links_localized_and_root_styled_and_watch_5_separated": true,
+    "e2e_workflow_369_and_fail_closed_versioned_hook_present": true
+  },
+  "productionChanged": false,
+  "formalGateOrDenominatorAdded": false
+}
