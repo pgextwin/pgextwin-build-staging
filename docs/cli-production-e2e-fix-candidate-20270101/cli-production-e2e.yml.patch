@@ -15,25 +15,25 @@ diff --git a/.github/workflows/cli-production-e2e.yml b/.github/workflows/cli-pr
 +        type: string
 +        default: '1.0.0'
 +      versioned_package:
-+        description: Optional package name for versioned download E2E (requires CLI with download --version support)
++        description: 'Optional package name for versioned download E2E (requires versioned_version and versioned_revision together)'
 +        type: string
 +        default: ''
 +      versioned_pg:
-+        description: Optional PG major for versioned_package check (e.g. 19)
++        description: 'PG major for versioned_package check (e.g. 19)'
 +        type: string
 +        default: '19'
 +      versioned_version:
-+        description: Optional exact version for versioned_package check (e.g. 1.9.0)
++        description: 'Exact version for versioned_package check (required when versioned download is requested, e.g. 1.9.0)'
 +        type: string
 +        default: ''
 +      versioned_revision:
-+        description: Optional exact packaging revision for versioned_package check (e.g. 1)
++        description: 'Exact packaging revision for versioned_package check (required when versioned download is requested, e.g. 1)'
 +        type: string
 +        default: ''
  
  permissions:
    contents: read
-@@ -23,26 +43,82 @@
+@@ -23,26 +43,91 @@
          shell: pwsh
          env:
            DOWNLOAD_ALL: ${{ inputs.download_all }}
@@ -99,22 +99,31 @@ diff --git a/.github/workflows/cli-production-e2e.yml b/.github/workflows/cli-pr
 +            }
            }
 +
-+          if (-not [string]::IsNullOrWhiteSpace($env:VERSIONED_PACKAGE) -and -not [string]::IsNullOrWhiteSpace($env:VERSIONED_VERSION)) {
++          $hasVersionedPkg = -not [string]::IsNullOrWhiteSpace($env:VERSIONED_PACKAGE)
++          $hasVersionedVer = -not [string]::IsNullOrWhiteSpace($env:VERSIONED_VERSION)
++          $hasVersionedRev = -not [string]::IsNullOrWhiteSpace($env:VERSIONED_REVISION)
++          if ($hasVersionedPkg -or $hasVersionedVer -or $hasVersionedRev) {
++            if (-not ($hasVersionedPkg -and $hasVersionedVer -and $hasVersionedRev)) {
++              throw 'incomplete versioned download inputs: versioned_package, versioned_version, and versioned_revision are all required together'
++            }
 +            $vdl = Join-Path $dir 'download-versioned'
 +            $vdlPath = Join-Path $dir 'download-versioned.json'
-+            $vArgs = @('download', $env:VERSIONED_PACKAGE.Trim(), '--pg', $env:VERSIONED_PG.Trim(), '--version', $env:VERSIONED_VERSION.Trim())
-+            if (-not [string]::IsNullOrWhiteSpace($env:VERSIONED_REVISION)) {
-+              $vArgs += @('--revision', $env:VERSIONED_REVISION.Trim())
-+            }
-+            $vArgs += @('--output', $vdl, '--json')
++            $vArgs = @(
++              'download', $env:VERSIONED_PACKAGE.Trim(),
++              '--pg', $env:VERSIONED_PG.Trim(),
++              '--arch', 'x64',
++              '--version', $env:VERSIONED_VERSION.Trim(),
++              '--revision', $env:VERSIONED_REVISION.Trim(),
++              '--output', $vdl,
++              '--json'
++            )
 +            & $exe @vArgs | Set-Content $vdlPath -Encoding utf8NoBOM
 +            if ($LASTEXITCODE -ne 0) { throw 'versioned download failed' }
 +            $vRes = Get-Content $vdlPath -Raw | ConvertFrom-Json
-+            if ($vRes.status -cne 'ok' -or [int]$vRes.count -ne 1 -or $vRes.items[0].version -cne $env:VERSIONED_VERSION.Trim()) {
-+              throw "versioned download mismatch: status=$($vRes.status) count=$($vRes.count) version=$($vRes.items[0].version)"
-+            }
-+            if (-not [string]::IsNullOrWhiteSpace($env:VERSIONED_REVISION) -and [int]$vRes.items[0].packagingRevision -ne [int]$env:VERSIONED_REVISION.Trim()) {
-+              throw "versioned download revision mismatch: got=$($vRes.items[0].packagingRevision) expected=$($env:VERSIONED_REVISION.Trim())"
++            if ($vRes.status -cne 'ok' -or [int]$vRes.count -ne 1 -or
++                $vRes.items[0].version -cne $env:VERSIONED_VERSION.Trim() -or
++                [int]$vRes.items[0].packagingRevision -ne [int]$env:VERSIONED_REVISION.Trim()) {
++              throw "versioned download mismatch: status=$($vRes.status) count=$($vRes.count) version=$($vRes.items[0].version) revision=$($vRes.items[0].packagingRevision)"
 +            }
 +            & $exe verify $vdl --json
 +            if ($LASTEXITCODE -ne 0) { throw 'verify download-versioned failed' }

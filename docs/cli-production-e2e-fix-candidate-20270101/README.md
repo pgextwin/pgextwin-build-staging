@@ -16,13 +16,12 @@ Changes in `cli-production-e2e.yml.patch`:
 - Adds JSON count assertions grounded in `tools/registry-v1/schema/cli-result-v1.schema.json`:
   - `list --origin all --pg all --arch all --json`: `status == 'ok'`, `count == 369`, central `343`, non-central `26`.
   - `download --all ... --json` and `verify ... --json`: `status == 'ok'`, `count == 369`.
-- Preserves the existing repository guard (`github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737'`).
+- Preserves manual `workflow_dispatch`-only trigger, `permissions: contents: read`, and repository guard (`github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737'`).
 
-## 2. Readiness Check for Versioned Download (dot's In-Progress Feature)
+## 2. Readiness Check for Versioned Download (Aligned with PR #2106 CLI Spec)
 
-- **Current published CLI (`cli-v1.0.0`)**: `site/en/docs/cli-reference.md` confirms `pgextwin download` does **not** yet accept `--version` / `--revision`, and the existing workflow hardcodes `cli-v1.0.0` with no versioned-download inputs.
-- **How the candidate prepares E2E without breaking `cli-v1.0.0`**:
-  - Parameterizes `cli_version` (default `'1.0.0'`) so a subsequent CLI release containing dot's versioned-download feature can be targeted directly via dispatch input.
-  - Adds opt-in inputs `versioned_package` (default `''`), `versioned_pg` (default `'19'`), `versioned_version` (default `''`), and `versioned_revision` (default `''`). Because `versioned_package` and `versioned_version` default to empty, current `cli-v1.0.0` runs are unaffected.
-  - When populated, the workflow invokes `download <pkg> --pg <pg> --version <ver> [--revision <rev>] --output ... --json` + `verify`, and asserts `count == 1`, `items[0].version == <ver>`, and (if given) `items[0].packagingRevision == <rev>`.
-  - **Pre-enable sync point with dot**: Verify that the final CLI flag names (`--version`, optional `--revision`) match dot's merged CLI implementation before enabling versioned E2E inputs on a post-`1.0.0` CLI tag.
+- **Current published CLI (`cli-v1.0.0`)**: `site/en/docs/cli-reference.md` confirms `pgextwin download` does **not** yet accept `--version` / `--revision`.
+- **Fail-closed versioned-download E2E hook (updated per review)**:
+  - Parameterizes `cli_version` (default `'1.0.0'`) and adds `versioned_package`, `versioned_pg`, `versioned_version`, and `versioned_revision` (all empty by default except `versioned_pg: '19'`, so default `cli-v1.0.0` runs are unaffected).
+  - **Fail-closed input guard**: If **any** of `versioned_package`, `versioned_version`, or `versioned_revision` is non-empty, **all three are required**. Partial inputs (package only, version only, revision omitted, or revision only) explicitly fail (`throw`) instead of silently skipping and passing, matching the `#2106` CLI contract where both `--version` and `--revision` are required.
+  - When all three are provided, the workflow runs `download <pkg> --pg <pg> --arch x64 --version <ver> --revision <rev> --output ... --json` + `verify` and asserts `status == 'ok'`, `count == 1`, `items[0].version == <ver>`, and `items[0].packagingRevision == <rev>`.

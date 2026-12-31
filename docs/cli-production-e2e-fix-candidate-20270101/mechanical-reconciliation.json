@@ -63,8 +63,9 @@
     "currentCliSupportsDownloadVersionFlag": false,
     "candidateHookFlags": [
       "--pg",
+      "--arch",
       "--version",
-      "--revision (optional)",
+      "--revision",
       "--output",
       "--json"
     ],
@@ -82,7 +83,9 @@
         "version": "19.0",
         "revision": 1
       }
-    ]
+    ],
+    "revisionRequiredWhenVersionedRequested": true,
+    "partialInputBehavior": "Explicitly fails closed (throws) if any of versioned_package, versioned_version, or versioned_revision is set without all three."
   },
   "assertions": {
     "yaml_valid": true,
@@ -93,6 +96,7 @@
     "download_all_default_true": true,
     "stale_322_removed": true,
     "repository_guard_preserved": true,
-    "versioned_download_hook_present_and_opt_in": true
+    "versioned_download_hook_present_and_opt_in": true,
+    "versioned_partial_inputs_fail_closed": true
   }
 }
