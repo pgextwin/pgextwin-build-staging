@@ -1,0 +1,590 @@
+diff --git a/.github/workflows/cli-install-grant.yml b/.github/workflows/cli-install-grant.yml
+index 107a9030d23c373539c568d390b1f682b4c7e521..5ee3502937933319554c864f812972a39395b878 100644
+--- a/.github/workflows/cli-install-grant.yml
++++ b/.github/workflows/cli-install-grant.yml
+@@ -18,16 +18,10 @@ on:
+         description: Offline checks only (no signing or publication)
+         type: boolean
+         default: true
+-  push:
++  workflow_run:
++    workflows: [Publish Sigstore-attested Catalog v1 feed]
++    types: [completed]
+     branches: [main]
+-    paths:
+-      - 'registry/current.json'
+-      - 'tools/registry-v1/build_install_grant.py'
+-      - 'tools/registry-v1/pack_grant_envelope.py'
+-      - 'tools/registry-v1/production-evidence-46.json'
+-      - '.github/workflows/cli-install-grant.yml'
+-  schedule:
+-    - cron: '17 3 * * 1'
+ 
+ permissions:
+   contents: read
+@@ -53,7 +47,11 @@ jobs:
+   attest-install-grant:
+     needs: offline-validate
+     if: >-
+-      (github.event_name == 'push' || github.event_name == 'schedule' ||
++      ((github.event_name == 'workflow_run' &&
++        github.event.workflow_run.conclusion == 'success' &&
++        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&
++        github.event.workflow_run.head_repository.id == 1512723737 &&
++        github.event.workflow_run.head_branch == 'main') ||
+        (github.event_name == 'workflow_dispatch' && inputs.dry_run_only == false)) &&
+       github.repository == 'pgextwin/catalog' &&
+       github.repository_id == '1512723737' &&
+@@ -72,6 +70,19 @@ jobs:
+           ref: ${{ github.sha }}
+           fetch-depth: 1
+           persist-credentials: false
++      - name: Bind completed feed run to current trusted source
++        if: github.event_name == 'workflow_run'
++        env:
++          FEED_SOURCE: ${{ github.event.workflow_run.head_sha }}
++        run: test "$FEED_SOURCE" = "$GITHUB_SHA"
++      - name: Verify exact signed feed before preparing grants
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          set -euo pipefail
++          python3 tools/registry-v1/compile_feed.py --registry registry/current.json --catalog-commit "$GITHUB_SHA" \
++            --catalog-repository-id 1512723737 --build-repository-id 1512723678 --output "$RUNNER_TEMP/catalog-latest.json"
++          python3 tools/registry-v1/pair_delivery.py verify-existing-feed "$GITHUB_SHA" "$RUNNER_TEMP/catalog-latest.json"
+       - name: Build v1 and v2 install grants
+         env:
+           SOURCE: ${{ github.sha }}
+@@ -141,11 +152,7 @@ jobs:
+           SOURCE: ${{ github.sha }}
+         run: |
+           set -euo pipefail
+-          tag="install-grant-$SOURCE"
+-          if gh release view "$tag" --repo pgextwin/catalog >/dev/null 2>&1; then
+-            echo "install grant release $tag already exists"
+-          else
+-            gh release create "$tag" --repo pgextwin/catalog --draft --target "$SOURCE" --title "$tag" --notes "Signed pgextwin install grants v1 and v2 for catalog commit $SOURCE." "$RUNNER_TEMP/install-grant.json" "$RUNNER_TEMP/install-grant.sigstore.json" "$RUNNER_TEMP/current.json" \
+-              "$RUNNER_TEMP/install-grant-v2.json" "$RUNNER_TEMP/install-grant-v2.sigstore.json" "$RUNNER_TEMP/current-v2.json"
+-            gh release edit "$tag" --repo pgextwin/catalog --draft=false --latest=false
+-          fi
++          tag="install-grant-${SOURCE}-r${GITHUB_RUN_NUMBER}"
++          gh release create "$tag" --repo pgextwin/catalog --draft --target "$SOURCE" --title "$tag" --notes "Signed pgextwin install grants v1 and v2 for catalog commit $SOURCE." "$RUNNER_TEMP/install-grant.json" "$RUNNER_TEMP/install-grant.sigstore.json" "$RUNNER_TEMP/current.json" \
++            "$RUNNER_TEMP/install-grant-v2.json" "$RUNNER_TEMP/install-grant-v2.sigstore.json" "$RUNNER_TEMP/current-v2.json"
++          gh release edit "$tag" --repo pgextwin/catalog --draft=false --latest=false
+diff --git a/.github/workflows/cli-signed-catalog-feed.yml b/.github/workflows/cli-signed-catalog-feed.yml
+index 6e526ee4c7329841d15617443fe8cc0f82b23162..7f0df3ac8d66cc3629c279d77b8c60cdd03c88f6 100644
+--- a/.github/workflows/cli-signed-catalog-feed.yml
++++ b/.github/workflows/cli-signed-catalog-feed.yml
+@@ -6,6 +6,8 @@ name: Publish Sigstore-attested Catalog v1 feed
+ # on protected refs/heads/main plus owner-approved Environment; PRs and candidate repos
+ # run offline contract checks and unsigned dry-runs only.
+ on:
++  schedule:
++    - cron: '17 3 * * 1'
+   pull_request:
+     paths:
+       - 'registry/current.json'
+@@ -21,6 +23,9 @@ on:
+     branches: [main]
+     paths:
+       - 'registry/current.json'
++      - 'tools/registry-v1/pair_delivery.py'
++      - 'tools/registry-v1/production-evidence-46.json'
++      - '.github/workflows/cli-signed-catalog-feed.yml'
+       - 'tools/registry-v1/compile_feed.py'
+       - 'tools/registry-v1/pack_envelope.py'
+       - 'tools/registry-v1/build_install_grant.py'
+@@ -46,6 +51,7 @@ jobs:
+       - name: Run registry-v1 contract and builder unit tests
+         run: |
+           set -euo pipefail
++          python3 tools/registry-v1/test_pair_delivery.py
+           python3 tools/registry-v1/test_contract.py
+           python3 tools/registry-v1/test_optional_parity_candidate.py
+           python3 tools/registry-v1/test_build_registry_candidate.py
+@@ -69,7 +75,7 @@ jobs:
+   attest-v1-feed:
+     needs: offline-validate-and-dryrun
+     if: >-
+-      github.event_name == 'push' &&
++      (github.event_name == 'push' || github.event_name == 'schedule') &&
+       github.repository == 'pgextwin/catalog' &&
+       github.repository_id == '1512723737' &&
+       github.ref == 'refs/heads/main' &&
+@@ -99,12 +105,24 @@ jobs:
+             --catalog-repository-id 1512723737 \
+             --build-repository-id 1512723678 \
+             --output "$RUNNER_TEMP/catalog-latest.json"
++      - name: Resolve exact commit feed
++        id: route
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: python3 tools/registry-v1/pair_delivery.py feed-mode "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
++      - name: Reuse only the verified feed for this commit
++        if: steps.route.outputs.mode == 'reuse'
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: python3 tools/registry-v1/pair_delivery.py verify-existing-feed "$GITHUB_SHA" "$RUNNER_TEMP/catalog-latest.json"
+       - name: Mint GitHub Actions Sigstore attestation for catalog-latest.json
++        if: steps.route.outputs.mode == 'issue'
+         id: attest
+         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+         with:
+           subject-path: ${{ runner.temp }}/catalog-latest.json
+       - name: Independently verify Sigstore bundle and pack atomic envelope
++        if: steps.route.outputs.mode == 'issue'
+         env:
+           GH_TOKEN: ${{ github.token }}
+           SOURCE: ${{ github.sha }}
+@@ -124,6 +142,7 @@ jobs:
+             --bundle "$RUNNER_TEMP/catalog-latest.sigstore.json" \
+             --output "$RUNNER_TEMP/current.json"
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
++        if: steps.route.outputs.mode == 'issue'
+         with:
+           name: verified-catalog-feed-v1-${{ github.sha }}
+           path: |
+@@ -133,15 +152,12 @@ jobs:
+           if-no-files-found: error
+           retention-days: 7
+       - name: Publish commit-scoped feed Release
++        if: steps.route.outputs.mode == 'issue'
+         env:
+           GH_TOKEN: ${{ github.token }}
+           SOURCE: ${{ github.sha }}
+         run: |
+           set -euo pipefail
+           tag="catalog-feed-$SOURCE"
+-          if gh release view "$tag" --repo pgextwin/catalog >/dev/null 2>&1; then
+-            echo "feed release $tag already exists"
+-          else
+-            gh release create "$tag" --repo pgextwin/catalog --draft --target "$SOURCE" --title "$tag" --notes "Signed pgextwin catalog feed v1 for catalog commit $SOURCE." "$RUNNER_TEMP/catalog-latest.json" "$RUNNER_TEMP/catalog-latest.sigstore.json" "$RUNNER_TEMP/current.json"
+-            gh release edit "$tag" --repo pgextwin/catalog --draft=false --latest=false
+-          fi
++          gh release create "$tag" --repo pgextwin/catalog --draft --target "$SOURCE" --title "$tag" --notes "Signed pgextwin catalog feed v1 for catalog commit $SOURCE." "$RUNNER_TEMP/catalog-latest.json" "$RUNNER_TEMP/catalog-latest.sigstore.json" "$RUNNER_TEMP/current.json"
++          gh release edit "$tag" --repo pgextwin/catalog --draft=false --latest=false
+diff --git a/.github/workflows/pages-deploy.yml b/.github/workflows/pages-deploy.yml
+index f6a32ac7369bfeb721b8732ad5d72422838021ec..c7e7e658c79acf17d57f537d342ec9be8b58b425 100644
+--- a/.github/workflows/pages-deploy.yml
++++ b/.github/workflows/pages-deploy.yml
+@@ -8,6 +8,10 @@ on:
+       - 'docs/website/**'
+       - '.github/workflows/pages-deploy.yml'
+   workflow_dispatch:
++  workflow_run:
++    workflows: [Publish Sigstore-attested install grant]
++    types: [completed]
++    branches: [main]
+ 
+ permissions:
+   contents: read
+@@ -20,7 +24,14 @@ concurrency:
+ 
+ jobs:
+   build-and-deploy:
+-    if: ${{ github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' }}
++    if: >-
++      github.repository == 'pgextwin/catalog' && github.repository_id == '1512723737' &&
++      github.ref == 'refs/heads/main' &&
++      (github.event_name != 'workflow_run' ||
++       (github.event.workflow_run.conclusion == 'success' &&
++        github.event.workflow_run.head_repository.id == 1512723737 &&
++        github.event.workflow_run.head_branch == 'main' &&
++        (github.event.workflow_run.event == 'workflow_run' || github.event.workflow_run.event == 'workflow_dispatch')))
+     runs-on: ubuntu-latest
+     timeout-minutes: 15
+     environment:
+@@ -32,7 +43,17 @@ jobs:
+         with:
+           persist-credentials: false
+ 
++      - name: Check grant publication (exclude dry-run and skipped signer jobs)
++        if: github.event_name == 'workflow_run'
++        id: published
++        env:
++          GH_TOKEN: ${{ github.token }}
++          SOURCE: ${{ github.event.workflow_run.head_sha }}
++          SEQUENCE: ${{ github.event.workflow_run.run_number }}
++        run: python3 tools/registry-v1/pair_delivery.py published-grant "$SOURCE" "$SEQUENCE" >> "$GITHUB_OUTPUT"
++
+       - name: Assemble static site
++        if: github.event_name != 'workflow_run' || steps.published.outputs.deploy == 'true'
+         env:
+           GH_TOKEN: ${{ github.token }}
+         run: |
+@@ -54,45 +75,14 @@ jobs:
+           test -f build/pages-output/en/index.html
+           test -f build/pages-output/ja/index.html
+           test -f build/pages-output/data/not-included.json
+-          feed_tag=$(gh api 'repos/pgextwin/catalog/releases?per_page=100' --jq '[.[] | select(.draft == false and (.tag_name | startswith("catalog-feed-")))] | sort_by(.published_at) | last | .tag_name // empty')
+-          if [ -n "$feed_tag" ]; then
+-            mkdir -p "$RUNNER_TEMP/feed" build/pages-output/feed/v1
+-            gh release download "$feed_tag" --repo pgextwin/catalog --dir "$RUNNER_TEMP/feed" --pattern 'catalog-latest.json' --pattern 'catalog-latest.sigstore.json' --pattern 'current.json'
+-            gh attestation verify "$RUNNER_TEMP/feed/catalog-latest.json" --repo pgextwin/catalog --bundle "$RUNNER_TEMP/feed/catalog-latest.sigstore.json" --signer-workflow pgextwin/catalog/.github/workflows/cli-signed-catalog-feed.yml --source-ref refs/heads/main --deny-self-hosted-runners --format json > "$RUNNER_TEMP/feed/verified.json"
+-            jq -e 'length >= 1' "$RUNNER_TEMP/feed/verified.json" >/dev/null
+-            cp "$RUNNER_TEMP/feed/current.json" build/pages-output/feed/v1/current.json
+-            echo "included signed feed $feed_tag"
+-          else
+-            echo 'no signed catalog-feed release yet; deploying site without feed'
+-          fi
+-          grant_tag=$(gh api 'repos/pgextwin/catalog/releases?per_page=100' --jq '[.[] | select(.draft == false and (.tag_name | startswith("install-grant-")))] | sort_by(.published_at) | last | .tag_name // empty')
+-          if [ -n "$grant_tag" ]; then
+-            grant_assets=$(gh api "repos/pgextwin/catalog/releases/tags/$grant_tag" --jq '[.assets[].name] | join(" ")')
+-            for version in v1 v2; do
+-              suffix=""
+-              if [[ "$version" == v2 ]]; then
+-                suffix="-v2"
+-                # Transition: a pre-v2 grant release has no v2 assets yet.
+-                if [[ " $grant_assets " != *" install-grant-v2.json "* ]]; then
+-                  echo "grant $grant_tag predates v2; deploying v1 only"
+-                  continue
+-                fi
+-              fi
+-              mkdir -p "$RUNNER_TEMP/grant" build/pages-output/grant/$version
+-              gh release download "$grant_tag" --repo pgextwin/catalog --dir "$RUNNER_TEMP/grant" --pattern "install-grant$suffix.json" --pattern "install-grant$suffix.sigstore.json" --pattern "current$suffix.json"
+-              gh attestation verify "$RUNNER_TEMP/grant/install-grant$suffix.json" --repo pgextwin/catalog --bundle "$RUNNER_TEMP/grant/install-grant$suffix.sigstore.json" --signer-workflow pgextwin/catalog/.github/workflows/cli-install-grant.yml --source-ref refs/heads/main --deny-self-hosted-runners --format json > "$RUNNER_TEMP/grant/verified.json"
+-              jq -e 'length >= 1' "$RUNNER_TEMP/grant/verified.json" >/dev/null
+-              cp "$RUNNER_TEMP/grant/current$suffix.json" build/pages-output/grant/$version/current.json
+-            done
+-            echo "included signed install grant $grant_tag"
+-          else
+-            echo 'no signed install-grant release yet; deploying site without grant'
+-          fi
++          python3 tools/registry-v1/pair_delivery.py assemble build/pages-output
+ 
+       - name: Package Pages artifact
++        if: github.event_name != 'workflow_run' || steps.published.outputs.deploy == 'true'
+         run: tar --dereference --hard-dereference --directory build/pages-output -cvf artifact.tar .
+ 
+       - name: Upload Pages artifact
++        if: github.event_name != 'workflow_run' || steps.published.outputs.deploy == 'true'
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+         with:
+           name: github-pages
+@@ -100,5 +90,6 @@ jobs:
+           if-no-files-found: error
+ 
+       - name: Deploy to GitHub Pages
++        if: github.event_name != 'workflow_run' || steps.published.outputs.deploy == 'true'
+         id: deployment
+         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+diff --git a/tools/registry-v1/pair_delivery.py b/tools/registry-v1/pair_delivery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..006fd7e4693723d03589f3b9b08d3382bf098993
+--- /dev/null
++++ b/tools/registry-v1/pair_delivery.py
+@@ -0,0 +1,134 @@
++"""Resolve a feed once per catalog SHA and serve it with one grant generation."""
++import argparse
++import hashlib
++import json
++import os
++import re
++import subprocess
++from datetime import datetime, timezone
++from pathlib import Path
++
++from compile_feed import demand
++from pack_envelope import encode as bind_feed, parse_bytes
++from pack_grant_envelope import encode as bind_grant
++
++REPO = "pgextwin/catalog"
++SHA = r"[a-f0-9]{40}"
++GRANT = re.compile(rf"install-grant-({SHA})(?:-r([1-9][0-9]*))?")
++WORKFLOWS = {"feed": "cli-signed-catalog-feed.yml", "grant-v1": "cli-install-grant.yml",
++             "grant-v2": "cli-install-grant.yml"}
++
++
++def releases():
++    # Each API page must succeed: absence must never mean a failed API call.
++    out = subprocess.check_output([
++        "gh", "api", "--paginate", f"repos/{REPO}/releases?per_page=100", "--jq",
++        '.[] | select(.draft == false and .prerelease == false) | [.tag_name,.published_at] | @tsv',
++    ], text=True)
++    return dict(line.split("\t", 1) for line in out.splitlines())
++
++
++def feed_mode(tags, source):
++    demand(re.fullmatch(SHA, source), "invalid source commit")
++    return "reuse" if f"catalog-feed-{source}" in tags else "issue"
++
++
++def pair(tags):
++    # Ignore unrelated releases. A feed alone cannot advance the public pair.
++    choices = []
++    for tag, published in tags.items():
++        m = GRANT.fullmatch(tag)
++        if m:
++            choices.append((int(m[2] or 0), published, tag, m[1]))
++    demand(choices, "no public install grant")
++    # rN is github.run_number of the original grant signer, across all SHAs.
++    # Legacy releases have no rN and retain their original publication order.
++    seq, _, grant, source = max(choices)
++    feed = "catalog-feed-" + source
++    demand(feed in tags, "selected grant has no exactly matching public feed")
++    return source, feed, grant, seq
++
++
++def fetch_verified(tag, source, kind, temp):
++    folder = temp / kind
++    folder.mkdir()
++    feed = kind == "feed"
++    suffix = "-v2" if kind == "grant-v2" else ""
++    stem = "catalog-latest" if feed else "install-grant" + suffix
++    subj = folder / (stem + ".json")
++    bundle = folder / (stem + ".sigstore.json")
++    env = folder / ("current" + suffix + ".json")
++    subprocess.run(["gh", "release", "download", tag, "--repo", REPO, "--dir", str(folder),
++                    "--pattern", subj.name, "--pattern", bundle.name, "--pattern", env.name], check=True)
++    verified = subprocess.check_output(["gh", "attestation", "verify", str(subj), "--repo", REPO,
++        "--bundle", str(bundle), "--signer-workflow", f"{REPO}/.github/workflows/{WORKFLOWS[kind]}",
++        "--source-ref", "refs/heads/main", "--source-digest", source,
++        "--deny-self-hosted-runners", "--format", "json"])
++    demand(isinstance(result := json.loads(verified), list) and len(result) >= 1, "attestation not verified")
++    raw = subj.read_bytes()
++    envelope = (bind_feed if feed else bind_grant)(raw, bundle.read_bytes())
++    demand(envelope == env.read_bytes(), "released envelope differs from verified subject and bundle")
++    return raw, envelope
++
++
++def assemble(tags, fetch, output, now):
++    source, feed_tag, grant_tag, sequence = pair(tags)
++    feed, feed_envelope = fetch(feed_tag, source, "feed")
++    demand(parse_bytes(feed)["catalogCommit"] == source, "feed/tag commit mismatch")
++    digest = hashlib.sha256(feed).hexdigest()
++    documents = {"feed/v1/current.json": feed_envelope}
++    common = None
++    for version in ("v1", "v2"):
++        raw, envelope = fetch(grant_tag, source, "grant-" + version)
++        grant = parse_bytes(raw)
++        demand(grant["schemaVersion"] == "pgextwin.install-grant/" + version and
++               grant["catalogCommit"] == source and grant["catalogDigest"] == digest,
++               "grant and exact feed differ")
++        start, end = (datetime.strptime(grant[k], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
++                      for k in ("notBefore", "notAfter"))
++        demand(start <= now < end and 0 < (end-start).total_seconds() <= 30*86400, "invalid grant window")
++        values = (grant["sequence"], start, end)
++        demand(grant["sequence"] > 0 and (sequence == 0 or grant["sequence"] == sequence)
++               and (common is None or common == values), "grant generation mismatch")
++        common = values
++        documents["grant/" + version + "/current.json"] = envelope
++    # All checks precede writing; deployment uses one tar/artifact after this returns.
++    for path, data in documents.items():
++        dest = output / path
++        dest.parent.mkdir(exist_ok=True, parents=True)
++        dest.write_bytes(data)
++    return {"source": source, "feedTag": feed_tag, "grantTag": grant_tag, "sequence": common[0]}
++
++
++def main():
++    p = argparse.ArgumentParser()
++    cmd = p.add_subparsers(dest="action", required=True)
++    cmd.add_parser("feed-mode").add_argument("source")
++    ready = cmd.add_parser("published-grant")
++    ready.add_argument("source")
++    ready.add_argument("sequence", type=int)
++    v = cmd.add_parser("verify-existing-feed")
++    v.add_argument("source")
++    v.add_argument("compiled", type=Path)
++    cmd.add_parser("assemble").add_argument("output", type=Path)
++    a = p.parse_args()
++    if a.action == "feed-mode":
++        print("mode=" + feed_mode(releases(), a.source))
++    elif a.action == "published-grant":
++        demand(re.fullmatch(SHA, a.source) and a.sequence > 0, "invalid grant run")
++        published = f"install-grant-{a.source}-r{a.sequence}" in releases()
++        print("deploy=" + str(published).lower())
++    else:
++        from tempfile import TemporaryDirectory
++        with TemporaryDirectory(dir=os.getenv("RUNNER_TEMP")) as d:
++            def fetch(tag, source, kind):
++                return fetch_verified(tag, source, kind, Path(d))
++            if a.action == "assemble":
++                print(json.dumps(assemble(releases(), fetch, a.output, datetime.now(timezone.utc)), sort_keys=True))
++            else:
++                raw, _ = fetch("catalog-feed-" + a.source, a.source, "feed")
++                demand(raw == a.compiled.read_bytes(), "reused feed differs from same-SHA compilation")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tools/registry-v1/test_pair_delivery.py b/tools/registry-v1/test_pair_delivery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2e654cf89c136eda8dd000360b4e8b80e8b03cb
+--- /dev/null
++++ b/tools/registry-v1/test_pair_delivery.py
+@@ -0,0 +1,174 @@
++"""Offline workflow routing tests. All gh calls are mocked; no real signing or writes to GitHub."""
++import base64
++import contextlib
++import hashlib
++import io
++import json
++import sys
++import tempfile
++import unittest
++from datetime import datetime, timezone
++from pathlib import Path
++from unittest.mock import patch
++
++import pair_delivery as pd
++from compile_feed import FEED, canonical
++
++A, B = "a"*40, "b"*40
++NOW = datetime(2027, 1, 4, tzinfo=timezone.utc)
++DATE = "2027-01-04T03:17:00Z"
++OLD = "2026-12-28T03:17:00Z"
++
++
++def content(kind, raw):
++    feed = kind == "feed"
++    stem = "catalog-latest" if feed else ("install-grant-v2" if kind == "grant-v2" else "install-grant")
++    # Intentionally unverified synthetic proof. Production fetch_verified must
++    # separately call gh with the existing signer/ref/digest/runner restrictions.
++    statement = {"_type":"https://in-toto.io/Statement/v1", "predicateType":"https://slsa.dev/provenance/v1",
++                 "subject":[{"name":stem+".json","digest":{"sha256":hashlib.sha256(raw).hexdigest()}}]}
++    bundle = canonical({"mediaType":"application/vnd.dev.sigstore.bundle.v0.3+json","verificationMaterial":{},
++                        "dsseEnvelope":{"signatures":[{}],"payloadType":"application/vnd.in-toto+json",
++                                        "payload":base64.b64encode(canonical(statement)).decode()}})
++    envelope = (pd.bind_feed if feed else pd.bind_grant)(raw, bundle)
++    return {stem+".json":raw, stem+".sigstore.json":bundle,
++            ("current-v2.json" if kind == "grant-v2" else "current.json"):envelope}
++
++
++class DeliveryTests(unittest.TestCase):
++    def setUp(self):
++        temp = tempfile.TemporaryDirectory()
++        self.addCleanup(temp.cleanup)
++        self.root = Path(temp.name)
++        self.out, self.remote, self.calls = self.root/"output", {}, []
++        self.addCleanup(patch.stopall)
++        patch.object(pd.subprocess, "run", side_effect=self.gh_download).start()
++        patch.object(pd.subprocess, "check_output", side_effect=self.gh_read).start()
++
++    def gh_download(self, cmd, check):
++        self.assertTrue(check)
++        self.assertEqual(cmd[:3], ["gh","release","download"])
++        self.assertEqual(cmd[4:7], ["--repo",pd.REPO,"--dir"])
++        for name in cmd[9::2]:
++            (Path(cmd[7])/name).write_bytes(self.remote[cmd[3]][1][name])
++
++    def gh_read(self, cmd, **kwargs):
++        if cmd[:3] == ["gh","api","--paginate"]:
++            return "".join(f"{k}\t{v[0]}\n" for k,v in self.remote.items())
++        self.assertEqual(cmd[:3], ["gh","attestation","verify"])
++        self.assertIn("--deny-self-hosted-runners", cmd)
++        self.assertEqual(cmd[cmd.index("--source-ref")+1], "refs/heads/main")
++        self.assertEqual(cmd[cmd.index("--repo")+1], pd.REPO)
++        self.calls.append((Path(cmd[3]).name, cmd[cmd.index("--source-digest")+1],
++                           cmd[cmd.index("--signer-workflow")+1]))
++        return b'[{}]'  # test process boundary only; not a Sigstore assertion
++
++    def feed(self, sha):
++        tag = "catalog-feed-"+sha
++        raw = canonical({"schemaVersion":FEED,"repository":pd.REPO,
++                         "catalogCommit":sha,"releaseTag":tag})
++        self.remote[tag] = (DATE, content("feed", raw))
++        return raw
++
++    def grant(self, sha, seq, feed, legacy=False, **change):
++        tag = "install-grant-"+sha + ("" if legacy else "-r"+str(seq))
++        assets = {}
++        for ver,n in (("v1",343),("v2",351)):
++            data = {"schemaVersion":"pgextwin.install-grant/"+ver,"catalogCommit":sha,
++                    "catalogDigest": hashlib.sha256(feed).hexdigest(),"sequence":seq,
++                    "notBefore":"2027-01-03T03:17:00Z","notAfter":"2027-01-18T03:17:00Z",
++                    "entries":[{}]*n}
++            if ver == "v2":
++                data.update(change)
++            assets.update(content("grant-"+ver, canonical(data)))
++        self.remote[tag]=(OLD if legacy else DATE, assets)
++        return tag
++
++    def cli(self, *args):
++        with patch.object(sys,"argv",["pair_delivery.py",*map(str,args)]),contextlib.redirect_stdout(io.StringIO()) as o:
++            pd.main()
++        return o.getvalue().strip()
++
++    def delivered(self, sha, grant):
++        want = {"feed/v1/current.json":self.remote["catalog-feed-"+sha][1]["current.json"],
++                "grant/v1/current.json":self.remote[grant][1]["current.json"],
++                "grant/v2/current.json":self.remote[grant][1]["current-v2.json"]}
++        self.assertEqual({p.relative_to(self.out).as_posix():p.read_bytes()
++                          for p in self.out.rglob("*.json")}, want)
++        self.assertEqual({call[1] for call in self.calls},{sha})
++        for name,_,workflow in self.calls:
++            self.assertEqual(workflow, pd.REPO+"/.github/workflows/"+
++                             ("cli-signed-catalog-feed.yml" if name=="catalog-latest.json" else "cli-install-grant.yml"))
++
++    def setUpClock(self):
++        timer=patch.object(pd,"datetime",wraps=datetime).start()
++        timer.now.return_value=NOW
++
++    def test_same_sha_reuses_exact_feed_and_refreshes_grant(self):
++        self.setUpClock()
++        raw = self.feed(A)
++        self.grant(A,9,raw,legacy=True)
++        self.assertEqual(self.cli("feed-mode",A),"mode=reuse")
++        compiled=self.root/"compiled"; compiled.write_bytes(raw)
++        self.cli("verify-existing-feed",A,compiled)
++        self.assertEqual(self.cli("published-grant",A,10),"deploy=false")
++        tag=self.grant(A,10,raw)
++        self.assertEqual(self.cli("published-grant",A,10),"deploy=true")
++        self.assertEqual(json.loads(self.cli("assemble",self.out))["sequence"],10)
++        self.delivered(A,tag)
++
++    def test_new_sha_issues_feed_then_serves_new_matching_pair(self):
++        self.setUpClock()
++        old=self.grant(A,9,self.feed(A))
++        self.assertEqual(self.cli("feed-mode",B),"mode=issue")
++        raw=self.feed(B)
++        # Feed B visible but grant B still in flight: both public endpoints stay A.
++        self.assertEqual(json.loads(self.cli("assemble",self.out))["source"],A)
++        self.delivered(A,old); self.calls.clear()
++        tag=self.grant(B,10,raw)
++        self.assertEqual(json.loads(self.cli("assemble",self.out))["source"],B)
++        self.delivered(B,tag)
++
++    def test_current_legacy_six_asset_release_is_usable(self):
++        self.setUpClock()
++        tag = self.grant(A, 9, self.feed(A), legacy=True)
++        self.assertEqual(len(self.remote[tag][1]), 6)
++        self.assertEqual(json.loads(self.cli("assemble", self.out))["sequence"], 9)
++        self.delivered(A, tag)
++
++    def test_postponed_older_generation_cannot_roll_back(self):
++        self.setUpClock()
++        tag=self.grant(B,11,self.feed(B))
++        old=self.grant(A,9,self.feed(A))
++        self.remote[old]=("2027-01-05T00:00:00Z",self.remote[old][1])
++        self.cli("assemble",self.out); self.delivered(B,tag)
++
++    def test_mixed_stale_or_incomplete_keeps_previous_output(self):
++        self.setUpClock()
++        raw=self.feed(A); tag=self.grant(A,9,raw)
++        self.cli("assemble",self.out)
++        for changes in ({"catalogDigest":"d"*64},{"catalogCommit":B},{"sequence":12},
++                        {"notAfter":"2027-01-04T00:00:00Z"}):
++            with self.subTest(changes):
++                self.grant(A,10,raw,**changes)
++                with self.assertRaises(ValueError): self.cli("assemble",self.out)
++                self.delivered(A,tag)
++        self.grant(B,11,raw)
++        with self.assertRaisesRegex(ValueError,"no exactly matching"): self.cli("assemble",self.out)
++        self.delivered(A,tag)
++
++    def test_swapped_envelope_denied_before_write(self):
++        self.setUpClock()
++        tag=self.grant(A,1,self.feed(A)); self.remote[tag][1]["current-v2.json"]=b"{}"
++        with self.assertRaisesRegex(ValueError,"envelope differs"): self.cli("assemble",self.out)
++        self.assertFalse(self.out.exists())
++
++    def test_mismatched_reuse_denied(self):
++        self.feed(A)
++        f=self.root/"compiled"; f.write_bytes(b"not the published feed")
++        with self.assertRaisesRegex(ValueError,"differs from same-SHA compilation"):
++            self.cli("verify-existing-feed",A,f)
++
++
++if __name__ == "__main__":
++    unittest.main(verbosity=2)
