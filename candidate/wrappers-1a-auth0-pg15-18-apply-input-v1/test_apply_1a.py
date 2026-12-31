@@ -1,5 +1,7 @@
 import hashlib
+import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -23,20 +25,28 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
     def setUp(self):
         self.spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
 
-    def _make_binding(self, td: Path, default_sha: str, **overrides) -> Path:
+    def _make_binding(self, td: Path, default_sha: str, pg=18, **overrides) -> Path:
         payload = {
             "decisionPremise": "1A",
             "sourceCommit": self.spec["source"]["commit"],
             "lockSha256": self.spec["source"]["lockSha256"],
             "target": self.spec["decisionPremise"]["target"],
-            "pgMajor": 18,
+            "pgMajor": pg,
             "enabledFdws": ["auth0_fdw"],
             "sha256": default_sha,
         }
         payload.update(overrides)
-        p = td / "binding.json"
+        p = td / f"binding-pg{pg}.json"
         p.write_text(json.dumps(payload), encoding="utf-8")
         return p
+
+    def _make_bindings(self, td, sha, **last_overrides):
+        return [self._make_binding(td, sha, pg=pg, **(last_overrides if pg == 18 else {}))
+                for pg in (15, 16, 17, 18)]
+
+    @staticmethod
+    def _binding_args(paths):
+        return [arg for path in paths for arg in ("--binding", str(path))]
 
     def test_spec_premise_pins_and_procedures(self):
         premise = self.spec["decisionPremise"]
@@ -84,10 +94,10 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
             td = Path(td)
             orig = td / "notice.txt"
             orig.write_bytes(b"notice\n")
-            binding = self._make_binding(td, hashlib.sha256(b"notice\n").hexdigest())
+            bindings = self._binding_args(self._make_bindings(td, hashlib.sha256(b"notice\n").hexdigest()))
             self.assertNotEqual(run_cli("--pg", "18", "--original", str(orig)).returncode, 0)
-            self.assertNotEqual(run_cli("--pg", "18", "--binding", str(binding)).returncode, 0)
-            self.assertNotEqual(run_cli("--original", str(orig), "--binding", str(binding)).returncode, 0)
+            self.assertNotEqual(run_cli("--pg", "18", *bindings).returncode, 0)
+            self.assertNotEqual(run_cli("--original", str(orig), *bindings).returncode, 0)
             out_dir = td / "out"
             self.assertNotEqual(run_cli("--pg", "18", "--output-dir", str(out_dir)).returncode, 0)
             self.assertFalse(out_dir.exists())
@@ -102,16 +112,16 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
 
             sym = td / "sym.txt"
             sym.symlink_to(orig)
-            good_binding = self._make_binding(td, sha)
+            good_bindings = self._binding_args(self._make_bindings(td, sha))
             self.assertNotEqual(
-                run_cli("--pg", "18", "--original", str(sym), "--binding", str(good_binding)).returncode, 0
+                run_cli("--pg", "18", "--original", str(sym), *good_bindings).returncode, 0
             )
 
             empty = td / "empty.txt"
             empty.write_bytes(b"")
-            empty_binding = self._make_binding(td, hashlib.sha256(b"").hexdigest())
+            empty_bindings = self._binding_args(self._make_bindings(td, hashlib.sha256(b"").hexdigest()))
             self.assertNotEqual(
-                run_cli("--pg", "18", "--original", str(empty), "--binding", str(empty_binding)).returncode, 0
+                run_cli("--pg", "18", "--original", str(empty), *empty_bindings).returncode, 0
             )
 
             for bad_kwargs in (
@@ -119,11 +129,14 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
                 {"pgMajor": 17},
                 {"enabledFdws": ["auth0_fdw", "s3_fdw"]},
                 {"sourceCommit": "0" * 40},
+                {"lockSha256": "0" * 64},
+                {"target": "x86_64-unknown-linux-gnu"},
+                {"pgMajor": 18.0},
                 {"sha256": "0" * 64},
             ):
-                b = self._make_binding(td, sha, **bad_kwargs)
+                bindings = self._binding_args(self._make_bindings(td, sha, **bad_kwargs))
                 out_dir = td / f"out_{list(bad_kwargs.keys())[0]}"
-                r = run_cli("--pg", "18", "--original", str(orig), "--binding", str(b), "--output-dir", str(out_dir))
+                r = run_cli("--pg", "18", "--original", str(orig), *bindings, "--output-dir", str(out_dir))
                 self.assertNotEqual(r.returncode, 0)
                 self.assertFalse(out_dir.exists())
 
@@ -134,14 +147,15 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
             data = b"Apache-2.0 [{\"crate\":\"auth0\"}]\nFull notice text\n"
             orig.write_bytes(data)
             sha = hashlib.sha256(data).hexdigest()
-            binding = self._make_binding(td, sha, pgMajor=16)
+            bindings = self._binding_args(self._make_bindings(td, sha))
 
             out_dir = td / "materialized"
-            r = run_cli("--pg", "16", "--original", str(orig), "--binding", str(binding), "--output-dir", str(out_dir))
+            r = run_cli("--pg", "16", "--original", str(orig), *bindings, "--output-dir", str(out_dir))
             self.assertEqual(r.returncode, 0, r.stderr)
             d = json.loads(r.stdout)
             self.assertTrue(d["bundleCandidateEmitted"])
             self.assertTrue(d["originalIdentityCompared"])
+            self.assertEqual(d["verifiedBindingPgMajors"], [15, 16, 17, 18])
             self.assertEqual(d["noticeSha256"], sha)
             self.assertEqual(d["candidateLicenseFile"]["sha256"], sha)
             self.assertEqual(d["candidateZipRow"]["destination"], "THIRD-PARTY-NOTICES.md")
@@ -155,7 +169,7 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
             self.assertEqual(ext["decisionPremise"], "1A")
             self.assertFalse(ext["ownerSelectionConfirmed"])
             # Refuses to overwrite existing directory
-            r2 = run_cli("--pg", "16", "--original", str(orig), "--binding", str(binding), "--output-dir", str(out_dir))
+            r2 = run_cli("--pg", "16", "--original", str(orig), *bindings, "--output-dir", str(out_dir))
             self.assertNotEqual(r2.returncode, 0)
 
 
@@ -176,14 +190,15 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
+            bindings = self._binding_args([sup / f"binding-pg{pg}.json" for pg in (15, 16, 17, 18)])
             for pg in (15, 16, 17, 18):
-                binding = sup / f"binding-pg{pg}.json"
                 out_dir = td / f"pg{pg}"
-                r = run_cli("--pg", str(pg), "--original", str(orig), "--binding", str(binding), "--output-dir", str(out_dir))
+                r = run_cli("--pg", str(pg), "--original", str(orig), *bindings, "--output-dir", str(out_dir))
                 self.assertEqual(r.returncode, 0, r.stderr)
                 d = json.loads(r.stdout)
                 self.assertTrue(d["bundleCandidateEmitted"])
                 self.assertTrue(d["originalIdentityCompared"])
+                self.assertEqual(d["verifiedBindingPgMajors"], [15, 16, 17, 18])
                 self.assertEqual(d["pgMajor"], pg)
                 self.assertEqual(d["noticeBytes"], len(raw))
                 self.assertEqual(d["noticeSha256"], sha)
@@ -255,6 +270,61 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
             self.assertEqual(row["noticeSha256"], rec["suppliedOriginal"]["sha256"])
             self.assertEqual(row["noticeBytes"], rec["suppliedOriginal"]["bytes"])
             self.assertTrue((CANDIDATE_DIR / row["bindingPath"]).is_file())
+
+    def test_incomplete_or_duplicate_binding_set_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            original = td / "synthetic-notice.txt"
+            original.write_bytes(b"synthetic test only\n")
+            sha = hashlib.sha256(original.read_bytes()).hexdigest()
+            four = self._make_bindings(td, sha)
+            # The exact previously accepted PG16-only case and other incomplete
+            # sets; an explicit duplicate is not a complete four-PG set either.
+            cases = ([four[1]], four[:2], four[:3], [four[0], four[1], four[2], four[2]])
+            for i, bindings in enumerate(cases):
+                output = td / f"rejected-{i}"
+                r = run_cli("--pg", "16", "--original", str(original),
+                            *self._binding_args(bindings), "--output-dir", str(output))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertFalse(output.exists())
+                self.assertEqual(r.stdout, "")
+
+    def test_equal_license_text_tie_order_keeps_supplied_notice_sha(self):
+        # Reconstruct only projected inputs from the already supplied public
+        # NOTICE. This is not a new cargo-about generation or closure claim.
+        renderer_spec = importlib.util.spec_from_file_location("notice_renderer_review", CLI_PATH)
+        apply_1a = importlib.util.module_from_spec(renderer_spec)
+        renderer_spec.loader.exec_module(apply_1a)
+        raw = (CANDIDATE_DIR / "supplied-notice/THIRD_PARTY_NOTICES.txt").read_bytes()
+        text = raw.decode("utf-8")
+        headers = list(re.finditer(r'^([\w.+-]+) (\[\{"name":.*\}\])$', text, re.M))
+        self.assertEqual(len(headers), 121)
+        rows = []
+        for i, match in enumerate(headers):
+            end = headers[i+1].start() if i+1<len(headers) else len(text)
+            rows.append({"id": match[1], "text": text[match.end()+1:end].rstrip("\n"),
+                         "used_by": [{"crate": crate} for crate in json.loads(match[2])]})
+        # The two exact blocks found in the supplied original have identical
+        # license ID and text but different projected crate sets (1 vs 29).
+        a, b = rows[102:104]
+        self.assertEqual((a["id"], a["text"]), (b["id"], b["text"]))
+        self.assertEqual([len(a["used_by"]), len(b["used_by"])], [1, 29])
+        expected = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(apply_1a.render_deterministic_notice({"licenses": rows}), raw)
+        rows[102], rows[103] = rows[103], rows[102]
+        swapped = apply_1a.render_deterministic_notice({"licenses": rows})
+        self.assertEqual(swapped, raw)
+        self.assertEqual(hashlib.sha256(swapped).hexdigest(), expected)
+        # Same projection after reversing all records/used_by and converting
+        # to another host's line endings/paths.
+        rows.reverse()
+        for row in rows:
+            row["text"] = row["text"].replace("\n", "\r\n") + "\r\n"
+            row["used_by"].reverse()
+            for entry in row["used_by"]:
+                entry["crate"]["manifest_path"] = "C:\\fixture\\" + entry["crate"]["name"]
+        self.assertEqual(apply_1a.render_deterministic_notice({"licenses": rows}), raw)
+
 
 if __name__ == "__main__":
     unittest.main()
