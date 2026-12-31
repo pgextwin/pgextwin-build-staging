@@ -1,0 +1,154 @@
+name: credcheck v6.1 update candidate verify (staging only, unsigned)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "extensions/credcheck/**"
+      - ".github/workflows/credcheck-v61-update-verify.yml"
+permissions:
+  contents: read
+jobs:
+  apply-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Patch applies to pinned upstream v6.1 and license matches
+        run: |
+          git clone -q https://github.com/HexaCluster/credcheck.git /tmp/upstream
+          git -C /tmp/upstream checkout -q 24e3777212c9117676203ebecf078e8a8cc9169c
+          git -C /tmp/upstream apply --check "$GITHUB_WORKSPACE/extensions/credcheck/patches/win32-msvc-compat.patch"
+          git -C /tmp/upstream apply "$GITHUB_WORKSPACE/extensions/credcheck/patches/win32-msvc-compat.patch"
+          git -C /tmp/upstream apply --reverse --check "$GITHUB_WORKSPACE/extensions/credcheck/patches/win32-msvc-compat.patch"
+          cmp /tmp/upstream/LICENSE "$GITHUB_WORKSPACE/extensions/credcheck/licenses/LICENSE"
+          test "$(ls /tmp/upstream/updates/*.sql | wc -l)" = "27"
+          test -f /tmp/upstream/sql/credcheck--6.1.0.sql
+          test -f /tmp/upstream/updates/credcheck--6.0.0--6.1.0.sql
+          grep -q "default_version = '6.1.0'" /tmp/upstream/credcheck.control
+          echo "apply/reverse-check + license + SQL roster OK"
+          git -C /tmp/upstream diff --stat
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.meta.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate test contract
+        run: |
+          python3 -m pip install --disable-pip-version-check "jsonschema>=4,<5"
+          python3 scripts/validate-test-contract.py \
+            --schema schema/test-contract.schema.json \
+            --contract extensions/credcheck/tests/test-contract.json \
+            --extension-config extensions/credcheck/extension.json \
+            --repository-root extensions/credcheck
+      - name: Resolve matrix
+        id: meta
+        shell: pwsh
+        run: |
+          & "./scripts/resolve-matrix.ps1" `
+            -ExtensionConfigPath "extensions/credcheck/extension.json" `
+            -PostgreSqlConfigPath "metadata/postgresql.json"
+  build:
+    name: credcheck 6.1 / PostgreSQL ${{ matrix.major }} / Windows x64
+    needs: matrix
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
+    steps:
+      - name: Preserve exact source bytes
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.symlinks false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Checkout pinned upstream v6.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: HexaCluster/credcheck
+          ref: 24e3777212c9117676203ebecf078e8a8cc9169c
+          path: upstream
+          persist-credentials: false
+      - name: Install PostgreSQL ${{ matrix.major }}
+        shell: pwsh
+        run: |
+          & "./scripts/install-postgresql.ps1" `
+            -Major ([int]"${{ matrix.major }}") `
+            -ChocolateyPackage "${{ matrix.chocolateyPackage }}" `
+            -ChocolateyVersion "${{ matrix.chocolateyVersion }}" `
+            -TestPort ([int]"${{ matrix.testPort }}")
+      - name: Install package metadata schema validator
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check "jsonschema>=4,<5"
+      - name: Build, smoke-test and finalize candidate package (unsigned)
+        shell: pwsh
+        env:
+          MATRIX_ROW: ${{ toJSON(matrix) }}
+        run: |
+          & "./scripts/invoke-central-build.ps1" `
+            -BuildInfraDir $PWD.Path `
+            -SourceDir $PWD.Path `
+            -UpstreamDir (Join-Path $PWD.Path "upstream") `
+            -ExtensionPath "extensions/credcheck" `
+            -ExtensionConfigPath "extensions/credcheck/extension.json" `
+            -ExtensionName credcheck `
+            -UpstreamRepository HexaCluster/credcheck `
+            -MatrixJson $env:MATRIX_ROW `
+            -PackagingRepository $env:GITHUB_REPOSITORY `
+            -BuildRepository $env:GITHUB_REPOSITORY `
+            -BuildCommit $env:GITHUB_SHA `
+            -BuildMode "normal" `
+            -ReusableWorkflow ".github/workflows/credcheck-v61-update-verify.yml" `
+            -VerifyLicense $true `
+            -ExpectedUpstreamCommit "24e3777212c9117676203ebecf078e8a8cc9169c" `
+            -ValidateMetadata
+      - name: Inspect ZIP roster and write receipt
+        shell: pwsh
+        env:
+          PG_MAJOR: ${{ matrix.major }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zips = @(Get-ChildItem -Path dist -Filter "*.zip" -File)
+          if ($zips.Count -ne 1) { throw "Expected exactly one ZIP, found $($zips.Count)" }
+          $zip = $zips[0]
+          python scripts/validate-package-metadata.py --schema schema/package-info.schema.json --zip $zip.FullName
+          if ($LASTEXITCODE -ne 0) { throw "PACKAGE-INFO.json validation failed" }
+          $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            $names = @($archive.Entries | Where-Object { !$_.FullName.EndsWith('/') } | ForEach-Object FullName | Sort-Object)
+            foreach ($required in @('lib/credcheck.dll','share/extension/credcheck.control','share/extension/credcheck--6.1.0.sql','share/extension/credcheck--6.0.0--6.1.0.sql','LICENSE','PACKAGE-INFO.txt','PACKAGE-INFO.json')) {
+              if ($required -cnotin $names) { throw "ZIP missing $required" }
+            }
+            $updates = @($names | Where-Object { $_ -match '^share/extension/credcheck--.+--.+\.sql$' })
+            if ($updates.Count -ne 27) { throw "Expected 27 update SQL files, found $($updates.Count)" }
+            $infoEntry = $archive.GetEntry('PACKAGE-INFO.txt')
+            $reader = [IO.StreamReader]::new($infoEntry.Open())
+            try { $info = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            if ($info -match '(?i)TODO|TBD|placeholder|example\.invalid|6\.0\.0') { throw "PACKAGE-INFO.txt contains placeholder or stale 6.0.0" }
+            if ($info -notmatch '6\.1') { throw "PACKAGE-INFO.txt does not mention 6.1" }
+          } finally { $archive.Dispose() }
+          $receipt = [ordered]@{
+            extension = 'credcheck'; upstreamRef = 'v6.1'
+            upstreamCommit = '24e3777212c9117676203ebecf078e8a8cc9169c'
+            pgMajor = [int]$env:PG_MAJOR; headSha = $env:GITHUB_SHA; runId = $env:GITHUB_RUN_ID
+            zipName = $zip.Name; zipBytes = $zip.Length
+            zipSha256 = (Get-FileHash -LiteralPath $zip.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            zipEntries = $names; updateSqlCount = $updates.Count
+            smoke = 'pass (invoke-central-build)'; signature = $false; formalInclusion = $false
+          }
+          $receipt | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath "dist/credcheck-pg$env:PG_MAJOR-receipt.json" -Encoding utf8NoBOM
+          $receipt | ConvertTo-Json -Depth 5 | Write-Host
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: credcheck-v61-pg${{ matrix.major }}-candidate-${{ github.run_id }}
+          path: |
+            dist/*.zip
+            dist/*-receipt.json
+          if-no-files-found: error
+          retention-days: 14
