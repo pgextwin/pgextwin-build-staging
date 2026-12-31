@@ -1,0 +1,319 @@
+{
+  "schema": "pgextwin.wrappers-1a-apply-input/v1",
+  "extension": "wrappers",
+  "candidateOnly": true,
+  "productAcceptance": false,
+  "formalInclusion": false,
+  "formalRedistribution": false,
+  "decisionPremise": {
+    "option": "1A",
+    "ownerApprovalRequired": true,
+    "ownerSelectionConfirmed": false,
+    "enabledFdws": [
+      "auth0_fdw"
+    ],
+    "pgMajors": [
+      15,
+      16,
+      17,
+      18
+    ],
+    "pg19ExcludedExperimentalOnly": true,
+    "target": "x86_64-pc-windows-msvc",
+    "appliesOnlyIfOwnerSelects1A": true
+  },
+  "source": {
+    "repository": "supabase/wrappers",
+    "tag": "v0.6.4",
+    "version": "0.6.4",
+    "commit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
+    "manifestPath": "wrappers/Cargo.toml",
+    "manifestGitBlob": "1416362ae7142ca22b4de586c96d2552f88c0e44",
+    "rootManifestGitBlob": "2d6eea2e36f6c678d7d3725c269c322a58588765",
+    "controlPath": "wrappers/wrappers.control",
+    "controlGitBlob": "c54c96b9fa9f43ea5598bd64f07255b564392f2a",
+    "lockGitBlob": "1f955750795758aa191e42d12e248fdb85c7ec24",
+    "lockSha256": "4435cc26b5ab4b9a6280fcb35aed78f4efd008c3512403b7716326567ac275fb",
+    "lockPackages": 1010
+  },
+  "reusedStagingEvidence": {
+    "decisionHandoffPr": 2116,
+    "decisionHandoffHead": "798821f40569ab3ab71614677826cf0941a56264",
+    "centralAdapterPr": 1897,
+    "centralAdapterCommit": "277054c391c7b43d349dd630ceb0df82c449f4a5",
+    "centralAdapterRunPg18": 52443758740,
+    "k4MaterializerPr": 1894,
+    "k4MaterializerCommit": "d95beaa0432d724041413e5205fd5ba9e0d99fea",
+    "priorAuth0Runs": {
+      "15": {
+        "pr": 1852,
+        "head": "49531ea2365cede4da893238fb362ab92348d184",
+        "run": 52374616587
+      },
+      "16": {
+        "pr": 1851,
+        "head": "990f59aaaf3c372963e14fc5f0e449b4673090b6",
+        "run": 52374610474
+      },
+      "17": {
+        "pr": 1847,
+        "head": "518a5ac97296e357f40b80219f179f033248ff1c",
+        "run": 52373730604
+      },
+      "18": {
+        "pr": 1836,
+        "head": "ef10e47c9af66d15ccc6c30387607af4745302bd",
+        "run": 52366182325
+      }
+    }
+  },
+  "noticeGenerationAndSupply": {
+    "failClosedWithoutOriginal": true,
+    "expectedNoticeSha256FromHistoricalReceipts": false,
+    "generatedPath": "Release/THIRD_PARTY_NOTICES.txt",
+    "repositoryPath": "licenses/THIRD-PARTY-NOTICES.md",
+    "zipDestination": "THIRD-PARTY-NOTICES.md",
+    "pinnedTools": {
+      "rust": "1.97.1",
+      "cargoPgrx": "0.19.2",
+      "cargoAbout": "0.9.3",
+      "cargoDeny": "0.22.3"
+    },
+    "acceptedSpdx": [
+      "MIT",
+      "Apache-2.0",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "ISC",
+      "Zlib",
+      "Unicode-3.0",
+      "Unicode-DFS-2016",
+      "BSL-1.0",
+      "CC0-1.0",
+      "Unlicense",
+      "0BSD",
+      "MPL-2.0",
+      "PostgreSQL",
+      "OpenSSL",
+      "NCSA"
+    ],
+    "generationSteps": [
+      {
+        "step": 1,
+        "action": "checkout_pinned_upstream",
+        "command": "git checkout 1f5b3f6905bd5b2c5d0299957c374994297cf373",
+        "verify": "Cargo.lock sha256 == 4435cc26b5ab4b9a6280fcb35aed78f4efd008c3512403b7716326567ac275fb (1010 packages)"
+      },
+      {
+        "step": 2,
+        "action": "bind_local_apache_metadata_in_scratch",
+        "note": "Copy root LICENSE to wrappers/LICENSE and add license = \"Apache-2.0\" under [package] in wrappers/Cargo.toml without altering Cargo.lock (matches #1897 adapter.ps1)."
+      },
+      {
+        "step": 3,
+        "action": "generate_about_json_and_check_deny",
+        "commands": [
+          "cargo about generate --locked --offline --fail --manifest-path wrappers/Cargo.toml --config about.toml --target x86_64-pc-windows-msvc --no-default-features --features pg<MAJOR>,auth0_fdw --format json --output-file about.json",
+          "cargo deny --manifest-path wrappers/Cargo.toml --target x86_64-pc-windows-msvc --no-default-features --features pg<MAJOR>,auth0_fdw --exclude-dev --locked --offline --config deny.toml check licenses"
+        ]
+      },
+      {
+        "step": 4,
+        "action": "render_notice_bytes_and_record_binding",
+        "format": "For each license in about.json: ($lic.id + ' ' + ($lic.used_by | ConvertTo-Json -Depth 10 -Compress) + LF + $lic.text + LF) -> Release/THIRD_PARTY_NOTICES.txt",
+        "bindingSchema": {
+          "decisionPremise": "1A",
+          "sourceCommit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
+          "lockSha256": "4435cc26b5ab4b9a6280fcb35aed78f4efd008c3512403b7716326567ac275fb",
+          "target": "x86_64-pc-windows-msvc",
+          "pgMajor": "<15|16|17|18>",
+          "enabledFdws": [
+            "auth0_fdw"
+          ],
+          "sha256": "<64-hex-sha256-of-supplied-original>"
+        }
+      },
+      {
+        "step": 5,
+        "action": "supply_to_apply_1a",
+        "command": "python3 candidate/wrappers-1a-auth0-pg15-18-apply-input-v1/apply_1a.py --pg <MAJOR> --original <local-THIRD_PARTY_NOTICES.txt> --binding <local-binding.json> [--output-dir <new-dir>]"
+      }
+    ],
+    "sourceLicensesAlreadyPinned": [
+      {
+        "upstreamPath": "LICENSE",
+        "repositoryPath": "licenses/LICENSE",
+        "destination": "LICENSE",
+        "gitBlob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "bytes": 11357
+      },
+      {
+        "upstreamPath": "supabase-wrappers/LICENSE",
+        "repositoryPath": "licenses/LICENSE-supabase-wrappers",
+        "destination": "LICENSES/supabase-wrappers/LICENSE",
+        "gitBlob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "bytes": 11357
+      },
+      {
+        "upstreamPath": "supabase-wrappers-macros/LICENSE",
+        "repositoryPath": "licenses/LICENSE-supabase-wrappers-macros",
+        "destination": "LICENSES/supabase-wrappers-macros/LICENSE",
+        "gitBlob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+        "bytes": 11357
+      }
+    ]
+  },
+  "postShaMatchSteps": [
+    {
+      "step": 1,
+      "action": "stage_verified_1a_definition",
+      "detail": "Place verified licenses/THIRD-PARTY-NOTICES.md alongside the 3 pinned Apache-2.0 source licenses and the materialized extension.1a.candidate.json (with origin=build K4 entry and THIRD-PARTY-NOTICES.md zip row) into the central build overlay."
+    },
+    {
+      "step": 2,
+      "action": "run_central_4slot_verify",
+      "detail": "Run existing central adapter + K4 license verification (-VerifyLicense $true) + smoke test across PG15, PG16, PG17, PG18 (auth0_fdw standalone) and confirm generated Release/THIRD_PARTY_NOTICES.txt matches supplied sha256."
+    },
+    {
+      "step": 3,
+      "action": "owner_formal_apply",
+      "detail": "After owner approval of 1A and 4-slot receipt review, apply definition to pgextwin/build, run formal signed build, and apply to pgextwin/catalog."
+    }
+  ],
+  "extensionBase1A": {
+    "schemaVersion": 1,
+    "name": "wrappers",
+    "candidateOnly": true,
+    "upstream": {
+      "repository": "supabase/wrappers",
+      "ref": "v0.6.4",
+      "version": "0.6.4",
+      "controlVersion": "0.6.4",
+      "commit": "1f5b3f6905bd5b2c5d0299957c374994297cf373"
+    },
+    "postgresql": {
+      "majors": [
+        15,
+        16,
+        17,
+        18
+      ]
+    },
+    "windows": {
+      "architecture": "x64",
+      "target": "x86_64-pc-windows-msvc",
+      "requiresSharedPreloadLibraries": false
+    },
+    "build": {
+      "kind": "pgrx",
+      "pgrxVersion": "0.19.2",
+      "rustVersion": "1.97.1",
+      "distribution": "dll-sql",
+      "noDefaultFeatures": true,
+      "enabledFdws": [
+        "auth0_fdw"
+      ],
+      "cargoFeaturesByMajor": {
+        "15": [
+          "pg15",
+          "auth0_fdw"
+        ],
+        "16": [
+          "pg16",
+          "auth0_fdw"
+        ],
+        "17": [
+          "pg17",
+          "auth0_fdw"
+        ],
+        "18": [
+          "pg18",
+          "auth0_fdw"
+        ]
+      }
+    },
+    "adapter": {
+      "path": "adapter.ps1"
+    },
+    "license": {
+      "spdx": "Apache-2.0",
+      "verifyAgainstUpstream": true,
+      "files": [
+        {
+          "repositoryPath": "licenses/LICENSE",
+          "upstreamPath": "LICENSE"
+        },
+        {
+          "repositoryPath": "licenses/LICENSE-supabase-wrappers",
+          "upstreamPath": "supabase-wrappers/LICENSE"
+        },
+        {
+          "repositoryPath": "licenses/LICENSE-supabase-wrappers-macros",
+          "upstreamPath": "supabase-wrappers-macros/LICENSE"
+        }
+      ]
+    },
+    "packaging": {
+      "files": [
+        {
+          "source": "buildOutput",
+          "path": "Release/wrappers-0.6.4.dll",
+          "destination": "lib/wrappers-0.6.4.dll",
+          "targets": [
+            "install",
+            "zip"
+          ]
+        },
+        {
+          "source": "buildOutput",
+          "path": "Release/wrappers.control",
+          "destination": "share/extension/wrappers.control",
+          "targets": [
+            "install",
+            "zip"
+          ]
+        },
+        {
+          "source": "buildOutput",
+          "path": "Release/wrappers--0.6.4.sql",
+          "destination": "share/extension/wrappers--0.6.4.sql",
+          "targets": [
+            "install",
+            "zip"
+          ]
+        },
+        {
+          "source": "license",
+          "path": "licenses/LICENSE",
+          "destination": "LICENSE",
+          "targets": [
+            "zip"
+          ]
+        },
+        {
+          "source": "license",
+          "path": "licenses/LICENSE-supabase-wrappers",
+          "destination": "LICENSES/supabase-wrappers/LICENSE",
+          "targets": [
+            "zip"
+          ]
+        },
+        {
+          "source": "license",
+          "path": "licenses/LICENSE-supabase-wrappers-macros",
+          "destination": "LICENSES/supabase-wrappers-macros/LICENSE",
+          "targets": [
+            "zip"
+          ]
+        }
+      ]
+    },
+    "tests": {
+      "contract": "tests/test-contract.json",
+      "smokeTest": "tests/smoke-test.ps1"
+    }
+  }
+}

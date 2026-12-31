@@ -1,0 +1,163 @@
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+CANDIDATE_DIR = Path(__file__).resolve().parent
+SPEC_PATH = CANDIDATE_DIR / "apply-input-1a.json"
+CLI_PATH = CANDIDATE_DIR / "apply_1a.py"
+
+
+def run_cli(*args):
+    return subprocess.run(
+        [sys.executable, "-B", str(CLI_PATH), *args],
+        capture_output=True,
+        text=True,
+    )
+
+
+class Wrappers1AApplyInputTest(unittest.TestCase):
+    def setUp(self):
+        self.spec = json.loads(SPEC_PATH.read_text(encoding="utf-8"))
+
+    def _make_binding(self, td: Path, default_sha: str, **overrides) -> Path:
+        payload = {
+            "decisionPremise": "1A",
+            "sourceCommit": self.spec["source"]["commit"],
+            "lockSha256": self.spec["source"]["lockSha256"],
+            "target": self.spec["decisionPremise"]["target"],
+            "pgMajor": 18,
+            "enabledFdws": ["auth0_fdw"],
+            "sha256": default_sha,
+        }
+        payload.update(overrides)
+        p = td / "binding.json"
+        p.write_text(json.dumps(payload), encoding="utf-8")
+        return p
+
+    def test_spec_premise_pins_and_procedures(self):
+        premise = self.spec["decisionPremise"]
+        self.assertEqual(premise["option"], "1A")
+        self.assertTrue(premise["ownerApprovalRequired"])
+        self.assertFalse(premise["ownerSelectionConfirmed"])
+        self.assertEqual(premise["enabledFdws"], ["auth0_fdw"])
+        self.assertEqual(premise["pgMajors"], [15, 16, 17, 18])
+        self.assertTrue(premise["pg19ExcludedExperimentalOnly"])
+        self.assertTrue(self.spec["noticeGenerationAndSupply"]["failClosedWithoutOriginal"])
+        self.assertFalse(self.spec["noticeGenerationAndSupply"]["expectedNoticeSha256FromHistoricalReceipts"])
+        self.assertGreaterEqual(len(self.spec["noticeGenerationAndSupply"]["generationSteps"]), 5)
+        self.assertEqual(len(self.spec["postShaMatchSteps"]), 3)
+        # Base template must not pre-populate THIRD-PARTY-NOTICES.md
+        lic_paths = [f["repositoryPath"] for f in self.spec["extensionBase1A"]["license"]["files"]]
+        self.assertNotIn("licenses/THIRD-PARTY-NOTICES.md", lic_paths)
+
+    def test_no_args_fail_closed(self):
+        r = run_cli()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = json.loads(r.stdout)
+        self.assertEqual(d["decisionPremise"], "1A")
+        self.assertFalse(d["ownerSelectionConfirmed"])
+        self.assertFalse(d["bundleCandidateEmitted"])
+        self.assertIsNone(d["candidateLicenseFile"])
+        self.assertIsNone(d["candidateZipRow"])
+        self.assertIsNone(d["candidateExtensionJson"])
+
+    def test_pg_only_without_original_fail_closed(self):
+        for pg in ("15", "16", "17", "18"):
+            r = run_cli("--pg", pg)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            d = json.loads(r.stdout)
+            self.assertEqual(d["pgMajor"], int(pg))
+            self.assertFalse(d["bundleCandidateEmitted"])
+            self.assertIsNone(d["candidateExtensionJson"])
+
+    def test_rejects_out_of_scope_pg(self):
+        for pg in ("14", "19"):
+            r = run_cli("--pg", pg)
+            self.assertNotEqual(r.returncode, 0)
+
+    def test_rejects_half_pair_and_output_dir_without_original(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            orig = td / "notice.txt"
+            orig.write_bytes(b"notice\n")
+            binding = self._make_binding(td, hashlib.sha256(b"notice\n").hexdigest())
+            self.assertNotEqual(run_cli("--pg", "18", "--original", str(orig)).returncode, 0)
+            self.assertNotEqual(run_cli("--pg", "18", "--binding", str(binding)).returncode, 0)
+            self.assertNotEqual(run_cli("--original", str(orig), "--binding", str(binding)).returncode, 0)
+            out_dir = td / "out"
+            self.assertNotEqual(run_cli("--pg", "18", "--output-dir", str(out_dir)).returncode, 0)
+            self.assertFalse(out_dir.exists())
+
+    def test_rejects_symlink_empty_and_mismatched_binding(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            orig = td / "notice.txt"
+            data = b"verified-notice-bytes\n"
+            orig.write_bytes(data)
+            sha = hashlib.sha256(data).hexdigest()
+
+            sym = td / "sym.txt"
+            sym.symlink_to(orig)
+            good_binding = self._make_binding(td, sha)
+            self.assertNotEqual(
+                run_cli("--pg", "18", "--original", str(sym), "--binding", str(good_binding)).returncode, 0
+            )
+
+            empty = td / "empty.txt"
+            empty.write_bytes(b"")
+            empty_binding = self._make_binding(td, hashlib.sha256(b"").hexdigest())
+            self.assertNotEqual(
+                run_cli("--pg", "18", "--original", str(empty), "--binding", str(empty_binding)).returncode, 0
+            )
+
+            for bad_kwargs in (
+                {"decisionPremise": "1B"},
+                {"pgMajor": 17},
+                {"enabledFdws": ["auth0_fdw", "s3_fdw"]},
+                {"sourceCommit": "0" * 40},
+                {"sha256": "0" * 64},
+            ):
+                b = self._make_binding(td, sha, **bad_kwargs)
+                out_dir = td / f"out_{list(bad_kwargs.keys())[0]}"
+                r = run_cli("--pg", "18", "--original", str(orig), "--binding", str(b), "--output-dir", str(out_dir))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertFalse(out_dir.exists())
+
+    def test_valid_original_emits_and_materializes_without_approval(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            orig = td / "notice.txt"
+            data = b"Apache-2.0 [{\"crate\":\"auth0\"}]\nFull notice text\n"
+            orig.write_bytes(data)
+            sha = hashlib.sha256(data).hexdigest()
+            binding = self._make_binding(td, sha, pgMajor=16)
+
+            out_dir = td / "materialized"
+            r = run_cli("--pg", "16", "--original", str(orig), "--binding", str(binding), "--output-dir", str(out_dir))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            d = json.loads(r.stdout)
+            self.assertTrue(d["bundleCandidateEmitted"])
+            self.assertTrue(d["originalIdentityCompared"])
+            self.assertEqual(d["noticeSha256"], sha)
+            self.assertEqual(d["candidateLicenseFile"]["sha256"], sha)
+            self.assertEqual(d["candidateZipRow"]["destination"], "THIRD-PARTY-NOTICES.md")
+            self.assertTrue(d["candidateOnly"])
+            self.assertFalse(d["ownerSelectionConfirmed"])
+            self.assertFalse(d["formalInclusion"])
+            self.assertFalse(d["formalRedistribution"])
+            self.assertEqual((out_dir / "licenses/THIRD-PARTY-NOTICES.md").read_bytes(), data)
+            ext = json.loads((out_dir / "extension.1a.candidate.json").read_text(encoding="utf-8"))
+            self.assertTrue(ext["aggregateNoticeOriginalSupplied"])
+            self.assertEqual(ext["decisionPremise"], "1A")
+            self.assertFalse(ext["ownerSelectionConfirmed"])
+            # Refuses to overwrite existing directory
+            r2 = run_cli("--pg", "16", "--original", str(orig), "--binding", str(binding), "--output-dir", str(out_dir))
+            self.assertNotEqual(r2.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
