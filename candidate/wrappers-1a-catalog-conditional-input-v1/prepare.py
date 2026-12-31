@@ -26,6 +26,7 @@ META = "site/data/package-meta.json"
 JA = "site/data/package-summaries-ja.json"
 CATS = "site/data/package-categories.json"
 LIMIT = "site/data/package-limitations.json"
+SUMMARIES = "site/data/catalog-summaries.json"
 
 def read(root, path):
     return json.loads((root / path).read_bytes())
@@ -146,6 +147,20 @@ def count_edits(root, new):
         return line
     out[f]="".join(site_line(line) for line in original.splitlines(keepends=True))
     out[f]=replace_once(out[f],"i.get('category')=='in-progress')==2",f"i.get('category')=='in-progress')=={ongoing}")
+    noninc_copy_files = [
+        ("site/en/docs/faq.md", 1),
+        ("site/ja/docs/faq.md", 2),
+        ("site/en/docs/terms.md", 1),
+        ("site/ja/docs/terms.md", 1),
+        ("docs/website/website-copy-en.md", 2),
+        ("docs/website/website-copy-ja.md", 2),
+        (".github/ISSUE_TEMPLATE/feature_request_en.md", 1),
+    ]
+    for f, expected_hits in noninc_copy_files:
+        original = (root / f).read_text(encoding="utf-8")
+        if len(re.findall(r"(?<!\d)23(?!\d)", original)) != expected_hits:
+            raise ValueError("Non-included count preimage changed: " + f)
+        out[f] = re.sub(r"(?<!\d)23(?!\d)", str(non), original)
     f=".github/workflows/validate.yml"
     out[f]=numbers((root/f).read_text(encoding="utf-8"))
     out[VERIFIER]=live_verifier((root/VERIFIER).read_text(encoding="utf-8"))
@@ -200,10 +215,26 @@ def prepare(root, build, completed):
     for f,key,value in [(META,"packages",site["meta"]),(JA,"summaries",site["summaryJa"]),
                          (CATS,"packages",site["legacyCategories"])]:
         doc=read(root,f);doc[key][NAME]=value;docs[f]=doc
-    if site.get("limitations") is not None:
-        doc=read(root,LIMIT);doc["packages"][NAME]=site["limitations"];docs[LIMIT]=doc
+    lim=site.get("limitations")
+    if (not isinstance(lim,dict)
+        or not isinstance(lim.get("en"),str) or not lim["en"].strip() or "auth0_fdw" not in lim["en"]
+        or not isinstance(lim.get("ja"),str) or not lim["ja"].strip() or "auth0_fdw" not in lim["ja"]):
+        raise ValueError("1A auth0_fdw standalone limitation note (reviewedSite.limitations.en/ja) is required")
+    doc=read(root,LIMIT);doc["packages"][NAME]=lim;docs[LIMIT]=doc
+    csum=site.get("catalogSummary")
+    if (not isinstance(csum,dict)
+        or not isinstance(csum.get("summary_en"),str) or not csum["summary_en"].strip()
+        or not isinstance(csum.get("summary_ja"),str) or not csum["summary_ja"].strip()):
+        raise ValueError("1A reviewed catalog summary (reviewedSite.catalogSummary.summary_en/summary_ja) is required")
+    sdoc=read(root,SUMMARIES)
+    matched=[item for item in sdoc["items"] if item.get("id")==NAME]
+    if len(matched)!=1:
+        raise ValueError("Expected single wrappers entry in catalog-summaries.json")
+    matched[0]["summary_en"]=csum["summary_en"]
+    matched[0]["summary_ja"]=csum["summary_ja"]
     output=count_edits(root,new)
     output.update({f:json.dumps(v,ensure_ascii=False,indent=2,sort_keys=True)+"\n" for f,v in docs.items()})
+    output[SUMMARIES]=json.dumps(sdoc,ensure_ascii=False,indent=2)+"\n"
     output[REG]=json.dumps(reg,ensure_ascii=False,sort_keys=True,separators=(",",":"))
     return output,state
 
