@@ -1,0 +1,478 @@
+diff --git a/dotnet/src/PgExtWin.Cli/ExactRelease.cs b/dotnet/src/PgExtWin.Cli/ExactRelease.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a73cebbc24295f3c44b42eb6fce3d71f45bab15a
+--- /dev/null
++++ b/dotnet/src/PgExtWin.Cli/ExactRelease.cs
+@@ -0,0 +1,18 @@
++using System.Globalization;
++using System.Text.RegularExpressions;
++
++namespace PgExtWin.Cli;
++
++internal sealed record ExactRelease(string Version, int Revision)
++{
++    private static readonly Regex SafeVersion = new(@"\A[0-9A-Za-z][0-9A-Za-z._+-]{0,79}\z");
++
++    internal static ExactRelease Parse(string? version, string? revision)
++    {
++        if (version is null || !SafeVersion.IsMatch(version) ||
++            !int.TryParse(revision, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ||
++            number < 1 || revision != number.ToString(CultureInfo.InvariantCulture))
++            throw new V1Error(2, "invalid_argument", "Use both an exact --version and a positive --revision.");
++        return new(version, number);
++    }
++}
+diff --git a/dotnet/src/PgExtWin.Cli/InstallCandidate.cs b/dotnet/src/PgExtWin.Cli/InstallCandidate.cs
+index f904bc4837469e0ae4807742cdb21c2db1045703..84d7e0e03b69d7c6c02261008748890b07e2b16d 100644
+--- a/dotnet/src/PgExtWin.Cli/InstallCandidate.cs
++++ b/dotnet/src/PgExtWin.Cli/InstallCandidate.cs
+@@ -1,6 +1,5 @@
+ using System.Buffers.Binary;
+ using System.Diagnostics;
+-using System.Globalization;
+ using System.IO.Compression;
+ using System.Text.Json;
+ using System.Text.RegularExpressions;
+@@ -22,7 +21,6 @@ internal static class InstallCandidate
+     internal const int MaxAsset = 128 * 1024 * 1024;
+     private const int MaxExpandedInstall = 192 * 1024 * 1024;
+     private const int MaxSingleFile = 96 * 1024 * 1024;
+-    private static readonly Regex SafeVersion = new(@"\A[0-9A-Za-z][0-9A-Za-z._+-]{0,79}\z");
+     private static readonly Regex Component = new(@"\A[A-Za-z0-9][A-Za-z0-9_.+-]{0,119}\z");
+     private static readonly Regex Device = new(@"\A(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])\z", RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+ 
+@@ -52,13 +50,9 @@ internal static class InstallCandidate
+         var origin=values.GetValueOrDefault("--origin");
+         if (origin is not (null or "central" or "external"))
+             throw usage("Install origin must be central or external.");
+-        var version=values.GetValueOrDefault("--version");
+-        var r=values.GetValueOrDefault("--revision");
++        var exact=ExactRelease.Parse(values.GetValueOrDefault("--version"),values.GetValueOrDefault("--revision"));
+         var pg=values.GetValueOrDefault("--pg-config");
+-        if (version is null || !SafeVersion.IsMatch(version) || r is null ||
+-            !int.TryParse(r,NumberStyles.None,CultureInfo.InvariantCulture,out var revision) ||
+-            revision <= 0 || r != revision.ToString(CultureInfo.InvariantCulture) ||
+-            pg is null || !Path.IsPathFullyQualified(pg))
++        if (pg is null || !Path.IsPathFullyQualified(pg))
+             throw usage("Use an exact --version, exact --revision and a fully qualified --pg-config.");
+         var b=values.GetValueOrDefault("--bundle");
+         var c=values.GetValueOrDefault("--cache");
+@@ -68,7 +62,7 @@ internal static class InstallCandidate
+             throw usage("Choose one of --bundle or --cache; offline needs one. --replace requires --apply.");
+         foreach (var p in new[]{b,c,proof})
+             if(p is not null && !Path.IsPathFullyQualified(p)) throw usage("Local input paths must be fully qualified.");
+-        return new(args[1].ToLowerInvariant(),version,revision,pg,b,c,proof,
++        return new(args[1].ToLowerInvariant(),exact.Version,exact.Revision,pg,b,c,proof,
+             flags.Contains("--offline") || b is not null || c is not null,
+             flags.Contains("--apply"),flags.Contains("--replace"),flags.Contains("--json"),origin);
+     }
+@@ -171,9 +165,8 @@ internal static class InstallCandidate
+ 
+     public static V1Item Choose(InstallArguments a,TargetIdentity target,IEnumerable<V1Item> entries)
+     {
+-        var matches=entries.Where(x=>(x.Name==a.Name||x.Aliases.Any(y=>y.Name==a.Name)) &&
+-            x.PgMajor==target.Major && x.Architecture==target.Architecture && x.Version==a.Version &&
+-            x.PackagingRevision==a.Revision).ToArray();
++        var matches=V1Program.SelectSlots(entries,a.Name,target.Major,target.Architecture,
++            new ExactRelease(a.Version,a.Revision)).ToArray();
+         if(matches.Length!=1) throw new V1Error(matches.Length==0?3:2,
+             matches.Length==0?"no_match":"ambiguous_target","Exact package, revision, PG and architecture must match once.");
+         var p=matches[0];
+diff --git a/dotnet/src/PgExtWin.Cli/InstallCommand.cs b/dotnet/src/PgExtWin.Cli/InstallCommand.cs
+index 7b6ba179376e9ef3a6b19b015a1485b96637e64e..8099a51c2f649fc968d4db009dd4514e1dc43457 100644
+--- a/dotnet/src/PgExtWin.Cli/InstallCommand.cs
++++ b/dotnet/src/PgExtWin.Cli/InstallCommand.cs
+@@ -44,7 +44,9 @@ internal static partial class V1Program
+                 AtomicStageGuard.InitializeStageDirectory(temporary);
+                 destination=Path.Combine(temporary,"original");
+                 var get=new V1Args("download",request.Name,Major:target.Major,Arch:target.Architecture);
+-                await StageAsync(get,catalog,[item],destination,token);
++                var (_, buildId) = V1Feed.ConfiguredIds();
++                using var downloader = new PinnedBrowserDownloader(centralRepositoryId: buildId);
++                await StageAsync(get,catalog,[item],destination,downloader,token);
+             }
+             var assetPath=Path.Combine(destination,item.Slot,item.Architecture,item.Name,item.AssetName);
+             var bytes=await InstallCandidate.ReadFileBounded(assetPath,checked((int)item.Bytes),token);
+diff --git a/dotnet/src/PgExtWin.Cli/Program.cs b/dotnet/src/PgExtWin.Cli/Program.cs
+index 68a2a02d9d11387b0e9291f6f33e5e6a812cace0..6707b09b6228c3c1e44dff9b7308aad7395fcf63 100644
+--- a/dotnet/src/PgExtWin.Cli/Program.cs
++++ b/dotnet/src/PgExtWin.Cli/Program.cs
+@@ -14,7 +14,8 @@ internal sealed class V1Error(int exit, string code, string message) : Exception
+ internal sealed record V1Args(string Verb, string? Target = null, bool Bulk = false, bool Json = false,
+     bool Verbose = false, string? Origin = null, int? Major = null, bool AllMajors = false,
+     string? Arch = null,
+-    string? Category = null, string? Query = null, string? Output = null, string[]? ParityFilter = null
++    string? Category = null, string? Query = null, string? Output = null, string[]? ParityFilter = null,
++    ExactRelease? Exact = null
+ #if PGEXTWIN_INSTALL_PLAN
+     , string? Cache = null
+ #endif
+@@ -66,22 +67,17 @@ internal static partial class V1Program
+             }
+ 
+             var catalog = await V1Feed.FetchAsync(cancel.Token);
+-            var items = Choose(options, catalog);
+-            if (items.Length == 0 && options.Verb != "list")
+-                throw new V1Error(3, "no_match", "No packages match the explicit selection.");
+             if (options.Verb == "list")
+             {
++                var items = Choose(options, catalog);
+                 WriteSuccess(options, catalog, items);
+                 return items.Length == 0 ? 3 : 0;
+             }
+ 
+-#if PGEXTWIN_INSTALL_PLAN
+-            var output = Path.GetFullPath(options.Output ?? options.Cache ?? DefaultOutput(options, catalog));
+-#else
+-            var output = Path.GetFullPath(options.Output ?? DefaultOutput(options, catalog));
+-#endif
+-            await StageAsync(options, catalog, items, output, cancel.Token);
+-            WriteSuccess(options, catalog, items, output);
++            var (_, buildId) = V1Feed.ConfiguredIds();
++            using var downloader = new PinnedBrowserDownloader(centralRepositoryId: buildId);
++            var downloaded = await DownloadSelectedAsync(options, catalog, downloader, cancel.Token);
++            WriteSuccess(options, catalog, downloaded.Items, downloaded.Output);
+             return 0;
+         }
+         catch (V1Error e)
+@@ -126,6 +122,7 @@ internal static partial class V1Program
+         if (args.Length == 0 || args[0] is not ("list" or "download" or "verify"))
+             throw Usage("Choose list, download or verify. See --help.");
+         var result = new V1Args(args[0]);
++        string? version = null, revision = null;
+         var seen = new HashSet<string>(StringComparer.Ordinal);
+         for (var i = 1; i < args.Length; i++)
+         {
+@@ -161,6 +158,8 @@ internal static partial class V1Program
+                         throw Usage("Origin must be central, external, standalone or all.");
+                     result = result with { Origin = origin };
+                     break;
++                case "--version" when result.Verb == "download": version = ReadValue(); break;
++                case "--revision" when result.Verb == "download": revision = ReadValue(); break;
+                 case "--arch" when result.Verb != "verify":
+                     var arch = ReadValue();
+                     if (arch != "all" && !V1Feed.Architectures.Contains(arch))
+@@ -209,6 +208,11 @@ internal static partial class V1Program
+         if (result.Output is not null && result.Cache is not null)
+             throw Usage("Use --output or --cache, not both.");
+ #endif
++        if (version is not null || revision is not null)
++        {
++            if (result.Bulk) throw Usage("Exact release selection requires one named package.");
++            result = result with { Exact = ExactRelease.Parse(version, revision) };
++        }
+         if (result.Bulk)
+         {
+             if (result.Target is not null || result.Origin is null || result.Arch is null ||
+@@ -235,17 +239,12 @@ internal static partial class V1Program
+             result = result.Where(x => x.Origin == options.Origin);
+         if (options.Category is not null)
+             result = result.Where(x => x.Category == options.Category);
+-        if (options.Arch is not (null or "all"))
+-            result = result.Where(x => x.Architecture == options.Arch);
+         if (options.Query is string query)
+             result = result.Where(x => x.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 x.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 x.Summary.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 x.Aliases.Any(alias => alias.Name.Contains(query, StringComparison.OrdinalIgnoreCase)));
+-        if (options.Target is string id)
+-            result = result.Where(x => IsNamed(x, id));
+-        if (options.Major is int pg)
+-            result = result.Where(x => x.PgMajor == pg);
++        result = SelectSlots(result, options.Target, options.Major, options.Arch, options.Exact);
+         if (options.Verb == "download" && !options.Bulk && options.Major is null &&
+             result.Any(x => x.PgMajor is not null))
+             throw Usage("A PostgreSQL package requires --pg MAJOR.");
+@@ -267,17 +266,43 @@ internal static partial class V1Program
+         return rows;
+     }
+ 
+-    private static bool IsNamed(V1Item item, string name) =>
+-        item.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
+-        item.Aliases.Any(alias => alias.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
++    internal static IEnumerable<V1Item> SelectSlots(IEnumerable<V1Item> items, string? target,
++        int? major, string? arch, ExactRelease? exact)
++    {
++        if (major is not null) items = items.Where(x => x.PgMajor == major);
++        if (arch is not (null or "all")) items = items.Where(x => x.Architecture == arch);
++        if (target is not null)
++            items = items.Where(x => NamedVersion(x, target) is string listed &&
++                (exact is null || (x.PackagingRevision == exact.Revision && listed == exact.Version)));
++        return items;
++    }
++
++    private static string? NamedVersion(V1Item item, string name) =>
++        item.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ? item.Version :
++        item.Aliases.FirstOrDefault(alias => alias.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Version;
+ 
+     private static string DefaultOutput(V1Args a, V1Catalog feed) =>
+         "pgextwin-" + (a.Bulk ? a.Origin : a.Target?.ToLowerInvariant()) + "-" +
+         (a.Major?.ToString(CultureInfo.InvariantCulture) ?? "all") + "-" +
+         (a.Arch ?? "auto") + "-" + feed.Commit[..12];
+ 
++    internal static async Task<(V1Item[] Items, string Output)> DownloadSelectedAsync(V1Args options,
++        V1Catalog catalog, PinnedBrowserDownloader downloader, CancellationToken token)
++    {
++        var rows = Choose(options, catalog);
++        if (rows.Length == 0)
++            throw new V1Error(3, "no_match", "No packages match the explicit selection.");
++#if PGEXTWIN_INSTALL_PLAN
++        var output = Path.GetFullPath(options.Output ?? options.Cache ?? DefaultOutput(options, catalog));
++#else
++        var output = Path.GetFullPath(options.Output ?? DefaultOutput(options, catalog));
++#endif
++        await StageAsync(options, catalog, rows, output, downloader, token);
++        return (rows, output);
++    }
++
+     private static async Task StageAsync(V1Args options, V1Catalog catalog, V1Item[] rows,
+-        string destination, CancellationToken token)
++        string destination, PinnedBrowserDownloader downloader, CancellationToken token)
+     {
+         var parent = Path.GetDirectoryName(destination);
+         if (parent is null)
+@@ -286,37 +311,33 @@ internal static partial class V1Program
+         RequireAbsent(parent, Path.GetFileName(destination));
+         using var transaction = new AtomicOriginalBatchDirectory(parent, Path.GetFileName(destination));
+         var stage = transaction.StageDirectory;
++        foreach (var row in rows)
+         {
+-            var (_, buildId) = V1Feed.ConfiguredIds();
+-            using var downloader = new PinnedBrowserDownloader(centralRepositoryId: buildId);
+-            foreach (var row in rows)
++            token.ThrowIfCancellationRequested();
++            if (options.Verbose)
++                Console.Error.WriteLine($"Fetching {row.Name} {row.Slot} ({row.Origin})");
++            var folder = Path.Combine(stage, row.Slot, row.Architecture, row.Name);
++            AtomicStageGuard.CreateOwnerOnlySubdirectory(stage, folder);
++            DownloadReceipt got;
++            try
+             {
+-                token.ThrowIfCancellationRequested();
+-                if (options.Verbose)
+-                    Console.Error.WriteLine($"Fetching {row.Name} {row.Slot} ({row.Origin})");
+-                var folder = Path.Combine(stage, row.Slot, row.Architecture, row.Name);
+-                AtomicStageGuard.CreateOwnerOnlySubdirectory(stage, folder);
+-                DownloadReceipt got;
+-                try
+-                {
+-                    got = await downloader.DownloadAsync(row.Pin(catalog.Commit), folder, token);
+-                }
+-                catch (InvalidDataException)
+-                {
+-                    throw new V1Error(5, "artifact_mismatch", "Original asset failed its signed byte/structure pin.");
+-                }
+-                if (got.Sha256 != row.Sha256 || got.Size != row.Bytes ||
+-                    got.RepositoryId != (row.RepositoryId ?? 0) || got.ReleaseId != (row.ReleaseId ?? 0) ||
+-                    got.AssetId != (row.AssetId ?? 0) || got.VerificationLevel != "INTEGRITY_ONLY" ||
+-                    Path.GetFullPath(got.FilePath) != Path.GetFullPath(Path.Combine(folder, row.AssetName)))
+-                    throw new V1Error(5, "artifact_mismatch", "Original asset differs from the signed pin.");
+-                await CheckAssetAsync(got.FilePath, row, token);
++                got = await downloader.DownloadAsync(row.Pin(catalog.Commit), folder, token);
+             }
+-            await File.WriteAllBytesAsync(Path.Combine(stage, V1Feed.EnvelopeFile), catalog.Envelope, token);
+-            await File.WriteAllBytesAsync(Path.Combine(stage, ReceiptFile), WriteReceipt(catalog, rows, options.Target), token);
+-            token.ThrowIfCancellationRequested();
+-            _ = transaction.Commit();
++            catch (InvalidDataException)
++            {
++                throw new V1Error(5, "artifact_mismatch", "Original asset failed its signed byte/structure pin.");
++            }
++            if (got.Sha256 != row.Sha256 || got.Size != row.Bytes ||
++                got.RepositoryId != (row.RepositoryId ?? 0) || got.ReleaseId != (row.ReleaseId ?? 0) ||
++                got.AssetId != (row.AssetId ?? 0) || got.VerificationLevel != "INTEGRITY_ONLY" ||
++                Path.GetFullPath(got.FilePath) != Path.GetFullPath(Path.Combine(folder, row.AssetName)))
++                throw new V1Error(5, "artifact_mismatch", "Original asset differs from the signed pin.");
++            await CheckAssetAsync(got.FilePath, row, token);
+         }
++        await File.WriteAllBytesAsync(Path.Combine(stage, V1Feed.EnvelopeFile), catalog.Envelope, token);
++        await File.WriteAllBytesAsync(Path.Combine(stage, ReceiptFile), WriteReceipt(catalog, rows, options.Target), token);
++        token.ThrowIfCancellationRequested();
++        _ = transaction.Commit();
+     }
+ 
+     private static async Task<(V1Catalog Catalog, V1Item[] Items)> VerifyAsync(string dir, CancellationToken token)
+@@ -367,7 +388,7 @@ internal static partial class V1Program
+         {
+             var requestedName = V1Feed.ReadString(root, "requestedTarget", 64);
+             if (!V1Feed.NamePattern.IsMatch(requestedName) || checkedRows.Count != 1 ||
+-                !IsNamed(checkedRows[0], requestedName))
++                NamedVersion(checkedRows[0], requestedName) is null)
+                 throw new InvalidDataException("Receipt's requested alias does not name its canonical asset.");
+         }
+         CheckNoExtras(dir, "", manifest, folders, token);
+@@ -614,10 +635,10 @@ internal static partial class V1Program
+         if (command is null or "download")
+         {
+ #if PGEXTWIN_INSTALL_PLAN
+-            Console.WriteLine("pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR | --cache DIR] [--parity PARITY] [--json]");
++            Console.WriteLine("pgextwin download NAME [--version VERSION --revision N] [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR | --cache DIR] [--parity PARITY] [--json]");
+             Console.WriteLine("pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR | --cache DIR] [--parity PARITY] [--json]");
+ #else
+-            Console.WriteLine("pgextwin download NAME [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--parity PARITY] [--json]");
++            Console.WriteLine("pgextwin download NAME [--version VERSION --revision N] [--origin ORIGIN] [--pg MAJOR] [--arch x64|x86] [--output DIR] [--parity PARITY] [--json]");
+             Console.WriteLine("pgextwin download --all --origin ORIGIN --pg MAJOR|all --arch x64|x86|all [--category CATEGORY] [--output DIR] [--parity PARITY] [--json]");
+ #endif
+         }
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+index f5e8d86bef60bddd8e5f3bcc5b4b51b708ac3d83..f92437475e6d4684dcf66daeea3f8396fd6f3ac4 100644
+--- a/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/FixtureListDownloadVerifyCandidateTests.cs
+@@ -787,8 +787,117 @@ wal2json|19
+     }
+ #endif
+ 
++    internal static async Task RunExactDownloadAsync(Action<bool,string> check)
++    {
++        var (catalog, assets) = CreateFixture();
++        var parent = Directory.CreateTempSubdirectory("pgextwin-exact-contract-").FullName;
++        try
++        {
++            var transport = new FixtureTransport(assets);
++            using var dl = new PinnedBrowserDownloader(FixtureBuildId, transport);
++            Task<(V1Item[] Items, string Output)> Fetch(string folder, params string[] args) =>
++                V1Program.DownloadSelectedAsync(V1Program.Parse(["download", ..args, "--output", Path.Combine(parent,folder)]),
++                    catalog, dl, CancellationToken.None);
++            var ext = catalog.Items.Single(r => r.PgMajor == 18);
++            var found = await Fetch("exact", ext.Name, "--version", "2.2", "--revision", "1", "--pg", "18", "--arch", "x64");
++            check(found.Items.SequenceEqual([ext]) && transport.Requests.SequenceEqual([ext.DownloadUrl]),
++                  "named exact external slot fetched only its signed URL");
++            check(CheckSavedFixtureComponents(found.Output,catalog,check).SequenceEqual([ext]),
++                  "saved exact asset bytes and receipt bind the listed slot");
++
++            var latest = await Fetch("latest",ext.Name,"--pg","19");
++            check(latest.Items.SequenceEqual(catalog.Items.Where(r => r.PgMajor == 19)) &&
++                  latest.Items.Single().Version == "2.3", "unqualified named latest selection is unchanged");
++            var bulk = await Fetch("all", "--all", "--origin","all","--pg","all","--arch","all");
++            check(CheckSavedFixtureComponents(bulk.Output,catalog,check).SequenceEqual(catalog.Items) &&
++                  bulk.Items.Length == 6, "all published PG majors and standalone survive latest bulk download");
++
++            var before = Directory.GetFileSystemEntries(parent).Order().ToArray();
++            var requestCount = transport.Requests.Count;
++            foreach (var (pg,arch,version,revision,output) in new[] {
++                ("19","x64","2.2","1","wrongpg"), ("18","x64","2.3","1","wrongversion"),
++                ("18","x86","2.2","1","wrongarch"), ("18","x64","2.2","2","exact") })
++            {
++                bool refused=false;
++                try { _=await Fetch(output,ext.Name,"--pg",pg,"--arch",arch,"--version",version,"--revision",revision); }
++                catch(V1Error e) when(e.Exit==3 && e.Code=="no_match") { refused=true; }
++                check(refused && transport.Requests.Count == requestCount &&
++                      Directory.GetFileSystemEntries(parent).Order().SequenceEqual(before),
++                      "mismatch creates no download, receipt or temporary output and does not overwrite");
++            }
++            check(CheckSavedFixtureComponents(found.Output,catalog,check).SequenceEqual([ext]),
++                  "pre-existing successful output preserved byte-for-byte after mismatch");
++            foreach(var tail in new string[][] { ["--version","2.2"], ["--revision","1"],
++                    ["--version","2.2","--revision","01"], ["--version","2.2","--revision","0"] })
++            {
++                bool refused=false;
++                try { _=V1Program.Parse(["download",ext.Name,"--pg","18",..tail]); }
++                catch(V1Error e) when(e.Exit==2) { refused=true; }
++                check(refused,"invalid or incomplete exact selector rejected by public parser");
++            }
++            var component=ext with { Aliases=[new("example_component","7.1")] };
++            var withAlias=catalog with { Items=[component] };
++            V1Item[] Alias(string v) => V1Program.Choose(V1Program.Parse(["download","example_component",
++                "--pg","18","--version",v,"--revision","1"]),withAlias);
++            check(Alias("7.1").SequenceEqual([component]) && Alias(ext.Version).Length==0,
++                  "component uses its own signed version, not an inferred bundle version");
++            var tool=catalog.Items.Single(r=>r.Origin=="standalone");
++            var msiBytes=MsiAndArchitectureTests.MakeSignatureFixture(9);
++            var x86=tool with { Architecture="x86", AssetKind="msi", AssetName="tool_example.msi",
++                DownloadUrl="https://github.com/example/tools/releases/download/v1.0/tool_example.msi",
++                Bytes=msiBytes.Length, Sha256=Digest(msiBytes), ZipProfile=null, PackagingRevision=2 };
++            assets.Add(x86.DownloadUrl,msiBytes);
++            catalog=catalog with { Items=[..catalog.Items,x86] };
++            var msi=await Fetch("msi",x86.Name,"--arch","x86","--version","1.0","--revision","2");
++            check(msi.Items.SequenceEqual([x86]) && File.ReadAllBytes(Path.Combine(msi.Output,x86.RelativePath))
++                  .SequenceEqual(msiBytes), "exact non-installable standalone x86 MSI is downloaded without execution");
++            using var msiReceipt=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(msi.Output,"DOWNLOAD-INFO.json")));
++            V1Program.VerifyReceiptRow(msiReceipt.RootElement.GetProperty("packages")[0],x86);
++            check(true,"standalone receipt retains canonical signed asset identity and revision");
++        }
++        finally { Directory.Delete(parent,recursive:true); }
++    }
++
++    // Optional, offline selector exercise using compile_feed.py output, not a trusted feed
++    // and never used by the executable. No package is requested or saved by this check.
++    internal static (int Rows,int Aliases) CheckExactRoster(string path)
++    {
++        var (seed,_) = CreateFixture();
++        using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
++        var root=doc.RootElement;
++        var items=root.GetProperty("items").EnumerateArray().Select(r=>seed.Items[0] with {
++            Name=r.GetProperty("name").GetString()!, Origin=r.GetProperty("origin").GetString()!,
++            PgMajor=r.GetProperty("pgMajor").ValueKind==JsonValueKind.Null?null:r.GetProperty("pgMajor").GetInt32(),
++            Architecture=r.GetProperty("architecture").GetString()!, Version=r.GetProperty("version").GetString()!,
++            PackagingRevision=r.GetProperty("packagingRevision").GetInt32(), AssetName=r.GetProperty("assetName").GetString()!,
++            Aliases=r.GetProperty("aliases").EnumerateArray().Select(a=>new V1Alias(a.GetProperty("name").GetString()!,
++                a.GetProperty("version").GetString()!)).ToArray()
++        }).ToArray();
++        var catalog=seed with { Items=items, Majors=root.GetProperty("supportedPgMajors").EnumerateArray().Select(v=>v.GetInt32()).ToArray() };
++        if(items.Length==0 || !V1Program.Choose(V1Program.Parse(["download","--all","--origin","all","--pg","all","--arch","all"]),
++            catalog).SequenceEqual(items)) throw new InvalidDataException("Latest roster differs");
++        int aliases=0;
++        foreach(var row in items)
++        {
++            string[] pg=row.PgMajor is int major ? ["--pg",major.ToString(CultureInfo.InvariantCulture)] : [];
++            foreach(var name in row.Aliases.Prepend(new(row.Name,row.Version)))
++            {
++                var args=new[]{"download",name.Name,"--version",name.Version,"--revision",
++                    row.PackagingRevision.ToString(CultureInfo.InvariantCulture),"--arch",row.Architecture}.Concat(pg).ToArray();
++                if(!V1Program.Choose(V1Program.Parse(args),catalog).SequenceEqual([row]))
++                    throw new InvalidDataException("Exact roster differs");
++                args[5]=(row.PackagingRevision+1).ToString(CultureInfo.InvariantCulture);
++                if(V1Program.Choose(V1Program.Parse(args),catalog).Length!=0)
++                    throw new InvalidDataException("Unlisted revision selected");
++                if(name.Name!=row.Name) aliases++;
++            }
++        }
++        return (items.Length,aliases);
++    }
++
+     public static async Task RunAsync(Action<bool,string> check)
+     {
++        await RunExactDownloadAsync(check);
+         var (catalog,assets)=CreateFixture();
+         V1Feed.CheckCanonicalMappings(catalog.Items);
+         var selected=V1Program.Choose(V1Program.Parse(["download","route_example","--pg","19"]),catalog);
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs b/dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs
+index 198070cb453cba545c7bd9f531d5e910ca61316a..352bd1cd6abd1a4351d16f4df1cc67d0ee38f516 100644
+--- a/dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/MsiAndArchitectureTests.cs
+@@ -112,7 +112,7 @@ internal static class MsiAndArchitectureTests
+         Console.WriteLine($"{info.Name}: PASS MSI TYPE, {info.Length} bytes, SHA-256={Digest(original)}; NOT EXECUTED");
+     }
+ 
+-    private static byte[] MakeSignatureFixture(int shift)
++    internal static byte[] MakeSignatureFixture(int shift)
+     {
+         var sector = 1 << shift;
+         var bytes = new byte[sector * 3];
+diff --git a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+index c8c2e0e2fe649aee139c9c8fe32a8df0b28e0097..45e61191151989c5570274e54dcc51a07d9c56c6 100644
+--- a/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
++++ b/dotnet/tests/PgExtWin.Contract.Tests/Program.cs
+@@ -1,3 +1,22 @@
++if (args is ["--download-exact-roster", var rosterPath])
++{
++    var (rows,aliases)=FixtureListDownloadVerifyCandidateTests.CheckExactRoster(rosterPath);
++    Console.WriteLine($"PGEXTWIN_DOWNLOAD_EXACT_ROSTER_PASS: slots={rows} aliasSlots={aliases}");
++    return;
++}
++
++if (args is ["--download-exact-fixture"])
++{
++    int count=0;
++    await FixtureListDownloadVerifyCandidateTests.RunExactDownloadAsync((ok, label) =>
++    {
++        if (!ok) throw new InvalidDataException(label);
++        count++;
++    });
++    Console.WriteLine($"PGEXTWIN_DOWNLOAD_EXACT_PASS:{count}");
++    return;
++}
++
+ if (args is ["--feed-bounded-read-fixture"])
+ {
+     int boundedChecks = 0;

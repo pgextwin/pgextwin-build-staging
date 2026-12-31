@@ -1,0 +1,135 @@
+name: CLI exact-release candidate Windows build
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        description: Full reviewed staging candidate SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cli-exact-release-candidate-windows
+  cancel-in-progress: false
+jobs:
+  build-and-probe:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'pgextwin/pgextwin-build-staging' && github.repository_id == '1504524330' && github.ref == 'refs/heads/candidate/cli-public-exact-receipts' && github.run_attempt == 1 && github.sha == inputs.expected_commit }}
+    runs-on: windows-2022
+    timeout-minutes: 35
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      CATALOG_BASE: ea8a8715b4ecfb2584d6df335e077994287a4fce
+      PATCH_SHA256: 312a5be9e0fbb0023a487de8c6d722a47b6fdb13159004c4ca969da62c798f6f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: candidates/cli-public-exact-receipts
+          path: candidate
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/catalog
+          ref: ea8a8715b4ecfb2584d6df335e077994287a4fce
+          fetch-depth: 1
+          persist-credentials: false
+          path: catalog
+      - name: Apply exact reviewed patch to isolated catalog checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = (& git -C catalog rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $base -cne $env:CATALOG_BASE) { throw 'Catalog base mismatch.' }
+          $patch = Join-Path $env:RUNNER_TEMP 'cli-exact-review.patch'
+          python -c "from pathlib import Path; import subprocess,sys; Path(sys.argv[1]).write_bytes(subprocess.check_output(['git','-C','candidate','show','HEAD:candidates/cli-public-exact-receipts/candidate.patch']))" $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract canonical patch blob.' }
+          if ((Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant() -cne $env:PATCH_SHA256) { throw 'Patch mismatch.' }
+          git -C catalog apply --check --whitespace=error $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Patch preimage mismatch.' }
+          git -C catalog apply $patch
+          if ($LASTEXITCODE -ne 0) { throw 'Patch apply failed.' }
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: '11.0.100'
+          cache: false
+      # Read-only steps from catalog's cli-release.yml, without Release assembly/publication.
+      - name: Fetch and verify offline Sigstore trust root
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'cli-exact-candidate'
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          gh attestation trusted-root --verify-only
+          if ($LASTEXITCODE -ne 0) { throw 'trusted-root TUF verification failed.' }
+          $root = Join-Path $dir 'trusted_root.jsonl'
+          gh attestation trusted-root | Set-Content -LiteralPath $root -Encoding utf8NoBOM
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $root)) { throw 'trusted-root fetch failed.' }
+          $sha = (Get-FileHash -LiteralPath $root -Algorithm SHA256).Hash.ToLowerInvariant()
+          "TRUST_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "TRUST_ROOT_SHA256=$sha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Publish candidate locally using existing install-enabled CLI recipe
+        shell: pwsh
+        working-directory: catalog
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'cli-exact-candidate'
+          dotnet publish dotnet/src/PgExtWin.Cli/PgExtWin.Cli.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishAot=true `
+            -p:RuntimeFrameworkVersion=11.0.0 `
+            -p:StripSymbols=true `
+            -p:OptimizationPreference=Size `
+            -p:InvariantGlobalization=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -p:CatalogRepositoryId=1512723737 `
+            -p:BuildRepositoryId=1512723678 `
+            -p:EnablePgExtWinInstallPlan=true `
+            -p:InstallBuildWorkflow=build-extension.yml `
+            -p:InstallApprovalWorkflow=cli-install-grant.yml `
+            -p:InstallSequenceFloor=1 `
+            -p:OfflineTrustRootPath=$env:TRUST_ROOT `
+            -p:OfflineTrustRootSha256=$env:TRUST_ROOT_SHA256 `
+            -o $dir
+          if ($LASTEXITCODE -ne 0) { throw 'CLI publish failed.' }
+          $exe = Join-Path $dir 'pgextwin.exe'
+          $ver = (& $exe --version).Trim()
+          if ($LASTEXITCODE -ne 0 -or $ver -cne '1.0.0') { throw 'Unexpected version.' }
+          $help = & $exe install --help
+          if ($LASTEXITCODE -ne 0 -or -not ($help -match 'pgextwin install')) { throw 'Install-enabled CLI help missing.' }
+          $sha = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item -LiteralPath $exe).Length
+          [ordered]@{schema='pgextwin.cli-v1-candidate-build-receipt/v1'; commit=$env:GITHUB_SHA; catalogBase=$env:CATALOG_BASE; patchSha256=$env:PATCH_SHA256; runId=$env:GITHUB_RUN_ID; version=$ver; installPlanEnabled=$true; bytes=$size; sha256=$sha; offlineTrustRootSha256=$env:TRUST_ROOT_SHA256; signed=$false; published=$false} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $dir 'candidate-build-receipt.json') -Encoding utf8NoBOM
+          Write-Output "CLI_EXACT_CANDIDATE_EXE BYTES=$size SHA256=$sha"
+          python tools/registry-v1/smoke_cli.py $exe
+          if ($LASTEXITCODE -ne 0) { throw 'Existing CLI smoke checks failed.' }
+      - name: Run existing contract suites including exact-release tests
+        shell: pwsh
+        working-directory: catalog
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet run --project dotnet/tests/PgExtWin.Contract.Tests -c Release -p:EnablePgExtWinInstallPlan=false
+          if ($LASTEXITCODE -ne 0) { throw 'Contract tests failed.' }
+          dotnet run --project dotnet/tests/PgExtWin.Contract.Tests -c Release -p:EnablePgExtWinInstallPlan=true
+          if ($LASTEXITCODE -ne 0) { throw 'Install contract tests failed.' }
+      - name: Exercise actual EXE against signed public feed, one PG18 original asset
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'cli-exact-candidate'
+          python -B candidate/candidates/cli-public-exact-receipts/probe-exact-exe.py (Join-Path $dir 'pgextwin.exe') (Join-Path $dir 'exact-download-result.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Exact release EXE probe failed.' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: cli-exact-release-windows-candidate-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cli-exact-candidate/pgextwin.exe
+            ${{ runner.temp }}/cli-exact-candidate/candidate-build-receipt.json
+            ${{ runner.temp }}/cli-exact-candidate/exact-download-result.json
+          if-no-files-found: error
+          retention-days: 7
