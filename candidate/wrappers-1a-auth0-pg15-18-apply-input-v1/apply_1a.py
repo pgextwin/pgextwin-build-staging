@@ -14,6 +14,23 @@ from pathlib import Path
 SPEC_PATH = Path(__file__).with_name("apply-input-1a.json")
 
 
+def render_deterministic_notice(about_data):
+    """Deterministic LF / UTF-8-no-BOM notice projection (omits host manifest_path and CRLF drift)."""
+    blocks = []
+    for lic in sorted(about_data["licenses"], key=lambda x: (x["id"], x["text"])):
+        crates = sorted(
+            {(u["crate"]["name"], u["crate"]["version"]) for u in lic["used_by"]}
+        )
+        used_str = json.dumps(
+            [{"name": n, "version": v} for n, v in crates],
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        text = lic["text"].replace("\r\n", "\n").rstrip("\n")
+        blocks.append(f"{lic['id']} {used_str}\n{text}\n")
+    return ("\n".join(blocks)).encode("utf-8")
+
+
 def load_spec():
     return json.loads(SPEC_PATH.read_text(encoding="utf-8"))
 
@@ -110,6 +127,10 @@ def main(argv=None):
     ext_cand["license"]["files"].append(cand_lic)
     ext_cand["packaging"]["files"].append(cand_zip)
     ext_cand["aggregateNoticeOriginalSupplied"] = True
+    ext_cand["packaging"]["packageInfo"] = [
+        "aggregateNoticeOriginalSupplied=true" if row == "aggregateNoticeOriginalSupplied=false" else row
+        for row in ext_cand["packaging"]["packageInfo"]
+    ]
     ext_cand["decisionPremise"] = "1A"
     ext_cand["ownerSelectionConfirmed"] = False
 

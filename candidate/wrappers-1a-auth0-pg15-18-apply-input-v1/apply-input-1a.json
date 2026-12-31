@@ -120,7 +120,8 @@
       {
         "step": 4,
         "action": "render_notice_bytes_and_record_binding",
-        "format": "Deterministic host-path-free projection of about.json: sort licenses by (id, text); project used_by to sorted unique [{name, version}] (omitting host manifest_path); render '<id> <used_by_json>\\n<text_lf>\\n' joined by '\\n' as UTF-8 (no BOM, LF).",
+        "format": "Deterministic host-path-free projection of about.json via apply_1a.render_deterministic_notice: sort licenses by (id, text); project used_by to sorted unique [{name, version}] (omitting host manifest_path); write '<id> <used_by_json>\\n<text_lf>\\n' joined by '\\n' as UTF-8 (no BOM, LF). Do NOT use PowerShell Add-Content or [Environment]::NewLine.",
+        "adapter1897Alignment": "Replaces #1897 adapter.ps1 raw used_by + Add-Content/Environment.NewLine block (which embedded host CARGO_HOME paths and CRLF, causing SHA drift across runs). When wiring K4 origin=build on Windows, adapter.ps1 must invoke the identical LF/UTF-8-no-BOM (name, version) projection (e.g. via [IO.File]::WriteAllBytes with '\\n' or apply_1a.render_deterministic_notice).",
         "bindingSchema": {
           "decisionPremise": "1A",
           "sourceCommit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
@@ -187,7 +188,7 @@
     {
       "step": 2,
       "action": "run_central_4slot_verify",
-      "detail": "Run existing central adapter + K4 license verification (-VerifyLicense $true) + smoke test across PG15, PG16, PG17, PG18 (auth0_fdw standalone) and confirm generated Release/THIRD_PARTY_NOTICES.txt matches supplied sha256."
+      "detail": "Run existing central adapter (with the deterministic LF/UTF-8-no-BOM (name, version) notice writer replacing #1897 Add-Content/Environment.NewLine) + K4 license verification (-VerifyLicense $true) + smoke test across PG15, PG16, PG17, PG18 (auth0_fdw standalone) and confirm generated Release/THIRD_PARTY_NOTICES.txt matches supplied sha256."
     },
     {
       "step": 3,
@@ -245,6 +246,12 @@
           "pg18",
           "auth0_fdw"
         ]
+      },
+      "upstreamSourceModified": true,
+      "toolchain": {
+        "kind": "pgrx",
+        "pgrxVersion": "0.19.2",
+        "rustToolchain": "1.97.1"
       }
     },
     "adapter": {
@@ -321,11 +328,22 @@
             "zip"
           ]
         }
+      ],
+      "packageInfo": [
+        "candidateOnly=true",
+        "extension={extensionName}",
+        "version={version}",
+        "pgMajor={pgMajor}",
+        "upstreamCommit={upstreamCommit}",
+        "aggregateNoticeOriginalSupplied=false",
+        "centralRuntimeReady=false"
       ]
     },
     "tests": {
       "contract": "tests/test-contract.json",
       "smokeTest": "tests/smoke-test.ps1"
-    }
+    },
+    "centralRuntimeReady": false,
+    "aggregateNoticeOriginalSupplied": false
   }
 }

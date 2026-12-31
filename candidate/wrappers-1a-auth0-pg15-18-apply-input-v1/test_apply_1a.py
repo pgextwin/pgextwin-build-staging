@@ -199,6 +199,62 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
                 self.assertTrue(ext["aggregateNoticeOriginalSupplied"])
                 self.assertEqual(ext["license"]["files"][-1]["sha256"], sha)
                 self.assertEqual(ext["packaging"]["files"][-1]["destination"], "THIRD-PARTY-NOTICES.md")
+                self.assertIn("aggregateNoticeOriginalSupplied=true", ext["packaging"]["packageInfo"])
+                self.assertEqual(ext["build"]["toolchain"]["pgrxVersion"], "0.19.2")
+
+    def test_central_build_fields_and_lf_deterministic_renderer(self):
+        # Verify Finding (3): build.toolchain and packaging.packageInfo present in base template
+        base_ext = self.spec["extensionBase1A"]
+        self.assertEqual(
+            base_ext["build"]["toolchain"],
+            {"kind": "pgrx", "pgrxVersion": "0.19.2", "rustToolchain": "1.97.1"},
+        )
+        self.assertTrue(base_ext["build"]["upstreamSourceModified"])
+        self.assertIn("aggregateNoticeOriginalSupplied=false", base_ext["packaging"]["packageInfo"])
+        self.assertIn("candidateOnly=true", base_ext["packaging"]["packageInfo"])
+        self.assertIn("centralRuntimeReady=false", base_ext["packaging"]["packageInfo"])
+
+        # Verify Finding (2): explicit LF/UTF-8-no-BOM renderer and no CRLF in supplied notice
+        step4 = self.spec["noticeGenerationAndSupply"]["generationSteps"][3]
+        self.assertIn("adapter1897Alignment", step4)
+        self.assertIn("Do NOT use PowerShell Add-Content", step4["format"])
+        raw = (CANDIDATE_DIR / "supplied-notice/THIRD_PARTY_NOTICES.txt").read_bytes()
+        self.assertNotIn(b"\r", raw)
+
+        # Verify render_deterministic_notice strips CRLF and host manifest_path
+        sys.path.insert(0, str(CANDIDATE_DIR))
+        try:
+            import apply_1a
+            sample = {
+                "licenses": [
+                    {
+                        "id": "MIT",
+                        "text": "Line1\r\nLine2\r\n",
+                        "used_by": [
+                            {"crate": {"name": "b", "version": "1.0.0", "manifest_path": "D:\\temp\\b"}},
+                            {"crate": {"name": "a", "version": "0.1.0", "manifest_path": "/home/user/a"}},
+                        ],
+                    }
+                ]
+            }
+            rendered = apply_1a.render_deterministic_notice(sample)
+            self.assertNotIn(b"\r", rendered)
+            self.assertNotIn(b"manifest_path", rendered)
+            self.assertNotIn(b"/home/user", rendered)
+            self.assertEqual(
+                rendered,
+                b'MIT [{"name":"a","version":"0.1.0"},{"name":"b","version":"1.0.0"}]\nLine1\nLine2\n',
+            )
+        finally:
+            sys.path.remove(str(CANDIDATE_DIR))
+
+        # Verify Finding (1): per-PG 4-slot measurements recorded in generation-record.json
+        rec = json.loads((CANDIDATE_DIR / "supplied-notice/generation-record.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(rec["byPgMajor"].keys()), {"15", "16", "17", "18"})
+        for pg_key, row in rec["byPgMajor"].items():
+            self.assertEqual(row["noticeSha256"], rec["suppliedOriginal"]["sha256"])
+            self.assertEqual(row["noticeBytes"], rec["suppliedOriginal"]["bytes"])
+            self.assertTrue((CANDIDATE_DIR / row["bindingPath"]).is_file())
 
 if __name__ == "__main__":
     unittest.main()
