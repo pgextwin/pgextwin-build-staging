@@ -1,0 +1,141 @@
+name: semver 0.43.0 update candidate verify (staging only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pg_major:
+        required: true
+        type: choice
+        options: ['16', '17', '18', '19']
+      expected_commit:
+        description: Exact staging candidate commit (40 hex)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: semver 0.43.0 / PostgreSQL ${{ inputs.pg_major }} / Windows x64
+    if: ${{ github.repository == 'pgextwin/pgextwin-build-staging' && github.ref == 'refs/heads/candidate/semver-0430-production-build-v1' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PG_MAJOR: ${{ inputs.pg_major }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      BUILD_BASE: 99130932a5a98dd9cedf35667fa10f6e30b3e7a0
+      UPSTREAM_COMMIT: 4f3f390f6062c252b7e3b74cc3fe3167bda0d68d
+    steps:
+      - name: Verify candidate identity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:EXPECTED_COMMIT -cnotmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_COMMIT -cne $env:GITHUB_SHA) { throw 'Candidate commit mismatch' }
+          git config --global core.autocrlf false
+          git config --global core.symlinks false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check out production build infrastructure (exact base)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pgextwin/build
+          ref: 99130932a5a98dd9cedf35667fa10f6e30b3e7a0
+          path: build-overlay
+          persist-credentials: false
+      - name: Check out pinned upstream semver v0.43.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: theory/pg-semver
+          ref: 4f3f390f6062c252b7e3b74cc3fe3167bda0d68d
+          path: upstream
+          persist-credentials: false
+      - name: Overlay candidate definition onto production infrastructure
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git -C build-overlay rev-parse HEAD).Trim() -cne $env:BUILD_BASE) { throw 'Build base mismatch' }
+          if ((git -C upstream rev-parse HEAD).Trim() -cne $env:UPSTREAM_COMMIT) { throw 'Upstream commit mismatch' }
+          $dst = 'build-overlay/extensions/semver'
+          if (Test-Path -LiteralPath $dst) { throw 'semver already present in the pinned Build' }
+          Copy-Item -LiteralPath 'candidate/semver-0430-production-build-v1/extensions/semver' -Destination $dst -Recurse
+          $cfg = Get-Content -LiteralPath "$dst/extension.json" -Raw | ConvertFrom-Json
+          if ($cfg.upstream.ref -cne 'v0.43.0' -or $cfg.upstream.version -cne '0.43.0' -or $cfg.upstream.commit -cne $env:UPSTREAM_COMMIT -or [string]$cfg.packaging.sqlVersion -cne '0.43.0') { throw 'Candidate pin mismatch' }
+          # The production finalizer requires BuildCommit == checked-out build
+          # infrastructure HEAD, so record the candidate overlay as a scratch
+          # commit on top of the exact production base (never pushed).
+          git -C build-overlay add -- extensions/semver
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch git add failed' }
+          git -C build-overlay -c user.name=pgextwin-candidate -c user.email=candidate@example.invalid commit --no-gpg-sign -m 'Temporary semver 0.43.0 candidate overlay'
+          if ($LASTEXITCODE -ne 0) { throw 'Scratch commit failed' }
+          "OVERLAY_COMMIT=$((git -C build-overlay rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+      - name: Validate test contract and resolve matrix row
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --disable-pip-version-check 'jsonschema>=4,<5'
+          if ($LASTEXITCODE -ne 0) { throw 'jsonschema install failed' }
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract extensions/semver/tests/test-contract.json --extension-config extensions/semver/extension.json --repository-root extensions/semver
+          if ($LASTEXITCODE -ne 0) { throw 'Test contract validation failed' }
+          $outFile = Join-Path $env:RUNNER_TEMP 'matrix.txt'
+          $old = $env:GITHUB_OUTPUT
+          try {
+            $env:GITHUB_OUTPUT = $outFile
+            & ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/semver/extension.json -PostgreSqlConfigPath metadata/postgresql.json -PgMajors $env:PG_MAJOR
+          } finally { $env:GITHUB_OUTPUT = $old }
+          $line = @(Get-Content -LiteralPath $outFile | Where-Object { $_.StartsWith('matrix=') })
+          if ($line.Count -ne 1) { throw 'Matrix output mismatch' }
+          $rows = @((ConvertFrom-Json $line[0].Substring(7)).include)
+          if ($rows.Count -ne 1 -or [int]$rows[0].major -ne [int]$env:PG_MAJOR -or $rows[0].upstreamCommit -cne $env:UPSTREAM_COMMIT) { throw 'Matrix row mismatch' }
+          "MATRIX_ROW=$($rows[0] | ConvertTo-Json -Depth 12 -Compress)" >> $env:GITHUB_ENV
+          "PG_MINOR=$($rows[0].minor)" >> $env:GITHUB_ENV
+          "EDB_ZIP_VERSION=$($rows[0].edbZipVersion)" >> $env:GITHUB_ENV
+          "EDB_ZIP_URL=$($rows[0].edbZipUrl)" >> $env:GITHUB_ENV
+          "EDB_ZIP_SHA256=$($rows[0].edbZipSha256)" >> $env:GITHUB_ENV
+          "TEST_PORT=$($rows[0].testPort)" >> $env:GITHUB_ENV
+      - name: Install PostgreSQL
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          & ./scripts/install-postgresql.ps1 -Major ([int]$env:PG_MAJOR) -EdbZipVersion $env:EDB_ZIP_VERSION -EdbZipUrl $env:EDB_ZIP_URL -EdbZipSha256 $env:EDB_ZIP_SHA256 -TestPort ([int]$env:TEST_PORT)
+      - name: Build, smoke-test and finalize candidate package
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./scripts/invoke-central-build.ps1 `
+            -BuildInfraDir $PWD.Path `
+            -SourceDir $PWD.Path `
+            -UpstreamDir (Join-Path $env:GITHUB_WORKSPACE 'upstream') `
+            -ExtensionPath 'extensions/semver' `
+            -ExtensionConfigPath 'extensions/semver/extension.json' `
+            -ExtensionName semver `
+            -UpstreamRepository theory/pg-semver `
+            -MatrixJson $env:MATRIX_ROW `
+            -PackagingRepository $env:GITHUB_REPOSITORY `
+            -BuildRepository $env:GITHUB_REPOSITORY `
+            -BuildCommit $env:OVERLAY_COMMIT `
+            -BuildMode normal `
+            -ReusableWorkflow '.github/workflows/semver-production-candidate.yml' `
+            -VerifyLicense $true `
+            -ExpectedUpstreamCommit $env:UPSTREAM_COMMIT `
+            -ValidateMetadata
+      - name: Inspect candidate ZIP and record receipt
+        shell: pwsh
+        working-directory: build-overlay
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zips = @(Get-ChildItem -Path dist -Filter '*.zip' -File)
+          if ($zips.Count -ne 1) { throw "Expected one ZIP, found $($zips.Count)" }
+          $zip = $zips[0]
+          python -B "$env:GITHUB_WORKSPACE/candidate/semver-0430-production-build-v1/inspect-candidate.py" $zip.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP inspection failed' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: semver-pg${{ inputs.pg_major }}-production-candidate-${{ github.run_id }}
+          path: ${{ runner.temp }}/semver-production-candidate.json
+          if-no-files-found: error
+          retention-days: 7
