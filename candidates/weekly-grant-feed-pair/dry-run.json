@@ -1,0 +1,68 @@
+{
+  "finding": "cli_v1_signed_feed_integration",
+  "scope": "staging-candidate-only",
+  "target": {
+    "repository": "pgextwin/catalog",
+    "base": "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+    "patch": "candidate.patch",
+    "patchBytes": 29908,
+    "patchSha256": "251fe0f1d16f5744efa2d09025ca5bee6d89020321385fe4a5028bd06532c1d6",
+    "paths": 5,
+    "patchCheck": {
+      "forwardFromBase": 0,
+      "reverseFromPatchedCopy": 0,
+      "whitespace": 0
+    }
+  },
+  "offline": {
+    "command": "cd tools/registry-v1 && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest test_pair_delivery test_build_install_grant test_contract test_optional_parity_candidate test_build_registry_candidate",
+    "passed": 39,
+    "failed": 0,
+    "deliveryTests": 7,
+    "existingTests": 32,
+    "workflowYamlParsed": 3,
+    "shellBlocksParsed": 16,
+    "weeklyTriggers": 1,
+    "workflowRunEdges": 2
+  },
+  "publicRegistryInput": {
+    "path": "registry/current.json",
+    "unsignedCompileItems": 369,
+    "unsignedFeedSha256": "8f142629d4662b35f2adc973a79188236c260fe11ab05981efd96a4e61a09d0d"
+  },
+  "routeFixtures": [
+    {
+      "case": "same_sha",
+      "feedDecision": "reuse",
+      "feedVerification": "same signer/ref/commit and exact compiled bytes",
+      "grantDecision": "new generation for same commit; old release untouched",
+      "expectedOutput": [
+        "feed/v1/current.json",
+        "grant/v1/current.json",
+        "grant/v2/current.json"
+      ],
+      "result": "PASS"
+    },
+    {
+      "case": "new_sha",
+      "feedDecision": "issue",
+      "stageBeforeMatchingGrant": "old three envelopes retained",
+      "stageAfterMatchingGrant": "new three envelopes selected together",
+      "result": "PASS"
+    }
+  ],
+  "otherRouteFixtures": [
+    "legacy_six_asset_release",
+    "late_older_generation",
+    "mixed_or_expired_or_incomplete_preserves_prior_output",
+    "swapped_envelope_denied",
+    "same_sha_reuse_byte_mismatch_denied"
+  ],
+  "testBoundary": {
+    "ghReleaseAndAttestation": "mocked; existing envelope packers and filesystem exercised",
+    "realSigning": false,
+    "realPublishing": false,
+    "pagesDeployment": false
+  },
+  "productionApplied": false
+}
