@@ -120,7 +120,7 @@
       {
         "step": 4,
         "action": "render_notice_bytes_and_record_binding",
-        "format": "For each license in about.json: ($lic.id + ' ' + ($lic.used_by | ConvertTo-Json -Depth 10 -Compress) + LF + $lic.text + LF) -> Release/THIRD_PARTY_NOTICES.txt",
+        "format": "Deterministic host-path-free projection of about.json: sort licenses by (id, text); project used_by to sorted unique [{name, version}] (omitting host manifest_path); render '<id> <used_by_json>\\n<text_lf>\\n' joined by '\\n' as UTF-8 (no BOM, LF).",
         "bindingSchema": {
           "decisionPremise": "1A",
           "sourceCommit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
@@ -164,7 +164,19 @@
         "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
         "bytes": 11357
       }
-    ]
+    ],
+    "suppliedOriginalRecord": {
+      "recordPath": "supplied-notice/generation-record.json",
+      "originalPath": "supplied-notice/THIRD_PARTY_NOTICES.txt",
+      "bindingPathsByPg": {
+        "15": "supplied-notice/binding-pg15.json",
+        "16": "supplied-notice/binding-pg16.json",
+        "17": "supplied-notice/binding-pg17.json",
+        "18": "supplied-notice/binding-pg18.json"
+      },
+      "bytes": 185413,
+      "sha256": "99073fcc0ca52459bea64bb4f337a7f92ffe9b8017bab214370c835123a22215"
+    }
   },
   "postShaMatchSteps": [
     {

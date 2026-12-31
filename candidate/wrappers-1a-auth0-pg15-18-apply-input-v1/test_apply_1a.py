@@ -159,5 +159,46 @@ class Wrappers1AApplyInputTest(unittest.TestCase):
             self.assertNotEqual(r2.returncode, 0)
 
 
+    def test_real_supplied_original_pg15_to_18_end_to_end(self):
+        sup = CANDIDATE_DIR / "supplied-notice"
+        orig = sup / "THIRD_PARTY_NOTICES.txt"
+        rec = json.loads((sup / "generation-record.json").read_text(encoding="utf-8"))
+        raw = orig.read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(len(raw), rec["suppliedOriginal"]["bytes"])
+        self.assertEqual(sha, rec["suppliedOriginal"]["sha256"])
+        self.assertEqual(sha, self.spec["noticeGenerationAndSupply"]["suppliedOriginalRecord"]["sha256"])
+        self.assertNotIn(b"/home/spark", raw)
+        self.assertNotIn(b"wrappers-notice-work", raw)
+        self.assertEqual(rec["checks"]["nonDevClosureCount"], 209)
+        self.assertEqual(rec["checks"]["licenseTextsCount"], 121)
+        self.assertTrue(rec["checks"]["cargoDenyLicensesOk"])
+
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            for pg in (15, 16, 17, 18):
+                binding = sup / f"binding-pg{pg}.json"
+                out_dir = td / f"pg{pg}"
+                r = run_cli("--pg", str(pg), "--original", str(orig), "--binding", str(binding), "--output-dir", str(out_dir))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                d = json.loads(r.stdout)
+                self.assertTrue(d["bundleCandidateEmitted"])
+                self.assertTrue(d["originalIdentityCompared"])
+                self.assertEqual(d["pgMajor"], pg)
+                self.assertEqual(d["noticeBytes"], len(raw))
+                self.assertEqual(d["noticeSha256"], sha)
+                self.assertTrue(d["candidateOnly"])
+                self.assertFalse(d["ownerSelectionConfirmed"])
+                self.assertFalse(d["productAcceptance"])
+                self.assertFalse(d["formalInclusion"])
+                self.assertFalse(d["formalRedistribution"])
+                self.assertEqual((out_dir / "licenses/THIRD-PARTY-NOTICES.md").read_bytes(), raw)
+                ext = json.loads((out_dir / "extension.1a.candidate.json").read_text(encoding="utf-8"))
+                self.assertTrue(ext["candidateOnly"])
+                self.assertFalse(ext["ownerSelectionConfirmed"])
+                self.assertTrue(ext["aggregateNoticeOriginalSupplied"])
+                self.assertEqual(ext["license"]["files"][-1]["sha256"], sha)
+                self.assertEqual(ext["packaging"]["files"][-1]["destination"], "THIRD-PARTY-NOTICES.md")
+
 if __name__ == "__main__":
     unittest.main()
