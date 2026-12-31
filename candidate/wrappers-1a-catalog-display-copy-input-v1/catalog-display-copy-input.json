@@ -1,0 +1,268 @@
+{
+  "schema": "pgextwin.wrappers-catalog-display-copy-input/v1",
+  "extension": "wrappers",
+  "candidateOnly": true,
+  "ownerSelectionConfirmed": false,
+  "productAcceptance": false,
+  "formalInclusion": false,
+  "formalRedistribution": false,
+  "decisionPremise": {
+    "status": "in-progress-candidate-only",
+    "ownerApprovalRequired": true,
+    "ownerOptionsPending": [
+      "1A (auth0_fdw standalone, PG15-18)",
+      "1B/1C (other FDW scope or deferral)"
+    ],
+    "touchesNoticeOriginalGeneration": false,
+    "reusedStagingReferences": [
+      "#2116 (798821f40569ab3ab71614677826cf0941a56264)",
+      "#2118 (69745bb17aa19b3b1bb8e77b47399b839c9c402e)"
+    ]
+  },
+  "catalogBaseline": {
+    "repository": "pgextwin/catalog",
+    "branch": "main",
+    "commit": "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+    "measuredCounts": {
+      "centralExtensions": 78,
+      "centralSlots": 347,
+      "externalAndStandalonePackages": 7,
+      "totalCatalogPackages": 85,
+      "nonIncludedItems": 23,
+      "inProgressItems": 2
+    }
+  },
+  "fixedCountAudit": [
+    {
+      "metric": "centralExtensions_and_centralSlots",
+      "currentValue": "78 extensions / 347 slots",
+      "changeRequiredWhileInProgress": false,
+      "locations": [
+        {
+          "file": "README.md",
+          "lines": [5, 44]
+        },
+        {
+          "file": "README_ja.md",
+          "lines": [5, 44]
+        },
+        {
+          "file": "tools/site/build_site.py",
+          "lines": [32, 34, 35, 40, 58, 60, 61, 66, 306]
+        },
+        {
+          "file": ".github/workflows/validate.yml",
+          "lines": [41, 42]
+        }
+      ],
+      "reason": "wrappers remains in-progress (not formally included); bumping 78/347 would prematurely pre-empt owner decision."
+    },
+    {
+      "metric": "externalAndStandalone_and_totalCatalogPackages",
+      "currentValue": "7 external/standalone (85 total displayed in pkg-count)",
+      "changeRequiredWhileInProgress": false,
+      "locations": [
+        {
+          "file": "tools/site/build_site.py",
+          "lines": [343]
+        },
+        {
+          "file": "site/en/index.html",
+          "lines": [44]
+        },
+        {
+          "file": "site/ja/index.html",
+          "lines": [44]
+        }
+      ],
+      "reason": "Dynamically computed from registry/current.json (len(central)+len(external)=85); unchanged while wrappers stays in-progress."
+    },
+    {
+      "metric": "nonIncludedItems_total",
+      "currentValue": "23 reviewed non-included items",
+      "changeRequiredWhileInProgress": false,
+      "locations": [
+        {
+          "file": "site/data/not-included.json",
+          "lines": [1, 372]
+        },
+        {
+          "file": "tools/site/build_site.py",
+          "lines": [6, 48, 74, 306, 350]
+        },
+        {
+          "file": "README.md",
+          "lines": [46, 89]
+        },
+        {
+          "file": "README_ja.md",
+          "lines": [46, 89]
+        },
+        {
+          "file": "docs/website/website-copy-en.md",
+          "lines": [14, 19]
+        },
+        {
+          "file": "docs/website/website-copy-ja.md",
+          "lines": [14, 19]
+        },
+        {
+          "file": "site/en/docs/faq.md",
+          "lines": [24]
+        },
+        {
+          "file": "site/ja/docs/faq.md",
+          "lines": [23, 24]
+        },
+        {
+          "file": "site/en/docs/terms.md",
+          "lines": [24]
+        },
+        {
+          "file": "site/ja/docs/terms.md",
+          "lines": [24]
+        },
+        {
+          "file": ".github/ISSUE_TEMPLATE/feature_request_en.md",
+          "lines": [9]
+        },
+        {
+          "file": ".github/workflows/validate.yml",
+          "lines": [43]
+        }
+      ],
+      "reason": "wrappers stays in site/data/not-included.json under category=in-progress, so total non-included count remains 23."
+    },
+    {
+      "metric": "inProgressItems_count",
+      "currentValue": "2 (pgsodium, wrappers)",
+      "changeRequiredWhileInProgress": false,
+      "locations": [
+        {
+          "file": "tools/site/build_site.py",
+          "lines": [308]
+        },
+        {
+          "file": "site/en/in-progress.html",
+          "lines": [26]
+        },
+        {
+          "file": "site/ja/in-progress.html",
+          "lines": [26]
+        },
+        {
+          "file": "site/en/not-included.html",
+          "lines": [27]
+        },
+        {
+          "file": "site/ja/not-included.html",
+          "lines": [27]
+        }
+      ],
+      "reason": "Both pgsodium and wrappers remain in-progress in current catalog main; if pgsodium is formally applied earlier via #2117, count serialization is handled there."
+    }
+  ],
+  "applyOrder": [
+    {
+      "step": 1,
+      "kind": "canonical_source_edit",
+      "file": "site/data/not-included.json",
+      "commit": "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+      "replacements": [
+        {
+          "field": "items[id=wrappers].lastReviewedOn",
+          "line": 364,
+          "before": "      \"lastReviewedOn\": \"2026-12-29\",",
+          "after": "      \"lastReviewedOn\": \"2027-01-01\","
+        },
+        {
+          "field": "items[id=wrappers].reason.en",
+          "line": 367,
+          "before": "        \"en\": \"A suite of foreign data wrapper extensions for PostgreSQL. Windows x64 build configuration and dependency verification are currently in progress.\",",
+          "after": "        \"en\": \"A suite of foreign data wrapper extensions for PostgreSQL. Staging candidate verification for v0.6.4 (auth0_fdw standalone, PostgreSQL 15–18) is in progress; formal FDW scope selection (e.g., auth0_fdw standalone vs. additional FDWs) and formal inclusion remain pending owner decision.\","
+        },
+        {
+          "field": "items[id=wrappers].reason.ja",
+          "line": 368,
+          "before": "        \"ja\": \"複数の外部データラッパーを提供する拡張機能群です。Windows x64 向けのビルド構成および依存関係の検証を現在進めています。\"",
+          "after": "        \"ja\": \"複数の外部データラッパーを提供する拡張機能群です。v0.6.4 の auth0_fdw 単体（PostgreSQL 15〜18）を対象とした staging 候補検証を進めていますが、正式収録時の FDW 構成選択（auth0_fdw 単体か他 FDW を含むか）および正式収録可否はオーナー判断待ちのため未収録です。\""
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "kind": "regenerate_derived_html",
+      "command": "python3 tools/site/build_site.py",
+      "expectedDerivedChanges": [
+        {
+          "file": "site/en/in-progress.html",
+          "lines": [29, 30],
+          "before": [
+            "<summary>Supabase Wrappers (wrappers) <span class=\"meta\">wrappers · Last checked: 2026-12-29</span></summary>",
+            "<p>A suite of foreign data wrapper extensions for PostgreSQL. Windows x64 build configuration and dependency verification are currently in progress.</p><p><a href=\"https://github.com/supabase/wrappers\">Official site</a></p></details></section>"
+          ],
+          "after": [
+            "<summary>Supabase Wrappers (wrappers) <span class=\"meta\">wrappers · Last checked: 2027-01-01</span></summary>",
+            "<p>A suite of foreign data wrapper extensions for PostgreSQL. Staging candidate verification for v0.6.4 (auth0_fdw standalone, PostgreSQL 15–18) is in progress; formal FDW scope selection (e.g., auth0_fdw standalone vs. additional FDWs) and formal inclusion remain pending owner decision.</p><p><a href=\"https://github.com/supabase/wrappers\">Official site</a></p></details></section>"
+          ]
+        },
+        {
+          "file": "site/ja/in-progress.html",
+          "lines": [29, 30],
+          "before": [
+            "<summary>Supabase Wrappers（wrappers） <span class=\"meta\">wrappers · 最終確認日: 2026-12-29</span></summary>",
+            "<p>複数の外部データラッパーを提供する拡張機能群です。Windows x64 向けのビルド構成および依存関係の検証を現在進めています。</p><p><a href=\"https://github.com/supabase/wrappers\">公式サイト</a></p></details></section>"
+          ],
+          "after": [
+            "<summary>Supabase Wrappers（wrappers） <span class=\"meta\">wrappers · 最終確認日: 2027-01-01</span></summary>",
+            "<p>複数の外部データラッパーを提供する拡張機能群です。v0.6.4 の auth0_fdw 単体（PostgreSQL 15〜18）を対象とした staging 候補検証を進めていますが、正式収録時の FDW 構成選択（auth0_fdw 単体か他 FDW を含むか）および正式収録可否はオーナー判断待ちのため未収録です。</p><p><a href=\"https://github.com/supabase/wrappers\">公式サイト</a></p></details></section>"
+          ]
+        },
+        {
+          "file": "site/en/not-included.html",
+          "lines": [30, 31],
+          "before": [
+            "<summary>Supabase Wrappers (wrappers) <span class=\"meta\">wrappers · Last checked: 2026-12-29</span></summary>",
+            "<p>A suite of foreign data wrapper extensions for PostgreSQL. Windows x64 build configuration and dependency verification are currently in progress.</p><p><a href=\"https://github.com/supabase/wrappers\">Official site</a></p></details></section><section id=\"cat-planned\" data-noninc-category=\"planned\"><h2>Planned (awaiting upstream response or release) (7)</h2><p>Extensions awaiting upstream responses on licensing, Windows fixes, or upcoming releases before packaging can proceed.</p><details class=\"pkg\" id=\"non-pgroonga\" data-id=\"pgroonga\" data-category=\"planned\">"
+          ],
+          "after": [
+            "<summary>Supabase Wrappers (wrappers) <span class=\"meta\">wrappers · Last checked: 2027-01-01</span></summary>",
+            "<p>A suite of foreign data wrapper extensions for PostgreSQL. Staging candidate verification for v0.6.4 (auth0_fdw standalone, PostgreSQL 15–18) is in progress; formal FDW scope selection (e.g., auth0_fdw standalone vs. additional FDWs) and formal inclusion remain pending owner decision.</p><p><a href=\"https://github.com/supabase/wrappers\">Official site</a></p></details></section><section id=\"cat-planned\" data-noninc-category=\"planned\"><h2>Planned (awaiting upstream response or release) (7)</h2><p>Extensions awaiting upstream responses on licensing, Windows fixes, or upcoming releases before packaging can proceed.</p><details class=\"pkg\" id=\"non-pgroonga\" data-id=\"pgroonga\" data-category=\"planned\">"
+          ]
+        },
+        {
+          "file": "site/ja/not-included.html",
+          "lines": [30, 31],
+          "before": [
+            "<summary>Supabase Wrappers（wrappers） <span class=\"meta\">wrappers · 最終確認日: 2026-12-29</span></summary>",
+            "<p>複数の外部データラッパーを提供する拡張機能群です。Windows x64 向けのビルド構成および依存関係の検証を現在進めています。</p><p><a href=\"https://github.com/supabase/wrappers\">公式サイト</a></p></details></section><section id=\"cat-planned\" data-noninc-category=\"planned\"><h2>対応予定（返事・リリース待ち） (7)</h2><p>ライセンス確認の回答待ちや、上流での Windows 修正・次期リリースを待ってから対応を進める予定の拡張機能です。</p><details class=\"pkg\" id=\"non-pgroonga\" data-id=\"pgroonga\" data-category=\"planned\">"
+          ],
+          "after": [
+            "<summary>Supabase Wrappers（wrappers） <span class=\"meta\">wrappers · 最終確認日: 2027-01-01</span></summary>",
+            "<p>複数の外部データラッパーを提供する拡張機能群です。v0.6.4 の auth0_fdw 単体（PostgreSQL 15〜18）を対象とした staging 候補検証を進めていますが、正式収録時の FDW 構成選択（auth0_fdw 単体か他 FDW を含むか）および正式収録可否はオーナー判断待ちのため未収録です。</p><p><a href=\"https://github.com/supabase/wrappers\">公式サイト</a></p></details></section><section id=\"cat-planned\" data-noninc-category=\"planned\"><h2>対応予定（返事・リリース待ち） (7)</h2><p>ライセンス確認の回答待ちや、上流での Windows 修正・次期リリースを待ってから対応を進める予定の拡張機能です。</p><details class=\"pkg\" id=\"non-pgroonga\" data-id=\"pgroonga\" data-category=\"planned\">"
+          ]
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "kind": "verify_regeneration_and_counts",
+      "command": "python3 tools/site/build_site.py --check",
+      "expectedExitCode": 0
+    }
+  ],
+  "remainingPostDecisionScope": [
+    {
+      "item": "formal_count_updates_if_1a_approved",
+      "detail": "If owner later approves formal 1A inclusion (auth0_fdw standalone, PG15-18), fixed counts (78->79, 347->351, 85->86, non-included 23->22, in-progress 2->1) must be updated in lockstep with registry/current.json and serialized with #2117 (semver/pgsodium) if applied earlier."
+    },
+    {
+      "item": "catalog_summaries_and_limitations_if_1a_approved",
+      "detail": "site/data/catalog-summaries.json (L703-704) describes wrappers broadly as a collection of FDWs; if 1A (auth0_fdw standalone) is formally approved, add an auth0_fdw-only limitation note in site/data/package-limitations.json and align summary copy at formal-inclusion time."
+    },
+    {
+      "item": "notice_original_generation_excluded",
+      "detail": "THIRD_PARTY_NOTICES original generation and verification remain scoped to #2118 and are intentionally untouched here."
+    }
+  ]
+}
