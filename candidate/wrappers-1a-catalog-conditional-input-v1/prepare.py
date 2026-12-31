@@ -223,9 +223,9 @@ def prepare(root, build, completed):
     doc=read(root,LIMIT);doc["packages"][NAME]=lim;docs[LIMIT]=doc
     csum=site.get("catalogSummary")
     if (not isinstance(csum,dict)
-        or not isinstance(csum.get("summary_en"),str) or not csum["summary_en"].strip()
-        or not isinstance(csum.get("summary_ja"),str) or not csum["summary_ja"].strip()):
-        raise ValueError("1A reviewed catalog summary (reviewedSite.catalogSummary.summary_en/summary_ja) is required")
+        or not isinstance(csum.get("summary_en"),str) or not csum["summary_en"].strip() or "auth0_fdw" not in csum["summary_en"]
+        or not isinstance(csum.get("summary_ja"),str) or not csum["summary_ja"].strip() or "auth0_fdw" not in csum["summary_ja"]):
+        raise ValueError("1A auth0_fdw standalone reviewed catalog summary (reviewedSite.catalogSummary.summary_en/summary_ja) is required")
     sdoc=read(root,SUMMARIES)
     matched=[item for item in sdoc["items"] if item.get("id")==NAME]
     if len(matched)!=1:

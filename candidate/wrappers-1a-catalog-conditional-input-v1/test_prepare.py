@@ -67,6 +67,9 @@ def main():
             ("missing-limitations", lambda d: d["reviewedSite"].__setitem__("limitations", None)),
             ("generic-limitations-no-auth0", lambda d: d["reviewedSite"].__setitem__("limitations", {"en": "Fixture only", "ja": "テスト専用"})),
             ("missing-catalog-summary", lambda d: d["reviewedSite"].__setitem__("catalogSummary", None)),
+            ("catalog-summary-en-no-auth0", lambda d: d["reviewedSite"]["catalogSummary"].__setitem__("summary_en", "Fixture only")),
+            ("catalog-summary-ja-no-auth0", lambda d: d["reviewedSite"]["catalogSummary"].__setitem__("summary_ja", "テスト専用")),
+            ("catalog-summary-both-no-auth0", lambda d: d["reviewedSite"].__setitem__("catalogSummary", {"summary_en": "Fixture only", "summary_ja": "テスト専用"})),
         ]:
             neg_doc = copy.deepcopy(fixture)
             mut(neg_doc)
@@ -75,6 +78,9 @@ def main():
             neg_out = t / f"rejected-{neg_name}"
             neg_r = subprocess.run([sys.executable,"-B",str(script),"--catalog",str(root),"--build",str(build),"--completed-input",str(neg_in),"--output",str(neg_out)],capture_output=True)
             assert neg_r.returncode and not neg_out.exists(), f"{neg_name} should fail-closed"
+            if neg_name.startswith("catalog-summary-"):
+                assert b"1A auth0_fdw standalone reviewed catalog summary" in neg_r.stderr, neg_name
+                print(neg_name+": fail-closed; output absent")
         roots=[("current",root)]
         if a.combined_site_patch:
             patched=t/"site-preview"
