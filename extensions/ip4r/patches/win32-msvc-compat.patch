@@ -1,0 +1,206 @@
+diff --git a/src/ip4r.c b/src/ip4r.c
+index e02386a..86c03ad 100644
+--- a/src/ip4r.c
++++ b/src/ip4r.c
+@@ -3,7 +3,6 @@
+ #include "postgres.h"
+ 
+ #include <math.h>
+-#include <sys/socket.h>
+ 
+ #include "fmgr.h"
+ #include "funcapi.h"
+diff --git a/src/ip4r_funcs.h b/src/ip4r_funcs.h
+index aa5d5cd..1cffef4 100644
+--- a/src/ip4r_funcs.h
++++ b/src/ip4r_funcs.h
+@@ -29,7 +29,7 @@ unsigned masklen(uint32 lo, uint32 hi)
+ 	 * recheck because some non-CIDR ranges will produce the same
+ 	 * results.
+ 	 */
+-	int fbit = ffs(d);
++	int fbit = ip4r_ffs32(d);
+ 	switch (fbit)
+ 	{
+ 		case 0: return (lo == 0 && hi == ~0) ? 0 : ~0;
+@@ -54,7 +54,7 @@ bool ip4_valid_netmask(uint32 mask)
+ 	 *	1 << (32-masklen)	(valid)
+ 	 *	some other value  (invalid)
+ 	 */
+-	int fbit = ffs(d);
++	int fbit = ip4r_ffs32(d);
+ 	switch (fbit)
+ 	{
+ 		case 0:
+diff --git a/src/ip6r.c b/src/ip6r.c
+index 1fad759..c2620a1 100644
+--- a/src/ip6r.c
++++ b/src/ip6r.c
+@@ -3,7 +3,6 @@
+ #include "postgres.h"
+ 
+ #include <math.h>
+-#include <sys/socket.h>
+ 
+ #include "fmgr.h"
+ #include "funcapi.h"
+diff --git a/src/ip6r_funcs.h b/src/ip6r_funcs.h
+index 7cb844c..b96cb66 100644
+--- a/src/ip6r_funcs.h
++++ b/src/ip6r_funcs.h
+@@ -67,7 +67,7 @@ unsigned masklen64(uint64 lo, uint64 hi, int offset)
+ 		d >>= 32;
+ 	}
+ 
+-	b = ffs((uint32) d);
++	b = ip4r_ffs32((uint32) d);
+ 	if ((((uint32)1U) << (b-1)) != d)
+ 		return ~0;
+ 
+@@ -119,7 +119,7 @@ bool ip6_valid_netmask(uint64 maskhi, uint64 masklo)
+ 	if (!d)
+ 		return true;
+ 
+-	fbit = ffs((uint32)d);
++	fbit = ip4r_ffs32((uint32)d);
+ 	return ((uint32)(1U) << (fbit-1)) == d;
+ }
+ 
+diff --git a/src/ipaddr.c b/src/ipaddr.c
+index 39a6f25..bd0a5c9 100644
+--- a/src/ipaddr.c
++++ b/src/ipaddr.c
+@@ -3,7 +3,6 @@
+ #include "postgres.h"
+ 
+ #include <math.h>
+-#include <sys/socket.h>
+ 
+ #include "fmgr.h"
+ #include "funcapi.h"
+diff --git a/src/ipr.h b/src/ipr.h
+index 45ef6aa..c48e3b6 100644
+--- a/src/ipr.h
++++ b/src/ipr.h
+@@ -10,7 +10,19 @@
+ #endif
+ 
+ #include <string.h>
++#if defined(_WIN32)
++#include <winsock2.h>
++#else
+ #include <sys/socket.h>
++#endif
++
++#if defined(_MSC_VER) && !defined(__clang__)
++#define IP4R_NORETURN __declspec(noreturn)
++#define IP4R_NOINLINE __declspec(noinline)
++#else
++#define IP4R_NORETURN __attribute__((noreturn))
++#define IP4R_NOINLINE __attribute__((noinline))
++#endif
+ 
+ #include "fmgr.h"
+ 
+@@ -25,6 +37,8 @@
+ /* a copy of the PostgreSQL macro for -Wimplicit-fallthrough level 5 */
+ #if (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L) || (defined(__cplusplus) && __cplusplus >= 201703L)
+ #define pg_fallthrough [[fallthrough]]
++#elif defined(_MSC_VER) && !defined(__clang__)
++#define pg_fallthrough
+ #elif __has_attribute(fallthrough)
+ #define pg_fallthrough __attribute__((fallthrough))
+ #else
+@@ -36,6 +50,25 @@
+ #define PGDLLEXPORT
+ #endif
+ 
++/* ffs semantics on a fixed 32-bit pattern: zero is 0, otherwise use
++ * a one-based index. Do not depend on a POSIX CRT symbol or a server
++ * lookup table export (PostgreSQL 15 and newer differ on MSVC).
++ */
++static inline int
++ip4r_ffs32(uint32 value)
++{
++	int pos = 1;
++
++	if (value == 0)
++		return 0;
++	while ((value & 1U) == 0)
++	{
++		value >>= 1;
++		++pos;
++	}
++	return pos;
++}
++
+ PGDLLEXPORT bool ip4_raw_input(const char *src, uint32 *dst);
+ PGDLLEXPORT bool ip6_raw_input(const char *src, uint64 *dst);
+ PGDLLEXPORT int ip4_raw_output(uint32 ip, char *str, int len);
+@@ -91,7 +124,7 @@ typedef union IP {
+ 
+ typedef void *IP_P;	 /* unaligned! */
+ 
+-PGDLLEXPORT void ipaddr_internal_error(void) __attribute__((noreturn));
++IP4R_NORETURN PGDLLEXPORT void ipaddr_internal_error(void);
+ 
+ static inline
+ int ip_unpack(IP_P in, IP *out)
+diff --git a/src/ipr_internal.h b/src/ipr_internal.h
+index 46da1a5..6b32138 100644
+--- a/src/ipr_internal.h
++++ b/src/ipr_internal.h
+@@ -4,6 +4,15 @@
+ 
+ #include "ipr.h"
+ 
++/* Keep the public helpers in ipr.h exported. Later PG_FUNCTION_INFO_V1
++ * and module magic expansions use the COFF-derived ip4r.def instead, so
++ * PG16+ SQL declarations match the plain Datum prototypes on MSVC.
++ */
++#ifdef _MSC_VER
++#undef PGDLLEXPORT
++#define PGDLLEXPORT
++#endif
++
+ #define IP4R_VERSION_STR "2.4.3"
+ #define IP4R_VERSION_NUM 20403
+ 
+diff --git a/src/iprange.c b/src/iprange.c
+index 8f3e279..6a45519 100644
+--- a/src/iprange.c
++++ b/src/iprange.c
+@@ -3,7 +3,6 @@
+ #include "postgres.h"
+ 
+ #include <math.h>
+-#include <sys/socket.h>
+ 
+ #include "fmgr.h"
+ #include "funcapi.h"
+@@ -33,8 +32,8 @@
+ 
+ #define XINIT(_i) = _i
+ 
+-static void iprange_internal_error(void) __attribute__((noreturn,noinline));
+-static void iprange_af_mismatch(void) __attribute__((noreturn,noinline));
++static IP4R_NORETURN IP4R_NOINLINE void iprange_internal_error(void);
++static IP4R_NORETURN IP4R_NOINLINE void iprange_af_mismatch(void);
+ 
+ static
+ void iprange_internal_error(void)
+diff --git a/src/raw_io.c b/src/raw_io.c
+index 155648b..3ebbd68 100644
+--- a/src/raw_io.c
++++ b/src/raw_io.c
+@@ -190,8 +190,8 @@ int ip6_raw_output(uint64 *ip, char *str, int len)
+ 	for (i = 0; i < 8; ++i)
+ 		flags |= (tmp[i] ? (1 << i) : 0);
+ 	for (i = 0; i < 8; ++i, flags >>= 1)
+-		if ((flags & 1) == 0 && (ffs(flags)-1) > best_len)
+-			best = i, best_len = ffs(flags)-1;
++		if ((flags & 1) == 0 && (ip4r_ffs32(flags)-1) > best_len)
++			best = i, best_len = ip4r_ffs32(flags)-1;
+ 
+ 	best_end = best + best_len - 1;
+ 
