@@ -67,6 +67,7 @@ class PgsodiumKeyMgmtTceStaticTest(unittest.TestCase):
         self.assertIn("<nul set /p", text)
         self.assertIn("goto :emit", text)
         self.assertNotIn("if not exist \"%PGSODIUM_KEY_FILE%\" (", text)
+        self.assertEqual(text.strip().splitlines()[-1].strip(), "exit /b 0")
 
     def test_run_central_wires_preload_getkey_and_receipt(self):
         ps1 = (CANDIDATE_DIR / "run-central.ps1").read_text(encoding="utf-8")

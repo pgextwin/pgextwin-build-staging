@@ -8,3 +8,4 @@ if errorlevel 1 exit /b 1
 if not exist "%PGSODIUM_KEY_FILE%" exit /b 1
 set /p KEY_HEX=<"%PGSODIUM_KEY_FILE%"
 <nul set /p "=%KEY_HEX%"
+exit /b 0
