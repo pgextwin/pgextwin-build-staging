@@ -1,0 +1,279 @@
+{
+  "generatedAtJst": "2027-01-01T06:33:46+09:00",
+  "catalogBase": {
+    "repository": "pgextwin/catalog",
+    "branch": "main",
+    "commit": "ea8a8715b4ecfb2584d6df335e077994287a4fce"
+  },
+  "sourceCandidates": {
+    "pr2104": {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "pr": 2104,
+      "head": "7ddfd49656336a742aeb348dc479cff552aea0ae",
+      "patchPath": "docs/site-generation-fix-candidates-20270101/build_site.py.patch",
+      "patchSha256": "fd75d1bb343b4c20ef12e1ac8d09827218cfeb38559879d3a1a98afe2bf3b6bb"
+    },
+    "pr2108": {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "pr": 2108,
+      "head": "ed6e087daa5b0e1d3f78d2fec02e0b176ac838fb",
+      "patchPath": "docs/site-minor-defects-fix-candidates-20270101/site-minor-defects.patch",
+      "patchSha256": "259d95cb775cc12164b6f12da39b0e0eb0ffe9032baa404db21709aabeab5067"
+    }
+  },
+  "rehearsalOrders": {
+    "orderA_2104_then_2108": {
+      "step1_apply_check": "OK",
+      "step2_raw_apply_check": "CONFLICT (tools/site/build_site.py:116)",
+      "step2_3way_apply": "CONFLICT (2 hunks in tools/site/build_site.py; .github/workflows/pages-deploy.yml clean)"
+    },
+    "orderB_2108_then_2104": {
+      "step1_apply_check": "OK",
+      "step2_raw_apply_check": "CONFLICT (tools/site/build_site.py:118)",
+      "step2_3way_apply": "CONFLICT (same 2 hunks in tools/site/build_site.py)"
+    }
+  },
+  "conflicts": [
+    {
+      "id": "conflict-1-filter-js-apply",
+      "file": "tools/site/build_site.py",
+      "region": "JS constant (filter.js apply() function)",
+      "pr2104Change": "Adds slot-level origin/PG filtering (dataset.origins, dataset.pgCentral, dataset.pgExternal)",
+      "pr2108Change": "Adds central/external breakdown counters (shownC, shownE) and {central}/{external} template replacement",
+      "resolution": "Retain #2104 slot-level originOk/pgOk filtering and compute #2108 shownC/shownE breakdown for matched cards (matching DOM section placement: central vs external/standalone)."
+    },
+    {
+      "id": "conflict-2-cli-html-block",
+      "file": "tools/site/build_site.py",
+      "region": "site/{lang}/cli.html generation block",
+      "pr2104Change": "Removes --proof-dir from both online pgextwin install examples on cli.html",
+      "pr2108Change": "Localizes install / CLI reference link labels ({c[\"link_install\"]}, {c[\"link_cliref\"]}) and passes path=f\"{lang}/cli.html\" to chrome()",
+      "resolution": "Keep --proof-dir removed while preserving localized link labels and chrome(..., path=f\"{lang}/cli.html\")."
+    }
+  ],
+  "recommendedApplicationOrder": {
+    "singlePatchOption": "Apply combined-2104-2108.patch directly to pgextwin/catalog ea8a8715 (recommended when merging together).",
+    "twoStepOption": "Apply #2104 (P1/P2 site generation logic) first, then apply 2108-after-2104.patch (minor defects, localization, switcher, root page, pages-deploy.yml).",
+    "equivalence": "Verified byte-identical working tree between singlePatchOption and twoStepOption (diff -ru exit 0)."
+  },
+  "resolutionPatches": {
+    "combinedPatch": {
+      "file": "combined-2104-2108.patch",
+      "bytes": 22639,
+      "sha256": "c1327ca9ecfe6f195bd338526dd83bfd611c395a7b7d2a1d11d5faa40941e1f1",
+      "forwardApplyCheck": "OK",
+      "reverseApplyCheck": "OK"
+    },
+    "rebased2108After2104Patch": {
+      "file": "2108-after-2104.patch",
+      "bytes": 16837,
+      "sha256": "654e21369719789d66c4035215e190a8edc62aee68154bea965a86cd21ba2cc3",
+      "forwardApplyAfter2104Check": "OK",
+      "reverseApplyCheck": "OK"
+    }
+  },
+  "verificationAfterCombinedApply": {
+    "generatedFileCount": 56,
+    "languages": {
+      "en": {
+        "pkg_card_count": 85,
+        "index_install_total_count": 79,
+        "pkg_install_examples_count": 78,
+        "install_version_mismatches": [],
+        "pg_hint_plan_pg19": {
+          "pg": "19",
+          "version": "1.9.0",
+          "revision": "1"
+        },
+        "pgaudit_pg19": {
+          "pg": "19",
+          "version": "19.0",
+          "revision": "1"
+        },
+        "index_proof_dir_count": 0,
+        "cli_proof_dir_count": 0,
+        "external_by_pg": {
+          "15": 5,
+          "16": 5,
+          "17": 5,
+          "18": 6,
+          "19": 2
+        },
+        "external_by_pg_breakdown": {
+          "15": {
+            "shown": 5,
+            "central": 1,
+            "external": 4
+          },
+          "16": {
+            "shown": 5,
+            "central": 1,
+            "external": 4
+          },
+          "17": {
+            "shown": 5,
+            "central": 1,
+            "external": 4
+          },
+          "18": {
+            "shown": 6,
+            "central": 1,
+            "external": 5
+          },
+          "19": {
+            "shown": 2,
+            "central": 0,
+            "external": 2
+          }
+        },
+        "central_by_pg": {
+          "15": 69,
+          "16": 71,
+          "17": 71,
+          "18": 77,
+          "19": 59
+        },
+        "default_counts": {
+          "shown": 85,
+          "central": 78,
+          "external": 7
+        },
+        "external_all_counts": {
+          "shown": 8,
+          "central": 1,
+          "external": 7
+        },
+        "central_all_counts": {
+          "shown": 78,
+          "central": 78,
+          "external": 0
+        },
+        "official_first_links_present": 369,
+        "official_first_links_missing": 0,
+        "count_template": "{count} packages shown ({central} included by pgextwin · {external} external / standalone)",
+        "count_initial_text": "85 packages shown (78 included by pgextwin · 7 external / standalone)",
+        "watch_heading": "Official builds under observation (5)"
+      },
+      "ja": {
+        "pkg_card_count": 85,
+        "index_install_total_count": 79,
+        "pkg_install_examples_count": 78,
+        "install_version_mismatches": [],
+        "pg_hint_plan_pg19": {
+          "pg": "19",
+          "version": "1.9.0",
+          "revision": "1"
+        },
+        "pgaudit_pg19": {
+          "pg": "19",
+          "version": "19.0",
+          "revision": "1"
+        },
+        "index_proof_dir_count": 0,
+        "cli_proof_dir_count": 0,
+        "external_by_pg": {
+          "15": 5,
+          "16": 5,
+          "17": 5,
+          "18": 6,
+          "19": 2
+        },
+        "external_by_pg_breakdown": {
+          "15": {
+            "shown": 5,
+            "central": 1,
+            "external": 4
+          },
+          "16": {
+            "shown": 5,
+            "central": 1,
+            "external": 4
+          },
+          "17": {
+            "shown": 5,
+            "central": 1,
+            "external": 4
+          },
+          "18": {
+            "shown": 6,
+            "central": 1,
+            "external": 5
+          },
+          "19": {
+            "shown": 2,
+            "central": 0,
+            "external": 2
+          }
+        },
+        "central_by_pg": {
+          "15": 69,
+          "16": 71,
+          "17": 71,
+          "18": 77,
+          "19": 59
+        },
+        "default_counts": {
+          "shown": 85,
+          "central": 78,
+          "external": 7
+        },
+        "external_all_counts": {
+          "shown": 8,
+          "central": 1,
+          "external": 7
+        },
+        "central_all_counts": {
+          "shown": 78,
+          "central": 78,
+          "external": 0
+        },
+        "official_first_links_present": 369,
+        "official_first_links_missing": 0,
+        "count_template": "{count} 件表示（収録 {central} 件・外部/スタンドアロン {external} 件）",
+        "count_initial_text": "85 件表示（収録 78 件・外部/スタンドアロン 7 件）",
+        "watch_heading": "公式ビルド監視中 (5)"
+      }
+    },
+    "baselineOfficialFirstLinks": {
+      "en": 369,
+      "ja": 369
+    },
+    "languageSwitcher": {
+      "enPagesChecked": 26,
+      "jaPagesChecked": 26,
+      "totalPagesChecked": 52,
+      "mismatches": []
+    },
+    "jaUnlocalizedLinks": [],
+    "rootIndex": {
+      "hasStylesheet": true,
+      "hasEnJaLinks": true,
+      "pagesDeployOverwritesRoot": false
+    },
+    "nonIncludedVsOfficialWatch": {
+      "notIncludedCount": 23,
+      "officialWatchCount": 5,
+      "overlapCount": 0
+    }
+  },
+  "assertions": {
+    "order_a_2104_then_2108_raw_apply_conflicts": true,
+    "order_b_2108_then_2104_raw_apply_conflicts": true,
+    "both_orders_same_2_conflict_hunks_in_build_site_py": true,
+    "pages_deploy_yml_conflict_free_and_valid_yaml": true,
+    "combined_patch_forward_and_reverse_apply_clean": true,
+    "two_step_2104_then_rebased_2108_apply_clean": true,
+    "combined_and_two_step_byte_identical": true,
+    "en_install_examples_79_and_zero_mismatches": true,
+    "ja_install_examples_79_and_zero_mismatches": true,
+    "proof_dir_removed_en_and_ja_index_and_cli": true,
+    "external_filter_pg15_to_19_counts_5_5_5_6_2_en_and_ja": true,
+    "language_switcher_52_of_52_zero_mismatches": true,
+    "count_breakdown_85_equals_78_plus_7_en_and_ja": true,
+    "official_first_369_links_preserved_en_and_ja": true,
+    "ja_dev_links_localized_zero_remaining": true,
+    "root_index_styled_and_not_overwritten_by_pages_deploy": true,
+    "official_watch_5_separated_from_non_included_23": true,
+    "filter_js_integrates_slot_filtering_and_breakdown": true
+  }
+}
