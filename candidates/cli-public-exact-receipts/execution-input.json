@@ -1,0 +1,146 @@
+{
+  "finding": "cli_public_exact_receipts",
+  "scope": "staging-candidate-only",
+  "targetRepository": "pgextwin/catalog",
+  "targetBase": "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+  "patch": {
+    "name": "candidate.patch",
+    "sha256": "312a5be9e0fbb0023a487de8c6d722a47b6fdb13159004c4ca969da62c798f6f",
+    "bytes": 29760,
+    "files": 7,
+    "forwardCheckOnBase": true,
+    "reverseCheckOnPostimage": true
+  },
+  "selectors": {
+    "exact": [
+      "download",
+      "NAME",
+      "--pg",
+      "MAJOR",
+      "--arch",
+      "ARCH",
+      "--version",
+      "LISTED_VERSION",
+      "--revision",
+      "LISTED_PACKAGING_REVISION"
+    ],
+    "standalone": [
+      "download",
+      "NAME",
+      "--arch",
+      "ARCH",
+      "--version",
+      "LISTED_VERSION",
+      "--revision",
+      "LISTED_PACKAGING_REVISION"
+    ],
+    "latestBulk": [
+      "download",
+      "--all",
+      "--origin",
+      "all",
+      "--pg",
+      "all",
+      "--arch",
+      "all"
+    ],
+    "exactSource": "selected current feed rows only; no historical fallback",
+    "receiptSchema": "pgextwin.download.receipt/v1"
+  },
+  "environment": {
+    "sdk": "11.0.100",
+    "platform": "linux-x64",
+    "livePublicDownload": false,
+    "productionWrites": false
+  },
+  "observations": {
+    "targetedFixture": {
+      "checksPerConfiguration": 36,
+      "covered": [
+        "external exact ZIP and receipt",
+        "latest PG19 and all-major bulk",
+        "no payload request/output/receipt/stage on wrong PG/arch/version/revision",
+        "existing output preserved",
+        "partial/noncanonical exact arguments",
+        "component version distinct from bundle",
+        "standalone x86 MSI bytes and receipt"
+      ]
+    },
+    "contractSuite": [
+      {
+        "enablePgExtWinInstallPlan": false,
+        "passed": 1127,
+        "warnings": 0,
+        "errors": 0
+      },
+      {
+        "enablePgExtWinInstallPlan": true,
+        "passed": 274,
+        "warnings": 0,
+        "errors": 0,
+        "skippedOnLinux": [
+          "native Windows handle/ACL/rollback fixtures",
+          "native Windows durable journal/abrupt-process fixtures"
+        ]
+      }
+    ],
+    "publicEntrypoint": {
+      "command": [
+        "download",
+        "route_example",
+        "--pg",
+        "18",
+        "--version",
+        "2.2",
+        "--json"
+      ],
+      "exit": 2,
+      "code": "invalid_argument"
+    },
+    "selectionOnly": {
+      "input": "registry/current.json at targetBase via tools/registry-v1/compile_feed.py",
+      "unsignedFeedSha256": "8f142629d4662b35f2adc973a79188236c260fe11ab05981efd96a4e61a09d0d",
+      "slots": 369,
+      "matchingCanonicalExact": 369,
+      "matchingLatestBulk": 369,
+      "rejectedWrongRevisionCanonical": 369,
+      "aliasSlots": 10,
+      "matchingAliasExact": 10,
+      "rejectedWrongRevisionAlias": 10,
+      "origins": {
+        "central": 343,
+        "external": 23,
+        "standalone": 3
+      },
+      "assetKinds": {
+        "zip": 367,
+        "msi": 2
+      },
+      "architectures": {
+        "x64": 368,
+        "x86": 1
+      }
+    }
+  },
+  "reproduce": {
+    "compileFeed": [
+      "python3",
+      "tools/registry-v1/compile_feed.py",
+      "--registry",
+      "registry/current.json",
+      "--catalog-commit",
+      "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+      "--catalog-repository-id",
+      "1512723737",
+      "--build-repository-id",
+      "1512723678",
+      "--output",
+      "roster.json"
+    ],
+    "fromPatchedCheckout": [
+      "dotnet run --project dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj -p:EnablePgExtWinInstallPlan={false|true} -- --download-exact-fixture",
+      "dotnet run --project dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj -p:EnablePgExtWinInstallPlan={false|true} -- --download-exact-roster roster.json",
+      "dotnet run --project dotnet/tests/PgExtWin.Contract.Tests/PgExtWin.Contract.Tests.csproj -p:EnablePgExtWinInstallPlan={false|true}"
+    ]
+  }
+}
