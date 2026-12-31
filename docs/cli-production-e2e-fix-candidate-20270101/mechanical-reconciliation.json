@@ -1,0 +1,102 @@
+{
+  "catalogBaseCommit": "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+  "targetFile": ".github/workflows/cli-production-e2e.yml",
+  "registryAssetCounts": {
+    "rawCentral": 347,
+    "rawExternal": 23,
+    "rawStandalone": 3,
+    "rawTotal": 373,
+    "officialFirstTotal": 369,
+    "officialFirstCentral": 343,
+    "officialFirstExternalPlusStandalone": 26,
+    "excludedOverlapCount": 4,
+    "excludedOverlaps": [
+      {
+        "package": "pg_show_plans",
+        "pgMajor": 15,
+        "architecture": "x64",
+        "excludedOrigin": "central",
+        "keptOrigin": "external"
+      },
+      {
+        "package": "pg_show_plans",
+        "pgMajor": 16,
+        "architecture": "x64",
+        "excludedOrigin": "central",
+        "keptOrigin": "external"
+      },
+      {
+        "package": "pg_show_plans",
+        "pgMajor": 17,
+        "architecture": "x64",
+        "excludedOrigin": "central",
+        "keptOrigin": "external"
+      },
+      {
+        "package": "pg_show_plans",
+        "pgMajor": 18,
+        "architecture": "x64",
+        "excludedOrigin": "central",
+        "keptOrigin": "external"
+      }
+    ]
+  },
+  "workflowComparison": {
+    "before": {
+      "download_all_default": false,
+      "download_all_description": "Also run download --all (322 assets)",
+      "cli_version_parameterized": false,
+      "count_assertions_in_script": false,
+      "versioned_download_e2e_hook": false
+    },
+    "after": {
+      "download_all_default": true,
+      "download_all_description": "Run full download --all and verify (369 official-first assets: 343 central + 26 external/standalone, excluding 4 pg_show_plans PG15-18 overlaps)",
+      "cli_version_parameterized": true,
+      "count_assertions_in_script": true,
+      "versioned_download_e2e_hook": true,
+      "versioned_download_default_disabled_for_v1_0_0_compat": true
+    }
+  },
+  "versionedDownloadReadiness": {
+    "publishedCliTag": "cli-v1.0.0",
+    "currentCliSupportsDownloadVersionFlag": false,
+    "candidateHookFlags": [
+      "--pg",
+      "--arch",
+      "--version",
+      "--revision",
+      "--output",
+      "--json"
+    ],
+    "requiredSyncWithDotImplementation": "Confirm final flag names (--version / --revision) and JSON output fields (status/count/items[0].version/packagingRevision) match dot implementation before enabling versioned_package in production E2E.",
+    "sampleMultiVersionTargetsInRegistry": [
+      {
+        "package": "pg_hint_plan",
+        "pg": 19,
+        "version": "1.9.0",
+        "revision": 1
+      },
+      {
+        "package": "pgaudit",
+        "pg": 19,
+        "version": "19.0",
+        "revision": 1
+      }
+    ],
+    "revisionRequiredWhenVersionedRequested": true,
+    "partialInputBehavior": "Explicitly fails closed (throws) if any of versioned_package, versioned_version, or versioned_revision is set without all three."
+  },
+  "assertions": {
+    "yaml_valid": true,
+    "official_first_total_369": true,
+    "official_first_central_343": true,
+    "official_first_external_26": true,
+    "overlap_excluded_4": true,
+    "download_all_default_true": true,
+    "stale_322_removed": true,
+    "repository_guard_preserved": true,
+    "versioned_download_hook_present_and_opt_in": true,
+    "versioned_partial_inputs_fail_closed": true
+  }
+}
