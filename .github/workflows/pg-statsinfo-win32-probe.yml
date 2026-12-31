@@ -1,0 +1,60 @@
+name: pg_statsinfo PG18 Windows staging probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'pgextwin/pgextwin-build-staging'
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ossc-db/pg_statsinfo
+          ref: add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7
+          path: upstream
+          persist-credentials: false
+      - name: Resolve PG18
+        id: plan
+        run: |
+          ./scripts/resolve-matrix.ps1 -ExtensionConfigPath extensions/pg_statsinfo/extension.json -PostgreSqlConfigPath metadata/postgresql.json
+      - name: Prepare PostgreSQL and pinned source
+        env:
+          ROW: ${{ toJSON(fromJSON(steps.plan.outputs.matrix).include[0]) }}
+        run: |
+          $m = ConvertFrom-Json $env:ROW
+          if ($m.major -ne 18 -or $m.minor -cne '18.7') { throw 'Expected PG18.7' }
+          Invoke-WebRequest https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.gz -OutFile postgresql-18.7.tar.gz
+          ./scripts/install-postgresql.ps1 -Major $m.major -ChocolateyPackage $m.chocolateyPackage -ChocolateyVersion $m.chocolateyVersion -TestPort $m.testPort
+      - name: Central build, native daemon smoke and unsigned package
+        env:
+          ROW: ${{ toJSON(fromJSON(steps.plan.outputs.matrix).include[0]) }}
+        run: |
+          python -m pip install --disable-pip-version-check jsonschema==4.26.0
+          if ($LASTEXITCODE) { throw 'jsonschema setup failed' }
+          $d = 'extensions/pg_statsinfo'
+          python scripts/validate-test-contract.py --schema schema/test-contract.schema.json --contract "$d/tests/test-contract.json" --extension-config "$d/extension.json" --repository-root $d
+          if ($LASTEXITCODE) { throw 'test contract failed' }
+          ./scripts/invoke-central-build.ps1 -BuildInfraDir $PWD.Path -SourceDir $PWD.Path -UpstreamDir (Join-Path $PWD 'upstream') `
+            -ExtensionPath $d -ExtensionConfigPath "$d/extension.json" -ExtensionName pg_statsinfo -UpstreamRepository ossc-db/pg_statsinfo `
+            -MatrixJson $env:ROW -PackagingRepository $env:GITHUB_REPOSITORY -BuildRepository $env:GITHUB_REPOSITORY `
+            -BuildCommit $env:GITHUB_SHA -BuildMode normal -ReusableWorkflow '.github/workflows/pg-statsinfo-win32-probe.yml' `
+            -VerifyLicense $true -ExpectedUpstreamCommit add354cc3ad2ef9ad0cb2bca9ac0beba026c81d7 -ValidateMetadata
+          if (@(Get-ChildItem dist/*.zip).Count -ne 1) { throw 'Expected one ZIP' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pg-statsinfo-pg18-${{ github.run_attempt }}
+          retention-days: 7
+          path: |
+            extensions/pg_statsinfo/build/statsinfo-*.json
+            dist/*.zip
