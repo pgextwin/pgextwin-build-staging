@@ -1,0 +1,25 @@
+name: sqlite_fdw pg18-api disabled_nodes verify
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "extensions/sqlite_fdw/patches/pg18-api.patch"
+      - "candidate/sqlite-fdw-disabled-nodes/**"
+      - ".github/workflows/sqlite-fdw-disabled-nodes-verify.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Static patch checks
+        run: python3 -m unittest discover -s candidate/sqlite-fdw-disabled-nodes/tests -v
+      - name: Patch applies to pinned upstream
+        run: |
+          git clone -q https://github.com/pgspider/sqlite_fdw.git /tmp/upstream
+          git -C /tmp/upstream checkout -q 8c98f1e556cadb43eac994de5db23ce8f14eba80
+          git -C /tmp/upstream apply --check "$GITHUB_WORKSPACE/extensions/sqlite_fdw/patches/pg18-api.patch"
+          git -C /tmp/upstream apply "$GITHUB_WORKSPACE/extensions/sqlite_fdw/patches/pg18-api.patch"
+          git -C /tmp/upstream apply --reverse --check "$GITHUB_WORKSPACE/extensions/sqlite_fdw/patches/pg18-api.patch"
+          echo "apply/reverse-check OK"
