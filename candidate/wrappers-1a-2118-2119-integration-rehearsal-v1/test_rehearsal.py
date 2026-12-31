@@ -36,7 +36,7 @@ class Wrappers2118And2119IntegrationRehearsalTest(unittest.TestCase):
         p2119 = self.manifest["pinnedInputs"]["pr2119"]
         cat = self.manifest["pinnedInputs"]["catalogBaseline"]
 
-        self.assertEqual(p2118["commit"], "69745bb17aa19b3b1bb8e77b47399b839c9c402e")
+        self.assertEqual(p2118["commit"], "4b3da899d891f91cd559bc23f73eb6e1a80c8cc3")
         self.assertEqual(p2119["commit"], "73cae0193f15817683a4f7287ca14cf039d359ff")
         self.assertEqual(cat["commit"], "ea8a8715b4ecfb2584d6df335e077994287a4fce")
         self.assertNotEqual(p2118["stagingPrefix"], p2119["stagingPrefix"])
@@ -45,7 +45,7 @@ class Wrappers2118And2119IntegrationRehearsalTest(unittest.TestCase):
 
     def test_notice_and_toolchain_invariants_pinned(self):
         p2118 = self.manifest["pinnedInputs"]["pr2118"]
-        self.assertEqual(p2118["expectedUnitTestCount"], 9)
+        self.assertEqual(p2118["expectedUnitTestCount"], 11)
         self.assertEqual(p2118["expectedNotice"]["byteLength"], 185413)
         self.assertEqual(
             p2118["expectedNotice"]["sha256"],
@@ -103,7 +103,7 @@ class Wrappers2118And2119IntegrationRehearsalTest(unittest.TestCase):
             self.assertEqual(d2["staticCheck"], "PASS")
             self.assertEqual(d2["liveRehearsal"], "PASS")
             self.assertEqual(d2["conflictCount"], 0)
-            self.assertEqual(d2["pr2118"]["unitTestsPassed"], 9)
+            self.assertEqual(d2["pr2118"]["unitTestsPassed"], 11)
             self.assertEqual(d2["pr2118"]["noticeByteLength"], 185413)
             self.assertEqual(d2["pr2118"]["crByteCount"], 0)
             self.assertTrue(d2["pr2118"]["candidateOnly"])

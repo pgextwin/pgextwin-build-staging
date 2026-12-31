@@ -53,8 +53,8 @@ def verify_static(manifest: dict) -> None:
     cat = manifest["pinnedInputs"]["catalogBaseline"]
 
     assert p2118["prNumber"] == 2118
-    assert p2118["commit"] == "69745bb17aa19b3b1bb8e77b47399b839c9c402e"
-    assert p2118["expectedUnitTestCount"] == 9
+    assert p2118["commit"] == "4b3da899d891f91cd559bc23f73eb6e1a80c8cc3"
+    assert p2118["expectedUnitTestCount"] == 11
     assert p2118["expectedNotice"]["byteLength"] == 185413
     assert (
         p2118["expectedNotice"]["sha256"]
@@ -163,7 +163,7 @@ def run_live_rehearsal(manifest: dict, staging_repo: Path, catalog_dir: Path) ->
             text=True,
         )
         tests_2118 = _parse_unittest_count(r_2118.stderr)
-        assert tests_2118 == p2118["expectedUnitTestCount"], f"2118 tests {tests_2118} != 9"
+        assert tests_2118 == p2118["expectedUnitTestCount"], f"2118 tests {tests_2118} != 11"
 
         notice_path = iso_staging / p2118["expectedNotice"]["relativePath"]
         notice_bytes = notice_path.read_bytes()
@@ -192,10 +192,21 @@ def run_live_rehearsal(manifest: dict, staging_repo: Path, catalog_dir: Path) ->
         for req_entry in p2118["expectedPackageInfoRequiredEntries"]:
             assert req_entry in pkg_info, f"Missing packageInfo entry: {req_entry}"
 
-        # Run apply_1a.py across PG15-18 into isolated output dirs and verify boundary flags hold
+        # Run apply_1a.py across PG15-18 with full 4-PG binding set and verify boundary flags hold
+        all_binding_args = []
+        for bpg in p2118["pgMajors"]:
+            all_binding_args.extend(["--binding", str(iso_staging / p2118["stagingPrefix"] / "supplied-notice" / f"binding-pg{bpg}.json")])
+        single_out = work / "apply-1a-single-rejected"
+        r_single = subprocess.run(
+            [sys.executable, str(iso_staging / p2118["stagingPrefix"] / "apply_1a.py"), "--pg", "15",
+             "--original", str(notice_path), "--binding", str(iso_staging / p2118["stagingPrefix"] / "supplied-notice" / "binding-pg15.json"),
+             "--output-dir", str(single_out)],
+            cwd=str(iso_staging), env=env_base, capture_output=True, text=True,
+        )
+        assert r_single.returncode != 0 and not single_out.exists(), "single-PG binding must fail closed"
+
         materialized_pgs = []
         for pg in p2118["pgMajors"]:
-            binding_path = iso_staging / p2118["stagingPrefix"] / "supplied-notice" / f"binding-pg{pg}.json"
             out_dir = work / f"apply-1a-out-pg{pg}"
             r_apply = subprocess.run(
                 [
@@ -205,8 +216,7 @@ def run_live_rehearsal(manifest: dict, staging_repo: Path, catalog_dir: Path) ->
                     str(pg),
                     "--original",
                     str(notice_path),
-                    "--binding",
-                    str(binding_path),
+                    *all_binding_args,
                     "--output-dir",
                     str(out_dir),
                 ],
@@ -219,6 +229,7 @@ def run_live_rehearsal(manifest: dict, staging_repo: Path, catalog_dir: Path) ->
             apply_out = json.loads(r_apply.stdout)
             assert apply_out["candidateOnly"] is True
             assert apply_out["ownerSelectionConfirmed"] is False
+            assert apply_out["verifiedBindingPgMajors"] == p2118["pgMajors"]
             cand_ext = apply_out["candidateExtensionJson"]
             assert cand_ext["candidateOnly"] is True
             assert cand_ext["centralRuntimeReady"] is False
