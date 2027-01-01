@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "candidateOnly": true,
+  "formalInclusion": false,
+  "signaturesCreated": false,
+  "proposedScopeChangesApplied": false,
+  "serialOrderReference": {
+    "baseHandoffPr": 2117,
+    "baseHandoffHead": "523fb782d01541d93f11b895b5c8414b00eeec0e",
+    "threeLaneIntegrationPr": 2124,
+    "threeLaneIntegrationHead": "03d66e7eb90e2e0ad5d96473f6a0092ee443499d",
+    "replacesPgsodiumScopeFrom": "PG17 single slot (1 slot)",
+    "replacesPgsodiumScopeTo": "PG15-19 all slots (5 slots)"
+  },
+  "buildTarget": {
+    "repository": "pgextwin/build",
+    "head": "99130932a5a98dd9cedf35667fa10f6e30b3e7a0",
+    "buildRepositoryId": 1512723678,
+    "overlayDir": "build-overlay/extensions/pgsodium",
+    "pathAdditions": 11
+  },
+  "catalogTarget": {
+    "repository": "pgextwin/catalog",
+    "head": "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+    "catalogRepositoryId": 1512723737
+  },
+  "sources": [
+    {
+      "pr": 2113,
+      "head": "f197fffa36774a46308677538acf763cf1f62ccb",
+      "slots": [17]
+    },
+    {
+      "pr": 2129,
+      "head": "1bf26ed6da194a0fc5582e45537d02dae6a8c811",
+      "slots": [15, 16, 18, 19]
+    }
+  ],
+  "receipts": [
+    {
+      "pgMajor": 15,
+      "run": 53063663006,
+      "artifactId": 18370787036,
+      "artifactSha256": "sha256:a965d20dccfedc4d851c0a933eb1c92e5da385f997bb5a135984cfb306b7a05a",
+      "artifactBytes": 570,
+      "head": "1bf26ed6da194a0fc5582e45537d02dae6a8c811",
+      "rawPackageUploaded": false
+    },
+    {
+      "pgMajor": 16,
+      "run": 53064042763,
+      "artifactId": 18371505119,
+      "artifactSha256": "sha256:0ea952ed0645ad66230a6d0d07cb3aeeed2b7f6dbf812ea13c2285271f0017da",
+      "artifactBytes": 574,
+      "head": "1bf26ed6da194a0fc5582e45537d02dae6a8c811",
+      "rawPackageUploaded": false
+    },
+    {
+      "pgMajor": 17,
+      "run": 53051477163,
+      "artifactId": 18365890560,
+      "artifactSha256": "sha256:782ec7be807ba928bda51c9dcc4f1f9d46acc8eb944313a960641e1f2f52875b",
+      "artifactBytes": 512,
+      "head": "f197fffa36774a46308677538acf763cf1f62ccb",
+      "rawPackageUploaded": false
+    },
+    {
+      "pgMajor": 18,
+      "run": 53064055061,
+      "artifactId": 18370960875,
+      "artifactSha256": "sha256:fcb6f8b3979a61c96da8f9aa80848416a03f83b8b43140d1b31812596086c166",
+      "artifactBytes": 567,
+      "head": "1bf26ed6da194a0fc5582e45537d02dae6a8c811",
+      "rawPackageUploaded": false
+    },
+    {
+      "pgMajor": 19,
+      "run": 53064067564,
+      "artifactId": 18370447345,
+      "artifactSha256": "sha256:aae772002508a4d85c16d7ad1b150e7b2ab993ab51c6d6c2bdda364b6ec102fb",
+      "artifactBytes": 565,
+      "head": "1bf26ed6da194a0fc5582e45537d02dae6a8c811",
+      "rawPackageUploaded": false
+    }
+  ],
+  "serialStepsAfterOwnerApproval": [
+    {
+      "step": 1,
+      "action": "Apply build-overlay/extensions/pgsodium onto pgextwin/build after owner approves pgsodium PG15-19 inclusion and libsodium 1.0.23-RELEASE dependency",
+      "targetRepo": "pgextwin/build",
+      "buildOverlayPath": "build-overlay/extensions/pgsodium"
+    },
+    {
+      "step": 2,
+      "action": "Dispatch existing production build workflow on pgextwin/build for pgsodium across PG15-19",
+      "workflow": "build-extension.yml",
+      "inputs": {
+        "extension": "pgsodium",
+        "pg_majors": "15,16,17,18,19",
+        "ref": null
+      },
+      "noteCode": "CURRENT_SLSA_IDENTITY_REQUIRES_REF_TAG",
+      "productionRunIds": null
+    },
+    {
+      "step": 3,
+      "action": "Inspect production release assets and populate catalog-input.pending.json from real production evidence only",
+      "requireExistingEvidenceKinds": [
+        "license",
+        "provenance",
+        "sbom"
+      ],
+      "releaseAssets": null
+    },
+    {
+      "step": 4,
+      "action": "Materialize catalog overlay via prepare-catalog-input.py after owner sets authorization.pgsodium=true and approval.status=approved",
+      "script": "prepare-catalog-input.py",
+      "input": "catalog-input.pending.json",
+      "existingCheckScript": "tools/registry-v1/compile_feed.py",
+      "formalValuesFromProductionOnly": true
+    },
+    {
+      "step": 5,
+      "action": "Run existing catalog validate.yml, site generation, grant+feed reissue, CLI E2E, and Pages deploy under existing serial order (#2117 / #2124)",
+      "existingWorkflows": [
+        "validate.yml",
+        "cli-signed-catalog-feed.yml",
+        "cli-install-grant.yml",
+        "cli-production-e2e.yml",
+        "cli-install-e2e.yml",
+        "pages-deploy.yml"
+      ]
+    }
+  ]
+}
