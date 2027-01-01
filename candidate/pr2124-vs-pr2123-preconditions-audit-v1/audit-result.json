@@ -1,0 +1,72 @@
+{
+  "schema": "pgextwin.pr2124-vs-pr2123-preconditions-audit/v1",
+  "candidateOnly": true,
+  "ownerSelectionConfirmed": false,
+  "formalInclusion": false,
+  "formalPublication": false,
+  "addsNewDenominatorsOrGates": false,
+  "auditedPrs": {
+    "targetPlanPr": {
+      "pr": 2124,
+      "head": "03d66e7eb90e2e0ad5d96473f6a0092ee443499d"
+    },
+    "preconditionsTablePr": {
+      "pr": 2123,
+      "head": "0e77f75d1f388070e4cb1d383d615ee83077e992"
+    },
+    "catalogBaseline": {
+      "repository": "pgextwin/catalog",
+      "commit": "ea8a8715b4ecfb2584d6df335e077994287a4fce"
+    }
+  },
+  "verdict": "PASS",
+  "summaryCounts": {
+    "preconditionsTotal": 6,
+    "satisfiedCount": 6,
+    "gapCount": 0,
+    "sourceCandidateHeadChecked": 17,
+    "sourceCandidateHeadMatched": 17
+  },
+  "liveIsolatedExecution": {
+    "phaseAPatchesAppliedCleanly": ["2105", "2106", "2110", "2107", "inventory-cohort-compat.patch"],
+    "phaseASiteBuildAndCheck": "PASS",
+    "phaseAInventoryConsistency": "PASS",
+    "numericStagesPassed": [
+      {"stage": "semver", "filesUpdated": 12, "cliE2eTotal": 373, "cliE2eCentral": 347},
+      {"stage": "pgsodium", "filesUpdated": 12, "cliE2eTotal": 374, "cliE2eCentral": 348},
+      {"stage": "wrappers", "filesUpdated": 12, "cliE2eTotal": 378, "cliE2eCentral": 352}
+    ]
+  },
+  "checks": [
+    {
+      "id": "build_extension_directories_disjoint",
+      "status": "satisfied",
+      "evidence": "#2124 buildOverlay confirms zero overlap between extensions/{semver,pgsodium} (#2117) and extensions/wrappers (#2118); Phases B1/B2 and C-formal apply independently to pgextwin/build."
+    },
+    {
+      "id": "catalog_pages_deploy_yml",
+      "status": "satisfied",
+      "evidence": "#2124 Phase A applies #2105 -> #2106 -> #2110 -> #2107 (#2110 supersedes #2104+#2108); isolated git apply --check and git apply passed with 0 conflicts."
+    },
+    {
+      "id": "catalog_build_site_py",
+      "status": "satisfied",
+      "evidence": "#2124 applies #2110 in Phase A first, then applies post-#2110 preimage-verified numeric edits to tools/site/build_site.py sequentially across semver/pgsodium/wrappers via apply-numeric-edits.py (live PASS)."
+    },
+    {
+      "id": "catalog_registry_and_fixed_counts_serialization",
+      "status": "satisfied",
+      "evidence": "#2124 serializes B1 (semver) -> B2 (pgsodium) -> C-candidate (#2119 optional only while unapproved, must not reintroduce after formal inclusion) -> C-formal (#2121 prepare.py run on separate ea8a8715 baseline, then compose-keyed-overlay.py merges only the wrappers record keys into post-B2 catalog + numeric-edits wrappers stage re-baselines all 12 count files)."
+    },
+    {
+      "id": "catalog_cli_e2e_asset_count_369",
+      "status": "satisfied",
+      "evidence": "#2124 numeric-edits.json updates .github/workflows/cli-production-e2e.yml (L7/L53/L54) across all three stages: 369/343 -> 373/347 (semver) -> 374/348 (pgsodium) -> 378/352 (wrappers) (live PASS)."
+    },
+    {
+      "id": "track3_internal_dependency_chain",
+      "status": "satisfied",
+      "evidence": "#2124 Phase C-formal explicitly orders #2118 formal build-extension.yml -> production buildCommit/manifestBlob + approved 4-slot assets + #2122 reviewedSite fragment -> #2121 prepare.py -> compose-keyed-overlay.py."
+    }
+  ]
+}
