@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO = "pgextwin/pgextwin-build-staging"
 SOURCE_PR = 2133
-SOURCE_HEAD = "383141fb7bb581199831110e4234273f74faf299"
+SOURCE_HEAD = "b2a3eab2d91f006e50be65272b6fded13bf47391"
 SOURCE_BRANCH = "candidate/wrappers-1b-staged-measurement-v1"
 REGISTERED_MAIN = "72e16ae028e4b44e5e067e88c9e0ed25f3b7dc9d"
 PRIOR_HEAD = "497f642645cd6b5cddf1eb3e9357f7de5a4dacd5"

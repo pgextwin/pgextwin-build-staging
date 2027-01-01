@@ -48,7 +48,7 @@ class Stage3DispatchInputTest(unittest.TestCase):
         p = self.data
         order = p["dispatchOrder"]
         self.assertEqual([r["pgMajor"] for r in order], [18, 17, 16, 15])
-        self.assertEqual(p["sourcePr"]["headAtExtraction"], "383141fb7bb581199831110e4234273f74faf299")
+        self.assertEqual(p["sourcePr"]["headAtExtraction"], "b2a3eab2d91f006e50be65272b6fded13bf47391")
         for r in order:
             pg = r["pgMajor"]
             self.assertEqual(r["workflow"], "wrappers-win32-probe.yml")
