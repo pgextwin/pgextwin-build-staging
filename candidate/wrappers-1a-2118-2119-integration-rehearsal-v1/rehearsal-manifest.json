@@ -1,0 +1,101 @@
+{
+  "schema": "pgextwin.wrappers-1a-2118-2119-integration-rehearsal/v1",
+  "extension": "wrappers",
+  "candidateOnly": true,
+  "ownerSelectionConfirmed": false,
+  "centralRuntimeReady": false,
+  "productAcceptance": false,
+  "formalInclusion": false,
+  "formalRedistribution": false,
+  "nonOverlapBoundaries": {
+    "touchesNoticeOriginalGeneration": false,
+    "touchesPr2117": false,
+    "preemptsOwnerSelection": false,
+    "addsNewDenominatorsOrGates": false
+  },
+  "pinnedInputs": {
+    "pr2118": {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "prNumber": 2118,
+      "commit": "4b3da899d891f91cd559bc23f73eb6e1a80c8cc3",
+      "stagingPrefix": "candidate/wrappers-1a-auth0-pg15-18-apply-input-v1/",
+      "targetRepository": "pgextwin/build",
+      "expectedFileCount": 10,
+      "expectedUnitTestCount": 11,
+      "expectedNotice": {
+        "relativePath": "candidate/wrappers-1a-auth0-pg15-18-apply-input-v1/supplied-notice/THIRD_PARTY_NOTICES.txt",
+        "byteLength": 185413,
+        "sha256": "99073fcc0ca52459bea64bb4f337a7f92ffe9b8017bab214370c835123a22215",
+        "crByteCount": 0,
+        "lfLineCount": 3587
+      },
+      "expectedToolchain": {
+        "kind": "pgrx",
+        "pgrxVersion": "0.19.2",
+        "rustToolchain": "1.97.1"
+      },
+      "expectedPackageInfoRequiredEntries": [
+        "candidateOnly=true",
+        "centralRuntimeReady=false"
+      ],
+      "pgMajors": [15, 16, 17, 18]
+    },
+    "pr2119": {
+      "repository": "pgextwin/pgextwin-build-staging",
+      "prNumber": 2119,
+      "commit": "73cae0193f15817683a4f7287ca14cf039d359ff",
+      "stagingPrefix": "candidate/wrappers-1a-catalog-display-copy-input-v1/",
+      "targetRepository": "pgextwin/catalog",
+      "expectedFileCount": 3,
+      "expectedUnitTestCount": 5,
+      "expectedBuildSiteFileCount": 55,
+      "expectedCatalogChangedFiles": [
+        "site/data/not-included.json",
+        "site/en/in-progress.html",
+        "site/en/not-included.html",
+        "site/ja/in-progress.html",
+        "site/ja/not-included.html"
+      ]
+    },
+    "catalogBaseline": {
+      "repository": "pgextwin/catalog",
+      "branch": "main",
+      "commit": "ea8a8715b4ecfb2584d6df335e077994287a4fce",
+      "expectedFixedCountsUnchanged": {
+        "centralExtensions": 78,
+        "centralSlots": 347,
+        "externalAndStandalonePackages": 7,
+        "totalCatalogPackages": 85,
+        "nonIncludedItems": 23,
+        "inProgressItems": 2
+      }
+    }
+  },
+  "coexistenceInvariants": {
+    "expectedStagingPathOverlapCount": 0,
+    "expectedTargetRepoConflictCount": 0,
+    "expectedTotalConflictCount": 0
+  },
+  "remainingOpenItems": [
+    {
+      "id": "owner_scope_selection",
+      "detail": "Owner decision on wrappers formal FDW scope (1A auth0_fdw standalone vs. 1B/1C) remains pending; candidateOnly=true and ownerSelectionConfirmed=false must stay until explicitly confirmed."
+    },
+    {
+      "id": "dot_independent_verification_of_2118",
+      "detail": "Independent verification of #2118 THIRD_PARTY_NOTICES original generation remains owned by dot and is intentionally untouched by this rehearsal."
+    },
+    {
+      "id": "post_approval_formal_count_and_2117_serialization",
+      "detail": "If 1A is formally approved later, catalog fixed counts (78->79, 347->351, 85->86, non-included 23->22, in-progress 2->1) must be updated in lockstep with registry/current.json and serialized with #2117 (semver/pgsodium) if applied earlier."
+    },
+    {
+      "id": "post_approval_summary_and_limitations_copy",
+      "detail": "If 1A (auth0_fdw standalone) is formally approved later, site/data/catalog-summaries.json (L703-704) and site/data/package-limitations.json must be aligned to document auth0_fdw-only scope."
+    },
+    {
+      "id": "central_runtime_verification",
+      "detail": "centralRuntimeReady remains false until formal owner approval and central CI Windows x64 runtime verification succeed."
+    }
+  ]
+}
