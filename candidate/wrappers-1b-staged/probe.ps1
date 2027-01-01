@@ -145,7 +145,7 @@ try {
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'local license metadata changed Cargo.lock' }
  Copy-Item -LiteralPath $c.licensePath -Destination (Join-Path $payload 'licenses\UPSTREAM-LICENSE')
  foreach ($f in @(Get-ChildItem -LiteralPath $src -File | Where-Object Name -Match '^(NOTICE|COPYRIGHT)([.]|$)')) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload 'licenses') }
- $accept=@('MIT','Apache-2.0','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','Unicode-3.0','Unicode-DFS-2016','BSL-1.0','CC0-1.0','Unlicense','0BSD','MPL-2.0','PostgreSQL','OpenSSL','NCSA')
+ $accept=@('MIT','Apache-2.0','Apache-2.0 WITH LLVM-exception','CDLA-Permissive-2.0','BSD-2-Clause','BSD-3-Clause','ISC','Zlib','Unicode-3.0','Unicode-DFS-2016','BSL-1.0','CC0-1.0','Unlicense','0BSD','MPL-2.0','PostgreSQL','OpenSSL','NCSA')
  $quoted=($accept | ForEach-Object { '"'+$_+'"' }) -join ', '
  $aboutCfg=Join-Path $root 'about.toml'
  ('accepted = ['+$quoted+"]") | Set-Content -LiteralPath $aboutCfg -Encoding utf8
@@ -187,6 +187,38 @@ try {
    Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $payload ('licenses\'+$pkg.name+'-'+$pkg.version+'-'+$f.Name))
   }
  }
+ # The bundled DuckDB engine's vendor originals are not Cargo crate license files.
+ # Keep original bytes in runner scratch and include their texts in the existing NOTICE.
+ $nativeLicenseMembers=@()
+ if ($fdws -ccontains 'duckdb_fdw') {
+  $native=$c.duckdbNativeLicenses
+  if ($null -eq $native -or $native.repository -cne 'duckdb/duckdb' -or
+      $native.commit -cnotmatch '^[0-9a-f]{40}$' -or $native.engineVersion -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$' -or
+      $native.bundledArchive -cne 'duckdb.tar.gz' -or @($native.originals).Count -lt 1) { throw 'DuckDB native license input absent or malformed' }
+  $nativePkgs=@($meta.packages | Where-Object { ($_.id -in $ids) -and $_.name -ceq $native.crateName -and $_.version -ceq $native.crateVersion })
+  if ($nativePkgs.Count -ne 1) { throw 'DuckDB bundled crate not uniquely resolved' }
+  $nativeArchive=Join-Path (Split-Path -Parent $nativePkgs[0].manifest_path) $native.bundledArchive
+  if ((Get-Item -LiteralPath $nativeArchive).Length -ne $native.bundledArchiveBytes -or
+      (Get-ProbeSha256 $nativeArchive) -cne $native.bundledArchiveSha256) { throw 'DuckDB bundled source archive mismatch' }
+  $nativeRootName='licenses/duckdb-v'+$native.engineVersion+'-native'
+  $nativeRoot=Join-Path $payload $nativeRootName
+  $nativeRows=@()
+  $nativePaths=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  foreach ($entry in $native.originals) {
+   $rel=[string]$entry.path
+   if ($rel -cnotmatch '^(LICENSE|third_party/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/(?:LICENSE|NOTICES))$' -or -not $nativePaths.Add($rel)) { throw 'DuckDB native license path malformed or duplicate' }
+   $dest=Join-Path $nativeRoot $rel
+   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+   $url='https://raw.githubusercontent.com/'+$native.repository+'/'+$native.commit+'/'+$rel
+   Download $url $dest $entry.sha256
+   if ((Get-Item -LiteralPath $dest).Length -ne $entry.bytes) { throw 'DuckDB native license byte count mismatch' }
+   $nativeLicenseMembers+=($nativeRootName+'/'+$rel)
+   $nativeRows+=[ordered]@{path=$rel;bytes=$entry.bytes;sha256=$entry.sha256}
+   ('duckdb-native '+$native.commit+' '+$rel+' SHA256='+$entry.sha256+[Environment]::NewLine+[IO.File]::ReadAllText($dest)+[Environment]::NewLine) | Add-Content -LiteralPath $notice -Encoding utf8
+  }
+  $r.duckdbNativeLicenses=[ordered]@{repository=$native.repository;commit=$native.commit;engineVersion=$native.engineVersion;crateVersion=$native.crateVersion;bundledArchiveSha256=$native.bundledArchiveSha256;originalsCount=$nativeRows.Count;originals=$nativeRows}
+  $r.notices.noticeSha256=Get-ProbeSha256 $notice
+ }
  if ((Get-ProbeSha256 (Join-Path $src 'Cargo.lock')) -cne $lock) { throw 'lock changed after license inspection' }
  $r.stage='installation'
  foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $payload 'lib') -File)) { Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $pgHome 'lib') }
@@ -225,7 +257,7 @@ $r.stage='zip';$zip=Join-Path $root 'candidate.zip'
  $z=[System.IO.Compression.ZipFile]::OpenRead($zip)
  try {
   $entries=@($z.Entries | Where-Object { $_.Length -gt 0 } | ForEach-Object { $_.FullName.Replace('\','/') })
-  foreach ($expected in @( ('lib/'+$dllName), ('share/extension/'+$c.extension+'.control'), 'licenses/UPSTREAM-LICENSE', 'licenses/THIRD_PARTY_NOTICES.txt' )) { if ($expected -notin $entries) { throw "ZIP member missing: $expected" } }
+  foreach ($expected in (@( ('lib/'+$dllName), ('share/extension/'+$c.extension+'.control'), 'licenses/UPSTREAM-LICENSE', 'licenses/THIRD_PARTY_NOTICES.txt' ) + $nativeLicenseMembers)) { if ($expected -notin $entries) { throw "ZIP member missing: $expected" } }
   if (@($entries | Where-Object { $_ -like ('share/extension/'+$c.extension+'--*.sql') }).Count -lt 1) { throw 'ZIP SQL missing' }
  } finally { $z.Dispose() }
  $r.zip=@{bytes=(Get-Item -LiteralPath $zip).Length;sha256=(Get-ProbeSha256 $zip);members=$entries.Count;uploaded=$false}
