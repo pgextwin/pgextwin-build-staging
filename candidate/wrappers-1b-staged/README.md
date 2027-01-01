@@ -13,3 +13,7 @@ enabled FDW, candidate ZIP member check. Receipt JSON only is uploaded;
 THIRD_PARTY_NOTICES original is generated in-runner only and the final
 original is regenerated after the scope decision. No formal inclusion,
 publication, or signing.
+
+Stage2 license note: webpki-roots (0.26.11 / 1.0.3) is CDLA-Permissive-2.0,
+added to the candidate accept list for measurement; final license
+acceptance is part of the scope decision.
