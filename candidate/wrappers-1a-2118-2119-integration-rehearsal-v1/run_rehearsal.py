@@ -7,7 +7,7 @@ Verifies:
    pgextwin/pgextwin-build-staging (containing PR #2118 and PR #2119 commits)
    and pgextwin/catalog (at ea8a8715b4ecfb2584d6df335e077994287a4fce):
    - Zero file-path or target-repo conflicts between #2118 and #2119
-   - #2118: 9/9 unit tests PASS, THIRD_PARTY_NOTICES.txt 185,413 bytes / SHA-256
+   - #2118: 11/11 unit tests PASS, THIRD_PARTY_NOTICES.txt 185,413 bytes / SHA-256
      match / LF-only (0 CR), build.toolchain & packaging.packageInfo preserved,
      apply_1a.py materialization across PG15-18 preserves candidateOnly=true,
      ownerSelectionConfirmed=false, centralRuntimeReady=false
@@ -146,7 +146,7 @@ def run_live_rehearsal(manifest: dict, staging_repo: Path, catalog_dir: Path) ->
         total_conflicts = len(staging_overlap) + target_repo_conflict
         assert total_conflicts == 0, f"Conflicts detected: staging={staging_overlap}, target={target_repo_conflict}"
 
-        # 2. Verify PR #2118 (unit tests 9/9, NOTICE bytes/SHA/LF-only, toolchain/packageInfo, apply_1a.py)
+        # 2. Verify PR #2118 (unit tests 11/11, NOTICE bytes/SHA/LF-only, toolchain/packageInfo, apply_1a.py)
         env_base = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
         r_2118 = subprocess.run(
             [
