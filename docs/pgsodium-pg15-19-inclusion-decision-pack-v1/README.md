@@ -45,3 +45,16 @@
    - **本番運用時の鍵供給ガイド**: 実測は runner scratch の no-OpenSSL `pgsodium_getkey.cmd` を使用（`formalOperatorKeyProvisioning: null`）。本番ユーザー向け運用案内の方針確認。
    - **上流位置づけ（Supabase 非推奨化案内）**: 上記背景を踏まえたうえで Windows PG15–19 向けに `v3.1.11` を収録するかのオーナー判断。
    - **既存直列適用案（`#2117` / `#2124`）との整合**: `#2117` は PG17 単枠（1枠）前提で記述されているため、PG15–19 全5枠収録を採択する場合は正式適用時の対象枠を PG15–19 へ反映して進める（正式ビルド・署名・catalog 反映はオーナー判断後）。
+## 4. 判断後に即適用できる直列適用入力（`serial-apply-input/`）
+
+オーナーの正式収録判断（`pgsodium` PG15–19 採用・`libsodium` `1.0.23-RELEASE` 承認）が確定した時点で、`#2117` / `#2124` の既存直列適用順序へそのまま接続できる適用入力一式を同梱しています（いずれも `candidateOnly=true` / `formalInclusion=false` / `authorization.pgsodium=null` の fail-closed 状態）。
+
+- `serial-apply-input/build-overlay/extensions/pgsodium/`（11ファイル）:
+  - `#2117` の本番 `pgextwin/build` 形式オーバーレイをベースに、`extension.json`（`postgresql.majors: [15, 16, 17, 18, 19]`）、`adapter.ps1`、`tests/smoke-test.ps1`、`tests/smoke-client.ps1` を PG15–19 全5枠へ拡張。
+  - `scripts/validate-test-contract.py` v2 検証通過済み。
+- `serial-apply-input/catalog-input.pending.json`:
+  - `pgMajors: [15, 16, 17, 18, 19]`・5枠アセット（`pgsodium-v3.1.11-pg{15,16,17,18,19}-windows-x64.zip`）の catalog 入力。本番リリースアセット実測値が入るまで全アセット識別子・ハッシュは `null`、`approval.status: "pending"`、`authorization.pgsodium: null` で fail-closed。
+- `serial-apply-input/prepare-catalog-input.py`:
+  - `#2117` と同一の catalog 入力生成スクリプト（未承認状態では `No owner-authorized production input` で停止することをテスト済み）。
+- `serial-apply-input/handoff.json`:
+  - PG15–19 全5枠の staging receipt（`53063663006` / `53064042763` / `53051477163` / `53064055061` / `53064067564`）を固定参照し、オーナー判断後の `pgextwin/build`（`pg_majors: "15,16,17,18,19"`）→ 本番証跡確認 → `pgextwin/catalog` 反映 → 既存 `validate.yml` / grant+feed 再発行 / CLI E2E / Pages の直列手順を記録。
