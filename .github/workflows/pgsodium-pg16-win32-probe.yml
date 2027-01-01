@@ -1,0 +1,33 @@
+name: pgsodium Windows central candidate (PG16)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_commit:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Bind fixed PG16 candidate
+        shell: pwsh
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+        run: |
+          if ($env:EXPECTED_COMMIT -cne (git rev-parse HEAD).Trim()) { throw 'Candidate HEAD mismatch' }
+      - name: Existing central adapter, K4, package placement and smoke
+        shell: pwsh
+        run: ./candidate/pgsodium-central-win32/run-central.ps1 -PostgreSqlMajor 16
+      - name: Upload result receipt only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pgsodium-pg16-central-receipt
+          path: ${{ runner.temp }}/pgsodium-pg16-central-receipt.json
+          retention-days: 7
+          if-no-files-found: error
