@@ -1,0 +1,531 @@
+{
+  "schema": "pgextwin.wrappers-1b-stage2-dispatch-input/v1",
+  "candidateOnly": true,
+  "formalInclusion": false,
+  "publication": false,
+  "signature": false,
+  "addsNewDenominatorsOrGates": false,
+  "sourcePr": {
+    "number": 2133,
+    "branch": "candidate/wrappers-1b-staged-measurement-v1",
+    "headAtExtraction": "75f352a4e4581d35367777623591fb152ac5c56c",
+    "modifiedByThisPr": false,
+    "upstreamRepo": "supabase/wrappers",
+    "upstreamTag": "v0.6.4",
+    "upstreamCommit": "1f5b3f6905bd5b2c5d0299957c374994297cf373"
+  },
+  "stage1CompletedEvidence": {
+    "headSha": "75f352a4e4581d35367777623591fb152ac5c56c",
+    "runs": {
+      "15": {
+        "runId": 53066015244,
+        "conclusion": "success"
+      },
+      "16": {
+        "runId": 53066026972,
+        "conclusion": "success"
+      },
+      "17": {
+        "runId": 53066038308,
+        "conclusion": "success"
+      },
+      "18": {
+        "runId": 53065656182,
+        "conclusion": "success"
+      }
+    }
+  },
+  "workflow": {
+    "path": ".github/workflows/wrappers-win32-probe.yml",
+    "ref": "candidate/wrappers-1b-staged-measurement-v1",
+    "inputKeys": [
+      "expected_commit",
+      "probe_feature"
+    ]
+  },
+  "stage2Summary": {
+    "totalFdws": 14,
+    "stage1BaselineCount": 5,
+    "stage2AddedCount": 9,
+    "pgSlots": [
+      "15",
+      "16",
+      "17",
+      "18"
+    ],
+    "stage3OnlyFdws": [
+      "s3_fdw",
+      "iceberg_fdw",
+      "duckdb_fdw",
+      "wasm_fdw"
+    ]
+  },
+  "stage2Fdws": [
+    {
+      "index": 1,
+      "fdw": "auth0_fdw",
+      "originStage": "stage1_baseline",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "auth0_fdw_handler",
+      "validator": "auth0_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 2,
+      "fdw": "stripe_fdw",
+      "originStage": "stage1_baseline",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "stripe_fdw_handler",
+      "validator": "stripe_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 3,
+      "fdw": "logflare_fdw",
+      "originStage": "stage1_baseline",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "logflare_fdw_handler",
+      "validator": "logflare_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 4,
+      "fdw": "airtable_fdw",
+      "originStage": "stage1_baseline",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "airtable_fdw_handler",
+      "validator": "airtable_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 5,
+      "fdw": "firebase_fdw",
+      "originStage": "stage1_baseline",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "firebase_fdw_handler",
+      "validator": "firebase_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 6,
+      "fdw": "bigquery_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "big_query_fdw_handler",
+      "validator": "big_query_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": true,
+          "dependencyPath": "gcp-bigquery-client 0.25.1 (default rust-tls -> reqwest/rustls-tls) -> webpki-roots 1.0.3 (CDLA-Permissive-2.0)"
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 7,
+      "fdw": "clickhouse_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "click_house_fdw_handler",
+      "validator": "click_house_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 8,
+      "fdw": "cognito_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "cognito_fdw_handler",
+      "validator": "cognito_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 9,
+      "fdw": "dynamodb_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "dynamo_db_fdw_handler",
+      "validator": "dynamo_db_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 10,
+      "fdw": "s3vectors_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "s3_vectors_fdw_handler",
+      "validator": "s3_vectors_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 11,
+      "fdw": "mssql_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "mssql_fdw_handler",
+      "validator": "mssql_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 12,
+      "fdw": "mysql_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "mysql_fdw_handler",
+      "validator": "mysql_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": true,
+          "dependencyPath": "mysql_async 0.36.1 (default-rustls -> rustls-tls) -> webpki-roots 0.26.11 -> 1.0.3 (CDLA-Permissive-2.0)"
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 13,
+      "fdw": "mongodb_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "mongodb_fdw_handler",
+      "validator": "mongodb_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": true,
+          "dependencyPath": "mongodb 3.7.0 (rustls-tls) -> webpki-roots 1.0.3 (CDLA-Permissive-2.0)"
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    },
+    {
+      "index": 14,
+      "fdw": "redis_fdw",
+      "originStage": "stage2_added",
+      "pgSlots": [
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "handler": "redis_fdw_handler",
+      "validator": "redis_fdw_validator",
+      "knownGapImpact": {
+        "cdlaPermissive20": {
+          "blocksStage2": false,
+          "dependencyPath": null
+        },
+        "apache20WithLlvmException": {
+          "blocksStage2": false,
+          "note": "No stage2 FDW pulls wasmtime/cranelift; stage3 wasm_fdw only."
+        },
+        "duckdbLicenseOriginal": {
+          "blocksStage2": false,
+          "note": "duckdb_fdw is in stage3 only; zero stage2 FDWs depend on duckdb."
+        }
+      }
+    }
+  ],
+  "dispatchOrder": [
+    {
+      "order": 1,
+      "pgMajor": 18,
+      "pgBinaryVersion": "18.7-4",
+      "role": "canary_first",
+      "workflow": ".github/workflows/wrappers-win32-probe.yml",
+      "ref": "candidate/wrappers-1b-staged-measurement-v1",
+      "inputs": {
+        "expected_commit": "75f352a4e4581d35367777623591fb152ac5c56c",
+        "probe_feature": "stage2-pg18"
+      },
+      "expectedArtifact": "wrappers-stage2-pg18-receipt",
+      "expectedCommitNote": "Update expected_commit to PR #2133 post-fix 40-hex HEAD once dot commits the CDLA-Permissive-2.0 fix."
+    },
+    {
+      "order": 2,
+      "pgMajor": 17,
+      "pgBinaryVersion": "17.12-4",
+      "role": "remaining_slot",
+      "workflow": ".github/workflows/wrappers-win32-probe.yml",
+      "ref": "candidate/wrappers-1b-staged-measurement-v1",
+      "inputs": {
+        "expected_commit": "75f352a4e4581d35367777623591fb152ac5c56c",
+        "probe_feature": "stage2-pg17"
+      },
+      "expectedArtifact": "wrappers-stage2-pg17-receipt",
+      "expectedCommitNote": "Update expected_commit to PR #2133 post-fix 40-hex HEAD once dot commits the CDLA-Permissive-2.0 fix."
+    },
+    {
+      "order": 3,
+      "pgMajor": 16,
+      "pgBinaryVersion": "16.16-4",
+      "role": "remaining_slot",
+      "workflow": ".github/workflows/wrappers-win32-probe.yml",
+      "ref": "candidate/wrappers-1b-staged-measurement-v1",
+      "inputs": {
+        "expected_commit": "75f352a4e4581d35367777623591fb152ac5c56c",
+        "probe_feature": "stage2-pg16"
+      },
+      "expectedArtifact": "wrappers-stage2-pg16-receipt",
+      "expectedCommitNote": "Update expected_commit to PR #2133 post-fix 40-hex HEAD once dot commits the CDLA-Permissive-2.0 fix."
+    },
+    {
+      "order": 4,
+      "pgMajor": 15,
+      "pgBinaryVersion": "15.20-4",
+      "role": "remaining_slot",
+      "workflow": ".github/workflows/wrappers-win32-probe.yml",
+      "ref": "candidate/wrappers-1b-staged-measurement-v1",
+      "inputs": {
+        "expected_commit": "75f352a4e4581d35367777623591fb152ac5c56c",
+        "probe_feature": "stage2-pg15"
+      },
+      "expectedArtifact": "wrappers-stage2-pg15-receipt",
+      "expectedCommitNote": "Update expected_commit to PR #2133 post-fix 40-hex HEAD once dot commits the CDLA-Permissive-2.0 fix."
+    }
+  ],
+  "knownGapsImpactOnStage2": {
+    "cdlaPermissive20": {
+      "presentInProbeAcceptAtHead": false,
+      "blocksStage2": true,
+      "blockingFdws": [
+        "bigquery_fdw",
+        "mysql_fdw",
+        "mongodb_fdw"
+      ],
+      "blockingCount": 3,
+      "effect": "Because stage2 builds all 14 FDWs together in one cargo-about/cargo-deny run, any of these 3 FDWs stops the entire stage2 run at the licenses stage until CDLA-Permissive-2.0 is added to probe.ps1."
+    },
+    "apache20WithLlvmException": {
+      "presentInProbeAcceptAtHead": false,
+      "blocksStage2": false,
+      "blockingFdws": [],
+      "blockingCount": 0,
+      "effect": "Does not stop stage2 (stage3 wasm_fdw only; wasi is target-gated and offers OR Apache-2.0 OR MIT)."
+    },
+    "duckdbLicenseOriginal": {
+      "blocksStage2": false,
+      "blockingFdws": [],
+      "blockingCount": 0,
+      "effect": "Does not stop stage2 (duckdb_fdw is in stage3 only)."
+    }
+  },
+  "blockersAndConfirmationNeeded": [
+    "At PR #2133 HEAD 75f352a4e4581d35367777623591fb152ac5c56c, probe.ps1 L148 $accept lacks 'CDLA-Permissive-2.0', which stops stage2 on bigquery_fdw, mysql_fdw, and mongodb_fdw during cargo-about/cargo-deny.",
+    "Do not dispatch stage2 against 75f352a4e4581d35367777623591fb152ac5c56c; wait for dot's fix commit on PR #2133 and replace expected_commit with #2133's new 40-hex HEAD."
+  ]
+}
