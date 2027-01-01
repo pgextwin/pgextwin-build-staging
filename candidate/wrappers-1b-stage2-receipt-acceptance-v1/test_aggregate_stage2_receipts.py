@@ -70,6 +70,7 @@ def make_valid_receipt(pg_major: int) -> dict:
 
 class Stage2ReceiptAcceptanceTest(unittest.TestCase):
     def test_all_four_pg_slots_pass(self) -> None:
+        self.assertEqual(EXPECTED_HEAD, "b2a3eab2d91f006e50be65272b6fded13bf47391")
         slots = {
             pg: {"runId": 53070000000 + pg, "headSha": EXPECTED_HEAD, "receipt": make_valid_receipt(pg)}
             for pg in (15, 16, 17, 18)
