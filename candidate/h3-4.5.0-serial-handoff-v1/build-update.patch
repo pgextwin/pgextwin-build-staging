@@ -1,0 +1,123 @@
+diff --git a/extensions/h3/README.md b/extensions/h3/README.md
+index e7b7ac02d82149c9a9b7b67805f359759335faa6..6d97754ea31dd8a26116024d6bf9e995bad0bb36 100644
+--- a/extensions/h3/README.md
++++ b/extensions/h3/README.md
+@@ -1,5 +1,5 @@
+ # h3 for PostgreSQL on Windows
+ 
+-Windows x64 package for PostgreSQL 15, 16, 17, 18, 19. Upstream version: 4.2.3.
++Windows x64 package for PostgreSQL 15, 16, 17, 18, 19. Upstream version: 4.5.0.
+ 
+-[Upstream project](https://github.com/zachasme/h3-pg). This is a pgextwin build of the upstream project. Select the ZIP for the PostgreSQL major you use. See the included package metadata for this build and retain the license and third-party notices distributed with it.
++[Upstream project](https://github.com/postgis/h3-pg). This is a pgextwin build of the upstream project. Select the ZIP for the PostgreSQL major you use. See the included package metadata for this build and retain the license and third-party notices distributed with it.
+diff --git a/extensions/h3/adapter.ps1 b/extensions/h3/adapter.ps1
+index 7051eb5e145440a513c585661e07bd4c31bf7a13..0e25eba03210722fed98a2a2a34d24713cd0e24b 100644
+--- a/extensions/h3/adapter.ps1
++++ b/extensions/h3/adapter.ps1
+@@ -4,12 +4,12 @@
+     Builds the h3 PostgreSQL extension DLL and generated SQL/control files for one PostgreSQL major.
+ 
+ .DESCRIPTION
+-    Builds zachasme/h3-pg pinned at commit 04227cb62a7338eb2a655fff875b125de2f043f4
+-    (CMake project VERSION 4.2.3; INSTALL_VERSION "unreleased") using CMake + MSVC.
++    Builds postgis/h3-pg pinned at commit ed9a09c834787abb5952318bccef1c4fee119f1d
++    (CMake project VERSION 4.5.0; INSTALL_VERSION "4.5.0") using CMake + MSVC.
+     Only the h3 extension target (postgresql_h3) is built and staged; h3_postgis is
+     excluded because it depends on PostGIS.
+ 
+-    The Uber H3 core library (v4.2.0) is fetched and SHA-256 verified by upstream's
++    The Uber H3 core library (v4.5.0) is fetched and SHA-256 verified by upstream's
+     cmake/h3/CMakeLists.txt via FetchContent and statically linked into h3.dll.
+ #>
+ [CmdletBinding()]
+@@ -33,11 +33,11 @@
+ . (Join-Path $PSScriptRoot '..\..\scripts\msvc-direct-build.ps1')
+ 
+ $script:PinnedName = "h3"
+-$script:PinnedUpstreamRepository = "zachasme/h3-pg"
+-$script:PinnedUpstreamRef = "04227cb62a7338eb2a655fff875b125de2f043f4"
+-$script:PinnedUpstreamVersion = "4.2.3"
+-$script:PinnedUpstreamCommit = "04227cb62a7338eb2a655fff875b125de2f043f4"
+-$script:PinnedSqlVersion = "unreleased"
++$script:PinnedUpstreamRepository = "postgis/h3-pg"
++$script:PinnedUpstreamRef = "v4.5.0"
++$script:PinnedUpstreamVersion = "4.5.0"
++$script:PinnedUpstreamCommit = "ed9a09c834787abb5952318bccef1c4fee119f1d"
++$script:PinnedSqlVersion = "4.5.0"
+ 
+ if ($PostgreSqlMajor -notin @(15, 16, 17, 18, 19)) {
+     throw "Unsupported PostgreSQL major for central h3 build: $PostgreSqlMajor (expected 15-19)."
+@@ -54,7 +54,7 @@
+     $declaration.upstream.version -cne $script:PinnedUpstreamVersion -or
+     $declaration.upstream.commit -cne $script:PinnedUpstreamCommit -or
+     [string]$declaration.packaging.sqlVersion -cne $script:PinnedSqlVersion) {
+-    throw "extension.json identity does not match the audited h3 4.2.3 pin ($script:PinnedUpstreamCommit)."
++    throw "extension.json identity does not match the audited h3 4.5.0 pin ($script:PinnedUpstreamCommit)."
+ }
+ 
+ $actualUpstreamCommit = (& git.exe -C $UpstreamDir rev-parse HEAD).Trim()
+diff --git a/extensions/h3/extension.json b/extensions/h3/extension.json
+index 17439c806fa08e90d7ee99f14dc620f7440a34a8..ae6db70707d5fd9e0167765fedeb2492cd2430ce 100644
+--- a/extensions/h3/extension.json
++++ b/extensions/h3/extension.json
+@@ -2,10 +2,10 @@
+   "schemaVersion": 1,
+   "name": "h3",
+   "upstream": {
+-    "repository": "zachasme/h3-pg",
+-    "ref": "04227cb62a7338eb2a655fff875b125de2f043f4",
+-    "version": "4.2.3",
+-    "commit": "04227cb62a7338eb2a655fff875b125de2f043f4"
++    "repository": "postgis/h3-pg",
++    "ref": "v4.5.0",
++    "version": "4.5.0",
++    "commit": "ed9a09c834787abb5952318bccef1c4fee119f1d"
+   },
+   "postgresql": {
+     "majors": [
+@@ -47,8 +47,8 @@
+       },
+       {
+         "source": "buildOutput",
+-        "path": "h3--unreleased.sql",
+-        "destination": "share/extension/h3--unreleased.sql",
++        "path": "h3--4.5.0.sql",
++        "destination": "share/extension/h3--4.5.0.sql",
+         "targets": [
+           "install",
+           "zip"
+@@ -66,7 +66,7 @@
+         "requiredMatches": [
+           "h3--0.1.0.sql",
+           "h3--4.2.2--4.2.3.sql",
+-          "h3--4.2.3--unreleased.sql"
++          "h3--4.2.3--4.5.0.sql"
+         ]
+       },
+       {
+@@ -110,7 +110,7 @@
+         ]
+       }
+     ],
+-    "sqlVersion": "unreleased",
++    "sqlVersion": "4.5.0",
+     "packageInfo": [
+       "h3 Windows package",
+       "==================",
+@@ -119,13 +119,13 @@
+       "Upstream ref:        {upstreamRef}",
+       "Upstream commit:     {upstreamCommit}",
+       "h3-pg version:       {version}",
+-      "SQL default_version: unreleased",
+-      "H3 core library:     uber/h3 v4.2.0 (statically linked via upstream CMake FetchContent)",
++      "SQL default_version: 4.5.0",
++      "H3 core library:     uber/h3 v4.5.0 (statically linked via upstream CMake FetchContent)",
+       "PostgreSQL major:    {pgMajor}",
+       "PostgreSQL tested:   {pgTested}",
+       "Architecture:        {architecture}",
+       "Compiler:            MSVC x64 (CMake)",
+-      "License:             Apache-2.0; see LICENSE and NOTICE-h3-core (Uber H3 core v4.2.0)",
++      "License:             Apache-2.0; see LICENSE and NOTICE-h3-core (Uber H3 core v4.5.0)",
+       "",
+       "This package includes only the h3 extension (h3_postgis is excluded due to PostGIS dependency).",
+       "Copy lib/h3.dll and share/extension/* into the PostgreSQL installation and run CREATE EXTENSION h3;"
