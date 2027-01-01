@@ -1,0 +1,238 @@
+{
+  "schema": "pgextwin.wrappers-1b-fdw-decision-material/v1",
+  "extension": "wrappers",
+  "candidateOnly": true,
+  "ownerSelectionConfirmed": false,
+  "formalInclusion": false,
+  "formalPublication": false,
+  "addsNewDenominatorsOrGates": false,
+  "sources": {
+    "upstreamRepo": "supabase/wrappers",
+    "upstreamTag": "v0.6.4",
+    "upstreamCommit": "1f5b3f6905bd5b2c5d0299957c374994297cf373",
+    "cargoManifestBlob": "1416362ae7142ca22b4de586c96d2552f88c0e44",
+    "lockSha256": "4435cc26b5ab4b9a6280fcb35aed78f4efd008c3512403b7716326567ac275fb",
+    "lockPackages": 1010,
+    "reusedStagingRecords": [
+      "#2116 (798821f40569ab3ab71614677826cf0941a56264)",
+      "#2118 (4b3da899d891f91cd559bc23f73eb6e1a80c8cc3)",
+      "#1897 (277054c391c7b43d349dd630ceb0df82c449f4a5)",
+      "#1862 (449b1e8d3a56a7f11004f3f142b16888767a16dc)",
+      "#1919 (aee9985ab736befff79578e9ceea2347402225b3)"
+    ]
+  },
+  "pgSupportBaseline": {
+    "upstreamDeclaredPgFeatures": [13, 14, 15, 16, 17, 18],
+    "pgextwinNonExperimentalCandidateScope": [15, 16, 17, 18],
+    "pg19Status": "experimental_only_per_pr2116",
+    "currentlyWindowsMeasuredFdwOnly": ["auth0_fdw"]
+  },
+  "common1BAdditionalWork": [
+    "Re-measure Windows x64 MSVC builds and offline smoke tests across PG15-18 for the chosen multi-FDW feature set (existing #1836/#1847/#1851/#1852/#1897 runs cover auth0_fdw only).",
+    "Re-generate deterministic THIRD_PARTY_NOTICES original and all four PG15-18 bindings via cargo-about/cargo-deny for the expanded closure (existing #2118 185,413-byte original is valid for auth0_fdw standalone only).",
+    "Update #2118/#2121/#2122 candidate inputs (enabledFdws, limitations, catalogSummary) to match the selected 1B FDW scope."
+  ],
+  "totalDeclaredIndividualFdws": 19,
+  "baseline1AFdw": "auth0_fdw",
+  "nonAuth0CandidateCount": 18,
+  "candidates": [
+    {
+      "fdw": "stripe_fdw",
+      "tier": "tier1_pure_rust_http",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "low_to_medium",
+      "keyDependencies": ["http", "reqwest", "reqwest-middleware", "reqwest-retry", "serde_json", "thiserror", "url"],
+      "notes": "Shares the exact reqwest stack already built for auth0_fdw; no native C/C++ dependency."
+    },
+    {
+      "fdw": "logflare_fdw",
+      "tier": "tier1_pure_rust_http",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "low_to_medium",
+      "keyDependencies": ["http", "reqwest", "reqwest-middleware", "reqwest-retry", "serde_json", "thiserror", "url"],
+      "notes": "Shares the exact reqwest stack already built for auth0_fdw; no native C/C++ dependency."
+    },
+    {
+      "fdw": "airtable_fdw",
+      "tier": "tier1_pure_rust_http",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "low_to_medium",
+      "keyDependencies": ["reqwest", "reqwest-middleware", "reqwest-retry", "serde_json", "serde", "url", "thiserror"],
+      "notes": "Shares the reqwest stack already built for auth0_fdw; no native C/C++ dependency."
+    },
+    {
+      "fdw": "firebase_fdw",
+      "tier": "tier1_pure_rust_http",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "low_to_medium",
+      "keyDependencies": ["reqwest", "reqwest-middleware", "reqwest-retry", "serde_json", "yup-oauth2", "regex", "thiserror"],
+      "notes": "Pure-Rust reqwest stack plus yup-oauth2; requires OAuth2 crate license review and offline smoke."
+    },
+    {
+      "fdw": "bigquery_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["gcp-bigquery-client", "yup-oauth2", "futures", "wiremock", "serde", "serde_json", "thiserror"],
+      "notes": "Adds GCP BigQuery client and wiremock to runtime feature closure; needs MSVC build, license audit, and smoke."
+    },
+    {
+      "fdw": "clickhouse_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["clickhouse-rs", "chrono", "chrono-tz", "regex", "tokio", "crossbeam", "futures-util", "uuid", "either", "thiserror"],
+      "notes": "Adds clickhouse-rs protocol stack; catalog already includes pg_clickhouse separately."
+    },
+    {
+      "fdw": "cognito_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["aws-sdk-cognitoidentityprovider", "aws-config", "reqwest", "tokio", "http", "serde", "serde_json", "url", "thiserror"],
+      "notes": "Pulls AWS SDK / Smithy dependency tree; expands compile time and NOTICE closure."
+    },
+    {
+      "fdw": "dynamodb_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["aws-config", "aws-sdk-dynamodb", "serde_json", "thiserror", "tokio"],
+      "notes": "Pulls AWS SDK / Smithy dependency tree; expands compile time and NOTICE closure."
+    },
+    {
+      "fdw": "s3vectors_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["aws-config", "aws-sdk-s3", "aws-sdk-s3vectors", "aws-smithy-types", "aws-smithy-async", "serde", "serde_json", "thiserror"],
+      "notes": "Pulls AWS S3 + S3 Vectors SDK stack; expands compile time and NOTICE closure."
+    },
+    {
+      "fdw": "mssql_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["tiberius", "tokio", "tokio-util", "num-traits", "thiserror"],
+      "notes": "Pure-Rust TDS client (tiberius); functional overlap with standalone tds_fdw in catalog."
+    },
+    {
+      "fdw": "mysql_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["mysql_async", "chrono", "tokio", "futures-util", "serde_json", "thiserror"],
+      "notes": "Pure-Rust MySQL client; functional overlap with standalone mysql_fdw in catalog."
+    },
+    {
+      "fdw": "mongodb_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["mongodb", "bson", "tokio", "futures-util", "serde_json", "thiserror"],
+      "notes": "Large async MongoDB driver crate graph; functional overlap with standalone mongo_fdw in catalog."
+    },
+    {
+      "fdw": "redis_fdw",
+      "tier": "tier2_cloud_sdk_or_db_protocol",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "medium",
+      "keyDependencies": ["redis", "serde_json", "thiserror"],
+      "notes": "Pure-Rust Redis client; functional overlap with standalone redis_fdw in catalog."
+    },
+    {
+      "fdw": "s3_fdw",
+      "tier": "tier3_heavy_arrow_native_or_wasm",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18; MSVC unverified)",
+      "windowsMeasured": false,
+      "effortOutlook": "high",
+      "keyDependencies": ["aws-config", "aws-sdk-s3", "parquet", "arrow-array", "async-compression", "csv", "reqwest", "tokio", "chrono"],
+      "notes": "Combines AWS S3 SDK, Arrow/Parquet, and compression crates; heavy compile/binary/NOTICE footprint."
+    },
+    {
+      "fdw": "iceberg_fdw",
+      "tier": "tier3_heavy_arrow_native_or_wasm",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18; MSVC unverified)",
+      "windowsMeasured": false,
+      "effortOutlook": "high",
+      "keyDependencies": ["iceberg", "iceberg-catalog-rest", "iceberg-catalog-s3tables", "arrow-array", "arrow-schema", "arrow-json", "parquet", "rust_decimal", "reqwest", "futures"],
+      "notes": "Large Apache Iceberg + Arrow/Parquet dependency graph; high MSVC build and NOTICE audit effort."
+    },
+    {
+      "fdw": "duckdb_fdw",
+      "tier": "tier3_heavy_arrow_native_or_wasm",
+      "inNativeFdws": true,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18; MSVC C++ unverified)",
+      "windowsMeasured": false,
+      "effortOutlook": "high",
+      "keyDependencies": ["duckdb", "arrow-array-compat", "arrow-schema-compat", "arrow-json-compat", "chrono", "regex", "uuid"],
+      "notes": "Requires native C++ libduckdb MSVC build/linking; standalone duckdb_fdw is already in catalog."
+    },
+    {
+      "fdw": "wasm_fdw",
+      "tier": "tier3_heavy_arrow_native_or_wasm",
+      "inNativeFdws": false,
+      "inAllFdws": true,
+      "pgRange": "PG15-18 (upstream pg13-pg18; MSVC unverified)",
+      "windowsMeasured": false,
+      "effortOutlook": "high",
+      "keyDependencies": ["wasmtime", "warg-client", "warg-protocol", "jwt-simple", "reqwest", "dirs", "sha2", "semver"],
+      "notes": "Excluded from native_fdws (included in all_fdws only); embeds Wasmtime JIT runtime with high build, NOTICE, and runtime-security verification effort."
+    },
+    {
+      "fdw": "helloworld_fdw",
+      "tier": "tier4_sample_excluded_upstream",
+      "inNativeFdws": false,
+      "inAllFdws": false,
+      "pgRange": "PG15-18 (upstream pg13-pg18)",
+      "windowsMeasured": false,
+      "effortOutlook": "not_recommended",
+      "keyDependencies": [],
+      "notes": "Excluded from both native_fdws and all_fdws upstream ('Does not include helloworld_fdw because of its general uselessness')."
+    }
+  ]
+}
