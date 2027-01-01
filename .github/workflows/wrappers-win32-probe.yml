@@ -1,4 +1,4 @@
-name: wrappers Windows candidate probe (PG18 x64)
+name: wrappers Windows candidate probe (1B staged)
 on:
   workflow_dispatch:
     inputs:
@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       probe_feature:
-        description: Explicit fixture feature selection (auth0_fdw; no distribution decision)
+        description: Staged selection stageN-pgMM (no distribution decision)
         required: true
         type: string
 permissions:
@@ -15,7 +15,7 @@ permissions:
 jobs:
   probe:
     runs-on: windows-2022
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Verify selected candidate HEAD
         shell: pwsh
@@ -27,16 +27,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Execute one PG18 x64 candidate frame
+      - name: Execute one staged candidate frame
         shell: pwsh
         env:
           PROBE_FEATURE: ${{ inputs.probe_feature }}
-        run: ./candidate/wrappers-win32/probe.ps1 -ConfigPath ./candidate/wrappers-win32/input.json -ProbeFeature $env:PROBE_FEATURE
+        run: ./candidate/wrappers-1b-staged/probe.ps1 -ConfigPath ./candidate/wrappers-1b-staged/input.json -ProbeFeature $env:PROBE_FEATURE
       - name: Upload receipt only
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: wrappers-pg18-receipt
+          name: wrappers-${{ inputs.probe_feature }}-receipt
           path: ${{ runner.temp }}/candidate-probe-receipt.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
