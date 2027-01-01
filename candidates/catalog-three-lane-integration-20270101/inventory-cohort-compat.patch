@@ -1,0 +1,150 @@
+diff --git a/tools/cli-fixture/source-pins.json b/tools/cli-fixture/source-pins.json
+index 8592bcb..41882c7 100644
+--- a/tools/cli-fixture/source-pins.json
++++ b/tools/cli-fixture/source-pins.json
+@@ -19,7 +19,7 @@
+     "tools/registry-v1/materialize_current_registry.py": "d149cbb4ca01776df2301eab876014639344efdd799d994ee3ca6c2e019b7823",
+     "tools/registry-v1/test_full_roster_native_bridge.py": "954783ed2317f550a2dbbca715cc2cafa2140b5767c1efa651a1e394907fa46f",
+     "tools/registry-v1/test_full_roster_offline.py": "aae9f31f929f8c272389dba563db50f3250b64daedfdf2c44ebb9b2e7bcdeb59",
+-    "tools/registry-v1/test_inventory_consistency.py": "d51a64cac13bb1d95401851167659d2eaa086e00f36e61997828f65079cbf053"
++    "tools/registry-v1/test_inventory_consistency.py": "2025bdbee977642482d188da77d777f3ce113458ad11d191b5d9d69b0e686903"
+   },
+   "integratedPatch": {
+     "bytes": 114283,
+@@ -29,7 +29,7 @@
+   },
+   "inventoryVerificationFiles": {
+     "tools/registry-v1/inventory-review-baseline.json": "e5f43f6c870d82e7c899db340f141550f903fedfd0f96da46f9425bd35ad808f",
+-    "tools/registry-v1/test_inventory_consistency.py": "d51a64cac13bb1d95401851167659d2eaa086e00f36e61997828f65079cbf053"
++    "tools/registry-v1/test_inventory_consistency.py": "2025bdbee977642482d188da77d777f3ce113458ad11d191b5d9d69b0e686903"
+   },
+   "privateCleanRecordedOverrides": {
+     "dotnet/src/PgExtWin.Cli/InstallCommand.cs": "b1b5937bebb69e2b6e6941cac2a3cebec2aa840139254893b3e6dadf3c1a3695",
+diff --git a/tools/registry-v1/test_inventory_consistency.py b/tools/registry-v1/test_inventory_consistency.py
+index c2af56a..0732811 100644
+--- a/tools/registry-v1/test_inventory_consistency.py
++++ b/tools/registry-v1/test_inventory_consistency.py
+@@ -98,14 +98,15 @@ def verify_surface(text, path, inventory):
+         # Generated website: central rows carry data-name/data-origin/data-pg on
+         # the top page; non-included rows carry data-id on their own page.
+         if central_heading:
+-            rows=re.findall(r'data-name="([A-Za-z0-9_]+)" data-origin="central" data-pg="([0-9 ]*)"',text)
+-            exact([r[0] for r in rows],names,78,path+" central names")
++            matches=re.findall(r'data-name="([A-Za-z0-9_]+)" data-origin="central"(?: data-origins="[^"]*")? data-pg="([0-9 ]*)"(?: data-pg-central="([0-9 ]*)")?',text)
++            rows=[(n,central if central else majors) for n,majors,central in matches]
++            exact([r[0] for r in rows],names,len(names),path+" central names")
+             actual_slots=[slot(n,int(m)) for n,ms in rows for m in ms.split()]
+-            exact(actual_slots,slots,347,path+" central slots")
++            exact(actual_slots,slots,len(slots),path+" central slots")
+             require(notice.issubset(actual_slots),path+" NOTICE slot missing")
+         if non_heading:
+             ids=re.findall(r'data-id="([A-Za-z0-9_]+)"',text)
+-            exact(ids,excluded,23,path+" non-included IDs")
++            exact(ids,excluded,len(excluded),path+" non-included IDs")
+         return
+     central=section(text,central_heading,False)
+     actual_names=[]; actual_slots=[]
+@@ -115,15 +116,15 @@ def verify_surface(text, path, inventory):
+         name,majors=match.groups()
+         actual_names.append(name)
+         actual_slots.extend(slot(name,int(m)) for m in majors.split(", "))
+-    exact(actual_names,names,78,path+" central names")
+-    exact(actual_slots,slots,347,path+" central slots")
++    exact(actual_names,names,len(names),path+" central names")
++    exact(actual_slots,slots,len(slots),path+" central slots")
+     require(notice.issubset(actual_slots),path+" NOTICE slot missing")
+     actual_excluded=[]
+     for row in section(text,non_heading,False):
+         match=NON_INCLUDED.fullmatch(row)
+         require(match is not None,f"{path}: malformed non-included row")
+         actual_excluded.append(match.group(1))
+-    exact(actual_excluded,excluded,23,path+" non-included IDs")
++    exact(actual_excluded,excluded,len(excluded),path+" non-included IDs")
+ 
+ def verify_registry(doc, inventory):
+     """Inventory only; existing compiler/verifier still owns genuine authorization."""
+@@ -151,8 +152,8 @@ def verify_registry(doc, inventory):
+             asset_slots=[slot(name,a["pgMajor"]) for a in assets]
+             exact(asset_slots,route_slots,len(route_slots),"central route vs assets")
+             check_slots.extend(asset_slots)
+-    exact(check_names,names,78,"registry central extensions")
+-    exact(check_slots,slots,347,"registry central asset slots")
++    exact(check_names,names,len(names),"registry central extensions")
++    exact(check_slots,slots,len(slots),"registry central asset slots")
+     require(notice.issubset(check_slots) and not excludes.intersection(check_names),"registry inventory overlap/missing NOTICE")
+ 
+ def verify_pins(root):
+@@ -172,7 +173,7 @@ def negative_tests(doc, actual_en, actual_non, inventory):
+     # Mutations operate only on copies of generated website text, never files.
+     names=re.findall(r'data-name="([A-Za-z0-9_]+)" data-origin="central"',actual_en)
+     ids=re.findall(r'data-id="([A-Za-z0-9_]+)"',actual_non)
+-    require(len(names)==78 and len(ids)==23,"negative test surface row counts")
++    require(len(names)==len(inventory[0]) and len(ids)==len(inventory[3]),"negative test surface row counts")
+     cases=[
+         (lambda:verify_surface(actual_en.replace(f'data-name="{names[0]}"',f'data-name="{names[1]}"',1),"site/en/index.html",inventory),"duplicate central row"),
+         (lambda:verify_surface(actual_en.replace(f'data-name="{names[0]}" data-origin="central"','data-name="removed" data-origin="other"',1),"site/en/index.html",inventory),"missing central row"),
+@@ -193,6 +194,33 @@ def negative_tests(doc, actual_en, actual_non, inventory):
+         expect_failure(f,label)
+     return len(cases)
+ 
++def current_inventory(root, historical):
++    # Approved manifest delta from the existing central-preview input.
++    # Keep the frozen fixture and historical NOTICE cohort unchanged.
++    p = root / "site/data/central-preview.json"
++    if not p.is_file():
++        return historical
++    current = strict_json(p)
++    delta = current.get("approvedInclusions", [])
++    if not delta:
++        return historical
++    names, slots, notice, excluded = (set(v) for v in historical)
++    # The existing live delta is cumulative across the three separately approved scopes.
++    scopes = {"semver": [16,17,18,19], "pgsodium": [17], "wrappers": [15,16,17,18]}
++    for row in delta:
++        name = row["name"]
++        require(name in scopes and name==row["manifestName"] and name in excluded and name not in names
++            and row["pgMajors"]==scopes[name]
++            and re.fullmatch(r"[0-9a-f]{40}",row["blob"])
++            and re.fullmatch(r"[0-9a-f]{40}",row["buildCommit"]),
++            "current approved Build manifest identity mismatch")
++        names.add(name)
++        slots.update(slot(name,m) for m in row["pgMajors"])
++        excluded.remove(name)
++    exact([slot(n,m) for n,ms in current["matrix"].items() for m in ms],slots,len(slots),
++          "live central-preview vs approved inventory")
++    return names, slots, notice, excluded
++
+ def main():
+     parser=argparse.ArgumentParser(description=__doc__)
+     parser.add_argument("--root",type=Path,required=True)
+@@ -201,7 +229,8 @@ def main():
+     root=args.root.resolve()
+     verify_pins(root)
+     baseline=strict_json(root/DATA)
+-    inventory=verify_baseline(baseline)
++    historical=verify_baseline(baseline)
++    inventory=current_inventory(root,historical)
+     for path in SURFACES:
+         verify_surface((root/path).read_text(encoding="utf-8"),path,inventory)
+     registry=args.registry if args.registry is not None else root/"registry/current.json"
+@@ -218,16 +247,16 @@ def main():
+         "packages":[{"name":r["name"],"routes":[{"providerId":"test-central",
+             "pgMajors":r["pgMajors"],"release":{"assets":[{"pgMajor":m,"architecture":"x64","assetKind":"zip"}
+                 for m in r["pgMajors"]]}}]} for r in baseline["buildManifests"]]}
+-    verify_registry(projection,inventory)
++    verify_registry(projection,historical)
+     def mutate_registry(change):
+-        clone=copy.deepcopy(projection);change(clone);verify_registry(clone,inventory)
++        clone=copy.deepcopy(projection);change(clone);verify_registry(clone,historical)
+     expect_failure(lambda:mutate_registry(lambda r:r["packages"].pop()),"registry projection missing package")
+     expect_failure(lambda:mutate_registry(lambda r:r["packages"].__setitem__(0,r["packages"][1])),"registry projection same-count duplicate")
+     expect_failure(lambda:mutate_registry(lambda r:r["packages"][0]["routes"][0]["release"]["assets"].pop()),"registry projection missing asset")
+     expect_failure(lambda:mutate_registry(lambda r:r["packages"][0]["routes"][0]["release"]["assets"].append(
+         r["packages"][0]["routes"][0]["release"]["assets"][0])),"registry projection duplicate asset")
+-    print(json.dumps({"status":"pass","centralExtensions":78,"centralSlots":347,"noticeSlots":83,
+-          "nonIncluded":23,"actualCandidateSurfaces":len(SURFACES),"negativeTests":negatives,"registryProjectionUnitTests":5,
++    print(json.dumps({"status":"pass","centralExtensions":len(inventory[0]),"centralSlots":len(inventory[1]),"noticeSlots":len(inventory[2]),
++          "nonIncluded":len(inventory[3]),"actualCandidateSurfaces":len(SURFACES),"negativeTests":negatives,"registryProjectionUnitTests":5,
+           "registryChecked":registry_checked,"registryStatus":"checked" if registry_checked else "not-supplied",
+           "productionAuthorization":False},sort_keys=True))
+ 
