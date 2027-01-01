@@ -3,7 +3,7 @@ if ($ProbeFeature -cnotmatch '^(stage[123])-pg(1[5-8])$') { throw 'probe feature
 $Stage=$Matches[1];$PgMajor=[int]$Matches[2]
 $ErrorActionPreference='Stop'
 $c=Get-Content -Raw -LiteralPath $ConfigPath | ConvertFrom-Json
-$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=$PgMajor;stage=$Stage;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
+$r=[ordered]@{candidateOnly=$true;extension=$c.extension;pgMajor=$PgMajor;measurementStage=$Stage;arch='x64';sourceCommit=$c.commit;stage='initialize';success=$false;formalInclusion=$false;signature=$false;zip=$null}
 $receipt=Join-Path $env:RUNNER_TEMP 'candidate-probe-receipt.json'
 $root=Join-Path $env:RUNNER_TEMP ('bounded-probe-'+$c.extension)
 $running=$false
